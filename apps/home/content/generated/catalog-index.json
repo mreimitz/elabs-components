@@ -2165,7 +2165,7 @@
     "summary": "Categorical comparison — composed from Bar + BarXAxis/BarYAxis inside its provider.",
     "question": "",
     "block": null,
-    "stories": 39,
+    "stories": 41,
     "first": "charts-barchart--default",
     "featured": 1
   },
@@ -6449,7 +6449,7 @@
     "summary": "Gross-to-net bridge: running-total steps and subtotal bars showing what added and subtracted along the way.",
     "question": "",
     "block": null,
-    "stories": 16,
+    "stories": 17,
     "first": "charts-waterfallchart--default",
     "featured": 9
   },

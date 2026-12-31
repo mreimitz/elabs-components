@@ -227,18 +227,22 @@ const ZOOM_LABEL_ROOM = 0.12;
  * zero-based axis, so the domain drops the zero baseline and starts at
  * {@link roundDownNice} of the steps' own floor instead.
  *
- * `zoomed: false` returns the ordinary zero-based `[0, max]` domain (the
- * caller's usual path); `zoomed: true` is the signal to render `"total"`/
- * `"subtotal"` rows as `QuietDot` points on a dashed stem instead of bars —
- * a bar's LENGTH must be zero-based (`charts-honesty`); a checkpoint's
- * absolute value, once the zero baseline is gone, can only honestly be a
- * POSITION (a point), never a length.
+ * A bridge that runs wholly below zero is the mirror image: its upper end is
+ * the one rounded towards zero.
+ *
+ * `zoomed: false` returns the ordinary zero-including domain (the caller's
+ * usual path); `zoomed: true` is the signal to render `"total"`/`"subtotal"`
+ * rows as `QuietDot` points on a dashed stem instead of bars — a bar's LENGTH
+ * must be zero-based (`charts-honesty`); a checkpoint's absolute value, once
+ * the zero baseline is gone, can only honestly be a POSITION (a point), never
+ * a length.
  */
 export function computeWaterfallZoomDomain(rows: readonly WaterfallRow[]): WaterfallZoomResult {
   const stepRows = rows.filter((r) => r.kind === "step");
   const checkpointRows = rows.filter((r) => r.kind !== "step");
   const fallbackMax = Math.max(0, ...rows.map((r) => r.top));
-  const fallback: WaterfallZoomResult = { domain: [0, fallbackMax], zoomed: false };
+  const fallbackMin = Math.min(0, ...rows.map((r) => r.base));
+  const fallback: WaterfallZoomResult = { domain: [fallbackMin, fallbackMax], zoomed: false };
   if (stepRows.length === 0 || checkpointRows.length === 0) {
     return fallback;
   }
@@ -251,5 +255,10 @@ export function computeWaterfallZoomDomain(rows: readonly WaterfallRow[]): Water
   }
   // Room for an outside label at either end: the extreme step no longer ends on the plot edge.
   const pad = swing * ZOOM_LABEL_ROOM;
-  return { domain: [roundDownNice(min - pad), max + pad], zoomed: true };
+  const low = min - pad;
+  const high = max + pad;
+  // An end only crosses zero when a step does: padding alone stops at zero.
+  const floor = min < 0 ? low : roundDownNice(low);
+  const ceiling = max > 0 ? high : -roundDownNice(-high);
+  return { domain: [floor, ceiling], zoomed: true };
 }
