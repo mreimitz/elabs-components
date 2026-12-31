@@ -28,7 +28,9 @@ const save = (doc: ProseNode) => editor.action((ctx) => ctx.get(serializerCtx)(d
 function shape(node: ProseNode): unknown {
   if (node.isTextblock) return [node.type.name, node.textContent];
   const { name, attributes, label } = node.attrs;
-  const directive = node.type.name.startsWith("brand_") ? [{ name, attributes, label }] : [];
+  // Sorted: the order of the settings has no meaning.
+  const settings = () => Object.entries(attributes as Record<string, string>).sort();
+  const directive = node.type.name.startsWith("brand_") ? [name, label, settings()] : [];
   return [node.type.name, ...directive, ...node.children.map(shape)];
 }
 
