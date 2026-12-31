@@ -212,6 +212,21 @@ describe("MetricCard", () => {
       expect(screen.getByRole("button")).toHaveTextContent("€");
     });
 
+    it("prints a whole currency amount without a trailing .0 (#518)", () => {
+      const { rerender } = render(
+        <MetricCard label="Revenue" value={820} valueFormat="currency" />,
+      );
+      expect(screen.getByText("$820")).toBeInTheDocument();
+      rerender(
+        <MetricCard
+          label="Revenue"
+          value={12.5}
+          valueFormat={{ style: "currency", decimals: 2 }}
+        />,
+      );
+      expect(screen.getByText("$12.50")).toBeInTheDocument();
+    });
+
     it("hands a function full control and offers no copy affordance", () => {
       render(
         <MetricCard label="Revenue" value={1234} valueFormat={(n) => <span>~{n} units</span>} />,

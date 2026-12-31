@@ -1,3 +1,4 @@
+/// <reference lib="es2023.intl" />
 /**
  * value-format.ts — the ONE answer to "how does a number become a string" in
  * `@elabs-ai/components-charts`.
@@ -44,7 +45,8 @@ export type ChartValueFormatPreset = "number" | "compact" | "currency" | "percen
  *   exact. Every other style defaults to {@link DEFAULT_MAX_FRACTION_DIGITS}.
  * - `optionalDecimals` — `true` (default): trailing zeros drop (`"12"`, not
  *   `"12.0"`). `false`: `decimals` is also the MINIMUM, so the count is fixed
- *   (`"12.0"`).
+ *   (`"12.0"`). A currency drops a zero fraction whole and otherwise keeps its
+ *   minor unit: with `decimals: 2`, `"$12"` and `"$12.50"`, never `"$12.5"`.
  * - `abbreviate` — `true`: always compact notation. `false`: never. `"auto"`
  *   (default): magnitude-based, {@link shouldCompact} — matches the preset
  *   strings' own rule. Ignored for `style: "percent"`, which is never
@@ -186,6 +188,12 @@ export function resolveChartValueFormat(
     options.maximumFractionDigits = digits;
     if (spec.optionalDecimals === false) {
       options.minimumFractionDigits = digits;
+    } else if (style === "currency") {
+      // Intl gives a currency a MINIMUM digit count from its ISO 4217 minor unit
+      // (USD 2, KWD 3, JPY 0), clamped to the maximum, so a lone maximum of 1
+      // printed "$1,102,900.0" (#518). Strip whole amounts only: a minimum of 0
+      // would also cut "$12.50" to "$12.5" for a caller who asked for cents.
+      options.trailingZeroDisplay = "stripIfInteger";
     }
   }
 
