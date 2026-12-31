@@ -340,11 +340,13 @@ export const CHARTS_A2UI_CATALOG_SCHEMA: ChartsA2uiCatalogSchema = {
       activeFill: {
         type: "string",
         description:
-          "Active notch fill — CSS color or `url(#patternId)`. When set, overrides solid / gradient active fills for that layer.",
+          "Deprecated — leave it out: the gauge takes the active colour from the theme. Removed in 7.0.0.",
+        deprecated: true,
       },
       activeFillOpacity: {
         type: "number",
-        description: "SVG `fill-opacity` for active notches (0–1). Default **1**.",
+        description: "Deprecated — leave it out: the theme sets the notch ink. Removed in 7.0.0.",
+        deprecated: true,
       },
       centerValue: {
         type: "number",
@@ -370,12 +372,13 @@ export const CHARTS_A2UI_CATALOG_SCHEMA: ChartsA2uiCatalogSchema = {
       inactiveFill: {
         type: "string",
         description:
-          "Inactive / track notch fill — CSS color or `url(#patternId)` (define patterns in `children`).",
+          "Deprecated — leave it out: the gauge takes the track colour from the theme. Removed in 7.0.0.",
+        deprecated: true,
       },
       inactiveFillOpacity: {
         type: "number",
-        description:
-          "SVG `fill-opacity` for inactive / track notches (0–1). Default **1** — the track rung is already tuned lighter than the hairline ink.",
+        description: "Deprecated — leave it out: the theme sets the track ink. Removed in 7.0.0.",
+        deprecated: true,
       },
       milestones: {
         type: "array",
@@ -437,6 +440,9 @@ export const CHARTS_A2UI_CATALOG_SCHEMA: ChartsA2uiCatalogSchema = {
       useGradient: {
         type: "boolean",
         default: false,
+        deprecated: true,
+        description:
+          "Deprecated — leave it out: the gauge uses the solid theme colour. Removed in 7.0.0.",
       },
       value: {
         type: "number",

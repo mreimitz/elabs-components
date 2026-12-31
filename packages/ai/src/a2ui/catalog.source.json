@@ -477,6 +477,10 @@
         "max": {
           "type": "number"
         },
+        "thumbProps": {
+          "deprecated": true,
+          "description": "Deprecated — name the slider with `aria-label` instead; a surface never styles a thumb. Removed in 7.0.0."
+        },
         "step": {
           "type": "number"
         },
@@ -750,6 +754,26 @@
         },
         "target": {
           "type": "number"
+        },
+        "activeFill": {
+          "deprecated": true,
+          "description": "Deprecated — leave it out: the gauge takes the active colour from the theme. Removed in 7.0.0."
+        },
+        "inactiveFill": {
+          "deprecated": true,
+          "description": "Deprecated — leave it out: the gauge takes the track colour from the theme. Removed in 7.0.0."
+        },
+        "activeFillOpacity": {
+          "deprecated": true,
+          "description": "Deprecated — leave it out: the theme sets the notch ink. Removed in 7.0.0."
+        },
+        "inactiveFillOpacity": {
+          "deprecated": true,
+          "description": "Deprecated — leave it out: the theme sets the track ink. Removed in 7.0.0."
+        },
+        "useGradient": {
+          "deprecated": true,
+          "description": "Deprecated — leave it out: the gauge uses the solid theme colour. Removed in 7.0.0."
         },
         "milestones": {
           "type": "array"

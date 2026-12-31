@@ -2835,11 +2835,13 @@
               "type": "string"
             },
             "activeFill": {
-              "description": "Active notch fill — CSS color or `url(#patternId)`. When set, overrides solid / gradient active fills for that layer.",
+              "description": "Deprecated — leave it out: the gauge takes the active colour from the theme. Removed in 7.0.0.",
+              "deprecated": true,
               "type": "string"
             },
             "activeFillOpacity": {
-              "description": "SVG `fill-opacity` for active notches (0–1). Default **1**.",
+              "description": "Deprecated — leave it out: the theme sets the notch ink. Removed in 7.0.0.",
+              "deprecated": true,
               "type": "number"
             },
             "centerValue": {
@@ -2863,11 +2865,13 @@
               "type": "number"
             },
             "inactiveFill": {
-              "description": "Inactive / track notch fill — CSS color or `url(#patternId)` (define patterns in `children`).",
+              "description": "Deprecated — leave it out: the gauge takes the track colour from the theme. Removed in 7.0.0.",
+              "deprecated": true,
               "type": "string"
             },
             "inactiveFillOpacity": {
-              "description": "SVG `fill-opacity` for inactive / track notches (0–1). Default **1** — the track rung is already tuned lighter than the hairline ink.",
+              "description": "Deprecated — leave it out: the theme sets the track ink. Removed in 7.0.0.",
+              "deprecated": true,
               "type": "number"
             },
             "milestones": {
@@ -2923,7 +2927,9 @@
               "type": "boolean"
             },
             "useGradient": {
+              "description": "Deprecated — leave it out: the gauge uses the solid theme colour. Removed in 7.0.0.",
               "default": false,
+              "deprecated": true,
               "type": "boolean"
             },
             "value": {
@@ -4293,7 +4299,8 @@
               "type": "number"
             },
             "thumbProps": {
-              "description": "Escape hatch spread onto the thumb LAST — for `data-*`/`style`/etc, or to deliberately override `aria-label`/`aria-labelledby`/`aria-valuetext` (an explicit …",
+              "description": "Deprecated — name the slider with `aria-label` instead; a surface never styles a thumb. Removed in 7.0.0.",
+              "deprecated": true,
               "type": "array"
             }
           },

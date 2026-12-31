@@ -1211,7 +1211,8 @@ var A2UI_CATALOG_SCHEMA = {
       thumbProps: {
         type: "array",
         description:
-          "Escape hatch spread onto the thumb LAST \u2014 for `data-*`/`style`/etc, or to deliberately override `aria-label`/`aria-labelledby`/`aria-valuetext` (an explicit \u2026",
+          "Deprecated \u2014 name the slider with `aria-label` instead; a surface never styles a thumb. Removed in 7.0.0.",
+        deprecated: true,
       },
     },
     events: {
@@ -1854,11 +1855,14 @@ var CHARTS_A2UI_CATALOG_SCHEMA = {
       activeFill: {
         type: "string",
         description:
-          "Active notch fill \u2014 CSS color or `url(#patternId)`. When set, overrides solid / gradient active fills for that layer.",
+          "Deprecated \u2014 leave it out: the gauge takes the active colour from the theme. Removed in 7.0.0.",
+        deprecated: true,
       },
       activeFillOpacity: {
         type: "number",
-        description: "SVG `fill-opacity` for active notches (0\u20131). Default **1**.",
+        description:
+          "Deprecated \u2014 leave it out: the theme sets the notch ink. Removed in 7.0.0.",
+        deprecated: true,
       },
       centerValue: {
         type: "number",
@@ -1884,12 +1888,14 @@ var CHARTS_A2UI_CATALOG_SCHEMA = {
       inactiveFill: {
         type: "string",
         description:
-          "Inactive / track notch fill \u2014 CSS color or `url(#patternId)` (define patterns in `children`).",
+          "Deprecated \u2014 leave it out: the gauge takes the track colour from the theme. Removed in 7.0.0.",
+        deprecated: true,
       },
       inactiveFillOpacity: {
         type: "number",
         description:
-          "SVG `fill-opacity` for inactive / track notches (0\u20131). Default **1** \u2014 the track rung is already tuned lighter than the hairline ink.",
+          "Deprecated \u2014 leave it out: the theme sets the track ink. Removed in 7.0.0.",
+        deprecated: true,
       },
       milestones: {
         type: "array",
@@ -1951,6 +1957,9 @@ var CHARTS_A2UI_CATALOG_SCHEMA = {
       useGradient: {
         type: "boolean",
         default: false,
+        deprecated: true,
+        description:
+          "Deprecated \u2014 leave it out: the gauge uses the solid theme colour. Removed in 7.0.0.",
       },
       value: {
         type: "number",
