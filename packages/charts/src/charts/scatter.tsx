@@ -125,8 +125,12 @@ export interface ScatterProps extends Omit<SeriesMarkersProps, "animate"> {
   /**
    * A least-squares trend line (RM-115): `"linear"` (`y = a + bx`) or `"log"`
    * (`y = a + b·ln(x)`, points with a non-positive x dropped). `false`
-   * (default): no trend line. See `trend-line.tsx` for the regression space
-   * it fits in and its accuracy caveat for `"log"` on a `xScale="linear"` chart.
+   * (default): no trend line.
+   *
+   * `"log"` is only an approximation on an `xScale="linear"` chart: it fits the
+   * point's position along the axis, not your x value, so the lowest point drops
+   * out and the drawn line differs from a true fit. Use `analytics` with
+   * `model: "log"` there — it fits your own x values.
    *
    * @deprecated Use `analytics={[{ kind: "trend", of: dataKey, model }]}` on
    * `ScatterChart` — the shared trend analytic, which adds the legend entry, the

@@ -7,12 +7,12 @@
  * here is testable as plain arithmetic — `dumbbell-layout.test.ts` — while
  * `dumbbell-chart.tsx` keeps owning measurement, scales and SVG.
  *
- * `bar-groups.tsx` (RM-113) draws the same "group header + separator" shape
- * for `BarChart`; this is a local copy until RM-127 dedupes the two (see the
- * RM-116 orchestrator note).
+ * Rows are gathered by `groupRows`, shared with `BarChart`'s `groupBy`
+ * (`bar-groups.tsx`); only the band layout below is this family's own.
  */
 
 import type { DumbbellRow } from "./dumbbell-chart";
+import { groupRows } from "./group-rows";
 
 // ─── Sort keys ──────────────────────────────────────────────────────────────
 
@@ -101,22 +101,10 @@ export function buildDumbbellBands(rows: DumbbellRow[], groupBy?: string): Dumbb
   if (!groupBy) {
     return rows.map((row) => ({ kind: "row", row }));
   }
-  const order: string[] = [];
-  const buckets = new Map<string, DumbbellRow[]>();
-  for (const row of rows) {
-    const key = String(row.datum[groupBy] ?? "");
-    let bucket = buckets.get(key);
-    if (!bucket) {
-      bucket = [];
-      buckets.set(key, bucket);
-      order.push(key);
-    }
-    bucket.push(row);
-  }
   const bands: DumbbellBand[] = [];
-  for (const key of order) {
-    bands.push({ kind: "header", label: key });
-    for (const row of buckets.get(key) ?? []) {
+  for (const group of groupRows(rows, (row) => row.datum[groupBy])) {
+    bands.push({ kind: "header", label: group.name });
+    for (const row of group.rows) {
       bands.push({ kind: "row", row });
     }
   }

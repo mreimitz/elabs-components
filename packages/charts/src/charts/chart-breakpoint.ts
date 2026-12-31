@@ -442,6 +442,31 @@ function resolveOwnPlotBoxStyle(
   return plotHeightStyle(resolveResponsive(fallback, breakpoint));
 }
 
+/** Width ÷ height of a CSS `aspect-ratio` value; `undefined` when it is not a plain ratio. */
+function cssAspect(value: CSSProperties["aspectRatio"]): number | undefined {
+  const match = /^([\d.]+)(?:\s*\/\s*([\d.]+))?$/.exec(String(value ?? "").trim());
+  const aspect = match ? Number(match[1]) / Number(match[2] ?? 1) : Number.NaN;
+  return Number.isFinite(aspect) && aspect > 0 ? aspect : undefined;
+}
+
+/**
+ * The px height `resolvePlotBoxStyle` gives a box of `width`, for a chart that
+ * must know it before layout (a `DumbbellChart` adding room for its group
+ * headers). `undefined` when the parent or the caller's CSS decides: the
+ * measured height is no substitute, since a chart that sets its own height
+ * from it grows on every measurement.
+ */
+export function resolvePlotBoxHeight(
+  input: Parameters<typeof resolvePlotBoxStyle>[0],
+  breakpoint: ChartBreakpoint,
+  width: number,
+): number | undefined {
+  const { height, aspectRatio } = resolvePlotBoxStyle(input, breakpoint);
+  if (height !== undefined) return typeof height === "number" ? height : undefined;
+  const aspect = cssAspect(aspectRatio);
+  return aspect === undefined ? undefined : width / aspect;
+}
+
 export interface ChartPlotRootProps extends HTMLAttributes<HTMLDivElement> {
   /** Omit when the plot box is a descendant (`ChartPlotBox`) or data-derived. */
   plotBox?: ChartPlotBoxInput;
