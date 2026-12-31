@@ -6795,6 +6795,11 @@
         "description": "Row notes on a `DumbbellChart`: the Coimbra note follows its row through the `delta` sort (Coimbra sorts second), the target band sits behind the tracks and the dashed average line over them."
       },
       {
+        "id": "charts-annotations--grouped-arrow-row-notes",
+        "name": "Grouped Arrow Row Notes",
+        "description": "An arrow plot with `groupBy` and annotations together: each group header takes a band of its own, and every row note still sits on its row."
+      },
+      {
         "id": "charts-annotations--dumbbell-from-spec",
         "name": "Dumbbell From Spec",
         "description": "The same dumbbell from `ChartSpec.annotations`, rendered by `AutoChart`."
@@ -15972,6 +15977,11 @@
         "description": "`variant=\"arrow\"` — an arrow head at `endKey`, coloured by sign (the diverging positive/negative pair), grouped by channel with a header + separator per group, sorted by `%` change. Head direction is the second (non-hue) channel a signed reading needs (conventions.md, WCAG 1.4.1) — a decrease still reads in greyscale as an arrow pointing left."
       },
       {
+        "id": "charts-dumbbellchart--grouped-own-ratio-and-fill",
+        "name": "Grouped Own Ratio And Fill",
+        "description": "A grouped chart settles at one height: its own `aspectRatio` plus room for the group headers, or exactly the box when a host makes it fill."
+      },
+      {
         "id": "charts-dumbbellchart--dots-plot",
         "name": "Dot plot with range",
         "description": "`variant=\"dots\"` — N `valueKeys` per row as dots on the shared axis (Datawrapper's dot plot), `range` drawing a bar between each row's extremes; the colour key outside the plot lists the three keys."
@@ -18098,6 +18108,21 @@
         "id": "charts-labels--bar-values-auto-and-hover",
         "name": "Bar Values Auto And Hover",
         "description": "`labels={{ placement: \"auto\" }}`: inside a bar long enough to hold the label, outside a short one. The second chart prints only the hovered bar."
+      },
+      {
+        "id": "charts-labels--end-labels-with-focus-on-hover",
+        "name": "End Labels With Focus On Hover",
+        "description": "`focusOnHover` with end labels: focusing one series dims the others' lines, and every series keeps its name at the line's end."
+      },
+      {
+        "id": "charts-labels--bar-values-with-annotations",
+        "name": "Bar Values With Annotations",
+        "description": "Bar value labels with annotations: a target line and a note over the labelled columns."
+      },
+      {
+        "id": "charts-labels--bubble-labels-with-trend-and-shapes",
+        "name": "Bubble Labels With Trend And Shapes",
+        "description": "A bubble chart with everything on at once: labels ranked by `sizeKey`, a trend line, and custom shapes behind the marks. A label that does not fit is restated for assistive technology, never lost."
       }
     ],
     "block": null,
@@ -24585,7 +24610,7 @@
             "name": "trend",
             "optional": true,
             "type": "\"linear\" | \"log\" | false",
-            "description": "A least-squares trend line (RM-115): `\"linear\"` (`y = a + bx`) or `\"log\"` (`y = a + b·ln(x)`, points with a non-positive x dropped). `false` (default): no trend line. See `trend-line.tsx` for the regression space it fits in and its accuracy caveat for `\"log\"` on a `xScale=\"linear\"` chart. @deprecated Use `analytics={[{ kind: \"trend\", of: dataKey, model }]}` on `ScatterChart` — the shared trend analytic, which adds the legend entry, the tooltip row and every trend model. `trend` keeps drawing the same line as an alias of it until its removal in 7.0.0.",
+            "description": "A least-squares trend line (RM-115): `\"linear\"` (`y = a + bx`) or `\"log\"` (`y = a + b·ln(x)`, points with a non-positive x dropped). `false` (default): no trend line. `\"log\"` is only an approximation on an `xScale=\"linear\"` chart: it fits the point's position along the axis, not your x value, so the lowest point drops out and the drawn line differs from a true fit. Use `analytics` with `model: \"log\"` there — it fits your own x values. @deprecated Use `analytics={[{ kind: \"trend\", of: dataKey, model }]}` on `ScatterChart` — the shared trend analytic, which adds the legend entry, the tooltip row and every trend model. `trend` keeps drawing the same line as an alias of it until its removal in 7.0.0.",
             "defaultValue": "false",
             "kind": "enum",
             "deprecated": {
