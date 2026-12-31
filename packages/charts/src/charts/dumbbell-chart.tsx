@@ -68,6 +68,7 @@ import {
   type DumbbellSortBy,
   sortDumbbellRowsBy,
 } from "./dumbbell-layout";
+import { groupRows } from "./group-rows";
 import type {
   ChartDatapointClickHandler,
   ChartDatapointLabel,
@@ -101,11 +102,10 @@ import {
   ChartPlotRoot,
   type ChartPlotHeight,
   DEFAULT_CHART_PLOT_HEIGHT,
-  resolveResponsive,
+  resolvePlotBoxHeight,
   type Responsive,
   useChartFramePlotHeight,
   useChartHostPlotHeight,
-  validPlotHeight,
   warnChartOnceFor,
 } from "./chart-breakpoint";
 import { CHART_TOUCH_ACTION } from "./gestures/touch-action";
@@ -1968,50 +1968,25 @@ const DumbbellChartBase = forwardRef<HTMLDivElement, DumbbellChartResolvedProps>
     // `groupHeaderSize` in `DumbbellPlot`) — reallocating within the aspect-
     // ratio height to afford that (round-1's attempt) starves the row bands'
     // own labels instead. So the EXTRA room comes from the plot's own height:
-    // computed from `width` and the family's default aspect (replicated here,
-    // never read back from `bounds.height` — that would already reflect our
-    // own last override and drift upward every render), never below what
-    // `aspectRatio`/`plotHeight` already resolves to. Vertical `orientation`
-    // (dumbbell only) is unaffected — see `hasHorizontalGroupHeaders` above.
-    //
-    // RM-189: the natural height walks the same rungs as the plot box
-    // (`resolvePlotBoxStyle`, ADR 0039 §3) — a host's forced plot height, then
-    // the chart's own `plotHeight`, its `aspectRatio`, the enclosing frame's
-    // plot height, the family default — so a host or frame `plotHeight` is the
-    // height the bands share, not the family default. `"fill"` and a ratio
-    // read the measured box, as `aspectRatio` always did.
+    // what the plot box resolves to at this width (`resolvePlotBoxHeight`, the
+    // same rungs `ChartPlotRoot` walks), never `bounds.height` — that would
+    // already reflect our own last override and grow on every measurement.
+    // Where the parent decides the height (`"fill"`, `"auto"`) there is
+    // nothing to add to: the headers take their room inside the given box.
+    // Vertical `orientation` (dumbbell only) is unaffected — see
+    // `hasHorizontalGroupHeaders` above.
+    const plotBox = { aspectRatio, plotHeight, defaultPlotHeight: DEFAULT_CHART_PLOT_HEIGHT };
     const hostPlotHeight = useChartHostPlotHeight();
-    // The host's value over the frame's; the host rung is read first below.
     const framePlotHeight = useChartFramePlotHeight();
     let heightOverridePx: number | undefined;
     if (groupBy && !(orientation === "vertical" && variant === "dumbbell") && width > 0) {
-      const groupHeaderCount = new Set(rows.map((row) => String(row.datum[groupBy] ?? ""))).size;
-      if (groupHeaderCount > 0 && rows.length > 0) {
-        const measuredBreakpoint = breakpointForWidth(width);
-        const ownRatio = aspectRatio?.trim();
-        const deferredRatio = ownRatio === "" || ownRatio === "auto";
-        const resolvedPlotHeight =
-          hostPlotHeight !== undefined
-            ? hostPlotHeight === "fill"
-              ? undefined
-              : validPlotHeight(hostPlotHeight)
-            : plotHeight !== undefined
-              ? resolveResponsive(plotHeight, measuredBreakpoint)
-              : aspectRatio !== undefined && !deferredRatio
-                ? undefined
-                : framePlotHeight !== undefined
-                  ? framePlotHeight === "fill"
-                    ? undefined
-                    : resolveResponsive(framePlotHeight, measuredBreakpoint)
-                  : deferredRatio
-                    ? undefined
-                    : resolveResponsive(DEFAULT_CHART_PLOT_HEIGHT, measuredBreakpoint);
-        const naturalHeightPx =
-          resolvedPlotHeight === undefined
-            ? height
-            : typeof resolvedPlotHeight === "number"
-              ? resolvedPlotHeight
-              : width / resolvedPlotHeight.aspect;
+      const groupHeaderCount = groupRows(rows, (row) => row.datum[groupBy]).length;
+      const naturalHeightPx = resolvePlotBoxHeight(
+        { ...plotBox, framePlotHeight, hostPlotHeight },
+        breakpointForWidth(width),
+        width,
+      );
+      if (groupHeaderCount > 0 && naturalHeightPx !== undefined) {
         const naturalRowShare = Math.max(
           (naturalHeightPx - margin.top - margin.bottom) / rows.length,
           0,
@@ -2024,8 +1999,6 @@ const DumbbellChartBase = forwardRef<HTMLDivElement, DumbbellChartResolvedProps>
         }
       }
     }
-
-    const plotBox = { aspectRatio, plotHeight, defaultPlotHeight: DEFAULT_CHART_PLOT_HEIGHT };
 
     // RM-185: while loading, the same plot box holds a skeleton; the legend
     // (read from the children) keeps its place, so nothing moves when the
