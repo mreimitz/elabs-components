@@ -126,6 +126,76 @@ export const StickyTabs: Story = {
   },
 };
 
+/**
+ * On a textured ground the strip is transparent at rest, so the ground shows through; it turns
+ * opaque only while stuck. Here the tour scrolls inside a container, not the page.
+ */
+export const OnDecoratedGround: Story = {
+  parameters: { layout: "fullscreen" },
+  decorators: [
+    (Story) => (
+      <div
+        data-testid="scroller"
+        tabIndex={0}
+        role="region"
+        aria-label="Scrolling tour"
+        className="h-screen overflow-y-auto focus-ring-inset"
+        style={{ "--surface-tour-sticky-top": "16px" } as CSSProperties}
+      >
+        <div className="bg-grid-paper p-4">
+          <Story />
+          <div className="h-screen" />
+        </div>
+      </div>
+    ),
+  ],
+  play: async ({ canvas, canvasElement }) => {
+    const scroller = canvas.getByTestId("scroller");
+    const bar = canvasElement.querySelector<HTMLElement>('[data-slot="surface-tour-tabs"]')!;
+    const frame = canvasElement.querySelector<HTMLElement>('[data-slot="surface-tour-frame"]')!;
+    const background = () => getComputedStyle(bar).backgroundColor;
+    const layout = () => [scroller.scrollHeight, frame.offsetTop, bar.offsetHeight];
+    const transparent = "rgba(0, 0, 0, 0)";
+    const atRest = layout();
+    await expect(bar).not.toHaveAttribute("data-stuck");
+    await expect(background()).toBe(transparent);
+
+    const distance = bar.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 16;
+    scroller.scrollTop = distance + 40;
+    await waitFor(() => expect(bar).toHaveAttribute("data-stuck"));
+    await expect(background()).not.toBe(transparent);
+    await expect(layout()).toEqual(atRest);
+
+    // Just short of the sticky offset: at rest again.
+    scroller.scrollTop = distance - 4;
+    await waitFor(() => expect(bar).not.toHaveAttribute("data-stuck"));
+    await expect(background()).toBe(transparent);
+    scroller.scrollTop = 0;
+  },
+};
+
+/** On a phone the end of the strip fades only while tabs are cut off there. */
+export const NarrowOverflow: Story = {
+  globals: { viewport: { value: "mobile1", isRotated: false } },
+  args: {
+    tabs: ["Dashboard", "Canvas", "Settings", "Assistant", "Process explorer"].map((name) => ({
+      id: name,
+      label: name,
+      render: () => <Surface name={name} />,
+    })),
+  },
+  play: async ({ canvas }) => {
+    const list = canvas.getByRole("tablist");
+    const mask = () => getComputedStyle(list).maskImage;
+    await expect(window.innerWidth).toBeLessThan(768);
+    await waitFor(() => expect(mask()).toContain("gradient"));
+    list.scrollLeft = list.scrollWidth;
+    await waitFor(() => expect(mask()).toBe("none"));
+    list.scrollLeft = 0;
+    await waitFor(() => expect(mask()).toContain("gradient"));
+  },
+};
+
 /** The corner hint appears after a beat, leaves on the first interaction and stays gone this session. */
 export const AffordanceHintOnce: Story = {
   play: async ({ canvasElement }) => {
@@ -146,5 +216,51 @@ export const AffordanceHintOnce: Story = {
     await new Promise((resolve) => setTimeout(resolve, 1200));
     const again = canvasElement.querySelector('[data-slot="affordance-hint"]');
     expect(again).not.toHaveAttribute("data-visible");
+  },
+};
+
+/** With `hashKey`, the active tab follows the URL: in-page links, Back and Forward all switch it. */
+export const HashDeepLink: Story = {
+  args: { hashKey: "tour" },
+  beforeEach: () => {
+    const { pathname, search } = window.location;
+    const reset = () => window.history.replaceState(null, "", `${pathname}${search}`);
+    reset();
+    return reset;
+  },
+  decorators: [
+    (Story) => (
+      <div className="flex flex-col gap-6">
+        {/* `target="_self"`: Storybook's preview frame sets a `<base target>` of its own. */}
+        <nav aria-label="Jump to a surface" className="flex gap-4 text-body">
+          <a className="rounded-sm underline focus-ring" href="#tour=canvas" target="_self">
+            See the canvas
+          </a>
+          <a className="rounded-sm underline focus-ring" href="#tour=settings" target="_self">
+            See the settings
+          </a>
+        </nav>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const win = canvasElement.ownerDocument.defaultView!;
+    const expectTab = (name: string) =>
+      waitFor(() =>
+        expect(canvas.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true"),
+      );
+    await userEvent.click(canvas.getByRole("link", { name: "See the canvas" }));
+    await expectTab("Canvas");
+    await userEvent.click(canvas.getByRole("link", { name: "See the settings" }));
+    await expectTab("Settings");
+    win.history.back();
+    await expectTab("Canvas");
+    win.history.forward();
+    await expectTab("Settings");
+    await userEvent.click(canvas.getByRole("tab", { name: "Dashboard" }));
+    await expectTab("Dashboard");
+    await expect(win.location.hash).toBe("#tour=dashboard");
   },
 };

@@ -132,9 +132,7 @@ export function AxisTitle({
           width={width}
         >
           <HaloText
-            className="fill-chart-label"
-            fontSize={11}
-            fontWeight={600}
+            className="fill-chart-label text-meta font-semibold"
             textAnchor={anchor.textAnchor}
             x={anchor.x}
             y={anchor.y}

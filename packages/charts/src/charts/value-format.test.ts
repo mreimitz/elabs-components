@@ -86,6 +86,7 @@ describe("valueFormatOptions — the format mapping", () => {
       style: "currency",
       currency: "USD",
       maximumFractionDigits: 1,
+      trailingZeroDisplay: "stripIfInteger",
     });
     expect(valueFormatOptions("currency", 1000)).toMatchObject({
       style: "currency",
@@ -141,6 +142,44 @@ describe("makeValueFmt — the rendered strings", () => {
   it("renders currency with the requested code", () => {
     expect(fmt(1234, "currency", "en-US", "EUR")).toContain("€");
     expect(fmt(1_500_000, "currency", "en-US", "EUR")).toContain("1.5M");
+  });
+
+  it("prints whole currency amounts without a trailing .0 in any currency (#518)", () => {
+    // USD/EUR have 2 minor digits, JPY 0, KWD 3 — Intl's minimum differs for each.
+    for (const currency of ["USD", "EUR", "JPY", "KWD"]) {
+      expect(fmt(820, "currency", "en-US", currency)).toMatch(/\D820$/);
+      expect(fmt(0, "currency", "en-US", currency)).toMatch(/\D0$/);
+      expect(fmt(1_102_900, { style: "currency", abbreviate: false }, "en-US", currency)).toMatch(
+        /\D1,102,900$/,
+      );
+    }
+    expect(fmt(1_102_900, { style: "currency", optionalDecimals: true, abbreviate: false })).toBe(
+      "$1,102,900",
+    );
+    // Rounds to a whole amount, so it prints as one.
+    expect(fmt(12.04, "currency")).toBe("$12");
+    expect(fmt(1_000_000, "currency")).toBe("$1M");
+  });
+
+  it("keeps currency decimals that carry a value (#518)", () => {
+    expect(fmt(12.5, "currency")).toBe("$12.5");
+    expect(fmt(12.5, "currency", "en-US", "JPY")).toBe("¥12.5");
+    expect(fmt(1_500_000, "currency")).toBe("$1.5M");
+    expect(fmt(12.5, { style: "currency", decimals: 2 })).toBe("$12.50");
+    expect(fmt(12, { style: "currency", decimals: 2 })).toBe("$12");
+    expect(fmt(12, { style: "currency", decimals: 2, optionalDecimals: false })).toBe("$12.00");
+  });
+
+  it("gives a currency tick set whole labels where the ticks are whole (#518)", () => {
+    const ticks = [0, 200, 400];
+    expect(ticks.map(makeValueSetFmt("en-US", ticks, "currency"))).toEqual(["$0", "$200", "$400"]);
+    const large = [0, 500_000, 1_000_000, 1_500_000];
+    expect(large.map(makeValueSetFmt("en-US", large, "currency"))).toEqual([
+      "$0",
+      "$500K",
+      "$1M",
+      "$1.5M",
+    ]);
   });
 
   it("renders nothing for NaN rather than the literal NaN", () => {

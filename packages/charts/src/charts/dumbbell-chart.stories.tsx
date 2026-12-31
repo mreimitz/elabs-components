@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { contrastRgb, paintedSrgb } from "./on-mark-ink.story-measure";
+import { ChartConfigProvider } from "./chart-config-context";
 import { DumbbellChart } from "./dumbbell-chart";
 
 // #240 geometry locks — jsdom returns zeros for SVG text metrics, so these MUST
@@ -867,6 +868,39 @@ export const ArrowPlot: Story = {
     // geometry this component draws — sweep the widths a real narrowed
     // browser viewport actually gives the chart.
     await assertNoTextOverlapAtWidths(canvasElement, REAL_VIEWPORT_CONTENT_WIDTHS_PX);
+  },
+};
+
+/**
+ * A grouped chart settles at one height: its own `aspectRatio` plus room for
+ * the group headers, or exactly the box when a host makes it fill.
+ */
+export const GroupedOwnRatioAndFill: Story = {
+  args: { ...ArrowPlot.args },
+  render: (args) => (
+    <div className="flex w-full max-w-[640px] flex-col gap-6">
+      <DumbbellChart {...args} aspectRatio="1 / 1" />
+      <div className="h-[560px]" data-testid="dumbbell-fill-host">
+        <ChartConfigProvider value={{ plotHeight: "fill" }}>
+          <DumbbellChart {...args} />
+        </ChartConfigProvider>
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const heights = () =>
+      Array.from(canvasElement.querySelectorAll('[data-slot="dumbbell-chart"]'), (el) =>
+        Math.round(el.getBoundingClientRect().height),
+      );
+    await waitFor(() => {
+      expect(canvasElement.querySelectorAll('[data-slot="dumbbell-chart"] svg')).toHaveLength(2);
+    });
+    // The height once grew on every measurement; give several a chance to land.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const settled = heights();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(heights()).toEqual(settled);
+    expect(settled[1]).toBe(560);
   },
 };
 

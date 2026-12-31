@@ -962,7 +962,10 @@
           "target": "components/kpi-target-bullet-01/kpi-target-bullet.tsx"
         }
       ],
-      "categories": ["kpi-card"]
+      "categories": ["kpi-card"],
+      "meta": {
+        "dataShapes": ["one measure per KPI against a target, last year and qualitative bands"]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -979,7 +982,12 @@
           "target": "components/kpi-multi-baseline-01/kpi-multi-baseline.tsx"
         }
       ],
-      "categories": ["kpi-card"]
+      "categories": ["kpi-card"],
+      "meta": {
+        "dataShapes": [
+          "one measure compared with several named baselines — target, last year, budget"
+        ]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -1000,7 +1008,12 @@
           "target": "components/kpi-pace-01/kpi-pace.tsx"
         }
       ],
-      "categories": ["kpi-card"]
+      "categories": ["kpi-card"],
+      "meta": {
+        "dataShapes": [
+          "period-to-date progress of a measure against its expected pace and end-of-period target"
+        ]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -1021,7 +1034,10 @@
           "target": "components/kpi-trend-reference-01/kpi-trend-reference.tsx"
         }
       ],
-      "categories": ["kpi-card"]
+      "categories": ["kpi-card"],
+      "meta": {
+        "dataShapes": ["one measure over time against a target, last year and a normal band"]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -1043,7 +1059,10 @@
           "target": "components/infographic-scorecard-01/infographic-scorecard.tsx"
         }
       ],
-      "categories": ["kpi-card"]
+      "categories": ["kpi-card"],
+      "meta": {
+        "dataShapes": ["many KPIs in one table — actual, target, delta, trend and status per row"]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -1070,7 +1089,12 @@
           "target": "components/kpi-forecast-01/kpi-forecast.tsx"
         }
       ],
-      "categories": ["kpi-card"]
+      "categories": ["kpi-card"],
+      "meta": {
+        "dataShapes": [
+          "one measure over time projected to the end of the period — forecast with a confidence range against a target"
+        ]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -1091,7 +1115,10 @@
           "target": "components/kpi-hero-satellites-01/kpi-hero-satellites.tsx"
         }
       ],
-      "categories": ["kpi-card"]
+      "categories": ["kpi-card"],
+      "meta": {
+        "dataShapes": ["one headline measure with a few supporting KPIs, each against its target"]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -1118,7 +1145,12 @@
           "target": "components/kpi-composition-01/kpi-composition.tsx"
         }
       ],
-      "categories": ["kpi-card"]
+      "categories": ["kpi-card"],
+      "meta": {
+        "dataShapes": [
+          "parts of a whole per category, with each part's share and its change since last year"
+        ]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -1144,7 +1176,12 @@
           "target": "components/kpi-ratio-unit-01/kpi-ratio-unit.tsx"
         }
       ],
-      "categories": ["kpi-card"]
+      "categories": ["kpi-card"],
+      "meta": {
+        "dataShapes": [
+          "a single rate or percentage restated as a countable fraction — 1 in 12 orders"
+        ]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -1166,7 +1203,13 @@
           "target": "components/kpi-movers-01/kpi-movers.tsx"
         }
       ],
-      "categories": ["kpi-card"]
+      "categories": ["kpi-card"],
+      "meta": {
+        "dataShapes": [
+          "the biggest movers in a ranking over time — top risers and fallers",
+          "change in one measure per category between two points in time, ranked — top risers and fallers"
+        ]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -1193,7 +1236,12 @@
           "target": "components/kpi-distribution-01/kpi-distribution.tsx"
         }
       ],
-      "categories": ["kpi-card"]
+      "categories": ["kpi-card"],
+      "meta": {
+        "dataShapes": [
+          "a distribution of record-level values with median and percentiles against a threshold"
+        ]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -1215,7 +1263,12 @@
           "target": "components/kpi-streak-01/kpi-streak.tsx"
         }
       ],
-      "categories": ["kpi-card"]
+      "categories": ["kpi-card"],
+      "meta": {
+        "dataShapes": [
+          "a daily hit-or-miss outcome over time — current and longest streak, reliability"
+        ]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -1241,7 +1294,10 @@
           "target": "components/infographic-variance-bridge-01/infographic-variance-bridge.tsx"
         }
       ],
-      "categories": ["infographic"]
+      "categories": ["infographic"],
+      "meta": {
+        "dataShapes": ["a change between two totals split into signed drivers — price, volume, mix"]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -1267,7 +1323,10 @@
           "target": "components/infographic-annotated-trend-01/infographic-annotated-trend.tsx"
         }
       ],
-      "categories": ["infographic"]
+      "categories": ["infographic"],
+      "meta": {
+        "dataShapes": ["one measure over time with dated events that explain it"]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -1284,7 +1343,10 @@
           "target": "components/kpi-status-threshold-01/kpi-status-threshold.tsx"
         }
       ],
-      "categories": ["kpi-card"]
+      "categories": ["kpi-card"],
+      "meta": {
+        "dataShapes": ["a single value against status thresholds — on track, at risk, off track"]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -1310,7 +1372,12 @@
           "target": "components/infographic-cohort-retention-01/infographic-cohort-retention.tsx"
         }
       ],
-      "categories": ["infographic"]
+      "categories": ["infographic"],
+      "meta": {
+        "dataShapes": [
+          "retention per cohort over time — monthly signup cohorts by months since signup"
+        ]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -1336,7 +1403,12 @@
           "target": "components/infographic-part-to-whole-01/infographic-part-to-whole.tsx"
         }
       ],
-      "categories": ["infographic"]
+      "categories": ["infographic"],
+      "meta": {
+        "dataShapes": [
+          "a two-level hierarchy of parts of a whole — cost by category and sub-category"
+        ]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -1363,7 +1435,12 @@
           "target": "components/infographic-small-multiples-01/infographic-small-multiples.tsx"
         }
       ],
-      "categories": ["infographic"]
+      "categories": ["infographic"],
+      "meta": {
+        "dataShapes": [
+          "one measure over time for many categories, one panel each, to find the outlier"
+        ]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -1390,7 +1467,10 @@
           "target": "components/infographic-before-after-01/infographic-before-after.tsx"
         }
       ],
-      "categories": ["infographic"]
+      "categories": ["infographic"],
+      "meta": {
+        "dataShapes": ["one measure per category at two points in time — before and after"]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -1416,7 +1496,10 @@
           "target": "components/infographic-gap-to-benchmark-01/infographic-gap-to-benchmark.tsx"
         }
       ],
-      "categories": ["infographic"]
+      "categories": ["infographic"],
+      "meta": {
+        "dataShapes": ["one measure per category against a benchmark, sorted by gap"]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -1459,7 +1542,10 @@
           "target": "components/kpi-provenance-strip-01/kpi-provenance-strip.tsx"
         }
       ],
-      "categories": ["agent-ops", "kpi-card"]
+      "categories": ["agent-ops", "kpi-card"],
+      "meta": {
+        "dataShapes": ["a few headline KPIs, each with its delta, source and freshness"]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -1510,7 +1596,10 @@
           "target": "components/score-explanation-01/score-explanation.tsx"
         }
       ],
-      "categories": ["agent-ops", "kpi-card"]
+      "categories": ["agent-ops", "kpi-card"],
+      "meta": {
+        "dataShapes": ["signed contributions of each signal to a single score"]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -1947,7 +2036,12 @@
           "target": "components/infographic-journey-flow-01/infographic-journey-flow.tsx"
         }
       ],
-      "categories": ["infographic"]
+      "categories": ["infographic"],
+      "meta": {
+        "dataShapes": [
+          "flow of volume through stages from source to outcome, with drop-off per step"
+        ]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -1972,7 +2066,10 @@
           "target": "components/infographic-profile-compare-01/infographic-profile-compare.tsx"
         }
       ],
-      "categories": ["infographic"]
+      "categories": ["infographic"],
+      "meta": {
+        "dataShapes": ["several measures per option, to compare option profiles"]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -1997,7 +2094,10 @@
           "target": "components/infographic-dependency-web-01/infographic-dependency-web.tsx"
         }
       ],
-      "categories": ["infographic"]
+      "categories": ["infographic"],
+      "meta": {
+        "dataShapes": ["nodes and links — a dependency graph beside its ownership hierarchy"]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",
@@ -2024,7 +2124,10 @@
           "target": "components/infographic-kpi-tree-01/infographic-kpi-tree.tsx"
         }
       ],
-      "categories": ["infographic"]
+      "categories": ["infographic"],
+      "meta": {
+        "dataShapes": ["a hierarchy of metrics that adds up to one KPI — a driver tree"]
+      }
     },
     {
       "$schema": "https://ui.shadcn.com/schema/registry-item.json",

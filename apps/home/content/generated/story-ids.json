@@ -33,6 +33,7 @@
   "AppSidebar": "layout-appsidebar--docs",
   "AreaChart": "charts-areachart--docs",
   "AspectRatio": "display-aspectratio--docs",
+  "AssetFrame": "display-assetframe--docs",
   "AssetPreview": "ai-assetpreview--docs",
   "Attachments": "ai-attachments--docs",
   "AttributionPanel": "core-attributionpanel--docs",

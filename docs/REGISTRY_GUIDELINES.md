@@ -75,6 +75,14 @@ fix up import aliases.
 - Dry-run install into a scratch app: `npx shadcn add <url-or-name>`.
 - Confirm the copied file type-checks against the consumer's deps.
 
+## Being found by data shape
+
+A block that answers a data question (a KPI card, an infographic) authors `dataShapes` in
+`registry/registry.items.json`: one short sentence per shape, in the words people use for
+their data ("one measure per category at two points in time"). `pnpm gen` carries them into
+the item's `meta` and the manifest, where `brand-ui chart-for` and the `chart_for` MCP tool
+rank them. Leave the field out for blocks that are not about a data shape.
+
 ## Component vs. block vs. template
 
 - **Component** — one primitive (single concern). Often `registry:ui`.

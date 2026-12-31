@@ -558,6 +558,34 @@ describe("the annotations prop on DumbbellChart", () => {
     expect(sorted).toBeLessThan(unsorted);
   });
 
+  it("keeps the row note on its row past the groupBy header bands (issue 549)", () => {
+    const grouped = [
+      { team: "Alpha", region: "North", before: 10, after: 30 },
+      { team: "Beta", region: "South", before: 20, after: 80 },
+      { team: "Gamma", region: "North", before: 5, after: 15 },
+    ];
+    // Drawn: North, Alpha, Gamma, South, Beta.
+    grouped.forEach((row) => {
+      const { container } = render(
+        <ChartConfigProvider value={{ breakpoint: "wide" }}>
+          <DumbbellChart
+            annotations={[{ kind: "row", category: row.team, text: "Record" }]}
+            category="team"
+            data={grouped}
+            endKey="after"
+            groupBy="region"
+            startKey="before"
+          />
+        </ChartConfigProvider>,
+      );
+      const noteY = Number(slot(container, "chart-annotations-row")[0]?.getAttribute("y"));
+      const ends = [...slot(container, "dumbbell-chart-marker-end")];
+      const drawn = ["Alpha", "Gamma", "Beta"].indexOf(row.team);
+      expect(noteY).toBeCloseTo(Number(ends[drawn]?.getAttribute("cy")), 6);
+      cleanup();
+    });
+  });
+
   it("restates the annotations in the description", () => {
     const { getByRole } = renderDumbbell("none");
     const figure = getByRole("figure", { name: "Teams" });
@@ -729,5 +757,27 @@ describe("annotation placement through the label solver", () => {
     expect(markers).toBeGreaterThan(0);
     expect(painted + markers).toBe(8);
     expect(slot(scoped.container, "annotation-key-item")).toHaveLength(markers);
+  });
+
+  it("steps a numbered marker off a reference line's own label", () => {
+    const line: ChartAnnotation = { kind: "line", y: 0, label: "±0" };
+    const note: ChartAnnotation = { kind: "text", x: "2023-12-01", y: 0, text: "Level again" };
+    const centre = (annotations: ChartAnnotation[]) => {
+      const { container } = render(<Bikes annotations={annotations} breakpoint="narrow" />);
+      const circle = slot(container, "chart-annotations-marker")[0]?.querySelector("circle");
+      const label = slot(container, "chart-annotations-line")[0]?.querySelector("text");
+      const out = {
+        cy: Number(circle?.getAttribute("cy")),
+        r: Number(circle?.getAttribute("r")),
+        baseline: Number(label?.getAttribute("y")) + Number(label?.getAttribute("dy")),
+      };
+      cleanup();
+      return out;
+    };
+    // A line without a label blocks nothing: the marker sits on its position.
+    const free = centre([{ ...line, label: undefined }, note]);
+    const moved = centre([line, note]);
+    expect(moved.cy).toBeGreaterThan(free.cy);
+    expect(moved.cy - moved.r).toBeGreaterThan(moved.baseline);
   });
 });
