@@ -578,7 +578,14 @@ function renderDualAxisChart(
       {dual
         .filter((s) => s.mark === "area")
         .map((s) => (
-          <Area dataKey={s.key} fill={s.color} key={s.key} stroke={s.color} yAxisId={s.axis} />
+          <Area
+            dataKey={s.key}
+            fill={s.color}
+            key={s.key}
+            name={s.label}
+            stroke={s.color}
+            yAxisId={s.axis}
+          />
         ))}
       {dual
         .filter((s) => s.mark === "line")

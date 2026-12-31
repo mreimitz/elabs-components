@@ -2706,6 +2706,20 @@ describe('AutoChart type "dual-axis" validation (RM-121)', () => {
     expect(legend.textContent).not.toContain("orders");
   });
 
+  it("names an area series by its label in the legend, not its dataKey (#610)", () => {
+    const spec: ChartSpec = {
+      ...rightColumnSpec,
+      series: [
+        { key: "orders", mark: "area", axis: "right", label: "Orders" },
+        { key: "revenue", label: "Revenue" },
+      ],
+    };
+    const { getByRole } = render(<AutoChart spec={spec} height={280} />);
+    expect(getByRole("group", { name: "Chart legend" })).toHaveTextContent(
+      /^Left scale\s*Revenue\s*Right scale\s*Orders$/,
+    );
+  });
+
   it("hovering the line's legend item dims the column series", async () => {
     const { container, getByRole } = render(<AutoChart spec={rightColumnSpec} height={280} />);
     const legend = getByRole("group", { name: "Chart legend" });
