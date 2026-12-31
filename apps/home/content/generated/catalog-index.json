@@ -5231,7 +5231,7 @@
     "summary": "Fades and lifts its content in the first time it scrolls into view — once, never re-hiding.",
     "question": "",
     "block": null,
-    "stories": 5,
+    "stories": 6,
     "first": "display-revealonenter--default",
     "featured": 0
   },

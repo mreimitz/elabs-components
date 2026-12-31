@@ -37210,6 +37210,12 @@
             "optional": true,
             "type": "boolean",
             "description": "Reveal each direct child in turn (60 ms × `--motion-factor` apart) instead of the whole."
+          },
+          {
+            "name": "onEnter",
+            "optional": true,
+            "type": "() => void",
+            "description": "Called once, the first time any part of the element is on screen — the seam for work that should wait until the content is seen (preload an engine, start a query). It does not depend on the animation: it also fires under reduced motion, and shortly after mount for content that is already on screen. Without `IntersectionObserver` it fires on mount."
           }
         ],
         "variants": null,
@@ -37226,6 +37232,11 @@
         "id": "display-revealonenter--stagger",
         "name": "Stagger",
         "description": "Each child reveals 60 ms × `--motion-factor` after the one before."
+      },
+      {
+        "id": "display-revealonenter--on-enter",
+        "name": "On Enter",
+        "description": "`onEnter` fires once, the first time the content is on screen — the place to start a preload."
       },
       {
         "id": "display-revealonenter--dark",
