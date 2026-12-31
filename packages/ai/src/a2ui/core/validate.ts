@@ -413,8 +413,7 @@ function checkNode(
 ): void {
   const report: Report = (e) => errors.push({ ...e, node: path });
   const warn: Report = (e) => warnings.push({ ...e, node: path });
-  if (place && typeof node === "string")
-    checkPlace(A2UI_TEXT_CHILD, place, path, catalog, report);
+  if (place && typeof node === "string") checkPlace(A2UI_TEXT_CHILD, place, path, catalog, report);
   if (typeof node === "string") return;
   if (!isA2uiElement(node)) {
     report({

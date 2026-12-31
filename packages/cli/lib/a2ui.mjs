@@ -35,8 +35,7 @@ export const FULL_CATALOG_SCHEMA = { ...A2UI_CATALOG_SCHEMA, ...CHARTS_A2UI_CATA
 /** The stricter catalogs `--profile` can name. */
 export const A2UI_PROFILES = { [SITE_SAFE_PROFILE.profile]: SITE_SAFE_PROFILE };
 
-const catalogOf = (profile) =>
-  profile ? A2UI_PROFILES[profile].components : FULL_CATALOG_SCHEMA;
+const catalogOf = (profile) => (profile ? A2UI_PROFILES[profile].components : FULL_CATALOG_SCHEMA);
 
 const PKG_SHORT = {
   builtin: "builtin",

@@ -149,7 +149,8 @@ function renderNode(node: A2uiNode, path: string, ctx: RenderCtx): ReactNode {
     const schema = entry.schema.props[name];
     props[name] =
       schema?.type === "node" || entry.schema.slots?.[name]
-        ? renderPropValue(value, `${path}.props.${name}`, ctx) : value;
+        ? renderPropValue(value, `${path}.props.${name}`, ctx)
+        : value;
   }
   for (const [event, action] of Object.entries(node.on ?? {})) {
     const handlerName = entry.schema.events[event];

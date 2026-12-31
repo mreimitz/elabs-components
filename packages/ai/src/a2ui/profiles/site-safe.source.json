@@ -1,5 +1,5 @@
 {
-  "$comment": "The `site-safe` profile SOURCE (#638): the blocks a stored website page may use. `pnpm gen` (packages/cli/scripts/gen-a2ui-catalog.mjs, `buildProfile`) merges each entry with the manifest. To add a block, add ONE entry here and run `pnpm gen`. Every entry needs: `package` (default ui), `status` \"approved\", `phase`, `summary`, `props` (an allow list; `{}` takes type, default and description from the manifest; a free string becomes `text`, so give it a `maxLength`; a string that is not shown, such as an id or a link target, needs a `pattern`), `slots` (node props: `{ \"accepts\": [types or \"text\"], \"max\" }`), `children` (false; true for blocks; \"text\" for text and blocks), `parents` ([] for a root), `rendering` and `guidance`. Children are derived from `parents`: a block that names Page as a parent becomes a child of Page. A block a slot accepts must name the slot's owner in `parents`. A prop with a `shape` may leave fields out with `without`. The build stops on anything open: `any`, an untyped array or object, className, style, a free-text link or colour. profileVersion is semver of the rules: major when a tree that validated before no longer does.",
+  "$comment": "The `site-safe` profile SOURCE (#638): the blocks a stored website page may use. `pnpm gen` (packages/cli/scripts/gen-a2ui-catalog.mjs, `buildProfile`) merges each entry with the manifest. To add a block, add ONE entry here and run `pnpm gen`. Every entry needs: `package` (default ui), `status` \"approved\", `phase`, `summary`, `props` (an allow list; `{}` takes type, default and description from the manifest; a free string becomes `text`, so give it a `maxLength`; a string that is not shown, such as an id or a link target, needs a `pattern`), `slots` (node props: `{ \"accepts\": [types or \"text\"], \"max\" }`), `children` (false; true for blocks; \"text\" for text and blocks), `parents` ([] for a root), `rendering` and `guidance`. Children are derived from `parents`: a block that names Page as a parent becomes a child of Page. A block a slot accepts must name the slot's owner in `parents`. A prop with a `shape` may leave fields out with `without`. The build stops on anything open: `any`, an untyped array or object, className, a `style` that is not a closed list, a free-text link or colour. profileVersion is semver of the rules: major when a tree that validated before no longer does.",
   "profile": "site-safe",
   "profileVersion": "1.0.0",
   "components": {
@@ -65,7 +65,7 @@
           "type": "object",
           "required": true,
           "description": "The chart: rows in `data`, the category field in `x`, the value fields in `series`; the mark is picked from the data when `type` is left out.",
-          "without": ["source.href", "symbols.style", "shapes[].style"]
+          "without": ["source.href", "shapes[].style"]
         },
         "plotHeight": {}
       },

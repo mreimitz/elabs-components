@@ -492,99 +492,99 @@ export function assertProseCoverage(source) {
  * Throws on a type the manifest lacks.
  */
 function buildEntry(type, src, { manifest, definitions, responsiveFieldShapes }) {
-    if (src.propsMode !== undefined && src.propsMode !== "listed")
-      throw new Error(
-        `catalog.source.json: "${type}" has propsMode ${JSON.stringify(src.propsMode)} — the only value is "listed"`,
-      );
-    const listed = src.propsMode === "listed";
-    const pkgName = src.package || UI;
-    const pkg = manifest.packages?.[pkgName];
-    if (!pkg) throw new Error(`manifest has no ${pkgName} package — run \`pnpm gen\` first`);
-    const exported = new Set((pkg.components || []).map((c) => c.name));
-    const entry = {
-      ...(src.builtin ? { builtin: true } : {}),
-      children: Boolean(src.children),
-      props: {},
-      events: src.events || {},
-      source: src.builtin ? "builtin" : pkgName,
-    };
-    if (!src.builtin) {
-      if (!exported.has(type))
-        throw new Error(`catalog.source.json names "${type}", which ${pkgName} does not export`);
-      const ui = pkg;
-      const table = ui.props?.[type];
-      const props = {};
-      const omit = new Set(src.omit || []);
-      // This type's own row in the definitions snapshot, when it has one (a base chart/part/
-      // surface component does; a composite like AutoChart does not).
-      const ownFields = definitions[pkgName]?.[type]?.fields || {};
-      for (const p of table?.props || []) {
-        if (NEVER.test(p.name) || omit.has(p.name)) continue;
-        let schema = propSchemaFromType(p.type);
-        const field = ownFields[p.name];
-        // A snapshot `responsive` field — this type's own, or (AutoChart) the name-keyed
-        // fallback for a `Responsive<…>`-typed prop with no snapshot row of its own — always
-        // wins over the generic textual guess: it is the real breakpoint list and shape.
-        const responsiveField =
-          field?.kind === "responsive"
-            ? field
-            : /^Responsive</.test(String(p.type))
-              ? responsiveFieldShapes[p.name]
-              : undefined;
-        if (responsiveField) {
-          schema = responsiveSchemaFromField(responsiveField);
-        } else if (field?.kind === "enum" && Array.isArray(field.values)) {
-          // An enum whose manifest type is an unresolvable alias (`ChartPalette`,
-          // `ChartStatus`) has no literal-union text to read the values off — the snapshot
-          // does.
-          schema = {
-            type: typeof field.values[0] === "number" ? "number" : "string",
-            enum: field.values,
-          };
-        }
-        // A prop whose type the manifest cannot name (`any`) is unknowable to an agent too
-        // — it enters the catalog only through an explicit source override. A prop wrapped
-        // in `Responsive<…>` or resolved to a real enum above is never bare `any`, though.
-        if (
-          !schema ||
-          (schema.type === "any" && !schema.anyOf && !schema.enum && !src.props?.[p.name])
-        )
-          continue;
-        if (!p.optional) schema.required = true;
-        // Deprecated names STAY (never dropped) until 6.0.0, flagged and still valid
-        // (ADR 0042 §8) — never a hand list of names, always read off the data.
-        const deprecated = deprecationFromProp(p);
-        const desc = propDescription(p.description, deprecated);
-        if (desc) schema.description = desc;
-        if (deprecated) schema.deprecated = true;
-        // Default: the snapshot field's own (a real JS value), else the manifest's
-        // `defaultValue` (source text, safely parsed) — AutoChart, with no snapshot row,
-        // always falls to the manifest tier.
-        const defaultValue = field?.default !== undefined ? field.default : manifestDefault(p);
-        if (defaultValue !== undefined) schema.default = defaultValue;
-        props[p.name] = schema;
+  if (src.propsMode !== undefined && src.propsMode !== "listed")
+    throw new Error(
+      `catalog.source.json: "${type}" has propsMode ${JSON.stringify(src.propsMode)} — the only value is "listed"`,
+    );
+  const listed = src.propsMode === "listed";
+  const pkgName = src.package || UI;
+  const pkg = manifest.packages?.[pkgName];
+  if (!pkg) throw new Error(`manifest has no ${pkgName} package — run \`pnpm gen\` first`);
+  const exported = new Set((pkg.components || []).map((c) => c.name));
+  const entry = {
+    ...(src.builtin ? { builtin: true } : {}),
+    children: Boolean(src.children),
+    props: {},
+    events: src.events || {},
+    source: src.builtin ? "builtin" : pkgName,
+  };
+  if (!src.builtin) {
+    if (!exported.has(type))
+      throw new Error(`catalog.source.json names "${type}", which ${pkgName} does not export`);
+    const ui = pkg;
+    const table = ui.props?.[type];
+    const props = {};
+    const omit = new Set(src.omit || []);
+    // This type's own row in the definitions snapshot, when it has one (a base chart/part/
+    // surface component does; a composite like AutoChart does not).
+    const ownFields = definitions[pkgName]?.[type]?.fields || {};
+    for (const p of table?.props || []) {
+      if (NEVER.test(p.name) || omit.has(p.name)) continue;
+      let schema = propSchemaFromType(p.type);
+      const field = ownFields[p.name];
+      // A snapshot `responsive` field — this type's own, or (AutoChart) the name-keyed
+      // fallback for a `Responsive<…>`-typed prop with no snapshot row of its own — always
+      // wins over the generic textual guess: it is the real breakpoint list and shape.
+      const responsiveField =
+        field?.kind === "responsive"
+          ? field
+          : /^Responsive</.test(String(p.type))
+            ? responsiveFieldShapes[p.name]
+            : undefined;
+      if (responsiveField) {
+        schema = responsiveSchemaFromField(responsiveField);
+      } else if (field?.kind === "enum" && Array.isArray(field.values)) {
+        // An enum whose manifest type is an unresolvable alias (`ChartPalette`,
+        // `ChartStatus`) has no literal-union text to read the values off — the snapshot
+        // does.
+        schema = {
+          type: typeof field.values[0] === "number" ? "number" : "string",
+          enum: field.values,
+        };
       }
-      Object.assign(props, variantAxes(table?.extends, ui.variants));
-      entry.props = listed ? listedProps(type, src, props) : props;
-      const purpose = ui.intent?.[type]?.purpose;
-      if (purpose) entry.summary = purpose;
+      // A prop whose type the manifest cannot name (`any`) is unknowable to an agent too
+      // — it enters the catalog only through an explicit source override. A prop wrapped
+      // in `Responsive<…>` or resolved to a real enum above is never bare `any`, though.
+      if (
+        !schema ||
+        (schema.type === "any" && !schema.anyOf && !schema.enum && !src.props?.[p.name])
+      )
+        continue;
+      if (!p.optional) schema.required = true;
+      // Deprecated names STAY (never dropped) until 6.0.0, flagged and still valid
+      // (ADR 0042 §8) — never a hand list of names, always read off the data.
+      const deprecated = deprecationFromProp(p);
+      const desc = propDescription(p.description, deprecated);
+      if (desc) schema.description = desc;
+      if (deprecated) schema.deprecated = true;
+      // Default: the snapshot field's own (a real JS value), else the manifest's
+      // `defaultValue` (source text, safely parsed) — AutoChart, with no snapshot row,
+      // always falls to the manifest tier.
+      const defaultValue = field?.default !== undefined ? field.default : manifestDefault(p);
+      if (defaultValue !== undefined) schema.default = defaultValue;
+      props[p.name] = schema;
     }
-    // Source overrides win per prop (they are the curated, agent-facing truth).
-    for (const [name, { shape, ...override }] of Object.entries(src.props || {})) {
-      const base = entry.props[name] || {};
-      if (shape !== undefined && !Object.hasOwn(SHAPES, shape))
-        throw new Error(`catalog.source.json: "${type}.${name}" names unknown shape "${shape}"`);
-      const nested = shape === undefined ? {} : SHAPES[shape]();
-      entry.props[name] = {
-        ...base,
-        ...(listed ? withoutDeprecated(nested) : nested),
-        ...override,
-        type: override.type || (override.enum ? typeof override.enum[0] : base.type) || "any",
-      };
-    }
-    if (src.summary) entry.summary = src.summary;
-    entry.props = sortKeys(entry.props);
-    return entry;
+    Object.assign(props, variantAxes(table?.extends, ui.variants));
+    entry.props = listed ? listedProps(type, src, props) : props;
+    const purpose = ui.intent?.[type]?.purpose;
+    if (purpose) entry.summary = purpose;
+  }
+  // Source overrides win per prop (they are the curated, agent-facing truth).
+  for (const [name, { shape, ...override }] of Object.entries(src.props || {})) {
+    const base = entry.props[name] || {};
+    if (shape !== undefined && !Object.hasOwn(SHAPES, shape))
+      throw new Error(`catalog.source.json: "${type}.${name}" names unknown shape "${shape}"`);
+    const nested = shape === undefined ? {} : SHAPES[shape]();
+    entry.props[name] = {
+      ...base,
+      ...(listed ? withoutDeprecated(nested) : nested),
+      ...override,
+      type: override.type || (override.enum ? typeof override.enum[0] : base.type) || "any",
+    };
+  }
+  if (src.summary) entry.summary = src.summary;
+  entry.props = sortKeys(entry.props);
+  return entry;
 }
 
 const buildContext = (manifest, definitions) => ({
@@ -623,7 +623,9 @@ const LINK_NAME = /^(href|src|url)$/i;
 
 /** Stop the build when a profile prop called `name`, at any depth, is a hole. */
 function refuseUnsafe(name, schema, path, refuse, { paintDecided }) {
-  if (NEVER_IN_PROFILE.test(name)) refuse(path, "may not be in a stored tree");
+  // A closed list is a word, not CSS: a number format's `style` is "currency" or "percent".
+  if (NEVER_IN_PROFILE.test(name) && !(name === "style" && schema.enum))
+    refuse(path, "may not be in a stored tree");
   if (LINK_NAME.test(name) && hasFreeText(schema)) refuse(path, "is a link that takes free text");
   if (!paintDecided && PAINT_NAME.test(name) && hasFreeText(schema))
     refuse(path, "is named like paint and takes free text");
@@ -683,7 +685,12 @@ function closedSchema(schema, path, refuse, opts) {
         }),
       );
     if (schema.additionalProperties)
-      out.additionalProperties = closedSchema(schema.additionalProperties, `${path}{}`, refuse, opts);
+      out.additionalProperties = closedSchema(
+        schema.additionalProperties,
+        `${path}{}`,
+        refuse,
+        opts,
+      );
   }
   return out;
 }

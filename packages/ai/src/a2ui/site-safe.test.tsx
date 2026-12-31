@@ -203,6 +203,9 @@ const MUTATIONS: Record<string, (tree: Obj, places: Places, r: Random) => boolea
   },
 };
 
+/** A chart's `style` is one of these words (a number format, a marker, a line), never CSS. */
+const STYLE_WORDS = "number currency percent filled hollow solid dashed dotted".split(" ");
+
 /** Written without the schemas: what an accepted tree may never hold, whatever they say. */
 function forbidden(v: unknown, path = "", inData = false): string[] {
   if (Array.isArray(v)) return v.flatMap((item, i) => forbidden(item, `${path}[${i}]`, inData));
@@ -211,7 +214,8 @@ function forbidden(v: unknown, path = "", inData = false): string[] {
     const here = `${path}.${key}`;
     const bad =
       !inData &&
-      (/^(className|style|css|on[A-Z].*|href|src|url)$/.test(key) ||
+      (/^(className|css|on[A-Z].*|href|src|url)$/.test(key) ||
+        (key === "style" && !STYLE_WORDS.includes(item as string)) ||
         (/colou?r$|fill$|stroke$|background/i.test(key) && COLOURS.includes(item as string)));
     // A data row's columns are the author's own names, not props.
     return [...(bad ? [here] : []), ...forbidden(item, here, inData || /^\.?data$/.test(key))];
@@ -325,8 +329,9 @@ describe("composition", () => {
     expect(problems(hero({ actions: ["text"] }), SLOTS)).toEqual([
       `slot-violation@${at}.actions[0]`,
     ]);
-    expect(problems(hero({ actions: { type: "Hero", props: { title: "x", note: "n" } } }), SLOTS))
-      .toEqual([`slot-violation@${at}.actions`]);
+    expect(
+      problems(hero({ actions: { type: "Hero", props: { title: "x", note: "n" } } }), SLOTS),
+    ).toEqual([`slot-violation@${at}.actions`]);
     expect(problems(hero({ note: undefined }), SLOTS)).toEqual([`missing-prop@${at}.note`]);
     expect(problems(page(link), SLOTS)).toEqual(["parent-violation@root.children[0]"]);
   });

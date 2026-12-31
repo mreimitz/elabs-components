@@ -72,8 +72,10 @@ test("a new entry: listed props only, slots kept apart, children derived from pa
 test("the published site-safe set has no open prop, no way to style and no free link", () => {
   const text = JSON.stringify(build({}));
   assert.doesNotMatch(text, /"type":"(any|node)"(?!,"anyOf")/);
-  assert.doesNotMatch(text, /"(className|style|href|colors|thumbProps|activeFill|inactiveFill)":/);
+  assert.doesNotMatch(text, /"(className|href|colors|thumbProps|activeFill|inactiveFill)":/);
   assert.doesNotMatch(text, /"deprecated"/);
+  // `style` survives only as a closed word list, such as a number format's "currency".
+  assert.doesNotMatch(text, /"style":\{(?!"type":"string","enum")/);
 });
 
 test("an entry that leaves something open or contradictory stops the build", () => {
@@ -90,7 +92,14 @@ test("an entry that leaves something open or contradictory stops the build", () 
     [{ props: { className: { type: "string" } } }, /may not list "className"/],
     [{ props: { href: { type: "string" } } }, /"Hero\.href" is a link that takes free text/],
     [
-      { props: { tiles: { type: "array", items: { type: "object", properties: { fill: { type: "text" } } } } } },
+      {
+        props: {
+          tiles: {
+            type: "array",
+            items: { type: "object", properties: { fill: { type: "text" } } },
+          },
+        },
+      },
       /"Hero\.tiles\[\]\.fill" is named like paint/,
     ],
     [{ props: { inkColor: { type: "string" } } }, /"Hero\.inkColor" is named like paint/],
