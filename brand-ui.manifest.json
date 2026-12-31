@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T12:19:45.185Z",
+  "generatedAt": "2026-12-31T13:25:30.249Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -38709,6 +38709,14 @@
           "module": "packages/editor/src/diff-editor/index.ts"
         },
         {
+          "name": "DirectiveViewProps",
+          "module": "packages/editor/src/markdown-editor/index.ts"
+        },
+        {
+          "name": "DirectiveViews",
+          "module": "packages/editor/src/markdown-editor/index.ts"
+        },
+        {
           "name": "EditorAction",
           "module": "packages/editor/src/code-editor/index.ts"
         },
@@ -39124,6 +39132,12 @@
               "optional": true,
               "type": "EmbedAssetFn",
               "description": "Host-provided callback for image paste/drop embedding. When set, the editor intercepts paste and drop events that contain image files, shows an inline \"uploading…\" placeholder, calls this function with the `File`, and on resolve inserts `![filename](returnedPath)` in the document. On reject the placeholder is removed and an inline error chip (+ toast) is shown — the document never contains a broken image. If not set, the editor's default paste/drop behavior is unchanged. The library NEVER stores assets — all persistence is the host's responsibility."
+            },
+            {
+              "name": "directiveViews",
+              "optional": true,
+              "type": "DirectiveViews",
+              "description": "Your own React views for markdown directives, by name: `{ kpi: KpiView }` renders `::kpi{…}` and `:::kpi{…}` with `KpiView` instead of the \"unknown block\" alert. A built-in name (`card`, `metric`, …) replaces that view. The view gets {@link DirectiveViewProps} and changes its directive through `updateAttributes`; a directive nobody changes keeps its exact source text. Define view components outside render, or they remount every time. Keyboard: Enter on the selected directive focuses the view's first control, Escape returns to the editor. For the read-only render, register the same name in `MarkdownPreview`'s `extensions`."
             }
           ]
         }
@@ -39602,6 +39616,14 @@
             {
               "name": "DecisionStatus",
               "module": "packages/editor/src/ai-objects/index.ts"
+            },
+            {
+              "name": "DirectiveViewProps",
+              "module": "packages/editor/src/markdown-editor/index.ts"
+            },
+            {
+              "name": "DirectiveViews",
+              "module": "packages/editor/src/markdown-editor/index.ts"
             },
             {
               "name": "DocumentOutlineProps",

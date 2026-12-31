@@ -65,7 +65,8 @@ import {
   type IterationEditHandler,
 } from "../markdown-iteration/edit-context";
 import { parseMarkdownOutline } from "../markdown-outline";
-import { directivePlugins } from "./directive-nodes";
+import { DirectiveViewsContext, type DirectiveViews } from "./custom-directive-view";
+import { customDirectiveNames, directivePlugins } from "./directive-nodes";
 import { directiveViewPlugins } from "./directive-views";
 import { exitKeymapPlugins } from "./exit-keymap";
 import { configureHeadingIds, findHeadingById, headingIdPlugins } from "./heading-ids";
@@ -183,6 +184,20 @@ export interface MarkdownEditorProps extends Omit<
    * The library NEVER stores assets — all persistence is the host's responsibility.
    */
   onEmbedAsset?: EmbedAssetFn;
+  /**
+   * Your own React views for markdown directives, by name: `{ kpi: KpiView }`
+   * renders `::kpi{…}` and `:::kpi{…}` with `KpiView` instead of the "unknown
+   * block" alert. A built-in name (`card`, `metric`, …) replaces that view.
+   *
+   * The view gets {@link DirectiveViewProps} and changes its directive through
+   * `updateAttributes`; a directive nobody changes keeps its exact source text.
+   * Define view components outside render, or they remount every time.
+   *
+   * Keyboard: Enter on the selected directive focuses the view's first control,
+   * Escape returns to the editor. For the read-only render, register the same
+   * name in `MarkdownPreview`'s `extensions`.
+   */
+  directiveViews?: DirectiveViews;
 }
 
 export type { EmbedAssetFn };
@@ -197,6 +212,7 @@ interface ViewProps {
   calc?: CalcEditorHooks;
   completions?: EditorCompletionProvider[];
   onEmbedAsset?: EmbedAssetFn;
+  directiveNamesKey: string;
 }
 
 /**
@@ -230,6 +246,7 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
     calc,
     completions,
     onEmbedAsset,
+    directiveNamesKey,
   },
   ref,
 ) {
@@ -310,6 +327,7 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
           ctx.set(rootCtx, root);
           ctx.set(defaultValueCtx, lastMarkdown.current);
           configureHeadingIds(ctx);
+          ctx.set(customDirectiveNames.key, new Set(JSON.parse(directiveNamesKey) as string[]));
           ctx.update(editorViewOptionsCtx, (prev) => ({
             ...prev,
             editable: () => !readOnly,
@@ -359,7 +377,7 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
       }
       return editor;
     },
-    [readOnly, ariaLabel, slashEnabled, calcEnabled, completionsEnabled],
+    [readOnly, ariaLabel, slashEnabled, calcEnabled, completionsEnabled, directiveNamesKey],
   );
 
   const [loading, getInstance] = useInstance();
@@ -512,6 +530,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       calc,
       completions,
       onEmbedAsset,
+      directiveViews,
       className,
       style,
       ...props
@@ -521,6 +540,9 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     // Capture the initial value once; later `value` changes flow through the
     // controlled-sync effect, not a remount.
     const initialValue = useRef(value ?? defaultValue ?? "").current;
+    // The parser only needs the NAMES, so a new `directiveViews` object with the
+    // same names swaps the views in place and never rebuilds the editor.
+    const directiveNamesKey = JSON.stringify(Object.keys(directiveViews ?? {}).sort());
 
     return (
       <div
@@ -541,20 +563,23 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         {...props}
       >
         <MilkdownProvider>
-          <ProsemirrorAdapterProvider>
-            <MarkdownEditorView
-              ref={ref}
-              initialValue={initialValue}
-              value={value}
-              onChange={onChange}
-              readOnly={readOnly}
-              ariaLabel={ariaLabel}
-              slashMenu={slashMenu}
-              calc={calc}
-              completions={completions}
-              onEmbedAsset={onEmbedAsset}
-            />
-          </ProsemirrorAdapterProvider>
+          <DirectiveViewsContext.Provider value={directiveViews}>
+            <ProsemirrorAdapterProvider>
+              <MarkdownEditorView
+                ref={ref}
+                initialValue={initialValue}
+                value={value}
+                onChange={onChange}
+                readOnly={readOnly}
+                ariaLabel={ariaLabel}
+                slashMenu={slashMenu}
+                calc={calc}
+                completions={completions}
+                onEmbedAsset={onEmbedAsset}
+                directiveNamesKey={directiveNamesKey}
+              />
+            </ProsemirrorAdapterProvider>
+          </DirectiveViewsContext.Provider>
         </MilkdownProvider>
       </div>
     );

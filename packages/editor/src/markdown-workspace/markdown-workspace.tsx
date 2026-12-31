@@ -49,7 +49,12 @@ import {
 } from "../lib/editor-content-access";
 import { parseFrontmatter } from "../lib/markdown/frontmatter";
 import { mergeNormalizedEdit } from "../lib/markdown/merge";
-import { MarkdownEditor, type MarkdownEditorHandle, type EmbedAssetFn } from "../markdown-editor";
+import {
+  MarkdownEditor,
+  type DirectiveViews,
+  type EmbedAssetFn,
+  type MarkdownEditorHandle,
+} from "../markdown-editor";
 import { parseMarkdownOutline } from "../markdown-outline";
 import { BRAND_SLASH_COMMANDS, type SlashCommand } from "../markdown-editor/slash";
 // MonacoSlashMenu + parseShortcut are imported from their files (NOT the slash
@@ -172,6 +177,12 @@ export interface MarkdownWorkspaceProps extends Omit<
    */
   onEmbedAsset?: EmbedAssetFn;
   /**
+   * Your own React views for markdown directives in the WYSIWYG pane. Forwarded
+   * to {@link MarkdownEditor}; see `MarkdownEditorProps.directiveViews`. The split
+   * preview renders the same names through `extensions`.
+   */
+  directiveViews?: DirectiveViews;
+  /**
    * Custom directive and fence renderers for the preview beside the source in
    * split mode. The same value as `MarkdownPreview`'s `extensions`.
    */
@@ -231,6 +242,7 @@ export const MarkdownWorkspace = forwardRef<MarkdownWorkspaceHandle, MarkdownWor
       calc,
       completions,
       onEmbedAsset,
+      directiveViews,
       extensions,
       resolveWikilink,
       resolveTransclusion,
@@ -767,6 +779,7 @@ export const MarkdownWorkspace = forwardRef<MarkdownWorkspaceHandle, MarkdownWor
                 calc={calc}
                 completions={completions}
                 onEmbedAsset={onEmbedAsset}
+                directiveViews={directiveViews}
                 className="border-0"
               />
             </div>

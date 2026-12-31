@@ -4405,7 +4405,7 @@
     "summary": "The WYSIWYG markdown surface; the Monaco SOURCE editor is Editor/CodeEditor and the read-only render is Editor/MarkdownPreview — see [Choosing between similar components](?path=/docs/docs-choosing-between-similar-components--docs).",
     "question": "",
     "block": null,
-    "stories": 11,
+    "stories": 12,
     "first": "editor-markdowneditor--default",
     "featured": 0
   },
@@ -4419,7 +4419,7 @@
     "summary": "The EDITOR preview pane, which understands the brand ::: directives.",
     "question": "",
     "block": null,
-    "stories": 3,
+    "stories": 4,
     "first": "editor-markdownpreview--brand-dialect",
     "featured": 0
   },
@@ -4461,7 +4461,7 @@
     "summary": "A markdown editing workspace: the editor with its outline, preview and toolbar arranged as one document surface.",
     "question": "",
     "block": null,
-    "stories": 9,
+    "stories": 10,
     "first": "editor-markdownworkspace--split",
     "featured": 1
   },

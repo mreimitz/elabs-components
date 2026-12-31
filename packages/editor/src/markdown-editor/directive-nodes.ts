@@ -2,7 +2,7 @@
  * WYSIWYG support for the brand `:::` directives inside the Milkdown editor.
  *
  * Adds remark-directive to Milkdown's pipeline (so `:::card` / `:::callout` /
- * `:::timeline` / `::metric` PARSE and SERIALIZE — lossless round-trip), plus two
+ * `:::timeline` / `::metric` PARSE and SERIALIZE; an unedited one keeps its bytes), plus two
  * generic ProseMirror node schemas:
  *   - a CONTAINER node (editable body) for `:::` block directives
  *   - a LEAF node (atomic) for `::` directives like `::metric`
@@ -14,17 +14,27 @@
  * WYSIWYG surface a matching, editable representation.
  */
 import type { MilkdownPlugin } from "@milkdown/kit/ctx";
-import { $nodeSchema, $remark } from "@milkdown/kit/utils";
+import { $ctx, $nodeSchema, $remark } from "@milkdown/kit/utils";
 import { directiveFromMarkdown, directiveToMarkdown } from "mdast-util-directive";
 import { directive } from "micromark-extension-directive";
 import type { Processor } from "unified";
 
-interface DirectiveMdast {
-  type: string;
-  name?: string;
-  attributes?: Record<string, string> | null;
-  children?: unknown[];
-}
+import {
+  attachDirectiveSources,
+  keepSource,
+  keptSource,
+  rememberBody,
+  type DirectiveMdast,
+} from "./directive-source";
+
+/**
+ * Names of container directives with a custom view. Their `[label]` goes to the
+ * view as a prop; for every other container it stays a paragraph in the body.
+ */
+export const customDirectiveNames = $ctx<ReadonlySet<string>, "brandCustomDirectiveNames">(
+  new Set(),
+  "brandCustomDirectiveNames",
+);
 
 /**
  * remark-directive, BLOCK forms only (`::leaf`, `:::container`).
@@ -35,8 +45,11 @@ interface DirectiveMdast {
  * serializer then escaped every `word:Word` as `word\:Word`. This variant drops the
  * inline tokenizer and the matching escape rule, so inline colons stay ordinary text
  * both ways.
+ *
+ * It also attaches each directive's source text, so what nobody edited is
+ * written back exactly as it was (see directive-source.ts).
  */
-function remarkBlockDirectives(this: Processor): void {
+function remarkBlockDirectives(this: Processor) {
   const data = this.data() as Record<string, unknown[] | undefined>;
   const micromark = (data.micromarkExtensions ??= []);
   const from = (data.fromMarkdownExtensions ??= []);
@@ -48,20 +61,33 @@ function remarkBlockDirectives(this: Processor): void {
   serializer.unsafe = (serializer.unsafe ?? []).filter(
     (rule) => !(rule.character === ":" && rule.inConstruct !== undefined && !rule.atBreak),
   );
+  for (const type of ["containerDirective", "leafDirective"] as const) {
+    const handler = serializer.handlers?.[type];
+    if (handler) serializer.handlers![type] = keepSource(handler);
+  }
   to.push(serializer);
+  return (tree: unknown, file: { value?: unknown }) =>
+    attachDirectiveSources(
+      tree as DirectiveMdast,
+      typeof file.value === "string" ? file.value : undefined,
+    );
 }
 
 /** Add block directives to Milkdown's unified processor (parse + stringify). */
 export const directiveRemark = $remark("brandDirective", () => remarkBlockDirectives);
 
 /** `:::name` block directives → an editable container node with branded chrome. */
-export const containerDirectiveSchema = $nodeSchema("brand_container_directive", () => ({
+export const containerDirectiveSchema = $nodeSchema("brand_container_directive", (ctx) => ({
   content: "block+",
   group: "block",
   defining: true,
   attrs: {
     name: { default: "card" },
     attributes: { default: {} as Record<string, string> },
+    /** Verbatim `[label]` text. */
+    label: { default: null },
+    /** The markdown this node was parsed from, a `DirectiveSource`. */
+    source: { default: null },
   },
   parseDOM: [
     {
@@ -71,6 +97,7 @@ export const containerDirectiveSchema = $nodeSchema("brand_container_directive",
         return {
           name: dom.getAttribute("data-brand-directive") ?? "card",
           attributes: JSON.parse(dom.getAttribute("data-brand-attrs") ?? "{}"),
+          label: dom.getAttribute("data-brand-label"),
         };
       },
     },
@@ -84,6 +111,7 @@ export const containerDirectiveSchema = $nodeSchema("brand_container_directive",
       {
         "data-brand-directive": name,
         "data-brand-attrs": JSON.stringify(attrs),
+        "data-brand-label": node.attrs.label,
         class: `brand-directive brand-directive--${name}`,
         "data-callout-type": name === "callout" ? (attrs.type ?? "note") : null,
       },
@@ -97,32 +125,57 @@ export const containerDirectiveSchema = $nodeSchema("brand_container_directive",
     match: (node) => (node as DirectiveMdast).type === "containerDirective",
     runner: (state, node, type) => {
       const d = node as DirectiveMdast;
-      state.openNode(type, { name: d.name ?? "card", attributes: d.attributes ?? {} });
-      state.next((d.children ?? []) as never);
+      const name = d.name ?? "card";
+      const source = d.data?.source;
+      const label = ctx.get(customDirectiveNames.key).has(name) ? source?.label : undefined;
+      const children = d.children ?? [];
+      const body = label === undefined ? children : children.filter((c) => !c.data?.directiveLabel);
+      state.openNode(type, {
+        name,
+        attributes: d.attributes ?? {},
+        label: label ?? null,
+        source: source ?? null,
+      });
+      state.next(body as never);
       state.closeNode();
+      const created = state.top()?.content.at(-1);
+      if (source && created?.type === type) rememberBody(source, created.content);
     },
   },
   toMarkdown: {
     match: (node) => node.type.name === "brand_container_directive",
     runner: (state, node) => {
+      const keep = keptSource(ctx, node);
       state.openNode("containerDirective", undefined, {
         name: node.attrs.name,
         attributes: node.attrs.attributes,
+        data: keep ? { keep } : {},
       });
-      state.next(node.content);
+      if (keep?.raw === undefined) {
+        if (node.attrs.label) {
+          state.openNode("paragraph", undefined, { data: { directiveLabel: true } });
+          state.addNode("html", undefined, node.attrs.label);
+          state.closeNode();
+        }
+        state.next(node.content);
+      }
       state.closeNode();
     },
   },
 }));
 
 /** `::name` leaf directives (e.g. `::metric`) → an atomic node with branded chrome. */
-export const leafDirectiveSchema = $nodeSchema("brand_leaf_directive", () => ({
+export const leafDirectiveSchema = $nodeSchema("brand_leaf_directive", (ctx) => ({
   group: "block",
   atom: true,
   isolating: true,
   attrs: {
     name: { default: "metric" },
     attributes: { default: {} as Record<string, string> },
+    /** Verbatim `[label]` text. */
+    label: { default: null },
+    /** The markdown this node was parsed from, a `DirectiveSource`. */
+    source: { default: null },
   },
   parseDOM: [
     {
@@ -132,6 +185,7 @@ export const leafDirectiveSchema = $nodeSchema("brand_leaf_directive", () => ({
         return {
           name: dom.getAttribute("data-brand-leaf") ?? "metric",
           attributes: JSON.parse(dom.getAttribute("data-brand-attrs") ?? "{}"),
+          label: dom.getAttribute("data-brand-label"),
         };
       },
     },
@@ -144,6 +198,7 @@ export const leafDirectiveSchema = $nodeSchema("brand_leaf_directive", () => ({
       {
         "data-brand-leaf": name,
         "data-brand-attrs": JSON.stringify(a),
+        "data-brand-label": node.attrs.label,
         class: `brand-directive brand-directive--leaf brand-directive--${name}`,
         contenteditable: "false",
       },
@@ -156,15 +211,24 @@ export const leafDirectiveSchema = $nodeSchema("brand_leaf_directive", () => ({
     match: (node) => (node as DirectiveMdast).type === "leafDirective",
     runner: (state, node, type) => {
       const d = node as DirectiveMdast;
-      state.addNode(type, { name: d.name ?? "metric", attributes: d.attributes ?? {} });
+      state.addNode(type, {
+        name: d.name ?? "metric",
+        attributes: d.attributes ?? {},
+        label: d.data?.source?.label ?? null,
+        source: d.data?.source ?? null,
+      });
     },
   },
   toMarkdown: {
     match: (node) => node.type.name === "brand_leaf_directive",
     runner: (state, node) => {
-      state.addNode("leafDirective", undefined, undefined, {
+      const keep = keptSource(ctx, node);
+      // An `html` child is written verbatim, so the label is not escaped again.
+      const label = node.attrs.label ? [{ type: "html", value: node.attrs.label }] : undefined;
+      state.addNode("leafDirective", label, undefined, {
         name: node.attrs.name,
         attributes: node.attrs.attributes,
+        data: keep ? { keep } : {},
       });
     },
   },
@@ -173,6 +237,7 @@ export const leafDirectiveSchema = $nodeSchema("brand_leaf_directive", () => ({
 /** All plugins needed to parse, render and serialize brand directives in the editor. */
 export const directivePlugins: MilkdownPlugin[] = [
   directiveRemark,
+  customDirectiveNames,
   containerDirectiveSchema,
   leafDirectiveSchema,
 ].flat() as MilkdownPlugin[];

@@ -454,3 +454,32 @@ test("#670 without the options split mode renders a plain MarkdownPreview", () =
   expect(screen.getByTestId("markdown-preview").innerHTML).toBe(expected);
   expect(expected).toContain("Unknown block: kpi");
 });
+
+// ---------------------------------------------------------------------------
+// #669 — custom directive views in the WYSIWYG pane
+// ---------------------------------------------------------------------------
+
+test("#669 a view's change touches only its own directive's text", async () => {
+  const onChange = vi.fn();
+  const untouched = "::kpi{ title='A \"B\"'  value=1 .wide}\n\n* odd   list\n* two\n";
+  render(
+    <MarkdownWorkspace
+      defaultMode="wysiwyg"
+      defaultValue={`${untouched}\n::kpi{value='5'}\n`}
+      onChange={onChange}
+      directiveViews={{
+        kpi: ({ attributes, updateAttributes }) => (
+          <button type="button" onClick={() => updateAttributes({ ...attributes, value: "6" })}>
+            Raise {attributes.value}
+          </button>
+        ),
+      }}
+    />,
+  );
+  const button = await screen.findByRole("button", { name: "Raise 5" });
+  // The workspace takes its pre-edit baseline shortly after the editor is up.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 150)));
+  fireEvent.click(button);
+  await waitFor(() => expect(onChange).toHaveBeenCalled());
+  expect(onChange.mock.lastCall?.[0]).toBe(`${untouched}\n::kpi{value="6"}\n`);
+});
