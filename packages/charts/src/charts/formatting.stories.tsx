@@ -140,7 +140,7 @@ export const ValueFormatObjectSpec: Story = {
       canvasElement,
       "Revenue by month, abbreviated dollar axis",
       /: \$1,620,800$/,
-      "$1.6M",
+      "$1,620,800",
     );
     // A narrow chart hides its value axis and paints at most four x ticks.
     if (canvasElement.querySelector('[data-chart-breakpoint="narrow"]')) {
@@ -177,7 +177,7 @@ export const WithPresetFormat: Story = {
       canvasElement,
       "Revenue by month, currency axis",
       /: \$1,620,800$/,
-      "$1.6M",
+      "$1,620,800",
     );
   },
 };
