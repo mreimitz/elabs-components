@@ -15563,6 +15563,12 @@
         ],
         "props": [
           {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part was selected: a legend entry or an annotation with an `id`. A row compares two measures, so a click on it stays a datapoint click and reports no series; the axes here are not selectable."
+          },
+          {
             "name": "messages",
             "optional": true,
             "type": "ChartMessages",
@@ -15849,13 +15855,6 @@
             "optional": true,
             "type": "AnnotationChangeHandler",
             "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole.",
-            "from": "ChartEditingProps"
-          },
-          {
-            "name": "onPartSelect",
-            "optional": true,
-            "type": "ChartPartSelectHandler",
-            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button.",
             "from": "ChartEditingProps"
           },
           {
@@ -16151,6 +16150,11 @@
         "id": "charts-editing--horizontal-bars",
         "name": "Horizontal Bars",
         "description": "Horizontal bars: values run along x, and a row note moves from row to row."
+      },
+      {
+        "id": "charts-editing--grouped-rows",
+        "name": "Grouped Rows",
+        "description": "Grouped rows: a row note moves past a group header to the next row."
       },
       {
         "id": "charts-editing--select-series",
@@ -24478,6 +24482,12 @@
         ],
         "props": [
           {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part was selected: an axis, a legend entry or an annotation with an `id`. A click on a point reports no series: this chart has no per-point targets, so a series is reachable through its legend entry only."
+          },
+          {
             "name": "data",
             "optional": false,
             "type": "Record<string, unknown>[]",
@@ -24634,13 +24644,6 @@
             "optional": true,
             "type": "AnnotationChangeHandler",
             "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole.",
-            "from": "ChartEditingProps"
-          },
-          {
-            "name": "onPartSelect",
-            "optional": true,
-            "type": "ChartPartSelectHandler",
-            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button.",
             "from": "ChartEditingProps"
           },
           {
@@ -29910,6 +29913,12 @@
         ],
         "props": [
           {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part was selected: an axis or an annotation with an `id`. Every bar is a step of one running total, so a click on a bar stays a datapoint click and reports no series."
+          },
+          {
             "name": "messages",
             "optional": true,
             "type": "ChartMessages",
@@ -30149,13 +30158,6 @@
             "optional": true,
             "type": "AnnotationChangeHandler",
             "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole.",
-            "from": "ChartEditingProps"
-          },
-          {
-            "name": "onPartSelect",
-            "optional": true,
-            "type": "ChartPartSelectHandler",
-            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button.",
             "from": "ChartEditingProps"
           },
           {

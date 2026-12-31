@@ -1981,6 +1981,9 @@
                                 "additionalProperties": false
                               }
                             ]
+                          },
+                          "id": {
+                            "type": "string"
                           }
                         },
                         "required": ["kind", "x", "y", "text"],
@@ -2039,6 +2042,9 @@
                             },
                             "required": ["id", "value"],
                             "additionalProperties": false
+                          },
+                          "id": {
+                            "type": "string"
                           },
                           "x1": {
                             "anyOf": [
@@ -2118,6 +2124,9 @@
                             "required": ["id", "value"],
                             "additionalProperties": false
                           },
+                          "id": {
+                            "type": "string"
+                          },
                           "y1": {
                             "anyOf": [
                               {
@@ -2185,6 +2194,9 @@
                             "required": ["id", "value"],
                             "additionalProperties": false
                           },
+                          "id": {
+                            "type": "string"
+                          },
                           "x": {
                             "anyOf": [
                               {
@@ -2242,6 +2254,9 @@
                             "required": ["id", "value"],
                             "additionalProperties": false
                           },
+                          "id": {
+                            "type": "string"
+                          },
                           "y": {
                             "anyOf": [
                               {
@@ -2281,6 +2296,9 @@
                                 "pattern": "^var\\(--[a-z][a-z0-9-]*\\)$"
                               }
                             ]
+                          },
+                          "id": {
+                            "type": "string"
                           }
                         },
                         "required": ["kind", "category", "text"],
