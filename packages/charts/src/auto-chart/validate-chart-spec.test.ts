@@ -733,3 +733,83 @@ describe("validateChartSpec — mark fields that say nothing (#674, #675)", () =
     ]);
   });
 });
+
+describe("validateChartSpec — fillBetween (#680)", () => {
+  const line = {
+    type: "line",
+    x: "month",
+    data: [
+      { month: "Jan", sales: 5, plan: 9 },
+      { month: "Feb", sales: 15, plan: 11 },
+    ],
+    series: ["sales", "plan"],
+  };
+  const check = (fillBetween: unknown, extra: object = {}) =>
+    validateChartSpec({ ...line, fillBetween, ...extra });
+  const seen = (result: ReturnType<typeof check>) =>
+    result.issues.map((i) => [i.path, i.code, i.severity ?? "error"]);
+
+  it("accepts a target value and a target series", () => {
+    expect(check([{ series: "sales", to: -4, above: "series-2", label: "Budget" }]).issues).toEqual(
+      [],
+    );
+    expect(check([{ series: "sales", to: { series: "plan" } }], { type: "area" }).issues).toEqual(
+      [],
+    );
+  });
+
+  it.each<[string, unknown, string]>([
+    ["fillBetween", { series: "sales", to: 10 }, "wrong-type"],
+    ["fillBetween[0]", ["sales"], "wrong-type"],
+    ["fillBetween[0].series", [{ to: 10 }], "wrong-type"],
+    ["fillBetween[0].to", [{ series: "sales" }], "invalid-value"],
+    ["fillBetween[0].to", [{ series: "sales", to: "10" }], "invalid-value"],
+    ["fillBetween[0].to", [{ series: "sales", to: Number.NaN }], "invalid-value"],
+    ["fillBetween[0].to", [{ series: "sales", to: Number.POSITIVE_INFINITY }], "invalid-value"],
+    ["fillBetween[0].to", [{ series: "sales", to: { series: 3 } }], "invalid-value"],
+    ["fillBetween[0].to", [{ series: "sales", to: { series: "sales" } }], "invalid-value"],
+    ["fillBetween[0].above", [{ series: "sales", to: 10, above: "#ff0000" }], "invalid-value"],
+    ["fillBetween[0].below", [{ series: "sales", to: 10, below: "red" }], "invalid-value"],
+    ["fillBetween[0].label", [{ series: "sales", to: 10, label: 4 }], "wrong-type"],
+  ])("refuses a malformed %s (%j)", (path, fillBetween, code) => {
+    const result = check(fillBetween);
+    expect(result.ok).toBe(false);
+    expect(seen(result)).toEqual([[path, code, "error"]]);
+  });
+
+  it("warns about an unknown series on either end", () => {
+    const result = check([
+      { series: "ghost", to: 10 },
+      { series: "sales", to: { series: "phantom" } },
+    ]);
+    expect(result.ok).toBe(true);
+    expect(seen(result)).toEqual([
+      ["fillBetween[0].series", "unknown-series", "warning"],
+      ["fillBetween[1].to", "unknown-series", "warning"],
+    ]);
+  });
+
+  it.each<[string, object]>([
+    ["a bar", { type: "bar" }],
+    ["a stream", { type: "stream" }],
+    ["a stacked area", { type: "area", stacked: true }],
+  ])("warns that %s ignores it", (_name, extra) => {
+    const result = check([{ series: "sales", to: 10 }], extra);
+    expect(result.ok).toBe(true);
+    expect(seen(result)).toEqual([["fillBetween", "not-applicable", "warning"]]);
+  });
+
+  it("warns about a target the value axis cannot show", () => {
+    const log = check([{ series: "sales", to: 0 }], { axes: { y: { scale: "log" } } });
+    expect(seen(log)).toEqual([["fillBetween[0].to", "not-applicable", "warning"]]);
+    const pinned = check([{ series: "sales", to: 40 }], { axes: { y: { domain: [0, 20] } } });
+    expect(seen(pinned)).toEqual([["fillBetween[0].to", "not-applicable", "warning"]]);
+  });
+
+  it("warns that a panel of one series has no second one to shade to", () => {
+    const result = check([{ series: "sales", to: { series: "plan" } }], {
+      facet: { by: { series: true } },
+    });
+    expect(seen(result)).toEqual([["fillBetween[0].to", "not-applicable", "warning"]]);
+  });
+});
