@@ -9,7 +9,7 @@ Import from `@elabs-ai/components-editor`. Part of brand-ui — see the root `ll
 - CodeEditor — Monaco-backed editable code editor (controlled/uncontrolled), themed from tokens.
   - avoid: Passing Monaco a hardcoded theme — the bridge reads the active data-theme tokens; never override it.
   - avoid: Using CodeEditor for read-only display — use CodeBlock (@elabs-ai/components-ai, Shiki) for non-editable code.
-  - avoid: Forgetting the worker setup (import "@elabs-ai/components-editor/monaco-environment") — IntelliSense is off without it.
+  - avoid: Forgetting the worker setup (import "@elabs-ai/components-editor/monaco-environment" in Vite, "@elabs-ai/components-editor/monaco-environment-url" in Next.js or webpack) — IntelliSense is off without it.
 - CodeWorkspace
 - CopyButton
 - DiffEditor — The Monaco side-by-side diff surface — the only diff in the library that can be typed into.

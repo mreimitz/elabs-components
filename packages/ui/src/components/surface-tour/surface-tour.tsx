@@ -229,13 +229,17 @@ export interface SurfaceTourProps extends Omit<HTMLAttributes<HTMLElement>, "tit
   tabs: SurfaceTourTab[];
   /** The tab shown first. Default: the first tab. */
   defaultTab?: string;
-  /** Fires when the visitor picks another tab. */
+  /** Fires when the active tab changes: the visitor picked one, or the URL hash named one. */
   onTabChange?: (id: string) => void;
   /** Section heading. */
   title?: ReactNode;
   /** One sentence under the heading. */
   description?: ReactNode;
-  /** When set, the active tab is read from and written to `#<hashKey>=<id>` (no history entries). */
+  /**
+   * When set, the active tab is written to `#<hashKey>=<id>` (no history entries) and follows it,
+   * on load and on every later hash change (in-page links, Back and Forward). An empty hash
+   * returns to the first-shown tab; an unknown id or an unrelated hash changes nothing.
+   */
   hashKey?: string;
   /** Classes for the frame — give it a height so every surface fills the same box. */
   frameClassName?: string;
@@ -258,7 +262,60 @@ function transitionMs(el: Element | null): number {
 
 function readHash(hashKey: string): string | null {
   const match = new RegExp(`^#${hashKey}=([^&]+)$`).exec(window.location.hash);
-  return match?.[1] ? decodeURIComponent(match[1]) : null;
+  if (!match?.[1]) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null; // Malformed escape in a hand-typed URL (`#tour=%`): names no tab.
+  }
+}
+
+/**
+ * Measures the sticky tab strip. It is the first child of the `Tabs` root, so it is stuck exactly
+ * when the two tops differ: that holds for any scroll container and any `top` offset, and needs no
+ * sentinel in the layout. The capturing listener also hears nested scrollers and the tab list itself.
+ */
+function useStripState(tabs: SurfaceTourTab[]) {
+  const stripRef = useRef<HTMLDivElement>(null);
+  const [stuck, setStuck] = useState(false);
+  const [clipped, setClipped] = useState(false);
+
+  useEffect(() => {
+    const strip = stripRef.current;
+    const list = strip?.querySelector<HTMLElement>('[role="tablist"]');
+    if (!strip?.parentElement || !list) return;
+    const root = strip.parentElement;
+
+    const measure = () => {
+      const offset = strip.getBoundingClientRect().top - root.getBoundingClientRect().top;
+      setStuck(offset > 0.5);
+      // `scrollLeft` runs negative in RTL.
+      setClipped(list.scrollWidth - list.clientWidth - Math.abs(list.scrollLeft) > 1);
+    };
+    let raf = 0;
+    const schedule = () => {
+      if (raf) return;
+      raf = window.requestAnimationFrame(() => {
+        raf = 0;
+        measure();
+      });
+    };
+
+    measure();
+    // The tabs too: a late webfont widens them without resizing the list.
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(schedule) : null;
+    for (const el of [list, ...list.children]) observer?.observe(el);
+    window.addEventListener("scroll", schedule, { capture: true, passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("scroll", schedule, { capture: true });
+      window.removeEventListener("resize", schedule);
+      window.cancelAnimationFrame(raf);
+    };
+  }, [tabs]);
+
+  return { stripRef, stuck, clipped };
 }
 
 /**
@@ -266,7 +323,8 @@ function readHash(hashKey: string): string | null {
  * surfaces crossfade (`--t-base`, instant under reduced motion); the frame's min-height only
  * ever grows, so switching never jumps the page. Surfaces mount on first selection and may
  * suspend (lazy code) behind a `Skeleton`; `prefetch` runs on hover/focus of a tab. The sticky
- * offset is the `--surface-tour-sticky-top` custom property (set it to your nav height).
+ * offset is the `--surface-tour-sticky-top` custom property (set it to your nav height). The strip
+ * is transparent at rest; only while stuck (`data-stuck`) does it paint an opaque ground.
  */
 export const SurfaceTour = forwardRef<HTMLElement, SurfaceTourProps>(function SurfaceTour(
   {
@@ -290,6 +348,7 @@ export const SurfaceTour = forwardRef<HTMLElement, SurfaceTourProps>(function Su
   const [layers, setLayers] = useState<Layer[]>([{ id: initial, leaving: false, entering: false }]);
   const frameRef = useRef<HTMLDivElement>(null);
   const prefetched = useRef(new Set<string>());
+  const { stripRef, stuck, clipped } = useStripState(tabs);
 
   const prefetch = useCallback((tab: SurfaceTourTab) => {
     if (!tab.prefetch || prefetched.current.has(tab.id)) return;
@@ -318,16 +377,31 @@ export const SurfaceTour = forwardRef<HTMLElement, SurfaceTourProps>(function Su
     [active, tabs, hashKey, onTabChange],
   );
 
-  // Deep link: `#<hashKey>=<id>` opens that tab on load (a browser-only read, once).
-  useEffect(() => {
+  const syncFromHash = useCallback(() => {
     if (!hashKey) return;
     const id = readHash(hashKey);
     if (id && tabs.some((t) => t.id === id)) {
       select(id, { fromHash: true });
       rootRef.current?.scrollIntoView({ block: "start" });
+    } else if (!window.location.hash) {
+      // Every selection writes the hash, so a bare URL is the state before any: Back lands here.
+      select(initial, { fromHash: true });
     }
+  }, [hashKey, tabs, select, initial]);
+
+  // Deep link: `#<hashKey>=<id>` opens that tab on load (a browser-only read, once).
+  useEffect(() => {
+    syncFromHash();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only read of the URL
   }, []);
+
+  // …and on every later hash change. `select` writes with `replaceState`, which fires no
+  // `hashchange`, so picking a tab never comes back through here.
+  useEffect(() => {
+    if (!hashKey) return;
+    window.addEventListener("hashchange", syncFromHash);
+    return () => window.removeEventListener("hashchange", syncFromHash);
+  }, [hashKey, syncFromHash]);
 
   // The outgoing surface unmounts once the fade (the frame's resolved `--t-base`) is over.
   useEffect(() => {
@@ -385,14 +459,20 @@ export const SurfaceTour = forwardRef<HTMLElement, SurfaceTourProps>(function Su
       >
         <div
           data-slot="surface-tour-tabs"
-          className={cn(
-            "sticky z-20 bg-background py-2",
-            // Overflow affordance on narrow screens: the strip scrolls, the end edge fades.
-            "max-md:after:pointer-events-none max-md:after:absolute max-md:after:inset-y-0 max-md:after:end-0 max-md:after:w-10 max-md:after:from-background ltr:max-md:after:bg-linear-to-l rtl:max-md:after:bg-linear-to-r",
-          )}
+          ref={stripRef}
+          data-stuck={stuck ? "" : undefined}
+          className="sticky z-20 py-2 data-stuck:bg-background"
           style={{ top: "var(--surface-tour-sticky-top, 0px)" }}
         >
-          <TabsList className="w-full justify-start md:w-auto">
+          <TabsList
+            className={cn(
+              "w-full justify-start md:w-auto",
+              // Overflow affordance on narrow screens: the strip scrolls, the end edge fades. A mask,
+              // not a gradient of the ground's colour, so it works on any ground.
+              clipped &&
+                "ltr:max-md:mask-r-from-[calc(100%-2.5rem)] rtl:max-md:mask-l-from-[calc(100%-2.5rem)]",
+            )}
+          >
             {tabs.map((tab) => (
               <TabsTrigger
                 key={tab.id}

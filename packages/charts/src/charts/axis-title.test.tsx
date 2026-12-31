@@ -37,6 +37,32 @@ function renderOutsideTitle(side: "left" | "right") {
   return container.querySelector('[data-slot="axis-title"]') as HTMLElement;
 }
 
+describe("AxisTitle — type role (#519)", () => {
+  it.each(["inside", "outside"] as const)(
+    "sizes the %s title from the text-meta role",
+    (placement) => {
+      const { container } = render(
+        <AxisTitle
+          height={280}
+          innerHeight={200}
+          innerWidth={784}
+          margin={MARGIN}
+          placement={placement}
+          side="left"
+          width={880}
+        >
+          Repayment rate
+        </AxisTitle>,
+      );
+      const title = container.querySelector('[data-slot="axis-title"]');
+      const sized = placement === "inside" ? title?.querySelector("text") : title;
+      expect(sized?.classList.contains("text-meta")).toBe(true);
+      // A literal size would opt the title out of the density scale.
+      expect(sized?.hasAttribute("font-size")).toBe(false);
+    },
+  );
+});
+
 describe("AxisTitle — outside vertical title (a-13)", () => {
   it.each(["left", "right"] as const)(
     "ends its row clear of the top tick label on the %s axis",

@@ -192,6 +192,23 @@ export const Horizontal: Story = {
   ),
 };
 
+/** A running total that drops below zero: the axis makes room for the lowest bar end, clear of the step names. */
+export const BelowZero: Story = {
+  render: () => (
+    <div className="h-72 w-full max-w-[560px]">
+      <WaterfallChart
+        accessibleLabel="Visitor change by district, ending below zero"
+        data={[
+          { label: "Harbour", value: 30 },
+          { label: "Airport", value: -100 },
+          { label: "Old Town", value: 25 },
+          { kind: "total", label: "Total", value: -45 },
+        ]}
+      />
+    </div>
+  ),
+};
+
 /** `unit` renders each bar as a counted `UnitStack` of rungs — the F9 look —
  * instead of a solid capsule. The pitch comes from the value scale, so one
  * rung is worth the same amount in every step (#241) — stated here since the

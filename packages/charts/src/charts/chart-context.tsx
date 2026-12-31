@@ -606,11 +606,11 @@ export interface ChartBandXScaleFields {
   orientation?: "vertical" | "horizontal";
   /** Whether bars are stacked */
   stacked?: boolean;
-  /** Stack offsets: Map of data index -> Map of dataKey -> cumulative offset */
+  /** Raw running totals (data index → dataKey), signs summed together. Bars draw from `stackExtents`. */
   stackOffsets?: Map<number, Map<string, number>>;
   /** Stack layout mode when stacked: `"stacked"`, `"percent"` (fraction space) or `"diverging"`. */
   stackMode?: "stacked" | "percent" | "diverging";
-  /** Per-segment `[lo, hi]` value extents (data index → dataKey); set when a bar draws from extents. */
+  /** Per-segment `[lo, hi]` value extents (data index → dataKey); set on every stacked `BarChart`. */
   stackExtents?: Map<number, Map<string, readonly [number, number]>>;
   /** `BarChart stackGap`: px cut out of each internal stack boundary. A `Bar`'s own `stackGap` wins. */
   stackGap?: number;

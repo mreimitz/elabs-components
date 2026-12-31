@@ -16,6 +16,7 @@ import { datePillFits } from "./tooltip/date-pill";
 import { useChartValueSetFormatter } from "./chart-formatters";
 import {
   type AxisTickCount,
+  capTickCount,
   resolveAxisTickTarget,
   tickTargetForWidth,
   withoutNonFiniteNumTicks,
@@ -1087,7 +1088,7 @@ function buildDomainTicks({
   // rounding to the same day, say). Calendar-step ticks are already
   // guaranteed DISTINCT dates by construction (`chooseCalendarStep`/
   // `calendarStepTicks` never repeats a timestamp) — an identical rendered
-  // string on that path (two midnights, a day apart, both reading "00:00" on
+  // string on that path (two noons, a day apart, both reading "12:00" on
   // the hour rung) is a legitimate periodic repeat, not a collision, so it
   // is never de-duped away.
   const usingCalendarTicks = dateTicksFromScale != null && dateTicksFromScale.length > 0;
@@ -1358,7 +1359,7 @@ const XAxisInner = memo(function XAxisInner({
   }, [numericRuler, xScaleType, ticks, numTicks]);
   const formatRulerValue = useChartValueSetFormatter(rulerTickValues);
 
-  const labelsToShow = useMemo(() => {
+  const candidateLabels = useMemo(() => {
     if (numericRuler && rulerTickValues.length > 0) {
       return rulerTickValues.map((value) => {
         const date = numericRuler.toPosition(value);
@@ -1428,6 +1429,12 @@ const XAxisInner = memo(function XAxisInner({
     locale,
     shortDateFmt,
   ]);
+  // Every path above treats `numTicks` as a target it may overshoot by a tick or
+  // two; the density cap is a ceiling, so it is enforced on the result (#519).
+  const labelsToShow = useMemo(
+    () => capTickCount(candidateLabels, maxTickTarget),
+    [candidateLabels, maxTickTarget],
+  );
 
   const warnedNonTimeTickPropsRef = useRef(false);
   useEffect(() => {

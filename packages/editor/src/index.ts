@@ -8,7 +8,8 @@
  * theming bridge; the chrome (toolbar, file tabs, copy button) is brand-ui.
  *
  * Worker setup (for completions/diagnostics) — import ONCE at the app entry:
- *   import "@elabs-ai/components-editor/monaco-environment";   // Vite apps
+ *   import "@elabs-ai/components-editor/monaco-environment";       // Vite apps
+ *   import "@elabs-ai/components-editor/monaco-environment-url";   // Next.js / webpack apps
  */
 export {
   CodeEditor,

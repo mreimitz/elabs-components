@@ -342,7 +342,7 @@
     "group": "AI and Terminal",
     "package": "patterns",
     "component": "CodeWorkspaceBlock",
-    "summary": "Multi-file Monaco code editor with brand-ui tabs and token theming (wire @elabs-ai/components-editor/monaco-environment once at the app entry).",
+    "summary": "Multi-file Monaco code editor with brand-ui tabs and token theming (wire Monaco's workers once: @elabs-ai/components-editor/monaco-environment in Vite, @elabs-ai/components-editor/monaco-environment-url in Next.js or webpack).",
     "question": "",
     "block": "code-workspace",
     "stories": 1,
@@ -2081,7 +2081,7 @@
     "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart.",
     "question": "",
     "block": null,
-    "stories": 43,
+    "stories": 38,
     "first": "charts-autochart--line-inferred",
     "featured": 0
   },
@@ -2165,7 +2165,7 @@
     "summary": "Categorical comparison — composed from Bar + BarXAxis/BarYAxis inside its provider.",
     "question": "",
     "block": null,
-    "stories": 40,
+    "stories": 41,
     "first": "charts-barchart--default",
     "featured": 1
   },
@@ -4139,7 +4139,7 @@
     "summary": "A rich, presentational link-preview card (unfurled URL / bookmark block).",
     "question": "",
     "block": null,
-    "stories": 7,
+    "stories": 11,
     "first": "core-linkpreviewcard--default",
     "featured": 0
   },
@@ -5245,7 +5245,7 @@
     "summary": "Fades and lifts its content in the first time it scrolls into view — once, never re-hiding.",
     "question": "",
     "block": null,
-    "stories": 5,
+    "stories": 6,
     "first": "display-revealonenter--default",
     "featured": 0
   },
@@ -5749,7 +5749,7 @@
     "summary": "A tour of full-size surfaces behind a sticky tab strip: the frame stays put while surfaces crossfade, lazy surfaces show a Skeleton until their code arrives, a one-time corner hint nudges the first interaction, and an actions row sits under the frame.",
     "question": "",
     "block": null,
-    "stories": 3,
+    "stories": 6,
     "first": "layout-surfacetour--default",
     "featured": 0
   },
@@ -6449,7 +6449,7 @@
     "summary": "Gross-to-net bridge: running-total steps and subtotal bars showing what added and subtracted along the way.",
     "question": "",
     "block": null,
-    "stories": 16,
+    "stories": 17,
     "first": "charts-waterfallchart--default",
     "featured": 9
   },

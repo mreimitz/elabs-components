@@ -14,7 +14,7 @@ import { catalogCopy } from "../../../content/copy";
 
 export const metadata: Metadata = {
   title: catalogCopy.sections.templates,
-  description: catalogCopy.sectionLead.templates,
+  description: catalogCopy.sectionMetaDescription.templates,
   alternates: { canonical: "/templates" },
 };
 

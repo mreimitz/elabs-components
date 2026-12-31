@@ -46,8 +46,10 @@
      themes.css — referencing the SAME token here (not a literal CJK stack)
      means this theme inherits whichever value that per-locale cascade
      resolves to, with no per-theme duplication. */
-  --font-sans: Inter, var(--font-cjk-sans), "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --font-display: Inter, var(--font-cjk-sans), "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-sans:
+    Inter, "Inter Fallback", var(--font-cjk-sans), "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-display:
+    Inter, "Inter Fallback", var(--font-cjk-sans), "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-mono: "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-family: var(--font-sans);
 

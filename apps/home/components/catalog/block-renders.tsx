@@ -19,6 +19,7 @@ import {
 } from "@elabs-ai/components-ui";
 import { catalogCopy, heroCopy } from "../../content/copy";
 import { NARROW_BLOCKS, NATIVE_BLOCKS, type NativeBlockName } from "./block-render-meta";
+import { withFlowStyles } from "../../lib/flow-styles";
 import { useNearViewport } from "../../lib/use-near-viewport";
 import { offsiteProps } from "../../lib/offsite";
 import { thumbTransform, type ThumbCrop } from "./thumb-crop";
@@ -229,7 +230,10 @@ const RENDERS: Record<NativeBlockName, ComponentType> = {
   ),
   "developer-platform-page": dynamic(
     () =>
-      import("../blocks/developer-platform-page/developer-platform-page").then((m) => {
+      Promise.all([
+        withFlowStyles(import("../blocks/developer-platform-page/developer-platform-page")),
+        import("@elabs-ai/components-editor/monaco-environment-url"),
+      ]).then(([m]) => {
         const Page = m.default;
         return function Framed() {
           return <Page frame="container" />;
@@ -614,7 +618,11 @@ const RENDERS: Record<NativeBlockName, ComponentType> = {
     },
   ),
   "code-workspace": dynamic(
-    () => import("../blocks/code-workspace/code-workspace").then((m) => m.CodeWorkspaceBlock),
+    () =>
+      Promise.all([
+        import("../blocks/code-workspace/code-workspace"),
+        import("@elabs-ai/components-editor/monaco-environment-url"),
+      ]).then(([m]) => m.CodeWorkspaceBlock),
     {
       ssr: false,
       loading: pending,
@@ -635,16 +643,22 @@ const RENDERS: Record<NativeBlockName, ComponentType> = {
     },
   ),
   "data-model-viewer-01": dynamic(
-    () => import("../blocks/data-model-viewer-01/data-model-viewer").then((m) => m.DataModelViewer),
+    () =>
+      withFlowStyles(import("../blocks/data-model-viewer-01/data-model-viewer")).then(
+        (m) => m.DataModelViewer,
+      ),
     { ssr: false, loading: pending },
   ),
   "agent-designer-01": dynamic(
-    () => import("../blocks/agent-designer-01/agent-designer").then((m) => m.AgentDesigner),
+    () =>
+      withFlowStyles(import("../blocks/agent-designer-01/agent-designer")).then(
+        (m) => m.AgentDesigner,
+      ),
     { ssr: false, loading: pending },
   ),
   "agent-studio-page": dynamic(
     () =>
-      import("../blocks/agent-studio-page/agent-studio-page").then((m) => {
+      withFlowStyles(import("../blocks/agent-studio-page/agent-studio-page")).then((m) => {
         const Page = m.default;
         return function Framed() {
           return <Page frame="container" />;
@@ -653,14 +667,14 @@ const RENDERS: Record<NativeBlockName, ComponentType> = {
     { ssr: false, loading: pending },
   ),
   "flow-builder": dynamic(
-    () => import("../blocks/flow-builder/flow-builder").then((m) => m.FlowBuilder),
+    () => withFlowStyles(import("../blocks/flow-builder/flow-builder")).then((m) => m.FlowBuilder),
     {
       ssr: false,
       loading: pending,
     },
   ),
   "flow-canvas": dynamic(
-    () => import("../blocks/flow-canvas/flow-canvas").then((m) => m.FlowCanvas),
+    () => withFlowStyles(import("../blocks/flow-canvas/flow-canvas")).then((m) => m.FlowCanvas),
     {
       ssr: false,
       loading: pending,
@@ -668,7 +682,7 @@ const RENDERS: Record<NativeBlockName, ComponentType> = {
   ),
   "process-explorer-page": dynamic(
     () =>
-      import("../blocks/process-explorer-page/process-explorer-page").then(
+      withFlowStyles(import("../blocks/process-explorer-page/process-explorer-page")).then(
         (m) => m.ProcessExplorerPage,
       ),
     {
