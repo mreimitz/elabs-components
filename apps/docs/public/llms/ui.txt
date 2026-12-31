@@ -39,6 +39,11 @@ Import from `@elabs-ai/components-ui`. Part of brand-ui — see the root `llms.t
   - avoid: Passing a whole nav tree through the header slot — header is the identity row; the navigation is children.
   - avoid: Forgetting SidebarInset for the content pane — the canvas must read brighter than the chrome, which is what stops an app shell going flat.
 - AspectRatio — A box that keeps a fixed width-to-height ratio for whatever it wraps — an image, a video, a map.
+- AssetFrame — A captioned frame around an asset the host renders: source and revision note, reserved ratio, ready/loading/unavailable/not-permitted.
+  - avoid: Fetching the asset or checking access inside the frame — the host resolves both and passes `state` and `children`.
+  - avoid: `alt` on text, tables or interactive content — it exposes the whole embed as one image; leave it out there.
+  - avoid: A protected asset's title as `caption` — the caption stays visible when the state is `not-permitted`.
+  - avoid: `aspectRatio` on flowing text — the box clips to its ratio; omit it and the text sets the height.
 - AttributionPanel
 - ATTRIBUTIONS
 - Audio — An audio player with its own controls (seek, play, time, scrubber, mute, volume) — voice replies, recordings, clips.

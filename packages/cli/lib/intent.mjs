@@ -2656,6 +2656,27 @@ export const INTENT = {
     ],
   },
 
+  AssetFrame: {
+    purpose:
+      "A captioned frame around an asset the host renders: source and revision note, reserved ratio, ready/loading/unavailable/not-permitted.",
+    category: "display",
+    relationships: {
+      contains: ["Skeleton", "StatePanel"],
+      pairsWith: ["Image"],
+    },
+    stateTokens: {
+      loading: "Skeleton fills the content box; sr-only role=status",
+      unavailable: "StatePanel message on bg-surface-muted inside role=status",
+      "not-permitted": "as unavailable, with a lock; source and asOf are withheld",
+    },
+    antiPatterns: [
+      "Fetching the asset or checking access inside the frame — the host resolves both and passes `state` and `children`.",
+      "`alt` on text, tables or interactive content — it exposes the whole embed as one image; leave it out there.",
+      "A protected asset's title as `caption` — the caption stays visible when the state is `not-permitted`.",
+      "`aspectRatio` on flowing text — the box clips to its ratio; omit it and the text sets the height.",
+    ],
+  },
+
   GeneratedImage: {
     purpose:
       "Renders an AI-SDK generated image from its base64 payload via ui Image, with a Skeleton while it decodes.",
