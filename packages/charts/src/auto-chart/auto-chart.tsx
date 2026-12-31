@@ -108,6 +108,7 @@ import {
 import type { BarSort } from "../charts/bar-stacking";
 import type { GridMode } from "../charts/grid";
 import type {
+  ContainerLegendConfig,
   ContainerLegendInteractive,
   ContainerLegendProp,
 } from "../charts/legend/use-container-legend";
@@ -296,9 +297,9 @@ function everySeriesEndLabelled(
  * never two.
  *
  * A type not yet in this set (candlestick, waterfall, histogram, box, strip,
- * bump) has no legend group of its own — those keep the older `AutoLegend`
- * fallback (below) instead, so a multi-series spec of that type still shows a
- * key. `heatmap`, `calendar`, `choropleth` and `unit`'s `"waffle"` layout draw
+ * bump) has no legend group of its own — `AutoChart` draws the static
+ * `AutoLegend` row (below) for those instead, so a multi-series spec of that
+ * type still shows a key. `heatmap`, `calendar`, `choropleth` and `unit`'s `"waffle"` layout draw
  * their own, separate, in-container key and get neither engine.
  *
  * #610: radar (one entry per polygon, hover dims the others) and funnel (one
@@ -329,8 +330,8 @@ const LEGEND_ENGINE_TYPES = new Set<ChartType>([
 
 /**
  * Chart types with no legend group of their own (no `useContainerLegend`
- * support) that still get a spec-driven key: the old plain-`<ul>` fallback
- * `AutoLegend` draws below, using the same show/hide default the legend
+ * support) that still get a spec-driven key: the static `ChartLegend` row
+ * `AutoLegend` draws, using the same show/hide default the legend
  * engine uses (2+ series, or explicit `spec.legend: true`). `heatmap`,
  * `calendar`, `choropleth` and `unit` are deliberately absent — each already
  * draws its own in-container key, and an `AutoLegend` there would duplicate
@@ -355,7 +356,7 @@ function dumbbellVariantOf(spec: ChartSpec): ChartSpec["variant"] {
 
 /**
  * Whether this spec's legend is the container's own (the RM-118 engine)
- * rather than the old `AutoLegend` list. #610: now every `LEGEND_ENGINE_TYPES`
+ * rather than the `AutoLegend` fallback. #610: now every `LEGEND_ENGINE_TYPES`
  * member, dumbbell included — see that set's own doc for the per-variant
  * detail.
  */
@@ -365,29 +366,36 @@ function usesLegendEngine(type: ChartType): boolean {
 
 interface AutoLegendProps {
   series: NormalizedSeries[];
+  title?: ContainerLegendConfig["title"];
 }
 
 /**
- * The plain `<ul>` key `AutoChart` draws itself for `AUTO_LEGEND_FALLBACK_TYPES`
- * — the container types with no `useContainerLegend` support of their own.
+ * The key `AutoChart` draws itself for `AUTO_LEGEND_FALLBACK_TYPES` — the
+ * container types with no `useContainerLegend` support of their own. #610: the
+ * same `ChartLegend` row, above the plot, that the legend engine mounts, so
+ * two charts side by side never show two legend looks. Static: these
+ * containers have no series to dim or hide.
  */
-function AutoLegend({ series }: AutoLegendProps) {
+function AutoLegend({ series, title }: AutoLegendProps) {
   const { t } = useLocale();
   return (
-    <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1" aria-label={t("charts.legend.label")}>
-      {series.map((s) => (
-        <li key={s.key} className="flex items-center gap-1.5 text-muted-foreground text-meta">
-          {/* Inline style here is intentional: the color IS a var(--chart-N) token,
-              not raw hex. We verified this in resolveSeriesColor. */}
-          <span
-            aria-hidden="true"
-            className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm"
-            style={{ background: s.color }}
-          />
-          <span>{s.label}</span>
-        </li>
-      ))}
-    </ul>
+    <ChartLegend
+      aria-label={t("charts.legend.label")}
+      className="mb-4 w-full"
+      hideAtDensity={["xs"]}
+      itemClassName="cursor-default"
+      items={series.map((s) => ({
+        key: s.key,
+        label: s.label,
+        color: s.color,
+        value: Number.NaN,
+      }))}
+      labelClassName="text-meta"
+      layout="row"
+      showValue={false}
+      title={title as string | undefined}
+      titleClassName="text-meta font-semibold"
+    />
   );
 }
 
@@ -570,7 +578,14 @@ function renderDualAxisChart(
       {dual
         .filter((s) => s.mark === "area")
         .map((s) => (
-          <Area dataKey={s.key} fill={s.color} key={s.key} stroke={s.color} yAxisId={s.axis} />
+          <Area
+            dataKey={s.key}
+            fill={s.color}
+            key={s.key}
+            name={s.label}
+            stroke={s.color}
+            yAxisId={s.axis}
+          />
         ))}
       {dual
         .filter((s) => s.mark === "line")
@@ -1956,10 +1971,10 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
   // #610: `interactive` DOES apply — hovering an item dims the other series
   // (pie: the other slices) in EVERY panel at once, and `"toggle"` hides a
   // series from every panel (pie caps at `"hover"`, as `PieChart` does).
-  const facetLegendConfig =
+  const legendConfig =
     typeof showLegend === "object" && showLegend !== null ? showLegend : undefined;
   const showFacetLegend =
-    usesLegendEngine(type) && (showLegend === true || facetLegendConfig !== undefined);
+    usesLegendEngine(type) && (showLegend === true || legendConfig !== undefined);
   const facetLegend: FacetLegend | undefined = showFacetLegend
     ? {
         // RM-118 Part B × RM-120 (sitting 2 integration): `legendItems`, not
@@ -1979,13 +1994,13 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
           color: s.color,
           value: Number.NaN,
         })),
-        showValue: facetLegendConfig?.values === true,
-        title: facetLegendConfig?.title as string | undefined,
+        showValue: legendConfig?.values === true,
+        title: legendConfig?.title as string | undefined,
         "aria-label": t("charts.legend.label"),
         interactive:
-          type === "pie" && facetLegendConfig?.interactive === "toggle"
+          type === "pie" && legendConfig?.interactive === "toggle"
             ? "hover"
-            : (facetLegendConfig?.interactive ?? "hover"),
+            : (legendConfig?.interactive ?? "hover"),
       }
     : undefined;
 
@@ -2082,6 +2097,9 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
       {title && !showsChromeTitle ? (
         <p className="mb-1 text-subtitle text-foreground">{title}</p>
       ) : null}
+      {showLegend && AUTO_LEGEND_FALLBACK_TYPES.has(type) ? (
+        <AutoLegend series={legendItems} title={legendConfig?.title} />
+      ) : null}
       {spec.annotations?.length && ANNOTATED_CHART_TYPES.has(type) ? (
         // Annotations — RM-111: one layout scope for the plot and its key, so
         // the key lists the notes the layer had to demote to a marker.
@@ -2092,9 +2110,6 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
       ) : (
         chartBody
       )}
-      {showLegend && AUTO_LEGEND_FALLBACK_TYPES.has(type) ? (
-        <AutoLegend series={legendItems} />
-      ) : null}
     </div>
   );
 });
@@ -2231,6 +2246,8 @@ function FacetedAutoChart({
         // `use-container-legend.ts` for the matching call site and the
         // reasoning this mirrors).
         labelClassName="text-meta"
+        titleClassName="text-meta font-semibold"
+        valueClassName="text-meta tabular-nums"
         layout="row"
         showValue={facetLegend.showValue}
         title={facetLegend.title}
