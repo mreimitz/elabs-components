@@ -8489,7 +8489,7 @@
       {
         "id": "charts-autochart--choropleth-registered-set",
         "name": "Choropleth Registered Set",
-        "description": "A region set the app registers by name: `ChartConfigProvider value={{ geo: { \"alpine-countries\": { load, key: \"iso\" } } }}`. The spec stays small, and its rows match on the set's own `key`. One row says `SLO` where the map says `SI`, so `onUnmatchedRows` reports it and Slovenia keeps the no-data fill."
+        "description": "A region set the app registers by name: `ChartConfigProvider value={{ geo: { \"alpine-countries\": { load, key: \"iso\" } } }}`. The spec stays small, and its rows match on the set's own `key`. The map is framed on the countries that have data. One row says `SLO` where the map says `SI`, so `onUnmatchedRows` reports it and Slovenia keeps the no-data fill."
       },
       {
         "id": "charts-autochart--choropleth-spec-without-map",
