@@ -208,7 +208,7 @@ function StackedAreaDemo({ offset }: { offset: "none" | "expand" }) {
     ? stackedData.map((row) => ({ ...row, mobile: row.mobile * 10 }))
     : stackedData;
   return (
-    <div className="flex w-[560px] flex-col items-start gap-2">
+    <div className="flex w-full max-w-[560px] flex-col items-start gap-2">
       <Button onClick={() => setGrown((value) => !value)} size="sm" variant="outline">
         Change the data
       </Button>
