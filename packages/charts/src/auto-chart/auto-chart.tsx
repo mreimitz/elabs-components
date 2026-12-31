@@ -2152,7 +2152,9 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
           usesLegendEngine(type) ? showLegend : undefined,
         )
       );
-    if (chartNode !== null && highlightType && !(spec.facet && FACETED_CHART_TYPES.has(type))) {
+    // Around every chart, not only a highlighted one: a wrapper that came and went with the
+    // field would remount the chart and replay its entrance.
+    if (chartNode !== null && !(spec.facet && FACETED_CHART_TYPES.has(type))) {
       chartNode = (
         <HighlightNote series={series} rows={spec.data} x={spec.x}>
           {chartNode}
@@ -2385,7 +2387,6 @@ function FacetedAutoChart({
           copyValueOnActivate,
           links,
         );
-        if (!spec.highlight) return chart;
         return (
           <HighlightNote series={panelSeries} rows={panel.data} x={spec.x}>
             {chart}

@@ -445,6 +445,14 @@ describe("ChartSpec.highlight, read aloud", () => {
     expect(said).toEqual(["Sales per region. Highlighted: West.", "Sales per region."]);
   });
 
+  it("keeps the chart mounted when a highlight arrives", () => {
+    const view = render(<AutoChart spec={two({})} />);
+    const before = view.container.querySelector("svg");
+    view.rerender(<AutoChart spec={two({ highlight: { categories: ["West"] } })} />);
+    expect(view.container.querySelector("svg")).toBe(before);
+    expect(descriptions(view.container)[0]).toBe("Sales per region. Highlighted: West.");
+  });
+
   it("speaks the reader's language", () => {
     const root = draw(
       <LocaleProvider
