@@ -782,6 +782,17 @@ export interface ChartSpec {
    * bars. See `WaterfallChart zoomToDifferences`. Default `false`. */
   zoomToDifferences?: boolean;
 
+  // Waterfall and heatmap options — #679
+  /**
+   * `type: "waterfall"` only: the column that says what each row is — `"step"` (a change),
+   * `"total"` or `"subtotal"` (drawn from zero). An empty cell is a step. Without it, a row
+   * whose `x` reads "total", "net", "gross" or "subtotal" is guessed to be a total.
+   *
+   * WHEN TO USE. Whenever the rows hold a total: the guess knows four English words, so
+   * "Opening", "Closing" and any other language need this.
+   */
+  kindKey?: string;
+
   // Category scrolling — RM-141
   /**
    * `bar` / `diverging-bar` / `heatmap` / `calendar`, and `line` / `area` on a

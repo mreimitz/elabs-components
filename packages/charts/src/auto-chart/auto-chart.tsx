@@ -166,7 +166,7 @@ import {
   isChartSpecPalette,
   isChartType,
   readsAsBeforeAfterPair,
-  readsAsTotalRow,
+  waterfallRowKind,
   secondCategoricalField,
 } from "./infer-chart-type";
 
@@ -1315,7 +1315,7 @@ function renderChart(
           label,
           value: numberAt(row, valueKey),
           // Same classifier the `waterfall` rule used to recognise the shape.
-          kind: readsAsTotalRow(label) ? "total" : "step",
+          kind: waterfallRowKind(spec, row),
           // RM-122: `spec.groupBy` (the one shared grouping field, D-rules
           // "one ChartSpec field per concept") carries the row's own group
           // value through so `WaterfallChart subtotalBy` — reading it

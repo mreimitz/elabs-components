@@ -733,3 +733,34 @@ describe("validateChartSpec — mark fields that say nothing (#674, #675)", () =
     ]);
   });
 });
+
+describe("validateChartSpec — kindKey (#679)", () => {
+  const bridge = {
+    type: "waterfall",
+    data: [
+      { item: "Opening", amount: 100, role: "total" },
+      { item: "Sales", amount: 40, role: "step" },
+      { item: "Costs", amount: -30 },
+    ],
+    x: "item",
+    series: ["amount"],
+  };
+  const found = (extra: object) =>
+    validateChartSpec({ ...bridge, ...extra }).issues.map((i) => [i.path, i.code, i.severity]);
+
+  it("accepts a column of kinds, with an empty cell for a step", () => {
+    expect(found({ kindKey: "role" })).toEqual([]);
+  });
+
+  it("refuses a kindKey that is not a column name", () => {
+    expect(found({ kindKey: 3 })).toEqual([["kindKey", "wrong-type", undefined]]);
+  });
+
+  it("warns about a column no row has, a kind nobody knows and another chart type", () => {
+    expect(found({ kindKey: "ghost" })).toEqual([["kindKey", "unknown-column", "warning"]]);
+    expect(found({ kindKey: "item" })).toEqual([["kindKey", "invalid-value", "warning"]]);
+    expect(found({ type: "bar", kindKey: "role" })).toEqual([
+      ["kindKey", "not-applicable", "warning"],
+    ]);
+  });
+});

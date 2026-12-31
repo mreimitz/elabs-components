@@ -52,6 +52,7 @@ import {
   isChartSpecPalette,
   isChartType,
   secondCategoricalField,
+  WATERFALL_ROW_KINDS,
 } from "./infer-chart-type";
 import { HIGHLIGHT_CATEGORY_TYPES, HIGHLIGHT_SERIES_TYPES } from "./chart-spec-highlight";
 import { CHART_TONES, isChartSeriesToken, isChartTone } from "../charts/chart-tone";
@@ -227,6 +228,55 @@ function malformedMarkField(s: ChartSpec): SpecIssue | null {
     }
   }
   return null;
+}
+
+/** The first defect in the SHAPE of a waterfall or heatmap option (#679). */
+function malformedOption(s: ChartSpec): SpecIssue | null {
+  if (s.kindKey !== undefined && typeof s.kindKey !== "string") {
+    return issue("kindKey", "wrong-type", `"kindKey" must name a column of "data"`);
+  }
+  return null;
+}
+
+/** Warnings for a well-formed option (#679) that `type` ignores, or that names nothing here. */
+function optionWarnings(s: ChartSpec, type: ChartType, rows: readonly unknown[]): SpecIssue[] {
+  const out: SpecIssue[] = [];
+  const { kindKey } = s;
+  if (kindKey !== undefined && type !== "waterfall") {
+    out.push(
+      issue(
+        "kindKey",
+        "not-applicable",
+        `"kindKey" is honoured by a waterfall spec only — a "${type}" ignores it`,
+        "warning",
+      ),
+    );
+  } else if (kindKey !== undefined) {
+    const cells = rows.filter(isPlainRow).map((row) => row[kindKey]);
+    const other = cells.find(
+      (cell) => cell != null && cell !== "" && !WATERFALL_ROW_KINDS.some((kind) => kind === cell),
+    );
+    if (rows.length > 0 && cells.every((cell) => cell === undefined)) {
+      out.push(
+        issue(
+          "kindKey",
+          "unknown-column",
+          `"kindKey" names a column that no row has, so every row is a step`,
+          "warning",
+        ),
+      );
+    } else if (other !== undefined) {
+      out.push(
+        issue(
+          "kindKey",
+          "invalid-value",
+          `"${kindKey}" holds ${JSON.stringify(other)}, which reads as a step — use ${WATERFALL_ROW_KINDS.join(" | ")}`,
+          "warning",
+        ),
+      );
+    }
+  }
+  return out;
 }
 
 /** Chart types that paint a series in its `tone`. */
@@ -533,7 +583,7 @@ function validateChartSpecInner(spec: unknown): ValidationResult<ChartSpec> {
   }
 
   // Mark fields (#674): a wrong shape is an error; a mark that is not there only warns, below.
-  const malformed = malformedMarkField(s);
+  const malformed = malformedMarkField(s) ?? malformedOption(s);
   if (malformed) {
     issues.push(malformed);
     return { ok: false, issues };
@@ -689,7 +739,9 @@ function validateChartSpecInner(spec: unknown): ValidationResult<ChartSpec> {
     );
   }
 
-  if (type !== undefined) issues.push(...markFieldWarnings(s, type, seriesKeys, rows));
+  if (type !== undefined) {
+    issues.push(...markFieldWarnings(s, type, seriesKeys, rows), ...optionWarnings(s, type, rows));
+  }
 
   return { ok: true, value: s, issues };
 }
