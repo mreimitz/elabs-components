@@ -70,15 +70,15 @@ const riders = Array.from({ length: 24 }, (_, i) => ({
 }));
 
 const loans = [
-  { date: new Date("2024-01-01"), repaid: 62 },
-  { date: new Date("2024-02-01"), repaid: 140 },
-  { date: new Date("2024-03-01"), repaid: 95 },
-  { date: new Date("2024-04-01"), repaid: 410 },
-  { date: new Date("2024-05-01"), repaid: 780 },
-  { date: new Date("2024-06-01"), repaid: 1900 },
+  { date: new Date(2024, 0, 1), repaid: 62 },
+  { date: new Date(2024, 1, 1), repaid: 140 },
+  { date: new Date(2024, 2, 1), repaid: 95 },
+  { date: new Date(2024, 3, 1), repaid: 410 },
+  { date: new Date(2024, 4, 1), repaid: 780 },
+  { date: new Date(2024, 5, 1), repaid: 1900 },
 ];
 
-const loansWithZero = [...loans.slice(0, 5), { date: new Date("2024-06-01"), repaid: 0 }];
+const loansWithZero = [...loans.slice(0, 5), { date: new Date(2024, 5, 1), repaid: 0 }];
 
 /** The values and their range, for a reader who cannot see the axis (hidden below 480 px). */
 const riderCounts = riders.map((row) => row.riders);
@@ -551,6 +551,7 @@ export const BarAxisTitles: Story = {
             copyValueOnActivate
             data={quarters}
             orientation={orientation}
+            plotHeight={224}
             xDataKey="quarter"
           >
             <Grid vertical={orientation === "horizontal"} />

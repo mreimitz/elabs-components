@@ -99,12 +99,12 @@ const revenueLabel: ChartDatapointLabel = ({ category, value }) =>
   `${monthYear.format(category as Date)}: ${dollars.format(value ?? 0)}`;
 
 const revenueData = [
-  { month: new Date("2024-01-01"), revenue: 812_000 },
-  { month: new Date("2024-02-01"), revenue: 940_500 },
-  { month: new Date("2024-03-01"), revenue: 1_284_200 },
-  { month: new Date("2024-04-01"), revenue: 1_102_900 },
-  { month: new Date("2024-05-01"), revenue: 1_450_300 },
-  { month: new Date("2024-06-01"), revenue: 1_620_800 },
+  { month: new Date(2024, 0, 1), revenue: 812_000 },
+  { month: new Date(2024, 1, 1), revenue: 940_500 },
+  { month: new Date(2024, 2, 1), revenue: 1_284_200 },
+  { month: new Date(2024, 3, 1), revenue: 1_102_900 },
+  { month: new Date(2024, 4, 1), revenue: 1_450_300 },
+  { month: new Date(2024, 5, 1), revenue: 1_620_800 },
 ];
 
 /**
@@ -183,12 +183,12 @@ export const WithPresetFormat: Story = {
 };
 
 const distanceData = [
-  { month: new Date("2024-01-01"), distance: 120 },
-  { month: new Date("2024-02-01"), distance: 340 },
-  { month: new Date("2024-03-01"), distance: 210 },
-  { month: new Date("2024-04-01"), distance: 480 },
-  { month: new Date("2024-05-01"), distance: 390 },
-  { month: new Date("2024-06-01"), distance: 610 },
+  { month: new Date(2024, 0, 1), distance: 120 },
+  { month: new Date(2024, 1, 1), distance: 340 },
+  { month: new Date(2024, 2, 1), distance: 210 },
+  { month: new Date(2024, 3, 1), distance: 480 },
+  { month: new Date(2024, 4, 1), distance: 390 },
+  { month: new Date(2024, 5, 1), distance: 610 },
 ];
 
 /** "June 2024: 610 km": the unit an axis paints once is in every spoken value. */
