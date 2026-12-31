@@ -1,6 +1,7 @@
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AutoChart } from "../auto-chart/auto-chart";
+import { ChartFrame } from "../chart-frame/chart-frame";
 import { Bar } from "./bar";
 import { BarChart } from "./bar-chart";
 import { BarXAxis } from "./bar-x-axis";
@@ -23,6 +24,11 @@ import { YAxis } from "./y-axis";
  *
  * Every story is fluid (`w-full`) so the viewport width drives the tick target
  * — resize the canvas to watch the x axis thin out.
+ *
+ * A bare chart has no name and no Tab stop, so each story adds them (#517):
+ * `accessibleLabel` names the figure, and `copyValueOnActivate` puts every
+ * datapoint in the keyboard path. `ScatterChart` has no datapoint targets, so
+ * its stories sit in a `ChartFrame` whose table view holds the values.
  */
 const meta = {
   title: "Charts/Axes",
@@ -74,6 +80,22 @@ const loans = [
 
 const loansWithZero = [...loans.slice(0, 5), { date: new Date("2024-06-01"), repaid: 0 }];
 
+/** The values and their range, for a reader who cannot see the axis (hidden below 480 px). */
+const riderCounts = riders.map((row) => row.riders);
+const ridersSummary =
+  "Monthly figures, January 2023 to December 2024. Riders per day run from " +
+  `${Math.min(...riderCounts).toLocaleString("en-US")} to ` +
+  `${Math.max(...riderCounts).toLocaleString("en-US")}.`;
+
+/** The table view of a framed chart: the same rows, with the month written out. */
+const monthYear = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric" });
+const loanColumns = [
+  { key: "month", header: "Month" },
+  { key: "repaid", header: "Loans repaid" },
+];
+const loanTable = (rows: typeof loans) =>
+  rows.map((row) => ({ month: monthYear.format(row.date), repaid: row.repaid }));
+
 const regions = [
   { region: "Northern Territory", visitors: 42 },
   { region: "Western Australias", visitors: 58 },
@@ -104,11 +126,58 @@ function tickCount(canvasElement: HTMLElement, slot: "x-axis" | "y-axis"): numbe
   );
 }
 
+/** Presses Tab until `target` has focus: proof it is in the page's Tab order. */
+async function tabTo(target: HTMLElement) {
+  for (let i = 0; i < 20 && target.ownerDocument.activeElement !== target; i++) {
+    await userEvent.tab();
+  }
+  await expect(target).toHaveFocus();
+}
+
+/**
+ * Tab reaches the named chart, the next Tab its datapoints, and End the last
+ * one. `lastPoint` matches that datapoint's spoken name, value included.
+ */
+async function expectKeyboardPath(canvasElement: HTMLElement, name: string, lastPoint: RegExp) {
+  const figure = await within(canvasElement).findByRole("figure", { name });
+  await expect(figure).toHaveAccessibleDescription(/\d/);
+  await waitFor(() => expect(figure.querySelector("button")).not.toBeNull());
+  await tabTo(figure);
+  await userEvent.tab();
+  await expect(figure.querySelector("button")).toHaveFocus();
+  await userEvent.keyboard("{End}");
+  await waitFor(() => expect(figure.ownerDocument.activeElement).toHaveAccessibleName(lastPoint));
+  await expect(figure).toContainElement(figure.ownerDocument.activeElement as HTMLElement);
+  (figure.ownerDocument.activeElement as HTMLElement).blur();
+}
+
+/** The "table" half of a framed chart: the toggle takes Tab and Enter, and the rows hold the values. */
+async function expectTablePath(canvasElement: HTMLElement, lastValue: string) {
+  const toggle = within(canvasElement).getByRole("button", { name: "Flip to table view" });
+  await tabTo(toggle);
+  await userEvent.keyboard("{Enter}");
+  await waitFor(() =>
+    expect(canvasElement.querySelector("tbody tr:last-child td:last-child")?.textContent).toBe(
+      lastValue,
+    ),
+  );
+  await userEvent.keyboard("{Enter}");
+  await waitFor(() => expect(canvasElement.querySelector("table")).toBeNull());
+  toggle.blur();
+}
+
+const lastRiders = new RegExp(`: ${riderCounts.at(-1)?.toLocaleString("en-US")}$`);
+
 /** x ticks follow the plot width: ~9 at 900 px, ~3 at 380 px. */
 export const WidthDerivedTicks: Story = {
   render: () => (
     <div className="h-72 w-full">
-      <LineChart data={riders}>
+      <LineChart
+        accessibleDescription={ridersSummary}
+        accessibleLabel="Riders per day by month"
+        copyValueOnActivate
+        data={riders}
+      >
         <Grid />
         <Line dataKey="riders" stroke="var(--chart-1)" />
         <XAxis />
@@ -118,6 +187,7 @@ export const WidthDerivedTicks: Story = {
   ),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(tickCount(canvasElement, "x-axis")).toBeGreaterThanOrEqual(2));
+    await expectKeyboardPath(canvasElement, "Riders per day by month", lastRiders);
   },
 };
 
@@ -126,7 +196,12 @@ export const PinnedTickCount: Story = {
   decorators: [keepMdDensityAtNarrow],
   render: () => (
     <div className="h-72 w-full">
-      <LineChart data={riders}>
+      <LineChart
+        accessibleDescription={ridersSummary}
+        accessibleLabel="Riders per day by month, five date ticks"
+        copyValueOnActivate
+        data={riders}
+      >
         <Grid />
         <Line dataKey="riders" stroke="var(--chart-1)" />
         <XAxis tickCount={5} />
@@ -136,21 +211,29 @@ export const PinnedTickCount: Story = {
   ),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(tickCount(canvasElement, "x-axis")).toBe(5));
+    await expectKeyboardPath(canvasElement, "Riders per day by month, five date ticks", lastRiders);
   },
 };
 
 /** A log ruler from a pinned lower bound, titled inside the plot. */
 export const LogScale: Story = {
-  decorators: [keepMdDensityAtNarrow],
   render: () => (
-    <div className="h-72 w-full">
-      <ScatterChart data={loans}>
+    <ChartFrame
+      chrome="tile"
+      columns={loanColumns}
+      data={loanTable(loans)}
+      density={{ base: "md", narrow: "md" }}
+      features={["table"]}
+      plotHeight={{ base: { aspect: 2 }, narrow: { aspect: 1.25 } }}
+      title="Loans repaid by month"
+    >
+      <ScatterChart accessibleLabel="Loans repaid by month, log scale" data={loans}>
         <Grid />
         <Scatter dataKey="repaid" />
         <XAxis />
         <YAxis domain={[50, "auto"]} scale="log" title="Repayment rate" titlePlacement="inside" />
       </ScatterChart>
-    </div>
+    </ChartFrame>
   ),
   play: async ({ canvasElement }) => {
     await waitFor(() =>
@@ -158,42 +241,76 @@ export const LogScale: Story = {
         canvasElement.querySelector('[data-slot="axis-title"][data-placement="inside"]'),
       ).not.toBeNull(),
     );
+    const figure = await within(canvasElement).findByRole("figure", {
+      name: "Loans repaid by month, log scale",
+    });
+    await expect(figure).toHaveAccessibleDescription(/1,900|1\.9K/);
+    await tabTo(figure);
+    await expectTablePath(canvasElement, "1,900");
   },
 };
 
 /** Data containing 0: `scale="log"` warns once in development and draws linear. */
 export const LogRefusedOnZero: Story = {
-  decorators: [keepMdDensityAtNarrow],
   render: () => (
-    <div className="h-72 w-full">
-      <ScatterChart data={loansWithZero}>
+    <ChartFrame
+      chrome="tile"
+      columns={loanColumns}
+      data={loanTable(loansWithZero)}
+      density={{ base: "md", narrow: "md" }}
+      features={["table"]}
+      plotHeight={{ base: { aspect: 2 }, narrow: { aspect: 1.25 } }}
+      title="Loans repaid by month, one month at zero"
+    >
+      <ScatterChart accessibleLabel="Loans repaid by month, linear scale" data={loansWithZero}>
         <Grid />
         <Scatter dataKey="repaid" />
         <XAxis />
         <YAxis scale="log" title="Repayment rate" />
       </ScatterChart>
-    </div>
+    </ChartFrame>
   ),
+  play: async ({ canvasElement }) => {
+    const figure = await within(canvasElement).findByRole("figure", {
+      name: "Loans repaid by month, linear scale",
+    });
+    await expect(figure).toHaveAccessibleDescription(/780/);
+    await tabTo(figure);
+    await expectTablePath(canvasElement, "0");
+  },
 };
 
 /** 18-character categories at a ~96 px band step break onto two lines, never tilted. */
 export const WrappedCategoryLabels: Story = {
   render: () => (
     <div className="h-80 w-full">
-      <BarChart data={regions} xDataKey="region">
+      <BarChart
+        accessibleLabel="Visitors by region"
+        copyValueOnActivate
+        data={regions}
+        xDataKey="region"
+      >
         <Grid />
         <Bar dataKey="visitors" fill="var(--chart-1)" />
         <BarXAxis />
       </BarChart>
     </div>
   ),
+  play: async ({ canvasElement }) => {
+    await expectKeyboardPath(canvasElement, "Visitors by region", /Australian Capital: 18$/);
+  },
 };
 
 /** `Grid mode="ticks"`: short hairlines at the axis edge only — no rule crosses the plot. */
 export const GridTicksMode: Story = {
   render: () => (
     <div className="h-72 w-full">
-      <LineChart data={riders}>
+      <LineChart
+        accessibleDescription={ridersSummary}
+        accessibleLabel="Riders per day by month, short grid ticks"
+        copyValueOnActivate
+        data={riders}
+      >
         <Grid mode="ticks" vertical />
         <Line dataKey="riders" stroke="var(--chart-1)" />
         <XAxis />
@@ -201,13 +318,25 @@ export const GridTicksMode: Story = {
       </LineChart>
     </div>
   ),
+  play: async ({ canvasElement }) => {
+    await expectKeyboardPath(
+      canvasElement,
+      "Riders per day by month, short grid ticks",
+      lastRiders,
+    );
+  },
 };
 
 /** `Grid mode="off"`: no furniture at all. */
 export const GridOff: Story = {
   render: () => (
     <div className="h-72 w-full">
-      <LineChart data={riders}>
+      <LineChart
+        accessibleDescription={ridersSummary}
+        accessibleLabel="Riders per day by month, no gridlines"
+        copyValueOnActivate
+        data={riders}
+      >
         <Grid mode="off" />
         <Line dataKey="riders" stroke="var(--chart-1)" />
         <XAxis />
@@ -215,6 +344,9 @@ export const GridOff: Story = {
       </LineChart>
     </div>
   ),
+  play: async ({ canvasElement }) => {
+    await expectKeyboardPath(canvasElement, "Riders per day by month, no gridlines", lastRiders);
+  },
 };
 
 /** Labels inside the plot, a pinned domain, and the x axis on top. */
@@ -222,7 +354,12 @@ export const InsideLabelsTopAxis: Story = {
   decorators: [keepMdDensityAtNarrow],
   render: () => (
     <div className="h-72 w-full">
-      <LineChart data={riders}>
+      <LineChart
+        accessibleDescription={ridersSummary}
+        accessibleLabel="Riders per day by month, dates on top"
+        copyValueOnActivate
+        data={riders}
+      >
         <Grid />
         <Line dataKey="riders" stroke="var(--chart-1)" />
         <XAxis position="top" title="Month" />
@@ -230,6 +367,9 @@ export const InsideLabelsTopAxis: Story = {
       </LineChart>
     </div>
   ),
+  play: async ({ canvasElement }) => {
+    await expectKeyboardPath(canvasElement, "Riders per day by month, dates on top", lastRiders);
+  },
 };
 
 function yLabels(canvasElement: HTMLElement): string[] {
@@ -243,7 +383,12 @@ export const BarValueDomain: Story = {
   decorators: [keepMdDensityAtNarrow],
   render: () => (
     <div className="h-80 w-full">
-      <BarChart data={regions} xDataKey="region">
+      <BarChart
+        accessibleLabel="Visitors by region, scale from 0 to 100"
+        copyValueOnActivate
+        data={regions}
+        xDataKey="region"
+      >
         <Grid />
         <Bar dataKey="visitors" fill="var(--chart-1)" />
         <BarXAxis />
@@ -253,6 +398,11 @@ export const BarValueDomain: Story = {
   ),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(yLabels(canvasElement).at(-1)).toBe("100"));
+    await expectKeyboardPath(
+      canvasElement,
+      "Visitors by region, scale from 0 to 100",
+      /Australian Capital: 18$/,
+    );
   },
 };
 
@@ -264,7 +414,12 @@ export const BarDomainKeepsZero: Story = {
   decorators: [keepMdDensityAtNarrow],
   render: () => (
     <div className="h-80 w-full">
-      <BarChart data={regions} xDataKey="region">
+      <BarChart
+        accessibleLabel="Visitors by region, scale kept at zero"
+        copyValueOnActivate
+        data={regions}
+        xDataKey="region"
+      >
         <Grid />
         <Bar dataKey="visitors" fill="var(--chart-1)" />
         <BarXAxis />
@@ -274,6 +429,11 @@ export const BarDomainKeepsZero: Story = {
   ),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(yLabels(canvasElement)[0]).toBe("0"));
+    await expectKeyboardPath(
+      canvasElement,
+      "Visitors by region, scale kept at zero",
+      /Australian Capital: 18$/,
+    );
   },
 };
 
@@ -288,7 +448,12 @@ export const ComposedDomainKeepsZero: Story = {
   decorators: [keepMdDensityAtNarrow],
   render: () => (
     <div className="h-72 w-full">
-      <ComposedChart data={revenue}>
+      <ComposedChart
+        accessibleDescription="January to June 2024. Revenue runs from 4,200 to 6,200, the run rate from 4,400 to 5,800."
+        accessibleLabel="Revenue and run rate by month"
+        copyValueOnActivate
+        data={revenue}
+      >
         <Grid horizontal />
         <SeriesBar dataKey="revenue" fill="var(--chart-1)" />
         <Line dataKey="runRate" stroke="var(--chart-2)" />
@@ -299,6 +464,11 @@ export const ComposedDomainKeepsZero: Story = {
   ),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(yLabels(canvasElement)[0]).toBe("0"));
+    await expectKeyboardPath(
+      canvasElement,
+      "Revenue and run rate by month",
+      /Jun 1, 2024: (6,200|5,800)$/,
+    );
   },
 };
 
@@ -310,6 +480,8 @@ export const AutoChartAxes: Story = {
       <AutoChart
         spec={{
           type: "line",
+          title: "Riders per day by month",
+          description: ridersSummary,
           data: riders.map((row, i) => ({
             month: `${2023 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01`,
             riders: row.riders,
@@ -334,6 +506,7 @@ export const AutoChartAxes: Story = {
     expect(
       canvasElement.querySelector('[data-slot="x-axis"]')?.getAttribute("data-orientation"),
     ).toBe("top");
+    await expectKeyboardPath(canvasElement, "Riders per day by month", lastRiders);
   },
 };
 
@@ -368,7 +541,13 @@ export const BarAxisTitles: Story = {
           data-testid={`${orientation}-${placement}`}
           key={`${orientation}-${placement}`}
         >
-          <BarChart data={quarters} orientation={orientation} xDataKey="quarter">
+          <BarChart
+            accessibleLabel={`Revenue by quarter, ${orientation} bars, title ${placement}`}
+            copyValueOnActivate
+            data={quarters}
+            orientation={orientation}
+            xDataKey="quarter"
+          >
             <Grid vertical={orientation === "horizontal"} />
             <Bar dataKey="revenue" fill="var(--chart-1)" />
             {orientation === "vertical" ? (
@@ -401,6 +580,11 @@ export const BarAxisTitles: Story = {
         await expect(copy).toHaveClass("sr-only");
         await expect(copy).toHaveTextContent("Quarter");
       }
+      await expectKeyboardPath(
+        host,
+        `Revenue by quarter, ${orientation} bars, title ${placement}`,
+        /Q4: 71$/,
+      );
     }
   },
 };
