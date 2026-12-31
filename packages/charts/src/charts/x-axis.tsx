@@ -2,11 +2,15 @@
 
 import { memo, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { cn, useLocale } from "@elabs-ai/components-ui";
+import { cn } from "@elabs-ai/components-ui";
 import { HairlineFloor } from "../marks/hairline-floor";
 import { AxisTitle, type AxisTitlePlacement, crosshairLabelOpacity } from "./axis-title";
 import { CHART_DENSITY_SM_MAX_TICKS, useChartConfig } from "./chart-config-context";
+import { warnChartOnce } from "./chart-breakpoint";
 import { useChart, useChartStable } from "./chart-context";
+import { useChartLocale } from "./chart-locale";
+import { chartDateFormatProblem } from "./chart-locale-tag";
+import { getDateFormat } from "./intl-cache";
 import { useChartFrameSeriesBridge } from "../chart-frame/inline-chip";
 import { makeDateFmtForPreset, makeShortDateFmt, useChartFormatters } from "./chart-formatters";
 import { DEFAULT_Y_DOMAIN_TWEEN_MS } from "./chart-phase";
@@ -200,7 +204,11 @@ export interface XAxisProps {
   /**
    * The date-format LADDER (RM-109): a preset from `date-format.ts`
    * (`"year"` → `"yearShort"` → `"month"` → `"day"` → `"weekday"` →
-   * `"hour"` → `"minute"`), or a formatter function for full control.
+   * `"hour"` → `"minute"`), an `Intl.DateTimeFormat` options object (`{ month:
+   * "long" }`: plain JSON, follows the locale's own order; the hover readout uses the
+   * same options), or a formatter function for full control.
+   *
+   * Options `Intl` refuses are ignored with a development warning: the automatic rung stays.
    *
    * Unset (default) — the axis picks a rung itself via `dateFormatForSpan`,
    * from the time domain's span and how many ticks are on screen, instead of
@@ -211,7 +219,7 @@ export interface XAxisProps {
    * escape hatch this package has always had; `dateFormat` is the smart
    * default underneath it. Same time-scale-only caveat as `tickFormat` (#352).
    */
-  dateFormat?: DateFormatPreset | ((value: Date) => string);
+  dateFormat?: DateFormatPreset | Intl.DateTimeFormatOptions | ((value: Date) => string);
   /**
    * Render exactly these tick positions, bypassing tick generation AND the
    * default label-collision de-dupe entirely — use when the default de-dupe
@@ -1196,7 +1204,7 @@ const XAxisInner = memo(function XAxisInner({
     innerWidth,
     innerHeight,
   } = useChart();
-  const { locale } = useLocale();
+  const { locale } = useChartLocale();
   // RM-187: every fallback date label below prints in the provider locale.
   const { shortDateFmt } = useChartFormatters();
 
@@ -1253,9 +1261,30 @@ const XAxisInner = memo(function XAxisInner({
   // `density === "sm"`) is what actually swings the year rung between
   // `"year"` and `"yearShort"` — a ten-year series reads `’16 ’18 …` at
   // narrow (density forces `sm`) and `2016 … 2025` at medium/wide.
+  // #676: an options object is one fixed format, like a function. Keyed by its JSON, so an
+  // inline literal does not rebuild the axis on every render.
+  const dateOptionsKey =
+    typeof dateFormat === "object" && dateFormat !== null ? JSON.stringify(dateFormat) : undefined;
+  const dateOptionsFormat = useMemo(() => {
+    if (dateOptionsKey === undefined) return undefined;
+    const options = JSON.parse(dateOptionsKey) as Intl.DateTimeFormatOptions;
+    const problem = chartDateFormatProblem(options);
+    if (problem) {
+      warnChartOnce(
+        `XAxis.dateFormat:${dateOptionsKey}`,
+        `[XAxis] dateFormat ${problem}; the automatic date labels are used instead.`,
+      );
+      return undefined;
+    }
+    const format = getDateFormat(locale, options);
+    return (date: Date) => format.format(date);
+  }, [dateOptionsKey, locale]);
+  const fixedDateFormat = typeof dateFormat === "function" ? dateFormat : dateOptionsFormat;
+  const datePreset = typeof dateFormat === "string" ? dateFormat : undefined;
+
   const ladderPreset = useMemo<DateFormatPreset>(() => {
-    if (dateFormat != null && typeof dateFormat !== "function") {
-      return dateFormat;
+    if (datePreset !== undefined) {
+      return datePreset;
     }
     const [start, end] = xScale.domain();
     if (!start || !end || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
@@ -1271,7 +1300,7 @@ const XAxisInner = memo(function XAxisInner({
     }
     return dateFormatForSpan([start, end], numTicks, locale, { cramped });
   }, [
-    dateFormat,
+    datePreset,
     xScale,
     usesCalendarStepSelection,
     numTicks,
@@ -1283,19 +1312,15 @@ const XAxisInner = memo(function XAxisInner({
 
   // The axis' own tick formatter for the resolved rung.
   const ladderDateFormat = useMemo(
-    () =>
-      typeof dateFormat === "function" ? dateFormat : makeDateFmtForPreset(locale, ladderPreset),
-    [dateFormat, locale, ladderPreset],
+    () => fixedDateFormat ?? makeDateFmtForPreset(locale, ladderPreset),
+    [fixedDateFormat, locale, ladderPreset],
   );
   // Tooltips/hover read the FINER sibling rung (RM-109) — an axis showing
   // "year" ticks still wants a hovered point to read "month", not repeat the
   // same year the visible tick already named.
   const hoveredDateFormat = useMemo(
-    () =>
-      typeof dateFormat === "function"
-        ? dateFormat
-        : makeDateFmtForPreset(locale, finerDateFormatPreset(ladderPreset)),
-    [dateFormat, locale, ladderPreset],
+    () => fixedDateFormat ?? makeDateFmtForPreset(locale, finerDateFormatPreset(ladderPreset)),
+    [fixedDateFormat, locale, ladderPreset],
   );
 
   // #352: on a band/linear axis the scale's domain holds SYNTHETIC instants, so

@@ -64,6 +64,18 @@ export interface ChartConfigValue {
    * locale — only the app knows which currency its numbers are in.
    */
   currency?: string;
+  // Locale — #676
+  /**
+   * BCP 47 tag (`"de-AT"`) the charts inside print numbers and dates in. Unset: the ui
+   * `LocaleProvider`'s locale.
+   *
+   * WHEN TO USE. For a chart that must read in another locale than the page around it —
+   * a German report inside an English app. To localise the whole app, use `LocaleProvider`.
+   * Only numbers and dates follow it: the words come from `LocaleProvider`'s messages. A tag
+   * the runtime cannot use is ignored with a development warning. Nested providers inherit
+   * it unless they set their own; a chart's own `locale` prop still wins.
+   */
+  locale?: string;
   /** Resolved interaction switches (RM-072); every key is always present. */
   interactions: Required<ChartInteractions>;
   /** Furniture tier (RM-072). Default `"md"` — today's charts. */
@@ -119,7 +131,9 @@ export interface ChartConfigProviderProps {
 export function ChartConfigProvider({ value, children }: ChartConfigProviderProps) {
   // A host's forced plot height reaches through a story's or an app's own
   // provider (set for interactions, say) — an expand view must not be undone.
-  const outerPlotHeight = useContext(ChartConfigContext)?.plotHeight;
+  const outer = useContext(ChartConfigContext);
+  const outerPlotHeight = outer?.plotHeight;
+  const outerLocale = outer?.locale;
   const merged = useMemo<ChartConfigValue>(
     () => ({
       ...DEFAULT_CHART_CONFIG,
@@ -130,8 +144,9 @@ export function ChartConfigProvider({ value, children }: ChartConfigProviderProp
       density: densityBase(value?.density ?? DEFAULT_CHART_CONFIG.density),
       densityByBreakpoint: value?.density ?? DEFAULT_CHART_CONFIG.density,
       plotHeight: value?.plotHeight ?? outerPlotHeight,
+      locale: value?.locale ?? outerLocale,
     }),
-    [value, outerPlotHeight],
+    [value, outerPlotHeight, outerLocale],
   );
 
   return <ChartConfigContext.Provider value={merged}>{children}</ChartConfigContext.Provider>;

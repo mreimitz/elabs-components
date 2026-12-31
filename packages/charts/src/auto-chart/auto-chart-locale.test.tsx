@@ -1,0 +1,448 @@
+/**
+ * auto-chart-locale.test.tsx — `ChartSpec.locale` / `ChartConfigProvider locale` and the
+ * `Intl.DateTimeFormatOptions` form of `ChartSpec.dateFormat` (#676).
+ *
+ * The strongest check is the "every family" one: a chart whose SPEC names a locale must
+ * render the same markup as the same chart under a `LocaleProvider` of that locale. A text
+ * that ignores the chart's own locale (a tick, a value label, an accessible name, an
+ * sr-only restatement) shows up as a difference, whichever family owns it.
+ */
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const MEASURED_BOX = { width: 900, height: 420 };
+vi.mock("../charts/chart-parent-size", () => ({
+  ChartParentSize: ({
+    children,
+  }: {
+    children: (size: { width: number; height: number }) => React.ReactNode;
+  }) => <div>{children(MEASURED_BOX)}</div>,
+}));
+vi.mock("../charts/layout-size", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useLayoutMeasure: () => [() => undefined, MEASURED_BOX],
+}));
+
+beforeAll(() => {
+  class StubObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+    takeRecords() {
+      return [];
+    }
+  }
+  const globals = globalThis as unknown as Record<string, unknown>;
+  globals.ResizeObserver ??= StubObserver;
+  globals.IntersectionObserver ??= StubObserver;
+  if (!("getTotalLength" in Element.prototype)) {
+    // @ts-expect-error jsdom stub: getTotalLength is not in the TS lib for Element
+    Element.prototype.getTotalLength = () => 0;
+  }
+});
+
+import type { FeatureCollection, Geometry } from "geojson";
+import { LocaleProvider } from "@elabs-ai/components-ui";
+import { ChartFrame } from "../chart-frame/chart-frame";
+import { resetWarnOnce } from "@elabs-ai/components-ui/definition";
+import { ChartConfigProvider, ChartTooltip, Grid, Line, LineChart, XAxis, YAxis } from "../charts";
+import { makeValueFmt } from "../charts/chart-formatters";
+import { AutoChart } from "./auto-chart";
+import { CHART_TYPES } from "./infer-chart-type";
+import type { ChartSpec, ChartType } from "./chart-spec";
+import { validateChartSpec } from "./validate-chart-spec";
+
+beforeEach(() => resetWarnOnce());
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const months = [
+  { month: "2024-03-01", sales: 1234.5, costs: 987.25 },
+  { month: "2024-05-01", sales: 2345.5, costs: 1987.75 },
+  { month: "2024-10-01", sales: 3456.5, costs: 2987.25 },
+  { month: "2024-12-01", sales: 4567.5, costs: 3987.75 },
+];
+
+const lineSpec: ChartSpec = {
+  type: "line",
+  data: months,
+  x: "month",
+  series: [{ key: "sales", label: "Sales" }],
+  valueFormat: "number",
+  title: "Sales",
+};
+
+const square = (id: string, lon: number) => ({
+  type: "Feature" as const,
+  id,
+  properties: { id, name: `Region ${id}` },
+  geometry: {
+    type: "Polygon" as const,
+    coordinates: [
+      [
+        [lon - 5, -5],
+        [lon - 5, 5],
+        [lon + 5, 5],
+        [lon + 5, -5],
+        [lon - 5, -5],
+      ],
+    ],
+  },
+});
+const geo: FeatureCollection<Geometry> = {
+  type: "FeatureCollection",
+  features: [square("A", -20), square("B", 20)],
+};
+
+const category = [
+  { team: "North", before: 1234.5, after: 2345.75 },
+  { team: "South", before: 3456.5, after: 4567.25 },
+  { team: "West", before: 12345.5, after: 23456.75 },
+];
+const samples = Array.from({ length: 40 }, (_, i) => ({
+  cohort: i % 2 ? "A" : "B",
+  ms: 1000.5 + ((i * 377) % 3000),
+}));
+
+/** One spec per type, every value with thousands AND decimals so a locale is visible. */
+const SPECS: Record<ChartType, ChartSpec> = {
+  line: lineSpec,
+  area: { ...lineSpec, type: "area", series: ["sales", "costs"] },
+  stream: { ...lineSpec, type: "stream", stacked: true, series: ["sales", "costs"] },
+  bar: { type: "bar", data: category, x: "team", series: ["before", "after"] },
+  "diverging-bar": {
+    type: "diverging-bar",
+    data: category.map((r, i) => ({ team: r.team, change: i % 2 ? -r.before : r.before })),
+    x: "team",
+    series: ["change"],
+  },
+  pie: { type: "pie", data: category, x: "team", series: ["before"], legend: { values: true } },
+  scatter: {
+    type: "scatter",
+    data: category,
+    x: "before",
+    xType: "number",
+    series: ["after"],
+  },
+  radar: { type: "radar", data: category, x: "team", series: ["before", "after"] },
+  funnel: { type: "funnel", data: [...category].reverse(), x: "team", series: ["after"] },
+  candlestick: {
+    type: "candlestick",
+    data: months.map((r) => ({
+      month: r.month,
+      open: r.costs,
+      high: r.sales + 100,
+      low: r.costs - 100,
+      close: r.sales,
+    })),
+    x: "month",
+    series: ["open", "high", "low", "close"],
+  },
+  heatmap: {
+    type: "heatmap",
+    data: category.flatMap((r) => [
+      { team: r.team, half: "H1", hours: r.before },
+      { team: r.team, half: "H2", hours: r.after },
+    ]),
+    x: "half",
+    y2: "team",
+    series: ["hours"],
+  },
+  calendar: {
+    type: "calendar",
+    data: Array.from({ length: 80 }, (_, i) => ({
+      day: new Date(Date.UTC(2024, 1, 1 + i)).toISOString().slice(0, 10),
+      steps: 1000.5 + i * 37,
+    })),
+    x: "day",
+    series: ["steps"],
+  },
+  waterfall: {
+    type: "waterfall",
+    data: category.map((r, i) => ({ team: r.team, change: i % 2 ? -r.before : r.before })),
+    x: "team",
+    series: ["change"],
+  },
+  dumbbell: { type: "dumbbell", data: category, x: "team", series: ["before", "after"] },
+  unit: {
+    type: "unit",
+    data: [
+      { group: "Cycled", share: 1234.5 },
+      { group: "Walked", share: 2345.5 },
+    ],
+    x: "group",
+    series: ["share"],
+  },
+  treemap: {
+    type: "treemap",
+    data: [],
+    x: "name",
+    series: [],
+    hierarchy: {
+      name: "Spend",
+      children: [
+        { name: "Cloud", value: 1234.5 },
+        { name: "Salaries", value: 23456.5 },
+      ],
+    },
+  },
+  histogram: { type: "histogram", data: samples, x: "ms", series: ["ms"] },
+  box: { type: "box", data: samples, x: "cohort", series: ["ms"], group: "cohort" },
+  strip: { type: "strip", data: samples, x: "cohort", series: ["ms"], group: "cohort" },
+  bump: {
+    type: "bump",
+    data: [
+      { quarter: "2024-03-01", team: "Alpha", rank: 1 },
+      { quarter: "2024-03-01", team: "Beta", rank: 2 },
+      { quarter: "2024-10-01", team: "Alpha", rank: 2 },
+      { quarter: "2024-10-01", team: "Beta", rank: 1 },
+    ],
+    x: "quarter",
+    y2: "team",
+    series: ["rank"],
+  },
+  "dual-axis": {
+    type: "dual-axis",
+    data: months,
+    x: "month",
+    series: [
+      { key: "sales", mark: "column" },
+      { key: "costs", axis: "right" },
+    ],
+  },
+  choropleth: {
+    type: "choropleth",
+    geo,
+    match: { row: "code", feature: "id" },
+    data: [
+      { code: "A", hours: 1234.5 },
+      { code: "B", hours: 23456.5 },
+    ],
+    x: "code",
+    series: ["hours"],
+    scale: { type: "stepped", steps: 2 },
+  },
+};
+
+/** Everything a reader or a screen reader gets, with React's generated ids levelled. */
+function markup(node: Element | null | undefined): string {
+  return (node?.outerHTML ?? "").replace(/_r_[a-z0-9]+_|«r[a-z0-9]+»|:r[a-z0-9]+:/gi, "ID");
+}
+const chartOf = (id: string) => screen.getByTestId(id);
+const noop = () => undefined;
+
+describe("ChartSpec.locale (#676)", () => {
+  it.each(CHART_TYPES)(
+    '"%s": a spec locale prints exactly what a LocaleProvider of that locale prints',
+    (type) => {
+      const spec = SPECS[type];
+      const own = render(
+        <AutoChart
+          data-testid="own"
+          onDatapointClick={noop}
+          spec={{ ...spec, locale: "de-DE" } as ChartSpec}
+        />,
+      );
+      const ownMarkup = markup(chartOf("own"));
+      own.unmount();
+      const provided = render(
+        <LocaleProvider locale="de-DE">
+          <AutoChart data-testid="provided" onDatapointClick={noop} spec={spec} />
+        </LocaleProvider>,
+      );
+      const providedMarkup = markup(chartOf("provided")).replace("provided", "own");
+      provided.unmount();
+      expect(ownMarkup).toContain("own");
+      expect(ownMarkup).toBe(providedMarkup);
+    },
+  );
+
+  it("shows German months and numbers in the axis and accessible names under an English provider", () => {
+    const { container } = render(
+      <LocaleProvider locale="en-US">
+        <AutoChart
+          onDatapointClick={noop}
+          spec={{ ...lineSpec, locale: "de-DE", dateFormat: "month" } as ChartSpec}
+        />
+      </LocaleProvider>,
+    );
+    expect(container.textContent).toMatch(/Mär|Mai|Okt|Dez/);
+    expect(container.textContent).not.toMatch(/\bMay\b|\bOct\b|\bDec\b/);
+    // Value axis: German grouping, never the English comma.
+    expect(container.textContent).toMatch(/\d\.000/);
+    expect(container.textContent).not.toMatch(/\d,000/);
+    expect(screen.getByRole("button", { name: /1\.234,5/ })).toBeInTheDocument();
+  });
+
+  it("keeps two charts on one page apart", () => {
+    render(
+      <>
+        <AutoChart
+          data-testid="de"
+          onDatapointClick={noop}
+          spec={{ ...lineSpec, locale: "de-DE" } as ChartSpec}
+        />
+        <AutoChart
+          data-testid="en"
+          onDatapointClick={noop}
+          spec={{ ...lineSpec, locale: "en-GB" } as ChartSpec}
+        />
+      </>,
+    );
+    const names = (id: string) =>
+      [...chartOf(id).querySelectorAll("button[aria-label], button")]
+        .map((b) => b.getAttribute("aria-label") ?? b.textContent)
+        .join("|");
+    expect(names("de")).toContain("1.234,5");
+    expect(names("de")).not.toContain("1,234.5");
+    expect(names("en")).toContain("1,234.5");
+    expect(names("en")).not.toContain("1.234,5");
+  });
+
+  it("draws the same as the hand-composed chart under ChartConfigProvider locale", () => {
+    const rows = months.map((r) => ({ ...r, month: new Date(r.month) }));
+    render(
+      <>
+        <AutoChart
+          data-testid="auto"
+          spec={{ ...lineSpec, title: undefined, locale: "de-DE" } as ChartSpec}
+        />
+        <ChartConfigProvider value={{ locale: "de-DE" }}>
+          <div data-testid="hand">
+            <LineChart data={rows} xDataKey="month">
+              <Grid />
+              <Line dataKey="sales" name="Sales" />
+              <XAxis />
+              <YAxis formatValue={makeValueFmt("de-DE", "number")} />
+              <ChartTooltip />
+            </LineChart>
+          </div>
+        </ChartConfigProvider>
+      </>,
+    );
+    expect(chartOf("hand").textContent).not.toBe("");
+    expect(chartOf("auto").textContent).toBe(chartOf("hand").textContent);
+  });
+
+  it("reaches the hover readout", () => {
+    const { container } = render(
+      <AutoChart spec={{ ...lineSpec, locale: "de-DE" } as ChartSpec} />,
+    );
+    const plot = container.querySelector("svg g[transform]") as SVGGElement;
+    act(() => void fireEvent.mouseMove(plot, { clientX: 850, clientY: 120 }));
+    const box = document.querySelector('[data-slot="chart-tooltip-box"]');
+    expect(box?.textContent).toContain("4.567,5");
+  });
+
+  it("reaches an enclosing ChartFrame's table, and stays while the table shows", () => {
+    render(
+      <ChartFrame
+        columns={[{ key: "month" }, { key: "sales" }]}
+        data={months}
+        features={["table"]}
+        title="Sales"
+      >
+        <AutoChart spec={{ ...lineSpec, locale: "de-DE" } as ChartSpec} />
+      </ChartFrame>,
+    );
+    act(() => void fireEvent.click(screen.getByRole("button", { name: /table/i })));
+    expect(screen.getByRole("cell", { name: "1.234,5" })).toBeInTheDocument();
+  });
+
+  it("falls back to the surrounding locale for a tag Intl refuses, with one dev warning", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(noop);
+    const { container } = render(
+      <LocaleProvider locale="de-DE">
+        <AutoChart
+          onDatapointClick={noop}
+          spec={{ ...lineSpec, locale: "not a locale" } as ChartSpec}
+        />
+      </LocaleProvider>,
+    );
+    expect(container.querySelector('[data-slot="chart-fallback"], [data-kind]')).toBeNull();
+    expect(screen.getByRole("button", { name: /1\.234,5/ })).toBeInTheDocument();
+    expect(warn.mock.calls.filter(([m]) => String(m).includes("not a locale"))).toHaveLength(1);
+  });
+
+  it("is inherited by a nested ChartConfigProvider that sets something else", () => {
+    render(
+      <ChartConfigProvider value={{ locale: "de-DE" }}>
+        <ChartConfigProvider value={{ currency: "EUR" }}>
+          <AutoChart onDatapointClick={noop} spec={lineSpec} />
+        </ChartConfigProvider>
+      </ChartConfigProvider>,
+    );
+    expect(screen.getByRole("button", { name: /1\.234,5/ })).toBeInTheDocument();
+  });
+});
+
+describe("ChartSpec.dateFormat as Intl options (#676)", () => {
+  const options = { year: "numeric", month: "long" } as const;
+
+  it("formats the axis as Intl.DateTimeFormat does", () => {
+    const { container } = render(
+      <AutoChart spec={{ ...lineSpec, locale: "de-DE", dateFormat: options } as ChartSpec} />,
+    );
+    const fmt = new Intl.DateTimeFormat("de-DE", options);
+    const possible = Array.from({ length: 12 }, (_, m) => fmt.format(new Date(2024, m, 1)));
+    const shown = possible.filter((label) => container.textContent?.includes(label));
+    expect(shown.length).toBeGreaterThan(1);
+  });
+
+  it("never crashes on options Intl refuses: the automatic labels stay", () => {
+    vi.spyOn(console, "warn").mockImplementation(noop);
+    const bad = render(
+      <AutoChart
+        data-testid="bad"
+        spec={{ ...lineSpec, dateFormat: { month: "tiny" } } as unknown as ChartSpec}
+      />,
+    );
+    const badMarkup = markup(chartOf("bad"));
+    bad.unmount();
+    render(<AutoChart data-testid="bad" spec={lineSpec} />);
+    expect(badMarkup).toBe(markup(chartOf("bad")));
+  });
+});
+
+describe("validateChartSpec: locale and dateFormat (#676)", () => {
+  const check = (extra: Record<string, unknown>) => validateChartSpec({ ...lineSpec, ...extra });
+
+  it("accepts a good locale, a preset and an options object", () => {
+    for (const extra of [
+      { locale: "de-AT" },
+      { dateFormat: "month" },
+      { dateFormat: { day: "2-digit", month: "2-digit", year: "2-digit" } },
+      { dateFormat: { dateStyle: "medium", timeZone: "UTC" } },
+    ]) {
+      expect(check(extra)).toMatchObject({ ok: true, issues: [] });
+    }
+  });
+
+  it.each(["not a locale", "de_DE", "", 42, null])("reports locale %j", (locale) => {
+    const result = check({ locale });
+    expect(result.ok).toBe(false);
+    expect(result.issues[0]).toMatchObject({ path: "locale", code: "invalid-value" });
+  });
+
+  it("warns about a well-formed tag this runtime has no data for", () => {
+    const result = check({ locale: "xx-XX" });
+    expect(result.ok).toBe(true);
+    expect(result.issues[0]).toMatchObject({ path: "locale", severity: "warning" });
+  });
+
+  it.each([
+    ["an unknown preset", "monthly"],
+    ["a value Intl refuses", { month: "tiny" }],
+    ["a time zone Intl refuses", { timeZone: "Mars/Olympus" }],
+    ["a combination Intl refuses", { dateStyle: "short", month: "long" }],
+    ["a misspelt option Intl would ignore", { moth: "short" }],
+    ["a list", ["month"]],
+    ["null", null],
+  ])("reports %s", (_name, dateFormat) => {
+    const result = check({ dateFormat });
+    expect(result.ok).toBe(false);
+    expect(result.issues[0]).toMatchObject({ path: "dateFormat", code: "invalid-value" });
+  });
+});

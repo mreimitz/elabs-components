@@ -114,6 +114,7 @@ import type {
 } from "../charts/legend/use-container-legend";
 import { SharedLegendHoverProvider } from "../charts/legend/legend-hover";
 import type { XAxisProps } from "../charts/x-axis";
+import { ChartLocaleScope, useOwnChartLocale } from "../charts/chart-locale";
 import type { YAxisProps } from "../charts/y-axis";
 import {
   ChartPlotRoot,
@@ -1730,7 +1731,17 @@ function resolveSpecSelection(
  * The component is intentionally bare: no built-in ChartFrame wrapper.
  * Consumers add expand / flip / download by wrapping with `<ChartFrame>`.
  */
-export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function AutoChart(
+export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function AutoChart(props, ref) {
+  // #676: one scope at the root, so every hook below (this component's own included)
+  // formats in the spec's locale and no family needs a prop for it.
+  return (
+    <ChartLocaleScope locale={props.spec.locale}>
+      <AutoChartBody {...props} ref={ref} />
+    </ChartLocaleScope>
+  );
+});
+
+const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoChartBody(
   {
     spec,
     plotHeight,
@@ -1762,6 +1773,7 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
     notes: spec.notes,
     byline: spec.byline,
     source: spec.source,
+    locale: useOwnChartLocale(),
   });
   // `height` is the deprecated alias; `plotHeight` wins when both are set.
   if (height !== undefined) {

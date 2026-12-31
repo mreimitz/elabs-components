@@ -38,6 +38,7 @@
  * React rejects outright.
  */
 
+import { useChartLocale } from "../chart-locale";
 import { ChartParentSize } from "../chart-parent-size";
 import { scaleBand } from "@visx/scale";
 // Selection gestures — RM-143/144
@@ -62,7 +63,7 @@ import {
   useState,
 } from "react";
 import { useSvgId } from "../svg-id";
-import { cn, mergeRefs, StatePanel, useLocale } from "@elabs-ai/components-ui";
+import { cn, mergeRefs, StatePanel } from "@elabs-ai/components-ui";
 import { type ChartRevealOn, getChartStaggerDotMs } from "../animation";
 import { ChartA11yLabel, type ChartA11yProps, useChartA11yContainerProps } from "../chart-a11y";
 import { chartCssVars, resolvePalette } from "../chart-context";
@@ -1105,7 +1106,7 @@ function HeatmapAxes({
   xScale: ReturnType<typeof scaleBand<number>>;
   yScale: ReturnType<typeof scaleBand<number>>;
 }) {
-  const { locale } = useLocale();
+  const { locale } = useChartLocale();
   const monthFmt = useMemo(
     () => new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }),
     [locale],
@@ -1249,7 +1250,7 @@ const HeatmapChartShell = forwardRef<HTMLDivElement, HeatmapChartShellProps>(
     // Per key, so a caller who sets only `empty.message` keeps the default title.
     const emptyTitle = empty.title ?? HEATMAP_CHART.defaults.empty.title;
     const emptyMessage = empty.message ?? HEATMAP_CHART.defaults.empty.message;
-    const { locale } = useLocale();
+    const { locale } = useChartLocale();
     const rootRef = useRef<HTMLDivElement | null>(null);
     const mergedRootRef = useMemo(() => mergeRefs(ref, rootRef), [ref]);
     const formatValue = useChartValueFormatter(valueFormat);

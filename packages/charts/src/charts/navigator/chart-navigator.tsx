@@ -36,7 +36,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { cn, mergeRefs, useControllableState, useLocale } from "@elabs-ai/components-ui";
+import { cn, mergeRefs, useControllableState } from "@elabs-ai/components-ui";
+import { useChartLocale } from "../chart-locale";
 import { useChartBreakpoint } from "../chart-breakpoint";
 import { useChartInteractionPolicy } from "../chart-config-context";
 import { chartCssVars } from "../chart-context";
@@ -212,7 +213,7 @@ export const ChartNavigator = forwardRef<HTMLDivElement, ChartNavigatorStripProp
     },
     forwardedRef,
   ) {
-    const { t, locale } = useLocale();
+    const { t, locale } = useChartLocale();
     const breakpoint = useChartBreakpoint();
     const vertical = orientation === "vertical";
     const thickness = thicknessProp ?? navigatorThickness(scrollbar, breakpoint);

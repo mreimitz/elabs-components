@@ -61,8 +61,9 @@
 import { curveLinear, curveMonotoneX } from "@visx/curve";
 import { line as d3Line } from "d3-shape";
 import { forwardRef, useCallback, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { useChartLocale } from "../chart-locale";
 import { useLayoutMeasure } from "../layout-size";
-import { cn, mergeRefs, Skeleton, StatePanel, useLocale } from "@elabs-ai/components-ui";
+import { cn, mergeRefs, Skeleton, StatePanel } from "@elabs-ai/components-ui";
 import { CHART_STAGGER_BAR_MS, DrawPath, HaloText, seededRnd, stagger } from "../../marks";
 import { ChartA11yLabel, type ChartA11yProps, useChartA11yContainerProps } from "../chart-a11y";
 import { warnChartOnce } from "../chart-breakpoint";
@@ -523,7 +524,7 @@ function ParallelCoordinatesPlot({
   const [hoveredEntity, setHoveredEntity] = useState<string | null>(null);
   const datapointsEnabled = useChartDatapointsEnabled();
   const activateDatapoint = useActivateDatapoint();
-  const { locale } = useLocale();
+  const { locale } = useChartLocale();
 
   const entityColors = useMemo(
     () => resolveParallelEntityColors(rows, heroEntity, palette),
@@ -773,7 +774,7 @@ function useDefaultParallelDatapointLabel(
   rows: ParallelCoordinatesRow[],
   axes: ParallelCoordinatesAxis[],
 ): ChartDatapointLabel {
-  const { locale } = useLocale();
+  const { locale } = useChartLocale();
   const dimFormatters = useMemo(
     () => axes.map((axis) => makeValueFmt(locale, axis.format)),
     [axes, locale],

@@ -209,7 +209,9 @@ function DefaultTable({
    * need a copy button on each one, which is 30+ tab stops to recover digits
    * that were already on screen a moment ago.
    */
-  const formatNumber = useChartValueFormatter("number");
+  // The chart in the body may print in its own locale (#676): its table must match it.
+  const { meta } = useChartFrame();
+  const formatNumber = useChartValueFormatter("number", undefined, undefined, meta.locale);
   const formatCell = (v: unknown): string =>
     typeof v === "number" ? formatNumber(v) : localStringify(v);
 
@@ -385,7 +387,7 @@ function DefaultDetail() {
   const stats = computeStats(rows, columns);
   // The summary is a glanceable panel in a narrow pane, so it compacts — and
   // each figure carries its own unrounded value to the clipboard.
-  const format = useChartValueFormatter();
+  const format = useChartValueFormatter(undefined, undefined, undefined, meta.locale);
   const { t } = useLocale();
 
   /*

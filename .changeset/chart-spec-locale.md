@@ -1,0 +1,11 @@
+---
+"@elabs-ai/components-charts": minor
+"@elabs-ai/components-ai": minor
+"@elabs-ai/components-cli": minor
+---
+
+A stored chart can say which locale it prints in. `ChartSpec.locale` (a BCP 47 tag such as `"de-AT"`) reaches the axis ticks, value labels, tooltip, legend values, accessible names and descriptions, and the table of an enclosing `ChartFrame`. `ChartConfigProvider` takes the same `locale` for every chart inside it. Two charts on one page can use different locales. Built-in words still come from `LocaleProvider`.
+
+`ChartSpec.dateFormat` and `XAxis dateFormat` also accept an `Intl.DateTimeFormat` options object, for example `{ day: "2-digit", month: "2-digit" }`.
+
+`validateChartSpec` reports a locale or a date option that `Intl` refuses. `AutoChart` then keeps the surrounding locale or the automatic labels instead of failing.

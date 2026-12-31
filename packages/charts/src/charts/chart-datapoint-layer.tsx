@@ -50,7 +50,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { cn, mergeRefs, useCopyToClipboard, useLocale } from "@elabs-ai/components-ui";
+import { cn, mergeRefs, useCopyToClipboard } from "@elabs-ai/components-ui";
+import { useChartLocale } from "./chart-locale";
 import type {
   ChartDatapoint,
   ChartDatapointClickHandler,
@@ -309,7 +310,7 @@ export function ChartDatapointProvider({
   onDatapointClick,
   disabled = false,
 }: ChartDatapointProviderProps) {
-  const { locale } = useLocale();
+  const { locale } = useChartLocale();
   const t = useChartTranslate();
   const selection = useChartSelection();
   const { copied, copy } = useCopyToClipboard();

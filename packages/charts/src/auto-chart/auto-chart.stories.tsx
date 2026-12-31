@@ -1121,6 +1121,66 @@ export const DualAxisSpecWithoutLine: Story = {
   },
 };
 
+// Locale — #676
+const localeSpec: ChartSpec = {
+  type: "line",
+  data: [
+    { date: "2024-01-01", revenue: 1234.5 },
+    { date: "2024-03-01", revenue: 1875.25 },
+    { date: "2024-05-01", revenue: 1650.75 },
+    { date: "2024-07-01", revenue: 2310.5 },
+    { date: "2024-10-01", revenue: 2788.25 },
+    { date: "2024-12-01", revenue: 3120.75 },
+  ],
+  x: "date",
+  series: [{ key: "revenue", label: "Revenue" }],
+  valueFormat: "number",
+  dateFormat: "month",
+};
+
+/**
+ * `spec.locale` sets the locale of ONE chart: the same rows read `Mai 24` and `2.000` on
+ * the left, `May 24` and `2,000` on the right, whatever the app around them uses. The third chart
+ * passes `Intl.DateTimeFormat` options as `dateFormat`, so the locale also decides the
+ * order of day, month and year.
+ */
+export const LocalePerChart: Story = {
+  args: { spec: localeSpec },
+  render: () => (
+    <div className="grid gap-8 lg:grid-cols-2">
+      <div data-testid="german">
+        <AutoChart
+          plotHeight={220}
+          spec={{ ...localeSpec, title: "Umsatz (de-DE)", locale: "de-DE" }}
+        />
+      </div>
+      <div data-testid="english">
+        <AutoChart
+          plotHeight={220}
+          spec={{ ...localeSpec, title: "Revenue (en-US)", locale: "en-US" }}
+        />
+      </div>
+      <div data-testid="options">
+        <AutoChart
+          plotHeight={220}
+          spec={{
+            ...localeSpec,
+            title: "Umsatz, volles Datum (de-DE)",
+            locale: "de-DE",
+            dateFormat: { day: "2-digit", month: "2-digit", year: "2-digit" },
+          }}
+        />
+      </div>
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    await waitFor(() => expect(canvas.getByTestId("german")).toHaveTextContent("2.000"));
+    await expect(canvas.getByTestId("german")).not.toHaveTextContent("2,000");
+    await expect(canvas.getByTestId("english")).toHaveTextContent("2,000");
+    await expect(canvas.getByTestId("options").textContent).toMatch(/\d\d\.\d\d\.24/);
+  },
+};
+
 /**
  * `type: "choropleth"`: the rows join the bundled US-states map on their
  * postal code, and a stepped quantile scale gives every class the same number

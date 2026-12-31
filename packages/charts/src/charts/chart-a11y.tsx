@@ -35,7 +35,6 @@
  *   through the internal SVG (which has no keyboard affordances anyway).
  */
 
-import { useLocale } from "@elabs-ai/components-ui";
 import {
   Children,
   createContext,
@@ -45,6 +44,7 @@ import {
   useId,
   useMemo,
 } from "react";
+import { useChartLocale } from "./chart-locale";
 import { getChartChildComponentName } from "./chart-defs";
 import { makeValueSetFmt } from "./chart-formatters";
 import { pickNotableIndices } from "./labels/use-chart-labels";
@@ -371,7 +371,7 @@ export function useChartAutoSummary(
   kind: SummaryKind,
   input: ChartAutoSummaryInput,
 ): string | undefined {
-  const { locale } = useLocale();
+  const { locale } = useChartLocale();
   const { accessibleLabel, accessibleDescription, data, children, xDataKey, graph } = input;
   const frameAltText = use(ChartFrameAltTextContext);
   const authored = accessibleDescription || (accessibleLabel ? frameAltText : undefined);

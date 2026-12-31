@@ -58,8 +58,9 @@ import {
   useRef,
   useState,
 } from "react";
+import { useChartLocale } from "../chart-locale";
 import { useLayoutMeasure } from "../layout-size";
-import { cn, mergeRefs, useControllableState, useLocale } from "@elabs-ai/components-ui";
+import { cn, mergeRefs, useControllableState } from "@elabs-ai/components-ui";
 import { resolveTokenColor } from "@elabs-ai/components-tokens";
 import { CHART_HAIRLINE_WIDTH } from "../../chart-hairline";
 import { ChartA11yLabel, useChartA11yContainerProps } from "../chart-a11y";
@@ -654,7 +655,7 @@ const DensityScatterChartBody = forwardRef<HTMLDivElement, ResolvedDensityScatte
       ...props
     } = resolvedProps;
     // RM-187: the default formats read the LocaleProvider locale.
-    const { locale } = useLocale();
+    const { locale } = useChartLocale();
     const defaultFormat = useMemo(() => makeDefaultFormat(locale), [locale]);
     const nf = useMemo(() => getNumberFormat(locale), [locale]);
     const formatX = formatXProp ?? defaultFormat;

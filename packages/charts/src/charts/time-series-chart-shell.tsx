@@ -1,6 +1,7 @@
 "use client";
 
 import { scaleLinear, scaleTime } from "@visx/scale";
+import { useChartLocale } from "./chart-locale";
 import { getChartChildComponentName } from "./chart-defs";
 import { extent } from "d3-array";
 import type { Transition } from "motion/react";
@@ -20,7 +21,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useControllableState, useLocale } from "@elabs-ai/components-ui";
+import { useControllableState } from "@elabs-ai/components-ui";
 // Navigator — RM-140
 import { ChartNavigator, navigatorThickness } from "./navigator/chart-navigator";
 import {
@@ -471,7 +472,7 @@ export function TimeSeriesNavigatorHost({
   } = navigator;
   const facet = useChartFacetScope();
   const breakpoint = useChartBreakpoint();
-  const { locale, t } = useLocale();
+  const { locale, t } = useChartLocale();
 
   const explicit = scrollbar === "miniChart" || scrollbar === "bar";
   const windowGiven = windowProp !== undefined || defaultWindow !== undefined;
@@ -973,7 +974,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   // depends on label TEXT widths only, never on positions, so it is acyclic).
   const breakpoint = useChartBreakpoint();
   const unpaintedStore = useUnpaintedLabelsStore();
-  const { locale } = useLocale();
+  const { locale } = useChartLocale();
   const { currency: configCurrency } = useChartConfig();
   const { measure: measureLabel } = useTextMeasurerOf(containerRef);
   const areaStacked = useAreaStacked();

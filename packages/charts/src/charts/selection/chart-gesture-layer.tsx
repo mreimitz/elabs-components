@@ -44,7 +44,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
-import { useLocale } from "@elabs-ai/components-ui";
+import { useChartLocale } from "../chart-locale";
 import { isBarGroupHeaderRow } from "../bar-groups";
 import { useChartInteractionPolicy } from "../chart-config-context";
 import { type ChartStableContextValue, useChartHover, useChartStable } from "../chart-context";
@@ -530,7 +530,7 @@ function GestureEngineLayer({
   getEventTarget,
   children,
 }: ChartSelectionGesturePlotLayerProps & { scope: GestureScopeValue }) {
-  const { locale, t } = useLocale();
+  const { locale, t } = useChartLocale();
   const rootRef = useRef<SVGGElement>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
   const host = use(HostContext)?.host ?? null;

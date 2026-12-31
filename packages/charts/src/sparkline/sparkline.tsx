@@ -52,6 +52,7 @@ import { CHART_HAIRLINE_WIDTH } from "../chart-hairline";
 import type { ChartA11yProps } from "../charts/chart-a11y-types";
 import { useChartInteractionPolicy } from "../charts/chart-config-context";
 import { makeValueFmt } from "../charts/chart-formatters";
+import { useOwnChartLocale } from "../charts/chart-locale";
 import { useLayoutMeasure } from "../charts/layout-size";
 import {
   type ChartTooltipPlacementMemory,
@@ -398,7 +399,10 @@ export const Sparkline = forwardRef<SVGSVGElement, SparklineProps>(function Spar
   // time. Each formula is unused-but-harmless on the empty path (nothing
   // downstream ever calls the index-taking functions with `values.length ===
   // 0`).
-  const fmtDisplay = formatValue ?? DEFAULT_LAST_VALUE_FMT;
+  // A `ChartConfigProvider` locale (#676) reaches the default readout too.
+  const configLocale = useOwnChartLocale();
+  const fmtDisplay =
+    formatValue ?? (configLocale ? makeValueFmt(configLocale) : DEFAULT_LAST_VALUE_FMT);
   const lastValueText =
     showLastValue && values.length > 0
       ? `${fmtDisplay(values[values.length - 1]!)}${lastValueSuffixText}`

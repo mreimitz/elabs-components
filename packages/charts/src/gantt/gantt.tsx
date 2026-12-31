@@ -73,6 +73,7 @@ import {
   type ResolvedTask,
 } from "./gantt-context";
 import { useChartInteractionPolicy } from "../charts/chart-config-context";
+import { useOwnChartLocale } from "../charts/chart-locale";
 import { useResolvedChartProps } from "../charts/use-resolved-chart-props";
 import { GANTT } from "../definitions/gantt.definition";
 import { GanttTimescale, getHeaderHeight } from "./gantt-timescale";
@@ -1848,13 +1849,16 @@ const GanttUnscoped = forwardRef<HTMLDivElement, GanttProps>(function Gantt(rawP
   const resolvedDensity: "comfortable" | "compact" = density ?? "comfortable";
   const resolvedRowHeight = rowHeightProp ?? ROW_HEIGHT[resolvedDensity];
 
-  // Date formatter: explicit `formatDate` wins, else Intl bound to `locale` (P2).
+  // Date formatter: explicit `formatDate` wins, else Intl bound to `locale` (P2), else to
+  // the locale a `ChartConfigProvider` sets for its charts (#676).
+  const configLocale = useOwnChartLocale();
+  const dateLocale = locale ?? configLocale;
   const resolvedFormatDate = useMemo<GanttFormatDate>(
     () =>
       formatDate ??
       ((date, options) =>
-        new Intl.DateTimeFormat(locale, options ?? FULL_DATE_FORMAT).format(date)),
-    [formatDate, locale],
+        new Intl.DateTimeFormat(dateLocale, options ?? FULL_DATE_FORMAT).format(date)),
+    [formatDate, dateLocale],
   );
 
   // Pointer drag auto-enables when an emit-only edit callback is present.

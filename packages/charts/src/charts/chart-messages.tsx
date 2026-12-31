@@ -19,8 +19,9 @@
  */
 
 import { createContext, type ReactNode, use, useMemo } from "react";
-import { type MessageValue, useLocale } from "@elabs-ai/components-ui";
+import { type MessageValue } from "@elabs-ai/components-ui";
 
+import { useChartLocale } from "./chart-locale";
 import type { ChartTranslate } from "./chart-formatters";
 import type { ChartMessages } from "./props/messages";
 
@@ -67,7 +68,7 @@ function resolveOverride(
  * shipped English), exactly as `useLocale().t` resolves on its own.
  */
 export function useChartTranslate(): ChartTranslate {
-  const { t, locale } = useLocale();
+  const { t, locale } = useChartLocale();
   const overrides = use(ChartMessagesContext);
   return useMemo(() => {
     if (!overrides) return t;

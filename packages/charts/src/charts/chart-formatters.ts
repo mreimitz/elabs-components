@@ -12,7 +12,7 @@
  *   - `makeShortDateFmt(locale)` / … — the ADR's non-hook explicit-locale path
  *     for module-scope / non-component callers.
  *   - `useChartFormatters()` — the hook path for chart COMPONENTS: it reads the
- *     active locale from `@elabs-ai/components-ui`'s `useLocale()` and returns formatters bound
+ *     active locale from `useChartLocale()` (the chart's own, else `useLocale()`'s) and returns formatters bound
  *     to it, so charts under a `<LocaleProvider locale="de-DE">` format in `de-DE`.
  *   - `shortDateFmt` / `weekdayDateFmt` / `hmsTimeFmt` / `intFmt` — backward-compatible
  *     bindings for existing direct callers. They now default to the HOST locale
@@ -22,8 +22,10 @@
  */
 
 import { useMemo } from "react";
-import { DEFAULT_MESSAGES, useLocale } from "@elabs-ai/components-ui";
+import { DEFAULT_MESSAGES } from "@elabs-ai/components-ui";
 import { useChartConfig } from "./chart-config-context";
+import { useChartLocale } from "./chart-locale";
+import { getDateFormat, getNumberFormat } from "./intl-cache";
 import {
   type ChartValueFormat,
   DEFAULT_CHART_VALUE_FORMAT,
@@ -32,38 +34,7 @@ import {
 } from "./value-format";
 import { dateFormatOptionsForPreset, type DateFormatPreset } from "./date-format";
 
-// ── Cached Intl factories (keyed by locale + serialized options) ──────────────
-
-const dateFormatCache = new Map<string, Intl.DateTimeFormat>();
-const numberFormatCache = new Map<string, Intl.NumberFormat>();
-
-/** Cached `Intl.DateTimeFormat` for a locale (`undefined` = host default) + options. */
-export function getDateFormat(
-  locale: string | undefined,
-  opts?: Intl.DateTimeFormatOptions,
-): Intl.DateTimeFormat {
-  const key = `${locale ?? ""}|${JSON.stringify(opts ?? null)}`;
-  let fmt = dateFormatCache.get(key);
-  if (!fmt) {
-    fmt = new Intl.DateTimeFormat(locale, opts);
-    dateFormatCache.set(key, fmt);
-  }
-  return fmt;
-}
-
-/** Cached `Intl.NumberFormat` for a locale (`undefined` = host default) + options. */
-export function getNumberFormat(
-  locale: string | undefined,
-  opts?: Intl.NumberFormatOptions,
-): Intl.NumberFormat {
-  const key = `${locale ?? ""}|${JSON.stringify(opts ?? null)}`;
-  let fmt = numberFormatCache.get(key);
-  if (!fmt) {
-    fmt = new Intl.NumberFormat(locale, opts);
-    numberFormatCache.set(key, fmt);
-  }
-  return fmt;
-}
+export { getDateFormat, getNumberFormat } from "./intl-cache";
 
 // ── Option presets ────────────────────────────────────────────────────────────
 
@@ -234,7 +205,7 @@ export interface ChartFormatters {
  * the page around it.
  */
 export function useChartFormatters(localeOverride?: string): ChartFormatters {
-  const { locale: contextLocale } = useLocale();
+  const { locale: contextLocale } = useChartLocale();
   const locale = localeOverride ?? contextLocale;
   return useMemo(
     () => ({
@@ -262,7 +233,7 @@ export function useChartValueFormatter(
   /** A chart's own `locale` prop (RM-187); wins over the provider's locale. */
   localeOverride?: string,
 ): (value: number) => string {
-  const { locale: contextLocale } = useLocale();
+  const { locale: contextLocale } = useChartLocale();
   const locale = localeOverride ?? contextLocale;
   const { currency: configCurrency } = useChartConfig();
   const resolvedCurrency = currency ?? configCurrency;
@@ -293,7 +264,7 @@ export function useChartValueSetFormatter(
   /** A chart's own `locale` prop (RM-187); wins over the provider's locale. */
   localeOverride?: string,
 ): (value: number) => string {
-  const { locale: contextLocale } = useLocale();
+  const { locale: contextLocale } = useChartLocale();
   const locale = localeOverride ?? contextLocale;
   const { currency: configCurrency } = useChartConfig();
   const resolvedCurrency = currency ?? configCurrency;
@@ -323,7 +294,7 @@ export function useChartValueSetFormatterFactory(
   maxFractionDigits?: number,
   localeOverride?: string,
 ): (values: readonly number[]) => (value: number) => string {
-  const { locale: contextLocale } = useLocale();
+  const { locale: contextLocale } = useChartLocale();
   const { currency: configCurrency } = useChartConfig();
   const locale = localeOverride ?? contextLocale;
   const resolvedCurrency = currency ?? configCurrency;

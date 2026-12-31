@@ -54,6 +54,8 @@ export interface ChartFrameChromeInput {
   byline?: ChartFrameByline;
   source?: ReactNode | ChartFrameSourceLink;
   altText?: string;
+  /** The locale the chart prints in (`ChartSpec.locale`), so the frame's table matches it. */
+  locale?: string;
 }
 
 /** One series colour a chart publishes to its frame (RM-117) — read by `InlineChip`. */
@@ -132,6 +134,8 @@ export interface ChartFrameMeta {
   interactions: Required<ChartInteractions>;
   /** Series key → colour and name, from every chart in the body (RM-117). */
   series: Readonly<Record<string, ChartFrameSeriesEntry>>;
+  /** The locale a chart in the body prints in, when it sets its own. */
+  locale?: string;
   /** Chrome handed up by a chart in the body (RM-117); the frame's props win. */
   chrome: ChartFrameChromeInput;
 }
@@ -192,7 +196,8 @@ const sameChrome = (a: ChartFrameChromeInput, b: ChartFrameChromeInput) =>
   a.notes === b.notes &&
   a.byline === b.byline &&
   a.source === b.source &&
-  a.altText === b.altText;
+  a.altText === b.altText &&
+  a.locale === b.locale;
 
 function reducer(state: ChartFrameState, action: Action): ChartFrameState {
   switch (action.type) {
@@ -298,7 +303,14 @@ export function ChartFrameProvider({
   // tracked value too, or a stale title would reappear once the caller flips
   // to table view after removing it.
   const lastChromeTitleRef = useRef<ReactNode>(undefined);
-  if (state.view !== "table") lastChromeTitleRef.current = chrome.title;
+  // The chart's locale takes the same path: the table must keep printing in it.
+  const lastChromeLocaleRef = useRef<string | undefined>(undefined);
+  if (state.view !== "table") {
+    lastChromeTitleRef.current = chrome.title;
+    lastChromeLocaleRef.current = chrome.locale;
+  }
+  const chartLocale =
+    chrome.locale ?? (state.view === "table" ? lastChromeLocaleRef.current : undefined);
   const resolvedTitle =
     title ?? chrome.title ?? (state.view === "table" ? lastChromeTitleRef.current : undefined);
   const titleText = typeof resolvedTitle === "string" ? resolvedTitle : undefined;
@@ -373,6 +385,7 @@ export function ChartFrameProvider({
       density,
       interactions: { passive, active, select, edit },
       series: mergeSeries(seriesRegistry),
+      locale: chartLocale,
       chrome,
     }),
     [
@@ -388,6 +401,7 @@ export function ChartFrameProvider({
       select,
       edit,
       seriesRegistry,
+      chartLocale,
       chrome,
     ],
   );
@@ -421,6 +435,7 @@ function mergeChrome(registry: Registry<ChartFrameChromeInput>): ChartFrameChrom
     out.byline ??= chrome.byline;
     out.source ??= chrome.source;
     out.altText ??= chrome.altText;
+    out.locale ??= chrome.locale;
   }
   return out;
 }
@@ -452,12 +467,12 @@ export function useChartFrameChrome(chrome: ChartFrameChromeInput): void {
   const frame = use(ChartFrameContext);
   const id = useId();
   const register = frame?.actions.registerChrome;
-  const { title, notes, byline, source, altText } = chrome;
+  const { title, notes, byline, source, altText, locale } = chrome;
   useIsomorphicLayoutEffect(() => {
     if (!register) return undefined;
-    if (!title && !notes && !byline && !source && !altText) return undefined;
-    return register(id, { title, notes, byline, source, altText });
-  }, [register, id, title, notes, byline, source, altText]);
+    if (!title && !notes && !byline && !source && !altText && !locale) return undefined;
+    return register(id, { title, notes, byline, source, altText, locale });
+  }, [register, id, title, notes, byline, source, altText, locale]);
 }
 
 /**

@@ -412,8 +412,30 @@ export interface ChartSpec {
    * own span and tick count (`dateFormatForSpan`) — a 36-hour series reads
    * hours, a decade-long one reads years. Ignored on a non-time x-scale
    * (category/linear), same as every other Date-shaped axis input.
+   *
+   * Or an `Intl.DateTimeFormat` options object, for a shape no preset has:
+   * `{ day: "2-digit", month: "2-digit", year: "2-digit" }` reads `31.12.26` in
+   * `de-DE` and `12/31/26` in `en-US`. The locale decides the order, so there is no
+   * pattern syntax. The hover readout then uses the same options.
+   *
+   * WHEN TO USE. Leave it out first: the ladder already fits the span. Name a preset
+   * to hold the granularity still, and pass options only for a house style.
    */
-  dateFormat?: DateFormatPreset;
+  dateFormat?: DateFormatPreset | Intl.DateTimeFormatOptions;
+
+  // Locale — #676
+  /**
+   * BCP 47 tag (`"de-AT"`, `"en-GB"`) this chart prints its numbers and dates in: axis
+   * ticks, value labels, tooltip, legend values, accessible names and descriptions.
+   * Default: the surrounding `ChartConfigProvider`'s `locale`, then the
+   * `LocaleProvider`'s.
+   *
+   * WHEN TO USE. When the chart belongs to a document in another language than the app
+   * around it (a German report in an English app). Leave it out otherwise, so the chart
+   * follows the reader. It does not translate: title and labels print as written, and
+   * built-in words come from `LocaleProvider`. It does not pick a currency either.
+   */
+  locale?: string;
 
   /**
    * Which spec fields a host's selection resolves against (RM-073). Defaults:

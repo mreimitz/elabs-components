@@ -53,6 +53,7 @@ import {
   isChartType,
   secondCategoricalField,
 } from "./infer-chart-type";
+import { chartDateFormatProblem, chartLocaleStatus } from "../charts/chart-locale-tag";
 import { CHART_DEFINITIONS } from "../definitions/registry";
 import type { AnyChartDefinition } from "../definitions/define-chart";
 
@@ -239,6 +240,39 @@ function validateChartSpecInner(spec: unknown): ValidationResult<ChartSpec> {
       ),
     );
     return { ok: false, issues };
+  }
+
+  // Locale — #676. `AutoChart` falls back to the surrounding locale / the automatic
+  // labels rather than throw, so nothing on screen says the field was dropped.
+  if (s.locale !== undefined) {
+    const status = chartLocaleStatus(s.locale);
+    if (status === "malformed") {
+      issues.push(
+        issue(
+          "locale",
+          "invalid-value",
+          `"locale" must be a BCP 47 language tag such as "de-AT" (a hyphen, not an underscore)`,
+        ),
+      );
+      return { ok: false, issues };
+    }
+    if (status === "unsupported") {
+      issues.push(
+        issue(
+          "locale",
+          "unsupported-value",
+          `this runtime has no formatting data for locale ${JSON.stringify(s.locale)} — the surrounding locale is used`,
+          "warning",
+        ),
+      );
+    }
+  }
+  if (s.dateFormat !== undefined) {
+    const problem = chartDateFormatProblem(s.dateFormat);
+    if (problem) {
+      issues.push(issue("dateFormat", "invalid-value", `"dateFormat" ${problem}`));
+      return { ok: false, issues };
+    }
   }
 
   const hasHierarchy = Boolean(s.hierarchy);
