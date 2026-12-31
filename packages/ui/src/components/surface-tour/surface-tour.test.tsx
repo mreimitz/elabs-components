@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CSSProperties } from "react";
 import { renderToString } from "react-dom/server";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import {
@@ -227,10 +228,12 @@ describe("AffordanceHint", () => {
   const hint = () => screen.getByText("Drag a tile");
   const seen = () => window.sessionStorage.getItem("hint-a");
   const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
-  const mount = () =>
+  const mount = (style?: CSSProperties) =>
     render(
       <div data-testid="host">
-        <AffordanceHint storageKey="hint-a">Drag a tile</AffordanceHint>
+        <AffordanceHint storageKey="hint-a" style={style}>
+          Drag a tile
+        </AffordanceHint>
       </div>,
     );
 
@@ -254,7 +257,6 @@ describe("AffordanceHint", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
-    document.documentElement.style.removeProperty("--motion-factor");
   });
 
   it("appears after the delay, leaves on the first keydown and never returns this session", () => {
@@ -314,8 +316,8 @@ describe("AffordanceHint", () => {
   });
 
   it("skips the delay under reduced motion, but still waits to be on screen", () => {
-    document.documentElement.style.setProperty("--motion-factor", "0.001");
-    mount();
+    // jsdom does not inherit custom properties, so the dial sits on the hint itself.
+    mount({ "--motion-factor": "0.0001" } as CSSProperties);
     wait(5000);
     expect(seen()).toBeNull();
     report(1);
