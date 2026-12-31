@@ -111,6 +111,7 @@ import {
   generateChartSkeletonData,
   generateChartSkeletonFromTarget,
 } from "./generate-chart-skeleton-data";
+import { SeriesBarStackExtentsContext } from "./series-bar";
 import { computeSeriesBarRevealClipPadding, computeSeriesBarWidth } from "./series-bar-layout";
 import { useStaticChartPreview } from "./static-chart-preview-context";
 import { useAnimatedYDomains } from "./use-animated-y-domains";
@@ -1335,6 +1336,21 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   // tooltip already runs, and picks the closest SERIES by vertical distance.
   const activateDatapoint = useActivateDatapoint();
   const datapointsEnabled = useChartDatapointsEnabled();
+  const barStackExtents = useContext(SeriesBarStackExtentsContext);
+
+  // Where a value sits on its axis: a stacked column's own top edge, not its raw
+  // value. In a percent stack the axis runs 0–1, so a raw 112 would put the
+  // keyboard target far above the plot, where focus finds no mark (#610).
+  const plottedValue = useCallback(
+    (rowIndex: number, dataKey: string, value: number): number => {
+      if (!(composedStacked && composedBarDataKeys?.includes(dataKey))) {
+        return value;
+      }
+      const extent = barStackExtents?.get(rowIndex)?.get(dataKey);
+      return extent ? extent[1] : value + (composedStackOffsets?.get(rowIndex)?.get(dataKey) ?? 0);
+    },
+    [barStackExtents, composedBarDataKeys, composedStacked, composedStackOffsets],
+  );
 
   const buildTarget = useCallback(
     (rowIndex: number, seriesIndex: number): ChartDatapointTarget | null => {
@@ -1349,7 +1365,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       }
       const axisScale = yScales[normalizeYAxisId(line.yAxisId)] ?? yScale;
       const centerX = (xScale(xAccessor(row)) ?? 0) + margin.left;
-      const centerY = (axisScale(value) ?? 0) + margin.top;
+      const centerY = (axisScale(plottedValue(rowIndex, line.dataKey, value)) ?? 0) + margin.top;
       // Widen to the full column so horizontal traversal is contiguous — a 2px
       // line stroke is not a usable hit target (#349 AC3).
       const width = Math.max(columnWidth, MIN_DATAPOINT_TARGET_SIZE);
@@ -1381,6 +1397,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       lines,
       margin.left,
       margin.top,
+      plottedValue,
       visiblePlotData,
       xAccessor,
       xDataKey,
