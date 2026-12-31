@@ -318,6 +318,38 @@ export function cumulativeStackOffsets(
   return offsets;
 }
 
+/**
+ * The signed `[min, max]` a plain stack of `keys` reaches, zero-including: the
+ * positive and the negative values of a row are summed SEPARATELY, because a
+ * diverging stack is two towers on one zero baseline. The value scale AND the
+ * per-axis scales size themselves from this one sum, so a stack never outgrows
+ * the axis it is drawn on.
+ */
+export function stackedValueExtent(
+  data: readonly Record<string, unknown>[],
+  keys: readonly string[],
+): [number, number] {
+  let max = 0;
+  let min = 0;
+  for (const row of data) {
+    let posSum = 0;
+    let negSum = 0;
+    for (const key of keys) {
+      const value = row[key];
+      if (typeof value === "number") {
+        if (value >= 0) {
+          posSum += value;
+        } else {
+          negSum += value;
+        }
+      }
+    }
+    max = Math.max(max, posSum);
+    min = Math.min(min, negSum);
+  }
+  return [min, max];
+}
+
 /** How `applyPercentStackAxes` treats a chart's direct children. */
 export interface PercentStackAxesOptions {
   /**
