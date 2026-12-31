@@ -63,7 +63,7 @@ import {
 } from "../markdown-editor/slash/source-slash-trigger";
 import { DEFAULT_SLASH_SHORTCUT } from "../markdown-editor/slash/shortcut";
 import { parseShortcut } from "../markdown-editor/slash/shortcut-monaco";
-import { MarkdownPreview } from "../markdown-preview";
+import { MarkdownPreview, type MarkdownPreviewProps } from "../markdown-preview";
 import { MarkdownToolbar } from "../markdown-toolbar";
 import { topLevelBlockOf, typewriterDelta } from "./focus-writing";
 
@@ -172,6 +172,21 @@ export interface MarkdownWorkspaceProps extends Omit<
    */
   onEmbedAsset?: EmbedAssetFn;
   /**
+   * Custom directive and fence renderers for the preview beside the source in
+   * split mode. The same value as `MarkdownPreview`'s `extensions`.
+   */
+  extensions?: MarkdownPreviewProps["extensions"];
+  /**
+   * Resolve a `[[wikilink]]` in the split-mode preview to its URL. The same
+   * callback as `MarkdownPreview`'s `resolveWikilink`.
+   */
+  resolveWikilink?: MarkdownPreviewProps["resolveWikilink"];
+  /**
+   * Resolve an `![[embed]]` in the split-mode preview to its markdown. The same
+   * callback as `MarkdownPreview`'s `resolveTransclusion`.
+   */
+  resolveTransclusion?: MarkdownPreviewProps["resolveTransclusion"];
+  /**
    * Show the built-in "Focus writing" toggle in the WYSIWYG (preview-edit)
    * toolbar row. `false` HIDES and DISABLES it (no keyboard path) and forces
    * focus-writing OFF. `undefined`/`true` keep current behavior. The INITIAL
@@ -216,6 +231,9 @@ export const MarkdownWorkspace = forwardRef<MarkdownWorkspaceHandle, MarkdownWor
       calc,
       completions,
       onEmbedAsset,
+      extensions,
+      resolveWikilink,
+      resolveTransclusion,
       className,
       ...props
     },
@@ -766,7 +784,13 @@ export const MarkdownWorkspace = forwardRef<MarkdownWorkspaceHandle, MarkdownWor
                   onScroll={onPreviewScroll}
                   className="h-full overflow-auto p-5"
                 >
-                  <MarkdownPreview>{markdown}</MarkdownPreview>
+                  <MarkdownPreview
+                    extensions={extensions}
+                    resolveWikilink={resolveWikilink}
+                    resolveTransclusion={resolveTransclusion}
+                  >
+                    {markdown}
+                  </MarkdownPreview>
                 </div>
               </ResizablePanel>
             </ResizablePanelGroup>

@@ -104,6 +104,7 @@ vi.mock("monaco-editor", () => ({
   Selection: class {},
 }));
 
+import { MarkdownPreview, type MarkdownPreviewProps } from "../markdown-preview";
 import { MarkdownWorkspace, type MarkdownWorkspaceHandle } from "./markdown-workspace";
 
 // #65 — `cleanup()` unmounts synchronously but Milkdown's own `editor.destroy()`
@@ -410,4 +411,43 @@ test("#299 selecting the run-only command strips the trigger and calls runInSour
   fireEvent.keyDown(editor.getDomNode(), { key: "Enter" });
   expect(runInSource).toHaveBeenCalledTimes(1);
   expect(runInSource.mock.calls[0]?.[0]?.editor).toBe(editor);
+});
+
+// ---------------------------------------------------------------------------
+// #670 — preview options in split mode
+// ---------------------------------------------------------------------------
+
+const PREVIEW_DOC =
+  "# Doc\n\n:::kpi{value=1}\nbody\n:::\n\nSee [[Note]] and [x](https://e.com)\n\n![[Other]]\n";
+
+test("#670 split mode renders extensions, embeds and wikilinks like MarkdownPreview", () => {
+  const options: Pick<
+    MarkdownPreviewProps,
+    "extensions" | "resolveWikilink" | "resolveTransclusion"
+  > = {
+    extensions: {
+      directives: [{ name: "kpi", render: ({ attributes }) => <b>KPI {attributes.value}</b> }],
+    },
+    resolveWikilink: (target) => `https://vault.test/${target}`,
+    resolveTransclusion: (target) => `Embedded ${target}`,
+  };
+  const alone = render(<MarkdownPreview {...options}>{PREVIEW_DOC}</MarkdownPreview>);
+  const expected = screen.getByTestId("markdown-preview").innerHTML;
+  alone.unmount();
+
+  render(<MarkdownWorkspace defaultMode="split" defaultValue={PREVIEW_DOC} {...options} />);
+  const preview = screen.getByTestId("markdown-preview");
+  expect(preview.innerHTML).toBe(expected);
+  expect(preview).toHaveTextContent("KPI 1");
+  expect(preview).toHaveTextContent("Embedded Other");
+  expect(preview.querySelector('a[href^="https://vault.test/Note"]')).toHaveTextContent("Note");
+});
+
+test("#670 without the options split mode renders a plain MarkdownPreview", () => {
+  const alone = render(<MarkdownPreview>{PREVIEW_DOC}</MarkdownPreview>);
+  const expected = screen.getByTestId("markdown-preview").innerHTML;
+  alone.unmount();
+  render(<MarkdownWorkspace defaultMode="split" defaultValue={PREVIEW_DOC} />);
+  expect(screen.getByTestId("markdown-preview").innerHTML).toBe(expected);
+  expect(expected).toContain("Unknown block: kpi");
 });
