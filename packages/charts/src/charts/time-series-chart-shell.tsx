@@ -1214,8 +1214,25 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
     [hiddenKeys],
   );
 
+  // #672: new data moves the value axis, a pan alone does not (unless opted in).
+  // The domains over all rows tell the two apart when both change at once.
+  const yDomainFollowsWindow = Boolean(xDomain) && !yDomainFromAllRows;
+  const allRowsDomainSignature = useMemo(
+    () =>
+      yDomainFollowsWindow
+        ? JSON.stringify(
+            computeYDomainsByAxis({
+              lines,
+              resolveDomain: (dataKeys) => resolveYDomain(data, dataKeys),
+            }),
+          )
+        : "",
+    [data, lines, resolveYDomain, yDomainFollowsWindow],
+  );
+
   const animatedYDomainsByAxis = useAnimatedYDomains({
     chartPhase,
+    dataSignature: allRowsDomainSignature,
     durationMs: yDomainTweenDuration,
     enabled: yDomainTween,
     hiddenKeysSignature,
@@ -1223,6 +1240,8 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
     skeletonByAxis: yDomainSkeletonByAxis,
     targetByAxis: yDomainTargetByAxis,
     tweenOnTargetChange: tweenYDomainOnXDomainChange && xDomain != null,
+    windowSignature:
+      xDomain && yDomainFollowsWindow ? `${xDomain[0].getTime()}:${xDomain[1].getTime()}` : "",
   });
 
   // RM-108: `YAxis domain` / `scale` requests, read off the direct children.
