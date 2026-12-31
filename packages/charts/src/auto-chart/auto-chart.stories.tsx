@@ -3,7 +3,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
 import { AutoChart } from "./auto-chart";
-import type { ChartSpec, ChartType } from "./chart-spec";
+import type {
+  ChartSpec,
+  ChartType,
+  NetworkChartSpec,
+  SankeyChartSpec,
+  TreeChartSpec,
+} from "./chart-spec";
 import { explainChartType } from "./infer-chart-type";
 
 const meta = {
@@ -1187,6 +1193,176 @@ export const ChoroplethSpecWithoutMap: Story = {
       series: [{ key: "cooling", label: "Cooling degree days" }],
       title: "Cooling demand by state",
     } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-kind="unsupported"]')).not.toBeNull();
+  },
+};
+
+// Structured specs — #681
+
+/**
+ * `type: "sankey"`: a quantity moving one way. The nodes have ids, the links
+ * refer to them. For plain relationships use a network; for one path through
+ * fixed stages a funnel.
+ */
+export const SankeySpec: Story = {
+  args: {
+    spec: {
+      type: "sankey",
+      nodes: [
+        { id: "search", label: "Search" },
+        { id: "email", label: "Email" },
+        { id: "ads", label: "Paid ads" },
+        { id: "product", label: "Product page" },
+        { id: "pricing", label: "Pricing page" },
+        { id: "trial", label: "Trial started" },
+        { id: "left", label: "Left the site" },
+      ],
+      links: [
+        { source: "search", target: "product", value: 4200 },
+        { source: "search", target: "pricing", value: 1600 },
+        { source: "email", target: "product", value: 1900 },
+        { source: "ads", target: "pricing", value: 2400 },
+        { source: "product", target: "trial", value: 2300 },
+        { source: "product", target: "left", value: 3800 },
+        { source: "pricing", target: "trial", value: 1700 },
+        { source: "pricing", target: "left", value: 2300 },
+      ],
+      valueFormat: "number",
+      title: "Where visits go",
+      description: "Visits from three sources, through two pages, to a trial or an exit.",
+    } satisfies SankeyChartSpec,
+    plotHeight: 340,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("Trial started")).toBeInTheDocument();
+    await expect(canvasElement.querySelector('[data-slot="chart-fallback"]')).toBeNull();
+  },
+};
+
+/**
+ * `type: "network"`: who is connected to whom, loops allowed. `group` colours
+ * the nodes; a node with no `value` is sized by how many links it has.
+ */
+export const NetworkSpec: Story = {
+  args: {
+    spec: {
+      type: "network",
+      nodes: [
+        { id: "web", label: "Web app", group: "Front" },
+        { id: "mobile", label: "Mobile app", group: "Front" },
+        { id: "gateway", label: "Gateway", group: "Core" },
+        { id: "orders", label: "Orders", group: "Core" },
+        { id: "billing", label: "Billing", group: "Core" },
+        { id: "events", label: "Events", group: "Data" },
+        { id: "warehouse", label: "Warehouse", group: "Data" },
+      ],
+      links: [
+        { source: "web", target: "gateway" },
+        { source: "mobile", target: "gateway" },
+        { source: "gateway", target: "orders" },
+        { source: "gateway", target: "billing" },
+        { source: "orders", target: "billing" },
+        { source: "billing", target: "events" },
+        { source: "orders", target: "events" },
+        { source: "events", target: "warehouse" },
+        { source: "events", target: "orders" },
+      ],
+      layout: "force",
+      title: "Which services call each other",
+    } satisfies NetworkChartSpec,
+    plotHeight: 340,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot="chart-datapoint-layer"] button').length,
+      ).toBe(7),
+    );
+    await expect(canvasElement.querySelector('[data-slot="chart-fallback"]')).toBeNull();
+  },
+};
+
+/**
+ * `type: "tree"`: flat rows, one per node, each naming its parent. It shows
+ * membership only; when every branch has a size worth comparing use a treemap.
+ */
+export const TreeSpec: Story = {
+  args: {
+    spec: {
+      type: "tree",
+      data: [
+        { id: 1, parent: null, team: "Company" },
+        { id: 2, parent: 1, team: "Product" },
+        { id: 3, parent: 1, team: "Operations" },
+        { id: 4, parent: 2, team: "Design" },
+        { id: 5, parent: 2, team: "Engineering" },
+        { id: 6, parent: 3, team: "Finance" },
+        { id: 7, parent: 3, team: "Support" },
+      ],
+      idKey: "id",
+      parentKey: "parent",
+      labelKey: "team",
+      title: "How the teams are organised",
+    } satisfies TreeChartSpec,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getAllByRole("treeitem").length).toBeGreaterThan(2));
+    await expect(canvasElement.querySelector('[data-slot="chart-fallback"]')).toBeNull();
+  },
+};
+
+/**
+ * `type: "parallel"`: each series is an axis and each row a line across them.
+ * Use it to compare entities over three to six measures in different units.
+ * The rows alone would read as grouped bars, so the type has to be named.
+ */
+export const ParallelSpec: Story = {
+  args: {
+    spec: {
+      type: "parallel",
+      data: [
+        { laptop: "Air 13", price: 1199, weight: 1.24, battery: 18, score: 8.1 },
+        { laptop: "Pro 14", price: 1999, weight: 1.55, battery: 22, score: 9.2 },
+        { laptop: "Studio 15", price: 1749, weight: 1.98, battery: 14, score: 8.6 },
+        { laptop: "Basic 14", price: 649, weight: 1.62, battery: 9, score: 6.4 },
+        { laptop: "Flex 13", price: 899, weight: 1.31, battery: 12, score: 7.3 },
+      ],
+      x: "laptop",
+      series: [
+        { key: "price", label: "Price" },
+        { key: "weight", label: "Weight" },
+        { key: "battery", label: "Battery hours" },
+        { key: "score", label: "Review score" },
+      ],
+      valueFormat: "number",
+      title: "Five laptops, four measures",
+    } satisfies ChartSpec,
+    plotHeight: 320,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("Battery hours")).toBeInTheDocument();
+    await expect(canvasElement.querySelector('[data-slot="chart-fallback"]')).toBeNull();
+  },
+};
+
+/** A flow that loops back has no left and right: `ChartFallback`, and `validateChartSpec` names the loop. */
+export const SankeySpecWithLoop: Story = {
+  args: {
+    spec: {
+      type: "sankey",
+      nodes: [{ id: "draft" }, { id: "review" }],
+      links: [
+        { source: "draft", target: "review", value: 12 },
+        { source: "review", target: "draft", value: 5 },
+      ],
+      title: "Review rounds",
+    } satisfies SankeyChartSpec,
     plotHeight: 280,
   },
   play: async ({ canvasElement }) => {

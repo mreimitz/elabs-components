@@ -51,11 +51,19 @@
  *   rank-named measure, and therefore has to run first, or its own signal would
  *   never be reached.
  *
- * Nothing here ever infers `network`, `parallel`, `tree` or `sankey` — see the
- * `ChartType` docblock in `./chart-spec` for why those stay explicit-only.
+ * Nothing here ever infers `parallel`, `sankey`, `network` or `tree` (#681). They
+ * are drawn only when the spec names them — see the `ChartType` and
+ * `StructuredChartType` docblocks in `./chart-spec` for why.
  */
 
-import type { ChartSpec, ChartSpecPalette, ChartType } from "./chart-spec";
+import type {
+  AnyChartSpec,
+  ChartSpec,
+  ChartSpecPalette,
+  ChartType,
+  StructuredChartSpec,
+  StructuredChartType,
+} from "./chart-spec";
 // Pie slice cap — RM-126: the SAME fold `AutoChart` hands `PieChart`, so the rule
 // that chose the type and the wedges that get drawn can never disagree.
 import { groupSmallSlices } from "../charts/pie-grouping";
@@ -97,11 +105,34 @@ export const CHART_TYPES = [
   "dual-axis",
   // Choropleth — RM-124: explicit only, never inferred.
   "choropleth",
+  // Parallel coordinates — #681: explicit only, never inferred.
+  "parallel",
 ] as const satisfies readonly ChartType[];
 
 /** True when `value` is a member of {@link CHART_TYPES}. */
 export function isChartType(value: unknown): value is ChartType {
   return typeof value === "string" && (CHART_TYPES as readonly string[]).includes(value);
+}
+
+/**
+ * Every member of {@link StructuredChartType}, as a value (#681). `AutoChart`
+ * renders these as well as {@link CHART_TYPES}; they are listed apart because a
+ * flat `ChartSpec` cannot carry them.
+ */
+export const STRUCTURED_CHART_TYPES = [
+  "sankey",
+  "network",
+  "tree",
+] as const satisfies readonly StructuredChartType[];
+
+/** True when `value` is a member of {@link STRUCTURED_CHART_TYPES}. */
+export function isStructuredChartType(value: unknown): value is StructuredChartType {
+  return typeof value === "string" && (STRUCTURED_CHART_TYPES as readonly string[]).includes(value);
+}
+
+/** Tells a structured spec (sankey, network, tree) from a flat `ChartSpec`, by its `type`. */
+export function isStructuredChartSpec(spec: AnyChartSpec): spec is StructuredChartSpec {
+  return isStructuredChartType(spec.type);
 }
 
 /**

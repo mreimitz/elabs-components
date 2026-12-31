@@ -1418,7 +1418,7 @@ export const INTENT = {
 
   AutoChart: {
     purpose:
-      "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart.",
+      "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
     category: "chart",
     relationships: { usedInside: ["ChartFrame", "ChartCard"], pairsWith: ["MetricGrid"] },
     stateTokens: { series: "--chart-1 … --chart-5" },

@@ -28,7 +28,7 @@ export const NETWORK_CHART = /* @__PURE__ */ defineChart<NetworkChartProps>()({
   version: 1,
   label: "Network graph",
   description: "A graph of nodes and edges, laid out as force, ring or bipartite arcs.",
-  specTypes: [],
+  specTypes: ["network"],
   groups: [messagesGroup, a11yGroup, interactionCommons.group, chartStateGroup],
   fields: {
     nodes: field.array({

@@ -324,7 +324,7 @@ function manifestDefault(p) {
 
 /**
  * Every `specTypes` entry across the charts definitions snapshot, unioned — exactly
- * `ChartType` (`chart-spec.ts`), locked both ways by `registry.test-d.ts` under charts' own
+ * `AnyChartType` (`chart-spec.ts`), locked both ways by `registry.test-d.ts` under charts' own
  * `typecheck` (a lockstep type test; this script does not re-verify it). Reading the
  * snapshot the rest of this file already reads means gen never opens `chart-spec.ts`.
  */
@@ -337,7 +337,7 @@ function specTypeUnionMembers(definitions) {
 }
 
 /** The `type?: …` pipe-list inside AutoChart's `spec` prop prose (`catalog.source.json`) —
- *  the agent-facing mirror of `ChartType`. */
+ *  the agent-facing mirror of `AnyChartType`. */
 function proseChartTypes(source) {
   const desc = source.types.AutoChart?.props?.spec?.description || "";
   const m = /\btype\?:\s*([a-z0-9|-]+)/i.exec(desc);
@@ -361,7 +361,7 @@ export function assertChartTypeCoverage(source, definitions) {
     throw new Error(
       `gen-a2ui-catalog: AutoChart's "spec" prose is missing type(s) ${missing.join(", ")} — ` +
         `add them to the "type?:" list in catalog.source.json (the charts definitions ` +
-        `snapshot's "specTypes", unioned, is the source of truth — exactly ChartType).`,
+        `snapshot's "specTypes", unioned, is the source of truth — exactly AnyChartType).`,
     );
   }
 }

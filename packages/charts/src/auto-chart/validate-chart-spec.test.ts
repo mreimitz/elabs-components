@@ -230,6 +230,16 @@ const CHART_TYPE_FIXTURES: Record<ChartType, ChartSpec> = {
     geo: "us-states",
     match: { row: "state", feature: "postal" },
   },
+  // Parallel coordinates — #681
+  parallel: {
+    type: "parallel",
+    data: [
+      { model: "A", price: 900, weight: 1.2, range: 14 },
+      { model: "B", price: 1400, weight: 1.6, range: 18 },
+    ],
+    x: "model",
+    series: ["price", "weight", "range"],
+  },
 };
 
 const CHART_TYPE_LIST: readonly ChartType[] = CHART_TYPES;

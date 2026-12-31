@@ -984,6 +984,16 @@ export function assertChartSpecContract(spec: unknown): void {
     return;
   }
 
+  // Structured specs — #681: an entry's own field (`links[2].target`).
+  const entryMatch = /^(\w+)\[(\d+)\](?:\.(.+))?$/.exec(violation.path ?? "");
+  if (entryMatch) {
+    const [, list = "", index, field] = entryMatch;
+    const entry = (spec as Record<string, unknown[]>)[list]?.[Number(index)];
+    const received = field ? (entry as Record<string, unknown>)[field] : entry;
+    fail("AutoChart", `spec.${violation.path}`, received, violation.message);
+    return;
+  }
+
   const prop = violation.path ? `spec.${violation.path}` : "spec";
   const received =
     violation.path && typeof spec === "object" && spec !== null
