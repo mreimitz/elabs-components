@@ -105,7 +105,7 @@ import {
   useChartFrameChrome,
   useChartFrameShowsChromeTitle,
 } from "../chart-frame/chart-frame-context";
-import type { BarSort } from "../charts/bar-stacking";
+import { type BarSort, orderBarRows } from "../charts/bar-stacking";
 import type { GridMode } from "../charts/grid";
 import type {
   ContainerLegendConfig,
@@ -140,6 +140,11 @@ import type {
 import type { FeatureCollection, Geometry } from "geojson";
 import type { SeriesSymbolsSpec } from "../charts/series-markers";
 import type { SeriesFillStyle } from "../charts/series-pattern";
+import type { BarProps } from "../charts/bar";
+import { arrangeBarGroups } from "../charts/bar-groups";
+import { spacedTopK } from "../charts/line";
+import { resolveChartValueFormatSpec } from "../charts/value-format";
+import { resolveSpecHighlight, type SeriesHighlight } from "./chart-spec-highlight";
 import {
   isChartSeriesToken,
   isChartTone,
@@ -194,17 +199,23 @@ interface NormalizedSeries {
   fillStyle: SeriesFillStyle | undefined;
   /** `Line` / `Area dashFromIndex`: a negative tone is dashed from its first point (#675). */
   dashFromIndex: number | undefined;
+  /** This series' part in `ChartSpec.highlight` (#674). Unset: nothing is highlighted. */
+  highlight: SeriesHighlight | undefined;
 }
 
-function normalizeSeries(series: Array<ChartSeriesSpec | string>): NormalizedSeries[] {
+function normalizeSeries(
+  series: Array<ChartSeriesSpec | string>,
+  highlightOf: ReturnType<typeof resolveSpecHighlight>,
+): NormalizedSeries[] {
   return series.map((s, i) => {
     const spec: ChartSeriesSpec = typeof s === "string" ? { key: s } : s;
     return {
       key: spec.key,
       label: spec.label ?? spec.key,
       color: resolveSeriesColor(spec, i),
-      fillStyle: isNegativeTone(spec.tone) ? "hatch" : undefined,
+      fillStyle: spec.fillStyle ?? (isNegativeTone(spec.tone) ? "hatch" : undefined),
       dashFromIndex: isNegativeTone(spec.tone) ? 0 : undefined,
+      highlight: highlightOf?.(spec.key),
     };
   });
 }
@@ -918,6 +929,7 @@ function renderChart(
             <Line
               curve={curve}
               dashFromIndex={s.dashFromIndex}
+              dimmed={s.highlight?.dimmed}
               dataKey={s.key}
               key={s.key}
               stroke={s.color}
@@ -971,6 +983,7 @@ function renderChart(
             <Area
               curve={curve}
               dashFromIndex={s.dashFromIndex}
+              dimmed={s.highlight?.dimmed}
               dataKey={s.key}
               fill={s.color}
               key={s.key}
@@ -1027,6 +1040,7 @@ function renderChart(
               fill={s.color}
               fillStyle={s.fillStyle}
               lineCap="round"
+              {...barMarkProps(spec, s, series, resolvedData)}
             />
           ))}
           {isHorizontal ? <BarYAxis /> : <BarXAxis />}
@@ -1528,6 +1542,7 @@ function renderChart(
                 fill={s.color}
                 fillStyle={s.fillStyle}
                 lineCap="butt"
+                {...barMarkProps(spec, s, series, resolvedData)}
               />
             ))}
             <BarYAxis />
@@ -1564,6 +1579,7 @@ function renderChart(
             lineCap="round"
             labels
             zeroLine
+            {...(series[0] ? barMarkProps(spec, series[0], series, resolvedData) : {})}
           />
           <BarXAxis />
           <YAxis formatValue={yFormat} {...axisProps.y} />
@@ -1850,10 +1866,16 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
   // A spec that is still ARRIVING (an agent streaming an A2UI surface) has `data` before it has
   // `series`, or neither yet. These run above the guards below, so they must take a partial spec
   // without throwing; the guards then draw the empty box until the rest lands.
-  const series = useMemo(
-    () => normalizeSeries(Array.isArray(spec.series) ? spec.series : []),
-    [spec.series],
-  );
+  const series = useMemo(() => {
+    const specSeries = Array.isArray(spec.series) ? spec.series : [];
+    // Read against the WHOLE data, once: every panel of a facet then dims alike.
+    const highlightOf = resolveSpecHighlight(spec.highlight, {
+      x: spec.x,
+      seriesKeys: specSeries.map((s) => (typeof s === "string" ? s : s.key)),
+      rows: Array.isArray(spec.data) ? spec.data : [],
+    });
+    return normalizeSeries(specSeries, highlightOf);
+  }, [spec.series, spec.highlight, spec.data, spec.x]);
   const timeCoercedData = useMemo(
     () => coerceDatesToDate(Array.isArray(spec.data) ? spec.data : [], spec.x),
     [spec.data, spec.x],
@@ -2342,5 +2364,65 @@ function barRichnessProps(spec: ChartSpec) {
       ? { key: spec.comparison.key, label: spec.comparison.label }
       : undefined,
     comparisonLabel: spec.labels?.comparison,
+  };
+}
+
+// Marks — #674
+/** `Bar highlightKey` of a series that steps back as a whole. */
+const NO_BAR = () => false;
+
+/** `highlight` and `labels.values` as the props of one `Bar`. Neither set: no props. */
+function barMarkProps(
+  spec: ChartSpec,
+  own: NormalizedSeries,
+  series: readonly NormalizedSeries[],
+  rows: Record<string, unknown>[],
+): Pick<BarProps, "highlightKey" | "highlightMode" | "labels" | "valueFormat"> {
+  const { highlight } = own;
+  const highlightKey = highlight?.dimmed ? NO_BAR : highlight?.isHighlighted;
+  return {
+    ...(highlightKey ? { highlightKey, highlightMode: "dim" as const } : {}),
+    ...barValueLabelProps(spec, own.key, series, rows),
+  };
+}
+
+/** `ChartSpec.labels.values` → `Bar labels`: which bars print their value, and how. */
+function barValueLabelProps(
+  spec: ChartSpec,
+  key: string,
+  series: readonly NormalizedSeries[],
+  rows: Record<string, unknown>[],
+): Pick<BarProps, "labels" | "valueFormat"> {
+  const values = spec.labels?.values;
+  if (!values) return {};
+  let valueFormat = values.format ?? spec.valueFormat;
+  if (valueFormat !== undefined && spec.currency) {
+    const format = resolveChartValueFormatSpec(valueFormat);
+    if (format.style === "currency") valueFormat = { currency: spec.currency, ...format };
+  }
+  if (values.placement === "all") return { labels: "outside", valueFormat };
+
+  // "first" and "last" mean the bars as drawn, so order the rows as BarChart does.
+  const ordered = orderBarRows(rows, {
+    sort: spec.sort as BarSort | undefined,
+    keys: series.map((s) => s.key),
+    stacked: Boolean(spec.stacked),
+  });
+  const drawn = (
+    spec.groupBy ? arrangeBarGroups(ordered, spec.groupBy, spec.x, false) : [...ordered]
+  ).filter((row) => typeof row[key] === "number");
+  const picked =
+    values.placement === "peaks"
+      ? spacedTopK(
+          drawn.map((row) => row[key] as number),
+          values.count ?? 1,
+          // Bars stand apart already; a line needs the wider default gap.
+          values.minGap ?? 1,
+        )
+      : [values.placement === "first" ? 0 : drawn.length - 1];
+  const labelled = new Set(picked.map((i) => drawn[i]));
+  return {
+    labels: { placement: "outside", filter: (row) => labelled.has(row) },
+    valueFormat,
   };
 }

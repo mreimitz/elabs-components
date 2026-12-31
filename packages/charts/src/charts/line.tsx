@@ -22,7 +22,7 @@ import { LINE_LOADING_LOOP_PAUSE_MS } from "./line-loading-timing";
 import { resolveDashTailBounds, usePathStrokeMetrics } from "./path-stroke-utils";
 import { SeriesDashTailOverlay } from "./series-dash-tail-overlay";
 import { SeriesHighlightLayer } from "./series-highlight-layer";
-import { SeriesHoverDim } from "./series-hover-dim";
+import { DimmedMarkers, SeriesHoverDim } from "./series-hover-dim";
 import { resolveSeriesSymbols, SeriesMarkers, type SeriesSymbolsSpec } from "./series-markers";
 import {
   type MarkerVariant,
@@ -212,6 +212,12 @@ export interface LineProps {
    */
   valueLabels?: ChartValueLabels;
   /**
+   * Draw this series as context around another one: it rests at a low opacity until the
+   * reader points at it or at its legend row. Its name label keeps full contrast.
+   * Default: `false`.
+   */
+  dimmed?: boolean;
+  /**
    * Data index from which the line stroke becomes dashed (inclusive).
    * Useful for projecting incomplete periods, e.g. dashed from yesterday through today.
    */
@@ -264,6 +270,7 @@ export function Line(rawProps: LineProps) {
     symbols,
     nulls: nullsProp,
     outline,
+    dimmed,
     dashFromIndex,
     dashArray,
     dashStroke,
@@ -439,6 +446,7 @@ export function Line(rawProps: LineProps) {
 
       <SeriesHoverDim
         dataKey={dataKey}
+        dimmed={dimmed}
         dimOpacity={0.3}
         enabled={effectiveShowHighlight}
         seriesIndex={seriesIndex}
@@ -511,16 +519,18 @@ export function Line(rawProps: LineProps) {
       </SeriesHoverDim>
 
       {effectiveShowMarkers ? (
-        <SeriesMarkers
-          animate={animate}
-          dataKey={dataKey}
-          {...markers}
-          fill={resolvedSymbols ? symbolsFill : (markers?.fill ?? stroke)}
-          placement={resolvedSymbols?.placement}
-          radius={resolvedSymbols?.size ?? markers?.radius}
-          shape={bpMarkerShape ?? resolvedSymbols?.shape ?? markers?.shape}
-          stroke={resolvedSymbols ? symbolsStroke : (markers?.stroke ?? markers?.fill ?? stroke)}
-        />
+        <DimmedMarkers dimmed={dimmed}>
+          <SeriesMarkers
+            animate={animate}
+            dataKey={dataKey}
+            {...markers}
+            fill={resolvedSymbols ? symbolsFill : (markers?.fill ?? stroke)}
+            placement={resolvedSymbols?.placement}
+            radius={resolvedSymbols?.size ?? markers?.radius}
+            shape={bpMarkerShape ?? resolvedSymbols?.shape ?? markers?.shape}
+            stroke={resolvedSymbols ? symbolsStroke : (markers?.stroke ?? markers?.fill ?? stroke)}
+          />
+        </DimmedMarkers>
       ) : null}
 
       {markerVariantPoints && showSeriesStroke ? (

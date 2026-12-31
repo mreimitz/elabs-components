@@ -1251,3 +1251,90 @@ export const SeriesTonesLine: Story = {
     );
   },
 };
+
+// Marks — #674
+
+const quarterlyPlan = [
+  { quarter: "Q1", actual: 42, plan: 38 },
+  { quarter: "Q2", actual: 48, plan: 45 },
+  { quarter: "Q3", actual: 67, plan: 52 },
+  { quarter: "Q4", actual: 55, plan: 58 },
+];
+
+/** `highlight.categories` sets one bar apart; `labels.values` prints the number it is about. */
+export const BarHighlight: Story = {
+  args: {
+    spec: {
+      type: "bar",
+      title: "Q3 was the best quarter",
+      description: "Revenue per quarter in million euros. Q3 is highest at 67.",
+      x: "quarter",
+      series: [{ key: "actual", label: "Revenue" }],
+      data: quarterlyPlan,
+      highlight: { categories: ["Q3"] },
+      labels: { values: { placement: "all" } },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    // The labels appear once the bars have finished growing (1.1 s).
+    await waitFor(
+      () => {
+        const labels = [...canvasElement.querySelectorAll('[class^="bar-series-"] text')];
+        expect(labels.map((label) => label.textContent)).toEqual(["42", "48", "67", "55"]);
+      },
+      { timeout: 5000 },
+    );
+    await expect(
+      canvasElement.querySelectorAll('[class^="bar-series-"] rect[opacity="0.35"]'),
+    ).toHaveLength(3);
+  },
+};
+
+/** `highlight.series` sets one line apart: the others stay readable as context. */
+export const LineHighlight: Story = {
+  args: {
+    spec: {
+      type: "line",
+      title: "Expenses barely moved",
+      description: "Revenue and expenses per month. Expenses rise from 8,500 to 10,900.",
+      x: "date",
+      series: [
+        { key: "revenue", label: "Revenue" },
+        { key: "expenses", label: "Expenses" },
+      ],
+      data: temporalData,
+      highlight: { series: ["expenses"] },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-dimmed="true"]')).toHaveLength(1),
+    );
+  },
+};
+
+/** `fillStyle: "hatch"` marks numbers of another kind — here a plan beside the actuals. */
+export const BarHatchedPlan: Story = {
+  args: {
+    spec: {
+      type: "bar",
+      title: "Actual against plan",
+      description: "Actual and planned revenue per quarter in million euros.",
+      x: "quarter",
+      series: [
+        { key: "actual", label: "Actual" },
+        { key: "plan", label: "Plan", fillStyle: "hatch" },
+      ],
+      data: quarterlyPlan,
+      labels: { values: { placement: "peaks" } },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('pattern[id^="bp-hatch-"]')).toHaveLength(1),
+    );
+  },
+};

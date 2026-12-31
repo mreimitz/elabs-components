@@ -53,6 +53,7 @@ import {
   isChartType,
   secondCategoricalField,
 } from "./infer-chart-type";
+import { HIGHLIGHT_CATEGORY_TYPES, HIGHLIGHT_SERIES_TYPES } from "./chart-spec-highlight";
 import { CHART_TONES, isChartSeriesToken, isChartTone } from "../charts/chart-tone";
 import { CHART_DEFINITIONS } from "../definitions/registry";
 import type { AnyChartDefinition } from "../definitions/define-chart";
@@ -174,6 +175,131 @@ function issue(path: string, code: string, message: string, severity?: "warning"
 /** A real row: a non-null, non-array object — never a bare value like `1`/`"abc"`. */
 function isPlainRow(row: unknown): row is Record<string, unknown> {
   return typeof row === "object" && row !== null && !Array.isArray(row);
+}
+
+/** Spec types that draw a series as bars, so `series[].fillStyle` can hatch it (#674). */
+const FILL_STYLE_SPEC_TYPES: ReadonlySet<ChartType> = new Set([
+  "bar",
+  "diverging-bar",
+  "dual-axis",
+]);
+
+/** The first defect in the SHAPE of a mark field (#674): `highlight`, `series[].fillStyle`. */
+function malformedMarkField(s: ChartSpec): SpecIssue | null {
+  const highlight: unknown = s.highlight;
+  if (highlight !== undefined) {
+    if (!isPlainRow(highlight)) {
+      return issue(
+        "highlight",
+        "wrong-type",
+        `"highlight" must be an object: { series?: string[], categories?: (string | number)[] }`,
+      );
+    }
+    const { series, categories } = highlight;
+    if (
+      series !== undefined &&
+      !(Array.isArray(series) && series.every((v) => typeof v === "string"))
+    ) {
+      return issue("highlight.series", "wrong-type", `"highlight.series" must list series keys`);
+    }
+    if (
+      categories !== undefined &&
+      !(
+        Array.isArray(categories) &&
+        categories.every((v) => typeof v === "string" || typeof v === "number")
+      )
+    ) {
+      return issue(
+        "highlight.categories",
+        "wrong-type",
+        `"highlight.categories" must list values of the "x" field`,
+      );
+    }
+  }
+  for (const [i, entry] of (Array.isArray(s.series) ? s.series : []).entries()) {
+    const fillStyle: unknown = isPlainRow(entry) ? entry.fillStyle : undefined;
+    if (fillStyle !== undefined && fillStyle !== "solid" && fillStyle !== "hatch") {
+      return issue(
+        `series[${i}].fillStyle`,
+        "invalid-value",
+        `"fillStyle" must be solid | hatch — got ${JSON.stringify(fillStyle)}`,
+      );
+    }
+  }
+  return null;
+}
+
+/** Warnings for a well-formed mark field (#674) that `type` ignores, or that names no mark. */
+function markFieldWarnings(
+  s: ChartSpec,
+  type: ChartType,
+  seriesKeys: readonly unknown[],
+  rows: readonly unknown[],
+): SpecIssue[] {
+  const out: SpecIssue[] = [];
+  const { highlight } = s;
+  if (highlight && !HIGHLIGHT_SERIES_TYPES.has(type)) {
+    out.push(
+      issue(
+        "highlight",
+        "not-applicable",
+        `"highlight" is honoured by a ${[...HIGHLIGHT_SERIES_TYPES].join("/")} spec only — a "${type}" ignores it`,
+        "warning",
+      ),
+    );
+  } else if (highlight) {
+    for (const [i, key] of (highlight.series ?? []).entries()) {
+      if (!seriesKeys.includes(key)) {
+        out.push(
+          issue(
+            `highlight.series[${i}]`,
+            "unknown-series",
+            `"${key}" is not a series of this chart, so it highlights nothing`,
+            "warning",
+          ),
+        );
+      }
+    }
+    if (highlight.categories?.length && !HIGHLIGHT_CATEGORY_TYPES.has(type)) {
+      out.push(
+        issue(
+          "highlight.categories",
+          "not-applicable",
+          `"highlight.categories" is honoured by a ${[...HIGHLIGHT_CATEGORY_TYPES].join("/")} spec only — a "${type}" reads "highlight.series"`,
+          "warning",
+        ),
+      );
+    } else if (highlight.categories && rows.length > 0) {
+      const known = new Set(rows.filter(isPlainRow).map((row) => String(row[s.x])));
+      for (const [i, category] of highlight.categories.entries()) {
+        if (!known.has(String(category))) {
+          out.push(
+            issue(
+              `highlight.categories[${i}]`,
+              "unknown-category",
+              `no row has ${JSON.stringify(category)} in "${s.x}", so it highlights nothing`,
+              "warning",
+            ),
+          );
+        }
+      }
+    }
+  }
+  if (!FILL_STYLE_SPEC_TYPES.has(type)) {
+    for (const [i, entry] of (Array.isArray(s.series) ? s.series : []).entries()) {
+      if (typeof entry === "object" && entry?.fillStyle !== undefined) {
+        out.push(
+          issue(
+            `series[${i}].fillStyle`,
+            "not-applicable",
+            `"fillStyle" is honoured by a ${[...FILL_STYLE_SPEC_TYPES].join("/")} spec only — a "${type}" ignores it`,
+            "warning",
+          ),
+        );
+      }
+    }
+  }
+  return out;
 }
 
 /**
@@ -328,6 +454,13 @@ function validateChartSpecInner(spec: unknown): ValidationResult<ChartSpec> {
     return { ok: false, issues };
   }
 
+  // Mark fields (#674): a wrong shape is an error; a mark that is not there only warns, below.
+  const malformed = malformedMarkField(s);
+  if (malformed) {
+    issues.push(malformed);
+    return { ok: false, issues };
+  }
+
   // Family-specific rungs, resolved the way `AutoChart` resolves them.
   const type = s.type ?? (rows.length > 0 ? explainChartType(s).type : undefined);
 
@@ -477,6 +610,8 @@ function validateChartSpecInner(spec: unknown): ValidationResult<ChartSpec> {
       ),
     );
   }
+
+  if (type !== undefined) issues.push(...markFieldWarnings(s, type, seriesKeys, rows));
 
   return { ok: true, value: s, issues };
 }

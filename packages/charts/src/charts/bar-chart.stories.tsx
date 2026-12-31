@@ -749,6 +749,30 @@ export const DivergingDecorated: Story = {
   },
 };
 
+const HIGHLIGHT_DIM_DATA = [
+  { month: "Jan", online: 24, store: 31 },
+  { month: "Feb", online: 28, store: 29 },
+  { month: "Mar", online: 43, store: 26 },
+  { month: "Apr", online: 35, store: 27 },
+];
+
+/**
+ * `highlightMode="dim"` keeps every bar's own colour and lets the others step back, so a
+ * grouped chart can set one bar apart without losing which series is which.
+ */
+export const HighlightDim: Story = {
+  render: () => (
+    <div className="h-72 w-full">
+      <BarChart data={HIGHLIGHT_DIM_DATA} legend xDataKey="month">
+        <Grid horizontal />
+        <Bar dataKey="online" fill="var(--chart-1)" highlightKey="Mar" highlightMode="dim" />
+        <Bar dataKey="store" fill="var(--chart-2)" highlightKey="Mar" highlightMode="dim" />
+        <BarXAxis />
+      </BarChart>
+    </div>
+  ),
+};
+
 /**
  * `highlightKey` marks ONE bar as the series' "hero" — it draws in
  * `--chart-foreground` ink while every other bar draws from `palette`

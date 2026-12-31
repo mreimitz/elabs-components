@@ -181,6 +181,17 @@ export interface ChartSeriesSpec {
    * needs a brand colour defines a theme.
    */
   tone?: ChartTone;
+  // Series fill style — #674
+  /**
+   * How a bar series is painted: `"solid"` (default) or `"hatch"` — an outlined hairline
+   * hatch in the series' own colour. Honoured by `bar`, `diverging-bar` and the columns of a
+   * `dual-axis` chart; ignored elsewhere. Mirrors `Bar fillStyle`.
+   *
+   * WHEN TO USE. For numbers of a different KIND beside solid ones: a forecast, a plan,
+   * provisional data, last year. It reads without colour, so it survives a greyscale print.
+   * Hatch at most one series, and say in its `label` what the hatch means.
+   */
+  fillStyle?: "solid" | "hatch";
   /**
    * Prefer `tone`. Honored ONLY when it is a `var(--chart-N)` CSS token reference
    * (e.g. `"var(--chart-2)"`). Raw hex, `rgb()`, `url(`, etc. are not painted — the
@@ -209,6 +220,19 @@ export interface ChartSpecSelection {
   confirm?: ChartSelectionConfirm;
   /** The field the intents carry. Default: `x`. */
   field?: string;
+}
+
+// Highlight — #674
+/**
+ * The marks a chart sets apart (`ChartSpec.highlight`). Each list names one dimension; a mark
+ * is highlighted when it is in EVERY list that is given. Always lists, also for a single
+ * mark, so a stored view, a heatmap cell and one hero bar share this shape.
+ */
+export interface ChartSpecHighlight {
+  /** Series keys (`series[].key`). */
+  series?: string[];
+  /** Values of the `x` field, compared as text. */
+  categories?: (string | number)[];
 }
 
 export interface ChartSpec {
@@ -576,6 +600,22 @@ export interface ChartSpec {
    */
   selection?: ChartSpecSelection;
 
+  // Highlight — #674
+  /**
+   * The mark or marks the chart is about: they keep their paint, the rest step back — see
+   * {@link ChartSpecHighlight}. `{ categories: ["Q3"] }` sets one bar (or one group) apart,
+   * `{ series: ["b"] }` one series, both together the one bar where they cross. `bar` and
+   * `diverging-bar` read both lists; `line`, `area` and `stream` read `series`. A name that
+   * is not in the data highlights nothing.
+   *
+   * WHEN TO USE. When the title makes a claim about one mark ("Q3 was the best quarter"):
+   * highlight that mark and let the others be context. One or two marks, never half the
+   * chart. It is a fixed emphasis, not a filter: for what a reader picked, use the host's
+   * `selectionStates`. The highlight is visual only, so say the finding in the `title` or
+   * `altText` as well.
+   */
+  highlight?: ChartSpecHighlight;
+
   // BarChart — RM-113
   /** `stacked: "diverging"`: the series centred on the zero line (a Likert "Neutral"). */
   divergingCenter?: string;
@@ -835,7 +875,14 @@ export interface ChartSpecPieGroupSmall {
 export interface ChartLabelsSpec {
   /** line / area: where each series names itself — `"end"` | `"key"` | `"none"`, or `{ base, medium?, narrow? }`. */
   series?: Responsive<SeriesLabelMode>;
-  /** line / area: automatic value labels on every series — `{ placement: "first" | "last" | "all" | "peaks", count?, minGap?, outline?, matchColor?, format? }`. */
+  /**
+   * line / area / bar / diverging-bar: automatic value labels on every series — `{ placement: "first" | "last" | "all" | "peaks", count?, minGap?, outline?, matchColor?, format? }`.
+   * On bars (#674) `"first"` / `"last"` count in drawn order, `minGap` defaults to 1, `format`
+   * defaults to the chart's `valueFormat`, and `outline` / `matchColor` are ignored.
+   *
+   * WHEN TO USE. On bars, `"all"` is right for up to about ten bars and replaces reading the
+   * axis; past that label only the `"peaks"`.
+   */
   values?: ChartValueLabels;
   /** scatter: point labels — `key` is the row field holding the text; `mode` `"auto"` (default) | `"all"`; `priorityKey` a numeric row field (higher survives). */
   points?: { key: string; mode?: "auto" | "all"; priorityKey?: string };

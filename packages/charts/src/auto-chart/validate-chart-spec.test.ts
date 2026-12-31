@@ -606,3 +606,59 @@ describe("validateChartSpec — series tones and refused colours (#675)", () => 
     expect(result.issues[0]).toMatchObject({ path: "series[0].tone", code: "invalid-value" });
   });
 });
+
+describe("validateChartSpec — highlight, bar labels and hatch (#674)", () => {
+  const bar = CHART_TYPE_FIXTURES.bar;
+
+  it("accepts a highlight that names what is there", () => {
+    expect(
+      validateChartSpec({ ...bar, highlight: { series: ["sales"], categories: ["West"] } }).issues,
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["highlight", "West"],
+    ["highlight.series", { series: "sales" }],
+    ["highlight.categories", { categories: [{}] }],
+  ])("refuses a malformed %s", (path, highlight) => {
+    const result = validateChartSpec({ ...bar, highlight });
+    expect(result.ok).toBe(false);
+    expect(result.issues[0]).toMatchObject({ path, code: "wrong-type" });
+  });
+
+  it("warns, never fails, on a mark that is not in the data", () => {
+    const result = validateChartSpec({
+      ...bar,
+      highlight: { series: ["ghost"], categories: ["Atlantis", "West"] },
+    });
+    expect(result.ok).toBe(true);
+    expect(result.issues).toEqual([
+      expect.objectContaining({ path: "highlight.series[0]", severity: "warning" }),
+      expect.objectContaining({ path: "highlight.categories[0]", severity: "warning" }),
+    ]);
+  });
+
+  it("warns when the chart type ignores the field", () => {
+    const pie = validateChartSpec({
+      ...CHART_TYPE_FIXTURES.pie,
+      highlight: { categories: ["Direct"] },
+    });
+    expect(pie.issues).toEqual([
+      expect.objectContaining({ path: "highlight", code: "not-applicable", severity: "warning" }),
+    ]);
+    const line = validateChartSpec({
+      ...CHART_TYPE_FIXTURES.line,
+      highlight: { categories: ["Jan"] },
+      series: [{ key: "revenue", fillStyle: "hatch" }],
+    });
+    expect(line.issues.map((i) => [i.path, i.code, i.severity])).toEqual([
+      ["highlight.categories", "not-applicable", "warning"],
+      ["series[0].fillStyle", "not-applicable", "warning"],
+    ]);
+  });
+
+  it("refuses an unknown fillStyle", () => {
+    const result = validateChartSpec({ ...bar, series: [{ key: "sales", fillStyle: "dots" }] });
+    expect(result.issues[0]).toMatchObject({ path: "series[0].fillStyle", code: "invalid-value" });
+  });
+});
