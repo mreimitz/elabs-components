@@ -332,7 +332,8 @@ const LEGEND_ENGINE_TYPES = new Set<ChartType>([
  * Chart types with no legend group of their own (no `useContainerLegend`
  * support) that still get a spec-driven key: the static `ChartLegend` row
  * `AutoLegend` draws, using the same show/hide default the legend
- * engine uses (2+ series, or explicit `spec.legend: true`). `heatmap`,
+ * engine uses (2+ series, or explicit `spec.legend: true`; `candlestick` only
+ * when asked). `heatmap`,
  * `calendar`, `choropleth` and `unit` are deliberately absent — each already
  * draws its own in-container key, and an `AutoLegend` there would duplicate
  * it.
@@ -1947,8 +1948,13 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
   // ── Legend visibility ──────────────────────────────────────────────────────
   // Labels — RM-110: a line/area chart whose every series paints an end label
   // does not repeat those names in a legend below it, unless the spec asks.
+  // A candlestick is coloured by direction (rising / falling), so a key of its
+  // open/high/low/close columns names colours the plot never draws: opt-in only.
   const showLegend =
-    spec.legend ?? (legendItems.length > 1 && !everySeriesEndLabelled(spec, type, series));
+    spec.legend ??
+    (type !== "candlestick" &&
+      legendItems.length > 1 &&
+      !everySeriesEndLabelled(spec, type, series));
 
   // Facet + legend engine (RM-118 × RM-120, orchestrator ruling): a faceted
   // spec of a type this wave's legend engine covers — today that intersection
