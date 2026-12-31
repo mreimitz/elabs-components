@@ -17,11 +17,13 @@ const { min: MIN_AXES, max: MAX_AXES } = PARALLEL_COORDINATES_CHART.fields.dimen
 
 /** The problem that stops a parallel spec from being drawn, or `null`. */
 export function parallelSpecIssue(spec: ChartSpec): SpecIssue | null {
-  if (spec.series.length >= MIN_AXES) return null;
+  // Any JSON may name the type: a spec with a `hierarchy` can have no `series` at all.
+  const count = Array.isArray(spec.series) ? spec.series.length : 0;
+  if (count >= MIN_AXES) return null;
   return {
     path: "series",
     code: "too-few-series",
-    message: `a "parallel" spec needs at least ${MIN_AXES} series — got ${spec.series.length}`,
+    message: `a "parallel" spec needs at least ${MIN_AXES} series — got ${count}`,
   };
 }
 
@@ -45,7 +47,7 @@ export function parallelSpecWarnings(spec: ChartSpec): SpecIssue[] {
   let broken = 0;
   let blank = 0;
   let first = "";
-  for (const [i, row] of spec.data.entries()) {
+  for (const [i, row] of (spec.data ?? []).entries()) {
     const missing = keys.filter((key) => dimensionValue(row?.[key]) === undefined);
     if (missing.length === 0) continue;
     if (missing.length === keys.length) blank += 1;
@@ -54,7 +56,7 @@ export function parallelSpecWarnings(spec: ChartSpec): SpecIssue[] {
       first ||= `data[${i}].${missing[0]}`;
     }
   }
-  const total = spec.data.length;
+  const total = spec.data?.length ?? 0;
   if (broken > 0) {
     warn(
       "data",

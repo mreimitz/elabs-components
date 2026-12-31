@@ -7,8 +7,8 @@
  * AutoChart picks and renders the correct existing chart container.
  * Supports every `ChartType` (`CHART_TYPES`) from a flat spec, and the specs
  * made of connections — sankey, network, tree (#681) — which `StructuredChart`
- * draws from their own shape, its code fetched on first use. Those three and `parallel` are never inferred:
- * see the `ChartType` docblock in `./chart-spec`.
+ * draws from their own shape, its code fetched on first use. Those three and
+ * `parallel` are never inferred: see the `ChartType` docblock in `./chart-spec`.
  *
  * Design constraints:
  * - Never throws — empty/malformed data and unsupported types → ChartFallback.
