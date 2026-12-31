@@ -24,6 +24,14 @@
  *   node packages/cli/scripts/gen-a2ui-catalog.mjs          write all three
  *   node packages/cli/scripts/gen-a2ui-catalog.mjs --check  exit 1 if any is stale
  *
+ * Two source keys narrow an entry (#637):
+ *   "propsMode": "listed"   the entry's `props` become the ALLOW LIST. Nothing the manifest
+ *                           or a cva axis adds reaches the catalog unless it is named there,
+ *                           and a nested field that is deprecated is dropped. A named prop
+ *                           still inherits its type, default and description.
+ *   "shape": "ChartSpec"    on a prop: its nested, closed schema comes from the TypeScript
+ *                           type (chart-spec-schema.mjs), not from this file.
+ *
  * Runs AFTER the `manifest` step of `pnpm gen` (it reads the manifest). Prettier-formatted
  * so a rerun on unchanged sources is byte-identical.
  */
@@ -33,6 +41,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { build } from "esbuild";
 import prettier from "prettier";
+
+import { chartSpecSchema } from "./chart-spec-schema.mjs";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const CORE_DIR = join(REPO_ROOT, "packages/ai/src/a2ui/core");
@@ -384,6 +394,56 @@ export function variantAxes(extendsList, variants) {
   return out;
 }
 
+/** What a prop's `"shape"` may name. */
+const SHAPES = { ChartSpec: () => chartSpecSchema() };
+
+/** `schema` without its deprecated fields, at every depth (never the schema itself). */
+export function withoutDeprecated(schema) {
+  const out = { ...schema };
+  if (schema.properties) {
+    out.properties = Object.fromEntries(
+      Object.entries(schema.properties)
+        .filter(([, sub]) => !sub.deprecated)
+        .map(([name, sub]) => [name, withoutDeprecated(sub)]),
+    );
+  }
+  if (schema.anyOf) {
+    out.anyOf = schema.anyOf.filter((alt) => !alt.deprecated).map(withoutDeprecated);
+    if (out.anyOf.length === 1) {
+      const { anyOf: only, ...rest } = out;
+      return { ...rest, ...only[0] };
+    }
+  }
+  if (schema.items) out.items = withoutDeprecated(schema.items);
+  if (schema.additionalProperties)
+    out.additionalProperties = withoutDeprecated(schema.additionalProperties);
+  return out;
+}
+
+/** Props no allow list may name: they restyle the surface or carry code. */
+const NEVER_LISTED = /^(className|style|dangerouslySetInnerHTML|on[A-Z].*)$/;
+
+/**
+ * `propsMode: "listed"`: keep only what the entry names. A name that nothing gives a type
+ * (a typo, a prop the component dropped) stops the build — as an `any` it would be a hole.
+ */
+function listedProps(type, src, props) {
+  if (src.omit)
+    throw new Error(`catalog.source.json: "${type}" is "listed", so its "omit" does nothing`);
+  const listed = {};
+  for (const [name, override] of Object.entries(src.props || {})) {
+    if (NEVER_LISTED.test(name))
+      throw new Error(`catalog.source.json: "${type}" may not list "${name}"`);
+    if (!props[name] && !override.type && !override.enum && !override.shape)
+      throw new Error(
+        `catalog.source.json: "${type}" lists "${name}", which the manifest cannot type — ` +
+          `check the name, or give it a "type" or "enum"`,
+      );
+    if (props[name]) listed[name] = withoutDeprecated(props[name]);
+  }
+  return listed;
+}
+
 const sortKeys = (o) =>
   Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
 
@@ -417,6 +477,11 @@ export function buildCatalog(source, manifest, definitions) {
   assertChartTypeCoverage(source, definitions);
   const catalog = {};
   for (const [type, src] of Object.entries(source.types)) {
+    if (src.propsMode !== undefined && src.propsMode !== "listed")
+      throw new Error(
+        `catalog.source.json: "${type}" has propsMode ${JSON.stringify(src.propsMode)} — the only value is "listed"`,
+      );
+    const listed = src.propsMode === "listed";
     const pkgName = src.package || UI;
     const pkg = manifest.packages?.[pkgName];
     if (!pkg) throw new Error(`manifest has no ${pkgName} package — run \`pnpm gen\` first`);
@@ -485,15 +550,19 @@ export function buildCatalog(source, manifest, definitions) {
         props[p.name] = schema;
       }
       Object.assign(props, variantAxes(table?.extends, ui.variants));
-      entry.props = props;
+      entry.props = listed ? listedProps(type, src, props) : props;
       const purpose = ui.intent?.[type]?.purpose;
       if (purpose) entry.summary = purpose;
     }
     // Source overrides win per prop (they are the curated, agent-facing truth).
-    for (const [name, override] of Object.entries(src.props || {})) {
+    for (const [name, { shape, ...override }] of Object.entries(src.props || {})) {
       const base = entry.props[name] || {};
+      if (shape !== undefined && !Object.hasOwn(SHAPES, shape))
+        throw new Error(`catalog.source.json: "${type}.${name}" names unknown shape "${shape}"`);
+      const nested = shape === undefined ? {} : SHAPES[shape]();
       entry.props[name] = {
         ...base,
+        ...(listed ? withoutDeprecated(nested) : nested),
         ...override,
         type: override.type || (override.enum ? typeof override.enum[0] : base.type) || "any",
       };

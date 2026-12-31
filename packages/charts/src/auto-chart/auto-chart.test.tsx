@@ -1004,7 +1004,7 @@ describe("AutoChart", () => {
   // for the 6 container types with no legend group of their own —
   // candlestick, waterfall, histogram, box, strip, bump — with the same
   // show/hide default the legend engine uses (2+ series, or explicit
-  // `legend:true`). `heatmap`/`calendar`/`choropleth`/`unit` are excluded:
+  // `legend:true`; candlestick only when asked). `heatmap`/`calendar`/`choropleth`/`unit` are excluded:
   // each already draws its own in-container key.
   describe("AutoChart — AutoLegend fallback for container types with no legend group", () => {
     const legendOf = (container: HTMLElement) =>
@@ -1039,7 +1039,7 @@ describe("AutoChart", () => {
       expect(container.querySelector("ul[aria-label]")).toBeNull();
     });
 
-    it("candlestick: shows a legend by default — 4 real series", () => {
+    it("candlestick: no legend by default — its columns are not the colours drawn", () => {
       const { container } = render(
         <AutoChart
           spec={{
@@ -1053,14 +1053,7 @@ describe("AutoChart", () => {
           }}
         />,
       );
-      const legend = legendOf(container);
-      expect(legend).toBeInTheDocument();
-      expect([...legend!.querySelectorAll(":scope > *")].map((row) => row.textContent)).toEqual([
-        "open",
-        "high",
-        "low",
-        "close",
-      ]);
+      expect(legendOf(container)).toBeNull();
     });
 
     it("candlestick: legend:true keeps it shown", () => {

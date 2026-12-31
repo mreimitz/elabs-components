@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, type HTMLAttributes } from "react";
+import { forwardRef, type HTMLAttributes, type ReactNode } from "react";
 import { GlobeIcon } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { Image } from "../image";
@@ -28,7 +28,7 @@ export interface LinkPreviewCardProps extends HTMLAttributes<HTMLDivElement> {
   domain?: string;
   /**
    * When set, the entire card becomes a keyboard-focusable link (stretched-link
-   * pattern). The visible focus ring is placed on the card via `focus-within`.
+   * pattern). The card shows the focus ring while that link has keyboard focus.
    * Prefer a full absolute URL so the `<a>` is meaningful.
    */
   href?: string;
@@ -37,6 +37,12 @@ export interface LinkPreviewCardProps extends HTMLAttributes<HTMLDivElement> {
    * on the card root so assistive technology knows the content is pending.
    */
   loading?: boolean;
+  /**
+   * Controls for the card, such as Preview and Open buttons. Rendered in their
+   * own row at the card's end edge, as siblings of the title link and above it,
+   * so they stay clickable when `href` is set. The row is kept while `loading`.
+   */
+  actions?: ReactNode;
 }
 
 // ---------------------------------------------------------------------------
@@ -47,10 +53,17 @@ export interface LinkPreviewCardProps extends HTMLAttributes<HTMLDivElement> {
  * Thumbnail — hidden when `image` is absent, and hidden again if it fails to
  * load (`fallback={null}`): a broken-icon placeholder would outrank the title.
  */
-function Thumbnail({ image }: { image?: string }) {
+function Thumbnail({ image, className }: { image?: string; className?: string }) {
   if (!image) return null;
   return (
-    <div className="relative h-full w-28 shrink-0 overflow-hidden rounded-e-lg">
+    // pointer-events-none: this positioned box paints above the stretched link,
+    // and a click on the picture has to reach the link.
+    <div
+      className={cn(
+        "pointer-events-none relative h-full w-28 shrink-0 overflow-hidden rounded-e-lg",
+        className,
+      )}
+    >
       {/* explicit width/height prevent CLS; `fit="cover"` fills the container */}
       <Image
         src={image}
@@ -64,6 +77,29 @@ function Thumbnail({ image }: { image?: string }) {
         fallback={null}
         className="h-full w-full"
       />
+    </div>
+  );
+}
+
+/**
+ * The actions row. Only its own box is lifted above the stretched link, so the
+ * space beside it still opens the link. While loading, the actions are laid out
+ * invisibly under a skeleton so the row keeps its size.
+ */
+function Actions({ actions, loading }: { actions: ReactNode; loading: boolean }) {
+  return (
+    <div
+      data-slot="link-preview-card-actions"
+      className="relative z-10 me-3 mb-3 ms-auto flex w-fit max-w-[calc(100%-1.5rem)] flex-wrap justify-end gap-2"
+    >
+      {loading ? (
+        <>
+          <div className="invisible contents">{actions}</div>
+          <Skeleton className="absolute inset-0" />
+        </>
+      ) : (
+        actions
+      )}
     </div>
   );
 }
@@ -100,29 +136,40 @@ function SkeletonLayout() {
  * States: `loading` (skeleton), loaded (full), no-image, no-description
  * (title + domain only), and empty/error (degrades to a plain placeholder).
  *
- * Pass `href` to make the whole card a keyboard-focusable stretched link.
+ * Pass `href` to make the whole card a keyboard-focusable stretched link, and
+ * `actions` for buttons that stay clickable above it.
  * Use `loading` for the skeleton state; set `aria-busy` is applied automatically.
  */
 export const LinkPreviewCard = forwardRef<HTMLDivElement, LinkPreviewCardProps>(
   function LinkPreviewCard(
-    { className, title, description, image, domain, href, loading = false, children, ...props },
+    {
+      className,
+      title,
+      description,
+      image,
+      domain,
+      href,
+      loading = false,
+      actions,
+      children,
+      ...props
+    },
     ref,
   ) {
+    const hasActions = Boolean(actions);
+
     return (
       <div
         ref={ref}
+        data-slot="link-preview-card"
         aria-busy={loading || undefined}
         className={cn(
           // Base card chrome — rounded border, card surface, subtle shadow
           "relative overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm",
-          // Stretched-link focus ring: when `href` is present the inner <a>
-          // covers the whole card; the ring is painted on the card container via
-          // focus-within so the outer border gets the visible ring, not the
-          // hidden absolutely-positioned link.
-          // When `href` is present: stretched-link focus ring (via focus-within on
-          // the container, not the <a>) + hover lift + motion-tokened transition.
+          // When `href` is present: hover lift, plus the focus ring painted on
+          // the card while the title link (not an action) has keyboard focus.
           href &&
-            "cursor-pointer transition-[translate,box-shadow,border-color] duration-fast ease-standard focus-ring-within hover:-translate-y-0.5 hover:border-ring/40 hover:shadow-md motion-reduce:hover:translate-y-0",
+            "cursor-pointer transition-[translate,box-shadow,border-color] duration-fast ease-standard has-[[data-slot=link-preview-card-link]:focus-visible]:focus-ring-static hover:-translate-y-0.5 hover:border-ring/40 hover:shadow-md motion-reduce:hover:translate-y-0",
           className,
         )}
         {...props}
@@ -151,11 +198,11 @@ export const LinkPreviewCard = forwardRef<HTMLDivElement, LinkPreviewCardProps>(
                     /*
                      * Stretched-link pattern: `<a>` is absolutely positioned to
                      * cover the entire card (after:absolute after:inset-0). The
-                     * visible focus ring lives on the card container via
-                     * focus-within (above). `focus-visible:outline-none` removes
+                     * visible focus ring lives on the card container (above). `focus-visible:outline-none` removes
                      * the browser's own ring on the link so it doesn't double up.
                      */
                     <a
+                      data-slot="link-preview-card-link"
                       href={href}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -180,9 +227,11 @@ export const LinkPreviewCard = forwardRef<HTMLDivElement, LinkPreviewCardProps>(
             </div>
 
             {/* Thumbnail — conditionally rendered */}
-            <Thumbnail image={image} />
+            {/* Square off the corner that no longer meets the card's edge. */}
+            <Thumbnail image={image} className={hasActions ? "rounded-ee-none" : undefined} />
           </div>
         )}
+        {hasActions && <Actions actions={actions} loading={loading} />}
       </div>
     );
   },

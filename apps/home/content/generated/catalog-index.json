@@ -1975,6 +1975,20 @@
   },
   {
     "section": "components",
+    "slug": "assetframe",
+    "name": "AssetFrame",
+    "group": "Display",
+    "package": "ui",
+    "component": "AssetFrame",
+    "summary": "A captioned frame around an asset the host renders: source and revision note, reserved ratio, ready/loading/unavailable/not-permitted.",
+    "question": "",
+    "block": null,
+    "stories": 7,
+    "first": "display-assetframe--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
     "slug": "assetpreview",
     "name": "AssetPreview",
     "group": "Media and Assets",
@@ -4125,7 +4139,7 @@
     "summary": "A rich, presentational link-preview card (unfurled URL / bookmark block).",
     "question": "",
     "block": null,
-    "stories": 7,
+    "stories": 11,
     "first": "core-linkpreviewcard--default",
     "featured": 0
   },
@@ -5735,7 +5749,7 @@
     "summary": "A tour of full-size surfaces behind a sticky tab strip: the frame stays put while surfaces crossfade, lazy surfaces show a Skeleton until their code arrives, a one-time corner hint nudges the first interaction, and an actions row sits under the frame.",
     "question": "",
     "block": null,
-    "stories": 3,
+    "stories": 4,
     "first": "layout-surfacetour--default",
     "featured": 0
   },

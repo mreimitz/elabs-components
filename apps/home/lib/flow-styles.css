@@ -1,0 +1,3 @@
+/* React Flow's structural stylesheet, loaded with the canvases that need it (`flow-styles.ts`),
+   never from `app/globals.css` (issue 539). */
+@import "@xyflow/react/dist/style.css";
