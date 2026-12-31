@@ -46098,7 +46098,7 @@
             "name": "onTabChange",
             "optional": true,
             "type": "(id: string) => void",
-            "description": "Fires when the visitor picks another tab."
+            "description": "Fires when the active tab changes: the visitor picked one, or the URL hash named one."
           },
           {
             "name": "title",
@@ -46116,7 +46116,7 @@
             "name": "hashKey",
             "optional": true,
             "type": "string",
-            "description": "When set, the active tab is read from and written to `#<hashKey>=<id>` (no history entries)."
+            "description": "When set, the active tab is written to `#<hashKey>=<id>` (no history entries) and follows it, on load and on every later hash change (in-page links, Back and Forward). An empty hash returns to the first-shown tab; an unknown id or an unrelated hash changes nothing."
           },
           {
             "name": "frameClassName",
@@ -46176,6 +46176,11 @@
         "id": "layout-surfacetour--affordance-hint-once",
         "name": "Affordance Hint Once",
         "description": "The corner hint appears after a beat, leaves on the first interaction and stays gone this session."
+      },
+      {
+        "id": "layout-surfacetour--hash-deep-link",
+        "name": "Hash Deep Link",
+        "description": "With `hashKey`, the active tab follows the URL: in-page links, Back and Forward all switch it."
       }
     ],
     "block": null,
