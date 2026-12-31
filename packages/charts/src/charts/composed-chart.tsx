@@ -239,6 +239,7 @@ function tryAppendSeriesBar(
     stroke: props.stroke || props.fill || "var(--chart-line-primary)",
     strokeWidth: 0,
     yAxisId: props.yAxisId,
+    ...(props.fillStyle === "hatch" ? { legendMarker: "hollow" as const } : {}),
   });
   return true;
 }
@@ -256,6 +257,7 @@ function tryAppendLine(child: ReactElement, lines: LineConfig[]): boolean {
       stroke: props.stroke || "var(--chart-line-primary)",
       strokeWidth: props.strokeWidth ?? 2.5,
       yAxisId: props.yAxisId,
+      ...(props.dashFromIndex === 0 ? { legendMarker: "dashed" as const } : {}),
     });
   }
   return true;
@@ -274,6 +276,7 @@ function tryAppendArea(child: ReactElement, lines: LineConfig[]): boolean {
       stroke: props.stroke || props.fill || "var(--chart-line-primary)",
       strokeWidth: props.strokeWidth ?? 2,
       yAxisId: props.yAxisId,
+      ...(props.dashFromIndex === 0 ? { legendMarker: "dashed" as const } : {}),
     });
   }
   return true;
@@ -885,6 +888,7 @@ const ComposedChartPlot = forwardRef<HTMLDivElement, ComposedChartPlotProps>(fun
         label: line.name ?? line.dataKey,
         color: line.stroke || "var(--chart-line-primary)",
         kind: "series" as const,
+        ...(line.legendMarker ? { marker: line.legendMarker } : {}),
         ...(legendRows ? { value: lastLegendValue(legendRows, line.dataKey) } : {}),
       })),
     [composedSeriesForLegend, legendRows],

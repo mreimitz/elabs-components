@@ -43,8 +43,8 @@ export interface ChartLegendItem {
   kind?: "series" | "color" | "comparison" | "overlay";
   /**
    * Swatch shape. Unset: the filled dot. `"dashed"`: a short dashed rule — a
-   * model overlay (a trend, a forecast), never mistaken for a measured
-   * series. `"hollow"`: a ring — border in the row's colour, transparent
+   * model overlay (a trend, a forecast), or a series drawn dashed from end to
+   * end. `"hollow"`: a ring — border in the row's colour, transparent
    * fill — the shape channel a hollow-vs-filled pair (e.g. `DumbbellChart`'s
    * before/after markers) needs so the two stay distinguishable in greyscale
    * (WCAG 1.4.1), not colour-coded alone. `"bar"`/`"range"`/`"tick"`/`"dot"`:
@@ -78,4 +78,4 @@ export type LegendItemShape<
 export type LegendRowMarker = Extract<ChartLegendItem["marker"], "dashed" | "hollow">;
 
 /** The markers a chart container publishes on an entry. */
-export type LegendEntryMarker = Exclude<NonNullable<ChartLegendItem["marker"]>, "dashed">;
+export type LegendEntryMarker = NonNullable<ChartLegendItem["marker"]>;

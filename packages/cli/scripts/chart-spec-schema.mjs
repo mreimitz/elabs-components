@@ -24,7 +24,7 @@ export const CHART_SPEC_PATH = "packages/charts/src/auto-chart/chart-spec.ts";
 export const THEME_TOKEN_PATTERN = "^var\\(--[a-z][a-z0-9-]*\\)$";
 
 /** The only token a series paints: AutoChart draws any other one in the palette (`isChartSeriesToken`). */
-export const SERIES_TOKEN_PATTERN = "^var\\(--chart-[1-9]\\d*\\)$";
+export const SERIES_TOKEN_PATTERN = "^var\\(--chart-(?:[1-9]|1[0-2])\\)$";
 
 const themeToken = (instead, pattern = THEME_TOKEN_PATTERN) => ({
   type: "string",

@@ -192,6 +192,7 @@ function extractScatterConfigs(children: ReactNode): LineConfig[] {
         stroke: props.fill || props.stroke || seriesColor,
         strokeWidth: maxRadius,
         yAxisId: props.yAxisId,
+        ...(props.shape ? { shape: props.shape } : {}),
       });
       seriesIndex += 1;
     }
@@ -434,6 +435,7 @@ const ScatterChartBase = forwardRef<HTMLDivElement, ScatterChartBaseProps>(funct
         label: line.name ?? line.dataKey,
         color: line.stroke || "var(--chart-line-primary)",
         kind: "series" as const,
+        ...(line.shape ? { shape: line.shape } : {}),
         ...(legendValues ? { value: countLegendValue(data, line.dataKey) } : {}),
       })),
     [scatterConfigsForLegend, legendValues, data],

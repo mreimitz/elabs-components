@@ -173,7 +173,11 @@ export interface ChartSeriesSpec {
   /**
    * The series' colour, as a named theme role — see {@link ChartTone}. Unset: the theme's
    * series colours in order. Wins over `color`. `"negative"` also draws the series hatched
-   * (bars) or dashed (line, area), because it differs from `"positive"` by hue alone.
+   * (bars), dashed (line, area, the outline of a radar) or as diamonds (scatter), and its
+   * legend swatch the same way, because it differs from `"positive"` by hue alone.
+   *
+   * A hatch or a dash has a second meaning: a hatch is also a forecast or a plan
+   * (`fillStyle`), a dash also an incomplete period. Say in the `label` which one it is.
    *
    * WHEN TO USE. Two cases: a series that must keep the same colour in every chart on the
    * page (`"series-3"`), or one whose meaning is a gain, a loss or neither (`"positive"`,
@@ -189,7 +193,8 @@ export interface ChartSeriesSpec {
    *
    * WHEN TO USE. For numbers of a different KIND beside solid ones: a forecast, a plan,
    * provisional data, last year. It reads without colour, so it survives a greyscale print.
-   * Hatch at most one series, and say in its `label` what the hatch means.
+   * Hatch at most one series, and say in its `label` what the hatch means: a `"negative"`
+   * tone is hatched too, so beside one a reader cannot tell a plan from a loss.
    */
   fillStyle?: "solid" | "hatch";
   /**
@@ -611,8 +616,8 @@ export interface ChartSpec {
    * WHEN TO USE. When the title makes a claim about one mark ("Q3 was the best quarter"):
    * highlight that mark and let the others be context. One or two marks, never half the
    * chart. It is a fixed emphasis, not a filter: for what a reader picked, use the host's
-   * `selectionStates`. The highlight is visual only, so say the finding in the `title` or
-   * `altText` as well.
+   * `selectionStates`. The chart's accessible description names the highlighted marks when the
+   * spec has a `title`; it does not say why they matter, so put the finding in the `title`.
    */
   highlight?: ChartSpecHighlight;
 

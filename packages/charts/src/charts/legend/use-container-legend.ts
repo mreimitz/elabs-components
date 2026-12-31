@@ -250,8 +250,9 @@ export function useContainerLegend(options: UseContainerLegendOptions): Containe
             // overlay (above) always wins since it is never a container's own
             // series entry. `"marker" in entry`: an analytics-derived overlay
             // entry (`AnalyticsLegendEntry`) carries no `marker` field at all.
-            "marker" in entry && entry.marker === "hollow"
-            ? { marker: "hollow" as const }
+            // `"dashed"`: a series the plot draws dashed from end to end (#675).
+            "marker" in entry && (entry.marker === "hollow" || entry.marker === "dashed")
+            ? { marker: entry.marker }
             : {}),
       })),
     [resolvedItems, dashedKeys, dashes],

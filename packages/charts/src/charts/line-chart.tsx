@@ -246,6 +246,7 @@ function extractLineConfigs(children: ReactNode): LineConfig[] {
           stroke: props.stroke || "var(--chart-line-primary)",
           strokeWidth: props.strokeWidth || 2.5,
           yAxisId: props.yAxisId,
+          ...(props.dashFromIndex === 0 ? { legendMarker: "dashed" as const } : {}),
         });
         return;
       }
@@ -522,6 +523,7 @@ const LineChartPlot = forwardRef<HTMLDivElement, LineChartPlotProps>(function Li
         label: line.name ?? line.dataKey,
         color: line.stroke || "var(--chart-line-primary)",
         kind: "series" as const,
+        ...(line.legendMarker ? { marker: line.legendMarker } : {}),
         ...(legendRows ? { value: lastLegendValue(legendRows, line.dataKey) } : {}),
       })),
     [lineConfigsForLegend, legendRows],

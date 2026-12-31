@@ -246,6 +246,7 @@ function extractAreaConfigs(children: ReactNode): LineConfig[] {
         stroke: props.stroke || props.fill || "var(--chart-line-primary)",
         strokeWidth: props.strokeWidth || 2,
         yAxisId: props.yAxisId,
+        ...(props.dashFromIndex === 0 ? { legendMarker: "dashed" as const } : {}),
       });
     }
   });
@@ -525,6 +526,7 @@ const AreaChartPlot = forwardRef<HTMLDivElement, AreaChartPlotProps>(function Ar
         label: line.name ?? line.dataKey,
         color: line.stroke || "var(--chart-line-primary)",
         kind: "series" as const,
+        ...(line.legendMarker ? { marker: line.legendMarker } : {}),
         ...(legendRows ? { value: lastLegendValue(legendRows, line.dataKey) } : {}),
       })),
     [areaConfigsForLegend, legendRows],

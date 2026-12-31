@@ -161,6 +161,7 @@ export const RadarArea = memo(function RadarArea({
   }
 
   const color = colorProp || getColor(index);
+  const outlineDash = areaData.outline === "dashed" ? "6,4" : undefined;
   const isHovered = hoveredIndex === index;
   const isOtherHovered = hoveredIndex !== null && hoveredIndex !== index;
 
@@ -196,6 +197,7 @@ export const RadarArea = memo(function RadarArea({
             fill={resolvedFill}
             fillOpacity={isHovered ? 0.35 : 0.15}
             stroke={showStroke ? color : "none"}
+            strokeDasharray={outlineDash}
             strokeLinejoin="round"
             strokeWidth={showStroke ? getStrokeWidth(isHovered) : 0}
             style={{
@@ -215,6 +217,7 @@ export const RadarArea = memo(function RadarArea({
               strokeWidth: showStroke ? getStrokeWidth(isHovered) : 0,
             }}
             stroke={showStroke ? color : "none"}
+            strokeDasharray={outlineDash}
             strokeLinejoin="round"
             style={{
               filter: showGlow && isHovered ? `drop-shadow(0 0 12px ${color})` : "none",

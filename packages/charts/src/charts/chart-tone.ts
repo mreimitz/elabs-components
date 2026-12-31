@@ -57,16 +57,21 @@ export function resolveChartTone(tone: ChartTone): string {
 
 /**
  * Does this role need the non-hue channel (WCAG 1.4.1)? `negative` carries it, so a gain and
- * a loss still read apart in greyscale: a hatch on a filled mark, a dash on a line.
+ * a loss still read apart in greyscale: a hatch on a bar, a dash on a line or an outline, a
+ * diamond for a point.
+ *
+ * Hatch and dash each have a second meaning: a hatch also says "forecast or plan"
+ * (`fillStyle`), a dash also says "period not over yet". The mark cannot tell which, so the
+ * series `label` has to.
  */
 export function isNegativeTone(tone: ChartTone | undefined): boolean {
   return tone === "negative";
 }
 
-/** The only literal a series `color` may hold: a reference to a theme series token. */
-const CHART_TOKEN_RE = /^var\(--chart-[1-9]\d*\)$/;
+/** The only literal a series `color` may hold: one of the theme's twelve series tokens. */
+const CHART_TOKEN_RE = /^var\(--chart-(?:[1-9]|1[0-2])\)$/;
 
-/** Is this `var(--chart-N)`? Anything else is a colour AutoChart does not paint. */
+/** Is this `var(--chart-1)` … `var(--chart-12)`? Anything else is a colour AutoChart does not paint. */
 export function isChartSeriesToken(value: unknown): value is string {
   return typeof value === "string" && CHART_TOKEN_RE.test(value);
 }

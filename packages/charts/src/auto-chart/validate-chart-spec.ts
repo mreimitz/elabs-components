@@ -44,7 +44,7 @@
 
 import type { SpecIssue, ValidationResult } from "@elabs-ai/components-ui/definition";
 
-import type { ChartSpec, ChartType } from "./chart-spec";
+import type { ChartSeriesSpec, ChartSpec, ChartType } from "./chart-spec";
 import {
   CHART_SPEC_PALETTES,
   CHART_TYPES,
@@ -229,6 +229,72 @@ function malformedMarkField(s: ChartSpec): SpecIssue | null {
   return null;
 }
 
+/** Chart types that paint a series in its `tone`. */
+const TONE_SPEC_TYPES: ReadonlySet<ChartType> = new Set([
+  "bar",
+  "diverging-bar",
+  "dual-axis",
+  "line",
+  "area",
+  "stream",
+  "scatter",
+  "radar",
+  "funnel",
+]);
+
+/**
+ * Warnings for a `tone` (#675) that `type` ignores, and for a gain and a loss that end up
+ * looking alike without colour: `negative` brings its own second cue, and here is where the
+ * rest of the spec takes it away again.
+ */
+function toneWarnings(s: ChartSpec, type: ChartType): SpecIssue[] {
+  const series = (Array.isArray(s.series) ? s.series : []).map((entry) =>
+    typeof entry === "string" ? { key: entry } : entry,
+  );
+  if (!TONE_SPEC_TYPES.has(type)) {
+    return series.flatMap(({ tone }, i) =>
+      tone === undefined
+        ? []
+        : issue(
+            `series[${i}].tone`,
+            "not-applicable",
+            `"tone" is honoured by a ${[...TONE_SPEC_TYPES].join("/")} spec only — a "${type}" does not colour by series`,
+            "warning",
+          ),
+    );
+  }
+  const gains = series.filter(({ tone }) => tone === "positive");
+  if (gains.length === 0 || !series.some(({ tone }) => tone === "negative")) return [];
+  if (type === "scatter" && s.shapeBy) {
+    return [
+      issue(
+        "shapeBy",
+        "indistinct-tones",
+        `"shapeBy" sets the point shape, so "positive" and "negative" differ by hue alone — drop it, or tell the two apart another way`,
+        "warning",
+      ),
+    ];
+  }
+  // A diverging bar that is not a stack draws one series, so it has no pair.
+  const drawsBars = type === "bar" || (type === "diverging-bar" && s.stacked === "diverging");
+  const isBar = ({ mark }: ChartSeriesSpec) =>
+    drawsBars || (type === "dual-axis" && mark === "column");
+  const fillOf = ({ fillStyle, tone }: ChartSeriesSpec) =>
+    fillStyle ?? (tone === "negative" ? "hatch" : "solid");
+  return series.flatMap((entry, i) =>
+    entry.tone === "negative" &&
+    isBar(entry) &&
+    gains.some((gain) => isBar(gain) && fillOf(gain) === fillOf(entry))
+      ? issue(
+          `series[${i}].fillStyle`,
+          "indistinct-tones",
+          `"${entry.key}" (negative) and a positive series are both ${fillOf(entry)}, so they differ by hue alone — leave "fillStyle" out of both`,
+          "warning",
+        )
+      : [],
+  );
+}
+
 /** Warnings for a well-formed mark field (#674) that `type` ignores, or that names no mark. */
 function markFieldWarnings(
   s: ChartSpec,
@@ -236,8 +302,20 @@ function markFieldWarnings(
   seriesKeys: readonly unknown[],
   rows: readonly unknown[],
 ): SpecIssue[] {
-  const out: SpecIssue[] = [];
+  const out: SpecIssue[] = [...toneWarnings(s, type)];
   const { highlight } = s;
+  for (const key of Object.keys(highlight ?? {})) {
+    if (key !== "series" && key !== "categories") {
+      out.push(
+        issue(
+          `highlight.${key}`,
+          "unknown-field",
+          `"highlight" has no "${key}": it reads "series" and "categories"`,
+          "warning",
+        ),
+      );
+    }
+  }
   if (highlight && !HIGHLIGHT_SERIES_TYPES.has(type)) {
     out.push(
       issue(

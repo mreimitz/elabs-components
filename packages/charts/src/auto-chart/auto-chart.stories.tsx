@@ -1196,6 +1196,8 @@ export const ChoroplethSpecWithoutMap: Story = {
 
 // Series tones — #675
 
+const DASHED_KEY = '[data-slot="chart-legend-dashed-marker"]';
+
 /**
  * A series names a theme role, never a colour. `positive` and `negative` share one lightness,
  * so the negative series is hatched as well, and its legend swatch is hollow.
@@ -1249,6 +1251,104 @@ export const SeriesTonesLine: Story = {
     await waitFor(() =>
       expect(canvasElement.querySelectorAll('path[stroke-dasharray="6,4"]')).toHaveLength(1),
     );
+    await expect(canvasElement.querySelectorAll(DASHED_KEY)).toHaveLength(1);
+  },
+};
+
+/** An area takes the same dashed edge, and the same dashed key. */
+export const SeriesTonesArea: Story = {
+  args: {
+    spec: { ...(SeriesTonesLine.args?.spec as ChartSpec), type: "area" },
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelectorAll(DASHED_KEY)).toHaveLength(1));
+  },
+};
+
+/** On two axes each key matches its mark: hollow for the hatched columns, dashed for the line. */
+export const SeriesTonesDualAxis: Story = {
+  args: {
+    spec: {
+      type: "dual-axis",
+      title: "Joined, left and refunds",
+      description: "Members who joined and left per month, with the refund rate.",
+      x: "date",
+      series: [
+        { key: "revenue", label: "Joined", tone: "positive", mark: "column" },
+        { key: "expenses", label: "Left", tone: "negative", mark: "column" },
+        { key: "refunds", label: "Refund rate", tone: "negative", mark: "line", axis: "right" },
+      ],
+      data: temporalData.map((row, i) => ({ ...row, refunds: 2 + ((i * 3) % 5) })),
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelectorAll(DASHED_KEY)).toHaveLength(1));
+    await expect(canvasElement.querySelectorAll('[data-marker="hollow"]')).toHaveLength(1);
+  },
+};
+
+/** Points have no line to dash: `negative` is a diamond, in the plot and in the key. */
+export const SeriesTonesScatter: Story = {
+  args: {
+    spec: {
+      type: "scatter",
+      title: "Gains and losses by deal size",
+      description: "Change in margin against deal size, gains and losses apart.",
+      x: "size",
+      xType: "number",
+      series: [
+        { key: "gain", label: "Gain", tone: "positive" },
+        { key: "loss", label: "Loss", tone: "negative" },
+      ],
+      data: [
+        { size: 10, gain: 12, loss: 5 },
+        { size: 18, gain: 19, loss: 9 },
+        { size: 27, gain: 15, loss: 14 },
+        { size: 35, gain: 26, loss: 8 },
+        { size: 44, gain: 31, loss: 17 },
+        { size: 52, gain: 24, loss: 11 },
+      ],
+      legend: true,
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-slot="scatter-point"] polygon')).toHaveLength(6),
+    );
+  },
+};
+
+/** A radar outline is dashed for `negative`. */
+export const SeriesTonesRadar: Story = {
+  args: {
+    spec: {
+      type: "radar",
+      title: "Praise and complaints",
+      description: "Share of praise and of complaints per topic.",
+      x: "topic",
+      series: [
+        { key: "praise", label: "Praise", tone: "positive" },
+        { key: "complaints", label: "Complaints", tone: "negative" },
+      ],
+      data: [
+        { topic: "Price", praise: 42, complaints: 71 },
+        { topic: "Speed", praise: 78, complaints: 35 },
+        { topic: "Support", praise: 64, complaints: 48 },
+        { topic: "Design", praise: 83, complaints: 22 },
+        { topic: "Docs", praise: 51, complaints: 60 },
+      ],
+      legend: true,
+    } satisfies ChartSpec,
+    plotHeight: 320,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('path[stroke-dasharray="6,4"]')).toHaveLength(1),
+    );
+    await expect(canvasElement.querySelectorAll(DASHED_KEY)).toHaveLength(1);
   },
 };
 

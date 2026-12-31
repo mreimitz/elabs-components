@@ -144,7 +144,13 @@ import type { BarProps } from "../charts/bar";
 import { arrangeBarGroups } from "../charts/bar-groups";
 import { spacedTopK } from "../charts/line";
 import { resolveChartValueFormatSpec } from "../charts/value-format";
-import { resolveSpecHighlight, type SeriesHighlight } from "./chart-spec-highlight";
+import { ChartDescriptionNoteContext } from "../charts/chart-a11y";
+import {
+  HIGHLIGHT_SERIES_TYPES,
+  highlightedMarkNames,
+  resolveSpecHighlight,
+  type SeriesHighlight,
+} from "./chart-spec-highlight";
 import {
   isChartSeriesToken,
   isChartTone,
@@ -199,6 +205,8 @@ interface NormalizedSeries {
   fillStyle: SeriesFillStyle | undefined;
   /** `Line` / `Area dashFromIndex`: a negative tone is dashed from its first point (#675). */
   dashFromIndex: number | undefined;
+  /** The same cue where there is no bar and no line: a diamond point, a dashed radar outline. */
+  isNegative: boolean;
   /** This series' part in `ChartSpec.highlight` (#674). Unset: nothing is highlighted. */
   highlight: SeriesHighlight | undefined;
 }
@@ -215,6 +223,7 @@ function normalizeSeries(
       color: resolveSeriesColor(spec, i),
       fillStyle: spec.fillStyle ?? (isNegativeTone(spec.tone) ? "hatch" : undefined),
       dashFromIndex: isNegativeTone(spec.tone) ? 0 : undefined,
+      isNegative: isNegativeTone(spec.tone),
       highlight: highlightOf?.(spec.key),
     };
   });
@@ -389,7 +398,7 @@ function usesLegendEngine(type: ChartType): boolean {
 
 /** What a legend row needs of a series (or of a pie slice). */
 type AutoLegendItem = Pick<NormalizedSeries, "key" | "label" | "color"> &
-  Partial<Pick<NormalizedSeries, "fillStyle">>;
+  Partial<Pick<NormalizedSeries, "fillStyle" | "dashFromIndex">>;
 
 interface AutoLegendProps {
   series: AutoLegendItem[];
@@ -1132,6 +1141,8 @@ function renderChart(
               colorBy={spec.colorBy}
               dataKey={s.key}
               fill={s.color}
+              // #675: no ring, so a small diamond does not read as a round dot.
+              {...(s.isNegative ? { shape: "diamond" as const, strokeWidth: 0 } : {})}
               // Labels — RM-110 (priority defaults to `spec.size.key` inside
               // `Scatter` itself when `size` is set and `points.priorityKey`
               // is not — see `scatter.tsx`'s `effectiveLabels`.)
@@ -1172,6 +1183,7 @@ function renderChart(
       const radarData: RadarData[] = series.map((s) => ({
         label: s.label,
         color: s.color,
+        ...(s.isNegative ? { outline: "dashed" as const } : {}),
         values: Object.fromEntries(
           resolvedData.map((row) => {
             const v = row[s.key];
@@ -1870,16 +1882,25 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
   // A spec that is still ARRIVING (an agent streaming an A2UI surface) has `data` before it has
   // `series`, or neither yet. These run above the guards below, so they must take a partial spec
   // without throwing; the guards then draw the empty box until the rest lands.
+  const highlightType = spec.highlight ? highlightChartType(spec) : null;
   const series = useMemo(() => {
     const specSeries = Array.isArray(spec.series) ? spec.series : [];
+    const keys = specSeries.map((s) => (typeof s === "string" ? s : s.key));
     // Read against the WHOLE data, once: every panel of a facet then dims alike.
-    const highlightOf = resolveSpecHighlight(spec.highlight, {
-      x: spec.x,
-      seriesKeys: specSeries.map((s) => (typeof s === "string" ? s : s.key)),
-      rows: Array.isArray(spec.data) ? spec.data : [],
-    });
+    const highlightOf = highlightType
+      ? resolveSpecHighlight(spec.highlight, {
+          type: highlightType,
+          x: spec.x,
+          // A diverging bar that is not a stack draws its first series only.
+          seriesKeys:
+            highlightType === "diverging-bar" && spec.stacked !== "diverging"
+              ? keys.slice(0, 1)
+              : keys,
+          rows: Array.isArray(spec.data) ? spec.data : [],
+        })
+      : null;
     return normalizeSeries(specSeries, highlightOf);
-  }, [spec.series, spec.highlight, spec.data, spec.x]);
+  }, [spec.series, spec.highlight, spec.data, spec.x, spec.stacked, highlightType]);
   const timeCoercedData = useMemo(
     () => coerceDatesToDate(Array.isArray(spec.data) ? spec.data : [], spec.x),
     [spec.data, spec.x],
@@ -2073,8 +2094,12 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
           label: s.label,
           color: s.color,
           value: Number.NaN,
-          // The key of a hatched bar series is the hollow swatch, as in BarChart's own legend.
+          // The same swatches the containers' own legends draw: hollow for hatched bars,
+          // dashed for a dashed line or area.
           ...(type === "bar" && s.fillStyle === "hatch" ? { marker: "hollow" as const } : {}),
+          ...((type === "line" || type === "area") && s.dashFromIndex === 0
+            ? { marker: "dashed" as const }
+            : {}),
         })),
         showValue: legendConfig?.values === true,
         title: legendConfig?.title as string | undefined,
@@ -2127,6 +2152,13 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
           usesLegendEngine(type) ? showLegend : undefined,
         )
       );
+    if (chartNode !== null && highlightType && !(spec.facet && FACETED_CHART_TYPES.has(type))) {
+      chartNode = (
+        <HighlightNote series={series} rows={spec.data} x={spec.x}>
+          {chartNode}
+        </HighlightNote>
+      );
+    }
   } catch {
     return (
       <ChartFallback
@@ -2195,6 +2227,45 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
     </div>
   );
 });
+
+// Highlight — #674
+/** The chart type `highlight` is read for; `null` while the spec is still arriving. */
+function highlightChartType(spec: ChartSpec): ChartType | null {
+  if (spec.type) return HIGHLIGHT_SERIES_TYPES.has(spec.type) ? spec.type : null;
+  if (!Array.isArray(spec.data) || spec.data.length === 0) return null;
+  if (!Array.isArray(spec.series) || spec.series.length === 0) return null;
+  return inferChartType(spec);
+}
+
+/**
+ * Says what `highlight` sets apart at the end of the description of the chart inside: the
+ * emphasis is ink only, so a screen reader would never hear of it.
+ */
+function HighlightNote({
+  series,
+  rows,
+  x,
+  children,
+}: {
+  series: readonly NormalizedSeries[];
+  rows: readonly Record<string, unknown>[];
+  x: string;
+  children: ReactNode;
+}) {
+  const { t, locale } = useLocale();
+  const names = highlightedMarkNames(series, rows, x);
+  const list = (items: string[]) =>
+    new Intl.ListFormat(locale, { type: "conjunction" }).format(items);
+  const note = !names
+    ? undefined
+    : names.series.length > 0 && names.categories.length > 0
+      ? t("charts.highlight.marksIn", {
+          series: list(names.series),
+          categories: list(names.categories),
+        })
+      : t("charts.highlight.marks", { marks: list([...names.series, ...names.categories]) });
+  return <ChartDescriptionNoteContext value={note}>{children}</ChartDescriptionNoteContext>;
+}
 
 // ChartMultiples — RM-120
 /** Spec types `ChartSpec.facet` applies to (the rest ignore it). */
@@ -2299,19 +2370,28 @@ function FacetedAutoChart({
       sort={facet.sort}
       xDataKey={spec.x}
     >
-      {(panel) =>
-        renderChart(
+      {(panel) => {
+        const panelSeries = bySeries
+          ? visibleSeries.filter((s) => s.key === panel.key)
+          : visibleSeries;
+        const chart = renderChart(
           type,
           { ...spec, data: panel.data, facet: undefined, title: panel.title },
-          bySeries ? visibleSeries.filter((s) => s.key === panel.key) : visibleSeries,
+          panelSeries,
           panel.data,
           panel.data,
           undefined,
           yFormat,
           copyValueOnActivate,
           links,
-        )
-      }
+        );
+        if (!spec.highlight) return chart;
+        return (
+          <HighlightNote series={panelSeries} rows={panel.data} x={spec.x}>
+            {chart}
+          </HighlightNote>
+        );
+      }}
     </ChartMultiples>
   );
   if (!facetLegend) return grid;
