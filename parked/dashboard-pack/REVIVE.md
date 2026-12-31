@@ -28,7 +28,7 @@ parked/dashboard-pack/schemas/dashboard-spec.v1.schema.json
 parked/dashboard-pack/registry-blocks/dashboard-*/      → registry/blocks/dashboard-*/
 parked/dashboard-pack/docs-stories/dashboard-*.stories.tsx
                                                         → apps/docs/stories/blocks/dashboard-*.stories.tsx
-parked/dashboard-pack/home-tour-surface.tsx             → apps/home/components/tour/surfaces/dashboard.tsx
+parked/dashboard-pack/home-tour-surface.tsx             → (the website tour was deleted; no target)
 parked/dashboard-pack/home-blocks/dashboard-tile-table/ → apps/home/components/blocks/dashboard-tile-table/
 parked/dashboard-pack/cli/dashboard-spec.mjs            → packages/cli/lib/dashboard-spec.mjs
 parked/dashboard-pack/cli/dashboard-spec.generated.mjs  → packages/cli/lib/dashboard-spec.generated.mjs
@@ -77,8 +77,8 @@ is the whole re-registration; the gate count goes 89 → 91.
   reverting — a second verb group is what the `manifest.cliVerbs` arm exists for.
 - **`fixtures/consumer-smoke/src/main.tsx`** — re-add the two subpath imports and the
   `DashboardSheetDouble` surface.
-- **`apps/home`** — the `dashboard` tour tab (`components/tour/tabs.ts`, `tour.tsx`, and
-  `defaultTab`, which was moved to `"ai-assistant"`), the `dashboard-sheet` surface in
+- **`apps/home`** — the website tour that held the `dashboard` tab was deleted on 2026-12-31, so
+  `home-tour-surface.tsx` needs a new home (or drop it). Restore the `dashboard-sheet` surface in
   `components/agent-loop/renders.tsx` + `prompt-map.ts`, the `dashboard` prompt in
   `content/agent-loop.json`, and the DashboardSpec editor in `components/agent-loop/emit-ui.tsx`
   (which was collapsed from a two-tab `Tabs` to a single format — the `Format` type and the

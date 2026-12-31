@@ -951,3 +951,43 @@ describe("ComposedChart columns stay inside the plot (a-3)", () => {
     expect(firstX).toBeCloseTo(0, 5);
   });
 });
+
+describe("ComposedChart — keyboard targets sit on their own stacked column (#610)", () => {
+  const rows = [
+    { month: "2024-01-01", web: 112, store: 70 },
+    { month: "2024-02-01", web: 151, store: 85 },
+    { month: "2024-03-01", web: 214, store: 97 },
+  ];
+
+  it.each([["percent"], [true]] as const)("stacked=%s", async (stacked) => {
+    const { container } = render(
+      <ComposedChart
+        animationDuration={0}
+        data={rows}
+        margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
+        onDatapointClick={() => {}}
+        stacked={stacked}
+        xDataKey="month"
+      >
+        <SeriesBar animate={false} dataKey="web" />
+        <SeriesBar animate={false} dataKey="store" />
+      </ComposedChart>,
+    );
+    const bars = await waitFor(() => {
+      const found = [...container.querySelectorAll(".series-bar rect")];
+      expect(found).toHaveLength(6);
+      return found;
+    });
+    const targets = [
+      ...container.querySelectorAll<HTMLElement>('[data-slot="chart-datapoint-layer-target"]'),
+    ];
+    expect(targets).toHaveLength(6);
+    // Both lists run series by series, row by row. A target is centred on its
+    // column's top edge, the point the tooltip reads.
+    targets.forEach((target, i) => {
+      const middle =
+        Number.parseFloat(target.style.top) + Number.parseFloat(target.style.height) / 2;
+      expect(middle).toBeCloseTo(Number(bars[i]!.getAttribute("y")), 0);
+    });
+  });
+});

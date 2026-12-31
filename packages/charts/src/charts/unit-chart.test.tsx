@@ -352,6 +352,22 @@ describe("UnitChart", () => {
     const directLabel = getByText("Direct");
     expect(directLabel.className).toContain("text-meta");
   });
+
+  // #610: the value column kept `ChartLegend`'s raw `text-sm` default. Both the
+  // loading and the ready view mount the legend, so both are checked.
+  it.each(["loading", "ready"] as const)(
+    "sets waffle legend values in text-meta (%s)",
+    (status) => {
+      stubMeasurement();
+      const { container } = render(<UnitChart data={sources} layout="waffle" status={status} />);
+      const values = container.querySelectorAll('[data-slot="chart-legend"] span.tabular-nums');
+      expect(values).toHaveLength(sources.length);
+      for (const value of values) {
+        expect(value).toHaveClass("text-meta");
+        expect(value).not.toHaveClass("text-sm");
+      }
+    },
+  );
 });
 
 // ---------------------------------------------------------------------------

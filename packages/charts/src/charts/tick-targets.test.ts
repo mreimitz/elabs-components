@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  capTickCount,
   resolveAxisTickTarget,
   tickTargetForHeight,
   tickTargetForWidth,
@@ -93,5 +94,25 @@ describe("withoutNonFiniteNumTicks (RM-192 fix round 1)", () => {
     expect(
       withoutNonFiniteNumTicks<{ numTicks?: number; tickCount: number }>({ tickCount: 8 }),
     ).toStrictEqual({ tickCount: 8 });
+  });
+});
+
+describe("capTickCount", () => {
+  it("returns the same array when no cap applies or the set fits", () => {
+    const ticks = [1, 2, 3, 4];
+    expect(capTickCount(ticks, undefined)).toBe(ticks);
+    expect(capTickCount(ticks, 4)).toBe(ticks);
+  });
+
+  it("thins an oversized set evenly, never past the cap", () => {
+    expect(capTickCount([2016, 2018, 2020, 2022, 2024], 4)).toEqual([2016, 2020, 2024]);
+    for (let length = 5; length <= 40; length++) {
+      const kept = capTickCount(
+        Array.from({ length }, (_, i) => i),
+        4,
+      );
+      expect(kept.length).toBeGreaterThanOrEqual(3);
+      expect(kept.length).toBeLessThanOrEqual(4);
+    }
   });
 });

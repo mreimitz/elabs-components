@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T13:25:30.249Z",
+  "generatedAt": "2026-12-31T17:01:13.539Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -32299,7 +32299,7 @@
               "name": "trend",
               "optional": true,
               "type": "\"linear\" | \"log\" | false",
-              "description": "A least-squares trend line (RM-115): `\"linear\"` (`y = a + bx`) or `\"log\"` (`y = a + b·ln(x)`, points with a non-positive x dropped). `false` (default): no trend line. See `trend-line.tsx` for the regression space it fits in and its accuracy caveat for `\"log\"` on a `xScale=\"linear\"` chart. @deprecated Use `analytics={[{ kind: \"trend\", of: dataKey, model }]}` on `ScatterChart` — the shared trend analytic, which adds the legend entry, the tooltip row and every trend model. `trend` keeps drawing the same line as an alias of it until its removal in 7.0.0.",
+              "description": "A least-squares trend line (RM-115): `\"linear\"` (`y = a + bx`) or `\"log\"` (`y = a + b·ln(x)`, points with a non-positive x dropped). `false` (default): no trend line. `\"log\"` is only an approximation on an `xScale=\"linear\"` chart: it fits the point's position along the axis, not your x value, so the lowest point drops out and the drawn line differs from a true fit. Use `analytics` with `model: \"log\"` there — it fits your own x values. @deprecated Use `analytics={[{ kind: \"trend\", of: dataKey, model }]}` on `ScatterChart` — the shared trend analytic, which adds the legend entry, the tooltip row and every trend model. `trend` keeps drawing the same line as an alias of it until its removal in 7.0.0.",
               "defaultValue": "false",
               "kind": "enum",
               "deprecated": {
@@ -38709,14 +38709,6 @@
           "module": "packages/editor/src/diff-editor/index.ts"
         },
         {
-          "name": "DirectiveViewProps",
-          "module": "packages/editor/src/markdown-editor/index.ts"
-        },
-        {
-          "name": "DirectiveViews",
-          "module": "packages/editor/src/markdown-editor/index.ts"
-        },
-        {
           "name": "EditorAction",
           "module": "packages/editor/src/code-editor/index.ts"
         },
@@ -39132,12 +39124,6 @@
               "optional": true,
               "type": "EmbedAssetFn",
               "description": "Host-provided callback for image paste/drop embedding. When set, the editor intercepts paste and drop events that contain image files, shows an inline \"uploading…\" placeholder, calls this function with the `File`, and on resolve inserts `![filename](returnedPath)` in the document. On reject the placeholder is removed and an inline error chip (+ toast) is shown — the document never contains a broken image. If not set, the editor's default paste/drop behavior is unchanged. The library NEVER stores assets — all persistence is the host's responsibility."
-            },
-            {
-              "name": "directiveViews",
-              "optional": true,
-              "type": "DirectiveViews",
-              "description": "Your own React views for markdown directives, by name: `{ kpi: KpiView }` renders `::kpi{…}` and `:::kpi{…}` with `KpiView` instead of the \"unknown block\" alert. A built-in name (`card`, `metric`, …) replaces that view. The view gets {@link DirectiveViewProps} and changes its directive through `updateAttributes`; a directive nobody changes keeps its exact source text. Define view components outside render, or they remount every time. Keyboard: Enter on the selected directive focuses the view's first control, Escape returns to the editor. For the read-only render, register the same name in `MarkdownPreview`'s `extensions`."
             }
           ]
         }
@@ -39616,14 +39602,6 @@
             {
               "name": "DecisionStatus",
               "module": "packages/editor/src/ai-objects/index.ts"
-            },
-            {
-              "name": "DirectiveViewProps",
-              "module": "packages/editor/src/markdown-editor/index.ts"
-            },
-            {
-              "name": "DirectiveViews",
-              "module": "packages/editor/src/markdown-editor/index.ts"
             },
             {
               "name": "DocumentOutlineProps",
@@ -49626,6 +49604,11 @@
           "module": "packages/ui/src/components/aspect-ratio/aspect-ratio.tsx"
         },
         {
+          "name": "AssetFrame",
+          "kind": "value",
+          "module": "packages/ui/src/components/asset-frame/asset-frame.tsx"
+        },
+        {
           "name": "AttributionPanel",
           "kind": "value",
           "module": "packages/ui/src/components/attribution-panel/attribution-panel.tsx"
@@ -51835,6 +51818,14 @@
         {
           "name": "AppSidebarProps",
           "module": "packages/ui/src/components/app-sidebar/app-sidebar.tsx"
+        },
+        {
+          "name": "AssetFrameProps",
+          "module": "packages/ui/src/components/asset-frame/asset-frame.tsx"
+        },
+        {
+          "name": "AssetFrameState",
+          "module": "packages/ui/src/components/asset-frame/asset-frame.tsx"
         },
         {
           "name": "Attribution",
@@ -54527,6 +54518,55 @@
             }
           ]
         },
+        "AssetFrame": {
+          "extends": [
+            "HTMLAttributes<HTMLElement>"
+          ],
+          "props": [
+            {
+              "name": "caption",
+              "optional": false,
+              "type": "string",
+              "description": "Required: the visible caption, and the accessible name of the figure in every state. It is shown for `not-permitted` too, so it must be text the page itself may show, not a protected asset's title."
+            },
+            {
+              "name": "state",
+              "optional": false,
+              "type": "AssetFrameState",
+              "description": "Required, so a missing answer can never show content: `children` render for `\"ready\"` only. - `\"loading\"` — a skeleton in the content box. - `\"unavailable\"` — a message; the asset is gone or cannot be reached. - `\"not-permitted\"` — a message; `source` and `asOf` are withheld as well."
+            },
+            {
+              "name": "alt",
+              "optional": true,
+              "type": "string",
+              "description": "Text alternative for a purely visual embed. When set, the content is exposed as ONE image with this name and its inner structure is hidden from assistive technology. Leave it out when the content speaks for itself: text, a table, an `<img alt>`, or anything interactive."
+            },
+            {
+              "name": "source",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "Where the asset comes from: a name, or a link the host renders."
+            },
+            {
+              "name": "asOf",
+              "optional": true,
+              "type": "string",
+              "description": "The revision or date shown, e.g. `\"Revision 12\"`; drawn as \"As of Revision 12\"."
+            },
+            {
+              "name": "aspectRatio",
+              "optional": true,
+              "type": "number",
+              "description": "Reserve a content box of this ratio (e.g. `16 / 9`) in every state, so nothing shifts. Content is fitted into the box and clipped to it. Leave it out for flowing content such as a document section, which then takes its own height."
+            },
+            {
+              "name": "children",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "The host's rendering of the asset: a static SVG, HTML or an image."
+            }
+          ]
+        },
         "AttributionPanel": {
           "extends": [
             "HTMLAttributes<HTMLElement>"
@@ -56900,13 +56940,19 @@
               "name": "href",
               "optional": true,
               "type": "string",
-              "description": "When set, the entire card becomes a keyboard-focusable link (stretched-link pattern). The visible focus ring is placed on the card via `focus-within`. Prefer a full absolute URL so the `<a>` is meaningful."
+              "description": "When set, the entire card becomes a keyboard-focusable link (stretched-link pattern). The card shows the focus ring while that link has keyboard focus. Prefer a full absolute URL so the `<a>` is meaningful."
             },
             {
               "name": "loading",
               "optional": true,
               "type": "boolean",
               "description": "Render skeleton placeholders in lieu of real content. Sets `aria-busy=\"true\"` on the card root so assistive technology knows the content is pending."
+            },
+            {
+              "name": "actions",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "Controls for the card, such as Preview and Open buttons. Rendered in their own row at the card's end edge, as siblings of the title link and above it, so they stay clickable when `href` is set. The row is kept while `loading`."
             }
           ]
         },
@@ -59758,7 +59804,7 @@
               "name": "onTabChange",
               "optional": true,
               "type": "(id: string) => void",
-              "description": "Fires when the visitor picks another tab."
+              "description": "Fires when the active tab changes: the visitor picked one, or the URL hash named one."
             },
             {
               "name": "title",
@@ -59776,7 +59822,7 @@
               "name": "hashKey",
               "optional": true,
               "type": "string",
-              "description": "When set, the active tab is read from and written to `#<hashKey>=<id>` (no history entries)."
+              "description": "When set, the active tab is written to `#<hashKey>=<id>` (no history entries) and follows it, on load and on every later hash change (in-page links, Back and Forward). An empty hash returns to the first-shown tab; an unknown id or an unrelated hash changes nothing."
             },
             {
               "name": "frameClassName",
@@ -60957,6 +61003,30 @@
           "category": "layout",
           "antiPatterns": []
         },
+        "AssetFrame": {
+          "purpose": "A captioned frame around an asset the host renders: source and revision note, reserved ratio, ready/loading/unavailable/not-permitted.",
+          "category": "display",
+          "relationships": {
+            "contains": [
+              "Skeleton",
+              "StatePanel"
+            ],
+            "pairsWith": [
+              "Image"
+            ]
+          },
+          "stateTokens": {
+            "loading": "Skeleton fills the content box; sr-only role=status",
+            "unavailable": "StatePanel message on bg-surface-muted inside role=status",
+            "not-permitted": "as unavailable, with a lock; source and asOf are withheld"
+          },
+          "antiPatterns": [
+            "Fetching the asset or checking access inside the frame — the host resolves both and passes `state` and `children`.",
+            "`alt` on text, tables or interactive content — it exposes the whole embed as one image; leave it out there.",
+            "A protected asset's title as `caption` — the caption stays visible when the state is `not-permitted`.",
+            "`aspectRatio` on flowing text — the box clips to its ratio; omit it and the text sets the height."
+          ]
+        },
         "Audio": {
           "purpose": "An audio player with its own controls (seek, play, time, scrubber, mute, volume) — voice replies, recordings, clips.",
           "category": "display",
@@ -61708,6 +61778,7 @@
         "AmbientField": "display-ambientfield--docs",
         "AppSidebar": "layout-appsidebar--docs",
         "AspectRatio": "display-aspectratio--docs",
+        "AssetFrame": "display-assetframe--docs",
         "AttributionPanel": "core-attributionpanel--docs",
         "Audio": "display-audio--docs",
         "Avatar": "display-avatar--docs",
