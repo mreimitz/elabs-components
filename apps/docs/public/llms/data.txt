@@ -9,6 +9,7 @@ Import from `@elabs-ai/components-data`. Part of brand-ui — see the root `llms
 - AutoGrid
 - BarCell
 - BLANK_KEY
+- BulletCell
 - CategoryLegend
 - ColumnPicker
 - ColumnsCell
