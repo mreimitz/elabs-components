@@ -227,7 +227,12 @@ export const LogScale: Story = {
       plotHeight={{ base: { aspect: 2 }, narrow: { aspect: 1.25 } }}
       title="Loans repaid by month"
     >
-      <ScatterChart accessibleLabel="Loans repaid by month, log scale" data={loans}>
+      {/* The frame clips what leaves the chart; 56 px holds the "2,000" tick. */}
+      <ScatterChart
+        accessibleLabel="Loans repaid by month, log scale"
+        data={loans}
+        margin={{ left: 56 }}
+      >
         <Grid />
         <Scatter dataKey="repaid" />
         <XAxis />
