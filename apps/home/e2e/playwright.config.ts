@@ -33,7 +33,7 @@ const installed = (engine: { executablePath(): string }) => {
 const desktop = { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } };
 const phone = { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } };
 const SMOKE = /smoke\.spec\.ts$/;
-const RENDER_ONLY = /(smoke|js-off|reduced-motion)\.spec\.ts$/;
+const RENDER_ONLY = /(smoke|js-off|reduced-motion|font-swap)\.spec\.ts$/;
 
 const smokeEngines = [
   { name: "smoke-firefox", engine: firefox, device: devices["Desktop Firefox"] },

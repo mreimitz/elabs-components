@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T16:14:12.737Z",
+  "generatedAt": "2026-12-31T17:01:13.539Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -16308,11 +16308,6 @@
           "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
         },
         {
-          "name": "STRUCTURED_CHART_TYPES",
-          "kind": "value",
-          "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
-        },
-        {
           "name": "TIME_MIN_SPAN_STEPS",
           "kind": "value",
           "module": "packages/charts/src/charts/navigator/navigator-window.ts"
@@ -16806,14 +16801,6 @@
         {
           "name": "AnnotationValue",
           "module": "packages/charts/src/charts/annotations/index.ts"
-        },
-        {
-          "name": "AnyChartSpec",
-          "module": "packages/charts/src/auto-chart/chart-spec.ts"
-        },
-        {
-          "name": "AnyChartType",
-          "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
         {
           "name": "ArcLayoutOptions",
@@ -18444,10 +18431,6 @@
           "module": "packages/charts/src/charts/network/network-chart.tsx"
         },
         {
-          "name": "NetworkChartSpec",
-          "module": "packages/charts/src/auto-chart/chart-spec.ts"
-        },
-        {
           "name": "NetworkDatapointDatum",
           "module": "packages/charts/src/charts/network/network-chart.tsx"
         },
@@ -18490,14 +18473,6 @@
         {
           "name": "NetworkSide",
           "module": "packages/charts/src/charts/network/index.ts"
-        },
-        {
-          "name": "NetworkSpecLink",
-          "module": "packages/charts/src/auto-chart/chart-spec.ts"
-        },
-        {
-          "name": "NetworkSpecNode",
-          "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
         {
           "name": "NumericExtent",
@@ -18836,10 +18811,6 @@
           "module": "packages/charts/src/charts/sankey/index.ts"
         },
         {
-          "name": "SankeyChartSpec",
-          "module": "packages/charts/src/auto-chart/chart-spec.ts"
-        },
-        {
           "name": "SankeyContextValue",
           "module": "packages/charts/src/charts/sankey/index.ts"
         },
@@ -18866,14 +18837,6 @@
         {
           "name": "SankeyNodeProps",
           "module": "packages/charts/src/charts/sankey/index.ts"
-        },
-        {
-          "name": "SankeySpecLink",
-          "module": "packages/charts/src/auto-chart/chart-spec.ts"
-        },
-        {
-          "name": "SankeySpecNode",
-          "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
         {
           "name": "SankeyThreadLinksProps",
@@ -19012,18 +18975,6 @@
           "module": "packages/charts/src/charts/analytics/stats.ts"
         },
         {
-          "name": "StructuredChartSpec",
-          "module": "packages/charts/src/auto-chart/chart-spec.ts"
-        },
-        {
-          "name": "StructuredChartSpecBase",
-          "module": "packages/charts/src/auto-chart/chart-spec.ts"
-        },
-        {
-          "name": "StructuredChartType",
-          "module": "packages/charts/src/auto-chart/chart-spec.ts"
-        },
-        {
           "name": "TimeScaleLike",
           "module": "packages/charts/src/charts/selection/geometry.ts"
         },
@@ -19054,10 +19005,6 @@
         {
           "name": "TreeChartProps",
           "module": "packages/charts/src/charts/tree-chart.tsx"
-        },
-        {
-          "name": "TreeChartSpec",
-          "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
         {
           "name": "TreeDatapointDatum",
@@ -19952,14 +19899,6 @@
         {
           "name": "isSelectionGestureEnabled",
           "module": "packages/charts/src/charts/selection/chart-gesture-layer.tsx"
-        },
-        {
-          "name": "isStructuredChartSpec",
-          "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
-        },
-        {
-          "name": "isStructuredChartType",
-          "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
         },
         {
           "name": "isTemporalField",
@@ -21494,8 +21433,8 @@
             {
               "name": "spec",
               "optional": false,
-              "type": "AnyChartSpec",
-              "description": "The serializable chart specification produced by an LLM tool-call. `spec.type` is optional; omit it and the data shape decides (see `explainChartType`). The full `ChartType` union AutoChart renders is: `line` | `area` | `bar` | `pie` | `scatter` | `radar` | `funnel` | `candlestick` | `heatmap` | `calendar` | `waterfall` | `dumbbell` | `unit` | `treemap` | `histogram` | `box` | `strip` | `bump` | `stream` | `diverging-bar` | `dual-axis` | `choropleth` | `parallel`. Three more types have a spec shape of their own, because connections do not fit rows and columns: `sankey` and `network` take `nodes` and `links`, `tree` takes rows with an `idKey` and a `parentKey`. Name the type; these three and `parallel` are never inferred. A link to a missing node, a duplicate id, or a loop where none is allowed renders `ChartFallback`; `validateChartSpec` says which. Any other type renders `ChartFallback` too. That list is not hand-kept prose: `auto-chart.test.tsx` parses it back out of this comment and asserts it equals `CHART_TYPES`, so a type added to the union without being documented here fails the suite."
+              "type": "ChartSpec",
+              "description": "The serializable chart specification produced by an LLM tool-call. `spec.type` is optional; omit it and the data shape decides (see `explainChartType`). The full `ChartType` union AutoChart renders is: `line` | `area` | `bar` | `pie` | `scatter` | `radar` | `funnel` | `candlestick` | `heatmap` | `calendar` | `waterfall` | `dumbbell` | `unit` | `treemap` | `histogram` | `box` | `strip` | `bump` | `stream` | `diverging-bar` | `dual-axis` | `choropleth`. Anything else — including `network`, `parallel`, `tree` and `sankey`, which stay explicit-container-only — renders `ChartFallback` instead. That list is not hand-kept prose: `auto-chart.test.tsx` parses it back out of this comment and asserts it equals `CHART_TYPES`, so a type added to the union without being documented here fails the suite."
             },
             {
               "name": "plotHeight",
@@ -21549,7 +21488,7 @@
               "name": "onDatapointClick",
               "optional": true,
               "type": "ChartDatapointClickHandler",
-              "description": "Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar, dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar, parallel, network, tree). A tree's `datum.data` is the row from the spec. Absent on scatter/radar/candlestick/sankey — those containers don't accept it yet. Unset by default, so the default render stays byte-identical (#349's own rule: \"with it unset the chart renders exactly as before\")."
+              "description": "Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar, dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar). Absent on scatter/radar/candlestick — those containers don't accept it yet. Unset by default, so the default render stays byte-identical (#349's own rule: \"with it unset the chart renders exactly as before\")."
             },
             {
               "name": "onSelectionIntent",
@@ -34703,7 +34642,7 @@
           ]
         },
         "AutoChart": {
-          "purpose": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
+          "purpose": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart.",
           "category": "chart",
           "relationships": {
             "usedInside": [
@@ -35806,28 +35745,6 @@
           "avoidWhen": "more than about 2 entities need per-entity detail — use small-multiple radar",
           "avoidWhens": [
             "more than about 2 entities need per-entity detail — use small-multiple radar"
-          ],
-          "targets": [
-            {
-              "from": {
-                "prop": "entity"
-              },
-              "id": "entity",
-              "label": "Entity",
-              "max": 1,
-              "min": 1,
-              "role": "dimension"
-            },
-            {
-              "from": {
-                "prop": "dimensions"
-              },
-              "id": "axes",
-              "label": "Axes",
-              "max": 6,
-              "min": 3,
-              "role": "measure"
-            }
           ]
         },
         "PeakRing": {
@@ -36473,11 +36390,6 @@
           "module": "packages/data/src/data-table/grid/filter-model.ts"
         },
         {
-          "name": "BulletCell",
-          "kind": "value",
-          "module": "packages/data/src/data-table/cells/bullet-cell.tsx"
-        },
-        {
           "name": "CategoryLegend",
           "kind": "value",
           "module": "packages/data/src/data-table/cells/category-legend.tsx"
@@ -36615,10 +36527,6 @@
           "module": "packages/data/src/data-table/cells/bar-cell.tsx"
         },
         {
-          "name": "BulletCellProps",
-          "module": "packages/data/src/data-table/cells/bullet-cell.tsx"
-        },
-        {
           "name": "CategoryLegendProps",
           "module": "packages/data/src/data-table/cells/category-legend.tsx"
         },
@@ -36689,14 +36597,6 @@
         {
           "name": "DataTableBreakpoint",
           "module": "packages/data/src/data-table/use-table-breakpoint.ts"
-        },
-        {
-          "name": "DataTableBulletBand",
-          "module": "packages/data/src/data-table/column-meta.ts"
-        },
-        {
-          "name": "DataTableBulletVisual",
-          "module": "packages/data/src/data-table/column-meta.ts"
         },
         {
           "name": "DataTableCardField",
@@ -37149,55 +37049,6 @@
               "optional": true,
               "type": "number",
               "description": "Room reserved for the printed value, in `ch` (`labelBoxCh` over the whole column). Every bar in a column then shares one track length, so bar lengths compare down the column and a diverging column's zero rule keeps one x. Unset (or `\"slim\"`, where the bar sits under the value) leaves the value box to size itself."
-            }
-          ]
-        },
-        "BulletCell": {
-          "extends": [
-            "HTMLAttributes<HTMLDivElement>"
-          ],
-          "props": [
-            {
-              "name": "value",
-              "optional": false,
-              "type": "number | null",
-              "description": "The number the bar draws; `null` draws no bar."
-            },
-            {
-              "name": "label",
-              "optional": false,
-              "type": "string",
-              "description": "The printed (formatted) value."
-            },
-            {
-              "name": "target",
-              "optional": false,
-              "type": "number | null",
-              "description": "Where the target tick stands; `null` draws none."
-            },
-            {
-              "name": "targetLabel",
-              "optional": false,
-              "type": "string",
-              "description": "The target in words (\"target 120\"), read out after the value."
-            },
-            {
-              "name": "bands",
-              "optional": true,
-              "type": "readonly DataTableBulletBand[]",
-              "description": "Qualitative ranges in ascending order; the value's own band is read out by name."
-            },
-            {
-              "name": "domain",
-              "optional": false,
-              "type": "readonly [number, number]",
-              "description": "`[lo, hi]` of the track, shared by the column; always contains zero."
-            },
-            {
-              "name": "labelWidth",
-              "optional": true,
-              "type": "number",
-              "description": "Room reserved for the printed value, in `ch` — see `BarCellProps.labelWidth`."
             }
           ]
         },
@@ -57089,13 +56940,19 @@
               "name": "href",
               "optional": true,
               "type": "string",
-              "description": "When set, the entire card becomes a keyboard-focusable link (stretched-link pattern). The visible focus ring is placed on the card via `focus-within`. Prefer a full absolute URL so the `<a>` is meaningful."
+              "description": "When set, the entire card becomes a keyboard-focusable link (stretched-link pattern). The card shows the focus ring while that link has keyboard focus. Prefer a full absolute URL so the `<a>` is meaningful."
             },
             {
               "name": "loading",
               "optional": true,
               "type": "boolean",
               "description": "Render skeleton placeholders in lieu of real content. Sets `aria-busy=\"true\"` on the card root so assistive technology knows the content is pending."
+            },
+            {
+              "name": "actions",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "Controls for the card, such as Preview and Open buttons. Rendered in their own row at the card's end edge, as siblings of the title link and above it, so they stay clickable when `href` is set. The row is kept while `loading`."
             }
           ]
         },
@@ -59947,7 +59804,7 @@
               "name": "onTabChange",
               "optional": true,
               "type": "(id: string) => void",
-              "description": "Fires when the visitor picks another tab."
+              "description": "Fires when the active tab changes: the visitor picked one, or the URL hash named one."
             },
             {
               "name": "title",
@@ -59965,7 +59822,7 @@
               "name": "hashKey",
               "optional": true,
               "type": "string",
-              "description": "When set, the active tab is read from and written to `#<hashKey>=<id>` (no history entries)."
+              "description": "When set, the active tab is written to `#<hashKey>=<id>` (no history entries) and follows it, on load and on every later hash change (in-page links, Back and Forward). An empty hash returns to the first-shown tab; an unknown id or an unrelated hash changes nothing."
             },
             {
               "name": "frameClassName",
