@@ -1955,7 +1955,7 @@
     "summary": "Cumulative or part-of-whole trend over time — a filled line.",
     "question": "",
     "block": null,
-    "stories": 15,
+    "stories": 17,
     "first": "charts-areachart--default",
     "featured": 0
   },

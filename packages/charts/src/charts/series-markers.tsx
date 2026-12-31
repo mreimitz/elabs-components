@@ -2,6 +2,7 @@
 
 import { type ReactNode, useCallback, useMemo } from "react";
 import { clipRevealTransition } from "./animation";
+import { areaPlottedValue } from "./area-stacked";
 import { resolvePalette, useChartHover, useChartStable, useYScale } from "./chart-context";
 import { useChartLegendHover } from "./legend/legend-hover";
 import {
@@ -139,6 +140,7 @@ export function SeriesMarkers({
     isLoaded,
     xAccessor,
     lines,
+    areaBandOf,
   } = useChartStable();
 
   const seriesIndex = useMemo(() => {
@@ -175,9 +177,11 @@ export function SeriesMarkers({
   const getY = useCallback(
     (d: Record<string, unknown>) => {
       const value = d[dataKey];
-      return typeof value === "number" ? (yScale(value) ?? 0) : null;
+      return typeof value === "number"
+        ? (yScale(areaPlottedValue(areaBandOf, d, dataKey, value)) ?? 0)
+        : null;
     },
-    [dataKey, yScale],
+    [areaBandOf, dataKey, yScale],
   );
 
   const points = useMemo<PointAt[]>(

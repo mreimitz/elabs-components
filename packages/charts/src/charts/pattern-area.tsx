@@ -1,7 +1,7 @@
 "use client";
 
 import { curveMonotoneX } from "@visx/curve";
-import { AreaClosed } from "@visx/shape";
+import { Area as VisxArea, AreaClosed } from "@visx/shape";
 import { useChartStable } from "./chart-context";
 import { type CurveAlias, type CurveFactory, resolveCurve } from "./curve-types";
 
@@ -25,7 +25,21 @@ export interface PatternAreaProps {
  * Pair with `PatternLines` in `AreaChart` children and an `Area` with `fillOpacity={0}` for the stroke line.
  */
 export function PatternArea({ dataKey, fill, curve = curveMonotoneX }: PatternAreaProps) {
-  const { renderData, xScale, yScale, xAccessor } = useChartStable();
+  const { renderData, xScale, yScale, xAccessor, areaBandOf } = useChartStable();
+
+  // In a stack the pattern fills its series' own band, under the paired `Area`'s stroke.
+  if (areaBandOf && renderData[0] && areaBandOf(renderData[0], dataKey)) {
+    return (
+      <VisxArea
+        curve={resolveCurve(curve)}
+        data={renderData}
+        fill={fill}
+        x={(d) => xScale(xAccessor(d)) ?? 0}
+        y0={(d) => yScale(areaBandOf(d, dataKey)?.[0] ?? 0) ?? 0}
+        y1={(d) => yScale(areaBandOf(d, dataKey)?.[1] ?? 0) ?? 0}
+      />
+    );
+  }
 
   return (
     <AreaClosed

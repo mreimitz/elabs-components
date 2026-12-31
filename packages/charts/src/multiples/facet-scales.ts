@@ -69,17 +69,24 @@ function clean(value: number): number {
   return Number(value.toPrecision(12));
 }
 
-/** `[min, max]` of every finite value under `keys`, or `null` when there is none. */
+/**
+ * `[min, max]` of every finite value under `keys`, or `null` when there is none.
+ * `stacked`: of the row's running sums from zero instead, what a stack covers.
+ */
 export function facetValueExtent(
   rows: readonly Record<string, unknown>[],
   keys: readonly string[],
+  stacked = false,
 ): [number, number] | null {
   let min = Infinity;
   let max = -Infinity;
   for (const row of rows) {
+    let sum = 0;
     for (const key of keys) {
-      const value = row[key];
-      if (typeof value !== "number" || !Number.isFinite(value)) continue;
+      const raw = row[key];
+      if (typeof raw !== "number" || !Number.isFinite(raw)) continue;
+      sum += raw;
+      const value = stacked ? sum : raw;
       if (value < min) min = value;
       if (value > max) max = value;
     }

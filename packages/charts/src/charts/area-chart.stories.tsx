@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import { Button } from "@elabs-ai/components-ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { curveNatural } from "@visx/curve";
 import { expect, userEvent, waitFor, within } from "storybook/test";
@@ -10,6 +11,7 @@ import { Area } from "./area";
 import { Grid } from "./grid";
 import { XAxis } from "./x-axis";
 import { YAxis } from "./y-axis";
+import { ReferenceLine } from "./reference-line";
 import { ChartTooltip } from "./tooltip";
 
 const meta = {
@@ -192,6 +194,75 @@ const streamData = [
   { date: new Date("2024-05-01"), desktop: 209, tablet: 130, mobile: 70 },
   { date: new Date("2024-06-01"), desktop: 214, tablet: 140, mobile: 100 },
 ];
+
+const stackedData = [
+  { date: new Date("2024-01-01"), desktop: 10, tablet: 90, mobile: 30 },
+  { date: new Date("2024-02-01"), desktop: 20, tablet: 80, mobile: 40 },
+  { date: new Date("2024-03-01"), desktop: 30, tablet: 70, mobile: 50 },
+  { date: new Date("2024-04-01"), desktop: 40, tablet: 60, mobile: 60 },
+];
+
+function StackedAreaDemo({ offset }: { offset: "none" | "expand" }) {
+  const [grown, setGrown] = useState(false);
+  const data = grown
+    ? stackedData.map((row) => ({ ...row, mobile: row.mobile * 10 }))
+    : stackedData;
+  return (
+    <div className="flex w-[560px] flex-col items-start gap-2">
+      <Button onClick={() => setGrown((value) => !value)} size="sm" variant="outline">
+        Change the data
+      </Button>
+      <div className="h-72 w-full">
+        <AreaChart
+          animationDuration={0}
+          aspectRatio={undefined}
+          data={data}
+          offset={offset}
+          style={{ height: "100%" }}
+        >
+          <Grid horizontal />
+          <Area dataKey="desktop" fill="var(--chart-1)" />
+          <Area dataKey="tablet" fill="var(--chart-2)" />
+          <Area dataKey="mobile" fill="var(--chart-3)" />
+          {offset === "none" ? <ReferenceLine label="100" value={100} /> : null}
+          <XAxis />
+          <YAxis />
+          <ChartTooltip />
+        </AreaChart>
+      </div>
+    </div>
+  );
+}
+
+const axisTicks = (root: HTMLElement) =>
+  Array.from(root.querySelectorAll('[data-slot="y-axis"] span')).map((n) => n.textContent ?? "");
+
+/**
+ * `offset="none"`: the axis reads the running total, and every band stands on
+ * it. The first two series always sum to 100, so their edge lies on the
+ * reference line. New data moves the axis with the stack.
+ */
+export const Stacked: Story = {
+  render: () => <StackedAreaDemo offset="none" />,
+  play: async ({ canvasElement }) => {
+    const top = () => Math.max(...axisTicks(canvasElement).map(Number));
+    await waitFor(() => expect(top()).toBeGreaterThanOrEqual(150));
+    expect(top()).toBeLessThan(250);
+    const button = within(canvasElement).getByRole("button", { name: "Change the data" });
+    await userEvent.click(button);
+    await waitFor(() => expect(top()).toBeGreaterThanOrEqual(600), { timeout: 3000 });
+    await userEvent.click(button);
+    await waitFor(() => expect(top()).toBeLessThan(250), { timeout: 3000 });
+  },
+};
+
+/** `offset="expand"`: each band's share of its row. The axis runs 0 to 100%. */
+export const StackedToFull: Story = {
+  render: () => <StackedAreaDemo offset="expand" />,
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(axisTicks(canvasElement)).toContain("100%"));
+  },
+};
 
 /**
  * `AreaChart offset="silhouette"` — three product lines composed into a

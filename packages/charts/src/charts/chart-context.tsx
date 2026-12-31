@@ -1,5 +1,6 @@
 "use client";
 
+import type { AreaBandOf } from "./area-stacked";
 import type { scaleBand, scaleLinear, scaleTime } from "@visx/scale";
 
 type ScaleLinear<Output, _Input = number> = ReturnType<typeof scaleLinear<Output>>;
@@ -561,6 +562,11 @@ export interface LineConfig {
   strokeWidth: number;
   /** Scale group id (the React chart library `yAxisId`). Default: `"left"`. */
   yAxisId?: string | number;
+  /**
+   * `false` for a series drawn at its own value beside a stacked area (a target
+   * `Line` in an `AreaChart` with `offset`). Default: part of the stack, if any.
+   */
+  stacked?: boolean;
 }
 
 /**
@@ -636,6 +642,11 @@ export interface ChartContextValue
   yScale: ScaleLinear<number, number>;
   /** Per-axis y-scales keyed by `yAxisId`. */
   yScales: Record<string, ScaleLinear<number, number>>;
+  /**
+   * A stacked `AreaChart`'s bands, in the units of the y-scales (#664): anything
+   * that marks a series' value sits on its band's top edge. Unset: not stacked.
+   */
+  areaBandOf?: AreaBandOf;
 
   // Dimensions
   width: number;
@@ -775,6 +786,7 @@ export function ChartProvider({
       xScale: value.xScale,
       yScale: value.yScale,
       yScales: value.yScales,
+      areaBandOf: value.areaBandOf,
       width: value.width,
       height: value.height,
       innerWidth: value.innerWidth,
@@ -821,6 +833,7 @@ export function ChartProvider({
       value.xScale,
       value.yScale,
       value.yScales,
+      value.areaBandOf,
       value.width,
       value.height,
       value.innerWidth,

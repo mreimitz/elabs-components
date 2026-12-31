@@ -51,7 +51,13 @@ import {
 } from "./chart-hover-link"; // ChartMultiples — RM-120
 import { useFacetScopedChildren } from "../multiples/facet-scope"; // ChartMultiples — RM-120
 import { getDateFormat, makeValueSetFmt } from "./chart-formatters";
-import { useAreaStacked } from "./area-stacked";
+import {
+  type AreaBandOf,
+  areaPlottedValue,
+  type AreaStackOffset,
+  useAreaStackConfig,
+  useAreaStacked,
+} from "./area-stacked";
 import { SeriesEndLabels, SeriesKeyRow } from "./labels/series-end-labels";
 import {
   ChartSeriesKeyProvider,
@@ -199,7 +205,11 @@ function resolveTimeSeriesYDomain(
   }
 
   const { minValue, maxValue } = collectNumericExtents(data, dataKeys);
+  return padValueExtent(minValue, maxValue);
+}
 
+/** Headroom over the data; the axis stays anchored at zero unless a value is negative. */
+function padValueExtent(minValue: number, maxValue: number): [number, number] {
   if (minValue >= 0) {
     const top = maxValue <= 0 ? 100 : maxValue * 1.1;
     return [0, top];
@@ -207,6 +217,52 @@ function resolveTimeSeriesYDomain(
 
   const padding = (maxValue - minValue) * 0.05 || 1;
   return [minValue - padding, maxValue + padding];
+}
+
+/** `[min, max]` of what is drawn: both edges of a stacked band, else the value itself. */
+function areaStackValueExtent(
+  rows: Record<string, unknown>[],
+  dataKeys: string[],
+  bandOf: AreaBandOf,
+): [number, number] | undefined {
+  let min = Number.POSITIVE_INFINITY;
+  let max = Number.NEGATIVE_INFINITY;
+  for (const row of rows) {
+    for (const key of dataKeys) {
+      for (const value of bandOf(row, key) ?? [row[key]]) {
+        if (typeof value !== "number" || !Number.isFinite(value)) continue;
+        min = Math.min(min, value);
+        max = Math.max(max, value);
+      }
+    }
+  }
+  return min <= max ? [min, max] : undefined;
+}
+
+/**
+ * The value domain of a stacked `AreaChart` axis (#664), from the bands as drawn:
+ * - `"none"`: the running sums, with the same headroom and zero anchor as raw values.
+ * - `"expand"`: exactly 0 to 1, each band's share of its row.
+ * - `"silhouette"` / `"wiggle"`: the stream's own extent around its moving
+ *   baseline. A band's thickness reads off the axis; its position means nothing.
+ */
+function resolveAreaStackYDomain(
+  rows: Record<string, unknown>[],
+  dataKeys: string[],
+  bandOf: AreaBandOf,
+  offset: AreaStackOffset,
+): [number, number] {
+  const extent = areaStackValueExtent(rows, dataKeys, bandOf);
+  if (offset === "expand") {
+    return [Math.min(0, extent?.[0] ?? 0), Math.max(1, extent?.[1] ?? 1)];
+  }
+  if (!extent) {
+    return [0, 100];
+  }
+  if (offset === "none") {
+    return padValueExtent(extent[0], extent[1]);
+  }
+  return extent[0] === extent[1] ? [extent[0] - 1, extent[1] + 1] : extent;
 }
 
 const CLIP_EXCLUDED_COMPONENT_NAMES = new Set([
@@ -1021,19 +1077,35 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   const analyticsExtents = useAnalyticsExtents();
   const analyticsHorizonX = useAnalyticsHorizonX();
   const analyticsReplaced = useAnalyticsReplacedKeys();
+  // A stacked area sizes its axis from the stack, over the same bands `Area`
+  // draws (#664). `stackRows` are the rows stacked TOGETHER: a brushed slice
+  // still reads the full stack, whose `"wiggle"` baseline depends on every row.
+  const areaStack = useAreaStackConfig();
+  const areaStacker = useMemo(() => areaStack?.createStacker(lines), [areaStack, lines]);
+  const areaStackOffset = areaStack?.offset;
   const resolveYDomain = useCallback(
-    (sourceData: Record<string, unknown>[], dataKeys: string[]) => {
+    (
+      sourceData: Record<string, unknown>[],
+      dataKeys: string[],
+      stackRows: Record<string, unknown>[] = sourceData,
+    ) => {
+      // An axis that carries only unstacked lines keeps its ordinary domain.
+      const stacksAreas = lines.some(
+        (line) => line.stacked !== false && dataKeys.includes(line.dataKey),
+      );
       const axisGroups = groupLinesByYAxisId(lines);
       const usesDefaultOnly = axisGroups.size === 1 && axisGroups.has(DEFAULT_Y_AXIS_ID);
       const domainMax = usesDefaultOnly && yScaleDomainMax != null ? yScaleDomainMax : undefined;
       // Analytics — RM-138: `ifOverflow: "extend"` and derived series widen the domain.
       return widenDomainForAnalytics(
-        resolveTimeSeriesYDomain(sourceData, dataKeys, domainMax),
+        areaStacker && areaStackOffset && stacksAreas
+          ? resolveAreaStackYDomain(sourceData, dataKeys, areaStacker(stackRows), areaStackOffset)
+          : resolveTimeSeriesYDomain(sourceData, dataKeys, domainMax),
         analyticsExtents,
         dataKeys,
       );
     },
-    [analyticsExtents, lines, yScaleDomainMax],
+    [analyticsExtents, areaStacker, areaStackOffset, lines, yScaleDomainMax],
   );
 
   const skeletonData = useMemo(() => {
@@ -1197,9 +1269,11 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       computeYDomainsByAxis({
         lines,
         resolveDomain: (dataKeys) =>
-          resolveYDomain(xDomain && !yDomainFromAllRows ? visiblePlotData : data, dataKeys),
+          xDomain && !yDomainFromAllRows
+            ? resolveYDomain(visiblePlotData, dataKeys, plotData)
+            : resolveYDomain(data, dataKeys),
       }),
-    [data, lines, resolveYDomain, visiblePlotData, xDomain, yDomainFromAllRows],
+    [data, lines, plotData, resolveYDomain, visiblePlotData, xDomain, yDomainFromAllRows],
   );
 
   // RM-118 (validator FAIL 1a): a content signature of `hiddenKeys`, not the
@@ -1251,6 +1325,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   const valueAxisConfigs = useValueAxisConfigs(children, facet?.yDomain);
   const hasValueAxisConfigs = Object.keys(valueAxisConfigs).length > 0;
   const valueAxisData = xDomain && !yDomainFromAllRows ? visiblePlotData : data;
+  const areaBandOf = useMemo(() => areaStacker?.(plotData), [areaStacker, plotData]);
   const valueAxes = useMemo(
     () =>
       hasValueAxisConfigs
@@ -1258,6 +1333,15 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
             autoDomainsByAxis: animatedYDomainsByAxis,
             configs: valueAxisConfigs,
             data: valueAxisData,
+            // Stacked areas start at their baseline, so a log request is refused.
+            extentOf: areaStacker
+              ? (dataKeys) =>
+                  areaStackValueExtent(
+                    valueAxisData,
+                    dataKeys,
+                    areaStacker(valueAxisData === data ? data : plotData),
+                  ) ?? [0, 0]
+              : undefined,
             lines,
             // A ComposedChart with bars draws LENGTHS: every axis stays
             // zero-based and linear under any `domain`/`scale` request
@@ -1268,9 +1352,12 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
         : null,
     [
       animatedYDomainsByAxis,
+      areaStacker,
+      data,
       hasComposedBars,
       hasValueAxisConfigs,
       lines,
+      plotData,
       valueAxisConfigs,
       valueAxisData,
     ],
@@ -1368,7 +1455,8 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       }
       const axisScale = yScales[normalizeYAxisId(line.yAxisId)] ?? yScale;
       const centerX = (xScale(xAccessor(row)) ?? 0) + margin.left;
-      const centerY = (axisScale(value) ?? 0) + margin.top;
+      const centerY =
+        (axisScale(areaPlottedValue(areaBandOf, row, line.dataKey, value)) ?? 0) + margin.top;
       // Widen to the full column so horizontal traversal is contiguous — a 2px
       // line stroke is not a usable hit target (#349 AC3).
       const width = Math.max(columnWidth, MIN_DATAPOINT_TARGET_SIZE);
@@ -1395,6 +1483,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       };
     },
     [
+      areaBandOf,
       columnWidth,
       innerWidth,
       lines,
@@ -1460,6 +1549,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
 
   const { tooltipData, setTooltipData, interactionHandlers, interactionStyle } =
     useChartInteraction({
+      areaBandOf,
       bisectDate,
       canInteract,
       data: visiblePlotData,
@@ -1532,6 +1622,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       xScale,
       yScale,
       yScales,
+      areaBandOf,
       width,
       height,
       innerWidth,
@@ -1576,6 +1667,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       xScale,
       yScale,
       yScales,
+      areaBandOf,
       width,
       height,
       innerWidth,

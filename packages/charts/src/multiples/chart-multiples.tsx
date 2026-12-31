@@ -104,6 +104,11 @@ export interface ChartMultiplesScales {
   rangeRounding?: boolean;
   /** Pin either end of every panel's value domain (RM-108 `AxisDomain`). */
   yDomain?: AxisDomain;
+  /**
+   * The panels stack their `dataKeys` (an `AreaChart` with `offset="none"`), so
+   * the value domain fits each row's total, not its largest series. Default `false`.
+   */
+  stacked?: boolean;
 }
 
 export type ChartMultiplesBaseline = ({ key: string } | { series: string }) & {
@@ -345,12 +350,23 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
   const yMode = scales?.y ?? "shared";
   const rangeRounding = scales?.rangeRounding;
   const yDomain = scales?.yDomain;
+  const stacked = scales?.stacked ?? false;
   const panelScales = useMemo(
     () =>
       computeFacetScales(
         visible.map((panel) => {
           const own = valueKeyOf(panel.key);
           const keys = bySeries && !panelsProp && own !== undefined ? [own] : scaleKeys;
+          if (stacked) {
+            // The baseline is a line of its own beside the stack.
+            const extents = [
+              facetValueExtent(panel.data, own !== undefined && bySeries ? [own] : dataKeys, true),
+              baselineKey ? facetValueExtent(panel.data, [baselineKey]) : null,
+            ].filter((extent) => extent !== null);
+            return extents.length > 0
+              ? [Math.min(...extents.map((e) => e[0])), Math.max(...extents.map((e) => e[1]))]
+              : null;
+          }
           return facetValueExtent(
             panel.data,
             baselineKey && keys !== scaleKeys ? [...keys, baselineKey] : keys,
@@ -361,6 +377,8 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
     [
       panelTickTarget,
       visible,
+      stacked,
+      dataKeys,
       scaleKeys,
       valueKeyOf,
       bySeries,
