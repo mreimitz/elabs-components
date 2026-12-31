@@ -7,8 +7,10 @@
 [data-theme="snowflake-light"] {
   color-scheme: light;
   --radius-base: 0.5rem;
-  --font-sans: Inter, Roboto, var(--font-cjk-sans), "Helvetica Neue", Arial, sans-serif;
-  --font-display: Inter, Roboto, var(--font-cjk-sans), "Helvetica Neue", Arial, sans-serif;
+  --font-sans:
+    Inter, "Inter Fallback", Roboto, var(--font-cjk-sans), "Helvetica Neue", Arial, sans-serif;
+  --font-display:
+    Inter, "Inter Fallback", Roboto, var(--font-cjk-sans), "Helvetica Neue", Arial, sans-serif;
   --font-mono:
     "Fira Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-family: var(--font-sans);
