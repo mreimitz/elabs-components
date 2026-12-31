@@ -78,7 +78,15 @@ export interface A2uiSurfaceSpec {
 }
 
 /** The value shape of one prop in a catalog entry. */
-export type A2uiPropType = "string" | "number" | "boolean" | "node" | "array" | "object" | "any";
+export type A2uiPropType =
+  | "string"
+  | "number"
+  | "boolean"
+  | "null"
+  | "node"
+  | "array"
+  | "object"
+  | "any";
 
 export interface A2uiPropSchema {
   type: A2uiPropType;
@@ -110,6 +118,19 @@ export interface A2uiPropSchema {
   properties?: Record<string, A2uiPropSchema>;
   /** Names from `properties` that must be present. */
   requiredProperties?: string[];
+  /**
+   * For `type: "object"`: the schema of every key `properties` does not name — an object
+   * keyed by data (a row's columns). Without it, `properties` is a closed set.
+   */
+  additionalProperties?: A2uiPropSchema;
+  /** For `type: "array"`: the schema of every item. Absent, only "is it an array?" is checked. */
+  items?: A2uiPropSchema;
+  /** For `type: "array"`: the fewest items. */
+  minItems?: number;
+  /** For `type: "array"`: the most items. */
+  maxItems?: number;
+  /** For `type: "string"`: a regular expression (JSON Schema `pattern`) the value must match. */
+  pattern?: string;
 }
 
 /** One catalog type — what an agent may emit for it. */
