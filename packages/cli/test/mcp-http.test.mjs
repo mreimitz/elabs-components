@@ -231,6 +231,15 @@ test("SITE_ORIGIN + siteRoutes together override every hosted URL a preview repo
   );
   const info = await (await postPreview(rpc("tools/call", { name: "info" }))).json();
   assert.match(info.result.content[0].text, /^endpoints: mcp https:\/\/rm-100\.vercel\.app\/mcp/m);
+  const charts = await (
+    await postPreview(
+      rpc("tools/call", { name: "chart_for", arguments: { shape: "retention per cohort" } }),
+    )
+  ).json();
+  assert.match(
+    charts.result.content[0].text,
+    /add https:\/\/rm-100\.vercel\.app\/r\/<block>\.json/,
+  );
 });
 
 test("SITE_ORIGIN alone (no siteRoutes) still overrides the default /?path= form", async (t) => {
