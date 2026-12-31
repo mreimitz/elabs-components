@@ -430,6 +430,7 @@ function loadRegistry(repoRoot) {
       type: i.type,
       title: i.title || "",
       description: i.description || "",
+      ...(i.meta?.dataShapes?.length ? { dataShapes: i.meta.dataShapes } : {}),
     }));
   } catch {
     return [];

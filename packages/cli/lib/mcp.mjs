@@ -33,7 +33,7 @@ import {
 import { renderDocsBrief, smallerCard } from "./docs-brief.mjs";
 import { searchExports, renderComponentArm, renderTypeArm } from "./search.mjs";
 import { scanText } from "./audit.mjs";
-import { matchChartFor, renderChartForText } from "./chart-for.mjs";
+import { matchBlocksFor, matchChartFor, renderChartForText } from "./chart-for.mjs";
 import {
   A2UI_EXAMPLE,
   a2uiCatalog,
@@ -86,6 +86,10 @@ const RAW_BASE = `https://raw.githubusercontent.com/mreimitz/elabs-components/${
  * (`npx @elabs-ai/components-cli mcp`), exactly like `DOCS_SITE_URL` above.
  */
 export const REGISTRY_HOMEPAGE = "https://elabs-ai.com/r";
+
+/** The registry a caller should install from: a site that serves its own `/r`, else the published one. */
+const registryBaseOf = (ctx) =>
+  ctx.hosted && ctx.siteRoutes ? `${ctx.siteOrigin || DOCS_SITE_URL}/r` : REGISTRY_HOMEPAGE;
 
 /** Playbook `template` paths are relative to the playbook folder. */
 const PLAYBOOK_DIR = "docs/playbooks";
@@ -213,7 +217,7 @@ export const TOOLS = [
   {
     name: "chart_for",
     description:
-      'Rank @elabs-ai/components-charts chart containers for a data shape ("weekday by hour ticket volume", "two time points per category", "OHLC"). Judges the shape FIRST, per the chart-selection rules — call this before picking a chart type by hand or hardcoding AutoChart\'s inference. Returns ranked candidates with the @dataShape text that matched and, when the container declared one, an avoidWhen note.',
+      'Rank @elabs-ai/components-charts chart containers for a data shape ("weekday by hour ticket volume", "two time points per category", "OHLC"). Judges the shape FIRST, per the chart-selection rules — call this before picking a chart type by hand or hardcoding AutoChart\'s inference. Returns ranked candidates with the @dataShape text that matched and, when the container declared one, an avoidWhen note; matching copy-own registry blocks (KPI cards, infographics) follow in their own section, with the install command.',
     inputSchema: {
       type: "object",
       properties: {
@@ -280,7 +284,7 @@ function toolInfo(ctx) {
     // so only a caller that opts in (`ctx.siteRoutes` — the website's own route) reports them
     // relative to its own origin.
     const storybookEndpoint = ctx.siteRoutes ? `${origin}/storybook/` : origin;
-    const registryEndpoint = ctx.siteRoutes ? `${origin}/r` : REGISTRY_HOMEPAGE;
+    const registryEndpoint = registryBaseOf(ctx);
     lines.push(
       "hosted server: the taste profile is the shipped default — it cannot read your project's brand-ui.config.json. Run `npx @elabs-ai/components-cli mcp` locally for your project's profile and the audit tool.",
       `endpoints: mcp ${origin}/mcp · llms ${origin}/llms.txt · storybook ${storybookEndpoint} · registry ${registryEndpoint}`,
@@ -548,7 +552,12 @@ function toolChartFor(ctx, shape) {
   const manifest = manifestOf(ctx);
   if (!manifest) return { ...textContent("No manifest."), isError: true };
   const candidates = matchChartFor(manifest, query);
-  return textContent(renderChartForText(query, candidates));
+  return textContent(
+    renderChartForText(query, candidates, {
+      blocks: matchBlocksFor(manifest, query),
+      registryBase: registryBaseOf(ctx),
+    }),
+  );
 }
 
 function toolA2ui(verb, type, surface) {
