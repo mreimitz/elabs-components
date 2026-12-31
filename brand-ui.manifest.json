@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T15:29:11.984Z",
+  "generatedAt": "2026-12-31T19:25:38.567Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -54326,7 +54326,7 @@
               "name": "delay",
               "optional": true,
               "type": "number",
-              "description": "ms after mount before the hint appears; skipped entirely when the motion gate is closed. Default 800."
+              "description": "ms the hint's corner must stay on screen before the hint appears; 0 when motion is reduced. Default 800."
             }
           ]
         },

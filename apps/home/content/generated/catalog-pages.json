@@ -46426,6 +46426,11 @@
         "description": "The corner hint appears after a beat, leaves on the first interaction and stays gone this session."
       },
       {
+        "id": "layout-surfacetour--affordance-hint-below-fold",
+        "name": "Affordance Hint Below Fold",
+        "description": "Below the fold the hint waits: it is neither shown nor used up until its corner is on screen."
+      },
+      {
         "id": "layout-surfacetour--hash-deep-link",
         "name": "Hash Deep Link",
         "description": "With `hashKey`, the active tab follows the URL: in-page links, Back and Forward all switch it."
