@@ -83,14 +83,15 @@ export const AssetFrame = forwardRef<HTMLElement, AssetFrameProps>(function Asse
     >
       <div
         data-slot="asset-frame-content"
-        className="relative w-full min-w-0"
+        className={cn("relative w-full min-w-0", isMessage && "grid grid-cols-1")}
         // CSS `aspect-ratio`, not the `AspectRatio` primitive: that one positions
         // its children absolutely, which would clip a message in a narrow column.
-        // Here an in-flow message may still grow the box.
+        // Here an in-flow message may still grow the box: it stretches as a grid
+        // item, because a percentage height would pin it to the ratio.
         style={{ aspectRatio: aspectRatio ?? (isReady ? undefined : PLACEHOLDER_RATIO) }}
       >
         {/* The one live region, mounted in every state so a change is announced. */}
-        <div role="status" className={isMessage ? "flex size-full" : "sr-only"}>
+        <div role="status" className={isMessage ? "flex min-w-0" : "sr-only"}>
           {isLoading ? t("loading") : null}
           {isMessage ? (
             <StatePanel

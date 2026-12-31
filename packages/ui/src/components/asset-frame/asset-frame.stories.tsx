@@ -162,7 +162,12 @@ export const NarrowColumn: Story = {
   play: async ({ canvasElement }) => {
     for (const frame of canvasElement.querySelectorAll('[data-slot="asset-frame"]')) {
       await expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth);
-      await expect(frame.scrollHeight).toBeLessThanOrEqual(frame.clientHeight);
     }
+    const message = within(canvasElement).getByText(/have access/);
+    const box = message.closest('[data-slot="asset-frame-content"]')!;
+    const icon = box.querySelector("svg")!;
+    const { top, bottom } = box.getBoundingClientRect();
+    await expect(icon.getBoundingClientRect().top).toBeGreaterThanOrEqual(top);
+    await expect(message.getBoundingClientRect().bottom).toBeLessThanOrEqual(bottom);
   },
 };
