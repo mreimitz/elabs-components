@@ -49,6 +49,8 @@ test("#671 — a round trip keeps ids, and leaves code spans alone", async () =>
   const doc = "# A {#a_b_c}\n\n## *Bold* {#b}\n\n## Use `x {#c}`\n\n## Plain\n";
   const { markdown } = await open(doc);
   expect(markdown()).toBe(doc);
+  const windows = await open(doc.replaceAll("\n", "\r\n"));
+  expect(windows.markdown()).toBe(doc);
 });
 
 test("#671 — changing the heading level keeps the id; replacing the document does not", async () => {

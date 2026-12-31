@@ -47,7 +47,7 @@ function collectOutline(markdown: string): OutlineEntry[] {
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
-    const mark = FENCE_RE.exec(line.trimStart());
+    const mark = FENCE_RE.exec(line.trim());
     if (mark) {
       if (fence === null) fence = mark[1]!;
       else if (mark[1]!.startsWith(fence) && !mark[2]!.trim()) fence = null;

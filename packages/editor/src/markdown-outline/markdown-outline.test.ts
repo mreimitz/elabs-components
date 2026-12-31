@@ -65,4 +65,15 @@ describe("parseMarkdownOutline", () => {
       ["real", "B"],
     ]);
   });
+
+  it("#671 — reads a file with Windows line endings the same way", () => {
+    const doc = "# A\n\n```sh\n# not a heading\n```\n\n## B {#b_id}\n\n## C ##\n";
+    const crlf = parseMarkdownOutline(doc.replaceAll("\n", "\r\n"));
+    expect(crlf.map((i) => [i.id, i.text])).toEqual([
+      ["a", "A"],
+      ["b_id", "B"],
+      ["c", "C"],
+    ]);
+    expect(crlf).toEqual(parseMarkdownOutline(doc));
+  });
 });
