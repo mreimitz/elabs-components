@@ -342,7 +342,7 @@
     "group": "AI and Terminal",
     "package": "patterns",
     "component": "CodeWorkspaceBlock",
-    "summary": "Multi-file Monaco code editor with brand-ui tabs and token theming (wire @elabs-ai/components-editor/monaco-environment once at the app entry).",
+    "summary": "Multi-file Monaco code editor with brand-ui tabs and token theming (wire Monaco's workers once: @elabs-ai/components-editor/monaco-environment in Vite, @elabs-ai/components-editor/monaco-environment-url in Next.js or webpack).",
     "question": "",
     "block": "code-workspace",
     "stories": 1,

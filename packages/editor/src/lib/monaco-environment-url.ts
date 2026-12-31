@@ -6,9 +6,15 @@
  *
  *   import "@elabs-ai/components-editor/monaco-environment-url";
  *
- * It holds no Monaco code itself, so it may load beside a lazily loaded editor. Each
- * URL is a literal so the bundler emits one file per worker, fetched only when its
- * language is opened. An app that already set `getWorker`/`getWorkerUrl` keeps its own.
+ * It holds no Monaco code itself, and the workers only need it in place before an
+ * editor mounts, so it may load beside a lazily loaded editor. The exception is a page
+ * that enforces Trusted Types: Monaco creates its policies while its modules evaluate,
+ * so there this must have evaluated BEFORE Monaco is imported
+ * (`docs/CSP-AND-NETWORK.md` §2.6).
+ *
+ * Each URL is a literal so the bundler emits one file per worker, fetched only when
+ * its language is opened. An app that already set `getWorker`/`getWorkerUrl` keeps its
+ * own.
  */
 import type { Environment } from "monaco-editor";
 import { createMemoizedTrustedTypesPolicy } from "./monaco-trusted-types";

@@ -315,7 +315,7 @@
       "name": "code-workspace",
       "type": "registry:block",
       "title": "Code workspace",
-      "description": "Multi-file Monaco code editor with brand-ui tabs and token theming (wire @elabs-ai/components-editor/monaco-environment once at the app entry).",
+      "description": "Multi-file Monaco code editor with brand-ui tabs and token theming (wire Monaco's workers once: @elabs-ai/components-editor/monaco-environment in Vite, @elabs-ai/components-editor/monaco-environment-url in Next.js or webpack).",
       "dependencies": [
         "@elabs-ai/components-editor",
         "@elabs-ai/components-tokens",

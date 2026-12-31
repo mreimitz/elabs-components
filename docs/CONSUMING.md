@@ -100,7 +100,7 @@ Per-package peers worth knowing:
 | `@elabs-ai/components-ai`       | `@xyflow/react` if you render the agent canvas (required); **three more peers are optional** — `ai`, `mermaid`, `@rive-app/react-webgl2` — install only what you render (see §6)      |
 | `@elabs-ai/components-terminal` | `@xterm/xterm` + `@xterm/addon-fit` are **optional**, and only `InteractiveTerminal` needs them; the read-only `Terminal` has no peers at all (see §6)                                |
 | `@elabs-ai/components-flow`     | `@xyflow/react` (a context singleton — install it yourself); also import `@xyflow/react/dist/style.css` once                                                                          |
-| `@elabs-ai/components-editor`   | `monaco-editor` (owns `globalThis.MonacoEnvironment`); import `@elabs-ai/components-editor/monaco-environment` once (Vite)                                                            |
+| `@elabs-ai/components-editor`   | `monaco-editor` (owns `globalThis.MonacoEnvironment`); import `@elabs-ai/components-editor/monaco-environment` once (Vite) or `…/monaco-environment-url` (Next.js, webpack)           |
 | `@elabs-ai/components-viewer`   | **optional** parser peers, one per format — install only what you need (see §6). Install none and every format still builds; unsupported ones show a panel naming the missing package |
 | everything else                 | `@elabs-ai/components-tokens` + `@elabs-ai/components-ui` (already in your deps)                                                                                                      |
 

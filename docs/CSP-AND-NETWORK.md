@@ -360,7 +360,10 @@ real relaxation for a bug that is not yours. Monaco checks
 `MonacoEnvironment.createTrustedTypesPolicy` before falling back to
 `trustedTypes.createPolicy`, so the fix is a memoizing hook.
 `@elabs-ai/components-editor/monaco-environment` and `…/monaco-environment-url` install
-one — if you wire `MonacoEnvironment` yourself, cache by policy name:
+one. Either must have evaluated **before** `monaco-editor` is imported: Monaco creates
+these policies while its modules evaluate, so a hook set later (or in parallel with a
+lazy editor import) misses them. Worker startup itself is not affected by that order.
+If you wire `MonacoEnvironment` yourself, cache by policy name:
 
 ```ts
 const cache = new Map();
