@@ -18,6 +18,7 @@ import {
   interactionCommons,
   selectionCommons,
   selectionGestureCommons,
+  editingCommons,
 } from "../charts/props/commons";
 import { frameSizeGroup } from "../charts/props/frame-size";
 import { legendGroup } from "../charts/props/legend";
@@ -169,6 +170,7 @@ export const BAR_CHART = /* @__PURE__ */ defineChart<BarChartProps>()({
     tooltip: tooltipGroup.fields.tooltip,
   },
   codeOnly: [
+    ...editingCommons.codeOnly,
     "children",
     "onPhaseChange",
     ...interactionCommons.codeOnly,

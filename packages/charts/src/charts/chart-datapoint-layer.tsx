@@ -64,6 +64,7 @@ import { exactValueString } from "./value-format";
 import { useChartConfig } from "./chart-config-context";
 import ChartStableContext from "./chart-context";
 import { useChartTranslate } from "./chart-messages";
+import { useChartPartSelect } from "./annotations/chart-editing-context";
 
 /** WCAG 2.5.8 (Target Size, Minimum). Every hit box is padded up to this. */
 export const MIN_DATAPOINT_TARGET_SIZE = 24;
@@ -271,10 +272,16 @@ interface ChartDatapointContextValue {
     target: ChartDatapointTarget,
     event: React.MouseEvent | React.KeyboardEvent,
     source: ChartDatapoint["source"],
+    /** Activate the datapoint even where a click would select its series. */
+    asDatapoint?: boolean,
   ) => void;
   /** Accessible name for a target. */
   labelFor: (target: ChartDatapointTarget) => string;
   maxInteractiveDatapoints: number;
+  /** Whether a datapoint has an activation of its own; `false` when only parts are selectable. */
+  datapointsActive: boolean;
+  /** Reports a mark's series (`onPartSelect`); `undefined` when nobody listens. */
+  selectSeries: ((seriesKey: string) => void) | undefined;
 }
 
 const ChartDatapointContext = createContext<ChartDatapointContextValue | null>(null);
@@ -313,6 +320,11 @@ export function ChartDatapointProvider({
   const t = useChartTranslate();
   const selection = useChartSelection();
   const { copied, copy } = useCopyToClipboard();
+  const onPartSelect = useChartPartSelect();
+  const selectSeries = useMemo(
+    () => onPartSelect && ((key: string) => onPartSelect({ kind: "series", key })),
+    [onPartSelect],
+  );
   const storeRef = useRef<TargetStore | null>(null);
   storeRef.current ??= createTargetStore();
 
@@ -332,17 +344,30 @@ export function ChartDatapointProvider({
   const session = useChartSelectionSession();
   const sessionRef = useRef(session);
   sessionRef.current = session;
+  const datapointsActive =
+    onDatapointClick !== undefined ||
+    copyValueOnActivate ||
+    session?.enabled === true ||
+    selectSeries === undefined;
 
   const value = useMemo<ChartDatapointContextValue>(() => {
     const store = storeRef.current as TargetStore;
     return {
       store,
-      activate: (target, event, source) => {
+      datapointsActive,
+      selectSeries,
+      activate: (target, event, source, asDatapoint = false) => {
         // RM-072: `interactions.select === false` keeps the keyboard targets —
         // and, with `interactions.passive`, the tooltip a focused target shows
         // (`ChartDatapointLayer`'s focus bridge, #447) — but commits nothing:
         // no handler call, no copy.
         if (!selectRef.current) {
+          return;
+        }
+        // Selecting the series a mark belongs to replaces the drill-down for a
+        // pointer; the keyboard has a separate button for each of the two.
+        if (selectSeries && !asDatapoint && source === "pointer" && target.seriesKey) {
+          selectSeries(target.seriesKey);
           return;
         }
         const { id: _id, rect: _rect, seriesIndex: _seriesIndex, ...point } = target;
@@ -396,7 +421,7 @@ export function ChartDatapointProvider({
       },
       maxInteractiveDatapoints,
     };
-  }, [copy, locale, maxInteractiveDatapoints, selection, t]);
+  }, [copy, datapointsActive, locale, maxInteractiveDatapoints, selectSeries, selection, t]);
 
   return (
     <ChartDatapointContext value={disabled ? null : value}>
@@ -419,7 +444,7 @@ export function ChartDatapointProvider({
 /**
  * The internal self-gating wrapper every chart family mounts UNCONDITIONALLY
  * around its body: `disabled` defaults to `!onDatapointClick &&
- * !copyValueOnActivate`, so with neither prop set it renders exactly like
+ * !copyValueOnActivate` (and no `onPartSelect` around it), so with neither prop set it renders exactly like
  * `<ChartDatapointProvider disabled>` — no context value, no layer, no DOM —
  * and adding a handler later never remounts the body (ONE element tree either
  * way). Not part of the package's public API: a consumer composing a custom
@@ -435,11 +460,12 @@ export function AutoChartDatapointProvider({
   disabled,
   ...rest
 }: ChartDatapointProviderProps) {
+  const partSelect = useChartPartSelect();
   return (
     <ChartDatapointProvider
       onDatapointClick={onDatapointClick}
       copyValueOnActivate={copyValueOnActivate}
-      disabled={disabled ?? (!onDatapointClick && !copyValueOnActivate)}
+      disabled={disabled ?? (!onDatapointClick && !copyValueOnActivate && !partSelect)}
       {...rest}
     />
   );
@@ -485,6 +511,7 @@ export function useActivateDatapoint():
       target: ChartDatapointTarget,
       event: React.MouseEvent | React.KeyboardEvent,
       source?: ChartDatapoint["source"],
+      asDatapoint?: boolean,
     ) => void)
   | undefined {
   const context = use(ChartDatapointContext);
@@ -493,7 +520,8 @@ export function useActivateDatapoint():
     if (!activate) {
       return undefined;
     }
-    return (target, event, source = "pointer") => activate(target, event, source);
+    return (target, event, source = "pointer", asDatapoint = false) =>
+      activate(target, event, source, asDatapoint);
   }, [activate]);
 }
 
@@ -709,6 +737,15 @@ export const ChartDatapointLayer = forwardRef<HTMLDivElement, ChartDatapointLaye
       return null;
     }
 
+    // One button per series, on its last datapoint (where a line's label sits).
+    const lastOfSeries = new Map<string, ChartDatapointTarget>();
+    if (context.selectSeries) {
+      for (const target of targets) {
+        if (target.seriesKey) lastOfSeries.set(target.seriesKey, target);
+      }
+    }
+    const seriesTargets = [...lastOfSeries.values()];
+
     const handleFocus = (event: React.FocusEvent<HTMLButtonElement>) => {
       // `interactions.passive === false` turns hover feedback off; focus follows.
       if (!interactions.passive) {
@@ -790,7 +827,7 @@ export const ChartDatapointLayer = forwardRef<HTMLDivElement, ChartDatapointLaye
         role="group"
         {...props}
       >
-        {targets.map((target) => (
+        {(context.datapointsActive ? targets : EMPTY_TARGETS).map((target) => (
           <button
             aria-label={context.labelFor(target)}
             className="absolute rounded-sm focus-ring"
@@ -811,6 +848,28 @@ export const ChartDatapointLayer = forwardRef<HTMLDivElement, ChartDatapointLaye
               height: target.rect.height,
             }}
             tabIndex={activeTarget?.id === target.id ? 0 : -1}
+            type="button"
+          />
+        ))}
+        {seriesTargets.map((target) => (
+          <button
+            aria-label={t("charts.edit.series", {
+              series: target.seriesLabel ?? (target.seriesKey as string),
+            })}
+            className="absolute rounded-sm focus-ring"
+            data-part={`series:${target.seriesKey}`}
+            data-slot="chart-series-part"
+            key={`series:${target.seriesKey}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              context.selectSeries?.(target.seriesKey as string);
+            }}
+            style={{
+              left: target.rect.x,
+              top: target.rect.y,
+              width: target.rect.width,
+              height: target.rect.height,
+            }}
             type="button"
           />
         ))}

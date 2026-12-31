@@ -1,6 +1,7 @@
 "use client";
 
 import type { Transition } from "motion/react";
+import type { ChartEditingProps } from "./annotations/chart-editing-context";
 import { getChartChildComponentName } from "./chart-defs";
 import {
   Children,
@@ -74,6 +75,7 @@ import { useResolvedChartProps } from "./use-resolved-chart-props";
 
 export interface ScatterChartProps
   extends
+    ChartEditingProps,
     ChartSelectionProps,
     ChartSelectionGestureProps,
     FrameSizeGroupProps,

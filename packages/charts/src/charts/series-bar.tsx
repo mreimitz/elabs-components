@@ -3,6 +3,7 @@
 import type { Transition } from "motion/react";
 import { motion } from "motion/react";
 import { createContext, useContext, useMemo } from "react";
+import { useChartPartSelect } from "./annotations/chart-editing-context";
 import { useSvgId } from "./svg-id";
 import { DEFAULT_ANIMATION_DURATION_MS } from "./animation";
 import {
@@ -181,6 +182,8 @@ export function SeriesBar({
   fadedOpacity = 0.3,
   yAxisId,
 }: SeriesBarProps) {
+  // Names the bars' series only while `onPartSelect` needs to tell them apart.
+  const partSelect = useChartPartSelect();
   const themeRadius = useResolvedRadius();
   const {
     data,
@@ -298,7 +301,7 @@ export function SeriesBar({
   }
 
   return (
-    <g className="series-bar">
+    <g className="series-bar" data-series-key={partSelect ? dataKey : undefined}>
       {usePattern && <defs>{makeSeriesPattern(seriesIndex, patternId, fill)}</defs>}
       {useHatch && <defs>{makeHairlineHatch(patternId, fill)}</defs>}
       {data.map((d, i) => {

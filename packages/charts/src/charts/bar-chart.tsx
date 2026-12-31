@@ -1,6 +1,7 @@
 "use client";
 
 import { localPoint } from "@visx/event";
+import type { ChartEditingProps } from "./annotations/chart-editing-context";
 import { getChartChildComponentName } from "./chart-defs";
 import { ChartParentSize } from "./chart-parent-size";
 import { scaleBand, scaleLinear, type scaleTime } from "@visx/scale";
@@ -2106,7 +2107,7 @@ export interface BarChartProps extends ChartCategoryNavigatorProps {
 }
 
 // Annotations — RM-111
-export interface BarChartProps {
+export interface BarChartProps extends ChartEditingProps {
   /** Declarative annotations in data units: text notes, ranges, reference lines, row notes. */
   annotations?: readonly ChartAnnotation[];
 }

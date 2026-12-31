@@ -86,6 +86,8 @@ import {
   type ChartFooterLabels,
   type ChartFrameAction,
 } from "./chart-footer";
+import type { ChartPartSelectHandler } from "../charts/annotations/chart-editing-context";
+import { ChartTitlePart } from "../charts/chart-title-part";
 import { ChartFrameAltTextContext } from "../charts/chart-a11y";
 // Selection chrome — RM-145: a framed chart's toolbar joins the action row.
 import {
@@ -742,6 +744,12 @@ export interface ChartFrameProps extends Omit<HTMLAttributes<HTMLDivElement>, "t
    * otherwise (`{ base: "md", narrow: "md" }` keeps the legend and value axis).
    */
   density?: Responsive<ChartDensity>;
+  /**
+   * Lets the reader select the frame's title: called with `{ kind: "title" }`
+   * by a click or from the keyboard. The chart inside reports its own parts
+   * through its own `onPartSelect`.
+   */
+  onPartSelect?: ChartPartSelectHandler;
   /** The chart content. Rendered in both inline and expanded modal positions. */
   children: ReactNode;
 }
@@ -756,6 +764,7 @@ export const ChartFrame = forwardRef<HTMLDivElement, ChartFrameProps>(function C
     features: featuresProp,
     plotHeight,
     height,
+    onPartSelect,
     renderTable,
     onDownload,
     onExport,
@@ -845,6 +854,7 @@ export const ChartFrame = forwardRef<HTMLDivElement, ChartFrameProps>(function C
           titleSize={titleSize}
           headerSlot={headerSlot}
           menuSlot={menuSlot}
+          onPartSelect={interactions?.select === false ? undefined : onPartSelect}
           className={className}
           plotHeight={plotHeight ?? height}
           densityInput={density}
@@ -899,6 +909,7 @@ interface ChartFrameInnerProps extends Omit<HTMLAttributes<HTMLDivElement>, "tit
   titleSize: "default" | "headline";
   headerSlot?: ReactNode;
   menuSlot?: ChartFrameProps["menuSlot"];
+  onPartSelect?: ChartPartSelectHandler;
   children: ReactNode;
 }
 
@@ -920,6 +931,7 @@ const ChartFrameInner = forwardRef<HTMLDivElement, ChartFrameInnerProps>(functio
     titleSize,
     headerSlot,
     menuSlot,
+    onPartSelect,
     className,
     children,
     ...props
@@ -1346,9 +1358,11 @@ const ChartFrameInner = forwardRef<HTMLDivElement, ChartFrameInnerProps>(functio
               ) : (
                 <div className="min-w-0 flex-1 space-y-1">
                   {title && (
-                    <CardTitle className={cn(headline && HEADLINE_TITLE, compact && "truncate")}>
-                      <ChartFrameTitleText store={valueTitleStore} title={title} />
-                    </CardTitle>
+                    <ChartTitlePart onPartSelect={onPartSelect}>
+                      <CardTitle className={cn(headline && HEADLINE_TITLE, compact && "truncate")}>
+                        <ChartFrameTitleText store={valueTitleStore} title={title} />
+                      </CardTitle>
+                    </ChartTitlePart>
                   )}
                   {visibleDescription && (
                     <CardDescription className={cn(headline && HEADLINE_DESCRIPTION)}>
@@ -1423,11 +1437,13 @@ const ChartFrameInner = forwardRef<HTMLDivElement, ChartFrameInnerProps>(functio
             )}
           >
             {title && (
-              <CardTitle
-                className={cn(headline ? HEADLINE_TITLE : "text-base", compact && "truncate")}
-              >
-                <ChartFrameTitleText store={valueTitleStore} title={title} />
-              </CardTitle>
+              <ChartTitlePart onPartSelect={onPartSelect}>
+                <CardTitle
+                  className={cn(headline ? HEADLINE_TITLE : "text-base", compact && "truncate")}
+                >
+                  <ChartFrameTitleText store={valueTitleStore} title={title} />
+                </CardTitle>
+              </ChartTitlePart>
             )}
             {visibleDescription && (
               <CardDescription className={cn(headline && HEADLINE_DESCRIPTION)}>

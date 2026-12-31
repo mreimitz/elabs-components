@@ -1817,6 +1817,14 @@
   },
   {
     "section": "components",
+    "slug": "editing",
+    "name": "Editing",
+    "group": "Analytics and Interaction",
+    "package": "charts",
+    "component": "ChartAnnotations"
+  },
+  {
+    "section": "components",
     "slug": "editorialmarks",
     "name": "EditorialMarks",
     "group": "Chart Parts",

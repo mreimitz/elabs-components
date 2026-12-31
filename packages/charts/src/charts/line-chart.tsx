@@ -1,5 +1,6 @@
 "use client";
 
+import type { ChartEditingProps } from "./annotations/chart-editing-context";
 import { getChartChildComponentName } from "./chart-defs";
 import { ChartParentSize } from "./chart-parent-size";
 import type { Transition } from "motion/react";
@@ -700,7 +701,7 @@ const LineChartPlot = forwardRef<HTMLDivElement, LineChartPlotProps>(function Li
 });
 
 // Annotations — RM-111
-export interface LineChartProps {
+export interface LineChartProps extends ChartEditingProps {
   /** Declarative annotations in data units: text notes, ranges, reference lines, row notes. */
   annotations?: readonly ChartAnnotation[];
 }

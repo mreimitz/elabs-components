@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { ChartAxisPart } from "./chart-axis-part";
 import { useChart, useChartStable } from "./chart-context";
 import { useChartValueSetFormatter } from "./chart-formatters";
 import {
@@ -67,32 +68,37 @@ export function BarValueAxis(rawProps: BarValueAxisProps) {
   if (!(mounted && container) || orientation !== "horizontal" || innerWidth <= 0) return null;
 
   const last = ticks[ticks.length - 1];
-  return createPortal(
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute"
-      data-slot="bar-value-axis"
-      data-position={position}
-      style={{
-        left: margin.left,
-        width: innerWidth,
-        ...(position === "top"
-          ? { top: Math.max(0, margin.top - 22) }
-          : { top: margin.top + innerHeight + 6 }),
-      }}
-    >
-      {ticks.map((tick) => (
-        <span
-          className="absolute -translate-x-1/2 text-meta whitespace-nowrap tabular-nums"
-          key={tick}
-          style={{ left: yScale(tick) ?? 0, color: "var(--chart-label)" }}
+  return (
+    <>
+      <ChartAxisPart axis="x" side={position} />
+      {createPortal(
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute"
+          data-slot="bar-value-axis"
+          data-position={position}
+          style={{
+            left: margin.left,
+            width: innerWidth,
+            ...(position === "top"
+              ? { top: Math.max(0, margin.top - 22) }
+              : { top: margin.top + innerHeight + 6 }),
+          }}
         >
-          {format(tick)}
-          {title && tick === last ? ` ${title}` : null}
-        </span>
-      ))}
-    </div>,
-    container,
+          {ticks.map((tick) => (
+            <span
+              className="absolute -translate-x-1/2 text-meta whitespace-nowrap tabular-nums"
+              key={tick}
+              style={{ left: yScale(tick) ?? 0, color: "var(--chart-label)" }}
+            >
+              {format(tick)}
+              {title && tick === last ? ` ${title}` : null}
+            </span>
+          ))}
+        </div>,
+        container,
+      )}
+    </>
   );
 }
 

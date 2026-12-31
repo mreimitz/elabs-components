@@ -6889,6 +6889,7 @@
           "FrameSizeGroupProps",
           "Pick<LegendGroupProps, \"legend\">",
           "Pick<ChartStateGroupProps, \"status\">",
+          "ChartEditingProps",
           "Pick<TooltipGroupProps, \"tooltip\">"
         ],
         "props": [
@@ -7343,6 +7344,20 @@
             "from": "ChartSelectionGestureProps",
             "kind": "enum",
             "group": "selection-gesture"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole.",
+            "from": "ChartEditingProps"
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button.",
+            "from": "ChartEditingProps"
           }
         ],
         "variants": null,
@@ -8278,6 +8293,18 @@
             "optional": true,
             "type": "ChartSelectionIntentHandler",
             "description": "Selection intents from the gestures `spec.selection.gestures` enables (RM-145, ADR 0040 §3) — on bar, line, area, scatter, heatmap and the distribution families. With `spec.selection` unset nothing mounts."
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every `spec.annotations` entry that has an `id`, on the families that draw annotations. Write the position back into the spec: `{ ...annotation, ...position }`."
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part was selected: an axis, a series, a legend entry, an annotation with an `id`, or the title `AutoChart` draws itself. A title a `ChartFrame` draws is reported by the frame's own `onPartSelect`."
           }
         ],
         "variants": null,
@@ -8784,6 +8811,7 @@
           "Pick<LegendGroupProps, \"legend\">",
           "Pick<ChartStateGroupProps, \"status\">",
           "ChartCategoryNavigatorProps",
+          "ChartEditingProps",
           "Pick<TooltipGroupProps, \"tooltip\">"
         ],
         "props": [
@@ -9253,6 +9281,20 @@
             "from": "ChartNavigatorProps",
             "kind": "boolean",
             "group": "category-navigator"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole.",
+            "from": "ChartEditingProps"
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button.",
+            "from": "ChartEditingProps"
           }
         ],
         "variants": null,
@@ -10868,6 +10910,7 @@
       {
         "name": "CandlestickChart",
         "extends": [
+          "ChartEditingProps",
           "Omit<ChartNavigatorProps, \"maxVisibleItems\" | \"windowDomain\">",
           "FrameSizeGroupProps",
           "Pick<ChartStateGroupProps, \"status\">",
@@ -11057,6 +11100,20 @@
             "type": "ChartPalette",
             "description": "Colour ramp for the candles (RM-186): rising candles take the palette's gain colour and falling ones its loss colour (`\"diverging\"` is the sign pair, any other palette its first two colours). Unset: `--chart-1` / `--chart-5`, as before. Whatever the palette, a rising body is drawn hollow and a falling one solid, so the two never differ by colour alone.",
             "kind": "enum"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole.",
+            "from": "ChartEditingProps"
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button.",
+            "from": "ChartEditingProps"
           },
           {
             "name": "scrollbar",
@@ -12000,6 +12057,12 @@
             "optional": true,
             "type": "Responsive<ChartDensity>",
             "description": "Furniture tier (`\"xs\" | \"sm\" | \"md\" | \"lg\"`, default `\"md\"`). Forwarded to every chart family through `useChartConfig()`; the frame itself drops `description` and the source row at `xs` and clamps the title to one line at `xs`/`sm`. Optionally per breakpoint (ADR 0039): inside a `narrow` chart `md`/`lg` become `sm` unless an explicit `narrow` entry says otherwise (`{ base: \"md\", narrow: \"md\" }` keeps the legend and value axis)."
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Lets the reader select the frame's title: called with `{ kind: \"title\" }` by a click or from the keyboard. The chart inside reports its own parts through its own `onPartSelect`."
           },
           {
             "name": "children",
@@ -13128,6 +13191,7 @@
           "FrameSizeGroupProps",
           "Pick<LegendGroupProps, \"legend\">",
           "Pick<ChartStateGroupProps, \"status\">",
+          "ChartEditingProps",
           "Pick<TooltipGroupProps, \"tooltip\">"
         ],
         "props": [
@@ -13554,6 +13618,20 @@
             "from": "ChartSelectionGestureProps",
             "kind": "enum",
             "group": "selection-gesture"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole.",
+            "from": "ChartEditingProps"
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button.",
+            "from": "ChartEditingProps"
           }
         ],
         "variants": null,
@@ -15472,6 +15550,7 @@
       {
         "name": "DumbbellChart",
         "extends": [
+          "ChartEditingProps",
           "ChartSelectionProps",
           "ChartInteractionProps",
           "FrameSizeGroupProps",
@@ -15761,6 +15840,20 @@
             "kind": "string"
           },
           {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole.",
+            "from": "ChartEditingProps"
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button.",
+            "from": "ChartEditingProps"
+          },
+          {
             "name": "selectionStates",
             "optional": true,
             "type": "ChartSelectionStatesResolver<Record<string, unknown>>",
@@ -15990,6 +16083,74 @@
         "id": "charts-dumbbellchart--legend-placement",
         "name": "Legend, placement and hover",
         "description": "`legend` replaces the always-on corner colour key above with the shared container-legend engine — same three rows, now placement-aware and with a real hover: pointing at a row dims every OTHER key's dots, on every row."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/charts/editing": {
+    "section": "components",
+    "slug": "editing",
+    "name": "Editing",
+    "title": "Charts/Editing",
+    "group": "Analytics and Interaction",
+    "package": "charts",
+    "component": "ChartAnnotations",
+    "importFrom": "@elabs-ai/components-charts",
+    "docsId": "charts-editing--docs",
+    "file": "packages/charts/src/charts/annotations/chart-editing.stories.tsx",
+    "summary": "Two opt-in callbacks for an authoring surface.",
+    "question": "",
+    "about": "",
+    "intent": null,
+    "api": [
+      {
+        "name": "ChartAnnotations",
+        "extends": ["Omit<SVGProps<SVGGElement>, \"children\">"],
+        "props": [
+          {
+            "name": "annotations",
+            "optional": false,
+            "type": "readonly ChartAnnotation[]",
+            "description": "The annotations, in reading order (the narrow key numbers them in this order)."
+          },
+          {
+            "name": "layer",
+            "optional": true,
+            "type": "ChartAnnotationsLayer",
+            "description": "`back` paints ranges (behind the marks), `front` paints lines, rows, notes and narrow markers (over the marks), `all` paints both in place. A chart shell that finds this layer among its children paints it twice, `back` first and `front` over the series, so a consumer never sets this."
+          },
+          {
+            "name": "yAxisId",
+            "optional": true,
+            "type": "string | number",
+            "description": "Value axis the `y` positions resolve against. Default: the primary axis."
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "charts-editing--move-and-select",
+        "name": "Move And Select",
+        "description": "A time axis: move the range, the goal line and the note, or select any part."
+      },
+      {
+        "id": "charts-editing--horizontal-bars",
+        "name": "Horizontal Bars",
+        "description": "Horizontal bars: values run along x, and a row note moves from row to row."
+      },
+      {
+        "id": "charts-editing--select-series",
+        "name": "Select Series",
+        "description": "Bars and a line in one chart: a click selects the series of the mark under it."
+      },
+      {
+        "id": "charts-editing--narrow-markers",
+        "name": "Narrow Markers",
+        "description": "At the narrow tier a note is a numbered marker; the marker is what moves."
       }
     ],
     "block": null,
@@ -18184,6 +18345,7 @@
           "FrameSizeGroupProps",
           "Pick<LegendGroupProps, \"legend\">",
           "Pick<ChartStateGroupProps, \"status\">",
+          "ChartEditingProps",
           "Pick<TooltipGroupProps, \"tooltip\">"
         ],
         "props": [
@@ -18615,6 +18777,20 @@
             "from": "ChartSelectionGestureProps",
             "kind": "enum",
             "group": "selection-gesture"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole.",
+            "from": "ChartEditingProps"
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button.",
+            "from": "ChartEditingProps"
           }
         ],
         "variants": null,
@@ -20305,6 +20481,7 @@
           "Pick<LegendGroupProps, \"legend\">",
           "Pick<ChartStateGroupProps, \"status\">",
           "ChartCategoryNavigatorProps",
+          "ChartEditingProps",
           "Pick<TooltipGroupProps, \"tooltip\">"
         ],
         "props": [
@@ -20774,6 +20951,20 @@
             "from": "ChartNavigatorProps",
             "kind": "boolean",
             "group": "category-navigator"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole.",
+            "from": "ChartEditingProps"
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button.",
+            "from": "ChartEditingProps"
           }
         ],
         "variants": null,
@@ -24252,6 +24443,7 @@
       {
         "name": "ScatterChart",
         "extends": [
+          "ChartEditingProps",
           "ChartSelectionProps",
           "ChartSelectionGestureProps",
           "FrameSizeGroupProps",
@@ -24411,6 +24603,20 @@
             "type": "ChartPalette",
             "description": "Colour ramp for the series (RM-186): each `Scatter` that sets no `fill` / `stroke` of its own takes the next colour of `resolvePalette(palette, n)`. Unset: series cycle the twelve categorical colours, as before.",
             "kind": "enum"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole.",
+            "from": "ChartEditingProps"
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button.",
+            "from": "ChartEditingProps"
           },
           {
             "name": "selectionStates",
@@ -25674,6 +25880,7 @@
           "Pick<LegendGroupProps, \"legend\">",
           "Pick<ChartStateGroupProps, \"status\">",
           "ChartCategoryNavigatorProps",
+          "ChartEditingProps",
           "Pick<TooltipGroupProps, \"tooltip\">"
         ],
         "props": [
@@ -26143,6 +26350,20 @@
             "from": "ChartNavigatorProps",
             "kind": "boolean",
             "group": "category-navigator"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole.",
+            "from": "ChartEditingProps"
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button.",
+            "from": "ChartEditingProps"
           }
         ],
         "variants": null,
@@ -29655,6 +29876,7 @@
       {
         "name": "WaterfallChart",
         "extends": [
+          "ChartEditingProps",
           "ChartInteractionProps<WaterfallStep>",
           "ChartSelectionProps<WaterfallRow>",
           "FrameSizeGroupProps",
@@ -29896,6 +30118,20 @@
             "type": "ChartPalette",
             "description": "Colour ramp for the steps (RM-186): increases take the palette's gain colour and decreases its loss colour (`\"diverging\"` is the sign pair, any other palette its first two colours). `positiveFill` / `negativeFill` still win. Unset: `--chart-1` / `--chart-2`, as before.",
             "kind": "enum"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole.",
+            "from": "ChartEditingProps"
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button.",
+            "from": "ChartEditingProps"
           },
           {
             "name": "onDatapointClick",

@@ -396,8 +396,10 @@
       "codeOnly": [
         "children",
         "datapointLabel",
+        "onAnnotationChange",
         "onDatapointClick",
         "onHoverCategory",
+        "onPartSelect",
         "onPhaseChange",
         "onSelectionIntent",
         "onWindowChange",
@@ -1244,7 +1246,9 @@
       "codeOnly": [
         "children",
         "datapointLabel",
+        "onAnnotationChange",
         "onDatapointClick",
+        "onPartSelect",
         "onPhaseChange",
         "onSelectionIntent",
         "onWindowChange",
@@ -2703,7 +2707,14 @@
     },
     "CandlestickChart": {
       "aliases": [],
-      "codeOnly": ["children", "onWindowChange", "style", "xDomain"],
+      "codeOnly": [
+        "children",
+        "onAnnotationChange",
+        "onPartSelect",
+        "onWindowChange",
+        "style",
+        "xDomain"
+      ],
       "contract": {
         "dataKind": "array",
         "hasStatus": false,
@@ -3487,8 +3498,10 @@
       "codeOnly": [
         "children",
         "datapointLabel",
+        "onAnnotationChange",
         "onDatapointClick",
         "onHoverCategory",
+        "onPartSelect",
         "onPhaseChange",
         "onSelectionIntent",
         "onWindowChange",
@@ -4904,7 +4917,9 @@
         "deltaLabelFormat",
         "keyColors",
         "markers",
+        "onAnnotationChange",
         "onDatapointClick",
+        "onPartSelect",
         "referenceLine",
         "rowColor",
         "selectionStates",
@@ -7607,8 +7622,10 @@
       "codeOnly": [
         "children",
         "datapointLabel",
+        "onAnnotationChange",
         "onDatapointClick",
         "onHoverCategory",
+        "onPartSelect",
         "onPhaseChange",
         "onSelectionIntent",
         "onWindowChange",
@@ -10798,7 +10815,14 @@
     },
     "ScatterChart": {
       "aliases": [],
-      "codeOnly": ["children", "onPhaseChange", "onSelectionIntent", "selectionStates"],
+      "codeOnly": [
+        "children",
+        "onAnnotationChange",
+        "onPartSelect",
+        "onPhaseChange",
+        "onSelectionIntent",
+        "selectionStates"
+      ],
       "contract": {
         "dataKind": "array",
         "hasStatus": false,
@@ -12206,7 +12230,13 @@
           "transform": "boolean-to-labels"
         }
       ],
-      "codeOnly": ["datapointLabel", "onDatapointClick", "selectionStates"],
+      "codeOnly": [
+        "datapointLabel",
+        "onAnnotationChange",
+        "onDatapointClick",
+        "onPartSelect",
+        "selectionStates"
+      ],
       "contract": {
         "dataKind": "array",
         "hasStatus": false,

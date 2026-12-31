@@ -33,6 +33,7 @@
 
 import { scaleLinear } from "@visx/scale";
 import { forwardRef, useCallback, useMemo, useRef, useState, type MutableRefObject } from "react";
+import type { ChartEditingProps } from "./annotations/chart-editing-context";
 import { useSvgId } from "./svg-id";
 import { useLayoutMeasure } from "./layout-size";
 import { cn, mergeRefs } from "@elabs-ai/components-ui";
@@ -178,6 +179,7 @@ export interface DumbbellValueAxisConfig {
 
 export interface DumbbellChartProps
   extends
+    ChartEditingProps,
     ChartSelectionProps,
     ChartInteractionProps,
     FrameSizeGroupProps,
@@ -995,8 +997,9 @@ function DumbbellPlot({
               valueScale,
               innerWidth,
               innerHeight,
+              host: { containerRef, margin },
             }),
-      [innerHeight, innerWidth, isVertical, rows, valueScale, variant],
+      [containerRef, innerHeight, innerWidth, isVertical, margin, rows, valueScale, variant],
     ),
   );
 

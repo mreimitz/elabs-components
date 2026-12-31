@@ -586,6 +586,19 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // series, a positioned sibling of the chart's own aria-hidden <svg>.
   "charts.seriesFocus.groupLabel": "Spotlight a series",
   "charts.seriesFocus.itemLabel": "Spotlight {series}",
+  // Chart editing (issue 673): the targets `onAnnotationChange` and
+  // `onPartSelect` add beside the chart, and the live region of a move.
+  "charts.edit.annotations": "Annotations",
+  "charts.edit.annotation": "Annotation: {label}",
+  "charts.edit.moveAnnotation": "Move annotation: {label}",
+  "charts.edit.moveHint": "Arrow keys move, Shift moves further, Enter places, Escape cancels.",
+  "charts.edit.moved": "{label} moved to {position}",
+  "charts.edit.cancelled": "Move of {label} cancelled",
+  "charts.edit.axisX": "Select x axis",
+  "charts.edit.axisY": "Select y axis",
+  "charts.edit.axisY2": "Select second y axis",
+  "charts.edit.series": "Select series {series}",
+  "charts.edit.title": "Select chart title",
   // ChartNavigator (RM-140): the overview strip's slider group, its two
   // thumbs, an index thumb's value text and the live-region range announcement.
   "charts.navigator.label": "Chart navigator",

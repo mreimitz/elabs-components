@@ -10,7 +10,8 @@
  * skips that annotation instead of drawing it at 0.
  */
 
-import type { AnnotationValue } from "./annotation-types";
+import type { AnnotationHandleHost } from "./annotation-handles";
+import type { AnnotationPosition, AnnotationValue, ChartAnnotation } from "./annotation-types";
 
 /** A continuous d3 scale (time, linear, log, sqrt). */
 type ContinuousScale = (value: never) => number | undefined;
@@ -27,6 +28,18 @@ export interface AnnotationAxis {
   point(value: AnnotationValue): number | undefined;
   /** Pixel span `[start, end]` covering two values (bands: outer edges), or `undefined`. */
   span(from: AnnotationValue, to: AnnotationValue): [number, number] | undefined;
+  /**
+   * The value `deltaPx` pixels away from `value`, snapped to a readable step
+   * and returned in the type `value` was declared in. Absent on an axis that
+   * has no inverse (a map projection): annotations cannot be moved along it.
+   */
+  shift?(value: AnnotationValue, deltaPx: number): AnnotationValue | undefined;
+  /** Signed pixels one arrow-key step toward the axis end covers at `value`. */
+  step?(value: AnnotationValue): number;
+  /** The pixels a moved point may sit between. Default: the whole plot. */
+  extent?: readonly [number, number];
+  /** The axis positions instants, so a number on it is an epoch, not a quantity. */
+  temporal?: boolean;
 }
 
 /** Both axes of a plot plus its inner size. */
@@ -37,6 +50,8 @@ export interface AnnotationScales {
   innerHeight: number;
   /** The category axis of a band chart, when there is one — `row` annotations need it. */
   category?: "x" | "y";
+  /** Where to mount the grab targets, for a plot without a chart context. */
+  host?: AnnotationHandleHost;
 }
 
 const ISO_DATE = /^(\d{4})-(\d{2})(?:-(\d{2}))?(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?$/;
@@ -85,31 +100,216 @@ export function continuousAxis(
   return { point, span: (from, to) => ordered(point(from), point(to)) };
 }
 
-/** A numeric value axis (linear, log, sqrt). Numeric strings are accepted. */
-export function valueAxis(scale: ContinuousScale): AnnotationAxis {
-  return continuousAxis(scale, (value) => {
-    const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
-    return Number.isFinite(n) ? n : undefined;
-  });
+function toFiniteNumber(value: AnnotationValue): number | undefined {
+  const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  return Number.isFinite(n) ? n : undefined;
 }
 
-/** A time axis; `project` maps the coerced value onto the scale's domain. */
+/** The inverse of a continuous scale, when it has one. */
+function inverseOf(scale: ContinuousScale): ((px: number) => unknown) | undefined {
+  const invert = (scale as { invert?: (px: number) => unknown }).invert;
+  return typeof invert === "function" ? invert : undefined;
+}
+
+/** The power of ten at or under what one pixel covers around `px`; 0 when flat. */
+function numericGrid(invert: (px: number) => number, px: number): number {
+  const perPixel = Math.abs(invert(px + 0.5) - invert(px - 0.5));
+  if (!Number.isFinite(perPixel) || perPixel <= 0) return 0;
+  // The epsilon keeps float noise from dropping an exact power of ten a decade.
+  return 10 ** Math.floor(Math.log10(perPixel) + 1e-9);
+}
+
+/**
+ * Move along a numeric axis. The MOVE is snapped, not the value, so a drag
+ * never rounds a hand-placed `73.8`, and on a linear axis both edges of a range
+ * move by the same amount.
+ */
+function numericMovement(
+  point: (value: AnnotationValue) => number | undefined,
+  invert: (px: number) => number,
+): Pick<AnnotationAxis, "shift" | "step"> {
+  return {
+    shift: (value, deltaPx) => {
+      const from = toFiniteNumber(value);
+      const px = point(value);
+      if (from === undefined || px === undefined) return undefined;
+      if (deltaPx === 0) return value;
+      const grid = numericGrid(invert, px + deltaPx);
+      const delta = invert(px + deltaPx) - from;
+      if (grid === 0 || !Number.isFinite(delta)) return undefined;
+      const steps = Math.round(delta / grid);
+      if (steps === 0) return value;
+      const next = Number((from + steps * grid).toPrecision(12));
+      return typeof value === "string" ? String(next) : next;
+    },
+    step: (value) => {
+      const px = point(value);
+      if (px === undefined) return 0;
+      const perPixel = invert(px + 0.5) - invert(px - 0.5);
+      const grid = numericGrid(invert, px);
+      return grid === 0 ? 0 : (10 * grid) / perPixel;
+    },
+  };
+}
+
+/** A numeric value axis (linear, log, sqrt). Numeric strings are accepted. */
+export function valueAxis(scale: ContinuousScale): AnnotationAxis {
+  const axis = continuousAxis(scale, toFiniteNumber);
+  const invert = inverseOf(scale);
+  return invert
+    ? { ...axis, ...numericMovement(axis.point, (px) => Number(invert.call(scale, px))) }
+    : axis;
+}
+
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/** Whether every instant is a midnight, all local or all UTC: a chart of whole days. */
+export function isWholeDays(dates: readonly Date[]): boolean {
+  if (dates.length === 0) return false;
+  return (
+    dates.every(
+      (d) => d.getHours() + d.getMinutes() + d.getSeconds() + d.getMilliseconds() === 0,
+    ) || dates.every((d) => d.getTime() % DAY === 0)
+  );
+}
+
+/** Write an instant the way `declared` was written (see `AnnotationPosition`). */
+function formatLike(declared: AnnotationValue, date: Date): AnnotationValue {
+  if (declared instanceof Date) return date;
+  if (typeof declared === "number") return date.getTime();
+  const match = ISO_DATE.exec(declared.trim());
+  if (!match || date.getMilliseconds() !== 0) return date.toISOString();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const day = `${String(date.getFullYear()).padStart(4, "0")}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  const seconds = date.getSeconds();
+  const midnight = date.getHours() + date.getMinutes() + seconds === 0;
+  if (match[4] === undefined && midnight) return day;
+  return `${day}T${pad(date.getHours())}:${pad(date.getMinutes())}${seconds ? `:${pad(seconds)}` : ""}`;
+}
+
+/**
+ * Move along a time axis: by whole local days on a chart of whole days (safe
+ * across a daylight-saving change), else by the largest of day, hour, minute
+ * and second a pixel can tell apart.
+ */
+function timeMovement(
+  point: (value: AnnotationValue) => number | undefined,
+  invert: (px: number) => number,
+  wholeDays: boolean,
+): Pick<AnnotationAxis, "shift" | "step"> {
+  const perPixelAt = (px: number) => invert(px + 0.5) - invert(px - 0.5);
+  const unitAt = (px: number) => {
+    if (wholeDays) return DAY;
+    const perPixel = Math.abs(perPixelAt(px));
+    return [DAY, HOUR, MINUTE, SECOND].find((unit) => unit <= perPixel) ?? 1;
+  };
+  return {
+    shift: (value, deltaPx) => {
+      const from = annotationValueToDate(value);
+      const px = point(value);
+      if (!from || px === undefined) return undefined;
+      if (deltaPx === 0) return value;
+      const unit = unitAt(px);
+      const steps = Math.round((invert(px + deltaPx) - invert(px)) / unit);
+      if (!Number.isFinite(steps)) return undefined;
+      if (steps === 0) return value;
+      const next = new Date(from);
+      if (unit === DAY) next.setDate(next.getDate() + steps);
+      else next.setTime(next.getTime() + steps * unit);
+      return formatLike(value, next);
+    },
+    step: (value) => {
+      const px = point(value);
+      if (px === undefined) return 0;
+      const perPixel = perPixelAt(px);
+      if (!Number.isFinite(perPixel) || perPixel === 0) return 0;
+      // A step nobody can see is no feedback: at least one pixel.
+      const unit = unitAt(px);
+      const steps = [1, 7, 30, 365].find((n) => n * unit >= Math.abs(perPixel)) ?? 365;
+      return (steps * unit) / perPixel;
+    },
+  };
+}
+
+/**
+ * A time axis; `project` maps the coerced value onto the scale's domain.
+ * `movement` overrides how a value moves, for a shell whose time scale only
+ * carries synthetic positions (`xScale="linear"` / `"band"`).
+ */
 export function timeAxis(
   scale: ContinuousScale,
   project: (value: AnnotationValue) => unknown = annotationValueToDate,
+  options: {
+    wholeDays?: boolean;
+    /** Synthetic position → raw x number (a `linear` shell). */
+    positionToValue?: (position: Date) => number;
+    /** The categories in drawn order (a `band` shell). */
+    categories?: readonly unknown[];
+  } = {},
 ): AnnotationAxis {
-  return continuousAxis(scale, project);
+  const axis = continuousAxis(scale, project);
+  const invert = inverseOf(scale);
+  if (!invert) return axis;
+  const instant = (px: number) => Number(invert.call(scale, px));
+  const { positionToValue, categories, wholeDays = false } = options;
+  if (categories) {
+    const centre = (i: number) => axis.point(categories[i] as AnnotationValue);
+    return { ...axis, ...categoryMovement(categories, centre) };
+  }
+  if (positionToValue) {
+    return {
+      ...axis,
+      ...numericMovement(axis.point, (px) => positionToValue(new Date(instant(px)))),
+    };
+  }
+  return { ...axis, ...timeMovement(axis.point, instant, wholeDays), temporal: true };
+}
+
+const categoryName = (value: unknown): string =>
+  value instanceof Date ? value.toISOString() : String(value);
+
+/** Move from category to category, in drawn order. */
+function categoryMovement(
+  categories: readonly unknown[],
+  centreOf: (index: number) => number | undefined,
+): Pick<AnnotationAxis, "shift" | "step" | "extent"> {
+  const last = categories.length - 1;
+  const first = centreOf(0);
+  const end = centreOf(last);
+  if (first === undefined || end === undefined) return {};
+  const pitch = last > 0 ? (end - first) / last : 0;
+  return {
+    extent: [Math.min(first, end), Math.max(first, end)],
+    shift: (value, deltaPx) => {
+      const index = categories.findIndex((c) => categoryName(c) === categoryName(value));
+      if (index < 0) return undefined;
+      if (pitch === 0 || deltaPx === 0) return value;
+      const next = clampIndex(index + Math.round(deltaPx / pitch), last);
+      return next === index ? value : (categories[next] as AnnotationValue);
+    },
+    step: () => pitch,
+  };
+}
+
+function clampIndex(index: number, last: number): number {
+  return Math.min(Math.max(index, 0), last);
 }
 
 /** A band (category) axis: a point is the band centre, a span runs edge to edge. */
 export function bandAxis(scale: BandScale): AnnotationAxis {
   const start = (value: AnnotationValue) =>
     finite(scale(value instanceof Date ? value.toISOString() : String(value)));
+  const point = (value: AnnotationValue) => {
+    const s = start(value);
+    return s === undefined ? undefined : s + scale.bandwidth() / 2;
+  };
+  const categories = (scale as { domain?: () => readonly string[] }).domain?.() ?? [];
   return {
-    point: (value) => {
-      const s = start(value);
-      return s === undefined ? undefined : s + scale.bandwidth() / 2;
-    },
+    ...categoryMovement(categories, (i) => point(categories[i] ?? "")),
+    point,
     span: (from, to) => {
       const a = start(from);
       const b = start(to);
@@ -142,6 +342,7 @@ export function rowBandAxis(categories: readonly string[], extent: number): Anno
     return i < 0 ? undefined : i * step;
   };
   return {
+    ...categoryMovement(categories, (i) => (i + 0.5) * step),
     point: (value) => {
       const s = start(value);
       return s === undefined ? undefined : s + step / 2;
@@ -165,12 +366,14 @@ export function categoryValueScales({
   valueScale,
   innerWidth,
   innerHeight,
+  host,
 }: {
   categories: readonly string[];
   categoryAxis: "x" | "y";
   valueScale: ContinuousScale;
   innerWidth: number;
   innerHeight: number;
+  host?: AnnotationHandleHost;
 }): AnnotationScales {
   const value = valueAxis(valueScale);
   return categoryAxis === "y"
@@ -180,6 +383,7 @@ export function categoryValueScales({
         innerWidth,
         innerHeight,
         category: "y",
+        host,
       }
     : {
         x: rowBandAxis(categories, innerWidth),
@@ -187,5 +391,129 @@ export function categoryValueScales({
         innerWidth,
         innerHeight,
         category: "x",
+        host,
       };
+}
+
+/** Which plot directions an annotation can be moved in; `null` when neither. */
+export function annotationMovement(
+  annotation: ChartAnnotation,
+  scales: AnnotationScales,
+): { x: boolean; y: boolean } | null {
+  const along = (axis: "x" | "y", ...values: AnnotationValue[]) =>
+    scales[axis].shift !== undefined && values.every((v) => scales[axis].point(v) !== undefined);
+  let x = false;
+  let y = false;
+  switch (annotation.kind) {
+    case "text":
+      // A note needs both coordinates to be drawn at all.
+      if (!resolveAnnotationPosition(annotation, scales)) return null;
+      x = along("x", annotation.x);
+      y = along("y", annotation.y);
+      break;
+    case "range":
+      if (annotation.x1 !== undefined) x = along("x", annotation.x1, annotation.x2);
+      else y = along("y", annotation.y1 as AnnotationValue, annotation.y2 as AnnotationValue);
+      break;
+    case "line":
+      if (annotation.y !== undefined) y = along("y", annotation.y);
+      else x = along("x", annotation.x as AnnotationValue);
+      break;
+    case "row":
+      if (scales.category === "x") x = along("x", annotation.category);
+      if (scales.category === "y") y = along("y", annotation.category);
+      break;
+  }
+  return x || y ? { x, y } : null;
+}
+
+/** An annotation's current position, in its declared shape. */
+export function annotationPosition(annotation: ChartAnnotation): AnnotationPosition {
+  switch (annotation.kind) {
+    case "text":
+      return { x: annotation.x, y: annotation.y };
+    case "range":
+      return annotation.x1 !== undefined
+        ? { x1: annotation.x1, x2: annotation.x2 }
+        : { y1: annotation.y1 as AnnotationValue, y2: annotation.y2 as AnnotationValue };
+    case "line":
+      return annotation.y !== undefined
+        ? { y: annotation.y }
+        : { x: annotation.x as AnnotationValue };
+    default:
+      return { category: annotation.category };
+  }
+}
+
+/**
+ * The position `annotation` takes after a move of `dx`, `dy` plot pixels: the
+ * one function a drag and an arrow key both go through. The move stops where
+ * the annotation would leave the plot. `null` when it cannot be placed.
+ */
+export function moveAnnotation(
+  annotation: ChartAnnotation,
+  scales: AnnotationScales,
+  dx: number,
+  dy: number,
+): AnnotationPosition | null {
+  const along = (axisName: "x" | "y", delta: number, values: AnnotationValue[]) => {
+    const axis = scales[axisName];
+    if (!axis.shift) return values;
+    const points = values.map((value) => axis.point(value));
+    if (points.some((p) => p === undefined)) return null;
+    const [lo, hi] =
+      axis.extent ?? ([0, axisName === "x" ? scales.innerWidth : scales.innerHeight] as const);
+    // An annotation that already overhangs an edge may come back in, never go further out.
+    const min = Math.min(lo - Math.min(...(points as number[])), 0);
+    const max = Math.max(hi - Math.max(...(points as number[])), 0);
+    const bounded = Math.min(Math.max(delta, min), max);
+    const next = values.map((value) => axis.shift?.(value, bounded));
+    return next.some((v) => v === undefined) ? null : (next as AnnotationValue[]);
+  };
+  const position = annotationPosition(annotation);
+  if ("category" in position) {
+    if (!scales.category) return null;
+    const next = along(scales.category, scales.category === "x" ? dx : dy, [position.category]);
+    return next && { category: categoryName(next[0]) };
+  }
+  if ("x1" in position) {
+    const next = along("x", dx, [position.x1, position.x2]);
+    return next && { x1: next[0] as AnnotationValue, x2: next[1] as AnnotationValue };
+  }
+  if ("y1" in position) {
+    const next = along("y", dy, [position.y1, position.y2]);
+    return next && { y1: next[0] as AnnotationValue, y2: next[1] as AnnotationValue };
+  }
+  const x = position.x === undefined ? undefined : along("x", dx, [position.x]);
+  const y = position.y === undefined ? undefined : along("y", dy, [position.y]);
+  if (x === null || y === null) return null;
+  if (x && y) return { x: x[0] as AnnotationValue, y: y[0] as AnnotationValue };
+  return x ? { x: x[0] as AnnotationValue } : { y: (y as AnnotationValue[])[0] as AnnotationValue };
+}
+
+/** Pixels one arrow-key step moves `annotation` along an axis (signed like the axis). */
+export function annotationKeyStep(
+  annotation: ChartAnnotation,
+  scales: AnnotationScales,
+  axisName: "x" | "y",
+): number {
+  const position = annotationPosition(annotation);
+  const value =
+    "category" in position
+      ? position.category
+      : "x1" in position
+        ? position.x1
+        : "y1" in position
+          ? position.y1
+          : position[axisName];
+  return value === undefined ? 0 : Math.abs(scales[axisName].step?.(value) ?? 0);
+}
+
+/** Whether two positions of one annotation are the same place. */
+export function sameAnnotationPosition(a: AnnotationPosition, b: AnnotationPosition): boolean {
+  const left = Object.values(a);
+  const right = Object.values(b);
+  return (
+    left.length === right.length && left.every((v, i) => categoryName(v) === categoryName(right[i]))
+  );
 }

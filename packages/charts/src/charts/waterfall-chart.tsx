@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, forwardRef, useId, useMemo } from "react";
+import { type ChartEditingProps, ChartEditingProvider } from "./annotations/chart-editing-context";
 import { useSvgId } from "./svg-id";
 import { scaleLinear } from "@visx/scale";
 import { cn } from "@elabs-ai/components-ui";
@@ -1019,6 +1020,7 @@ function WaterfallBars({
 
 export interface WaterfallChartProps
   extends
+    ChartEditingProps,
     ChartInteractionProps<WaterfallStep>,
     // Selection paint-back (RM-185): a host tells the chart which steps are
     // selected/associated/excluded, forwarded to the inner `BarChart`, which
@@ -1329,10 +1331,12 @@ const WaterfallChartUnscoped = forwardRef<HTMLDivElement, WaterfallChartProps>(
  * @avoidWhen there is no meaningful running total — use diverging bars instead
  */
 export const WaterfallChart = forwardRef<HTMLDivElement, WaterfallChartProps>(
-  function WaterfallChart({ messages, ...props }, ref) {
+  function WaterfallChart({ messages, onAnnotationChange, onPartSelect, ...props }, ref) {
     return (
       <ChartMessagesScope messages={messages}>
-        <WaterfallChartUnscoped {...props} ref={ref} />
+        <ChartEditingProvider onAnnotationChange={onAnnotationChange} onPartSelect={onPartSelect}>
+          <WaterfallChartUnscoped {...props} ref={ref} />
+        </ChartEditingProvider>
       </ChartMessagesScope>
     );
   },

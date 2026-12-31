@@ -1,5 +1,6 @@
 "use client";
 
+import type { ChartEditingProps } from "./annotations/chart-editing-context";
 import { getChartChildComponentName } from "./chart-defs";
 import { ChartLegendHoverProvider } from "./legend/legend-hover";
 import { ChartParentSize } from "./chart-parent-size";
@@ -1084,7 +1085,7 @@ export interface ComposedChartProps {
 }
 
 // Annotations — RM-111
-export interface ComposedChartProps {
+export interface ComposedChartProps extends ChartEditingProps {
   /** Declarative annotations in data units: text notes, ranges, reference lines, row notes. */
   annotations?: readonly ChartAnnotation[];
 }

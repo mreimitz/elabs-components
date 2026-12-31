@@ -1,5 +1,6 @@
 "use client";
 
+import type { ChartEditingProps } from "./annotations/chart-editing-context";
 import { getChartChildComponentName } from "./chart-defs";
 import { ChartParentSize } from "./chart-parent-size";
 import type { Transition } from "motion/react";
@@ -708,7 +709,7 @@ const AreaChartPlot = forwardRef<HTMLDivElement, AreaChartPlotProps>(function Ar
 });
 
 // Annotations — RM-111
-export interface AreaChartProps {
+export interface AreaChartProps extends ChartEditingProps {
   /** Declarative annotations in data units: text notes, ranges, reference lines, row notes. */
   annotations?: readonly ChartAnnotation[];
 }

@@ -1,0 +1,581 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { scaleBand, scaleLinear, scaleLog, scaleTime } from "@visx/scale";
+import { type ReactElement, useState } from "react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+vi.mock("../chart-parent-size", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- vi.mock factory is hoisted; lazy require avoids TDZ
+  const React = require("react");
+  return {
+    ChartParentSize: ({
+      children,
+    }: {
+      children: (size: { width: number; height: number }) => React.ReactNode;
+    }) => React.createElement("div", null, children({ width: 900, height: 400 })),
+  };
+});
+const MEASURED_BOX = { width: 900, height: 400 };
+vi.mock("../layout-size", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useLayoutMeasure: () => [() => undefined, MEASURED_BOX],
+}));
+
+import { ChartFrame } from "../../chart-frame/chart-frame";
+import { Bar } from "../bar";
+import { BarChart } from "../bar-chart";
+import { BarValueAxis } from "../bar-value-axis";
+import { BarXAxis } from "../bar-x-axis";
+import { BarYAxis } from "../bar-y-axis";
+import { ChartConfigProvider } from "../chart-config-context";
+import { DumbbellChart } from "../dumbbell-chart";
+import { Line } from "../line";
+import { LineChart } from "../line-chart";
+import { WaterfallChart } from "../waterfall-chart";
+import { XAxis } from "../x-axis";
+import { YAxis } from "../y-axis";
+import type { AnnotationPosition, ChartAnnotation } from "./annotation-types";
+import {
+  type AnnotationScales,
+  bandAxis,
+  categoryValueScales,
+  moveAnnotation,
+  timeAxis,
+  valueAxis,
+} from "./resolve-annotation-position";
+
+afterEach(cleanup);
+
+beforeAll(() => {
+  Object.defineProperty(SVGElement.prototype, "getTotalLength", {
+    configurable: true,
+    value: () => 100,
+  });
+  // jsdom ships no PointerEvent: a MouseEvent carrying the pointer fields.
+  if (typeof globalThis.PointerEvent === "undefined") {
+    class PointerEventPolyfill extends MouseEvent {
+      pointerId: number;
+      pointerType: string;
+      constructor(type: string, init: PointerEventInit = {}) {
+        super(type, init);
+        this.pointerId = init.pointerId ?? 0;
+        this.pointerType = init.pointerType ?? "";
+      }
+    }
+    globalThis.PointerEvent = PointerEventPolyfill as unknown as typeof PointerEvent;
+  }
+});
+
+const DAYS = Array.from({ length: 11 }, (_, i) => ({
+  date: new Date(2024, 0, i + 1),
+  week: i,
+  sales: 10 + i * 8,
+}));
+
+type Kit = { onAnnotationChange: ReturnType<typeof vi.fn>; onPartSelect?: () => void };
+
+/** A controlled chart: a reported position is written back into the annotation. */
+function Controlled({
+  initial,
+  kit,
+  children,
+}: {
+  initial: ChartAnnotation[];
+  kit: Kit;
+  children: (props: {
+    annotations: ChartAnnotation[];
+    onAnnotationChange: (id: string, position: AnnotationPosition) => void;
+  }) => ReactElement;
+}) {
+  const [annotations, setAnnotations] = useState(initial);
+  return children({
+    annotations,
+    onAnnotationChange: (id, position) => {
+      kit.onAnnotationChange(id, position);
+      setAnnotations((all) =>
+        all.map((a) => (a.id === id ? ({ ...a, ...position } as ChartAnnotation) : a)),
+      );
+    },
+  });
+}
+
+function renderLine(annotation: ChartAnnotation, xDataKey: "date" | "week" = "date") {
+  const kit: Kit = { onAnnotationChange: vi.fn() };
+  render(
+    <Controlled initial={[annotation]} kit={kit}>
+      {(props) => (
+        <LineChart
+          animationDuration={0}
+          data={DAYS}
+          xDataKey={xDataKey}
+          xScale={xDataKey === "week" ? "linear" : undefined}
+          {...props}
+        >
+          <Line dataKey="sales" />
+        </LineChart>
+      )}
+    </Controlled>,
+  );
+  return kit;
+}
+
+const handle = () => screen.getByRole("button", { name: /annotation/i });
+const box = (el: HTMLElement) => ({
+  left: Number.parseFloat(el.style.left),
+  top: Number.parseFloat(el.style.top),
+});
+
+function drag(el: HTMLElement, dx: number, dy: number, { drop = true } = {}) {
+  fireEvent.pointerDown(el, { button: 0, clientX: 100, clientY: 100, pointerId: 1 });
+  fireEvent.pointerMove(el, { clientX: 100 + dx / 2, clientY: 100 + dy / 2, pointerId: 1 });
+  fireEvent.pointerMove(el, { clientX: 100 + dx, clientY: 100 + dy, pointerId: 1 });
+  if (!drop) return;
+  fireEvent.pointerUp(el, { clientX: 100 + dx, clientY: 100 + dy, pointerId: 1 });
+  fireEvent.click(el, { detail: 1 });
+}
+
+const NOTE: ChartAnnotation = {
+  id: "note",
+  kind: "text",
+  x: new Date(2024, 0, 3),
+  y: 50,
+  text: "Launch",
+};
+
+describe("onAnnotationChange by drag", () => {
+  it("reports a text note's id and position on a time axis, once, on drop", () => {
+    const kit = renderLine(NOTE);
+    // 11 days over an 820px plot: 82px is one day.
+    drag(handle(), 164, 0, { drop: false });
+    expect(kit.onAnnotationChange).not.toHaveBeenCalled();
+    fireEvent.pointerUp(handle(), { clientX: 264, clientY: 100, pointerId: 1 });
+    expect(kit.onAnnotationChange).toHaveBeenCalledTimes(1);
+    expect(kit.onAnnotationChange).toHaveBeenCalledWith("note", {
+      x: new Date(2024, 0, 5),
+      y: 50,
+    });
+  });
+
+  it("moves both edges of a range by the same span and keeps ISO strings", () => {
+    const kit = renderLine({
+      id: "band",
+      kind: "range",
+      x1: "2024-01-02",
+      x2: "2024-01-05",
+      label: "Freeze",
+    });
+    drag(handle(), 82, 40);
+    expect(kit.onAnnotationChange).toHaveBeenCalledWith("band", {
+      x1: "2024-01-03",
+      x2: "2024-01-06",
+    });
+  });
+
+  it("moves a value line and lands where it was dropped", () => {
+    const kit = renderLine({ id: "goal", kind: "line", y: 40, label: "Goal" });
+    const before = box(handle()).top;
+    drag(handle(), 30, -50);
+    const [id, position] = kit.onAnnotationChange.mock.calls[0] as [string, { y: number }];
+    expect(id).toBe("goal");
+    expect(Object.keys(position)).toEqual(["y"]);
+    expect(position.y).toBeGreaterThan(40);
+    expect(box(handle()).top - before).toBeCloseTo(-50, 0);
+  });
+
+  it("reports raw numbers on a linear x axis", () => {
+    const kit = renderLine({ id: "mark", kind: "line", x: 2, label: "Week" }, "week");
+    drag(handle(), 164, 0);
+    const [, position] = kit.onAnnotationChange.mock.calls[0] as [string, { x: number }];
+    expect(position.x).toBeCloseTo(4, 1);
+  });
+
+  it("cancels on Escape and on a second finger, and a press without travel reports nothing", () => {
+    const kit = renderLine(NOTE);
+    const start = box(handle());
+    drag(handle(), 164, 0, { drop: false });
+    expect(box(handle()).left).not.toBe(start.left);
+    fireEvent.keyDown(handle(), { key: "Escape" });
+    expect(box(handle())).toEqual(start);
+    fireEvent.pointerUp(handle(), { pointerId: 1 });
+
+    drag(handle(), 164, 0, { drop: false });
+    fireEvent.pointerDown(document.body, { pointerId: 2, pointerType: "touch" });
+    expect(box(handle())).toEqual(start);
+    fireEvent.pointerUp(handle(), { pointerId: 1 });
+
+    drag(handle(), 1, 1);
+    expect(kit.onAnnotationChange).not.toHaveBeenCalled();
+  });
+
+  it("moves a numbered marker at the narrow tier", () => {
+    const kit: Kit = { onAnnotationChange: vi.fn() };
+    render(
+      <ChartConfigProvider value={{ breakpoint: "narrow" }}>
+        <Controlled initial={[NOTE]} kit={kit}>
+          {(props) => (
+            <LineChart animationDuration={0} data={DAYS} {...props}>
+              <Line dataKey="sales" />
+            </LineChart>
+          )}
+        </Controlled>
+      </ChartConfigProvider>,
+    );
+    drag(handle(), 82, 0);
+    expect(kit.onAnnotationChange).toHaveBeenCalledWith("note", {
+      x: new Date(2024, 0, 4),
+      y: 50,
+    });
+  });
+});
+
+describe("onAnnotationChange by keyboard", () => {
+  it.each<[string, ChartAnnotation, string, number, number]>([
+    ["text", NOTE, "ArrowRight", 164, 0],
+    [
+      "range",
+      { id: "r", kind: "range", x1: new Date(2024, 0, 2), x2: new Date(2024, 0, 4), label: "R" },
+      "ArrowRight",
+      164,
+      0,
+    ],
+    ["line", { id: "l", kind: "line", x: new Date(2024, 0, 6), label: "L" }, "ArrowLeft", -164, 0],
+  ])("two arrow presses on a %s equal the drag of the same distance", (_, a, key, dx, dy) => {
+    const byDrag = renderLine(a);
+    drag(handle(), dx, dy);
+    cleanup();
+    const byKey = renderLine(a);
+    fireEvent.keyDown(handle(), { key });
+    fireEvent.keyDown(handle(), { key });
+    expect(byKey.onAnnotationChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(handle(), { key: "Enter" });
+    expect(byKey.onAnnotationChange.mock.calls).toEqual(byDrag.onAnnotationChange.mock.calls);
+    expect(byKey.onAnnotationChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("equals a drag on a linear value axis", () => {
+    const line: ChartAnnotation = { id: "l", kind: "line", y: 40, label: "L" };
+    const byKey = renderLine(line);
+    const before = box(handle()).top;
+    for (let i = 0; i < 3; i++) fireEvent.keyDown(handle(), { key: "ArrowUp" });
+    fireEvent.blur(handle());
+    const travelled = box(handle()).top - before;
+    cleanup();
+    const byDrag = renderLine(line);
+    drag(handle(), 0, travelled);
+    expect(byDrag.onAnnotationChange.mock.calls).toEqual(byKey.onAnnotationChange.mock.calls);
+  });
+
+  it("announces politely, and Escape restores without reporting", () => {
+    const kit = renderLine(NOTE);
+    const start = box(handle());
+    fireEvent.keyDown(handle(), { key: "ArrowRight" });
+    const status = document.querySelector(
+      '[data-slot="chart-annotation-handles"] [role="status"]',
+    ) as HTMLElement;
+    expect(status).toHaveAttribute("aria-live", "polite");
+    expect(status.textContent).toContain("Jan 4, 2024");
+    fireEvent.keyDown(handle(), { key: "Escape" });
+    fireEvent.blur(handle());
+    expect(box(handle())).toEqual(start);
+    expect(status.textContent).toContain("cancelled");
+    expect(kit.onAnnotationChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("moveAnnotation on every axis", () => {
+  const size = { innerWidth: 500, innerHeight: 300 };
+  const linear = valueAxis(scaleLinear({ domain: [0, 100], range: [300, 0] }) as never);
+  const line = (value: number | string | Date, axis: "x" | "y"): ChartAnnotation =>
+    ({ id: "a", kind: "line", [axis]: value }) as unknown as ChartAnnotation;
+
+  it("log: the same distance multiplies, and both range edges keep their ratio", () => {
+    const y = valueAxis(scaleLog({ domain: [1, 1000], range: [300, 0] }) as never);
+    const scales: AnnotationScales = { x: linear, y, ...size };
+    expect((moveAnnotation(line(10, "y"), scales, 0, -100) as { y: number }).y).toBeCloseTo(100, 0);
+    const moved = moveAnnotation({ kind: "range", y1: 1, y2: 10 }, scales, 0, -100) as {
+      y1: number;
+      y2: number;
+    };
+    expect(moved.y2 / moved.y1).toBeCloseTo(10, 0);
+  });
+
+  it("time: hourly charts move by the hour or finer, written like the declared string", () => {
+    const x = timeAxis(
+      scaleTime({ domain: [new Date(2024, 0, 1), new Date(2024, 0, 2)], range: [0, 480] }) as never,
+    );
+    const moved = moveAnnotation(line("2024-01-01T06:00", "x"), { x, y: linear, ...size }, 40, 0);
+    expect(moved).toEqual({ x: "2024-01-01T08:00" });
+  });
+
+  it("category: moves whole categories and stops at the last one", () => {
+    const x = bandAxis(scaleBand({ domain: ["a", "b", "c"], range: [0, 300] }) as never);
+    const scales: AnnotationScales = { x, y: linear, ...size, category: "x" };
+    expect(moveAnnotation(line("a", "x"), scales, 110, 0)).toEqual({ x: "b" });
+    expect(moveAnnotation(line("a", "x"), scales, 9999, 0)).toEqual({ x: "c" });
+    expect(moveAnnotation({ kind: "range", x1: "a", x2: "b" }, scales, 9999, 0)).toEqual({
+      x1: "b",
+      x2: "c",
+    });
+  });
+
+  it("horizontal bars: the value runs along x, a row note changes row", () => {
+    const scales = categoryValueScales({
+      categories: ["a", "b", "c"],
+      categoryAxis: "y",
+      valueScale: scaleLinear({ domain: [0, 100], range: [0, 500] }) as never,
+      ...size,
+    });
+    expect(moveAnnotation(line(20, "x"), scales, 50, 80)).toEqual({ x: 30 });
+    expect(moveAnnotation({ kind: "row", category: "a", text: "n" }, scales, 50, 100)).toEqual({
+      category: "b",
+    });
+  });
+
+  it("does not move along an axis without an inverse", () => {
+    const flat = { point: () => 10, span: () => undefined };
+    expect(moveAnnotation(line(5, "y"), { x: flat, y: flat, ...size }, 0, 40)).toEqual({ y: 5 });
+  });
+});
+
+const ROWS = [
+  { name: "North", now: 40, before: 20 },
+  { name: "South", now: 70, before: 50 },
+  { name: "West", now: 90, before: 60 },
+];
+
+describe("containers", () => {
+  it("horizontal BarChart: a value line moves along x", () => {
+    const kit: Kit = { onAnnotationChange: vi.fn() };
+    render(
+      <Controlled initial={[{ id: "goal", kind: "line", x: 40, label: "Goal" }]} kit={kit}>
+        {(props) => (
+          <BarChart animationDuration={0} data={ROWS} orientation="horizontal" {...props}>
+            <Bar dataKey="now" />
+          </BarChart>
+        )}
+      </Controlled>,
+    );
+    const before = box(handle()).left;
+    drag(handle(), 60, 0);
+    expect((kit.onAnnotationChange.mock.calls[0]?.[1] as { x: number }).x).toBeGreaterThan(40);
+    expect(box(handle()).left - before).toBeCloseTo(60, 0);
+  });
+
+  it("DumbbellChart: a row note moves to another category", () => {
+    const kit: Kit = { onAnnotationChange: vi.fn() };
+    render(
+      <Controlled initial={[{ id: "row", kind: "row", category: "North", text: "Up" }]} kit={kit}>
+        {(props) => (
+          <DumbbellChart
+            category="name"
+            data={ROWS}
+            endKey="now"
+            startKey="before"
+            {...(props as object)}
+          />
+        )}
+      </Controlled>,
+    );
+    fireEvent.keyDown(handle(), { key: "ArrowDown" });
+    fireEvent.keyDown(handle(), { key: "Enter" });
+    expect(kit.onAnnotationChange).toHaveBeenCalledWith("row", { category: "South" });
+  });
+});
+
+describe("without the callbacks", () => {
+  /** Ids from `useId` differ between two renders of the same markup. */
+  const stable = (html: string) =>
+    html.replace(/[«_:]r[\w]+[»_:]/g, "ID").replace(/_r_\w+_/g, "ID");
+  const chart = (withIds: boolean, extra: object = {}) => (
+    <LineChart
+      animationDuration={0}
+      annotations={[
+        { ...NOTE, id: withIds ? "note" : undefined },
+        { id: withIds ? "goal" : undefined, kind: "line", y: 40, label: "Goal" },
+      ]}
+      data={DAYS}
+      legend
+      {...extra}
+    >
+      <Line dataKey="sales" />
+      <XAxis />
+      <YAxis />
+    </LineChart>
+  );
+
+  it("adds nothing to the DOM, ids or not", () => {
+    const plain = render(chart(false)).container.innerHTML;
+    cleanup();
+    const withIds = render(chart(true)).container;
+    expect(stable(withIds.innerHTML)).toBe(stable(plain));
+    expect(
+      withIds.querySelector(
+        '[data-slot="chart-annotation-handles"], [data-slot="chart-axis-part"], [data-slot="chart-series-part"], [data-series-key]',
+      ),
+    ).toBeNull();
+    cleanup();
+    // The check above can fail: the callbacks do add targets.
+    const live = render(chart(true, { onPartSelect: vi.fn() })).container;
+    expect(live.querySelector('[data-slot="chart-annotation-handles"]')).not.toBeNull();
+  });
+
+  it("an annotation without an id is neither movable nor selectable", () => {
+    render(chart(false, { onAnnotationChange: vi.fn(), onPartSelect: vi.fn() }));
+    expect(document.querySelector('[data-slot="chart-annotation-handle"]')).toBeNull();
+  });
+
+  it("stands down when the host turns interactions off", () => {
+    render(
+      <ChartConfigProvider value={{ interactions: { active: false, select: false } }}>
+        {chart(true, { onAnnotationChange: vi.fn(), onPartSelect: vi.fn() })}
+      </ChartConfigProvider>,
+    );
+    expect(document.querySelector('[data-slot="chart-annotation-handle"]')).toBeNull();
+    expect(document.querySelector('[data-slot="chart-axis-part"]')).toBeNull();
+  });
+});
+
+describe("onPartSelect", () => {
+  function renderParts() {
+    const onPartSelect = vi.fn();
+    const onDatapointClick = vi.fn();
+    const { container } = render(
+      <LineChart
+        animationDuration={0}
+        annotations={[NOTE]}
+        data={DAYS}
+        legend
+        onDatapointClick={onDatapointClick}
+        onPartSelect={onPartSelect}
+      >
+        <Line dataKey="sales" />
+        <XAxis />
+        <YAxis />
+      </LineChart>,
+    );
+    return { container, onDatapointClick, onPartSelect };
+  }
+
+  it("reports each part's kind and key and never the datapoint", () => {
+    const { onDatapointClick, onPartSelect } = renderParts();
+    const click = (name: RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+    click(/select x axis/i);
+    expect(onPartSelect).toHaveBeenLastCalledWith({ kind: "axis", key: "x" });
+    click(/select y axis/i);
+    expect(onPartSelect).toHaveBeenLastCalledWith({ kind: "axis", key: "y" });
+    click(/^annotation: launch/i);
+    expect(onPartSelect).toHaveBeenLastCalledWith({ kind: "annotation", key: "note" });
+    click(/select series sales/i);
+    expect(onPartSelect).toHaveBeenLastCalledWith({ kind: "series", key: "sales" });
+    click(/^sales$/i);
+    expect(onPartSelect).toHaveBeenLastCalledWith({ kind: "legend-item", key: "sales" });
+    expect(onPartSelect).toHaveBeenCalledTimes(5);
+    expect(onDatapointClick).not.toHaveBeenCalled();
+  });
+
+  it("a click on the line selects its series; a click away from it stays a datapoint click", async () => {
+    const { container, onDatapointClick, onPartSelect } = renderParts();
+    const plot = container.querySelector("svg > g") as SVGGElement;
+    const target = container.querySelector<HTMLElement>(
+      '[data-slot="chart-datapoint-layer-target"][data-target-id="sales:5"]',
+    ) as HTMLElement;
+    const x = box(target).left + Number.parseFloat(target.style.width) / 2;
+    const y = box(target).top + Number.parseFloat(target.style.height) / 2;
+    await waitFor(() => {
+      fireEvent.click(plot, { clientX: x, clientY: y });
+      expect(onPartSelect).toHaveBeenCalledWith({ kind: "series", key: "sales" });
+    });
+    expect(onDatapointClick).not.toHaveBeenCalled();
+    onPartSelect.mockClear();
+    fireEvent.click(plot, { clientX: x, clientY: y + 90 });
+    expect(onPartSelect).not.toHaveBeenCalled();
+    expect(onDatapointClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("a click on a bar selects its series, and a horizontal chart names its drawn axes", async () => {
+    const onPartSelect = vi.fn();
+    const onDatapointClick = vi.fn();
+    render(
+      <BarChart
+        animationDuration={0}
+        data={ROWS}
+        onDatapointClick={onDatapointClick}
+        onPartSelect={onPartSelect}
+        orientation="horizontal"
+      >
+        <Bar dataKey="now" />
+        <BarYAxis />
+        <BarValueAxis />
+      </BarChart>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /select x axis/i }));
+    fireEvent.click(screen.getByRole("button", { name: /select y axis/i }));
+    fireEvent.click(screen.getByRole("button", { name: /select series now/i }));
+    expect(onPartSelect.mock.calls.map(([part]) => part)).toEqual([
+      { kind: "axis", key: "x" },
+      { kind: "axis", key: "y" },
+      { kind: "series", key: "now" },
+    ]);
+    expect(onDatapointClick).not.toHaveBeenCalled();
+  });
+
+  it("the drag's trailing click selects nothing; a plain click on a movable note selects it", () => {
+    const onPartSelect = vi.fn();
+    render(
+      <LineChart
+        animationDuration={0}
+        annotations={[NOTE]}
+        data={DAYS}
+        onAnnotationChange={vi.fn()}
+        onPartSelect={onPartSelect}
+      >
+        <Line dataKey="sales" />
+      </LineChart>,
+    );
+    drag(handle(), 164, 0);
+    expect(onPartSelect).not.toHaveBeenCalled();
+    drag(handle(), 0, 0);
+    expect(onPartSelect).toHaveBeenCalledWith({ kind: "annotation", key: "note" });
+  });
+
+  it("WaterfallChart and vertical BarChart report their annotations and axes", () => {
+    const onPartSelect = vi.fn();
+    render(
+      <>
+        <WaterfallChart
+          annotations={[{ id: "goal", kind: "line", y: 50, label: "Goal" }]}
+          data={[
+            { label: "Start", value: 40 },
+            { label: "Won", value: 20 },
+          ]}
+          onPartSelect={onPartSelect}
+        />
+        <BarChart animationDuration={0} data={ROWS} onPartSelect={onPartSelect}>
+          <Bar dataKey="now" />
+          <BarXAxis />
+        </BarChart>
+      </>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /annotation: goal/i }));
+    expect(onPartSelect).toHaveBeenLastCalledWith({ kind: "annotation", key: "goal" });
+    const axes = screen.getAllByRole("button", { name: /select x axis/i });
+    fireEvent.click(axes[axes.length - 1] as HTMLElement);
+    expect(onPartSelect).toHaveBeenLastCalledWith({ kind: "axis", key: "x" });
+  });
+
+  it("ChartFrame reports its title, and draws the same title without the callback", () => {
+    const onPartSelect = vi.fn();
+    const { rerender, container } = render(
+      <ChartFrame title="Revenue is up">
+        <p>body</p>
+      </ChartFrame>,
+    );
+    expect(container.querySelector('[data-slot="chart-title-part"]')).toBeNull();
+    rerender(
+      <ChartFrame onPartSelect={onPartSelect} title="Revenue is up">
+        <p>body</p>
+      </ChartFrame>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /select chart title/i }));
+    expect(onPartSelect).toHaveBeenCalledWith({ kind: "title" });
+  });
+});

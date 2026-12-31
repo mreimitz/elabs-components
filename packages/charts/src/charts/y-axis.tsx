@@ -11,6 +11,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { cn, useLocale } from "@elabs-ai/components-ui";
+import { ChartAxisPart } from "./chart-axis-part";
 import { AxisTitle, type AxisTitlePlacement } from "./axis-title";
 import { useChartValueSetFormatter } from "./chart-formatters";
 import type { ChartValueFormat } from "./value-format";
@@ -28,6 +29,7 @@ import {
 import { seriesLabelInk } from "./labels/series-label-ink";
 import {
   type AxisDomain,
+  DEFAULT_Y_AXIS_ID,
   normalizeYAxisId,
   type ValueScaleType,
   type YAxisOrientation,
@@ -292,79 +294,84 @@ const YAxisInner = memo(function YAxisInner({
       titleNode
     );
 
-  return createPortal(
-    <div
-      className="pointer-events-none absolute inset-0"
-      data-label-placement={labelPlacement}
-      data-series-color={matchedInk ? "" : undefined}
-      data-slot="y-axis"
-      data-tick-count={ticks.length}
-      style={matchedInk ? { color: matchedInk } : undefined}
-    >
-      <div className="absolute top-0 bottom-0" style={columnStyle}>
-        {ticks.map((tick) => (
-          <div
-            className="absolute flex items-center"
-            key={tick.value}
-            style={{
-              // RM-127 (a-4/#609): position via `transform`, not `top` — `top`
-              // is a layout property, so N ticks each transitioning it fire N
-              // independent reflows per frame. Under load the browser can miss
-              // a frame for one tick but not its neighbour, and the two
-              // desync mid-tween — briefly rendering on top of each other
-              // before both settle at their (never-conflicting) final rows.
-              // `transform` is compositor-only: every tick's move is folded
-              // into the SAME rasterized layer update, so they stay in
-              // lockstep for the whole transition, every frame.
-              top: 0,
-              transform: `translateY(${tick.y}px) ${isInside ? "translateY(-100%)" : "translateY(-50%)"}`,
-              transition: `transform ${Y_AXIS_POSITION_TWEEN_MS}ms cubic-bezier(${LINE_LOADING_PULSE_EASE.join(", ")})`,
-              ...(isInside
-                ? isLeft
-                  ? { left: 0, justifyContent: "flex-start", paddingBottom: 2 }
-                  : { right: 0, justifyContent: "flex-end", paddingBottom: 2 }
-                : isLeft
-                  ? { right: 0, justifyContent: "flex-end", paddingRight: 8 }
-                  : { left: 0, justifyContent: "flex-start", paddingLeft: 8 }),
-            }}
-          >
-            {/* RM-109: a unit-bearing tick ("700 km") is the widest label the
+  return (
+    <>
+      <ChartAxisPart axis={axisKey === DEFAULT_Y_AXIS_ID ? "y" : "y2"} side={position} />
+      {createPortal(
+        <div
+          className="pointer-events-none absolute inset-0"
+          data-label-placement={labelPlacement}
+          data-series-color={matchedInk ? "" : undefined}
+          data-slot="y-axis"
+          data-tick-count={ticks.length}
+          style={matchedInk ? { color: matchedInk } : undefined}
+        >
+          <div className="absolute top-0 bottom-0" style={columnStyle}>
+            {ticks.map((tick) => (
+              <div
+                className="absolute flex items-center"
+                key={tick.value}
+                style={{
+                  // RM-127 (a-4/#609): position via `transform`, not `top` — `top`
+                  // is a layout property, so N ticks each transitioning it fire N
+                  // independent reflows per frame. Under load the browser can miss
+                  // a frame for one tick but not its neighbour, and the two
+                  // desync mid-tween — briefly rendering on top of each other
+                  // before both settle at their (never-conflicting) final rows.
+                  // `transform` is compositor-only: every tick's move is folded
+                  // into the SAME rasterized layer update, so they stay in
+                  // lockstep for the whole transition, every frame.
+                  top: 0,
+                  transform: `translateY(${tick.y}px) ${isInside ? "translateY(-100%)" : "translateY(-50%)"}`,
+                  transition: `transform ${Y_AXIS_POSITION_TWEEN_MS}ms cubic-bezier(${LINE_LOADING_PULSE_EASE.join(", ")})`,
+                  ...(isInside
+                    ? isLeft
+                      ? { left: 0, justifyContent: "flex-start", paddingBottom: 2 }
+                      : { right: 0, justifyContent: "flex-end", paddingBottom: 2 }
+                    : isLeft
+                      ? { right: 0, justifyContent: "flex-end", paddingRight: 8 }
+                      : { left: 0, justifyContent: "flex-start", paddingLeft: 8 }),
+                }}
+              >
+                {/* RM-109: a unit-bearing tick ("700 km") is the widest label the
                 axis paints — without `whitespace-nowrap` it wraps onto a
                 second line at narrow widths and crowds the tick below it
                 (same fix x-axis.tsx already has for its own tick labels). */}
-            <span
-              className={cn(
-                "whitespace-nowrap text-meta",
-                // RM-121: the matched ink rides on the root's `color`.
-                matchedInk ? "text-current" : "text-chart-label",
-              )}
-            >
-              {tick.label}
-              {titleJoinsTopLabel && tick.value === topTickValue ? (
-                <>
-                  {" "}
-                  <span className="font-medium">{title}</span>
-                </>
-              ) : null}
-            </span>
+                <span
+                  className={cn(
+                    "whitespace-nowrap text-meta",
+                    // RM-121: the matched ink rides on the root's `color`.
+                    matchedInk ? "text-current" : "text-chart-label",
+                  )}
+                >
+                  {tick.label}
+                  {titleJoinsTopLabel && tick.value === topTickValue ? (
+                    <>
+                      {" "}
+                      <span className="font-medium">{title}</span>
+                    </>
+                  ) : null}
+                </span>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-      {titleJoinsTopLabel ? null : (
-        <AxisTitle
-          height={height}
-          innerHeight={innerHeight}
-          innerWidth={innerWidth}
-          margin={margin}
-          placement={titlePlacement}
-          side={position}
-          width={width}
-        >
-          {heading}
-        </AxisTitle>
+          {titleJoinsTopLabel ? null : (
+            <AxisTitle
+              height={height}
+              innerHeight={innerHeight}
+              innerWidth={innerWidth}
+              margin={margin}
+              placement={titlePlacement}
+              side={position}
+              width={width}
+            >
+              {heading}
+            </AxisTitle>
+          )}
+        </div>,
+        container,
       )}
-    </div>,
-    container,
+    </>
   );
 });
 

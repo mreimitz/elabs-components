@@ -14,7 +14,12 @@ import { a11yGroup, field } from "@elabs-ai/components-ui/definition";
 
 import { DEFAULT_CHART_STATUS } from "../charts/chart-phase";
 import { chartStateGroup } from "../charts/props/chart-state";
-import { analyticsCommons, interactionCommons, selectionCommons } from "../charts/props/commons";
+import {
+  analyticsCommons,
+  interactionCommons,
+  selectionCommons,
+  editingCommons,
+} from "../charts/props/commons";
 import { dataLabelsGroup } from "../charts/props/data-labels";
 import { frameSizeGroup } from "../charts/props/frame-size";
 import { valueFormatGroup } from "../charts/props/value-format";
@@ -159,7 +164,11 @@ export const WATERFALL_CHART = /* @__PURE__ */ defineChart<WaterfallChartProps>(
     annotations: annotationsField,
     status: chartStateGroup.fields.status,
   },
-  codeOnly: [...interactionCommons.codeOnly, ...selectionCommons.codeOnly],
+  codeOnly: [
+    ...editingCommons.codeOnly,
+    ...interactionCommons.codeOnly,
+    ...selectionCommons.codeOnly,
+  ],
   defaults: {
     connectors: true,
     dataFormat: "differences",

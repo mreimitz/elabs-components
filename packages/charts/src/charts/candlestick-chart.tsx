@@ -1,5 +1,6 @@
 "use client";
 
+import type { ChartEditingProps } from "./annotations/chart-editing-context";
 import { ChartParentSize } from "./chart-parent-size";
 import { useChartEnterReveal, useDateBisector } from "./cartesian-shell-hooks";
 import { isChartDefsComponent, isNamedChartChild } from "./chart-defs";
@@ -69,6 +70,7 @@ export interface OHLCDataPoint {
 
 export interface CandlestickChartProps
   extends
+    ChartEditingProps,
     Omit<ChartNavigatorProps, "maxVisibleItems" | "windowDomain">,
     FrameSizeGroupProps,
     Pick<ChartStateGroupProps, "status"> {
