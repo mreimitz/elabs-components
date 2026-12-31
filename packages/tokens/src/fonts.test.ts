@@ -29,7 +29,7 @@ import { dirname, join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { ENGINE_CSS_PATH } from "./_theme-css-source";
+import { ENGINE_CSS_PATH, readThemeCss } from "./_theme-css-source";
 
 const FONTS_DIR = join(dirname(ENGINE_CSS_PATH), "fonts");
 
@@ -132,5 +132,50 @@ describe("Inter ships as WOFF2 with full-script coverage (#16)", () => {
       if (entry === "OFL.txt") continue;
       expect(entry.endsWith(".woff2"), entry).toBe(true);
     }
+  });
+});
+
+describe("Inter Fallback stands in for Inter without moving text", () => {
+  const css = readThemeCss();
+  const faces = [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)]
+    .map((m) => m[1] ?? "")
+    .filter((body) => /font-family:\s*"Inter Fallback"/.test(body));
+  const percent = (body: string, descriptor: string) =>
+    Number(new RegExp(`${descriptor}:\\s*([\\d.]+)%`).exec(body)?.[1]);
+
+  it("covers every weight from 100 to 900 once, without a gap", () => {
+    const ranges = faces.map((body) =>
+      (/font-weight:\s*(\d+) (\d+)/.exec(body) ?? []).slice(1).map(Number),
+    );
+    expect(ranges[0]?.[0]).toBe(100);
+    expect(ranges.at(-1)?.[1]).toBe(900);
+    for (let i = 1; i < ranges.length; i++) {
+      expect(ranges[i]?.[0]).toBe((ranges[i - 1]?.[1] ?? 0) + 1);
+    }
+  });
+
+  it("only uses installed fonts, including one that Linux ships", () => {
+    for (const body of faces) {
+      expect(body).not.toContain("url(");
+      expect(body).toContain('local("Arial');
+      expect(body).toContain('local("Liberation Sans');
+    }
+  });
+
+  it("keeps Inter's own ascent and descent after the resize", () => {
+    for (const body of faces) {
+      const scale = percent(body, "size-adjust") / 100;
+      expect(percent(body, "ascent-override") * scale).toBeCloseTo(96.875, 1);
+      expect(percent(body, "descent-override") * scale).toBeCloseTo(24.12, 1);
+    }
+  });
+
+  it("follows Inter in every built-in sans and display stack", () => {
+    const stacks = [...css.matchAll(/--font-(?:sans|display):\s*([^;]+);/g)]
+      .map((m) => m[1] ?? "")
+      .filter((stack) => /\bInter\b/.test(stack));
+    // :root's sans, plus sans and display in light and dark.
+    expect(stacks).toHaveLength(5);
+    for (const stack of stacks) expect(stack).toMatch(/^"?Inter"?, "Inter Fallback", /);
   });
 });
