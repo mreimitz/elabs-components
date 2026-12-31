@@ -33,6 +33,7 @@ import {
   type RowModel as V9RowModel,
   type Table as V9Table,
   type SortFnOption,
+  type TableFeature,
   type TableFeatures,
 } from "@tanstack/react-table";
 import type {
@@ -216,6 +217,72 @@ type RowModelFactory<TData extends RowData> = (
   table: V9Table<DataTableFeatures, TData>,
 ) => () => RowModel<TData>;
 
+/**
+ * TanStack's filter and grouping features give every row three empty lookup
+ * objects at construction, whether or not anything filters or groups. Across
+ * 50,000 rows that is real mount time and memory (#602), so DataTable's rows
+ * create each of them when it is first read instead.
+ */
+function lazyRowMaps(prototype: object, keys: readonly string[]) {
+  for (const key of keys) {
+    // An own, enumerable backing field, so TanStack's row clones carry it over.
+    const field = `_lazy_${key}`;
+    Object.defineProperty(prototype, key, {
+      configurable: true,
+      get(this: Record<string, unknown>) {
+        return (this[field] ??= Object.create(null) as object);
+      },
+      set(this: Record<string, unknown>, value: unknown) {
+        this[field] = value;
+      },
+    });
+  }
+}
+
+const { columnFilteringFeature, columnGroupingFeature } = stockFeatures;
+const lazyRowMapFeatures = {
+  columnFilteringFeature: {
+    ...columnFilteringFeature,
+    initRowInstanceData: undefined,
+    assignRowPrototype: (prototype, table) => {
+      columnFilteringFeature.assignRowPrototype?.(prototype, table);
+      lazyRowMaps(prototype, ["columnFilters", "columnFiltersMeta"]);
+    },
+  } satisfies TableFeature,
+  columnGroupingFeature: {
+    ...columnGroupingFeature,
+    initRowInstanceData: undefined,
+    assignRowPrototype: (prototype, table) => {
+      columnGroupingFeature.assignRowPrototype?.(prototype, table);
+      lazyRowMaps(prototype, ["_groupingValuesCache"]);
+    },
+  } satisfies TableFeature,
+};
+
+/**
+ * With no filter active TanStack still walks every row to blank its filter
+ * results. Rows that were never filtered have nothing to blank, so the pass
+ * starts with the table's first active filter and runs as TanStack's own from
+ * then on.
+ */
+function skipIdleFilterPass<TData extends RowData>(
+  factory: RowModelFactory<TData>,
+): RowModelFactory<TData> {
+  return (table) => {
+    const compute = factory(table);
+    let everFiltered = false;
+    return () => {
+      if (!everFiltered) {
+        const globalFilter: unknown = table.atoms.globalFilter.get();
+        everFiltered =
+          table.atoms.columnFilters.get().length > 0 ||
+          (globalFilter !== undefined && globalFilter !== null && globalFilter !== "");
+      }
+      return everFiltered ? compute() : table.getPreFilteredRowModel();
+    };
+  };
+}
+
 export interface DataTableFeatureOptions<TData extends RowData> {
   /** Wraps the filtered row model (e.g. to take sticky rows out of the flow). */
   wrapFiltered?: (factory: RowModelFactory<TData>) => RowModelFactory<TData>;
@@ -235,7 +302,9 @@ export interface DataTableFeatureOptions<TData extends RowData> {
 export function createDataTableFeatures<TData extends RowData>(
   options: DataTableFeatureOptions<TData>,
 ): DataTableFeatures {
-  const filtered = createFilteredRowModel<DataTableFeatures, TData>() as RowModelFactory<TData>;
+  const filtered = skipIdleFilterPass(
+    createFilteredRowModel<DataTableFeatures, TData>() as RowModelFactory<TData>,
+  );
   const paginated = createPaginatedRowModel<DataTableFeatures, TData>() as RowModelFactory<TData>;
   const paginatedWhenEnabled: RowModelFactory<TData> = (table) => {
     const compute = paginated(table);
@@ -243,6 +312,7 @@ export function createDataTableFeatures<TData extends RowData>(
   };
   return {
     ...stockFeatures,
+    ...lazyRowMapFeatures,
     filterFns: { ...modelAwareFilterFns },
     sortFns: { ...sortFns },
     aggregationFns: { ...aggregationFns },
