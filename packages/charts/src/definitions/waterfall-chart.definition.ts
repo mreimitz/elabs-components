@@ -17,6 +17,7 @@ import { chartStateGroup } from "../charts/props/chart-state";
 import { analyticsCommons, interactionCommons, selectionCommons } from "../charts/props/commons";
 import { dataLabelsGroup } from "../charts/props/data-labels";
 import { frameSizeGroup } from "../charts/props/frame-size";
+import { partialFieldFor } from "../charts/props/typed-field";
 import { valueFormatGroup } from "../charts/props/value-format";
 import type { WaterfallChartProps } from "../charts/waterfall-chart";
 import { annotationsField, classNameField } from "./cartesian-fields";
@@ -142,6 +143,14 @@ export const WATERFALL_CHART = /* @__PURE__ */ defineChart<WaterfallChartProps>(
       description: "Draw each bar as a stack of rungs, one per this much value.",
     }),
     valueFormat: valueFormatGroup.fields.valueFormat,
+    // A predicate function stays code-only.
+    highlightKey: partialFieldFor<WaterfallChartProps["highlightKey"]>()(
+      field.union({
+        of: [field.string(), field.number()],
+        tier: "advanced",
+        description: "The one step that keeps its paint while the others dim.",
+      }),
+    ),
     callouts: field.array({
       of: field.object({
         fields: { label: field.string({ required: true }), note: field.string({ required: true }) },

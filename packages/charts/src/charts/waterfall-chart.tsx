@@ -84,6 +84,8 @@ import {
   type WaterfallEndpointOptions,
   type WaterfallSort,
 } from "./waterfall-steps"; // RM-122
+import { SELECTION_EXCLUDED_OPACITY } from "./chart-opacity";
+import { type ChartHighlightKey, isContextMark } from "./highlight-key";
 import { useChartTranslate } from "./chart-messages";
 import type { ChartMessages } from "./props/messages";
 import { ChartMessagesScope } from "./chart-messages";
@@ -435,6 +437,7 @@ interface WaterfallBarsProps {
    * swing (RM-122) — see `computeWaterfallZoomDomain`. */
   zoomToDifferences?: boolean;
   labels?: WaterfallLabelsConfig;
+  highlightKey?: ChartHighlightKey<WaterfallStep>;
 }
 
 function WaterfallBars({
@@ -449,6 +452,7 @@ function WaterfallBars({
   callouts,
   zoomToDifferences,
   labels,
+  highlightKey,
 }: WaterfallBarsProps) {
   const { barScale, bandWidth, yScale, margin, orientation, innerWidth, innerHeight } = useChart();
   const isHorizontal = orientation === "horizontal";
@@ -1026,7 +1030,14 @@ function WaterfallBars({
 
         return (
           <g key={`waterfall-row-${g.row.index}`}>
-            {paintedShape}
+            {/* The step dims, its value label does not: context stays readable. */}
+            {isContextMark(highlightKey, g.row.label, g.row, g.row.index) ? (
+              <g data-slot="waterfall-chart-context" opacity={SELECTION_EXCLUDED_OPACITY}>
+                {paintedShape}
+              </g>
+            ) : (
+              paintedShape
+            )}
             {labelNode}
           </g>
         );
@@ -1111,6 +1122,11 @@ export interface WaterfallChartProps
   unit?: number;
   /** Value/label format. Default `"compact"`. */
   valueFormat?: ChartValueFormat;
+  /**
+   * The step this chart is about, by `label`, or a test for more than one: it keeps its fill
+   * and the other steps dim. Every value label stays at full strength. Default: none.
+   */
+  highlightKey?: ChartHighlightKey<WaterfallStep>;
   /** The one or two steps that actually explain the bridge, named directly on
    * the chart (see {@link WaterfallCallout}). Default: none. */
   callouts?: WaterfallCallout[];
@@ -1162,6 +1178,7 @@ const WaterfallChartUnscoped = forwardRef<HTMLDivElement, WaterfallChartProps>(
       labels: labelsProp,
       plotHeight,
       height,
+      highlightKey,
       margin,
       maxInteractiveDatapoints,
       negativeFill: negativeFillResolved,
@@ -1307,6 +1324,7 @@ const WaterfallChartUnscoped = forwardRef<HTMLDivElement, WaterfallChartProps>(
               // Zoomed, BarChart's own scale is not the one drawn: `WaterfallBars`
               // draws the zero line itself, and only when its axis holds zero.
               zeroLine={zoomNote ? false : undefined}
+              highlightKey={highlightKey}
               negativeFill={negativeFill}
               positiveFill={positiveFill}
               rows={rows}

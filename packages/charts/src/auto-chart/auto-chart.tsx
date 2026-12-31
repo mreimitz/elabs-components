@@ -146,11 +146,14 @@ import { spacedTopK } from "../charts/line";
 import { resolveChartValueFormatSpec } from "../charts/value-format";
 import { ChartDescriptionNoteContext } from "../charts/chart-a11y";
 import {
-  HIGHLIGHT_SERIES_TYPES,
+  CONTEXT_PANEL_SERIES,
+  HIGHLIGHT_TYPES,
   highlightedMarkNames,
+  pick,
   resolveSpecHighlight,
   type SeriesHighlight,
 } from "./chart-spec-highlight";
+import { FACETED_CHART_TYPES, facetPanelKeys } from "./chart-spec-facet";
 import {
   isChartSeriesToken,
   isChartTone,
@@ -1105,7 +1108,7 @@ function renderChart(
         >
           {pieData.map((_d, i) => (
             // pie slices are position-indexed, so the index is a stable key
-            <PieSlice key={i} index={i} />
+            <PieSlice key={i} dimmed={series[0]?.highlight?.dimmed} index={i} />
           ))}
           {donut ? <PieCenter /> : null}
         </PieChart>
@@ -1297,6 +1300,7 @@ function renderChart(
           yDataKey={yKey}
           valueKey={valueKey}
           variant={type === "calendar" ? "calendar" : "matrix"}
+          {...heatmapHighlightProps(series[0]?.highlight)}
           valueFormat={spec.valueFormat}
           accessibleLabel={spec.title}
           accessibleDescription={spec.description ?? spec.altText}
@@ -1309,6 +1313,7 @@ function renderChart(
     // ── Waterfall ─────────────────────────────────────────────────────────────
     case "waterfall": {
       const valueKey = series[0]?.key ?? "";
+      const isHighlighted = series[0]?.highlight?.isHighlighted;
       const steps: WaterfallDatum[] = resolvedData.map((row) => {
         const label = String(row[x] ?? "");
         return {
@@ -1338,6 +1343,9 @@ function renderChart(
           dataFormat={spec.dataFormat}
           plotHeight={plotHeight}
           orientation={orientation ?? "vertical"}
+          highlightKey={
+            isHighlighted ? (step: WaterfallStep) => isHighlighted({ [x]: step.label }) : undefined
+          }
           sort={waterfallSort}
           subtotalBy={spec.groupBy}
           valueFormat={spec.valueFormat}
@@ -1377,8 +1385,10 @@ function renderChart(
       // the "before"/"after" names a spec author gave them, falling back to
       // the bare key inside `DumbbellChart` itself when a series has none.
       const dots = variant === "dots";
+      const isHighlighted = series[0]?.highlight?.isHighlighted;
       return (
         <DumbbellChart
+          highlightKey={isHighlighted ? (row) => isHighlighted(row.datum) : undefined}
           valueKeys={dots ? (spec.valueKeys ?? [startKey, endKey]) : undefined}
           legend={containerLegend}
           startLabel={dots ? undefined : series.find((s) => s.key === startKey)?.label}
@@ -1883,6 +1893,7 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
   // `series`, or neither yet. These run above the guards below, so they must take a partial spec
   // without throwing; the guards then draw the empty box until the rest lands.
   const highlightType = spec.highlight ? highlightChartType(spec) : null;
+  const highlightRowKey = highlightType === "heatmap" ? secondCategoricalField(spec) : null;
   const series = useMemo(() => {
     const specSeries = Array.isArray(spec.series) ? spec.series : [];
     const keys = specSeries.map((s) => (typeof s === "string" ? s : s.key));
@@ -1891,6 +1902,7 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
       ? resolveSpecHighlight(spec.highlight, {
           type: highlightType,
           x: spec.x,
+          y: highlightRowKey,
           // A diverging bar that is not a stack draws its first series only.
           seriesKeys:
             highlightType === "diverging-bar" && spec.stacked !== "diverging"
@@ -1900,7 +1912,15 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
         })
       : null;
     return normalizeSeries(specSeries, highlightOf);
-  }, [spec.series, spec.highlight, spec.data, spec.x, spec.stacked, highlightType]);
+  }, [
+    spec.series,
+    spec.highlight,
+    spec.data,
+    spec.x,
+    spec.stacked,
+    highlightType,
+    highlightRowKey,
+  ]);
   const timeCoercedData = useMemo(
     () => coerceDatesToDate(Array.isArray(spec.data) ? spec.data : [], spec.x),
     [spec.data, spec.x],
@@ -2233,10 +2253,10 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
 // Highlight — #674
 /** The chart type `highlight` is read for; `null` while the spec is still arriving. */
 function highlightChartType(spec: ChartSpec): ChartType | null {
-  if (spec.type) return HIGHLIGHT_SERIES_TYPES.has(spec.type) ? spec.type : null;
+  if (spec.type && !HIGHLIGHT_TYPES.has(spec.type)) return null;
   if (!Array.isArray(spec.data) || spec.data.length === 0) return null;
   if (!Array.isArray(spec.series) || spec.series.length === 0) return null;
-  return inferChartType(spec);
+  return spec.type ?? inferChartType(spec);
 }
 
 /**
@@ -2247,15 +2267,21 @@ function HighlightNote({
   series,
   rows,
   x,
+  panel,
   children,
 }: {
   series: readonly NormalizedSeries[];
   rows: readonly Record<string, unknown>[];
   x: string;
+  /** The title of a highlighted facet panel, when the panel itself is all that is set apart. */
+  panel?: string;
   children: ReactNode;
 }) {
   const { t, locale } = useLocale();
-  const names = highlightedMarkNames(series, rows, x);
+  const names =
+    panel === undefined
+      ? highlightedMarkNames(series, rows, x)
+      : { series: [panel], categories: [] };
   const list = (items: string[]) =>
     new Intl.ListFormat(locale, { type: "conjunction" }).format(items);
   const note = !names
@@ -2270,9 +2296,6 @@ function HighlightNote({
 }
 
 // ChartMultiples — RM-120
-/** Spec types `ChartSpec.facet` applies to (the rest ignore it). */
-const FACETED_CHART_TYPES: ReadonlySet<ChartType> = new Set(["line", "area", "bar", "pie"]);
-
 /**
  * `facetLegend` → the one shared `ChartLegend` `FacetedAutoChart` mounts
  * above the grid for a faceted line/area/bar/pie spec — same show/hide
@@ -2359,6 +2382,19 @@ function FacetedAutoChart({
     effectiveHidden.size === 0 ? series : series.filter((s) => !effectiveHidden.has(s.key));
 
   const bySeries = typeof facet.by !== "string";
+  // Highlight — #679: the panels that keep their paint; `null` when none is set apart. A list
+  // that names only panels the data does not have highlights nothing.
+  const wantedPanels = pick(
+    spec.highlight?.panels,
+    new Set(
+      facetPanelKeys(
+        facet,
+        series.map((s) => s.key),
+        spec.data,
+      ),
+    ),
+  );
+  const highlightedPanels = wantedPanels?.size ? wantedPanels : null;
   const data = type === "line" || type === "area" ? timeCoercedData : spec.data;
   const grid = (
     <ChartMultiples
@@ -2373,9 +2409,14 @@ function FacetedAutoChart({
       xDataKey={spec.x}
     >
       {(panel) => {
-        const panelSeries = bySeries
+        const ownSeries = bySeries
           ? visibleSeries.filter((s) => s.key === panel.key)
           : visibleSeries;
+        const isContext = highlightedPanels?.has(panel.key) === false;
+        const panelSeries = isContext
+          ? ownSeries.map((s) => ({ ...s, highlight: CONTEXT_PANEL_SERIES }))
+          : ownSeries;
+        const isNamed = highlightedPanels !== null && !isContext;
         const chart = renderChart(
           type,
           { ...spec, data: panel.data, facet: undefined, title: panel.title },
@@ -2388,7 +2429,12 @@ function FacetedAutoChart({
           links,
         );
         return (
-          <HighlightNote series={panelSeries} rows={panel.data} x={spec.x}>
+          <HighlightNote
+            panel={isNamed && ownSeries.every((s) => !s.highlight) ? panel.title : undefined}
+            series={panelSeries}
+            rows={panel.data}
+            x={spec.x}
+          >
             {chart}
           </HighlightNote>
         );
@@ -2449,6 +2495,21 @@ function barRichnessProps(spec: ChartSpec) {
       ? { key: spec.comparison.key, label: spec.comparison.label }
       : undefined,
     comparisonLabel: spec.labels?.comparison,
+  };
+}
+
+// Highlight — #679
+/**
+ * `highlight` as the props of a heatmap. Its shade is the value, so nothing dims: rows, columns
+ * or cells are outlined, and the ring on the largest value gives way.
+ */
+function heatmapHighlightProps(highlight: NormalizedSeries["highlight"]) {
+  if (!highlight?.grid) return {};
+  const { rows, columns } = highlight.grid;
+  return {
+    highlight: "none" as const,
+    ...(rows ? { rowHighlight: (label: string) => rows.has(label) } : {}),
+    ...(columns ? { columnHighlight: (label: string) => columns.has(label) } : {}),
   };
 }
 

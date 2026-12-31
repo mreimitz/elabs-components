@@ -1438,3 +1438,129 @@ export const BarHatchedPlan: Story = {
     );
   },
 };
+
+// Waterfall, heatmap and facet options — #679
+
+const cashBridge = [
+  { item: "Opening", amount: 120, role: "total" },
+  { item: "Sales", amount: 48, role: "step" },
+  { item: "Wages", amount: -36, role: "step" },
+  { item: "Rent", amount: -14, role: "step" },
+  { item: "Closing", amount: 118, role: "total" },
+];
+
+/** `kindKey` marks the totals, whatever they are called; `highlight` sets one step apart. */
+export const WaterfallTotalsByColumn: Story = {
+  args: {
+    spec: {
+      type: "waterfall",
+      title: "Wages took most of what sales brought in",
+      description: "Cash from 120 to 118 thousand euros. Sales add 48, wages take 36, rent 14.",
+      x: "item",
+      series: ["amount"],
+      data: cashBridge,
+      kindKey: "role",
+      highlight: { categories: ["Wages"] },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-slot="waterfall-chart-context"]')).toHaveLength(
+        4,
+      ),
+    );
+  },
+};
+
+/** One dumbbell row set apart: the other rows dim, their names stay readable. */
+export const DumbbellHighlight: Story = {
+  args: {
+    spec: {
+      type: "dumbbell",
+      title: "Only the South shrank",
+      description: "Revenue per region before and after. South falls from 18 to 12.",
+      x: "region",
+      series: [
+        { key: "before", label: "2025" },
+        { key: "after", label: "2026" },
+      ],
+      data: [
+        { region: "North", before: 40, after: 52 },
+        { region: "South", before: 18, after: 12 },
+        { region: "West", before: 33, after: 41 },
+        { region: "East", before: 27, after: 30 },
+      ],
+      highlight: { categories: ["South"] },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-slot="dumbbell-chart-context"]')).toHaveLength(
+        3,
+      ),
+    );
+  },
+};
+
+const visitsByHour = ["Mon", "Tue", "Wed", "Thu", "Fri"].flatMap((day, d) =>
+  ["08", "10", "12", "14", "16", "18"].map((hour, h) => ({
+    day,
+    hour,
+    visits: 20 + ((d * 7 + h * 11) % 23) + (day === "Thu" && hour === "12" ? 40 : 0),
+  })),
+);
+
+/** `rows` and `categories` together outline the cell where they cross. */
+export const HeatmapHighlight: Story = {
+  args: {
+    spec: {
+      type: "heatmap",
+      title: "Thursday noon is the rush",
+      description: "Visits per weekday and hour. Thursday at 12 is highest.",
+      x: "hour",
+      y2: "day",
+      series: ["visits"],
+      data: visitsByHour,
+      highlight: { rows: ["Thu"], categories: ["12"] },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot="heatmap-cell-highlight"] rect'),
+      ).toHaveLength(1),
+    );
+  },
+};
+
+const quarterlyByRegion = ["North", "South", "West"].flatMap((region, r) =>
+  ["Q1", "Q2", "Q3", "Q4"].map((quarter, q) => ({
+    region,
+    quarter,
+    revenue: 30 + r * 6 + (region === "West" ? q * 9 : (q % 2) * 4),
+  })),
+);
+
+/** `highlight.panels` sets one facet panel apart from the others. */
+export const FacetPanelHighlight: Story = {
+  args: {
+    spec: {
+      type: "bar",
+      title: "Only the West grew every quarter",
+      description: "Revenue per quarter in three regions. West rises from 42 to 69.",
+      x: "quarter",
+      series: [{ key: "revenue", label: "Revenue" }],
+      data: quarterlyByRegion,
+      facet: { by: "region" },
+      highlight: { panels: ["West"] },
+    } satisfies ChartSpec,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('rect[opacity="0.35"]')).toHaveLength(8),
+    );
+  },
+};

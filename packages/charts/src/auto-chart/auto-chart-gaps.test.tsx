@@ -18,7 +18,8 @@ vi.mock("../charts/chart-parent-size", async () => {
   };
 });
 
-import { WaterfallChart } from "../charts";
+import { DumbbellChart, HeatmapChart, WaterfallChart } from "../charts";
+import { SELECTION_EXCLUDED_OPACITY } from "../charts/chart-opacity";
 import { AutoChart } from "./auto-chart";
 import type { ChartSpec } from "./chart-spec";
 import { explainChartType } from "./infer-chart-type";
@@ -119,5 +120,192 @@ describe("ChartSpec.kindKey", () => {
     expect(
       explainChartType(bridge({ type: undefined, data: steps, kindKey: "role" })).type,
     ).not.toBe("waterfall");
+  });
+});
+
+/** The descriptions of every chart in `root`, as a screen reader gets them. */
+const descriptions = (root: HTMLElement) =>
+  [...root.querySelectorAll('[role="figure"]')].map((figure) => {
+    const id = figure.getAttribute("aria-describedby");
+    return (id && root.ownerDocument.getElementById(id)?.textContent) || "";
+  });
+const DIM = String(SELECTION_EXCLUDED_OPACITY);
+const named = { title: "Sales", description: "By region." };
+
+describe("ChartSpec.highlight on a waterfall step", () => {
+  it("dims the other steps, like WaterfallChart highlightKey, and leaves every label", () => {
+    const auto = draw(
+      <AutoChart
+        spec={bridge({ ...named, kindKey: "role", highlight: { categories: ["Costs"] } })}
+      />,
+    );
+    const context = [...auto.querySelectorAll('[data-slot="waterfall-chart-context"]')];
+    expect(context.map((el) => el.getAttribute("opacity"))).toEqual([DIM, DIM, DIM]);
+    expect(context.some((el) => el.querySelector("text"))).toBe(false);
+    expect(descriptions(auto)).toEqual(["By region. Highlighted: Costs."]);
+    const bars = plot(auto, "waterfall-chart-bars");
+    cleanup();
+    const hand = draw(
+      <WaterfallChart
+        copyValueOnActivate
+        data={cash.map((row) => ({
+          label: row.item,
+          value: row.amount,
+          kind: row.role === "total" ? "total" : "step",
+        }))}
+        highlightKey="Costs"
+      />,
+    );
+    expect(bars).toBe(plot(hand, "waterfall-chart-bars"));
+  });
+
+  it("dims nothing for a step that is not there", () => {
+    const auto = draw(<AutoChart spec={bridge({ highlight: { categories: ["Ghost"] } })} />);
+    expect(auto.querySelector('[data-slot="waterfall-chart-context"]')).toBeNull();
+  });
+});
+
+const pairs = [
+  { region: "North", before: 40, after: 52 },
+  { region: "South", before: 18, after: 12 },
+  { region: "West", before: 33, after: 41 },
+];
+
+describe("ChartSpec.highlight on a dumbbell row", () => {
+  it.each(["dumbbell", "slope", "arrow", "dots"] as const)(
+    "dims the marks of the other rows, never their labels: %s",
+    (variant) => {
+      const auto = draw(
+        <AutoChart
+          spec={{
+            ...named,
+            type: "dumbbell",
+            variant,
+            data: pairs,
+            x: "region",
+            series: ["before", "after"],
+            legend: false,
+            highlight: { categories: ["West"] },
+          }}
+        />,
+      );
+      const context = [...auto.querySelectorAll('[data-slot="dumbbell-chart-context"]')];
+      expect(context.map((el) => el.getAttribute("opacity"))).toEqual([DIM, DIM]);
+      expect(context.some((el) => el.querySelector("text"))).toBe(false);
+      expect(descriptions(auto)).toEqual(["By region. Highlighted: West."]);
+      const drawn = auto.querySelector('[data-slot="dumbbell-chart"] svg')?.innerHTML;
+      cleanup();
+      const hand = draw(
+        <DumbbellChart
+          accessibleLabel="Sales"
+          category="region"
+          copyValueOnActivate
+          data={pairs}
+          endKey="after"
+          highlightKey={(row) => row.category === "West"}
+          legend={false}
+          startKey="before"
+          valueKeys={variant === "dots" ? ["before", "after"] : undefined}
+          variant={variant}
+        />,
+      );
+      const byHand = hand.querySelector('[data-slot="dumbbell-chart"] svg')?.innerHTML;
+      const plain = (html?: string) => html?.replace(/url\(#[^)]*\)| id="[^"]*"/g, "");
+      expect(drawn).toBeTruthy();
+      expect(plain(drawn)).toBe(plain(byHand));
+    },
+  );
+});
+
+const grid = ["West", "East"].flatMap((region, r) =>
+  ["Q1", "Q2", "Q3"].map((quarter, q) => ({ region, quarter, sales: 10 * r + q + 1 })),
+);
+const heat = (extra: Partial<ChartSpec> = {}): ChartSpec => ({
+  ...named,
+  type: "heatmap",
+  data: grid,
+  x: "quarter",
+  y2: "region",
+  series: ["sales"],
+  ...extra,
+});
+const outlined = (root: HTMLElement) =>
+  ["row", "column", "cell"].map(
+    (what) => root.querySelectorAll(`[data-slot="heatmap-${what}-highlight"] rect`).length,
+  );
+
+describe("ChartSpec.highlight on a heatmap", () => {
+  it.each<[string, ChartSpec["highlight"], number[], string]>([
+    ["a row", { rows: ["West"] }, [1, 0, 0], "Highlighted: West."],
+    ["a column", { categories: ["Q2"] }, [0, 1, 0], "Highlighted: Q2."],
+    ["one cell", { rows: ["West"], categories: ["Q2"] }, [0, 0, 1], "Highlighted: West in Q2."],
+  ])("outlines %s, names it and drops the ring on the peak", (_label, highlight, count, said) => {
+    const root = draw(<AutoChart spec={heat({ highlight })} />);
+    expect(outlined(root)).toEqual(count);
+    expect(root.querySelector("[data-peak]")).toBeNull();
+    expect(descriptions(root)).toEqual([`By region. ${said}`]);
+  });
+
+  it("draws the same marks as the component", () => {
+    const auto = draw(<AutoChart spec={heat({ highlight: { categories: ["Q2"] } })} />);
+    const cells = plot(auto, "heatmap-chart");
+    cleanup();
+    const hand = draw(
+      <HeatmapChart
+        accessibleDescription="By region. Highlighted: Q2."
+        accessibleLabel="Sales"
+        columnHighlight={(label) => label === "Q2"}
+        copyValueOnActivate
+        data={grid}
+        highlight="none"
+        valueKey="sales"
+        xDataKey="quarter"
+        yDataKey="region"
+      />,
+    );
+    expect(cells).toBe(plot(hand, "heatmap-chart"));
+  });
+
+  it("keeps the ring on the peak without the field", () => {
+    const root = draw(<AutoChart spec={heat()} />);
+    expect(outlined(root)).toEqual([0, 0, 0]);
+    expect(root.querySelector("[data-peak]")).not.toBeNull();
+  });
+});
+
+describe("ChartSpec.highlight on facet panels", () => {
+  const spec = (type: "bar" | "pie"): ChartSpec => ({
+    ...named,
+    type,
+    data: grid,
+    x: "quarter",
+    series: ["sales"],
+    legend: false,
+    facet: { by: "region" },
+    highlight: { panels: ["East"] },
+  });
+  const panelOf = (root: HTMLElement, key: string) => {
+    const panel = root.querySelector<HTMLElement>(`[data-panel-key="${key}"]`);
+    if (!panel) throw new Error(`no panel ${key}`);
+    return panel;
+  };
+
+  it.each(["bar", "pie"] as const)("dims the marks of the other panels: %s", (type) => {
+    const root = draw(<AutoChart spec={spec(type)} />);
+    const dimmed = (key: string) =>
+      panelOf(root, key).querySelectorAll(`[opacity="${DIM}"]`).length;
+    expect(dimmed("West")).toBeGreaterThan(0);
+    expect(dimmed("East")).toBe(0);
+  });
+
+  it("names the panel in the description of its own chart", () => {
+    const root = draw(<AutoChart spec={spec("bar")} />);
+    const said = descriptions(root).filter((text) => text.startsWith("By region."));
+    expect(said).toEqual(["By region.", "By region. Highlighted: East."]);
+  });
+
+  it("dims nothing for a panel that is not there", () => {
+    const root = draw(<AutoChart spec={{ ...spec("bar"), highlight: { panels: ["South"] } }} />);
+    expect(root.querySelectorAll(`[opacity="${DIM}"]`)).toHaveLength(0);
   });
 });

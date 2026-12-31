@@ -236,8 +236,12 @@ export interface ChartSpecSelection {
 export interface ChartSpecHighlight {
   /** Series keys (`series[].key`). */
   series?: string[];
-  /** Values of the `x` field, compared as text. */
+  /** Values of the `x` field, compared as text. On a heatmap: its columns. */
   categories?: (string | number)[];
+  /** Heatmap: rows of the grid, by the row column's value (`y2`), compared as text. */
+  rows?: (string | number)[];
+  /** With `facet`: whole panels, by the `by` value (or the series key of a series facet). */
+  panels?: string[];
 }
 
 export interface ChartSpec {
@@ -610,8 +614,11 @@ export interface ChartSpec {
    * The mark or marks the chart is about: they keep their paint, the rest step back — see
    * {@link ChartSpecHighlight}. `{ categories: ["Q3"] }` sets one bar (or one group) apart,
    * `{ series: ["b"] }` one series, both together the one bar where they cross. `bar` and
-   * `diverging-bar` read both lists; `line`, `area` and `stream` read `series`. A name that
-   * is not in the data highlights nothing.
+   * `diverging-bar` read both lists; `line`, `area` and `stream` read `series`. A `waterfall`
+   * step and a `dumbbell` row are `categories`. A `heatmap` reads `categories` (its columns)
+   * and `rows`, and outlines instead of dimming, because its shade is the value: one list
+   * outlines whole columns or rows, both together the cells where they cross. With `facet`,
+   * `panels` sets whole panels apart. A name that is not in the data highlights nothing.
    *
    * WHEN TO USE. When the title makes a claim about one mark ("Q3 was the best quarter"):
    * highlight that mark and let the others be context. One or two marks, never half the

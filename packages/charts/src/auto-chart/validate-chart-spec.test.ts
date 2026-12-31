@@ -764,3 +764,48 @@ describe("validateChartSpec — kindKey (#679)", () => {
     ]);
   });
 });
+
+describe("validateChartSpec — highlight on rows, steps, cells and panels (#679)", () => {
+  const found = (spec: object) =>
+    validateChartSpec(spec).issues.map((i) => [i.path, i.code, i.severity]);
+  const cells = {
+    type: "heatmap",
+    data: [
+      { quarter: "Q1", region: "West", sales: 4 },
+      { quarter: "Q2", region: "East", sales: 6 },
+    ],
+    x: "quarter",
+    y2: "region",
+    series: ["sales"],
+  };
+
+  it("reads categories on a waterfall and a dumbbell, and both lists on a heatmap", () => {
+    const data = [{ step: "Price", a: 1, b: 2 }];
+    const highlight = { categories: ["Price"] };
+    expect(found({ type: "waterfall", data, x: "step", series: ["a"], highlight })).toEqual([]);
+    expect(found({ type: "dumbbell", data, x: "step", series: ["a", "b"], highlight })).toEqual([]);
+    expect(found({ ...cells, highlight: { categories: ["Q2"], rows: ["East"] } })).toEqual([]);
+  });
+
+  it("warns about a list the chart does not read and a name that is not there", () => {
+    expect(found({ ...cells, highlight: { series: ["sales"], rows: ["North"] } })).toEqual([
+      ["highlight.series", "not-applicable", "warning"],
+      ["highlight.rows[0]", "unknown-category", "warning"],
+    ]);
+    expect(found({ ...cells, type: "bar", highlight: { rows: ["East"], panels: ["x"] } })).toEqual([
+      ["highlight.rows", "not-applicable", "warning"],
+      ["highlight.panels", "not-applicable", "warning"],
+    ]);
+    expect(found({ ...cells, highlight: { rows: "East" } })).toEqual([
+      ["highlight.rows", "wrong-type", undefined],
+    ]);
+  });
+
+  it("checks panels against the facet, also on a type that reads nothing else", () => {
+    const pie = { ...cells, type: "pie", facet: { by: "region" } };
+    expect(found({ ...pie, highlight: { panels: ["West"] } })).toEqual([]);
+    expect(found({ ...pie, highlight: { panels: ["South"] } })).toEqual([
+      ["highlight.panels[0]", "unknown-panel", "warning"],
+    ]);
+  });
+});

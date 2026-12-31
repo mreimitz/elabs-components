@@ -42,7 +42,12 @@ import { type ChartAnnotation } from "./annotations/annotation-types";
 import { categoryValueScales } from "./annotations/resolve-annotation-position";
 import { useAnnotatedChart, useChartAnnotationLayers } from "./annotations/with-chart-annotations";
 import type { ChartAnalytic } from "./analytics/types"; // Analytics — RM-138
-import { ChartA11yLabel, type ChartA11yProps, useChartA11yContainerProps } from "./chart-a11y";
+import {
+  ChartA11yLabel,
+  type ChartA11yProps,
+  useChartA11yContainerProps,
+  useDescriptionWithNote,
+} from "./chart-a11y";
 import { ellipsize } from "./category-axis-plan";
 import {
   chartCssVars,
@@ -123,7 +128,8 @@ import type { ChartMessages } from "./props/messages";
 import { ChartMessagesScope } from "./chart-messages";
 import { ReferenceRule } from "../marks/reference-rule";
 import { CHART_DASH } from "./chart-stroke";
-import { LEGEND_DIM_OPACITY } from "./chart-opacity";
+import { LEGEND_DIM_OPACITY, SELECTION_EXCLUDED_OPACITY } from "./chart-opacity";
+import { type ChartHighlightKey, isContextMark } from "./highlight-key";
 import { useAnalyticsExtents } from "./analytics/analytics-context";
 import { widenDomainForAnalytics } from "./analytics/resolve-analytics";
 
@@ -306,6 +312,12 @@ export interface DumbbellChartProps
    * byte-identical to today's per-row palette colouring.
    */
   rowColor?: (row: DumbbellRow, index: number) => string | undefined;
+  /**
+   * The row this chart is about, by its `category` value, or a test for more than one: it
+   * keeps its paint and the marks of the other rows dim. Every label stays at full strength.
+   * Default: none.
+   */
+  highlightKey?: ChartHighlightKey<DumbbellRow>;
   /** How displayed numbers (the delta label) are formatted. Default `"compact"`. */
   valueFormat?: ChartValueFormat;
   /** Chart margins: one number for every side, or per side. */
@@ -723,6 +735,7 @@ interface PlotProps {
   valueAxis?: DumbbellValueAxisConfig;
   palette?: ChartPalette;
   rowColor?: (row: DumbbellRow, index: number) => string | undefined;
+  highlightKey?: ChartHighlightKey<DumbbellRow>;
   valueFormat?: ChartValueFormat;
   containerRef: MutableRefObject<HTMLDivElement | null>;
   /** Rendered px width of `text` in the label font — see `use-text-measurer.ts`. */
@@ -813,6 +826,7 @@ function DumbbellPlot({
   valueAxis,
   palette,
   rowColor,
+  highlightKey,
   valueFormat,
   containerRef,
   measure,
@@ -827,6 +841,19 @@ function DumbbellPlot({
   // Selection input (RM-073): one row is one category. The excluded channel is a
   // dashed connector + hollow ends; unresolved → the row is returned untouched.
   const selection = useChartSelection();
+  /** The marks of a row that is context around a highlighted one, dimmed; its labels are not. */
+  const paintMarks = (row: DumbbellRow, isFaded: boolean, marks: React.ReactNode) =>
+    isContextMark(highlightKey, row.category, row, row.index) ? (
+      // A row faded by hover already rests at this opacity: do not dim it twice.
+      <g
+        data-slot="dumbbell-chart-context"
+        opacity={isFaded ? undefined : SELECTION_EXCLUDED_OPACITY}
+      >
+        {marks}
+      </g>
+    ) : (
+      marks
+    );
   const paintRow = (
     row: DumbbellRow,
     node: React.ReactNode,
@@ -1307,30 +1334,36 @@ function DumbbellPlot({
                 return paintRow(
                   row,
                   <g key={row.index} opacity={isFaded ? 0.35 : 1}>
-                    <line
-                      stroke={color}
-                      strokeWidth={CONNECTOR_STROKE_WIDTH}
-                      x1={slopeStartX}
-                      x2={slopeEndX}
-                      y1={y1}
-                      y2={y2}
-                    />
-                    <circle
-                      cx={slopeStartX}
-                      cy={y1}
-                      data-slot="dumbbell-chart-marker-start"
-                      {...markerPaint(markers.start === "filled", color)}
-                      r={MARKER_RADIUS}
-                      stroke={color}
-                    />
-                    <circle
-                      cx={slopeEndX}
-                      cy={y2}
-                      data-slot="dumbbell-chart-marker-end"
-                      {...markerPaint(markers.end === "filled", color)}
-                      r={MARKER_RADIUS}
-                      stroke={color}
-                    />
+                    {paintMarks(
+                      row,
+                      isFaded,
+                      <>
+                        <line
+                          stroke={color}
+                          strokeWidth={CONNECTOR_STROKE_WIDTH}
+                          x1={slopeStartX}
+                          x2={slopeEndX}
+                          y1={y1}
+                          y2={y2}
+                        />
+                        <circle
+                          cx={slopeStartX}
+                          cy={y1}
+                          data-slot="dumbbell-chart-marker-start"
+                          {...markerPaint(markers.start === "filled", color)}
+                          r={MARKER_RADIUS}
+                          stroke={color}
+                        />
+                        <circle
+                          cx={slopeEndX}
+                          cy={y2}
+                          data-slot="dumbbell-chart-marker-end"
+                          {...markerPaint(markers.end === "filled", color)}
+                          r={MARKER_RADIUS}
+                          stroke={color}
+                        />
+                      </>,
+                    )}
                     <HaloText
                       className="text-meta"
                       data-slot="dumbbell-chart-slope-label-start"
@@ -1422,185 +1455,194 @@ function DumbbellPlot({
                 return paintRow(
                   row,
                   <g key={row.index} opacity={isFaded ? 0.35 : 1}>
-                    {/* Track hairline */}
-                    {isVertical ? (
-                      <line
-                        data-slot="dumbbell-chart-track"
-                        stroke="var(--chart-grid)"
-                        strokeWidth={TRACK_STROKE_WIDTH}
-                        x1={crossCenter}
-                        x2={crossCenter}
-                        y1={0}
-                        y2={innerHeight}
-                      />
-                    ) : (
-                      <line
-                        data-slot="dumbbell-chart-track"
-                        stroke="var(--chart-grid)"
-                        strokeWidth={TRACK_STROKE_WIDTH}
-                        x1={0}
-                        x2={innerWidth}
-                        y1={crossCenter}
-                        y2={crossCenter}
-                      />
-                    )}
-                    {variant === "dots" ? (
+                    {paintMarks(
+                      row,
+                      isFaded,
                       <>
-                        {range ? (
-                          <line
-                            data-slot="dumbbell-chart-range-bar"
-                            stroke="var(--chart-foreground-muted)"
-                            strokeWidth={DOTS_RANGE_BAR_WIDTH}
-                            x1={dotRangeMin}
-                            x2={dotRangeMax}
-                            y1={crossCenter}
-                            y2={crossCenter}
-                          />
-                        ) : null}
-                        {dotValues.map((_, dotIndex) => (
-                          <circle
-                            cx={dotPositions[dotIndex]}
-                            cy={crossCenter}
-                            data-dot-key={valueKeys?.[dotIndex]}
-                            data-slot="dumbbell-chart-dot"
-                            fill={dotKeyColors[dotIndex % dotKeyColors.length]}
-                            key={`dot:${row.index}:${dotIndex}`}
-                            // `undefined` (never a literal `1`) when not dimmed — keeps
-                            // the DOM byte-identical to before RM-118 for every render
-                            // where no legend row is hovered (React omits an
-                            // `undefined`-valued attribute rather than printing it).
-                            opacity={
-                              legendHoveredDotIndex !== null && legendHoveredDotIndex !== dotIndex
-                                ? LEGEND_DIM_OPACITY
-                                : undefined
-                            }
-                            r={DOT_RADIUS}
-                            stroke="var(--chart-background)"
-                            strokeWidth={1}
-                          />
-                        ))}
-                      </>
-                    ) : variant === "arrow" ? (
-                      <g data-slot="dumbbell-chart-arrow">
-                        <line
-                          data-slot="dumbbell-chart-connector"
-                          stroke={arrowColor}
-                          strokeWidth={CONNECTOR_STROKE_WIDTH}
-                          x1={startPos}
-                          x2={endPos}
-                          y1={crossCenter}
-                          y2={crossCenter}
-                        />
-                        <path
-                          d={arrowHeadPath(
-                            arrowHeadPoints(
-                              startPos,
-                              crossCenter,
-                              endPos,
-                              crossCenter,
-                              arrowHeadLength,
-                              arrowWidth,
-                            ),
-                          )}
-                          data-slot="dumbbell-chart-arrow-head"
-                          fill={arrowColor}
-                        />
-                      </g>
-                    ) : (
-                      <>
-                        {/* Connector */}
+                        {/* Track hairline */}
                         {isVertical ? (
                           <line
-                            data-slot="dumbbell-chart-connector"
-                            stroke={color}
-                            strokeWidth={CONNECTOR_STROKE_WIDTH}
+                            data-slot="dumbbell-chart-track"
+                            stroke="var(--chart-grid)"
+                            strokeWidth={TRACK_STROKE_WIDTH}
                             x1={crossCenter}
                             x2={crossCenter}
-                            y1={startPos}
-                            y2={endPos}
+                            y1={0}
+                            y2={innerHeight}
                           />
                         ) : (
                           <line
-                            data-slot="dumbbell-chart-connector"
-                            stroke={color}
-                            strokeWidth={CONNECTOR_STROKE_WIDTH}
-                            x1={startPos}
-                            x2={endPos}
+                            data-slot="dumbbell-chart-track"
+                            stroke="var(--chart-grid)"
+                            strokeWidth={TRACK_STROKE_WIDTH}
+                            x1={0}
+                            x2={innerWidth}
                             y1={crossCenter}
                             y2={crossCenter}
                           />
                         )}
-                        {/* Beads (F12) */}
-                        {beads && beads.unit > 0
-                          ? (() => {
-                              const count = Math.round(Math.abs(row.delta) / beads.unit);
-                              if (count <= 0) {
+                        {variant === "dots" ? (
+                          <>
+                            {range ? (
+                              <line
+                                data-slot="dumbbell-chart-range-bar"
+                                stroke="var(--chart-foreground-muted)"
+                                strokeWidth={DOTS_RANGE_BAR_WIDTH}
+                                x1={dotRangeMin}
+                                x2={dotRangeMax}
+                                y1={crossCenter}
+                                y2={crossCenter}
+                              />
+                            ) : null}
+                            {dotValues.map((_, dotIndex) => (
+                              <circle
+                                cx={dotPositions[dotIndex]}
+                                cy={crossCenter}
+                                data-dot-key={valueKeys?.[dotIndex]}
+                                data-slot="dumbbell-chart-dot"
+                                fill={dotKeyColors[dotIndex % dotKeyColors.length]}
+                                key={`dot:${row.index}:${dotIndex}`}
+                                // `undefined` (never a literal `1`) when not dimmed — keeps
+                                // the DOM byte-identical to before RM-118 for every render
+                                // where no legend row is hovered (React omits an
+                                // `undefined`-valued attribute rather than printing it).
+                                opacity={
+                                  legendHoveredDotIndex !== null &&
+                                  legendHoveredDotIndex !== dotIndex
+                                    ? LEGEND_DIM_OPACITY
+                                    : undefined
+                                }
+                                r={DOT_RADIUS}
+                                stroke="var(--chart-background)"
+                                strokeWidth={1}
+                              />
+                            ))}
+                          </>
+                        ) : variant === "arrow" ? (
+                          <g data-slot="dumbbell-chart-arrow">
+                            <line
+                              data-slot="dumbbell-chart-connector"
+                              stroke={arrowColor}
+                              strokeWidth={CONNECTOR_STROKE_WIDTH}
+                              x1={startPos}
+                              x2={endPos}
+                              y1={crossCenter}
+                              y2={crossCenter}
+                            />
+                            <path
+                              d={arrowHeadPath(
+                                arrowHeadPoints(
+                                  startPos,
+                                  crossCenter,
+                                  endPos,
+                                  crossCenter,
+                                  arrowHeadLength,
+                                  arrowWidth,
+                                ),
+                              )}
+                              data-slot="dumbbell-chart-arrow-head"
+                              fill={arrowColor}
+                            />
+                          </g>
+                        ) : (
+                          <>
+                            {/* Connector */}
+                            {isVertical ? (
+                              <line
+                                data-slot="dumbbell-chart-connector"
+                                stroke={color}
+                                strokeWidth={CONNECTOR_STROKE_WIDTH}
+                                x1={crossCenter}
+                                x2={crossCenter}
+                                y1={startPos}
+                                y2={endPos}
+                              />
+                            ) : (
+                              <line
+                                data-slot="dumbbell-chart-connector"
+                                stroke={color}
+                                strokeWidth={CONNECTOR_STROKE_WIDTH}
+                                x1={startPos}
+                                x2={endPos}
+                                y1={crossCenter}
+                                y2={crossCenter}
+                              />
+                            )}
+                            {/* Beads (F12) */}
+                            {beads && beads.unit > 0
+                              ? (() => {
+                                  const count = Math.round(Math.abs(row.delta) / beads.unit);
+                                  if (count <= 0) {
+                                    return null;
+                                  }
+                                  const direction: UnitStackDirection = isVertical
+                                    ? growsPositive
+                                      ? "up"
+                                      : "down"
+                                    : growsPositive
+                                      ? "right"
+                                      : "left";
+                                  const offset = growsPositive ? BEAD_OFFSET : -BEAD_OFFSET;
+                                  const originX = isVertical ? crossCenter : startPos + offset;
+                                  const originY = isVertical ? startPos - offset : crossCenter;
+                                  return (
+                                    <UnitStack
+                                      direction={direction}
+                                      jitter
+                                      kind="dot"
+                                      length={BEAD_LENGTH}
+                                      markEvery={BEAD_MARK_EVERY}
+                                      n={count}
+                                      seed={row.index}
+                                      step={BEAD_STEP}
+                                      x={originX}
+                                      y={originY}
+                                    />
+                                  );
+                                })()
+                              : null}
+                            {/* Extra keys (L7 competitor dots) */}
+                            {(extraKeys ?? []).map((key, keyIndex) => {
+                              const entry = row.extra.find((e) => e.key === key);
+                              if (!entry) {
                                 return null;
                               }
-                              const direction: UnitStackDirection = isVertical
-                                ? growsPositive
-                                  ? "up"
-                                  : "down"
-                                : growsPositive
-                                  ? "right"
-                                  : "left";
-                              const offset = growsPositive ? BEAD_OFFSET : -BEAD_OFFSET;
-                              const originX = isVertical ? crossCenter : startPos + offset;
-                              const originY = isVertical ? startPos - offset : crossCenter;
+                              const extraColor = extraColors[
+                                keyIndex % extraColors.length
+                              ] as string;
+                              const pos = valueScale(entry.value);
                               return (
-                                <UnitStack
-                                  direction={direction}
-                                  jitter
-                                  kind="dot"
-                                  length={BEAD_LENGTH}
-                                  markEvery={BEAD_MARK_EVERY}
-                                  n={count}
-                                  seed={row.index}
-                                  step={BEAD_STEP}
-                                  x={originX}
-                                  y={originY}
+                                <circle
+                                  cx={isVertical ? crossCenter : pos}
+                                  cy={isVertical ? pos : crossCenter}
+                                  fill={extraColor}
+                                  key={key}
+                                  r={EXTRA_DOT_RADIUS}
+                                  stroke="var(--chart-background)"
+                                  strokeWidth={1}
                                 />
                               );
-                            })()
-                          : null}
-                        {/* Extra keys (L7 competitor dots) */}
-                        {(extraKeys ?? []).map((key, keyIndex) => {
-                          const entry = row.extra.find((e) => e.key === key);
-                          if (!entry) {
-                            return null;
-                          }
-                          const extraColor = extraColors[keyIndex % extraColors.length] as string;
-                          const pos = valueScale(entry.value);
-                          return (
+                            })}
+                            {/* Start / end markers */}
                             <circle
-                              cx={isVertical ? crossCenter : pos}
-                              cy={isVertical ? pos : crossCenter}
-                              fill={extraColor}
-                              key={key}
-                              r={EXTRA_DOT_RADIUS}
-                              stroke="var(--chart-background)"
-                              strokeWidth={1}
+                              cx={isVertical ? crossCenter : startPos}
+                              cy={isVertical ? startPos : crossCenter}
+                              data-slot="dumbbell-chart-marker-start"
+                              {...markerPaint(markers.start === "filled", color)}
+                              r={MARKER_RADIUS}
+                              stroke={color}
                             />
-                          );
-                        })}
-                        {/* Start / end markers */}
-                        <circle
-                          cx={isVertical ? crossCenter : startPos}
-                          cy={isVertical ? startPos : crossCenter}
-                          data-slot="dumbbell-chart-marker-start"
-                          {...markerPaint(markers.start === "filled", color)}
-                          r={MARKER_RADIUS}
-                          stroke={color}
-                        />
-                        <circle
-                          cx={isVertical ? crossCenter : endPos}
-                          cy={isVertical ? endPos : crossCenter}
-                          data-slot="dumbbell-chart-marker-end"
-                          {...markerPaint(markers.end === "filled", color)}
-                          r={MARKER_RADIUS}
-                          stroke={color}
-                        />
-                      </>
+                            <circle
+                              cx={isVertical ? crossCenter : endPos}
+                              cy={isVertical ? endPos : crossCenter}
+                              data-slot="dumbbell-chart-marker-end"
+                              {...markerPaint(markers.end === "filled", color)}
+                              r={MARKER_RADIUS}
+                              stroke={color}
+                            />
+                          </>
+                        )}
+                      </>,
                     )}
                     {/* Category label */}
                     {isVertical ? (
@@ -1810,6 +1852,7 @@ const DumbbellChartBase = forwardRef<HTMLDivElement, DumbbellChartResolvedProps>
       reverse,
       palette,
       rowColor,
+      highlightKey,
       valueFormat,
       margin: marginProp,
       aspectRatio,
@@ -1817,7 +1860,7 @@ const DumbbellChartBase = forwardRef<HTMLDivElement, DumbbellChartResolvedProps>
       className,
       status,
       accessibleLabel,
-      accessibleDescription,
+      accessibleDescription: accessibleDescriptionProp,
       onDatapointClick,
       copyValueOnActivate,
       datapointLabel,
@@ -1832,6 +1875,10 @@ const DumbbellChartBase = forwardRef<HTMLDivElement, DumbbellChartResolvedProps>
     const [measureRef, bounds] = useLayoutMeasure();
     const { measure, lineHeightPx } = useTextMeasurerOf(containerRef);
     const formatValueForMargin = useChartValueFormatter(valueFormat);
+    const accessibleDescription = useDescriptionWithNote(
+      accessibleLabel,
+      accessibleDescriptionProp,
+    );
     const {
       role,
       "aria-label": ariaLabel,
@@ -2083,6 +2130,7 @@ const DumbbellChartBase = forwardRef<HTMLDivElement, DumbbellChartResolvedProps>
             keyColors={keyColors}
             range={range}
             rowColor={rowColor}
+            highlightKey={highlightKey}
             rows={rows}
             showDelta={showDelta}
             deltaLabelFormat={deltaLabelFormat}

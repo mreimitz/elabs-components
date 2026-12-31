@@ -666,6 +666,8 @@ export {
   type KdePoint,
   type KdeResult,
 } from "./distribution";
+// Highlight — #679
+export type { ChartHighlightKey } from "./highlight-key";
 // Waterfall — RM-022
 export {
   WaterfallChart,

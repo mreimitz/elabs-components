@@ -44,7 +44,7 @@
 
 import type { SpecIssue, ValidationResult } from "@elabs-ai/components-ui/definition";
 
-import type { ChartSeriesSpec, ChartSpec, ChartType } from "./chart-spec";
+import type { ChartSeriesSpec, ChartSpec, ChartSpecHighlight, ChartType } from "./chart-spec";
 import {
   CHART_SPEC_PALETTES,
   CHART_TYPES,
@@ -54,7 +54,13 @@ import {
   secondCategoricalField,
   WATERFALL_ROW_KINDS,
 } from "./infer-chart-type";
-import { HIGHLIGHT_CATEGORY_TYPES, HIGHLIGHT_SERIES_TYPES } from "./chart-spec-highlight";
+import {
+  HIGHLIGHT_CATEGORY_TYPES,
+  HIGHLIGHT_ROW_TYPES,
+  HIGHLIGHT_SERIES_TYPES,
+  HIGHLIGHT_TYPES,
+} from "./chart-spec-highlight";
+import { FACETED_CHART_TYPES, facetPanelKeys } from "./chart-spec-facet";
 import { CHART_TONES, isChartSeriesToken, isChartTone } from "../charts/chart-tone";
 import { CHART_DEFINITIONS } from "../definitions/registry";
 import type { AnyChartDefinition } from "../definitions/define-chart";
@@ -185,6 +191,17 @@ const FILL_STYLE_SPEC_TYPES: ReadonlySet<ChartType> = new Set([
   "dual-axis",
 ]);
 
+const isText = (value: unknown) => typeof value === "string";
+const isName = (value: unknown) => typeof value === "string" || typeof value === "number";
+
+/** The lists `highlight` has: what an entry may be, and what it names. */
+const HIGHLIGHT_LISTS = {
+  series: { holds: isText, lists: "series keys" },
+  categories: { holds: isName, lists: `values of the "x" field` },
+  rows: { holds: isName, lists: "row values of the heatmap" },
+  panels: { holds: isText, lists: "facet panels" },
+} as const;
+
 /** The first defect in the SHAPE of a mark field (#674): `highlight`, `series[].fillStyle`. */
 function malformedMarkField(s: ChartSpec): SpecIssue | null {
   const highlight: unknown = s.highlight;
@@ -193,28 +210,14 @@ function malformedMarkField(s: ChartSpec): SpecIssue | null {
       return issue(
         "highlight",
         "wrong-type",
-        `"highlight" must be an object: { series?: string[], categories?: (string | number)[] }`,
+        `"highlight" must be an object: { series?: string[], categories?: (string | number)[], rows?: (string | number)[], panels?: string[] }`,
       );
     }
-    const { series, categories } = highlight;
-    if (
-      series !== undefined &&
-      !(Array.isArray(series) && series.every((v) => typeof v === "string"))
-    ) {
-      return issue("highlight.series", "wrong-type", `"highlight.series" must list series keys`);
-    }
-    if (
-      categories !== undefined &&
-      !(
-        Array.isArray(categories) &&
-        categories.every((v) => typeof v === "string" || typeof v === "number")
-      )
-    ) {
-      return issue(
-        "highlight.categories",
-        "wrong-type",
-        `"highlight.categories" must list values of the "x" field`,
-      );
+    for (const [key, { holds, lists }] of Object.entries(HIGHLIGHT_LISTS)) {
+      const names = highlight[key];
+      if (names !== undefined && !(Array.isArray(names) && names.every(holds))) {
+        return issue(`highlight.${key}`, "wrong-type", `"highlight.${key}" must list ${lists}`);
+      }
     }
   }
   for (const [i, entry] of (Array.isArray(s.series) ? s.series : []).entries()) {
@@ -345,6 +348,107 @@ function toneWarnings(s: ChartSpec, type: ChartType): SpecIssue[] {
   );
 }
 
+/** Warnings for a well-formed `highlight` (#674, #679) that is ignored, or that names no mark. */
+function highlightWarnings(
+  s: ChartSpec,
+  highlight: ChartSpecHighlight,
+  type: ChartType,
+  seriesKeys: readonly unknown[],
+  rows: readonly unknown[],
+): SpecIssue[] {
+  const out: SpecIssue[] = Object.keys(highlight).flatMap((key) =>
+    Object.hasOwn(HIGHLIGHT_LISTS, key)
+      ? []
+      : issue(
+          `highlight.${key}`,
+          "unknown-field",
+          `"highlight" has no "${key}": it reads ${Object.keys(HIGHLIGHT_LISTS).join(", ")}`,
+          "warning",
+        ),
+  );
+  const facet = isPlainRow(s.facet) && FACETED_CHART_TYPES.has(type) ? s.facet : null;
+  if (!HIGHLIGHT_TYPES.has(type) && !(facet && highlight.panels)) {
+    out.push(
+      issue(
+        "highlight",
+        "not-applicable",
+        `"highlight" is honoured by a ${[...HIGHLIGHT_TYPES].join("/")} spec only — a "${type}" ignores it`,
+        "warning",
+      ),
+    );
+    return out;
+  }
+  const plainRows = rows.filter(isPlainRow);
+  const valuesOf = (key: string) => plainRows.map((row) => String(row[key]));
+  const rowKey = HIGHLIGHT_ROW_TYPES.has(type) ? secondCategoricalField(s) : null;
+  /** One list: does `type` read it, which names exist, and what to say when one does not. */
+  const check = (
+    key: keyof typeof HIGHLIGHT_LISTS,
+    readBy: string | null,
+    known: readonly unknown[],
+    unknownCode: string,
+    missing: (name: string) => string,
+  ) => {
+    const names = highlight[key];
+    if (!names?.length) return;
+    if (readBy !== null) {
+      out.push(
+        issue(
+          `highlight.${key}`,
+          "not-applicable",
+          `"highlight.${key}" is honoured by ${readBy} only — a "${type}" ignores it`,
+          "warning",
+        ),
+      );
+      return;
+    }
+    if (known.length === 0) return;
+    for (const [i, name] of names.entries()) {
+      if (!known.includes(String(name))) {
+        out.push(
+          issue(
+            `highlight.${key}[${i}]`,
+            unknownCode,
+            `${missing(JSON.stringify(name))}, so it highlights nothing`,
+            "warning",
+          ),
+        );
+      }
+    }
+  };
+  const only = (types: ReadonlySet<ChartType>) =>
+    types.has(type) ? null : `a ${[...types].join("/")} spec`;
+  check(
+    "series",
+    only(HIGHLIGHT_SERIES_TYPES),
+    seriesKeys,
+    "unknown-series",
+    (name) => `${name} is not a series of this chart`,
+  );
+  check(
+    "categories",
+    only(HIGHLIGHT_CATEGORY_TYPES),
+    valuesOf(s.x),
+    "unknown-category",
+    (name) => `no row has ${name} in "${s.x}"`,
+  );
+  check(
+    "rows",
+    only(HIGHLIGHT_ROW_TYPES),
+    rowKey ? valuesOf(rowKey) : [],
+    "unknown-category",
+    (name) => `no row has ${name} in "${rowKey}"`,
+  );
+  check(
+    "panels",
+    facet ? null : `a spec with a "facet"`,
+    facet ? facetPanelKeys(facet, seriesKeys.map(String), plainRows) : [],
+    "unknown-panel",
+    (name) => `there is no panel ${name}`,
+  );
+  return out;
+}
+
 /** Warnings for a well-formed mark field (#674) that `type` ignores, or that names no mark. */
 function markFieldWarnings(
   s: ChartSpec,
@@ -353,66 +457,7 @@ function markFieldWarnings(
   rows: readonly unknown[],
 ): SpecIssue[] {
   const out: SpecIssue[] = [...toneWarnings(s, type)];
-  const { highlight } = s;
-  for (const key of Object.keys(highlight ?? {})) {
-    if (key !== "series" && key !== "categories") {
-      out.push(
-        issue(
-          `highlight.${key}`,
-          "unknown-field",
-          `"highlight" has no "${key}": it reads "series" and "categories"`,
-          "warning",
-        ),
-      );
-    }
-  }
-  if (highlight && !HIGHLIGHT_SERIES_TYPES.has(type)) {
-    out.push(
-      issue(
-        "highlight",
-        "not-applicable",
-        `"highlight" is honoured by a ${[...HIGHLIGHT_SERIES_TYPES].join("/")} spec only — a "${type}" ignores it`,
-        "warning",
-      ),
-    );
-  } else if (highlight) {
-    for (const [i, key] of (highlight.series ?? []).entries()) {
-      if (!seriesKeys.includes(key)) {
-        out.push(
-          issue(
-            `highlight.series[${i}]`,
-            "unknown-series",
-            `"${key}" is not a series of this chart, so it highlights nothing`,
-            "warning",
-          ),
-        );
-      }
-    }
-    if (highlight.categories?.length && !HIGHLIGHT_CATEGORY_TYPES.has(type)) {
-      out.push(
-        issue(
-          "highlight.categories",
-          "not-applicable",
-          `"highlight.categories" is honoured by a ${[...HIGHLIGHT_CATEGORY_TYPES].join("/")} spec only — a "${type}" reads "highlight.series"`,
-          "warning",
-        ),
-      );
-    } else if (highlight.categories && rows.length > 0) {
-      const known = new Set(rows.filter(isPlainRow).map((row) => String(row[s.x])));
-      for (const [i, category] of highlight.categories.entries()) {
-        if (!known.has(String(category))) {
-          out.push(
-            issue(
-              `highlight.categories[${i}]`,
-              "unknown-category",
-              `no row has ${JSON.stringify(category)} in "${s.x}", so it highlights nothing`,
-              "warning",
-            ),
-          );
-        }
-      }
-    }
-  }
+  if (s.highlight) out.push(...highlightWarnings(s, s.highlight, type, seriesKeys, rows));
   if (!FILL_STYLE_SPEC_TYPES.has(type)) {
     for (const [i, entry] of (Array.isArray(s.series) ? s.series : []).entries()) {
       if (typeof entry === "object" && entry?.fillStyle !== undefined) {

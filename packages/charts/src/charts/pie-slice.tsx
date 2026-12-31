@@ -1,5 +1,6 @@
 "use client";
 
+import { SELECTION_EXCLUDED_OPACITY } from "./chart-opacity";
 import { motion, type Transition, useSpring, useTransform } from "motion/react";
 import { REDUCED_MOTION_ENTER_TRANSITION } from "./animation";
 import { useStillEntrance } from "./use-still-entrance";
@@ -97,6 +98,8 @@ export interface PieSliceProps {
    * its `seams` prop is > 0. Default: no stroke (today's behavior).
    */
   seams?: number;
+  /** This slice is context around a highlighted one, so it rests dimmed. Default: false */
+  dimmed?: boolean;
 }
 
 interface AnimatedSliceTranslateProps {
@@ -369,6 +372,7 @@ export const PieSlice = memo(function PieSlice({
   hoverOffset: hoverOffsetProp,
   outerRadiusOverride,
   seams = 0,
+  dimmed = false,
 }: PieSliceProps) {
   const {
     arcs,
@@ -574,6 +578,7 @@ export const PieSlice = memo(function PieSlice({
       // records which original categories this slice stands in for, so the
       // fold stays inspectable/testable. Unset on every ordinary slice.
       data-folded-categories={arcData.data.categories?.join(",") || undefined}
+      opacity={dimmed ? SELECTION_EXCLUDED_OPACITY : undefined}
       style={{ cursor: "pointer" }}
     >
       {/* Invisible hitbox - stays in place, handles hover events */}

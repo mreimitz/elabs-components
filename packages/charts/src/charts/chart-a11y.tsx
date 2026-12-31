@@ -377,6 +377,20 @@ function appendSentence(text: string | undefined, note: string): string {
 }
 
 /**
+ * The description of a chart that writes its own summary (heatmap, dumbbell), with the
+ * {@link ChartDescriptionNoteContext} sentence after it. No note: the description unchanged.
+ */
+export function useDescriptionWithNote(
+  accessibleLabel: string | undefined,
+  accessibleDescription: string | undefined,
+): string | undefined {
+  const note = use(ChartDescriptionNoteContext);
+  return note && (accessibleLabel || accessibleDescription)
+    ? appendSentence(accessibleDescription, note)
+    : accessibleDescription;
+}
+
+/**
  * The chart's description: the caller's `accessibleDescription`, else — on a
  * labelled chart (`role="figure"`) — the enclosing frame's `altText`, else the
  * auto summary from {@link describeSeries}. Author text always wins over the

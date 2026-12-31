@@ -5,3 +5,5 @@
 A stored `ChartSpec` can express more of what the chart components already do.
 
 - `kindKey` names the column that marks a waterfall row as `"step"`, `"total"` or `"subtotal"`, so a total called "Opening", or a total in another language, is drawn as one. Without it, totals are still guessed from the label.
+- `highlight` now also sets apart a waterfall step or a dumbbell row (`categories`), heatmap rows, columns and cells (`rows`, `categories`) and whole facet panels (`panels`). The chart's description names what is set apart.
+- New component props behind it: `highlightKey` on `WaterfallChart` and `DumbbellChart`, `columnHighlight` on `HeatmapChart`, `dimmed` on `PieSlice`.
