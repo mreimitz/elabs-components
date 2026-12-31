@@ -1,3 +1,4 @@
+/// <reference lib="es2023.intl" />
 /**
  * compact-number.ts — the same "shown short, copied exact" number rule the
  * charts package applies to axis ticks and tooltips, available to `ui` surfaces
@@ -118,6 +119,10 @@ export function resolveNumberFormat(
     options.maximumFractionDigits = digits;
     if (spec.optionalDecimals === false) {
       options.minimumFractionDigits = digits;
+    } else if (style === "currency") {
+      // Whole amounts lose the ".0" Intl's per-currency minimum adds; "$12.50"
+      // keeps its cents. Same rule as the charts twin (#518).
+      options.trailingZeroDisplay = "stripIfInteger";
     }
   }
 
