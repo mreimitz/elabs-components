@@ -54,6 +54,13 @@ import {
   secondCategoricalField,
 } from "./infer-chart-type";
 import { chartDateFormatProblem, chartLocaleStatus } from "../charts/chart-locale-tag";
+import {
+  type ChartGeoCollection,
+  joinGeoRows,
+  knownGeoNames,
+  unknownGeoMessage,
+  unmatchedRowsMessage,
+} from "../charts/choropleth/geo-sets";
 import { CHART_DEFINITIONS } from "../definitions/registry";
 import type { AnyChartDefinition } from "../definitions/define-chart";
 
@@ -176,6 +183,15 @@ function isPlainRow(row: unknown): row is Record<string, unknown> {
   return typeof row === "object" && row !== null && !Array.isArray(row);
 }
 
+export interface ValidateChartSpecOptions {
+  /**
+   * The region sets the app registers through `ChartConfigProvider`'s `geo`
+   * (`Object.keys(geo)`). With it, a `geo` name that is neither bundled nor listed is an
+   * error. Without it the name can only be a warning: this function cannot see the app.
+   */
+  geoNames?: readonly string[];
+}
+
 /**
  * Validates an untrusted `ChartSpec` (an agent's tool-call JSON, a saved
  * dashboard tile). Never throws — even a garbage `data` array (bare values
@@ -191,9 +207,12 @@ function isPlainRow(row: unknown): row is Record<string, unknown> {
  * caller fixes one problem, re-validates, and only ever sees a spec's NEXT
  * defect, never a wall of derived ones.
  */
-export function validateChartSpec(spec: unknown): ValidationResult<ChartSpec> {
+export function validateChartSpec(
+  spec: unknown,
+  options: ValidateChartSpecOptions = {},
+): ValidationResult<ChartSpec> {
   try {
-    return validateChartSpecInner(spec);
+    return validateChartSpecInner(spec, options);
   } catch {
     // An unexpected throw — e.g. a row whose getter itself throws, reached
     // through a helper this module does not fully control (`explainChartType`,
@@ -205,7 +224,10 @@ export function validateChartSpec(spec: unknown): ValidationResult<ChartSpec> {
   }
 }
 
-function validateChartSpecInner(spec: unknown): ValidationResult<ChartSpec> {
+function validateChartSpecInner(
+  spec: unknown,
+  { geoNames }: ValidateChartSpecOptions,
+): ValidationResult<ChartSpec> {
   const issues: SpecIssue[] = [];
 
   if (typeof spec !== "object" || spec === null) {
@@ -444,6 +466,39 @@ function validateChartSpecInner(spec: unknown): ValidationResult<ChartSpec> {
         ),
       );
       if (!warningOnly) return { ok: false, issues };
+    }
+  }
+
+  // Region sets — #682.
+  if (type === "choropleth" && typeof s.geo === "string") {
+    if (!knownGeoNames(geoNames).includes(s.geo)) {
+      const message = unknownGeoMessage(s.geo, geoNames);
+      if (geoNames) {
+        issues.push(issue("geo", "unknown-geo", message));
+        return { ok: false, issues };
+      }
+      issues.push(
+        issue(
+          "geo",
+          "unknown-geo",
+          `${message} unless the app registers it through ChartConfigProvider`,
+          "warning",
+        ),
+      );
+    }
+  } else if (type === "choropleth" && Array.isArray((s.geo as ChartGeoCollection)?.features)) {
+    // A named set loads on demand, so only an inline map can be joined here; `AutoChart`
+    // reports the same through `onUnmatchedRows` once a named one arrived.
+    const { unmatched } = joinGeoRows(
+      s.geo as ChartGeoCollection,
+      rows.filter(isPlainRow),
+      s.match?.row ?? s.x,
+      s.match?.feature ?? "id",
+    );
+    if (unmatched.rows.length > 0) {
+      issues.push(
+        issue("data", "unmatched-rows", unmatchedRowsMessage(unmatched, rows.length), "warning"),
+      );
     }
   }
 

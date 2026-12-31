@@ -1,7 +1,8 @@
 "use client";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, fn, waitFor, within } from "storybook/test";
+import { ChartConfigProvider } from "../charts/chart-config-context";
 import { AutoChart } from "./auto-chart";
 import type { ChartSpec, ChartType } from "./chart-spec";
 import { explainChartType } from "./infer-chart-type";
@@ -1182,7 +1183,8 @@ export const LocalePerChart: Story = {
 };
 
 /**
- * `type: "choropleth"`: the rows join the bundled US-states map on their
+ * `type: "choropleth"`: the rows join the bundled US-states map, a schematic one (a square
+ * per state, not its borders), on their
  * postal code, and a stepped quantile scale gives every class the same number
  * of states. The map is fetched only when a spec names one, so a bar-chart
  * spec never pays for it. At the narrow tier the colour key moves below the
@@ -1233,6 +1235,73 @@ export const ChoroplethSpec: Story = {
         canvasElement.querySelectorAll('[data-slot="choropleth-place-label"]').length,
       ).toBeGreaterThan(0);
     }
+  },
+};
+
+// Region sets — #682: a real cut-out of the bundled world map, keyed by the two-letter
+// country code the way an app would key its own file.
+const ALPINE_CODES: Record<string, string> = {
+  "040": "AT",
+  "250": "FR",
+  "276": "DE",
+  "380": "IT",
+  "705": "SI",
+  "756": "CH",
+};
+const loadAlpineCountries = () =>
+  import("../charts/choropleth/world-fixture").then(({ worldFeatureCollection }) => ({
+    type: "FeatureCollection",
+    features: worldFeatureCollection()
+      .features.filter((feature) => String(feature.id) in ALPINE_CODES)
+      .map((feature) => ({
+        ...feature,
+        properties: { iso: ALPINE_CODES[String(feature.id)], name: feature.properties?.name },
+      })),
+  }));
+
+const registeredSetSpec: ChartSpec = {
+  type: "choropleth",
+  geo: "alpine-countries",
+  data: [
+    { country: "AT", nights: 114 },
+    { country: "CH", nights: 42 },
+    { country: "DE", nights: 436 },
+    { country: "FR", nights: 460 },
+    { country: "IT", nights: 447 },
+    { country: "SLO", nights: 16 },
+  ],
+  x: "country",
+  series: [{ key: "nights", label: "Overnight stays (millions)" }],
+  scale: { type: "stepped", method: "quantile", steps: 3 },
+  title: "Overnight stays by country",
+  description: "Illustrative figures for five Alpine countries; Slovenia has no matching row.",
+};
+
+/**
+ * A region set the app registers by name: `ChartConfigProvider value={{ geo: { "alpine-countries":
+ * { load, key: "iso" } } }}`. The spec stays small, and its rows match on the set's own `key`.
+ * One row says `SLO` where the map says `SI`, so `onUnmatchedRows` reports it and Slovenia
+ * keeps the no-data fill.
+ */
+export const ChoroplethRegisteredSet: Story = {
+  args: { spec: registeredSetSpec, plotHeight: 320, onUnmatchedRows: fn() },
+  render: (args) => (
+    <ChartConfigProvider
+      value={{ geo: { "alpine-countries": { load: loadAlpineCountries, key: "iso" } } }}
+    >
+      <AutoChart {...args} />
+    </ChartConfigProvider>
+  ),
+  play: async ({ args, canvasElement }) => {
+    await waitFor(
+      () => expect(canvasElement.querySelectorAll(".choropleth-features path")).toHaveLength(6),
+      { timeout: 10_000 },
+    );
+    await waitFor(() =>
+      expect(args.onUnmatchedRows).toHaveBeenCalledWith(
+        expect.objectContaining({ values: ["SLO"], row: "country", feature: "iso" }),
+      ),
+    );
   },
 };
 

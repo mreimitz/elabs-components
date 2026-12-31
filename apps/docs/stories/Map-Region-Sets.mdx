@@ -1,0 +1,88 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="Charts/Map region sets" />
+
+# Map region sets
+
+A `type: "choropleth"` chart needs two things: a map (`geo`) and a way to find each data row's
+region (`match`). This page lists the maps that ship, the keys your data must use, and how to add
+your own.
+
+## The bundled maps
+
+| `geo`         | What it draws                                                                           | `id`                                                        | `name`                                |
+| ------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------- |
+| `"world"`     | 177 countries, Natural Earth 1:110m                                                     | ISO 3166-1 **numeric** code, three digits: `"040"`, `"276"` | Natural Earth short name: `"Austria"` |
+| `"us-states"` | **Schematic:** one square near each of the 50 states' positions. These are not borders. | Two-letter postal code: `"CA"`                              | State name: `"California"`            |
+
+- In `"world"`, `"AT"` and `"AUT"` do not match, and neither does the number `40`: the code is
+  `"040"`. Kosovo, Northern Cyprus and Somaliland have no numeric code, so their `id` is their
+  `name` (`"Kosovo"`, `"N. Cyprus"`, `"Somaliland"`).
+- `"us-states"` has no District of Columbia. Alaska and Hawaii sit below the mainland, not at their
+  real positions. Use it for a quick overview. If borders matter, register a real set under the
+  same name (below) and every stored chart picks it up.
+
+## How a row finds its region
+
+```ts
+{
+  type: "choropleth",
+  geo: "world",
+  match: { row: "country", feature: "id" },
+  data: [{ country: "040", visits: 120 }],
+  x: "country",
+  series: ["visits"],
+}
+```
+
+- `match.row` is the field of a data row. Default: `x`.
+- `match.feature` is the property of a region. Default: the registered set's `key`, else `"id"`,
+  which also reads the GeoJSON feature's own `id`.
+- The two are compared **as text**, exactly: `276` matches `"276"`, but `"ca"` does not match `"CA"`.
+- Keep one row per region. When two rows name the same region, the last one is drawn.
+- A region without a row keeps the no-data fill.
+
+### Rows that match no region
+
+The map can only leave them out, so they are reported in three places:
+
+- `AutoChart onUnmatchedRows` receives the rows, their values and the two fields that were compared.
+- In development, the console shows one warning with the first few values.
+- `validateChartSpec` returns an `unmatched-rows` warning for an inline map. It cannot look inside a
+  named set, which loads only when a chart draws it.
+
+## Register your own set
+
+```tsx
+<ChartConfigProvider
+  value={{ geo: { "at-districts": { load: () => import("./at.json"), key: "iso" } } }}
+>
+  <App />
+</ChartConfigProvider>
+```
+
+A stored chart then says `geo: "at-districts"`. The file stays in its own chunk and loads once a
+chart needs it. Nested providers add their sets to the outer ones, and a registered name wins over a
+bundled one.
+
+Tell the validator which names exist, so a typo is an error with the list of known names:
+
+```ts
+validateChartSpec(spec, { geoNames: Object.keys(geoSets) });
+```
+
+For a single one-off map, put the `FeatureCollection` straight into `geo`. It is then stored again
+with every chart that uses it.
+
+## Prepare the file
+
+- **GeoJSON in degrees** (longitude, latitude), one feature per region, with the key as a property.
+- **Simplify it.** The bundled world map keeps 0.1° of precision and stays under 150 kB. A chart a
+  few hundred pixels wide shows no more than that.
+- **Ring direction.** Exterior rings must run **clockwise**, the opposite of the GeoJSON standard
+  (RFC 7946), because the map is drawn on a sphere. A ring the wrong way round fills everything
+  except the region. With `d3-geo`, `geoArea(feature) > 2 * Math.PI` finds it; reversing each of its
+  rings fixes it.
+- **Licence.** Boundary files have owners. Check that yours may be redistributed inside your app, and
+  show the attribution it asks for, for example in the chart's `source`. The bundled world map comes
+  from Natural Earth (public domain) through the `world-atlas` package (ISC).

@@ -89,6 +89,17 @@ Key composition primitives per chart family:
 - **Sankey** — `SankeyNode`, `SankeyLink`, `SankeyTooltip`
 - **Choropleth** — `ChoroplethFeatureComponent`, `ChoroplethGraticule`, `ChoroplethTooltip`
 
+## Map keys and region sets
+
+`{ type: "choropleth" }` joins a row to a region by text, exactly. Get the key right:
+
+- `geo: "world"`: `id` is the ISO 3166-1 **numeric** code as three digits (`"040"`, not `"AT"`).
+- `geo: "us-states"`: `id` is the postal code (`"CA"`). It is **schematic**: squares, not borders.
+- Any other name must be registered:
+  `<ChartConfigProvider value={{ geo: { "at-districts": { load: () => import("./at.json"), key: "iso" } } }}>`.
+
+Rows without a region are left out of the map; pass `onUnmatchedRows` to `AutoChart` to catch them.
+
 ## `useChart` hooks
 
 Three hooks give composition primitives access to the chart's internal state.

@@ -48,4 +48,4 @@ export {
 
 // Spec validation — never throws; see `../test/contract.ts`'s
 // `assertChartSpecContract` for the throwing wrapper the test double uses.
-export { validateChartSpec } from "./validate-chart-spec";
+export { validateChartSpec, type ValidateChartSpecOptions } from "./validate-chart-spec";

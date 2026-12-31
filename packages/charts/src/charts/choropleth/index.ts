@@ -18,4 +18,5 @@ export {
 } from "./choropleth-feature";
 export { ChoroplethGraticule, type ChoroplethGraticuleProps } from "./choropleth-graticule";
 export { ChoroplethKeyboardNav, type ChoroplethKeyboardNavProps } from "./choropleth-keyboard-nav";
+export type { ChartGeoCollection, ChartGeoSet, ChartGeoSets, ChartUnmatchedRows } from "./geo-sets";
 export { ChoroplethTooltip, type ChoroplethTooltipProps } from "./choropleth-tooltip";

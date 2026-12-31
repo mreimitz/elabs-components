@@ -8,6 +8,7 @@ import {
   type Responsive,
 } from "./chart-breakpoint";
 import { DEFAULT_CHART_INTERACTIONS, type ChartInteractions } from "./chart-interactions";
+import type { ChartGeoSets } from "./choropleth/geo-sets";
 import type { ChartHoverCategory } from "./chart-hover-link"; // Facet scope — RM-120
 
 export interface SpringConfig {
@@ -76,6 +77,18 @@ export interface ChartConfigValue {
    * it unless they set their own; a chart's own `locale` prop still wins.
    */
   locale?: string;
+  // Region sets — #682
+  /**
+   * Region boundary sets by name, for `ChartSpec.geo`:
+   * `{ "at-districts": { load: () => import("./at.json"), key: "iso" } }`.
+   *
+   * WHEN TO USE. When stored charts draw a map this package does not bundle: the spec then
+   * says `geo: "at-districts"` and stays small, and the boundaries load once a chart needs
+   * them. For a single map, inline GeoJSON in the spec is simpler. A name used here wins
+   * over a bundled one, so an app can put real borders behind `"us-states"`. Nested
+   * providers add their sets to the outer ones.
+   */
+  geo?: ChartGeoSets;
   /** Resolved interaction switches (RM-072); every key is always present. */
   interactions: Required<ChartInteractions>;
   /** Furniture tier (RM-072). Default `"md"` — today's charts. */
@@ -134,6 +147,7 @@ export function ChartConfigProvider({ value, children }: ChartConfigProviderProp
   const outer = useContext(ChartConfigContext);
   const outerPlotHeight = outer?.plotHeight;
   const outerLocale = outer?.locale;
+  const outerGeo = outer?.geo;
   const merged = useMemo<ChartConfigValue>(
     () => ({
       ...DEFAULT_CHART_CONFIG,
@@ -145,8 +159,9 @@ export function ChartConfigProvider({ value, children }: ChartConfigProviderProp
       densityByBreakpoint: value?.density ?? DEFAULT_CHART_CONFIG.density,
       plotHeight: value?.plotHeight ?? outerPlotHeight,
       locale: value?.locale ?? outerLocale,
+      geo: value?.geo && outerGeo ? { ...outerGeo, ...value.geo } : (value?.geo ?? outerGeo),
     }),
-    [value, outerPlotHeight, outerLocale],
+    [value, outerPlotHeight, outerLocale, outerGeo],
   );
 
   return <ChartConfigContext.Provider value={merged}>{children}</ChartConfigContext.Provider>;

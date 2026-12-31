@@ -765,23 +765,43 @@ export interface ChartSpec {
   // Choropleth — RM-124
   /** Colour scale (`type: "choropleth"` only): `{ key?, type: "continuous" | "stepped", method?, steps?, domain?, palette? }` — see `colorScaleFor`. `key` defaults to the first series key. */
   scale?: ChoroplethScaleSpec;
-  /** `type: "choropleth"` only: the map — a GeoJSON FeatureCollection, or a bundled `"world"` (Natural Earth 1:110m) / `"us-states"` fixture. */
+  /**
+   * `type: "choropleth"` only: the map. One of
+   *
+   * - `"world"`: countries, Natural Earth 1:110m. Region key `id`: the ISO 3166-1 NUMERIC
+   *   code as three digits (`"040"`, not `"AT"` or `"AUT"`); also `name`.
+   * - `"us-states"`: SCHEMATIC, a square near each of the 50 states' positions, not their
+   *   borders. Region key `id`: the two-letter postal code (`"CA"`); also `name`.
+   * - a name the app registered through `ChartConfigProvider`'s `geo`;
+   * - an inline GeoJSON `FeatureCollection`, exterior rings clockwise.
+   *
+   * WHEN TO USE. Name a set whenever one exists. Inline GeoJSON is for a one-off map: it
+   * is repeated in every chart that is stored.
+   */
   geo?: ChartSpecGeo;
-  /** `type: "choropleth"` only: joins a data row to a region — `row` names the row field, `feature` the feature property (`"id"`, `"name"`, …). */
+  /**
+   * `type: "choropleth"` only: joins a data row to a region — `row` names the row field,
+   * `feature` the region property (`"id"`, `"name"`, …). Values are compared as text, case
+   * and leading zeros included. A row that finds no region is left out of the map;
+   * `AutoChart` reports it through `onUnmatchedRows` and a development warning.
+   */
   match?: ChartSpecGeoMatch;
 }
 
 // Choropleth — RM-124
-/** A choropleth's regions: inline GeoJSON or a bundled fixture name. */
+/** A choropleth's regions: inline GeoJSON, a bundled set, or a set registered by name. */
 export type ChartSpecGeo =
   | FeatureCollection<Geometry, ChoroplethFeatureProperties>
   | "world"
-  | "us-states";
+  | "us-states"
+  | (string & {});
 
 /** How a choropleth row finds its region: `row[row] === feature.properties[feature]`. */
 export interface ChartSpecGeoMatch {
+  /** The field of a data row. */
   row: string;
-  feature: string;
+  /** The region property. Default: the registered set's `key`, else `"id"`. */
+  feature?: string;
 }
 
 /**

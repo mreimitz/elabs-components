@@ -29,6 +29,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type HTMLAttributes,
   type ReactNode,
@@ -62,7 +63,6 @@ import {
   ChoroplethChart,
   type ChoroplethFeature,
   ChoroplethFeatureComponent,
-  type ChoroplethFeatureProperties,
   type ChoroplethScaleSpec,
   type ChoroplethSymbolsConfig,
   ChoroplethTooltip,
@@ -114,6 +114,7 @@ import type {
 } from "../charts/legend/use-container-legend";
 import { SharedLegendHoverProvider } from "../charts/legend/legend-hover";
 import type { XAxisProps } from "../charts/x-axis";
+import { useChartConfig } from "../charts/chart-config-context";
 import { ChartLocaleScope, useOwnChartLocale } from "../charts/chart-locale";
 import type { YAxisProps } from "../charts/y-axis";
 import {
@@ -133,12 +134,21 @@ import type {
   ChartSpec,
   ChartSeriesSpec,
   // Choropleth — RM-124
-  ChartSpecGeo,
   ChartType,
   FacetSpec,
 } from "./chart-spec";
 // Choropleth — RM-124
-import type { FeatureCollection, Geometry } from "geojson";
+import {
+  type ChartGeoCollection,
+  type ChartGeoSets,
+  type ChartUnmatchedRows,
+  findGeoSet,
+  joinGeoRows,
+  knownGeoNames,
+  readGeoCollection,
+  unknownGeoMessage,
+  unmatchedRowsMessage,
+} from "../charts/choropleth/geo-sets";
 import type { SeriesSymbolsSpec } from "../charts/series-markers";
 import { ChartMultiples } from "../multiples/chart-multiples"; // ChartMultiples — RM-120
 import { ComposedChart } from "../charts/composed-chart"; // Dual-axis — RM-121
@@ -623,70 +633,21 @@ function renderDualAxisChart(
 // by `scale` (the `colorScaleFor` ramps), with the ramp legend, place labels
 // and proportional symbols the container already owns.
 
-/** The bundled fixtures a spec can name instead of inlining a FeatureCollection. */
-type ChoroplethGeoName = Exclude<ChartSpecGeo, object>;
-
-type ChoroplethGeoCollection = FeatureCollection<Geometry, ChoroplethFeatureProperties>;
-
-/**
- * The bundled maps, loaded on demand. A static import would put the 135 kB
- * world outline in every bundle that reaches `AutoChart`, including the specs
- * that draw a bar chart — so naming a fixture costs a chunk, and an inline
- * `geo` costs nothing.
- */
-const CHOROPLETH_GEO_LOADERS: Record<ChoroplethGeoName, () => Promise<ChoroplethGeoCollection>> = {
-  world: () => import("../charts/choropleth/world-fixture").then((m) => m.worldFeatureCollection()),
-  "us-states": () => import("../charts/choropleth/us-states-fixture").then((m) => m.usStatesData),
-};
+type ChoroplethGeoCollection = ChartGeoCollection;
 
 /**
  * Why a `"choropleth"` spec cannot be drawn, or `null`. One thing is fatal:
  * no map. Everything else (no `match`, no `scale`) has a documented default.
  */
-function choroplethSpecProblem(spec: ChartSpec): string | null {
+function choroplethSpecProblem(spec: ChartSpec, sets: ChartGeoSets | undefined): string | null {
   const geo = spec.geo;
   if (typeof geo === "string") {
-    return geo in CHOROPLETH_GEO_LOADERS
-      ? null
-      : `a "choropleth" spec names no bundled map called ${JSON.stringify(geo)}`;
+    return findGeoSet(geo, sets) ? null : unknownGeoMessage(geo, Object.keys(sets ?? {}));
   }
   if (!geo || !Array.isArray((geo as ChoroplethGeoCollection).features)) {
-    return 'a "choropleth" spec needs `geo`: a GeoJSON FeatureCollection, "world" or "us-states"';
+    return `a "choropleth" spec needs \`geo\`: a GeoJSON FeatureCollection or the name of a region set (${knownGeoNames(Object.keys(sets ?? {})).join(", ")})`;
   }
   return null;
-}
-
-/**
- * The join (RM-124): `row[match.row] === feature.properties[match.feature]`,
- * compared as strings so a numeric ISO code and its `"276"` spelling meet.
- * `match.row` defaults to `spec.x`, `match.feature` to `"id"` (a feature with
- * no such property falls back to its GeoJSON `id`).
- *
- * A matched row's fields are merged ONTO the feature's properties (the row
- * wins), so `scale.key`, `labels.places.priority` and `symbols.sizeKey` all
- * read one flat record — the shape the container's own props document.
- */
-function joinChoroplethRows(
-  geo: ChoroplethGeoCollection,
-  rows: Record<string, unknown>[],
-  matchRow: string,
-  matchFeature: string,
-): ChoroplethGeoCollection {
-  const byMatch = new Map<string, Record<string, unknown>>();
-  for (const row of rows) {
-    const joinValue = row[matchRow];
-    if (joinValue === undefined || joinValue === null) continue;
-    byMatch.set(String(joinValue), row);
-  }
-  return {
-    ...geo,
-    features: geo.features.map((feature) => {
-      const raw =
-        feature.properties?.[matchFeature] ?? (matchFeature === "id" ? feature.id : undefined);
-      const row = raw === undefined || raw === null ? undefined : byMatch.get(String(raw));
-      return row ? { ...feature, properties: { ...feature.properties, ...row } } : feature;
-    }),
-  };
 }
 
 /** `spec.symbols` read as the choropleth's proportional-symbol layer, not line markers. */
@@ -700,18 +661,49 @@ function choroplethSymbolsSpec(spec: ChartSpec): ChoroplethSymbolsConfig | undef
   return { key, sizeKey, shape, colorBy, maxSize, points };
 }
 
+interface AutoChoroplethProps {
+  spec: ChartSpec;
+  series: NormalizedSeries[];
+  plotHeight: Responsive<ChartPlotHeight> | undefined;
+  yFormat: (value: number) => string;
+  onUnmatchedRows?: AutoChartProps["onUnmatchedRows"];
+}
+
 /** `type: "choropleth"` with an inline — or already loaded — map. */
-function choroplethChartElement(
-  spec: ChartSpec,
-  geo: ChoroplethGeoCollection,
-  series: NormalizedSeries[],
-  plotHeight: Responsive<ChartPlotHeight> | undefined,
-  yFormat: (value: number) => string,
-): ReactNode {
+function AutoChoroplethMap({
+  spec,
+  geo,
+  setKey,
+  series,
+  plotHeight,
+  yFormat,
+  onUnmatchedRows,
+}: AutoChoroplethProps & { geo: ChoroplethGeoCollection; setKey?: string }): ReactNode {
   const valueKey = spec.scale?.key ?? series[0]?.key ?? "value";
   const matchRow = spec.match?.row ?? spec.x;
-  const matchFeature = spec.match?.feature ?? "id";
-  const data = joinChoroplethRows(geo, spec.data ?? [], matchRow, matchFeature);
+  const matchFeature = spec.match?.feature ?? setKey ?? "id";
+  const rows = spec.data;
+  const { data, unmatched } = useMemo(
+    () => joinGeoRows(geo, rows ?? [], matchRow, matchFeature),
+    [geo, rows, matchRow, matchFeature],
+  );
+  // #682: report once per outcome, not per render: a host building its spec inline hands
+  // over a new `data` array every time.
+  const reportRef = useRef(onUnmatchedRows);
+  reportRef.current = onUnmatchedRows;
+  const reportedRef = useRef("");
+  const unmatchedMessage =
+    unmatched.rows.length > 0 ? unmatchedRowsMessage(unmatched, rows?.length ?? 0) : "";
+  const outcome = unmatchedMessage && `${unmatchedMessage}|${unmatched.values.join("|")}`;
+  useEffect(() => {
+    if (reportedRef.current === outcome) return;
+    reportedRef.current = outcome;
+    if (unmatchedMessage) {
+      warnChartOnce(`AutoChart.unmatched:${unmatchedMessage}`, `[AutoChart] ${unmatchedMessage}.`);
+    }
+    reportRef.current?.(unmatched);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `outcome` IS the identity of `unmatched` (see above).
+  }, [outcome]);
   const scale: ChoroplethScaleSpec = { type: "continuous", ...spec.scale, key: valueKey };
   const valueLabel = series[0]?.label ?? valueKey;
   const readValue = (feature: ChoroplethFeature): number | undefined => {
@@ -749,37 +741,52 @@ function choroplethChartElement(
 }
 
 /**
- * A named fixture is fetched on mount; until it lands the box is a skeleton of
+ * A named region set is fetched on mount; until it lands the box is a skeleton of
  * the same size, so the map does not shift the page when it arrives.
  */
-function AutoChoroplethFixture({
-  name,
-  plotHeight,
-  render,
-}: {
-  name: ChoroplethGeoName;
-  plotHeight: Responsive<ChartPlotHeight> | undefined;
-  render: (geo: ChoroplethGeoCollection) => ReactNode;
-}): ReactNode {
+function AutoChoroplethSet({ name, ...rest }: AutoChoroplethProps & { name: string }): ReactNode {
   const { t } = useLocale();
-  const [geo, setGeo] = useState<ChoroplethGeoCollection | null>(null);
+  const set = findGeoSet(name, useChartConfig().geo);
+  // A host may build its `geo` value inline, so the set's identity says nothing: a name
+  // loads once per chart, with the loader current at that moment.
+  const setRef = useRef(set);
+  setRef.current = set;
+  const [result, setResult] = useState<{
+    name: string;
+    geo: ChoroplethGeoCollection | null;
+  } | null>(null);
   useEffect(() => {
     let cancelled = false;
-    void CHOROPLETH_GEO_LOADERS[name]().then((loaded) => {
-      if (!cancelled) setGeo(loaded);
-    });
+    // `async`, so a loader that throws before it returns a promise lands in `catch` too.
+    const load = async () => readGeoCollection(name, await setRef.current?.load());
+    load().then(
+      (geo) => {
+        if (!cancelled) setResult({ name, geo });
+      },
+      (error: unknown) => {
+        if (cancelled) return;
+        warnChartOnce(
+          `AutoChart.geo:${name}`,
+          `[AutoChart] could not load the region set ${JSON.stringify(name)}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        setResult({ name, geo: null });
+      },
+    );
     return () => {
       cancelled = true;
     };
   }, [name]);
-  if (geo) return <>{render(geo)}</>;
+  const plotBox = { plotHeight: rest.plotHeight, defaultPlotHeight: "16 / 9" } as const;
+  if (result?.name === name) {
+    if (result.geo) return <AutoChoroplethMap {...rest} geo={result.geo} setKey={set?.key} />;
+    return (
+      <ChartPlotRoot className="w-full" plotBox={plotBox}>
+        <ChartFallback className="size-full" kind="unsupported" />
+      </ChartPlotRoot>
+    );
+  }
   return (
-    <ChartPlotRoot
-      className="w-full"
-      plotBox={{ plotHeight, defaultPlotHeight: "16 / 9" }}
-      role="status"
-      aria-live="polite"
-    >
+    <ChartPlotRoot className="w-full" plotBox={plotBox} role="status" aria-live="polite">
       <span className="sr-only">{t("charts.chart.loading")}</span>
       <Skeleton className="size-full" />
     </ChartPlotRoot>
@@ -787,23 +794,13 @@ function AutoChoroplethFixture({
 }
 
 /** `type: "choropleth"` (RM-124) — explicit only; never inferred. */
-function renderChoroplethChart(
-  spec: ChartSpec,
-  series: NormalizedSeries[],
-  plotHeight: Responsive<ChartPlotHeight> | undefined,
-  yFormat: (value: number) => string,
-): ReactNode {
-  const geo = spec.geo;
-  if (typeof geo === "string") {
-    return (
-      <AutoChoroplethFixture
-        name={geo}
-        plotHeight={plotHeight}
-        render={(loaded) => choroplethChartElement(spec, loaded, series, plotHeight, yFormat)}
-      />
-    );
-  }
-  return choroplethChartElement(spec, geo as ChoroplethGeoCollection, series, plotHeight, yFormat);
+function renderChoroplethChart(props: AutoChoroplethProps): ReactNode {
+  const geo = props.spec.geo;
+  return typeof geo === "string" ? (
+    <AutoChoroplethSet {...props} name={geo} />
+  ) : (
+    <AutoChoroplethMap {...props} geo={geo as ChoroplethGeoCollection} />
+  );
 }
 
 function renderChart(
@@ -1541,7 +1538,13 @@ function renderChart(
 
     // Choropleth — RM-124
     case "choropleth": {
-      return renderChoroplethChart(spec, series, plotHeight, yFormat);
+      return renderChoroplethChart({
+        spec,
+        series,
+        plotHeight,
+        yFormat,
+        onUnmatchedRows: links.onUnmatchedRows,
+      });
     }
 
     // ── Unsupported / deferred ────────────────────────────────────────────────
@@ -1671,6 +1674,16 @@ export interface AutoChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "ti
    * distribution families. With `spec.selection` unset nothing mounts.
    */
   onSelectionIntent?: ChartSelectionIntentHandler;
+  /**
+   * `type: "choropleth"` only: the data rows that matched no region (#682). The map can
+   * only leave them out, so this is where a host learns that numbers are missing from it.
+   * Called after the map loaded, again whenever the outcome changes, and with empty `rows`
+   * once a report no longer holds. Never called for a map that matched from the start.
+   *
+   * WHEN TO USE. In an editor or an import check, to show which keys to fix. In
+   * development the same facts are a console warning without it.
+   */
+  onUnmatchedRows?: (report: ChartUnmatchedRows) => void;
 }
 
 /** The link inputs `AutoChart` forwards to its container. */
@@ -1682,6 +1695,7 @@ type AutoChartLinkProps = Pick<
   | "selectionStates"
   | "onDatapointClick"
   | "onSelectionIntent"
+  | "onUnmatchedRows"
 >;
 
 /**
@@ -1755,11 +1769,13 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
     selectionStates,
     onDatapointClick,
     onSelectionIntent,
+    onUnmatchedRows,
     ...props
   },
   ref,
 ) {
   const { t } = useLocale();
+  const { geo: geoSets } = useChartConfig();
   // RM-117: inside a ChartFrame, the spec's title, notes, byline and source
   // join the frame's own header/footer (the frame's own props win). No-op
   // outside a frame — see the standalone title paragraph below.
@@ -1921,7 +1937,7 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
   }
 
   // Choropleth — RM-124: explicit only; without a map there is nothing to draw.
-  const choroplethProblem = type === "choropleth" ? choroplethSpecProblem(spec) : null;
+  const choroplethProblem = type === "choropleth" ? choroplethSpecProblem(spec, geoSets) : null;
   if (choroplethProblem) {
     warnChartOnce(`AutoChart.choropleth:${choroplethProblem}`, `[AutoChart] ${choroplethProblem}.`);
     return (
@@ -2031,6 +2047,7 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
     selectionStates: resolveSpecSelection(spec, selectionStates),
     onDatapointClick,
     onSelectionIntent,
+    onUnmatchedRows,
   };
 
   // ── Render ────────────────────────────────────────────────────────────────
