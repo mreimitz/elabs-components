@@ -23,6 +23,8 @@ export interface AxisTitleProps {
   innerHeight: number;
   width: number;
   height: number;
+  /** A vertical value axis' highest tick, which an outside title keeps clear of. */
+  topTick?: AxisTopTick;
   children: ReactNode;
 }
 
@@ -70,19 +72,44 @@ export function crosshairLabelOpacity({
 const INSIDE_INSET_PX = 4;
 /** Baseline offset for an inside title hung from the top edge (≈ one cap height). */
 const INSIDE_TOP_BASELINE_PX = 12;
-/**
- * One `text-meta` line box, in px — the height a y tick label paints.
- * `YAxis` centres each label ON its tick (`translateY(-50%)`), so the TOP tick
- * label reaches half a line ABOVE the plot's top edge.
- */
-const TICK_LINE_PX = 15;
+/** The least height an outside vertical title's row takes in a thin top margin, in px. */
+const TITLE_MIN_ROW_PX = 15;
+/** The title's own line box (`leading-none`) at the largest density, rounded up, in px. */
+const TITLE_LINE_PX = 13;
+/** One `text-meta` tick line box at the largest density (`data-density="spacious"`), in px. */
+const TICK_LINE_PX = 17;
+/** Air between an outside vertical title and the top tick label under it, in px. */
+const TITLE_TICK_GAP_PX = 1.5;
+/** Padding between an inside tick label and the grid line it sits on, in px. */
+export const INSIDE_TICK_PADDING_PX = 2;
 /**
  * How far above the plot's top edge an OUTSIDE vertical title's row ends
- * (RM-127, a-13) — half a tick line plus air, so the top tick label never
- * paints under it. Measured on `charts-autochart--dual-axis-spec` at 900 px:
- * "Conversion rate, %" and its own "7.5" shared 82.3 px² of painted text.
+ * (RM-127, a-13) — half a tick line plus air, so a tick label centred on that
+ * edge never paints under it.
  */
-const TITLE_TOP_TICK_CLEARANCE_PX = TICK_LINE_PX / 2 + 2.5;
+const TITLE_TOP_TICK_CLEARANCE_PX = TICK_LINE_PX / 2 + TITLE_TICK_GAP_PX;
+
+/** The highest tick of a vertical value axis, as its title has to clear it. */
+export interface AxisTopTick {
+  /** The tick's position, in container px. */
+  y: number;
+  /** `"outside"` labels are centred on `y`; `"inside"` labels sit above it. */
+  labelPlacement: "inside" | "outside";
+}
+
+/**
+ * Where an outside vertical title's row ends, in container px, or `null` when
+ * the top tick label leaves no room for the title above it (#515). A top tick
+ * that is clear of the title's usual row never moves it.
+ */
+export function outsideTitleRowEnd(marginTop: number, topTick?: AxisTopTick): number | null {
+  const usual = Math.max(marginTop - TITLE_TOP_TICK_CLEARANCE_PX, TITLE_MIN_ROW_PX);
+  if (!topTick) return usual;
+  const reach =
+    topTick.labelPlacement === "inside" ? TICK_LINE_PX + INSIDE_TICK_PADDING_PX : TICK_LINE_PX / 2;
+  const end = Math.min(usual, topTick.y - reach - TITLE_TICK_GAP_PX);
+  return end >= TITLE_LINE_PX ? end : null;
+}
 
 /**
  * AxisTitle — the one axis-title renderer every axis shares. Rendered INSIDE
@@ -101,6 +128,7 @@ export function AxisTitle({
   innerHeight,
   width,
   height,
+  topTick,
   children,
 }: AxisTitleProps) {
   if (children == null || children === false || children === "") {
@@ -146,6 +174,35 @@ export function AxisTitle({
   }
 
   const isVertical = side === "left" || side === "right";
+  const rowEnd = isVertical ? outsideTitleRowEnd(margin.top, topTick) : null;
+
+  // A top margin too thin for a title above the top tick label (#515): the
+  // title moves just inside the plot, under that tick's grid line, instead of
+  // printing over the label or being cut off at the chart's top edge. It stays
+  // HTML, because an outside title may be any node and SVG text may not.
+  if (isVertical && rowEnd === null && topTick) {
+    return (
+      <div
+        className="absolute flex text-chart-label text-meta leading-none font-medium"
+        data-placement="inside"
+        data-side={side}
+        data-slot="axis-title"
+        style={{
+          top: topTick.y + INSIDE_INSET_PX,
+          ...(side === "left"
+            ? { left: margin.left + INSIDE_INSET_PX }
+            : { right: margin.right + INSIDE_INSET_PX }),
+          // The same halo `HaloText` paints, so marks and grid lines do not cut the text.
+          paintOrder: "stroke",
+          strokeLinejoin: "round",
+          WebkitTextStroke: "3px var(--chart-background)",
+        }}
+      >
+        <span className="whitespace-nowrap">{children}</span>
+      </div>
+    );
+  }
+
   return (
     <div
       className={
@@ -163,12 +220,9 @@ export function AxisTitle({
         isVertical
           ? {
               // Above the top tick label, aligned with the tick column's outer
-              // edge — the row ends half a tick line above the plot, since the
-              // top tick label reaches that far up (a-13). Never shorter than
-              // one line, so a thin top margin keeps the title in the box
-              // rather than painting it off the container's top edge.
+              // edge. The row ends clear of that label's own line box (a-13).
               top: 0,
-              height: Math.max(margin.top - TITLE_TOP_TICK_CLEARANCE_PX, TICK_LINE_PX),
+              height: rowEnd ?? TITLE_MIN_ROW_PX,
               ...(side === "left" ? { left: 0 } : { right: 0, justifyContent: "flex-end" }),
             }
           : {

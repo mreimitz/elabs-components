@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor } from "storybook/test";
 import { contrastRgb, paintedSrgb } from "./on-mark-ink.story-measure";
+import { measureTitleVsTopTick } from "./axis-title.story-measure";
 import { curveNatural } from "@visx/curve";
 import { Area } from "./area";
 import { ComposedChart } from "./composed-chart";
@@ -475,6 +476,13 @@ export const DualAxisProportional: Story = {
       expect(left.length).toBeGreaterThanOrEqual(3);
       expect(tickRows(canvasElement, "right")).toEqual(left);
     });
+    // #515: both top ticks sit on the plot's top edge, right under the scale names.
+    await waitFor(() =>
+      expect(measureTitleVsTopTick(canvasElement)).toEqual([
+        { side: "left", overlap: 0, aboveChart: 0 },
+        { side: "right", overlap: 0, aboveChart: 0 },
+      ]),
+    );
   },
 };
 

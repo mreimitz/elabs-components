@@ -11,7 +11,7 @@
 
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { AxisTitle } from "./axis-title";
+import { AxisTitle, outsideTitleRowEnd } from "./axis-title";
 
 afterEach(cleanup);
 
@@ -96,4 +96,65 @@ describe("AxisTitle — outside vertical title (a-13)", () => {
     const title = container.querySelector('[data-slot="axis-title"]') as HTMLElement;
     expect(Number.parseFloat(title.style.height)).toBe(TICK_LINE_PX);
   });
+});
+
+describe("outsideTitleRowEnd — the title clears the top tick label (#515)", () => {
+  /** Half a tick line box per density: compact 15px, comfortable 16px, spacious 17px. */
+  it.each([
+    ["compact", 7.5],
+    ["comfortable", 8],
+    ["spacious", 8.5],
+  ])("clears an edge tick at %s density in the default margin", (_density, half) => {
+    expect(outsideTitleRowEnd(40, { y: 40, labelPlacement: "outside" })).toBeLessThanOrEqual(
+      40 - half - 1,
+    );
+  });
+
+  it("never moves the title for a top tick below its row", () => {
+    for (const top of [8, 24, 40, 64]) {
+      const usual = outsideTitleRowEnd(top);
+      expect(outsideTitleRowEnd(top, { y: top + 40, labelPlacement: "outside" })).toBe(usual);
+      expect(outsideTitleRowEnd(top, { y: top + 40, labelPlacement: "inside" })).toBe(usual);
+    }
+  });
+
+  it("lifts the title over an inside label, which sits wholly above its grid line", () => {
+    // The label spans [40 − 17 − 2, 40] at the largest density.
+    expect(outsideTitleRowEnd(40, { y: 40, labelPlacement: "inside" })).toBeLessThanOrEqual(21);
+  });
+
+  it("reports no room rather than a row the top margin cannot hold", () => {
+    expect(outsideTitleRowEnd(23, { y: 23, labelPlacement: "outside" })).toBe(13);
+    expect(outsideTitleRowEnd(22, { y: 22, labelPlacement: "outside" })).toBeNull();
+    expect(outsideTitleRowEnd(8, { y: 8, labelPlacement: "outside" })).toBeNull();
+  });
+});
+
+describe("AxisTitle — a top margin too thin for the title (#515)", () => {
+  it.each(["left", "right"] as const)(
+    "moves the %s title inside the plot, under the top grid line",
+    (side) => {
+      const { container } = render(
+        <AxisTitle
+          height={180}
+          innerHeight={140}
+          innerWidth={300}
+          margin={{ top: 8, right: 44, bottom: 32, left: 40 }}
+          placement="outside"
+          side={side}
+          topTick={{ y: 8, labelPlacement: "outside" }}
+          width={384}
+        >
+          <strong>Orders</strong>
+        </AxisTitle>,
+      );
+      const title = container.querySelector('[data-slot="axis-title"]') as HTMLElement;
+      expect(title.dataset.placement).toBe("inside");
+      expect(Number.parseFloat(title.style.top)).toBeGreaterThan(8);
+      expect(title.style[side]).toBe(side === "left" ? "44px" : "48px");
+      // Any node an outside title may hold still renders, once.
+      expect(title.querySelectorAll("strong")).toHaveLength(1);
+      expect(container.textContent).toBe("Orders");
+    },
+  );
 });
