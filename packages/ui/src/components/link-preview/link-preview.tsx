@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, type HTMLAttributes, type ReactNode } from "react";
+import { Children, forwardRef, type HTMLAttributes, type ReactNode } from "react";
 import { GlobeIcon } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { Image } from "../image";
@@ -82,15 +82,17 @@ function Thumbnail({ image, className }: { image?: string; className?: string })
 }
 
 /**
- * The actions row. Only its own box is lifted above the stretched link, so the
- * space beside it still opens the link. While loading, the actions are laid out
+ * The actions row. It sits above the stretched link but lets clicks through, and
+ * only its direct children take them back, so the space beside and between the
+ * actions still opens the link. That is forced (`!`) because a disabled `Button`
+ * sets `pointer-events-none`, which would hand its click to the link. While loading, the actions are laid out
  * invisibly under a skeleton so the row keeps its size.
  */
 function Actions({ actions, loading }: { actions: ReactNode; loading: boolean }) {
   return (
     <div
       data-slot="link-preview-card-actions"
-      className="relative z-10 me-3 mb-3 ms-auto flex w-fit max-w-[calc(100%-1.5rem)] flex-wrap justify-end gap-2"
+      className="pointer-events-none relative z-10 *:pointer-events-auto! me-3 mb-3 ms-auto flex w-fit max-w-[calc(100%-1.5rem)] flex-wrap justify-end gap-2"
     >
       {loading ? (
         <>
@@ -156,7 +158,8 @@ export const LinkPreviewCard = forwardRef<HTMLDivElement, LinkPreviewCardProps>(
     },
     ref,
   ) {
-    const hasActions = Boolean(actions);
+    // An empty list or only false/null children must not leave an empty row.
+    const hasActions = Children.toArray(actions).some((child) => child !== "");
 
     return (
       <div

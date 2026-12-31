@@ -28,7 +28,12 @@ import type {
   A2uiPropValue,
   A2uiSurfaceSpec,
 } from "./core/spec";
-import { invalidNodePaths, isA2uiElement, validateA2uiSurface } from "./core/validate";
+import {
+  type A2uiValidation,
+  invalidNodePaths,
+  isA2uiElement,
+  validateA2uiSurface,
+} from "./core/validate";
 import { catalogSchema, uiCatalog, type A2uiCatalog } from "./ui-catalog";
 
 export type A2uiSurfaceStatus = "idle" | "pending" | "ready" | "error";
@@ -199,6 +204,27 @@ const SurfaceTree = memo(function SurfaceTree({
   return <>{renderNode(spec.root, "root", { catalog, invalid, onAction })}</>;
 });
 
+/**
+ * A tree that may be drawn: the spec together with what was refused in it and the
+ * catalog that refused it. The three never travel apart — a spec drawn without its
+ * own `invalid` set would show the nodes validation turned away.
+ */
+interface Frame {
+  spec: A2uiSurfaceSpec;
+  invalid: Set<string>;
+  catalog: A2uiCatalog;
+}
+
+const NONE_INVALID = new Set<string>();
+
+/** The drawable part of a checked surface; `null` when none of it may be drawn. */
+function toFrame(validation: A2uiValidation, catalog: A2uiCatalog, pending: boolean): Frame | null {
+  if (validation.ok) return { spec: validation.spec, invalid: NONE_INVALID, catalog };
+  if (!pending || !validation.spec) return null;
+  const invalid = invalidNodePaths(validation.errors);
+  return invalid.has("root") ? null : { spec: validation.spec, invalid, catalog };
+}
+
 // ---------------------------------------------------------------------------
 // The surface
 // ---------------------------------------------------------------------------
@@ -240,23 +266,22 @@ export const A2uiSurface = forwardRef<HTMLDivElement, A2uiSurfaceProps>(function
 
   // While pending, prune the failing subtrees and draw the rest; a settled
   // surface is all-or-nothing.
-  const invalid = useMemo(
-    () =>
-      validation && !validation.ok && pending
-        ? invalidNodePaths(validation.errors)
-        : new Set<string>(),
-    [validation, pending],
+  const frame = useMemo(
+    () => (validation ? toFrame(validation, catalog, pending) : null),
+    [validation, catalog, pending],
   );
-  const drawable =
-    validation?.spec && (validation.ok || (pending && !invalid.has("root")))
-      ? validation.spec
-      : null;
 
-  // The last tree that painted, so an unparsable streaming chunk (mid-token) or
-  // a momentarily root-invalid prefix keeps the previous frame on screen.
-  const lastGoodRef = useRef<A2uiSurfaceSpec | null>(null);
-  if (drawable) lastGoodRef.current = drawable;
-  const shown = drawable ?? (pending ? lastGoodRef.current : null);
+  // The last frame that painted, so an unparsable streaming chunk (mid-token) or
+  // a momentarily root-invalid prefix keeps the previous frame on screen — pruned
+  // exactly as it was. A frame says nothing about another catalog, so a changed
+  // one checks the kept spec again before anything of it is drawn.
+  const keptRef = useRef<Frame | null>(null);
+  if (frame) {
+    keptRef.current = frame;
+  } else if (pending && keptRef.current && keptRef.current.catalog !== catalog) {
+    keptRef.current = toFrame(validateA2uiSurface(keptRef.current.spec, schema), catalog, true);
+  }
+  const shown = frame ?? (pending ? keptRef.current : null);
   const [hasRendered, setHasRendered] = useState(false);
   useEffect(() => {
     if (shown && !hasRendered) setHasRendered(true);
@@ -287,7 +312,7 @@ export const A2uiSurface = forwardRef<HTMLDivElement, A2uiSurfaceProps>(function
   }, [status, validation, onError]);
 
   const showSkeleton = status === "pending" && !shown;
-  const title = shown?.title;
+  const title = shown?.spec.title;
 
   return (
     <div
@@ -320,7 +345,12 @@ export const A2uiSurface = forwardRef<HTMLDivElement, A2uiSurfaceProps>(function
         </div>
       ) : null}
       {shown ? (
-        <SurfaceTree spec={shown} catalog={catalog} invalid={invalid} onAction={onAction} />
+        <SurfaceTree
+          spec={shown.spec}
+          catalog={shown.catalog}
+          invalid={shown.invalid}
+          onAction={onAction}
+        />
       ) : null}
       {status === "error" && validation && !validation.ok ? (
         <div

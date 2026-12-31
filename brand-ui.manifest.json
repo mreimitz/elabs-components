@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T18:56:13.115Z",
+  "generatedAt": "2026-12-31T20:16:19.365Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -417,7 +417,7 @@
       "name": "code-workspace",
       "type": "registry:block",
       "title": "Code workspace",
-      "description": "Multi-file Monaco code editor with brand-ui tabs and token theming (wire @elabs-ai/components-editor/monaco-environment once at the app entry)."
+      "description": "Multi-file Monaco code editor with brand-ui tabs and token theming (wire Monaco's workers once: @elabs-ai/components-editor/monaco-environment in Vite, @elabs-ai/components-editor/monaco-environment-url in Next.js or webpack)."
     },
     {
       "name": "sidebar-02",
@@ -2168,19 +2168,19 @@
     {
       "group": "a2ui",
       "verb": "catalog",
-      "usage": "brand-ui a2ui catalog [<Type>] [--profile site-safe] [--json]",
-      "does": "Lists every type an agent may emit in a surface — props with enums and defaults, required props, events (`on.click` → the host action), whether it takes children — or the full entry for one type. `--profile site-safe` lists the blocks a stored website page may use, with slots, parents and guidance."
+      "usage": "brand-ui a2ui catalog [<Type>] [--json]",
+      "does": "Lists every type an agent may emit in a surface — props with enums and defaults, required props, events (`on.click` → the host action), whether it takes children — or the full entry for one type."
     },
     {
       "group": "a2ui",
       "verb": "schema",
-      "usage": "brand-ui a2ui schema [--profile site-safe]",
-      "does": "Prints the A2UI surface v1 JSON Schema (draft 2020-12; also published as `@elabs-ai/components-ai/a2ui/schema.json`) — feed it to a structured-output mode. With `--profile site-safe`, the page schema (`@elabs-ai/components-ai/a2ui/site-safe.schema.json`)."
+      "usage": "brand-ui a2ui schema",
+      "does": "Prints the A2UI surface v1 JSON Schema (draft 2020-12; also published as `@elabs-ai/components-ai/a2ui/schema.json`) — feed it to a structured-output mode."
     },
     {
       "group": "a2ui",
       "verb": "validate",
-      "usage": "brand-ui a2ui validate <file> [--profile site-safe] [--json]",
+      "usage": "brand-ui a2ui validate <file> [--json]",
       "does": "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface."
     },
     {
@@ -2370,11 +2370,6 @@
           "name": "A2UI_SURFACE_SCHEMA_ID",
           "kind": "value",
           "module": "packages/ai/src/a2ui/core/schema.ts"
-        },
-        {
-          "name": "A2UI_TEXT_CHILD",
-          "kind": "value",
-          "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
           "name": "A2UI_VERSION",
@@ -4127,11 +4122,6 @@
           "module": "packages/ai/src/shimmer.tsx"
         },
         {
-          "name": "SITE_SAFE_UI_BINDINGS",
-          "kind": "value",
-          "module": "packages/ai/src/a2ui/site-safe-bindings.ts"
-        },
-        {
           "name": "Snippet",
           "kind": "value",
           "module": "packages/ai/src/snippet.tsx"
@@ -4721,19 +4711,11 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
-          "name": "A2uiGuidance",
-          "module": "packages/ai/src/a2ui/core/spec.ts"
-        },
-        {
           "name": "A2uiJson",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
           "name": "A2uiNode",
-          "module": "packages/ai/src/a2ui/core/spec.ts"
-        },
-        {
-          "name": "A2uiProfile",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
@@ -4746,14 +4728,6 @@
         },
         {
           "name": "A2uiPropValue",
-          "module": "packages/ai/src/a2ui/core/spec.ts"
-        },
-        {
-          "name": "A2uiSchemaMeta",
-          "module": "packages/ai/src/a2ui/core/schema.ts"
-        },
-        {
-          "name": "A2uiSlotSchema",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
@@ -6835,10 +6809,6 @@
       ],
       "otherExports": [
         {
-          "name": "a2uiRootTypes",
-          "module": "packages/ai/src/a2ui/core/spec.ts"
-        },
-        {
           "name": "agentMessageVariants",
           "module": "packages/ai/src/message.tsx"
         },
@@ -6849,10 +6819,6 @@
         {
           "name": "booleanFieldSchema",
           "module": "packages/ai/src/message-form-spec.ts"
-        },
-        {
-          "name": "buildA2uiProfileSchema",
-          "module": "packages/ai/src/a2ui/core/schema.ts"
         },
         {
           "name": "buildA2uiSurfaceSchema",
@@ -15070,152 +15036,6 @@
         "TestResults": "ai-testresults--docs",
         "ToolResultCard": "ai-toolresultcard--docs",
         "TurnStatus": "ai-turnstatus--docs"
-      },
-      "subpaths": {
-        "@elabs-ai/components-ai/a2ui/core": {
-          "components": [
-            {
-              "name": "A2UI_CATALOG_SCHEMA",
-              "kind": "value",
-              "module": "packages/ai/src/a2ui/core/catalog.generated.ts"
-            },
-            {
-              "name": "A2UI_CATALOG_VERSION",
-              "kind": "value",
-              "module": "packages/ai/src/a2ui/core/catalog.generated.ts"
-            },
-            {
-              "name": "A2UI_COMMON_PROPS",
-              "kind": "value",
-              "module": "packages/ai/src/a2ui/core/spec.ts"
-            },
-            {
-              "name": "A2UI_SURFACE_SCHEMA_ID",
-              "kind": "value",
-              "module": "packages/ai/src/a2ui/core/schema.ts"
-            },
-            {
-              "name": "A2UI_TEXT_CHILD",
-              "kind": "value",
-              "module": "packages/ai/src/a2ui/core/spec.ts"
-            },
-            {
-              "name": "A2UI_VERSION",
-              "kind": "value",
-              "module": "packages/ai/src/a2ui/core/spec.ts"
-            },
-            {
-              "name": "SITE_SAFE_PROFILE",
-              "kind": "value",
-              "module": "packages/ai/src/a2ui/core/site-safe.generated.ts"
-            }
-          ],
-          "hooks": [],
-          "types": [
-            {
-              "name": "A2uiAction",
-              "module": "packages/ai/src/a2ui/core/spec.ts"
-            },
-            {
-              "name": "A2uiCatalogSchema",
-              "module": "packages/ai/src/a2ui/core/spec.ts"
-            },
-            {
-              "name": "A2uiCatalogTypeSchema",
-              "module": "packages/ai/src/a2ui/core/spec.ts"
-            },
-            {
-              "name": "A2uiElement",
-              "module": "packages/ai/src/a2ui/core/spec.ts"
-            },
-            {
-              "name": "A2uiError",
-              "module": "packages/ai/src/a2ui/core/spec.ts"
-            },
-            {
-              "name": "A2uiErrorCode",
-              "module": "packages/ai/src/a2ui/core/spec.ts"
-            },
-            {
-              "name": "A2uiGuidance",
-              "module": "packages/ai/src/a2ui/core/spec.ts"
-            },
-            {
-              "name": "A2uiJson",
-              "module": "packages/ai/src/a2ui/core/spec.ts"
-            },
-            {
-              "name": "A2uiNode",
-              "module": "packages/ai/src/a2ui/core/spec.ts"
-            },
-            {
-              "name": "A2uiProfile",
-              "module": "packages/ai/src/a2ui/core/spec.ts"
-            },
-            {
-              "name": "A2uiPropSchema",
-              "module": "packages/ai/src/a2ui/core/spec.ts"
-            },
-            {
-              "name": "A2uiPropType",
-              "module": "packages/ai/src/a2ui/core/spec.ts"
-            },
-            {
-              "name": "A2uiPropValue",
-              "module": "packages/ai/src/a2ui/core/spec.ts"
-            },
-            {
-              "name": "A2uiSchemaMeta",
-              "module": "packages/ai/src/a2ui/core/schema.ts"
-            },
-            {
-              "name": "A2uiSlotSchema",
-              "module": "packages/ai/src/a2ui/core/spec.ts"
-            },
-            {
-              "name": "A2uiSurfaceSpec",
-              "module": "packages/ai/src/a2ui/core/spec.ts"
-            },
-            {
-              "name": "A2uiValidation",
-              "module": "packages/ai/src/a2ui/core/validate.ts"
-            }
-          ],
-          "otherExports": [
-            {
-              "name": "a2uiRootTypes",
-              "module": "packages/ai/src/a2ui/core/spec.ts"
-            },
-            {
-              "name": "buildA2uiProfileSchema",
-              "module": "packages/ai/src/a2ui/core/schema.ts"
-            },
-            {
-              "name": "buildA2uiSurfaceSchema",
-              "module": "packages/ai/src/a2ui/core/schema.ts"
-            },
-            {
-              "name": "completeJson",
-              "module": "packages/ai/src/a2ui/core/complete-json.ts"
-            },
-            {
-              "name": "invalidNodePaths",
-              "module": "packages/ai/src/a2ui/core/validate.ts"
-            },
-            {
-              "name": "isA2uiElement",
-              "module": "packages/ai/src/a2ui/core/validate.ts"
-            },
-            {
-              "name": "parseSurfaceJson",
-              "module": "packages/ai/src/a2ui/core/complete-json.ts"
-            },
-            {
-              "name": "validateA2uiSurface",
-              "module": "packages/ai/src/a2ui/core/validate.ts"
-            }
-          ]
-        }
       }
     },
     "@elabs-ai/components-charts": {
@@ -21793,7 +21613,7 @@
               "name": "labels",
               "optional": true,
               "type": "BarShowValues",
-              "description": "Print each bar's value as a `HaloText` label (the `text-chart-value` role, 800-weight — lieflat G3 Chunky Bars). `true`/`\"outside\"` place it just past the bar's far end; `\"inside\"` places it just inside. A negative bar's label is signed with a \"−\" (U+2212, not a hyphen) glyph. A bar narrower than `MIN_LABEL_BAR_WIDTH` hides its label rather than shrinking below `text-meta`. Default: off. A {@link BarShowValuesSpec} (RM-110) adds `\"auto\"` placement, hover-only visibility and an explicit `show` on/off. The object form's `placement` defaults to `\"auto\"` (inside when the label fits, else outside) — so `{ show: true }` is NOT the same as `true`, which always places the label outside. In a stack drawn from a layout (percent, diverging, ordered or totalled — RM-113) each segment centres its label whatever the placement, a percent segment prints its share, and a segment shorter than 24 px along the value axis stays unlabelled.",
+              "description": "Print each bar's value as a `HaloText` label (the `text-chart-value` role, 800-weight — lieflat G3 Chunky Bars). `true`/`\"outside\"` place it just past the bar's far end; `\"inside\"` places it just inside. A negative bar's label is signed with a \"−\" (U+2212, not a hyphen) glyph. A bar narrower than `MIN_LABEL_BAR_WIDTH` hides its label rather than shrinking below `text-meta`. Default: off. A {@link BarShowValuesSpec} (RM-110) adds `\"auto\"` placement, hover-only visibility and an explicit `show` on/off. The object form's `placement` defaults to `\"auto\"` (inside when the label fits, else outside) — so `{ show: true }` is NOT the same as `true`, which always places the label outside. In a stack (every `stacked` mode) each segment centres its label whatever the placement, a percent segment prints its share, and a segment shorter than 24 px along the value axis stays unlabelled.",
               "kind": "union"
             },
             {
@@ -39335,7 +39155,7 @@
           "antiPatterns": [
             "Passing Monaco a hardcoded theme — the bridge reads the active data-theme tokens; never override it.",
             "Using CodeEditor for read-only display — use CodeBlock (@elabs-ai/components-ai, Shiki) for non-editable code.",
-            "Forgetting the worker setup (import \"@elabs-ai/components-editor/monaco-environment\") — IntelliSense is off without it."
+            "Forgetting the worker setup (import \"@elabs-ai/components-editor/monaco-environment\" in Vite, \"@elabs-ai/components-editor/monaco-environment-url\" in Next.js or webpack) — IntelliSense is off without it."
           ]
         },
         "DecisionCard": {
@@ -58686,6 +58506,12 @@
               "optional": true,
               "type": "boolean",
               "description": "Reveal each direct child in turn (60 ms × `--motion-factor` apart) instead of the whole."
+            },
+            {
+              "name": "onEnter",
+              "optional": true,
+              "type": "() => void",
+              "description": "Called once, the first time any part of the element is on screen — the seam for work that should wait until the content is seen (preload an engine, start a query). It does not depend on the animation: it also fires under reduced motion, and shortly after mount for content that is already on screen. Without `IntersectionObserver` it fires on mount."
             }
           ]
         },
