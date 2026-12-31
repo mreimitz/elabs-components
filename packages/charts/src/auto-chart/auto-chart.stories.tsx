@@ -1242,7 +1242,6 @@ export const ChoroplethSpec: Story = {
 // country code the way an app would key its own file.
 const ALPINE_CODES: Record<string, string> = {
   "040": "AT",
-  "250": "FR",
   "276": "DE",
   "380": "IT",
   "705": "SI",
@@ -1266,20 +1265,20 @@ const registeredSetSpec: ChartSpec = {
     { country: "AT", nights: 114 },
     { country: "CH", nights: 42 },
     { country: "DE", nights: 436 },
-    { country: "FR", nights: 460 },
     { country: "IT", nights: 447 },
     { country: "SLO", nights: 16 },
   ],
   x: "country",
   series: [{ key: "nights", label: "Overnight stays (millions)" }],
-  scale: { type: "stepped", method: "quantile", steps: 3 },
+  scale: { type: "stepped", method: "quantile", steps: 2 },
   title: "Overnight stays by country",
-  description: "Illustrative figures for five Alpine countries; Slovenia has no matching row.",
+  description: "Illustrative figures for four Alpine countries; Slovenia has no matching row.",
 };
 
 /**
  * A region set the app registers by name: `ChartConfigProvider value={{ geo: { "alpine-countries":
  * { load, key: "iso" } } }}`. The spec stays small, and its rows match on the set's own `key`.
+ * The map is framed on the countries that have data.
  * One row says `SLO` where the map says `SI`, so `onUnmatchedRows` reports it and Slovenia
  * keeps the no-data fill.
  */
@@ -1294,7 +1293,7 @@ export const ChoroplethRegisteredSet: Story = {
   ),
   play: async ({ args, canvasElement }) => {
     await waitFor(
-      () => expect(canvasElement.querySelectorAll(".choropleth-features path")).toHaveLength(6),
+      () => expect(canvasElement.querySelectorAll(".choropleth-features path")).toHaveLength(5),
       { timeout: 10_000 },
     );
     await waitFor(() =>

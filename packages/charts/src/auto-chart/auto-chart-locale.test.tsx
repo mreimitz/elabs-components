@@ -331,14 +331,15 @@ describe("ChartSpec.locale (#676)", () => {
       <AutoChart spec={{ ...lineSpec, locale: "de-DE" } as ChartSpec} />,
     );
     const plot = container.querySelector("svg > g") as SVGGElement;
-    fireEvent.mouseMove(plot, { clientX: 850, clientY: 120 });
+    // The chart takes no hover until its entrance has finished, so keep moving until it does.
     const box = await waitFor(
       () => {
+        fireEvent.mouseMove(plot, { clientX: 850, clientY: 120 });
         const found = document.querySelector('[data-slot="chart-tooltip-box"]');
         expect(found).not.toBeNull();
         return found as HTMLElement;
       },
-      { timeout: 3000 },
+      { timeout: 4000 },
     );
     expect(box.textContent).toContain("4.567,5");
   });

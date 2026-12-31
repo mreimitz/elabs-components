@@ -133,6 +133,7 @@ describe("region sets registered on ChartConfigProvider (#682)", () => {
             properties: { ...feature.properties, people: people[i] },
           })),
         }}
+        fitToData
         scale={{ key: "people", type: "stepped", steps: 2 }}
       >
         <ChoroplethFeatureComponent />
@@ -140,6 +141,42 @@ describe("region sets registered on ChartConfigProvider (#682)", () => {
       </ChoroplethChart>,
     );
     expect(drawn(auto.container)).toEqual(drawn(hand.container));
+  });
+
+  it("frames a set of small districts so it fills the plot", async () => {
+    const small = {
+      ...districts,
+      features: districts.features.map((feature, i) => ({
+        ...feature,
+        geometry: {
+          ...feature.geometry,
+          coordinates: [
+            [
+              [16 + i * 0.1, 48],
+              [16 + i * 0.1, 48.1],
+              [16.1 + i * 0.1, 48.1],
+              [16.1 + i * 0.1, 48],
+              [16 + i * 0.1, 48],
+            ],
+          ],
+        },
+      })),
+    };
+    const { container } = render(
+      <ChartConfigProvider
+        value={{ geo: { "at-districts": { load: () => Promise.resolve(small), key: "iso" } } }}
+      >
+        <AutoChart spec={spec()} />
+      </ChartConfigProvider>,
+    );
+    await waitFor(() => expect(regions(container)).toHaveLength(2));
+    const ys = regions(container).flatMap((path) =>
+      [...(path.getAttribute("d") ?? "").matchAll(/[ML](-?[\d.]+),(-?[\d.]+)/g)].map((m) =>
+        Number(m[2]),
+      ),
+    );
+    // Two districts of 0.1° are under a pixel high at the bundled maps' scale.
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(200);
   });
 
   it("reads a JSON module's default export", async () => {

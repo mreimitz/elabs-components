@@ -97,6 +97,7 @@ Key composition primitives per chart family:
 - `geo: "us-states"`: `id` is the postal code (`"CA"`). It is **schematic**: squares, not borders.
 - Any other name must be registered:
   `<ChartConfigProvider value={{ geo: { "at-districts": { load: () => import("./at.json"), key: "iso" } } }}>`.
+  The map is framed on the regions that have data.
 
 Rows without a region are left out of the map; pass `onUnmatchedRows` to `AutoChart` to catch them.
 

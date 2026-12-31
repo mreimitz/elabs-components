@@ -65,6 +65,10 @@ A stored chart then says `geo: "at-districts"`. The file stays in its own chunk 
 chart needs it. Nested providers add their sets to the outer ones, and a registered name wins over a
 bundled one.
 
+`AutoChart` frames a registered set on the regions that have data, so a city's districts fill the plot
+as a continent does. The bundled maps and inline `geo` keep their fixed scale. For another framing,
+compose `ChoroplethChart` yourself (`fitToData`, `projectionScale`).
+
 Tell the validator which names exist, so a typo is an error with the list of known names:
 
 ```ts

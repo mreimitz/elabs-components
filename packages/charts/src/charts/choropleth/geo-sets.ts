@@ -11,7 +11,8 @@ export type ChartGeoCollection = FeatureCollection<Geometry, ChoroplethFeaturePr
 
 /**
  * A region boundary set registered by name on `ChartConfigProvider`'s `geo`, so a stored
- * chart carries `geo: "at-districts"` instead of the coordinates.
+ * chart carries `geo: "at-districts"` instead of the coordinates. `AutoChart` frames the map
+ * on the regions that have data (`fitToData`), so a set of any size fills the plot.
  */
 export interface ChartGeoSet {
   /**

@@ -139,6 +139,7 @@ import type {
 } from "./chart-spec";
 // Choropleth — RM-124
 import {
+  BUNDLED_GEO_SETS,
   type ChartGeoCollection,
   type ChartGeoSets,
   type ChartUnmatchedRows,
@@ -674,11 +675,16 @@ function AutoChoroplethMap({
   spec,
   geo,
   setKey,
+  fitToData,
   series,
   plotHeight,
   yFormat,
   onUnmatchedRows,
-}: AutoChoroplethProps & { geo: ChoroplethGeoCollection; setKey?: string }): ReactNode {
+}: AutoChoroplethProps & {
+  geo: ChoroplethGeoCollection;
+  setKey?: string;
+  fitToData?: boolean;
+}): ReactNode {
   const valueKey = spec.scale?.key ?? series[0]?.key ?? "value";
   const matchRow = spec.match?.row ?? spec.x;
   const matchFeature = spec.match?.feature ?? setKey ?? "id";
@@ -714,6 +720,7 @@ function AutoChoroplethMap({
     <ChoroplethChart
       data={data}
       plotHeight={plotHeight}
+      fitToData={fitToData}
       scale={scale}
       legend={
         spec.legend === false
@@ -778,7 +785,14 @@ function AutoChoroplethSet({ name, ...rest }: AutoChoroplethProps & { name: stri
   }, [name]);
   const plotBox = { plotHeight: rest.plotHeight, defaultPlotHeight: "16 / 9" } as const;
   if (result?.name === name) {
-    if (result.geo) return <AutoChoroplethMap {...rest} geo={result.geo} setKey={set?.key} />;
+    if (result.geo) {
+      // The bundled maps keep their fixed scale. An app's own set can be one city's
+      // districts, a dot at that scale, so it is framed on the regions with data.
+      const isRegistered = !Object.values(BUNDLED_GEO_SETS).some((bundled) => bundled === set);
+      return (
+        <AutoChoroplethMap {...rest} geo={result.geo} setKey={set?.key} fitToData={isRegistered} />
+      );
+    }
     return (
       <ChartPlotRoot className="w-full" plotBox={plotBox}>
         <ChartFallback className="size-full" kind="unsupported" />
