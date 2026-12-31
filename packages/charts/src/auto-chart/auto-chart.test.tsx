@@ -2412,6 +2412,15 @@ describe("AutoChart faceted bar legend (RM-118 Part B × RM-120 sitting 2)", () 
     }
   });
 
+  it("legend: { title } → the shared legend title reaches the text-meta role, never text-sm (#610)", () => {
+    const { getByRole } = render(
+      <AutoChart spec={facetedBarSpec({ title: "Measure" })} height={280} />,
+    );
+    const title = getByRole("heading", { name: "Measure" });
+    expect(title).toHaveClass("text-meta");
+    expect(title).not.toHaveClass("text-sm");
+  });
+
   // RM-118 fix round 2: `renderFacetedChart` mounts its own direct
   // `<ChartLegend>` for this one shared legend — a separate call site from
   // `useContainerLegend`'s (the non-faceted path), so the round-1 source fix

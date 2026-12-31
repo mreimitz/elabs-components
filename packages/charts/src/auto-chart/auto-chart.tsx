@@ -2231,6 +2231,8 @@ function FacetedAutoChart({
         // `use-container-legend.ts` for the matching call site and the
         // reasoning this mirrors).
         labelClassName="text-meta"
+        titleClassName="text-meta font-semibold"
+        valueClassName="text-meta tabular-nums"
         layout="row"
         showValue={facetLegend.showValue}
         title={facetLegend.title}
