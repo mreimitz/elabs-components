@@ -82,7 +82,9 @@ import { MetricBlock } from "../metric-block";
 import { Blockquote, Heading, Link, List, ListItem, Text, type HeadingLevel } from "../prose";
 import { Timeline, type TimelineStatus } from "../timeline";
 import { CodeFence, fenceLanguage } from "./code-fence";
-import { parseMarkdownOutline } from "../markdown-outline";
+import { remarkHeadingIds } from "../lib/markdown/heading-id";
+import type { MarkdownOutlineItem } from "../markdown-outline";
+import { parseExplicitHeadings, parseMarkdownOutline } from "../markdown-outline/markdown-outline";
 import remarkMath from "remark-math";
 import {
   Bibliography,
@@ -114,7 +116,12 @@ import {
   MathInlineTag,
   remarkBrandMath,
 } from "../markdown-academic/math";
-import { MarkdownTableOfContents, TocProvider, useHeadingId } from "../markdown-academic/toc";
+import {
+  HeadingIdProvider,
+  MarkdownTableOfContents,
+  TocProvider,
+  useHeadingId,
+} from "../markdown-academic/toc";
 import {
   IterationDirective,
   specFromDirective,
@@ -127,6 +134,9 @@ import {
 // directive-name set depends on the consumer's `extensions` (see the `plugins`
 // memo below).
 const baseRemarkPlugins = Object.values(defaultRemarkPlugins);
+
+/** Embedded content gets no heading ids: they would clash with the host document's. */
+const NO_HEADINGS: MarkdownOutlineItem[] = [];
 
 /**
  * Custom element for inline transclusion embeds (`![[target]]`). A SEPARATE tag
@@ -620,7 +630,7 @@ function heading(level: HeadingLevel) {
     const headingActions = useContext(HeadingActionsContext);
     const start = (rest["data-sourcepos"] as string | undefined)?.split(":")[0];
     const line = start ? Number(start) : undefined;
-    // Stable slug id (only when TOC is enabled) so `::toc` anchors resolve.
+    // An explicit `{#id}`, or with the TOC enabled a slug, so anchors resolve.
     const headingId = useHeadingId(line);
     const slot = headingActions?.({
       level,
@@ -998,7 +1008,9 @@ function TransclusionBlock({ node: _n, ...rest }: MdProps) {
   return (
     <TransclusionDepthContext.Provider value={depth + 1}>
       <LinkPreviewContext.Provider value={linkPreview}>
-        <RecursiveTransclusionContent target={target} label={label} content={content} />
+        <HeadingIdProvider items={NO_HEADINGS}>
+          <RecursiveTransclusionContent target={target} label={label} content={content} />
+        </HeadingIdProvider>
       </LinkPreviewContext.Provider>
     </TransclusionDepthContext.Provider>
   );
@@ -1015,7 +1027,7 @@ function RecursiveTransclusionContent({
   content: string;
 }) {
   const plugins = useMemo<PluggableList>(() => {
-    return [...baseRemarkPlugins, ...buildMarkdownPlugins()];
+    return [...baseRemarkPlugins, ...buildMarkdownPlugins(), remarkHeadingIds];
   }, []);
 
   return (
@@ -1227,7 +1239,8 @@ export interface MarkdownPreviewProps extends Omit<HTMLAttributes<HTMLDivElement
   /**
    * Enable the generated `::toc` block (a quiet in-flow table of contents) and
    * stamp stable slug `id`s on headings so the anchors resolve. Reuses the same
-   * heading extractor as `DocumentOutline`. Default `false`.
+   * heading extractor as `DocumentOutline`. Default `false`. A heading with an
+   * explicit id (`## Costs {#budget}`) gets that `id` either way.
    */
   toc?: boolean;
   /**
@@ -1302,8 +1315,13 @@ export const MarkdownPreview = forwardRef<HTMLDivElement, MarkdownPreviewProps>(
       return collectCitations(markdown, resolveCitation);
     }, [markdown, resolveCitation]);
 
-    // Heading outline for the `::toc` block + heading-id stamping (only when on).
+    // Heading outline for the `::toc` block (only when on).
     const outline = useMemo(() => (toc ? parseMarkdownOutline(markdown) : null), [toc, markdown]);
+    // Headings that get an `id`: all of them with the TOC on, else explicit ones.
+    const idHeadings = useMemo(
+      () => outline ?? parseExplicitHeadings(markdown),
+      [outline, markdown],
+    );
 
     // Resolve the render registry (directives + fences) for this instance. The
     // `evaluate` prop is sugar that registers the built-in `calc` fence.
@@ -1425,6 +1443,7 @@ export const MarkdownPreview = forwardRef<HTMLDivElement, MarkdownPreviewProps>(
       let list: PluggableList = [
         ...baseRemarkPlugins,
         ...buildMarkdownPlugins({ directiveNames, rawBodyNames }),
+        remarkHeadingIds,
       ];
       // Academic transforms run after the directive pipeline. `remarkMath` must
       // precede `remarkBrandMath` (it produces the math nodes the latter rewrites).
@@ -1477,10 +1496,13 @@ export const MarkdownPreview = forwardRef<HTMLDivElement, MarkdownPreviewProps>(
     ) : (
       streamdown
     );
+    const withHeadingIds = (
+      <HeadingIdProvider items={idHeadings}>{withCitations}</HeadingIdProvider>
+    );
     const body = outline ? (
-      <TocProvider items={outline}>{withCitations}</TocProvider>
+      <TocProvider items={outline}>{withHeadingIds}</TocProvider>
     ) : (
-      withCitations
+      withHeadingIds
     );
 
     return (

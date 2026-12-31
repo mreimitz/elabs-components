@@ -93,8 +93,9 @@ export interface MarkdownWorkspaceHandle extends EditorContentAccess {
    */
   revealLine(line: number, opts?: { center?: boolean }): void;
   /**
-   * Scroll to a heading by its outline slug (same slugs as `DocumentOutline` /
-   * `useMarkdownOutline` / `parseMarkdownOutline`). In Source/Split mode
+   * Scroll to a heading by its outline id: the explicit one (`## Title {#id}`),
+   * else its slug (same ids as `DocumentOutline` / `useMarkdownOutline` /
+   * `parseMarkdownOutline`). In Source/Split mode
    * resolves the line via `parseMarkdownOutline` then calls `revealLine`. In
    * WYSIWYG delegates to the `MarkdownEditorHandle.scrollToHeading`.
    */

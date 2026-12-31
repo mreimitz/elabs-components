@@ -60,7 +60,6 @@ import type { EditorCompletionProvider } from "../lib/editor-completions";
 import type { EditorContentAccess, EditorSelection } from "../lib/editor-content-access";
 import { proseMirrorContentAccess, selectionWatchPlugin } from "../lib/editor-content-access-prose";
 import { markdownScaleVars } from "../lib/markdown/markdown-scale";
-import { plainText, slugifyHeading, uniqueSlug } from "../lib/markdown/slugify";
 import {
   IterationEditContext,
   type IterationEditHandler,
@@ -69,6 +68,7 @@ import { parseMarkdownOutline } from "../markdown-outline";
 import { directivePlugins } from "./directive-nodes";
 import { directiveViewPlugins } from "./directive-views";
 import { exitKeymapPlugins } from "./exit-keymap";
+import { configureHeadingIds, findHeadingById, headingIdPlugins } from "./heading-ids";
 import { Milkdown, MilkdownProvider, useEditor, useInstance } from "./milkdown-react";
 import { pasteEmbedPlugin, type EmbedAssetFn } from "./paste-embed";
 import { brandSlashViewPlugins, type SlashCommand } from "./slash";
@@ -100,10 +100,10 @@ export interface MarkdownEditorHandle extends EditorContentAccess {
    */
   serialized: () => string | null;
   /**
-   * Best-effort: scroll the heading whose outline slug matches into view (#273).
-   * Walks the ProseMirror doc for `heading` nodes, slugifies their text with the
-   * same algorithm as `parseMarkdownOutline`, and scrolls the first match into
-   * view. No-op (never throws) while the engine is booting or if no match.
+   * Best-effort: scroll the heading with this outline id into view (#273): its
+   * explicit id (`## Costs {#budget}`), else the slug of its text, exactly as
+   * `parseMarkdownOutline` reports it. No-op (never throws) while the engine is
+   * booting or if no match.
    */
   scrollToHeading: (slug: string) => void;
   /**
@@ -200,24 +200,15 @@ interface ViewProps {
 }
 
 /**
- * Walk the ProseMirror doc for a `heading` node whose slug (slugified with the
- * SAME algorithm as `parseMarkdownOutline`) matches `slug`, and scroll it into
- * view. Best-effort: a no-op (never throws) when no match / out of range. Shared
- * by `scrollToHeading` and the best-effort `revealLine` (#273).
+ * Scroll the heading whose id (explicit `{#id}`, else its slug, resolved the
+ * SAME way as `parseMarkdownOutline`) is `slug` into view. Best-effort: a
+ * no-op (never throws) when no match / out of range. Shared by `scrollToHeading` and the best-effort `revealLine` (#273).
  */
 function scrollHeadingBySlug(editor: Editor, slug: string): void {
   editor.action((ctx) => {
     const view = ctx.get(editorViewCtx);
     const { doc } = view.state;
-    const used = new Map<string, number>();
-    let targetPos: number | null = null;
-    doc.forEach((node, offset) => {
-      if (targetPos !== null) return;
-      if (node.type.name === "heading") {
-        const id = uniqueSlug(slugifyHeading(plainText(node.textContent)), used);
-        if (id === slug) targetPos = offset + 1; // +1 steps inside the heading node
-      }
-    });
+    const targetPos = findHeadingById(doc, slug);
     if (targetPos === null) return;
     try {
       const resolved = doc.resolve(targetPos);
@@ -318,6 +309,7 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
         .config((ctx) => {
           ctx.set(rootCtx, root);
           ctx.set(defaultValueCtx, lastMarkdown.current);
+          configureHeadingIds(ctx);
           ctx.update(editorViewOptionsCtx, (prev) => ({
             ...prev,
             editable: () => !readOnly,
@@ -336,6 +328,7 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
         .use(exitKeymapPlugins())
         .use(history)
         .use(listener)
+        .use(headingIdPlugins)
         .use(directivePlugins)
         .use(directiveViewPlugins(nodeViewFactory))
         .use(embedPlugin)

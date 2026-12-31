@@ -267,6 +267,44 @@ test("#273 scrollToHeading with missing slug is a no-op", async () => {
   expect(revealLine).not.toHaveBeenCalled();
 });
 
+test.each(["source", "split"] as const)(
+  "#671 scrollToHeading finds an explicit heading id in %s mode",
+  async (mode) => {
+    const ref = createRef<MarkdownWorkspaceHandle>();
+    render(
+      <MarkdownWorkspace
+        ref={ref}
+        defaultMode={mode}
+        defaultValue={"# Plan\n\n## Costs {#budget}\n"}
+      />,
+    );
+    await act(async () => {});
+    act(() => ref.current?.scrollToHeading("budget"));
+    expect(revealLineInCenter).toHaveBeenCalledWith(3);
+  },
+);
+
+test("#671 scrollToHeading finds an explicit heading id in wysiwyg mode", async () => {
+  const ref = createRef<MarkdownWorkspaceHandle>();
+  const onChange = vi.fn();
+  render(
+    <MarkdownWorkspace
+      ref={ref}
+      defaultMode="wysiwyg"
+      defaultValue={"# Plan\n\n## Costs {#budget}\n"}
+      onChange={onChange}
+    />,
+  );
+  await waitFor(() => expect(screen.getByText("Costs")).toBeInTheDocument());
+  act(() => {
+    ref.current?.scrollToHeading("budget");
+    // The caret is now in that heading, so an insert lands there.
+    ref.current?.insertAtCursor("Our ");
+  });
+  await waitFor(() => expect(onChange).toHaveBeenCalled());
+  expect(onChange.mock.lastCall?.[0]).toBe("# Plan\n\n## Our Costs {#budget}\n");
+});
+
 test("#273 getEditor() returns null in wysiwyg mode (source pane not mounted)", () => {
   const ref = createRef<MarkdownWorkspaceHandle>();
   render(<MarkdownWorkspace ref={ref} defaultValue="# Hello" defaultMode="wysiwyg" />);
