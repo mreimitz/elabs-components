@@ -10,6 +10,7 @@ Import from `@elabs-ai/components-ai`. Part of brand-ui — see the root `llms.t
 - A2UI_CATALOG_VERSION
 - A2UI_COMMON_PROPS
 - A2UI_SURFACE_SCHEMA_ID
+- A2UI_TEXT_CHILD
 - A2UI_VERSION
 - A2uiSurface — The SAFE generative-UI path (D2): renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.
   - avoid: Letting the agent emit className, style or code — a surface is data; the validator rejects anything outside `brand-ui a2ui catalog`.
@@ -591,6 +592,7 @@ Import from `@elabs-ai/components-ai`. Part of brand-ui — see the root `llms.t
   - avoid: Using it as a skeleton — a layout-shaped placeholder is `Skeleton`; Shimmer is text-only (conventions.md, Loading & streaming states).
   - avoid: Wrapping non-string children — it takes a string; anything else defeats the per-character sweep.
   - avoid: Adding your own animation on top — the sweep already gates on `useReducedMotion`; a second one will not.
+- SITE_SAFE_UI_BINDINGS
 - Snippet — One-line copyable command or value, built on the ui InputGroup.
   - avoid: Using it for multi-line code — it is a single-line input group; reach for CodeBlock.
   - avoid: Making the field editable — it is a copy affordance, not a form control; don't wire it to form state.
@@ -756,6 +758,16 @@ Import from `@elabs-ai/components-ai`. Part of brand-ui — see the root `llms.t
 - useProviderAttachments
 - useReasoning
 - useVoiceSelector
+
+## Subpath exports
+
+- A2UI_CATALOG_SCHEMA (`@elabs-ai/components-ai/a2ui/core` · component)
+- A2UI_CATALOG_VERSION (`@elabs-ai/components-ai/a2ui/core` · component)
+- A2UI_COMMON_PROPS (`@elabs-ai/components-ai/a2ui/core` · component)
+- A2UI_SURFACE_SCHEMA_ID (`@elabs-ai/components-ai/a2ui/core` · component)
+- A2UI_TEXT_CHILD (`@elabs-ai/components-ai/a2ui/core` · component)
+- A2UI_VERSION (`@elabs-ai/components-ai/a2ui/core` · component)
+- SITE_SAFE_PROFILE (`@elabs-ai/components-ai/a2ui/core` · component)
 
 ## Agent output contract (what shape to emit)
 
