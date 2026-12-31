@@ -8,6 +8,7 @@ import {
   definedStyle,
   isResponsiveByBreakpoint,
   resolveDensityForBreakpoint,
+  resolvePlotBoxHeight,
   resolvePlotBoxStyle,
   resolveResponsive,
   type Responsive,
@@ -291,5 +292,27 @@ describe("warnChartOnceFor", () => {
     instance = {}; // simulates unmount + remount, a fresh useRef({})
     warnChartOnceFor(instance, "some-key", "[Chart] a thing happened");
     expect(warn).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("resolvePlotBoxHeight", () => {
+  const d = DEFAULT_CHART_PLOT_HEIGHT;
+  const heightAt600 = (input: Partial<Parameters<typeof resolvePlotBoxHeight>[0]>) =>
+    resolvePlotBoxHeight({ defaultPlotHeight: d, ...input }, "medium", 600);
+
+  it("is the px height the resolved box takes at this width", () => {
+    expect(heightAt600({})).toBe(300);
+    expect(heightAt600({ plotHeight: 240 })).toBe(240);
+    expect(heightAt600({ aspectRatio: "3 / 1" })).toBe(200);
+    expect(heightAt600({ aspectRatio: "1.5" })).toBe(400);
+    expect(heightAt600({ framePlotHeight: 220 })).toBe(220);
+    expect(heightAt600({ plotHeight: 240, hostPlotHeight: 500 })).toBe(500);
+  });
+
+  it("is undefined where the parent or the caller's CSS decides", () => {
+    expect(heightAt600({ aspectRatio: "auto" })).toBeUndefined();
+    expect(heightAt600({ framePlotHeight: "fill" })).toBeUndefined();
+    expect(heightAt600({ hostPlotHeight: "fill" })).toBeUndefined();
+    expect(heightAt600({ hostPlotHeight: "fill", plotHeight: 240 })).toBeUndefined();
   });
 });

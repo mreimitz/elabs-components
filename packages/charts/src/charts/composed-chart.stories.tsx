@@ -234,11 +234,8 @@ export const SelectionStates: Story = {
  * Container legend (RM-118): `legend={{ interactive: "toggle" }}` mounts
  * `ChartLegend` above the plot with real `aria-pressed` buttons — click, or
  * Tab then Enter, hides a `<Line>` series and the y-domain re-tweens around
- * what is left visible. Only `Line` children publish a legend entry
- * (`extractComposedSeries`); `ComposedChart` has no `focusOnHover` prop of
- * its own yet, so a keyboard-focused legend item wires through
- * `ChartSeriesModeProvider` (same seam Line/Area use) but has no visible
- * dim effect until a future sitting adds one.
+ * what is left visible. Hovering or keyboard-focusing an item dims the other
+ * series, bars included.
  */
 // `chartData`'s `revenue`/`runRate` peak within ~100 of each other (6,100 vs
 // 6,200) — close enough that `nice: true` rounds BOTH domains to the same
@@ -353,6 +350,30 @@ export const LegendToggle: Story = {
   },
 };
 
+/**
+ * Keyboard tooltip access (#610): `onDatapointClick` mounts one roving tab stop
+ * over the marks, and focusing a mark opens the same tooltip hovering it does.
+ */
+async function expectKeyboardTooltip(canvasElement: HTMLElement) {
+  const target = () =>
+    canvasElement.querySelector<HTMLElement>(
+      '[data-slot="chart-datapoint-layer-target"][tabindex="0"]',
+    );
+  const tooltip = () =>
+    canvasElement.ownerDocument.querySelector<HTMLElement>('[data-slot="chart-tooltip-box"]');
+  await waitFor(() => expect(target()).not.toBeNull());
+  await expect(tooltip()).toBeNull();
+  // The legend's items and the labelled figure come first in the tab order.
+  const before = canvasElement.querySelectorAll(
+    '[data-slot="chart-legend"] button, [role="figure"][tabindex="0"]',
+  ).length;
+  for (let i = 0; i <= before; i++) await userEvent.tab();
+  await expect(target()).toHaveFocus();
+  await waitFor(() => expect(tooltip()).toBeVisible(), { timeout: 3000 });
+  target()?.blur();
+  await waitFor(() => expect(tooltip()).toBeNull());
+}
+
 // Dual-axis — RM-121
 /** Monthly orders (a count) beside the conversion rate (a percentage): two units, two scales. */
 const dualAxisData = [
@@ -390,6 +411,7 @@ export const DualAxis: Story = {
         animationDuration={0}
         data={dualAxisData}
         legend={{ layout: "split" }}
+        onDatapointClick={() => {}}
         yAxes={{ align: "ticks" }}
       >
         <Grid horizontal />
@@ -413,6 +435,7 @@ export const DualAxis: Story = {
     await expect(rows).toHaveLength(2);
     await expect(rows[0]).toHaveTextContent("Left scale");
     await expect(rows[1]).toHaveTextContent("Right scale");
+    await expectKeyboardTooltip(canvasElement);
   },
 };
 
@@ -476,6 +499,7 @@ export const StackedPercent: Story = {
           { date: new Date(2024, 4, 1), web: 301, store: 101 },
           { date: new Date(2024, 5, 1), web: 367, store: 101 },
         ]}
+        onDatapointClick={() => {}}
         stacked="percent"
       >
         <Grid horizontal />
@@ -509,5 +533,6 @@ export const StackedPercent: Story = {
     } else {
       await expect(canvasElement.querySelector('[data-slot="y-axis"]')).toHaveTextContent("100%");
     }
+    await expectKeyboardTooltip(canvasElement);
   },
 };

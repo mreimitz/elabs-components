@@ -54,6 +54,11 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // accessible name contains what the reader sees — WCAG 2.5.3, Label in Name.
   "ui.copyableValue.hint": "Copy exact value",
   "ui.copyableValue.copied": "Copied",
+  // AssetFrame. `source` is followed by the host's own name or link.
+  "ui.assetFrame.source": "Source:",
+  "ui.assetFrame.asOf": "As of {revision}",
+  "ui.assetFrame.unavailable": "This content is unavailable",
+  "ui.assetFrame.notPermitted": "You don’t have access to this content",
   // ExpandDialog. Names the context pane beside the enlarged content, so a
   // screen-reader user can tell the two scrollable regions apart.
   "ui.expandDialog.detail": "Details",

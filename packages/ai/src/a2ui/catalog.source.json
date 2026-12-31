@@ -1,5 +1,5 @@
 {
-  "$comment": "A2UI catalog SOURCE (D2 — the generative-UI path). Hand-authored: which @elabs-ai/components-ui components an agent may name in a surface, which may hold children, and which events a node's `on` map can bind. `pnpm gen` (packages/cli/scripts/gen-a2ui-catalog.mjs) merges each entry with the manifest's prop table + cva variants into core/catalog.generated.ts. Two entries are `builtin` layout nodes the renderer draws itself. A type with `\"package\": \"@elabs-ai/components-charts\"` is generated into that package's own `src/a2ui/catalog.generated.ts` and bound there (`CHARTS_A2UI_BINDINGS`); an app merges it with `createA2uiCatalog`, because `ai` may not import `charts`. Keep the list small and real: a type here is a promise an agent will rely on.",
+  "$comment": "A2UI catalog SOURCE (D2 — the generative-UI path). Hand-authored: which @elabs-ai/components-ui components an agent may name in a surface, which may hold children, and which events a node's `on` map can bind. `pnpm gen` (packages/cli/scripts/gen-a2ui-catalog.mjs) merges each entry with the manifest's prop table + cva variants into core/catalog.generated.ts. Two entries are `builtin` layout nodes the renderer draws itself. A type with `\"package\": \"@elabs-ai/components-charts\"` is generated into that package's own `src/a2ui/catalog.generated.ts` and bound there (`CHARTS_A2UI_BINDINGS`); an app merges it with `createA2uiCatalog`, because `ai` may not import `charts`. An entry with `\"propsMode\": \"listed\"` is an allow list: only the props it names are generated. A prop with `\"shape\": \"ChartSpec\"` gets the closed nested schema read from that type. Keep the list small and real: a type here is a promise an agent will rely on.",
   "version": "1",
   "types": {
     "Stack": {
@@ -467,6 +467,7 @@
       }
     },
     "Slider": {
+      "propsMode": "listed",
       "props": {
         "defaultValue": {
           "type": "array"
@@ -476,6 +477,10 @@
         },
         "max": {
           "type": "number"
+        },
+        "thumbProps": {
+          "deprecated": true,
+          "description": "Deprecated — name the slider with `aria-label` instead; a surface never styles a thumb. Removed in 7.0.0."
         },
         "step": {
           "type": "number"
@@ -573,6 +578,7 @@
       "props": {
         "spec": {
           "type": "object",
+          "shape": "ChartSpec",
           "required": true,
           "description": "{ data: row[], x: string, series: string[] | { key, label?, axis?: left|right, mark?: line|area|column }[] (type: \"dual-axis\" only: default axis left, mark line; needs ≥1 line series; a column may sit on either axis), type?: line|area|bar|pie|scatter|radar|funnel|candlestick|heatmap|calendar|waterfall|dumbbell|unit|treemap|histogram|box|strip|bump|stream|diverging-bar|dual-axis|choropleth, xType?: time|category|number, y2?, axes?: { y2?: { align?: independent|ticks, proportional?: boolean, zero?: both|auto } } (type: \"dual-axis\" only, right axis vs left; default align ticks, zero auto), group?, title?, description?, stacked?: boolean|percent|diverging, orientation?: vertical|horizontal, donut?, legend?: boolean | { position?: top|bottom|left|right|none, layout?: row|stack|split, interactive?: hover|toggle|none (default hover: hovering an item dims the other series; toggle: items hide/show a series), values?: boolean (show each item's value), title?: string } (default: shown when 2+ series are not all end-labelled), valueFormat?: number|compact|currency|percent, currency?, palette?: mono|sequential|categorical, emphasis?: analytical|editorial, kind?: steps|records|ranking|change (change: a two-measure spec reads as a before/after move, for dumbbell), nulls?: gap|zero|connect (line/area/stream non-numeric sample, default gap), curve?: linear|monotone|natural|step|step-before|step-after (line/area/stream, default monotone), symbols?: { placement?: all|ends|first|last, shape?: circle|square|triangle|diamond|cross|star|plus|hexagon, style?: filled|hollow, size? } (line/area/stream point markers), size?: { key, range?: [lo,hi] } (scatter bubble size), shapeBy?: { key, shapes?: marker-shape[] } (scatter shape by category), trend?: linear|log (scatter trend line), shapes?: [{ kind: line|path, … }] (scatter reference lines/areas), variant?: dumbbell|slope|arrow|dots (dumbbell only, default dumbbell), valueKeys?: string[] (dumbbell variant dots only: one dot per key, in order, and one legend entry each; default the two measures), delta?: { show, mode: absolute|percent } (dumbbell delta label), groupSmall?: { threshold?, max?, label? } (pie: fold small slices into an Other slice), half?: boolean (pie half-donut, default false), labels?: { series?: end|key|none, values?: { placement: first|last|all|peaks, count?, minGap?, outline?, matchColor?, format? }, points?: { key, mode?: auto|all, priorityKey? }, slices?: { placement?: inside|outside|none, show: (label|value|percent)[], matchColor?, minAngle? }, comparison?: value|difference|none } (label engine), annotations?: [{ kind: text|range|line|row, … }] (notes, bands, reference lines, row notes in data units), analytics?: [{ kind: line|band|trend|window|forecast|errorBars, of?: series|all, … }] (computed overlays — line: { value: mean|median|min|max|sum|number|{ percentile }|{ stddev, around? }, axis?: x|y, label?: none|value|computation|text, ifOverflow?: clip|extend }; band: { from, to } | { spread: { percentiles: [lo,hi] }|{ stddev }|{ ci } }; trend: { model?: linear|log|exp|pow|{ poly: 2..6 }|{ loess }, ci?, extent?: data|domain }; window: { k, reduce?: mean|median|sum|min|max|ewm, replace? }; forecast: { horizon, season?, interval? }; errorBars: { low: field|{ percent }, high?, band? }), selection?: { gestures: (range|rect|lasso|radial)[], confirm?: immediate|explicit, field? } (bar/line/area/scatter/heatmap/histogram/box/strip selection gestures with a toolbar — a bar chart with range and lasso selection is { gestures: [range, lasso] }; explicit previews until the reader confirms; intents arrive as the selectionIntent event), divergingCenter?: string (neutral series when stacked is diverging), sort?: asc|desc|none|{by,dir} (bar) | start|end|delta|deltaPercent|data|label|none (dumbbell) | desc|none (pie) | data|increasesFirst|decreasesFirst (waterfall, default data), groupBy?: string (bar/dumbbell row grouping; waterfall: a subtotal after each group), colorBy?: { key, scale?: categorical|sequential|diverging, steps? } (bar per-bar / scatter per-point colour), overlays?: [{ kind: value|range, … }] (bar value markers, range spans), comparison?: { key, label? } (bar muted prior-period column), notes?: string (italic notes under an enclosing ChartFrame), byline?: { kind?: chart|map|table, author } (ChartFrame footer: kind + author), source?: string | { name, href? } (ChartFrame footer attribution), altText?: string (image text alternative, default: description), tooltip?: { variant?: rows|table|inline, focus?: boolean, pin?: boolean } (forwarded to ChartTooltip, default rows), facet?: { by: string | { series: true }, columns?, scales?: { y?: shared|independent, rangeRounding? }, sort?: start|end|delta|deltaPercent|range|title|data, baseline?: { key } | { series }, panelHeight? } (line/area/bar/pie small multiples), dataFormat?: differences|runningTotals (waterfall only, default differences), zoomToDifferences?: boolean (waterfall only, default false), scrollbar?: miniChart|bar|auto|none (bar/diverging-bar/heatmap/calendar and line/area on a category x: an overview strip that scrolls the categories; default none, or auto when maxVisibleItems is set), maxVisibleItems?: number (categories shown at once, the rest scroll behind the strip and the value axis keeps the full domain; for > 30 categories set maxVisibleItems), geo?: GeoJSON FeatureCollection | world|us-states (type: \"choropleth\" only: the map — a bundled fixture name, or inline GeoJSON), match?: { row, feature } (type: \"choropleth\" only: joins a data row to a region — row[row] === feature.properties[feature]), scale?: { key?, type: continuous|stepped, method?, steps?, domain?, palette? } (type: \"choropleth\" only: the colour scale; key defaults to the first series key) }"
         },
@@ -750,6 +756,26 @@
         },
         "target": {
           "type": "number"
+        },
+        "activeFill": {
+          "deprecated": true,
+          "description": "Deprecated — leave it out: the gauge takes the active colour from the theme. Removed in 7.0.0."
+        },
+        "inactiveFill": {
+          "deprecated": true,
+          "description": "Deprecated — leave it out: the gauge takes the track colour from the theme. Removed in 7.0.0."
+        },
+        "activeFillOpacity": {
+          "deprecated": true,
+          "description": "Deprecated — leave it out: the theme sets the notch ink. Removed in 7.0.0."
+        },
+        "inactiveFillOpacity": {
+          "deprecated": true,
+          "description": "Deprecated — leave it out: the theme sets the track ink. Removed in 7.0.0."
+        },
+        "useGradient": {
+          "deprecated": true,
+          "description": "Deprecated — leave it out: the gauge uses the solid theme colour. Removed in 7.0.0."
         },
         "milestones": {
           "type": "array"
