@@ -139,6 +139,13 @@ import type {
 // Choropleth — RM-124
 import type { FeatureCollection, Geometry } from "geojson";
 import type { SeriesSymbolsSpec } from "../charts/series-markers";
+import type { SeriesFillStyle } from "../charts/series-pattern";
+import {
+  isChartSeriesToken,
+  isChartTone,
+  isNegativeTone,
+  resolveChartTone,
+} from "../charts/chart-tone";
 import { ChartMultiples } from "../multiples/chart-multiples"; // ChartMultiples — RM-120
 import { ComposedChart } from "../charts/composed-chart"; // Dual-axis — RM-121
 import { SeriesBar } from "../charts/series-bar"; // Dual-axis — RM-121
@@ -156,9 +163,6 @@ import {
 // Palette cycling
 // ---------------------------------------------------------------------------
 
-/** Regex that matches only `var(--chart-N)` tokens (any positive integer N). */
-const CHART_TOKEN_RE = /^var\(--chart-[1-9]\d*\)$/;
-
 /** Series colour `index`: the categorical palette through `resolvePalette`, cycling all
  * twelve series colours (RM-186). */
 function paletteColor(index: number): string {
@@ -167,13 +171,14 @@ function paletteColor(index: number): string {
 
 /**
  * Resolve a series color:
+ * - A named role (`tone`, #675) wins.
  * - Honor the spec color ONLY if it is a `var(--chart-N)` token.
- * - Anything else (raw hex, rgb, url, empty) → cycle palette by index.
+ * - Anything else (raw hex, rgb, url, empty) → cycle palette by index;
+ *   `validateChartSpec` is what reports it.
  */
-function resolveSeriesColor(specColor: string | undefined, index: number): string {
-  if (specColor && CHART_TOKEN_RE.test(specColor)) {
-    return specColor;
-  }
+function resolveSeriesColor(spec: ChartSeriesSpec, index: number): string {
+  if (isChartTone(spec.tone)) return resolveChartTone(spec.tone);
+  if (isChartSeriesToken(spec.color)) return spec.color;
   return paletteColor(index);
 }
 
@@ -185,6 +190,10 @@ interface NormalizedSeries {
   key: string;
   label: string;
   color: string;
+  /** `Bar fillStyle`; a negative tone is hatched unless the spec says otherwise (#675). */
+  fillStyle: SeriesFillStyle | undefined;
+  /** `Line` / `Area dashFromIndex`: a negative tone is dashed from its first point (#675). */
+  dashFromIndex: number | undefined;
 }
 
 function normalizeSeries(series: Array<ChartSeriesSpec | string>): NormalizedSeries[] {
@@ -193,7 +202,9 @@ function normalizeSeries(series: Array<ChartSeriesSpec | string>): NormalizedSer
     return {
       key: spec.key,
       label: spec.label ?? spec.key,
-      color: resolveSeriesColor(spec.color, i),
+      color: resolveSeriesColor(spec, i),
+      fillStyle: isNegativeTone(spec.tone) ? "hatch" : undefined,
+      dashFromIndex: isNegativeTone(spec.tone) ? 0 : undefined,
     };
   });
 }
@@ -365,8 +376,12 @@ function usesLegendEngine(type: ChartType): boolean {
   return LEGEND_ENGINE_TYPES.has(type);
 }
 
+/** What a legend row needs of a series (or of a pie slice). */
+type AutoLegendItem = Pick<NormalizedSeries, "key" | "label" | "color"> &
+  Partial<Pick<NormalizedSeries, "fillStyle">>;
+
 interface AutoLegendProps {
-  series: NormalizedSeries[];
+  series: AutoLegendItem[];
   title?: ContainerLegendConfig["title"];
 }
 
@@ -574,12 +589,20 @@ function renderDualAxisChart(
       {dual
         .filter((s) => s.mark === "column")
         .map((s) => (
-          <SeriesBar dataKey={s.key} fill={s.color} key={s.key} name={s.label} yAxisId={s.axis} />
+          <SeriesBar
+            dataKey={s.key}
+            fill={s.color}
+            fillStyle={s.fillStyle}
+            key={s.key}
+            name={s.label}
+            yAxisId={s.axis}
+          />
         ))}
       {dual
         .filter((s) => s.mark === "area")
         .map((s) => (
           <Area
+            dashFromIndex={s.dashFromIndex}
             dataKey={s.key}
             fill={s.color}
             key={s.key}
@@ -593,6 +616,7 @@ function renderDualAxisChart(
         .map((s) => (
           <Line
             curve={spec.curve}
+            dashFromIndex={s.dashFromIndex}
             dataKey={s.key}
             key={s.key}
             name={s.label}
@@ -893,6 +917,7 @@ function renderChart(
           {series.map((s) => (
             <Line
               curve={curve}
+              dashFromIndex={s.dashFromIndex}
               dataKey={s.key}
               key={s.key}
               stroke={s.color}
@@ -945,6 +970,7 @@ function renderChart(
           {series.map((s) => (
             <Area
               curve={curve}
+              dashFromIndex={s.dashFromIndex}
               dataKey={s.key}
               fill={s.color}
               key={s.key}
@@ -994,7 +1020,14 @@ function renderChart(
           {/* Gridlines run ACROSS the value axis, so they swap with orientation. */}
           <Grid horizontal={!isHorizontal} mode={axisProps.gridMode} vertical={isHorizontal} />
           {series.map((s) => (
-            <Bar key={s.key} dataKey={s.key} name={s.label} fill={s.color} lineCap="round" />
+            <Bar
+              key={s.key}
+              dataKey={s.key}
+              name={s.label}
+              fill={s.color}
+              fillStyle={s.fillStyle}
+              lineCap="round"
+            />
           ))}
           {isHorizontal ? <BarYAxis /> : <BarXAxis />}
           {/*
@@ -1488,7 +1521,14 @@ function renderChart(
           >
             <Grid mode={axisProps.gridMode} vertical />
             {series.map((s) => (
-              <Bar key={s.key} dataKey={s.key} name={s.label} fill={s.color} lineCap="butt" />
+              <Bar
+                key={s.key}
+                dataKey={s.key}
+                name={s.label}
+                fill={s.color}
+                fillStyle={s.fillStyle}
+                lineCap="butt"
+              />
             ))}
             <BarYAxis />
             <ChartTooltip {...tooltipSpecProps(spec)} />
@@ -1516,7 +1556,15 @@ function renderChart(
           legend={containerLegend}
         >
           <Grid horizontal mode={axisProps.gridMode} />
-          <Bar dataKey={valueKey} name={valueLabel} fill={color} lineCap="round" labels zeroLine />
+          <Bar
+            dataKey={valueKey}
+            name={valueLabel}
+            fill={color}
+            fillStyle={series[0]?.fillStyle}
+            lineCap="round"
+            labels
+            zeroLine
+          />
           <BarXAxis />
           <YAxis formatValue={yFormat} {...axisProps.y} />
           <ChartTooltip {...tooltipSpecProps(spec)} />
@@ -1936,7 +1984,7 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
             row[spec.x] != null,
         )
       : spec.data;
-  const legendItems: NormalizedSeries[] =
+  const legendItems: AutoLegendItem[] =
     type === "pie"
       ? pieRows.map((row, i) => ({
           key: `${String(row[spec.x] ?? i)}-${i}`,
@@ -1999,6 +2047,8 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
           label: s.label,
           color: s.color,
           value: Number.NaN,
+          // The key of a hatched bar series is the hollow swatch, as in BarChart's own legend.
+          ...(type === "bar" && s.fillStyle === "hatch" ? { marker: "hollow" as const } : {}),
         })),
         showValue: legendConfig?.values === true,
         title: legendConfig?.title as string | undefined,

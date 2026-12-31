@@ -53,6 +53,7 @@ import {
   isChartType,
   secondCategoricalField,
 } from "./infer-chart-type";
+import { CHART_TONES, isChartSeriesToken, isChartTone } from "../charts/chart-tone";
 import { CHART_DEFINITIONS } from "../definitions/registry";
 import type { AnyChartDefinition } from "../definitions/define-chart";
 
@@ -176,6 +177,32 @@ function isPlainRow(row: unknown): row is Record<string, unknown> {
 }
 
 /**
+ * The first series colour this build refuses to paint (#675), or `null`. AutoChart draws such
+ * a series in the theme's palette; here is where the author hears about it.
+ */
+function refusedSeriesColor(series: readonly unknown[]): SpecIssue | null {
+  for (const [i, entry] of series.entries()) {
+    if (!isPlainRow(entry)) continue;
+    if (entry.tone !== undefined && !isChartTone(entry.tone)) {
+      return issue(
+        `series[${i}].tone`,
+        "invalid-value",
+        `"tone" must be one of ${CHART_TONES.join(" | ")} — got ${JSON.stringify(entry.tone)}`,
+      );
+    }
+    if (entry.color !== undefined && !isChartSeriesToken(entry.color)) {
+      return issue(
+        `series[${i}].color`,
+        "invalid-value",
+        `the colour ${JSON.stringify(entry.color)} is refused: a series takes a named theme role — ` +
+          `use "tone" (${CHART_TONES[0]} … positive | negative | neutral), or leave it out`,
+      );
+    }
+  }
+  return null;
+}
+
+/**
  * Validates an untrusted `ChartSpec` (an agent's tool-call JSON, a saved
  * dashboard tile). Never throws — even a garbage `data` array (bare values
  * instead of rows, a row whose getter throws) becomes an issue, never a
@@ -292,6 +319,13 @@ function validateChartSpecInner(spec: unknown): ValidationResult<ChartSpec> {
       issues.push(issue("x", "unknown-column", `"x" names a column that no row has`));
       return { ok: false, issues };
     }
+  }
+
+  // Series colours are theme roles only (#675).
+  const refused = refusedSeriesColor(Array.isArray(s.series) ? s.series : []);
+  if (refused) {
+    issues.push(refused);
+    return { ok: false, issues };
   }
 
   // Family-specific rungs, resolved the way `AutoChart` resolves them.

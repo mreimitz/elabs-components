@@ -25,6 +25,7 @@ import type { ChartRevealOn } from "./animation";
 import type { ChartPhase, ChartStatus } from "./chart-phase";
 import type { ChartXScaleType } from "./x-scale-mode";
 import { DEFAULT_Y_AXIS_ID } from "./y-axis-scales";
+import type { SeriesFillStyle } from "./series-pattern";
 import type { YDomain } from "./y-domain-utils";
 import type { Margin } from "./chart-margin";
 import { BarChartContext, type BarChartContextValue, useBarChartSlice } from "./bar-chart-context";
@@ -561,6 +562,8 @@ export interface LineConfig {
   strokeWidth: number;
   /** Scale group id (the React chart library `yAxisId`). Default: `"left"`. */
   yAxisId?: string | number;
+  /** A bar series drawn hatched (`Bar fillStyle`): its legend swatch is hollow. */
+  fillStyle?: SeriesFillStyle;
 }
 
 /**

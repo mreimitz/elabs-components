@@ -576,3 +576,33 @@ describe("validateChartSpec — never throws", () => {
     }
   });
 });
+
+describe("validateChartSpec — series tones and refused colours (#675)", () => {
+  const withSeries = (series: unknown) => ({ ...CHART_TYPE_FIXTURES.bar, series });
+
+  it.each(["#ff0000", "red", "rgb(1, 2, 3)", "var(--primary)", "url(#x)", ""])(
+    "reports the colour %j, naming the field",
+    (color) => {
+      const result = validateChartSpec(withSeries([{ key: "sales", color }]));
+      expect(result.ok).toBe(false);
+      expect(result.issues).toEqual([
+        expect.objectContaining({ path: "series[0].color", code: "invalid-value" }),
+      ]);
+    },
+  );
+
+  it("accepts a chart token and every named role", () => {
+    expect(
+      validateChartSpec(withSeries([{ key: "sales", color: "var(--chart-3)" }])).issues,
+    ).toEqual([]);
+    for (const tone of ["series-1", "series-12", "positive", "negative", "neutral"]) {
+      expect(validateChartSpec(withSeries([{ key: "sales", tone }])).issues).toEqual([]);
+    }
+  });
+
+  it.each(["series-13", "crimson", 3, null])("refuses the tone %j", (tone) => {
+    const result = validateChartSpec(withSeries([{ key: "sales", tone }]));
+    expect(result.ok).toBe(false);
+    expect(result.issues[0]).toMatchObject({ path: "series[0].tone", code: "invalid-value" });
+  });
+});

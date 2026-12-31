@@ -50,6 +50,7 @@ import type { SeriesSymbolsSpec } from "../charts/series-markers";
 import type { NullsMode } from "../charts/time-series-chart-shell";
 import type { TreemapNode } from "../charts/treemap/treemap-layout";
 import type { SeriesMarkerShape } from "../charts/series-pattern";
+import type { ChartTone } from "../charts/chart-tone";
 import type { ScatterShapeSpec } from "../charts/custom-shapes";
 import type { BarComparison, BarComparisonLabel, BarOverlay } from "../charts/bar-overlays";
 import type { BarSort } from "../charts/bar-stacking";
@@ -168,10 +169,22 @@ export interface ChartSeriesSpec {
   key: string;
   /** Legend / tooltip label. Defaults to `key` when omitted. */
   label?: string;
+  // Series tone — #675
   /**
-   * Series color. Honored ONLY when it is a `var(--chart-N)` CSS token reference
-   * (e.g. `"var(--chart-2)"`). Raw hex, `rgb()`, `url(`, etc. are ignored and the
-   * palette is used instead — keeps all charts token-driven and theme-safe.
+   * The series' colour, as a named theme role — see {@link ChartTone}. Unset: the theme's
+   * series colours in order. Wins over `color`. `"negative"` also draws the series hatched
+   * (bars) or dashed (line, area), because it differs from `"positive"` by hue alone.
+   *
+   * WHEN TO USE. Two cases: a series that must keep the same colour in every chart on the
+   * page (`"series-3"`), or one whose meaning is a gain, a loss or neither (`"positive"`,
+   * `"negative"`, `"neutral"`). Otherwise leave it out. There is no free colour: an app that
+   * needs a brand colour defines a theme.
+   */
+  tone?: ChartTone;
+  /**
+   * Prefer `tone`. Honored ONLY when it is a `var(--chart-N)` CSS token reference
+   * (e.g. `"var(--chart-2)"`). Raw hex, `rgb()`, `url(`, etc. are not painted — the
+   * palette is used instead, and `validateChartSpec` reports the field.
    */
   color?: string;
   // Dual-axis — RM-121

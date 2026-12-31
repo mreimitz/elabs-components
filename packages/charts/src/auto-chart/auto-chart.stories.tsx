@@ -1193,3 +1193,61 @@ export const ChoroplethSpecWithoutMap: Story = {
     await expect(canvasElement.querySelector('[data-kind="unsupported"]')).not.toBeNull();
   },
 };
+
+// Series tones — #675
+
+/**
+ * A series names a theme role, never a colour. `positive` and `negative` share one lightness,
+ * so the negative series is hatched as well, and its legend swatch is hollow.
+ */
+export const SeriesTones: Story = {
+  args: {
+    spec: {
+      type: "bar",
+      title: "Seats gained and lost",
+      description: "Seats won and lost per region.",
+      x: "region",
+      series: [
+        { key: "won", label: "Won", tone: "positive" },
+        { key: "lost", label: "Lost", tone: "negative" },
+        { key: "held", label: "Unchanged", tone: "neutral" },
+      ],
+      data: [
+        { region: "North", won: 14, lost: 6, held: 21 },
+        { region: "East", won: 9, lost: 11, held: 17 },
+        { region: "South", won: 17, lost: 4, held: 12 },
+        { region: "West", won: 7, lost: 8, held: 24 },
+      ],
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('pattern[id^="bp-hatch-"]')).toHaveLength(1),
+    );
+    await expect(canvasElement.querySelectorAll('[data-marker="hollow"]')).toHaveLength(1);
+  },
+};
+
+/** On a line, `negative` is dashed: hue is never the only cue. */
+export const SeriesTonesLine: Story = {
+  args: {
+    spec: {
+      type: "line",
+      title: "Joined and left",
+      description: "Members who joined and who left per month.",
+      x: "date",
+      series: [
+        { key: "revenue", label: "Joined", tone: "positive" },
+        { key: "expenses", label: "Left", tone: "negative" },
+      ],
+      data: temporalData,
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('path[stroke-dasharray="6,4"]')).toHaveLength(1),
+    );
+  },
+};
