@@ -2,6 +2,7 @@
  * Mark fields of a `ChartSpec` (#674): the highlighted mark, value labels on bars and the
  * hatched fill. Each is compared with the hand-composed chart, mark by mark.
  */
+import { LocaleProvider } from "@elabs-ai/components-ui";
 import { act, cleanup, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -30,6 +31,7 @@ import {
 } from "../charts";
 import { SELECTION_EXCLUDED_OPACITY } from "../charts/chart-opacity";
 import { AutoChart } from "./auto-chart";
+import { ChartFrameAltTextContext } from "../charts/chart-a11y";
 import type { ChartSpec } from "./chart-spec";
 
 beforeAll(() => {
@@ -276,12 +278,12 @@ describe("ChartSpec.labels.values on bars", () => {
     expect(labelTexts(chart)[0]?.[0]).toContain("€");
   });
 
-  it("labels each segment of a stack inside that segment", () => {
+  it.each(["percent", true] as const)("labels each segment inside it, stacked: %s", (stacked) => {
     const root = draw(
       <AutoChart
         spec={spec({
           series: ["now", "plan"],
-          stacked: "percent",
+          stacked,
           labels: { values: { placement: "all" } },
         })}
       />,
@@ -296,6 +298,22 @@ describe("ChartSpec.labels.values on bars", () => {
         expect(y).toBeLessThan(top + Number(bar[3]));
       });
     }
+  });
+
+  it("prints the segment's own value on a plain stack, one label above the other", () => {
+    const root = draw(
+      <AutoChart
+        spec={spec({
+          data: [{ region: "North", now: 40, plan: 30 }],
+          series: ["now", "plan"],
+          stacked: true,
+          labels: { values: { placement: "all" } },
+        })}
+      />,
+    );
+    const [lower, upper] = marks(root);
+    expect([lower?.labels[0]?.[2], upper?.labels[0]?.[2]]).toEqual(["40", "30"]);
+    expect(Number(upper?.labels[0]?.[1])).toBeLessThan(Number(lower?.bars[0]?.[1]));
   });
 
   it("leaves a bar chart without the field unlabelled", () => {
@@ -324,5 +342,133 @@ describe("ChartSpec series fillStyle", () => {
       <AutoChart spec={spec({ series: [{ key: "now", tone: "negative", fillStyle: "solid" }] })} />,
     );
     expect(marks(root)[0]?.inks).toEqual([]);
+  });
+});
+
+describe("ChartSpec.highlight, read aloud", () => {
+  const two = (extra: Partial<ChartSpec>): ChartSpec =>
+    spec({
+      title: "Regions",
+      description: "Sales per region.",
+      series: [
+        { key: "now", label: "This year" },
+        { key: "plan", label: "Plan" },
+      ],
+      ...extra,
+    });
+  /** The descriptions of every chart in `root`, as a screen reader gets them. */
+  const descriptions = (root: HTMLElement) =>
+    [...root.querySelectorAll('[role="figure"]')].map((figure) => {
+      const id = figure.getAttribute("aria-describedby");
+      return (id && root.ownerDocument.getElementById(id)?.textContent) || "";
+    });
+  const describe1 = (extra: Partial<ChartSpec>) =>
+    descriptions(draw(<AutoChart spec={two(extra)} />))[0];
+
+  it.each<[string, Partial<ChartSpec>, string]>([
+    ["a category", { highlight: { categories: ["West"] } }, "Highlighted: West."],
+    ["a series, by its label", { highlight: { series: ["now"] } }, "Highlighted: This year."],
+    [
+      "both",
+      { highlight: { series: ["plan"], categories: ["South", "West"] } },
+      "Highlighted: Plan in South and West.",
+    ],
+    [
+      "only the marks that exist",
+      { highlight: { categories: ["Atlantis", "West"] } },
+      "Highlighted: West.",
+    ],
+    [
+      "a diverging bar",
+      { type: "diverging-bar", highlight: { categories: ["West"] } },
+      "Highlighted: West.",
+    ],
+  ])("names %s after the author's description", (_label, extra, sentence) => {
+    expect(describe1(extra)).toBe(`Sales per region. ${sentence}`);
+  });
+
+  it.each(["line", "area", "stream"] as const)("names the series of a %s chart", (type) => {
+    const extra: Partial<ChartSpec> = {
+      type,
+      x: "d",
+      data: [
+        { d: "2026-01-01", now: 1, plan: 2 },
+        { d: "2026-02-01", now: 3, plan: 4 },
+      ],
+      // A line chart has no categories to set apart, so a stray one changes nothing.
+      highlight: { series: ["plan"], categories: ["Atlantis"] },
+    };
+    expect(describe1(extra)).toBe("Sales per region. Highlighted: Plan.");
+  });
+
+  it.each<[string, Partial<ChartSpec>]>([
+    ["nothing exists", { highlight: { categories: ["Atlantis"] } }],
+    ["every mark is named", { highlight: { series: ["now", "plan"] } }],
+    ["there is no highlight", {}],
+  ])("says nothing when %s", (_label, extra) => {
+    expect(describe1(extra)).toBe("Sales per region.");
+  });
+
+  it("adds to the automatic summary instead of replacing it", () => {
+    const plain = describe1({ description: undefined });
+    cleanup();
+    expect(plain).toBeTruthy();
+    const said = describe1({ description: undefined, highlight: { categories: ["West"] } });
+    expect(said?.startsWith(plain ?? "")).toBe(true);
+    expect(said?.endsWith(" Highlighted: West.")).toBe(true);
+  });
+
+  it("adds to the frame's alt text instead of replacing it", () => {
+    const root = draw(
+      <ChartFrameAltTextContext value="From the frame">
+        <AutoChart spec={two({ description: undefined, highlight: { categories: ["West"] } })} />
+      </ChartFrameAltTextContext>,
+    );
+    expect(descriptions(root)[0]).toBe("From the frame. Highlighted: West.");
+  });
+
+  it("names in each facet panel only what that panel shows", () => {
+    const root = draw(
+      <AutoChart
+        spec={two({
+          data: [
+            { region: "North", year: "2025", now: 4, plan: 3 },
+            { region: "West", year: "2025", now: 5, plan: 3 },
+            { region: "North", year: "2026", now: 6, plan: 5 },
+          ],
+          facet: { by: "year" },
+          highlight: { categories: ["West"] },
+        })}
+      />,
+    );
+    const said = descriptions(root).filter((text) => text.startsWith("Sales per region."));
+    expect(said).toEqual(["Sales per region. Highlighted: West.", "Sales per region."]);
+  });
+
+  it("speaks the reader's language", () => {
+    const root = draw(
+      <LocaleProvider
+        locale="de-DE"
+        messages={{ "charts.highlight.marksIn": "Hervorgehoben: {series} in {categories}." }}
+      >
+        <AutoChart spec={two({ highlight: { series: ["plan"], categories: ["South", "West"] } })} />
+      </LocaleProvider>,
+    );
+    expect(descriptions(root)[0]).toBe("Sales per region. Hervorgehoben: Plan in South und West.");
+  });
+});
+
+describe("ChartSpec.highlight on a plain diverging bar", () => {
+  it("ignores a series the chart does not draw", () => {
+    const root = draw(
+      <AutoChart
+        spec={spec({
+          type: "diverging-bar",
+          series: ["now", "plan"],
+          highlight: { series: ["plan"] },
+        })}
+      />,
+    );
+    expect(barOpacities(root).flat()).not.toContain(DIM);
   });
 });

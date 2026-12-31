@@ -580,21 +580,30 @@ describe("validateChartSpec — never throws", () => {
 describe("validateChartSpec — series tones and refused colours (#675)", () => {
   const withSeries = (series: unknown) => ({ ...CHART_TYPE_FIXTURES.bar, series });
 
-  it.each(["#ff0000", "red", "rgb(1, 2, 3)", "var(--primary)", "url(#x)", ""])(
-    "reports the colour %j, naming the field",
-    (color) => {
-      const result = validateChartSpec(withSeries([{ key: "sales", color }]));
-      expect(result.ok).toBe(false);
-      expect(result.issues).toEqual([
-        expect.objectContaining({ path: "series[0].color", code: "invalid-value" }),
-      ]);
-    },
-  );
+  it.each([
+    "#ff0000",
+    "red",
+    "rgb(1, 2, 3)",
+    "var(--primary)",
+    "url(#x)",
+    "",
+    // The theme has series colours 1 to 12; any other number is a variable nobody defines.
+    "var(--chart-0)",
+    "var(--chart-13)",
+    "var(--chart-99)",
+  ])("reports the colour %j, naming the field", (color) => {
+    const result = validateChartSpec(withSeries([{ key: "sales", color }]));
+    expect(result.ok).toBe(false);
+    expect(result.issues).toEqual([
+      expect.objectContaining({ path: "series[0].color", code: "invalid-value" }),
+    ]);
+  });
 
   it("accepts a chart token and every named role", () => {
-    expect(
-      validateChartSpec(withSeries([{ key: "sales", color: "var(--chart-3)" }])).issues,
-    ).toEqual([]);
+    for (let n = 1; n <= 12; n++) {
+      const color = `var(--chart-${n})`;
+      expect(validateChartSpec(withSeries([{ key: "sales", color }])).issues).toEqual([]);
+    }
     for (const tone of ["series-1", "series-12", "positive", "negative", "neutral"]) {
       expect(validateChartSpec(withSeries([{ key: "sales", tone }])).issues).toEqual([]);
     }
@@ -660,5 +669,67 @@ describe("validateChartSpec — highlight, bar labels and hatch (#674)", () => {
   it("refuses an unknown fillStyle", () => {
     const result = validateChartSpec({ ...bar, series: [{ key: "sales", fillStyle: "dots" }] });
     expect(result.issues[0]).toMatchObject({ path: "series[0].fillStyle", code: "invalid-value" });
+  });
+});
+
+describe("validateChartSpec — mark fields that say nothing (#674, #675)", () => {
+  const bar = CHART_TYPE_FIXTURES.bar;
+  const pair = (won: object, lost: object, extra: object = {}) =>
+    validateChartSpec({
+      type: "bar",
+      x: "region",
+      data: [{ region: "North", won: 4, lost: 2 }],
+      series: [
+        { key: "won", tone: "positive", ...won },
+        { key: "lost", tone: "negative", ...lost },
+      ],
+      ...extra,
+    });
+
+  it("warns about a key highlight does not have", () => {
+    const result = validateChartSpec({ ...bar, highlight: { category: "West" } });
+    expect(result.ok).toBe(true);
+    expect(result.issues).toEqual([
+      expect.objectContaining({
+        path: "highlight.category",
+        code: "unknown-field",
+        severity: "warning",
+      }),
+    ]);
+  });
+
+  it("warns when a gain and a loss end up with the same fill style", () => {
+    expect(pair({}, {}).issues).toEqual([]);
+    for (const result of [pair({ fillStyle: "hatch" }, {}), pair({}, { fillStyle: "solid" })]) {
+      expect(result.ok).toBe(true);
+      expect(result.issues).toEqual([
+        expect.objectContaining({
+          path: "series[1].fillStyle",
+          code: "indistinct-tones",
+          severity: "warning",
+        }),
+      ]);
+    }
+  });
+
+  it("compares only the columns of a dual-axis chart: a line is no column", () => {
+    const dual = { type: "dual-axis" };
+    expect(pair({ mark: "column" }, { mark: "line" }, dual).issues).toEqual([]);
+  });
+
+  it("warns when shapeBy takes the point shape that tells a loss from a gain", () => {
+    const scatter = { type: "scatter", shapeBy: { key: "region" } };
+    expect(pair({}, {}, { type: "scatter" }).issues).toEqual([]);
+    expect(pair({}, {}, scatter).issues).toEqual([
+      expect.objectContaining({ path: "shapeBy", code: "indistinct-tones", severity: "warning" }),
+    ]);
+  });
+
+  it("warns about a tone on a chart type that does not colour by series", () => {
+    const pie = CHART_TYPE_FIXTURES.pie;
+    const key = typeof pie.series[0] === "string" ? pie.series[0] : pie.series[0]?.key;
+    expect(validateChartSpec({ ...pie, series: [{ key, tone: "negative" }] }).issues).toEqual([
+      expect.objectContaining({ path: "series[0].tone", code: "not-applicable" }),
+    ]);
   });
 });

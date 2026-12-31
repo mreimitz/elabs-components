@@ -17,7 +17,7 @@ vi.mock("../charts/chart-parent-size", async () => {
 });
 
 import { chartCssVars, defaultScatterColors } from "../charts/chart-context";
-import { CHART_TONES, resolveChartTone } from "../charts/chart-tone";
+import { CHART_TONES, isChartSeriesToken, resolveChartTone } from "../charts/chart-tone";
 import { AutoChart } from "./auto-chart";
 import type { ChartSpec } from "./chart-spec";
 
@@ -47,6 +47,15 @@ const barFills = (root: HTMLElement) =>
   [...root.querySelectorAll('[class^="bar-series-"] rect[fill]')]
     .filter((r) => !r.closest("defs"))
     .map((r) => r.getAttribute("fill"));
+
+describe("isChartSeriesToken", () => {
+  it("knows the twelve series colours the theme defines, and no other number", () => {
+    for (let n = 1; n <= 12; n++) expect(isChartSeriesToken(`var(--chart-${n})`)).toBe(true);
+    for (const n of [0, 13, 99, 120, "01"]) {
+      expect(isChartSeriesToken(`var(--chart-${n})`)).toBe(false);
+    }
+  });
+});
 
 describe("resolveChartTone", () => {
   it("maps every tone onto a theme token, and the series tones onto the series palette", () => {
@@ -115,5 +124,82 @@ describe("AutoChart series tone", () => {
     cleanup();
     const positive = render(<AutoChart spec={line("positive")} />);
     expect(positive.container.querySelector('path[stroke-dasharray="6,4"]')).toBeNull();
+  });
+});
+
+describe("negative has a cue beside its hue, and its key shows the same cue", () => {
+  const data = [
+    { d: "2026-01-01", won: 4, lost: 2 },
+    { d: "2026-02-01", won: 6, lost: 3 },
+    { d: "2026-03-01", won: 5, lost: 1 },
+  ];
+  const both = (type: ChartSpec["type"], extra: Partial<ChartSpec> = {}): ChartSpec => ({
+    type,
+    data,
+    x: "d",
+    series: [
+      { key: "won", label: "Won", tone: "positive" },
+      { key: "lost", label: "Lost", tone: "negative" },
+    ],
+    legend: true,
+    ...extra,
+  });
+  /** The legend row of one series: its swatch, without the label. */
+  const keyOf = (root: HTMLElement, label: string) => {
+    const text = [...root.querySelectorAll('[data-slot="chart-legend"] span')].find(
+      (el) => el.textContent === label,
+    );
+    const row = text?.parentElement;
+    if (!row) throw new Error(`no legend row "${label}"`);
+    return row;
+  };
+  const DASHED = '[data-slot="chart-legend-dashed-marker"]';
+
+  it.each(["line", "area"] as const)("%s: a dashed key for the dashed series", (type) => {
+    const { container } = render(<AutoChart spec={both(type)} />);
+    expect(keyOf(container, "Lost").querySelector(DASHED)).not.toBeNull();
+    expect(keyOf(container, "Won").querySelector(DASHED)).toBeNull();
+  });
+
+  it("dual-axis: a hollow key for a hatched column, a dashed key for a dashed line", () => {
+    const { container } = render(
+      <AutoChart
+        spec={both("dual-axis", {
+          data: data.map((row) => ({ ...row, left: 3 })),
+          series: [
+            { key: "won", label: "Won", tone: "positive", mark: "column" },
+            { key: "lost", label: "Lost", tone: "negative", mark: "column" },
+            { key: "left", label: "Left", tone: "negative", mark: "line" },
+          ],
+        })}
+      />,
+    );
+    expect(keyOf(container, "Won").querySelector('[data-marker="hollow"]')).toBeNull();
+    expect(keyOf(container, "Lost").querySelector('[data-marker="hollow"]')).not.toBeNull();
+    expect(keyOf(container, "Left").querySelector(DASHED)).not.toBeNull();
+  });
+
+  it("scatter: negative points are diamonds, and so is their key", () => {
+    const spec = both("scatter", { xType: "time" });
+    const { container } = render(<AutoChart spec={spec} />);
+    const diamonds = container.querySelectorAll('[data-slot="scatter-point"] polygon');
+    expect(diamonds).toHaveLength(data.length);
+    for (const el of diamonds) expect(el.getAttribute("fill")).toBe(chartCssVars.signNegative);
+    expect(keyOf(container, "Lost").querySelector("svg")).not.toBeNull();
+    expect(keyOf(container, "Won").querySelector("svg")).toBeNull();
+  });
+
+  it("scatter: keeps the diamond when the points are sized", () => {
+    const spec = both("scatter", { xType: "time", size: { key: "won" } });
+    const { container } = render(<AutoChart spec={spec} />);
+    expect(container.querySelectorAll('[data-slot="scatter-point"] polygon')).toHaveLength(3);
+  });
+
+  it("radar: a dashed outline and a dashed key", () => {
+    const { container } = render(<AutoChart spec={both("radar")} />);
+    const dashed = container.querySelectorAll('path[stroke-dasharray="6,4"]');
+    expect([...dashed].map((el) => el.getAttribute("stroke"))).toEqual([chartCssVars.signNegative]);
+    expect(keyOf(container, "Lost").querySelector(DASHED)).not.toBeNull();
+    expect(keyOf(container, "Won").querySelector(DASHED)).toBeNull();
   });
 });
