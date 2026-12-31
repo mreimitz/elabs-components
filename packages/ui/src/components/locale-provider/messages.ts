@@ -347,6 +347,9 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // override renders locale-appropriate digits/grouping instead of a raw
   // Latin-digit JS number).
   "data.table.resizeColumnValue": { one: "{size} pixel", other: "{size} pixels" },
+  // Read out after a bullet cell's value, whose target is only a tick on screen.
+  "data.table.bulletTarget": "target {target}",
+  "data.table.bulletNoTarget": "no target",
   // `showRanks` (RM-123). The printed number is the row's position in the DATA
   // AS SUPPLIED, not its position on screen: it travels with its row through
   // sorting, filtering and paging, so beside a sorted column it legitimately

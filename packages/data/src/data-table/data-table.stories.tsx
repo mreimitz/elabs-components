@@ -2023,3 +2023,77 @@ export const ExactSearch: Story = {
     await expect(canvasElement.querySelector("tbody tr")).toHaveTextContent("Lyon");
   },
 };
+
+// Bullet cells — #681
+
+const quotaRows = [
+  { team: "North", sales: 128, quota: 120 },
+  { team: "South", sales: 74, quota: 110 },
+  { team: "East", sales: 96, quota: 95 },
+  { team: "West", sales: 41, quota: 80 },
+  { team: "Online", sales: 152, quota: null },
+];
+
+/**
+ * A bullet per row: the bar is the value, the tick its target. Every row shares
+ * one scale, so bars and ticks compare down the column. The second column adds
+ * bands; the last row has no target and draws no tick.
+ */
+export const BulletCells: Story = {
+  render: () => (
+    <div className="w-full max-w-[720px]">
+      <DataTable<(typeof quotaRows)[number], unknown>
+        columns={[
+          { accessorKey: "team", header: "Team" },
+          {
+            accessorKey: "sales",
+            header: "Sales against quota",
+            enableSorting: true,
+            meta: {
+              numeric: true,
+              format: { prefix: "$", suffix: "k" },
+              visual: { kind: "bullet", targetKey: "quota" },
+            },
+          },
+          {
+            id: "banded",
+            accessorFn: (row) => row.sales,
+            header: "With bands",
+            meta: {
+              numeric: true,
+              visual: {
+                kind: "bullet",
+                targetKey: "quota",
+                bands: [
+                  { to: 60, label: "Low" },
+                  { to: 100, label: "Fair" },
+                  { to: 160, label: "Good" },
+                ],
+              },
+            },
+          },
+        ]}
+        data={quotaRows}
+        getRowId={(row) => row.team}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector("tbody td:nth-child(2)")).toHaveTextContent(
+      "$128k, target $120k",
+    );
+    const tracks = [
+      ...canvasElement.querySelectorAll<HTMLElement>(
+        'tbody td:nth-child(2) [data-slot="bullet-cell-track"]',
+      ),
+    ].map((el) => Math.round(el.getBoundingClientRect().width));
+    await expect(new Set(tracks).size).toBe(1);
+    // North passed its quota: the tick stands inside the bar, and shows past it top and bottom.
+    const rect = (part: string) =>
+      canvasElement
+        .querySelector<HTMLElement>(`tbody td:nth-child(2) [data-slot="bullet-cell-${part}"]`)!
+        .getBoundingClientRect();
+    await expect(rect("target").right).toBeLessThan(rect("bar").right);
+    await expect(rect("target").height).toBeGreaterThan(rect("bar").height);
+  },
+};
