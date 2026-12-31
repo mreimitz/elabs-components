@@ -229,13 +229,17 @@ export interface SurfaceTourProps extends Omit<HTMLAttributes<HTMLElement>, "tit
   tabs: SurfaceTourTab[];
   /** The tab shown first. Default: the first tab. */
   defaultTab?: string;
-  /** Fires when the visitor picks another tab. */
+  /** Fires when the active tab changes: the visitor picked one, or the URL hash named one. */
   onTabChange?: (id: string) => void;
   /** Section heading. */
   title?: ReactNode;
   /** One sentence under the heading. */
   description?: ReactNode;
-  /** When set, the active tab is read from and written to `#<hashKey>=<id>` (no history entries). */
+  /**
+   * When set, the active tab is written to `#<hashKey>=<id>` (no history entries) and follows it,
+   * on load and on every later hash change (in-page links, Back and Forward). An empty hash
+   * returns to the first-shown tab; an unknown id or an unrelated hash changes nothing.
+   */
   hashKey?: string;
   /** Classes for the frame — give it a height so every surface fills the same box. */
   frameClassName?: string;
@@ -258,7 +262,12 @@ function transitionMs(el: Element | null): number {
 
 function readHash(hashKey: string): string | null {
   const match = new RegExp(`^#${hashKey}=([^&]+)$`).exec(window.location.hash);
-  return match?.[1] ? decodeURIComponent(match[1]) : null;
+  if (!match?.[1]) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null; // Malformed escape in a hand-typed URL (`#tour=%`): names no tab.
+  }
 }
 
 /**
@@ -318,16 +327,31 @@ export const SurfaceTour = forwardRef<HTMLElement, SurfaceTourProps>(function Su
     [active, tabs, hashKey, onTabChange],
   );
 
-  // Deep link: `#<hashKey>=<id>` opens that tab on load (a browser-only read, once).
-  useEffect(() => {
+  const syncFromHash = useCallback(() => {
     if (!hashKey) return;
     const id = readHash(hashKey);
     if (id && tabs.some((t) => t.id === id)) {
       select(id, { fromHash: true });
       rootRef.current?.scrollIntoView({ block: "start" });
+    } else if (!window.location.hash) {
+      // Every selection writes the hash, so a bare URL is the state before any: Back lands here.
+      select(initial, { fromHash: true });
     }
+  }, [hashKey, tabs, select, initial]);
+
+  // Deep link: `#<hashKey>=<id>` opens that tab on load (a browser-only read, once).
+  useEffect(() => {
+    syncFromHash();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only read of the URL
   }, []);
+
+  // …and on every later hash change. `select` writes with `replaceState`, which fires no
+  // `hashchange`, so picking a tab never comes back through here.
+  useEffect(() => {
+    if (!hashKey) return;
+    window.addEventListener("hashchange", syncFromHash);
+    return () => window.removeEventListener("hashchange", syncFromHash);
+  }, [hashKey, syncFromHash]);
 
   // The outgoing surface unmounts once the fade (the frame's resolved `--t-base`) is over.
   useEffect(() => {
