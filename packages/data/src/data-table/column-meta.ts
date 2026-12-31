@@ -1,3 +1,4 @@
+/// <reference lib="es2023.intl" />
 import type { CSSProperties } from "react";
 import type { CellData, RowData, TableFeatures } from "@tanstack/react-table";
 import type { ColorScaleDomain } from "@elabs-ai/components-ui";
@@ -307,7 +308,13 @@ export function formatCellValue(
   const digits = format.decimals ?? (exact ? undefined : 1);
   if (digits !== undefined) {
     options.maximumFractionDigits = digits;
-    if (format.optionalDecimals === false) options.minimumFractionDigits = digits;
+    if (format.optionalDecimals === false) {
+      options.minimumFractionDigits = digits;
+    } else if (style === "currency" && format.decimals === undefined) {
+      // Intl's per-currency minimum turns the default maximum of 1 into "$820.0"
+      // (#518). A column that names its `decimals` keeps them, so prices still line up.
+      options.trailingZeroDisplay = "stripIfInteger";
+    }
   }
   if (format.grouping === false) options.useGrouping = false;
   const parens = format.sign === "parens";

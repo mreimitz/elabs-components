@@ -16115,7 +16115,7 @@
       {
         "id": "charts-formatting--value-format-object-spec",
         "name": "Value Format Object Spec",
-        "description": "`valueFormat` as an object spec instead of a preset string — one decimal, always-signed, a literal `\"%\"` suffix. Compare `WithPresetFormat` below: same axis, same data, only the format knob changed."
+        "description": "`valueFormat` as an object spec instead of a preset string — always abbreviated, one decimal, a literal `\"$\"` prefix. Compare `WithPresetFormat` below: same axis, same data, only the format knob changed."
       },
       {
         "id": "charts-formatting--with-preset-format",
@@ -16135,7 +16135,7 @@
       {
         "id": "charts-formatting--date-ladder-long-span",
         "name": "Date Ladder Long Span",
-        "description": "A ten-year DAILY series, fluid width like `Charts/Axes`' `WidthDerivedTicks` — resize the canvas to watch RM-108's width-derived tick target carry the RM-109 date ladder with it. The year rung's abbreviation follows the axis's own room, not the tick count: at 380 px `XAxis` is RM-107's `sm` (narrow, `cramped`) density, so `dateFormatForSpan` abbreviates — `’16 ’18 ’20 ’22 ’24`, a d3-\"nice\" 2-year calendar step; at 900 px there is room to spell the year out — `2016 2017 … 2025`, a 1-year step. Every label lands on a real calendar-year boundary (d3's own `.ticks()`, via `buildDomainTicks`'s `preferCalendarAlignment`) — no duplicate or skipped year within the step. The x axis itself stays visible at narrow — RM-107's `sm` density drops the value axis and legend only, never the category axis."
+        "description": "A ten-year DAILY series, fluid width like `Charts/Axes`' `WidthDerivedTicks` — resize the canvas to watch RM-108's width-derived tick target carry the RM-109 date ladder with it. The year rung's abbreviation follows the axis's own room, not the tick count: at 380 px `XAxis` is RM-107's `sm` (narrow, `cramped`) density, so `dateFormatForSpan` abbreviates — `’16 ’20 ’24`, a 2-year calendar step thinned to the four-tick cap; at 900 px there is room to spell the year out — `2016 2017 … 2025`, a 1-year step. Every label lands on a real calendar-year boundary (d3's own `.ticks()`, via `buildDomainTicks`'s `preferCalendarAlignment`) — no duplicate or skipped year within the step. The x axis itself stays visible at narrow — RM-107's `sm` density drops the value axis and legend only, never the category axis."
       },
       {
         "id": "charts-formatting--date-format-override",
@@ -31217,13 +31217,19 @@
             "name": "href",
             "optional": true,
             "type": "string",
-            "description": "When set, the entire card becomes a keyboard-focusable link (stretched-link pattern). The visible focus ring is placed on the card via `focus-within`. Prefer a full absolute URL so the `<a>` is meaningful."
+            "description": "When set, the entire card becomes a keyboard-focusable link (stretched-link pattern). The card shows the focus ring while that link has keyboard focus. Prefer a full absolute URL so the `<a>` is meaningful."
           },
           {
             "name": "loading",
             "optional": true,
             "type": "boolean",
             "description": "Render skeleton placeholders in lieu of real content. Sets `aria-busy=\"true\"` on the card root so assistive technology knows the content is pending."
+          },
+          {
+            "name": "actions",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Controls for the card, such as Preview and Open buttons. Rendered in their own row at the card's end edge, as siblings of the title link and above it, so they stay clickable when `href` is set. The row is kept while `loading`."
           }
         ],
         "variants": null,
@@ -31264,6 +31270,26 @@
       {
         "id": "core-linkpreviewcard--long-content",
         "name": "Long Content",
+        "description": ""
+      },
+      {
+        "id": "core-linkpreviewcard--with-actions",
+        "name": "With Actions",
+        "description": ""
+      },
+      {
+        "id": "core-linkpreviewcard--with-actions-no-image",
+        "name": "With Actions No Image",
+        "description": ""
+      },
+      {
+        "id": "core-linkpreviewcard--with-actions-narrow",
+        "name": "With Actions Narrow",
+        "description": ""
+      },
+      {
+        "id": "core-linkpreviewcard--loading-with-actions",
+        "name": "Loading With Actions",
         "description": ""
       }
     ],
@@ -46352,7 +46378,7 @@
             "name": "onTabChange",
             "optional": true,
             "type": "(id: string) => void",
-            "description": "Fires when the visitor picks another tab."
+            "description": "Fires when the active tab changes: the visitor picked one, or the URL hash named one."
           },
           {
             "name": "title",
@@ -46370,7 +46396,7 @@
             "name": "hashKey",
             "optional": true,
             "type": "string",
-            "description": "When set, the active tab is read from and written to `#<hashKey>=<id>` (no history entries)."
+            "description": "When set, the active tab is written to `#<hashKey>=<id>` (no history entries) and follows it, on load and on every later hash change (in-page links, Back and Forward). An empty hash returns to the first-shown tab; an unknown id or an unrelated hash changes nothing."
           },
           {
             "name": "frameClassName",
@@ -46427,9 +46453,24 @@
         "description": "The tab strip sticks at `--surface-tour-sticky-top` while the tour scrolls under it."
       },
       {
+        "id": "layout-surfacetour--on-decorated-ground",
+        "name": "On Decorated Ground",
+        "description": "On a textured ground the strip is transparent at rest, so the ground shows through; it turns opaque only while stuck. Here the tour scrolls inside a container, not the page."
+      },
+      {
+        "id": "layout-surfacetour--narrow-overflow",
+        "name": "Narrow Overflow",
+        "description": "On a phone the end of the strip fades only while tabs are cut off there."
+      },
+      {
         "id": "layout-surfacetour--affordance-hint-once",
         "name": "Affordance Hint Once",
         "description": "The corner hint appears after a beat, leaves on the first interaction and stays gone this session."
+      },
+      {
+        "id": "layout-surfacetour--hash-deep-link",
+        "name": "Hash Deep Link",
+        "description": "With `hashKey`, the active tab follows the URL: in-page links, Back and Forward all switch it."
       }
     ],
     "block": null,

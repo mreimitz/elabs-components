@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T16:15:23.455Z",
+  "generatedAt": "2026-12-31T17:01:13.539Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -19155,10 +19155,6 @@
           "module": "packages/charts/src/charts/tooltip/index.ts"
         },
         {
-          "name": "ValidateChartSpecOptions",
-          "module": "packages/charts/src/auto-chart/validate-chart-spec.ts"
-        },
-        {
           "name": "ValueFormat",
           "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
@@ -21499,12 +21495,6 @@
               "optional": true,
               "type": "ChartSelectionIntentHandler",
               "description": "Selection intents from the gestures `spec.selection.gestures` enables (RM-145, ADR 0040 §3) — on bar, line, area, scatter, heatmap and the distribution families. With `spec.selection` unset nothing mounts."
-            },
-            {
-              "name": "onUnmatchedRows",
-              "optional": true,
-              "type": "(report: ChartUnmatchedRows) => void",
-              "description": "`type: \"choropleth\"` only: the data rows that matched no region (#682). The map can only leave them out, so this is where a host learns that numbers are missing from it. Called after the map loaded, again whenever the outcome changes, and with empty `rows` once a report no longer holds. Never called for a map that matched from the start. WHEN TO USE. In an editor or an import check, to show which keys to fix. In development the same facts are a console warning without it."
             }
           ]
         },
@@ -34432,8 +34422,8 @@
             {
               "name": "dateFormat",
               "optional": true,
-              "type": "DateFormatPreset | Intl.DateTimeFormatOptions | ((value: Date) => string)",
-              "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), an `Intl.DateTimeFormat` options object (`{ month: \"long\" }`: plain JSON, follows the locale's own order; the hover readout uses the same options), or a formatter function for full control. Options `Intl` refuses are ignored with a development warning: the automatic rung stays. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
+              "type": "DateFormatPreset | ((value: Date) => string)",
+              "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), or a formatter function for full control. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
               "kind": "enum"
             },
             {
@@ -56950,13 +56940,19 @@
               "name": "href",
               "optional": true,
               "type": "string",
-              "description": "When set, the entire card becomes a keyboard-focusable link (stretched-link pattern). The visible focus ring is placed on the card via `focus-within`. Prefer a full absolute URL so the `<a>` is meaningful."
+              "description": "When set, the entire card becomes a keyboard-focusable link (stretched-link pattern). The card shows the focus ring while that link has keyboard focus. Prefer a full absolute URL so the `<a>` is meaningful."
             },
             {
               "name": "loading",
               "optional": true,
               "type": "boolean",
               "description": "Render skeleton placeholders in lieu of real content. Sets `aria-busy=\"true\"` on the card root so assistive technology knows the content is pending."
+            },
+            {
+              "name": "actions",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "Controls for the card, such as Preview and Open buttons. Rendered in their own row at the card's end edge, as siblings of the title link and above it, so they stay clickable when `href` is set. The row is kept while `loading`."
             }
           ]
         },
@@ -59808,7 +59804,7 @@
               "name": "onTabChange",
               "optional": true,
               "type": "(id: string) => void",
-              "description": "Fires when the visitor picks another tab."
+              "description": "Fires when the active tab changes: the visitor picked one, or the URL hash named one."
             },
             {
               "name": "title",
@@ -59826,7 +59822,7 @@
               "name": "hashKey",
               "optional": true,
               "type": "string",
-              "description": "When set, the active tab is read from and written to `#<hashKey>=<id>` (no history entries)."
+              "description": "When set, the active tab is written to `#<hashKey>=<id>` (no history entries) and follows it, on load and on every later hash change (in-page links, Back and Forward). An empty hash returns to the first-shown tab; an unknown id or an unrelated hash changes nothing."
             },
             {
               "name": "frameClassName",
