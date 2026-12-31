@@ -730,4 +730,26 @@ describe("annotation placement through the label solver", () => {
     expect(painted + markers).toBe(8);
     expect(slot(scoped.container, "annotation-key-item")).toHaveLength(markers);
   });
+
+  it("steps a numbered marker off a reference line's own label", () => {
+    const line: ChartAnnotation = { kind: "line", y: 0, label: "±0" };
+    const note: ChartAnnotation = { kind: "text", x: "2023-12-01", y: 0, text: "Level again" };
+    const centre = (annotations: ChartAnnotation[]) => {
+      const { container } = render(<Bikes annotations={annotations} breakpoint="narrow" />);
+      const circle = slot(container, "chart-annotations-marker")[0]?.querySelector("circle");
+      const label = slot(container, "chart-annotations-line")[0]?.querySelector("text");
+      const out = {
+        cy: Number(circle?.getAttribute("cy")),
+        r: Number(circle?.getAttribute("r")),
+        baseline: Number(label?.getAttribute("y")) + Number(label?.getAttribute("dy")),
+      };
+      cleanup();
+      return out;
+    };
+    // A line without a label blocks nothing: the marker sits on its position.
+    const free = centre([{ ...line, label: undefined }, note]);
+    const moved = centre([line, note]);
+    expect(moved.cy).toBeGreaterThan(free.cy);
+    expect(moved.cy - moved.r).toBeGreaterThan(moved.baseline);
+  });
 });

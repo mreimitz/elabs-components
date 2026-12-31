@@ -109,6 +109,75 @@ export const BikesRecipeFromSpec: Story = {
   },
 };
 
+type Box = Pick<DOMRect, "left" | "right" | "top" | "bottom">;
+
+const boxesOf = (root: ParentNode, selector: string): Box[] =>
+  [...root.querySelectorAll(selector)].map((el) => el.getBoundingClientRect());
+
+const overlap = (a: Box, b: Box): number =>
+  Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+  Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+
+/**
+ * No numbered marker covers a line's or a range's own label. Measured on the
+ * label TEXT: the line's group also holds the rule, whose box spans the plot.
+ */
+async function expectMarkersClearOfLabels(root: HTMLElement, markerCount: number) {
+  await waitFor(() => {
+    const markers = boxesOf(root, '[data-slot="chart-annotations-marker"]');
+    const labels = boxesOf(
+      root,
+      '[data-slot="chart-annotations-line"] text, [data-slot="chart-annotations-range-label"] text',
+    );
+    expect(markers).toHaveLength(markerCount);
+    expect(labels.length).toBeGreaterThan(0);
+    for (const marker of markers) {
+      for (const label of labels) expect(overlap(marker, label)).toBe(0);
+    }
+  });
+}
+
+/** The recipe in 380 px and 288 px columns: no marker covers the ±0 or the Covid-19 label. */
+export const BikesRecipeNarrow: Story = {
+  args: { annotations: BIKES_ANNOTATIONS },
+  render: (args) => (
+    <div className="flex flex-col gap-8">
+      {[380, 288].map((width) => (
+        <div
+          data-testid={`column-${width}`}
+          className="w-full"
+          key={width}
+          style={{ maxWidth: width }}
+        >
+          <BikesChart annotations={[...args.annotations]} />
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    await expectMarkersClearOfLabels(canvas.getByTestId("column-380"), 4);
+    await expectMarkersClearOfLabels(canvas.getByTestId("column-288"), 4);
+  },
+};
+
+/** A note anchored where the reference line prints its label: the marker steps off the label. */
+export const MarkerBesideLineLabel: Story = {
+  args: {
+    annotations: [
+      { kind: "line", y: 0, label: "±0", width: 2 },
+      { kind: "text", x: "2023-11-01", y: 4, text: "The year closes level with 2019" },
+    ],
+  },
+  render: (args) => (
+    <div className="w-full max-w-[380px]">
+      <BikesChart annotations={[...args.annotations]} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expectMarkersClearOfLabels(canvasElement, 1);
+  },
+};
+
 /** `showAt={{ base: true, narrow: false }}`: gone at narrow (no marker, no key row), still described. */
 export const DesktopOnlyNote: Story = {
   args: {
