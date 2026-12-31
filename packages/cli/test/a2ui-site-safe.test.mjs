@@ -78,6 +78,20 @@ test("the published site-safe set has no open prop, no way to style and no free 
   assert.doesNotMatch(text, /"style":\{(?!"type":"string","enum")/);
 });
 
+test("limits reach every entry, and ranges every number of a nested prop", () => {
+  const built = build({});
+  for (const [type, entry] of Object.entries(built)) assert.equal(entry.idMaxLength, 128, type);
+  assert.equal(built.Page.titleMaxLength, 200);
+  assert.equal(built.AssetFrame.titleMaxLength, undefined);
+  const numbers = JSON.stringify(built.AutoChart.props.plotHeight).match(/"type":"number"[^}]*/g);
+  for (const number of numbers.filter((n) => !n.includes("anyOf")))
+    assert.match(number, /"minimum":(40|0\.1),"maximum":(4000|10)$/);
+  assert.throws(
+    () => buildProfile({ ...source, limits: { id: 128 } }, manifest, definitions),
+    /"limits\.title" must be a whole number above 0/,
+  );
+});
+
 test("an entry that leaves something open or contradictory stops the build", () => {
   const refused = [
     [{ parents: undefined }, /"Hero" needs "parents"/],
@@ -115,6 +129,10 @@ test("an entry that leaves something open or contradictory stops the build", () 
     [{ slots: { title: { accepts: ["text"] } } }, /"Hero\.title" is both a prop and a slot/],
     [{ parents: ["Nope"] }, /names the parent "Nope", which has no entry/],
     [{ parents: ["AutoChart"] }, /which takes no children and has no slot for it/],
+    [
+      { props: { ratio: { type: "number", ranges: { size: [1, 2] } } } },
+      /"Hero\.ratio" has a range for "size", which is no number/,
+    ],
     [{ children: true }, /takes children, but no entry names it as a parent/],
   ];
   for (const [extra, message] of refused)
@@ -146,6 +164,14 @@ test("brand-ui a2ui --profile site-safe: schema, catalog and validate", () => {
   assert.equal(run("catalog", "Slider", "--profile", "site-safe").status, 1);
   assert.match(run("schema", "--profile", "nope").stderr, /unknown profile "nope"/);
   assert.equal(run("schema", "--profile").status, 1);
+  // A mistyped flag must not answer for the general catalog instead.
+  for (const flag of ["--profil", "--profiles=site-safe", "-profile", "--strict", "--out=x"])
+    for (const verb of ["validate", "schema", "catalog", "example"]) {
+      const { status, stdout, stderr } = run(verb, flag, "site-safe");
+      assert.equal(status, 1, `${verb} ${flag}`);
+      assert.equal(stdout, "");
+      assert.match(stderr, /unknown flag "/);
+    }
 
   const dir = mkdtempSync(join(tmpdir(), "brand-ui-site-safe-"));
   try {

@@ -6,15 +6,16 @@ import { describe, expect, it } from "vitest";
 
 import { A2uiSurface } from "./a2ui-surface";
 import {
+  A2UI_MAX_DEPTH,
   type A2uiCatalogSchema,
   type A2uiPropSchema,
   buildA2uiSurfaceSchema,
   SITE_SAFE_PROFILE,
   validateA2uiSurface,
 } from "./core-entry";
-import type { A2uiSurfaceSpec } from "./core";
+import { A2UI_CATALOG_SCHEMA, type A2uiSurfaceSpec } from "./core";
 import { SITE_SAFE_UI_BINDINGS } from "./site-safe-bindings";
-import { createA2uiCatalog } from "./ui-catalog";
+import { createA2uiCatalog, defineA2uiType } from "./ui-catalog";
 
 /**
  * The `site-safe` profile (#638): a stored page holds only listed blocks, props, slots and
@@ -115,7 +116,9 @@ function value(s: A2uiPropSchema, r: Random, places: Places, depth: number): unk
     case "string":
       return PATTERN_WORDS.find((w) => new RegExp(s.pattern!, "u").test(w));
     case "number":
-      return r.int(100) / 4;
+      return s.minimum === undefined
+        ? r.int(100) / 4
+        : s.minimum + (r.int(100) / 100) * (s.maximum! - s.minimum);
     case "boolean":
       return r.chance(0.5);
     case "null":
@@ -347,7 +350,252 @@ describe("composition", () => {
   });
 });
 
+describe("sizes", () => {
+  const frame = (props: Obj, extra: Obj = {}) => ({
+    type: "AssetFrame",
+    props: { caption: "c", state: "ready", ...props },
+    ...extra,
+  });
+  const sized = (plotHeight: unknown) => ({
+    type: "AutoChart",
+    props: { ...chart({}).props, plotHeight },
+  });
+  const accepts = compile(SITE);
+  const at = (path: string) => [`invalid-value@root.children[0].${path}`];
+
+  it.each<[string, unknown, string[]]>([
+    ["the longest id", frame({}, { id: "x".repeat(128) }), []],
+    ["an id that is too long", frame({}, { id: "x".repeat(129) }), at("id")],
+    ["the longest source line", frame({ source: "x".repeat(200) }), []],
+    ["a source line that is too long", frame({ source: "x".repeat(201) }), at("props.source")],
+    [
+      "a listed source line that is too long",
+      frame({ source: ["x".repeat(201)] }),
+      at("props.source[0]"),
+    ],
+    ["a usual aspect ratio", frame({ aspectRatio: 1.5 }), []],
+    ["an aspect ratio of 0", frame({ aspectRatio: 0 }), at("props.aspectRatio")],
+    ["a negative aspect ratio", frame({ aspectRatio: -1 }), at("props.aspectRatio")],
+    ["a huge aspect ratio", frame({ aspectRatio: 1e300 }), at("props.aspectRatio")],
+    ["a usual plot height", sized({ base: 320, narrow: { aspect: 1 } }), []],
+  ])("%s", (_label, node, expected) => {
+    expect(problems(page(node))).toEqual(expected);
+    expect(accepts(page(node))).toBe(!expected.length);
+  });
+
+  it.each([0, -5, 1e6, { aspect: 0 }, { base: 1e6 }, { base: { aspect: 1e6 } }])(
+    "a plot height of %j is refused",
+    (plotHeight) => {
+      expect(validateA2uiSurface(page(sized(plotHeight)), SITE).ok).toBe(false);
+      expect(accepts(page(sized(plotHeight)))).toBe(false);
+    },
+  );
+
+  it("the page title has a limit; the general catalog's does not", () => {
+    const titled = (length: number) => ({ ...page(), title: "x".repeat(length) });
+    expect(problems(titled(200))).toEqual([]);
+    expect(accepts(titled(200))).toBe(true);
+    expect(problems(titled(201))).toEqual(["invalid-value@title"]);
+    expect(accepts(titled(201))).toBe(false);
+    const long = {
+      a2ui: "1",
+      title: "x".repeat(9999),
+      root: { type: "Stack", id: "x".repeat(999) },
+    };
+    expect(validateA2uiSurface(long, A2UI_CATALOG_SCHEMA).ok).toBe(true);
+  });
+});
+
+describe("a profile a host narrowed", () => {
+  const without = (type: string) =>
+    Object.fromEntries(Object.entries(SITE).filter(([name]) => name !== type));
+
+  it("without its root type, refuses every tree", () => {
+    const narrowed = without("Page");
+    const accepts = compile(narrowed);
+    for (const root of ["text", { type: "AssetFrame", props: { caption: "c", state: "ready" } }]) {
+      const tree = { a2ui: "1", root };
+      expect(problems(tree, narrowed)).toEqual(["invalid-root@root"]);
+      expect(accepts(tree)).toBe(false);
+    }
+    expect(validateA2uiSurface({ ...page(), extra: 1 }, narrowed).ok).toBe(false);
+  });
+
+  it("without a child type, refuses that type and still publishes a schema", () => {
+    const narrowed = without("AutoChart");
+    const accepts = compile(narrowed);
+    expect(accepts(page())).toBe(true);
+    expect(problems(page(), narrowed)).toEqual([]);
+    expect(accepts(page(chart({})))).toBe(false);
+    expect(problems(page(chart({})), narrowed)).toEqual(["unknown-type@root.children[0].type"]);
+  });
+
+  it("a host type keeps the rules it declares", () => {
+    const Host = defineA2uiType({ parents: ["Page"], commonProps: false, phase: "v1" });
+    expect(Host).toEqual({
+      children: false,
+      props: {},
+      events: {},
+      source: "app",
+      parents: ["Page"],
+      commonProps: false,
+      phase: "v1",
+    });
+    const wide = {
+      ...SITE,
+      Page: { ...SITE.Page!, childTypes: [...SITE.Page!.childTypes!, "Host"] },
+      AssetFrame: { ...SITE.AssetFrame!, childTypes: ["Host"] },
+      Host,
+    };
+    expect(problems(page({ type: "Host" }), wide)).toEqual([]);
+    expect(problems(page({ type: "Host", props: { role: "main" } }), wide)).toEqual([
+      "unknown-prop@root.children[0].props.role",
+    ]);
+    const framed = {
+      type: "AssetFrame",
+      props: { caption: "c", state: "ready" },
+      children: [{ type: "Host" }],
+    };
+    expect(problems(page(framed), wide)).toEqual(["parent-violation@root.children[0].children[0]"]);
+  });
+});
+
+describe("a tree that is too deep", () => {
+  const LEVELS = 20_000;
+  const nest = (wrap: (inner: unknown) => unknown, inner: unknown = {}) => {
+    let tree = inner;
+    for (let i = 0; i < LEVELS; i++) tree = wrap(tree);
+    return tree;
+  };
+  const open = (props: A2uiCatalogSchema[string]["props"], extra = {}): A2uiCatalogSchema => ({
+    Box: { children: true, props, events: {}, source: "test", ...extra },
+  });
+  let list: A2uiPropSchema = { type: "text" };
+  for (let i = 0; i < A2UI_MAX_DEPTH + 10; i++) list = { type: "array", items: list };
+
+  it.each<[string, unknown, A2uiCatalogSchema]>([
+    ["children", nest((n) => ({ type: "Page", children: [n] })), SITE],
+    [
+      "slots",
+      nest((n) => ({ type: "Box", props: { media: n } })),
+      open({}, { slots: { media: { accepts: ["Box"] } } }),
+    ],
+    [
+      "node props",
+      nest((n) => ({ type: "Box", props: { title: [n] } })),
+      open({ title: { type: "node" } }),
+    ],
+    ["a list in a prop", { type: "Box", props: { list: nest((n) => [n]) } }, open({ list })],
+    [
+      "a value where a word goes",
+      { type: "Box", props: { size: nest((n) => ({ n })) } },
+      open({ size: { type: "string", enum: ["s"] } }),
+    ],
+  ])("through %s: a typed error, no throw", (label, root, catalog) => {
+    const { ok, errors } = validateA2uiSurface({ a2ui: "1", root }, catalog);
+    expect(ok).toBe(false);
+    const deep = errors.filter((e) => e.code === "too-deep");
+    expect(deep).toHaveLength(label === "a value where a word goes" ? 0 : 1);
+  });
+
+  it("the limit itself is fine", () => {
+    const boxes = (levels: number) => {
+      let root: unknown = { type: "Box" };
+      for (let i = 1; i < levels; i++) root = { type: "Box", children: [root] };
+      return problems({ a2ui: "1", root }, open({}));
+    };
+    expect(boxes(A2UI_MAX_DEPTH)).toEqual([]);
+    expect(boxes(A2UI_MAX_DEPTH + 1)).toHaveLength(1);
+  });
+
+  it("an object that contains itself, twice: a typed error at once", () => {
+    const loop: Obj = { type: "Box" };
+    loop.children = [loop, loop];
+    expect(problems({ a2ui: "1", root: loop }, open({}))).toEqual([
+      "too-deep@root.children[0]",
+      "too-deep@root.children[1]",
+    ]);
+    const version: Obj = {};
+    version.self = version;
+    expect(problems({ a2ui: version, root: { type: "Box" } }, open({}))).toEqual([
+      "unsupported-version@a2ui",
+    ]);
+  });
+
+  it.each([true, false])("A2uiSurface survives a deep string (isStreaming=%s)", (isStreaming) => {
+    const text =
+      '{"a2ui":"1","root":' +
+      '{"type":"Stack","children":['.repeat(LEVELS) +
+      "]}".repeat(LEVELS) +
+      "}";
+    const { container, rerender } = render(
+      <A2uiSurface surface={text} isStreaming={isStreaming} onError={() => {}} />,
+    );
+    expect(container.querySelector("[data-slot='a2ui-surface']")).toBeInTheDocument();
+    if (!isStreaming) expect(screen.getByRole("alert")).toHaveTextContent("levels deep");
+    // A cut-off one goes through the completer.
+    rerender(<A2uiSurface surface={text.slice(0, -LEVELS)} isStreaming={isStreaming} />);
+    expect(container.querySelector("[data-slot='a2ui-surface']")).toBeInTheDocument();
+  });
+});
+
+it("a value with thousands of unknown keys is refused in linear time", () => {
+  const keys = Object.fromEntries(Array.from({ length: 16_000 }, (_, i) => [`k${i}`, 1]));
+  const node = { type: "AutoChart", props: { ...chart({}).props, plotHeight: keys } };
+  const started = performance.now();
+  const { errors } = validateA2uiSurface(page(node), SITE);
+  // The pairwise comparison took 1,800 ms on a fast laptop; a map takes about 20.
+  expect(performance.now() - started).toBeLessThan(900);
+  expect(errors.length).toBeGreaterThanOrEqual(16_000);
+  expect(errors[0]!.message).toMatch(/^not accepted here — expected a number/);
+});
+
 describe("rendering", () => {
+  const siteCatalog = () =>
+    createA2uiCatalog(
+      { ...SITE_SAFE_UI_BINDINGS, AutoChart: () => <svg data-testid="chart" /> },
+      SITE,
+    );
+
+  it("a refused block stays out while the next frame is pending", () => {
+    const frame = (caption: string, extra: Obj = {}) => ({
+      type: "AssetFrame",
+      props: { caption, state: "ready", ...extra },
+    });
+    const full = JSON.stringify(
+      page(
+        frame("Kept"),
+        frame("Refused", {
+          className: "refused-class",
+          style: { position: "fixed" },
+          dangerouslySetInnerHTML: { __html: "<mark>refused</mark>" },
+        }),
+        frame("Text in the wrong place", { source: ["x".repeat(201)] }),
+      ),
+    );
+    const catalog = siteCatalog();
+    const first = full.slice(0, -1);
+    const { container, rerender } = render(<A2uiSurface catalog={catalog} surface={first} />);
+    const check = () => {
+      expect(screen.getByRole("figure", { name: "Kept" })).toBeInTheDocument();
+      expect(container.querySelector("mark, .refused-class, [style*='fixed']")).toBeNull();
+      expect(screen.queryByText("Refused")).toBeNull();
+      expect(screen.queryByText(/xxx/)).toBeNull();
+    };
+    check();
+    for (const next of [
+      { surface: `${full}}` },
+      { surface: `${full}}`, isStreaming: false },
+      { surface: `${full} Done.`, isStreaming: true },
+      { surface: first, loading: true },
+      { surface: null, isStreaming: true },
+      { surface: '{"a2ui":"1","root":"text"}', isStreaming: true },
+    ]) {
+      rerender(<A2uiSurface catalog={catalog} {...next} />);
+      check();
+    }
+  });
+
   it("every block of the profile has a component", () => {
     const catalog = createA2uiCatalog({ ...SITE_SAFE_UI_BINDINGS, ...CHARTS_A2UI_BINDINGS }, SITE);
     expect(Object.keys(catalog)).toEqual(Object.keys(SITE));
@@ -356,10 +604,6 @@ describe("rendering", () => {
   });
 
   it("draws a page: children in place, slots as nodes", () => {
-    const catalog = createA2uiCatalog(
-      { ...SITE_SAFE_UI_BINDINGS, AutoChart: () => <svg data-testid="chart" /> },
-      SITE,
-    );
     render(
       <A2uiSurface
         catalog={catalog}

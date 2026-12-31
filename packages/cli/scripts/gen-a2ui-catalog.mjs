@@ -658,6 +658,30 @@ function withoutPath(schema, path) {
   return found ? out : null;
 }
 
+/**
+ * `schema` with a minimum and maximum on every number. `ranges` is keyed by field name; a
+ * number takes the range of the nearest field that has one, `""` being the value itself.
+ */
+function withRanges(schema, ranges, used, key = "") {
+  if (schema.enum) return schema;
+  const into = (sub, name) => {
+    const next = Object.hasOwn(ranges, name) ? name : key;
+    return withRanges(sub, ranges, used, next);
+  };
+  const out = { ...schema };
+  if (schema.anyOf) out.anyOf = schema.anyOf.map((alt) => withRanges(alt, ranges, used, key));
+  else if (schema.type === "number" && ranges[key]) {
+    used.add(key);
+    [out.minimum, out.maximum] = ranges[key];
+  }
+  if (schema.items) out.items = withRanges(schema.items, ranges, used, key);
+  if (schema.properties)
+    out.properties = Object.fromEntries(
+      Object.entries(schema.properties).map(([name, sub]) => [name, into(sub, name)]),
+    );
+  return out;
+}
+
 /** A prop schema as a profile publishes it: closed at every depth, free strings are `text`. */
 function closedSchema(schema, path, refuse, opts) {
   const out = { ...schema };
@@ -707,6 +731,10 @@ export function buildProfile(source, manifest, definitions) {
   const context = buildContext(manifest, definitions);
   const where = `${source.profile}.source.json`;
   const components = {};
+  const { id: idMaxLength, title: titleMaxLength } = source.limits ?? {};
+  for (const [name, limit] of Object.entries({ id: idMaxLength, title: titleMaxLength }))
+    if (!(Number.isInteger(limit) && limit > 0))
+      throw new Error(`${where}: "limits.${name}" must be a whole number above 0`);
   for (const [type, src] of Object.entries(source.components)) {
     const refuse = (path, why) => {
       throw new Error(`${where}: "${type}${path ? `.${path}` : ""}" ${why}`);
@@ -725,9 +753,13 @@ export function buildProfile(source, manifest, definitions) {
 
     const { slots = {}, ...rest } = src;
     const without = {};
+    const ranges = {};
     const props = {};
-    for (const [name, { without: paths = [], ...prop }] of Object.entries(rest.props ?? {})) {
+    for (const [name, { without: paths = [], ranges: range, ...prop }] of Object.entries(
+      rest.props ?? {},
+    )) {
       without[name] = paths;
+      ranges[name] = range;
       props[name] = prop;
     }
     const built = buildEntry(type, { ...rest, props, propsMode: "listed" }, context);
@@ -737,6 +769,12 @@ export function buildProfile(source, manifest, definitions) {
       for (const path of without[name] ?? []) {
         schema = withoutPath(schema, path.replaceAll("[]", ".[]").split("."));
         if (!schema) refuse(name, `has no field "${path}" to leave out`);
+      }
+      if (ranges[name]) {
+        const used = new Set();
+        schema = withRanges(schema, ranges[name], used);
+        for (const key of Object.keys(ranges[name]))
+          if (!used.has(key)) refuse(name, `has a range for "${key}", which is no number`);
       }
       // A shape decides its own paint fields (PAINT_POLICY); a hand-written prop may not.
       const opts = { paintDecided: Boolean(props[name].shape) };
@@ -757,7 +795,7 @@ export function buildProfile(source, manifest, definitions) {
       if (slot.max !== undefined && !(Number.isInteger(slot.max) && slot.max > 0))
         refuse(name, '"max" must be a whole number above 0');
       for (const key of Object.keys(slot))
-        if (!["accepts", "max", "required", "description"].includes(key))
+        if (!["accepts", "max", "maxLength", "required", "description"].includes(key))
           refuse(name, `has unknown key "${key}"`);
     }
 
@@ -773,6 +811,8 @@ export function buildProfile(source, manifest, definitions) {
       slots,
       children: src.children !== false,
       parents: src.parents,
+      idMaxLength,
+      ...(src.parents.length ? {} : { titleMaxLength }),
       events: {},
       guidance: { use: src.guidance.use, avoid: src.guidance.avoid },
     };

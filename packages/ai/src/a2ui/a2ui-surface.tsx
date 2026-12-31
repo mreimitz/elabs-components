@@ -137,7 +137,11 @@ function eventValue(args: unknown[]): unknown {
 }
 
 function renderPropValue(value: A2uiPropValue, path: string, ctx: RenderCtx): unknown {
-  if (Array.isArray(value) && value.some(isA2uiElement)) {
+  if (ctx.invalid.has(path)) return undefined;
+  if (
+    Array.isArray(value) &&
+    value.some((item, i) => isA2uiElement(item) || ctx.invalid.has(`${path}[${i}]`))
+  ) {
     return value.map((item, i) => renderNode(item as A2uiNode, `${path}[${i}]`, ctx));
   }
   if (isA2uiElement(value)) return renderNode(value, path, ctx);

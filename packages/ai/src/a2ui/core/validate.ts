@@ -1,14 +1,17 @@
 /**
  * validate.ts — `validateA2uiSurface`: is this JSON a surface the catalog can
- * render? Never throws, never repairs; every problem is a typed `A2uiError` with
+ * render? Never throws on data (a tree past `A2UI_MAX_DEPTH`, or one that contains itself, is
+ * reported as `too-deep`), never repairs; every problem is a typed `A2uiError` with
  * a path, so an agent can fix its own output from the message and a host can
  * prune the failing subtree while streaming (`invalidNodePaths`).
  */
 import {
   A2UI_COMMON_PROPS,
+  A2UI_MAX_DEPTH,
   A2UI_TEXT_CHILD,
   A2UI_VERSION,
   a2uiRootTypes,
+  a2uiTitleMaxLength,
   type A2uiAction,
   type A2uiCatalogSchema,
   type A2uiCatalogTypeSchema,
@@ -35,6 +38,13 @@ export type A2uiValidation =
 
 type Report = (e: Omit<A2uiError, "node">) => void;
 
+/** `" from 40 to 4000"`, or nothing for a number without limits. */
+function rangeText({ minimum, maximum }: A2uiPropSchema): string {
+  if (minimum !== undefined && maximum !== undefined) return ` from ${minimum} to ${maximum}`;
+  if (minimum !== undefined) return ` at least ${minimum}`;
+  return maximum !== undefined ? ` at most ${maximum}` : "";
+}
+
 /** A short, human name for one alternative shape — `describeShape({type:"number"})` → `"a number"`. */
 function describeShape(s: A2uiPropSchema): string {
   if (s.enum) return s.enum.map((v) => JSON.stringify(v)).join("|");
@@ -50,7 +60,7 @@ function describeShape(s: A2uiPropSchema): string {
     case "text":
       return "text";
     case "number":
-      return "a number";
+      return `a number${rangeText(s)}`;
     case "boolean":
       return "a boolean";
     case "array":
@@ -93,6 +103,44 @@ function own<T>(table: Record<string, T>, key: string): T | undefined {
 /** The keys of the surface document itself. */
 const ENVELOPE_KEYS = new Set(["a2ui", "title", "root"]);
 
+/** `value` as a message shows it. `JSON.stringify` throws on a cyclic or very deep value. */
+function show(value: unknown): string {
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return Array.isArray(value) ? "an array" : `a ${typeof value}`;
+  }
+}
+
+/** Reports a string over `max` characters: code points, as JSON Schema counts `maxLength`. */
+function checkLength(value: string, max: number | undefined, path: string, report: Report): void {
+  if (max === undefined || value.length <= max) return;
+  const length = [...value].length;
+  if (length <= max) return;
+  report({ path, code: "invalid-value", message: `at most ${max} characters; got ${length}` });
+}
+
+/** The containers around the value being checked, innermost first. */
+interface Trail {
+  value: unknown;
+  depth: number;
+  up?: Trail;
+}
+
+const below = (value: unknown, up?: Trail): Trail => ({ value, depth: (up?.depth ?? 0) + 1, up });
+
+/** May the walk not enter `value`? Reported once, at `path`; its siblings go on. */
+function tooDeep(value: unknown, up: Trail | undefined, path: string, report: Report): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  let message = "";
+  if ((up?.depth ?? 0) >= A2UI_MAX_DEPTH)
+    message = `nested more than ${A2UI_MAX_DEPTH} levels deep; nothing below was checked`;
+  // Parsed JSON cannot contain itself, an object handed over in memory can.
+  for (let at = up; at && !message; at = at.up) if (at.value === value) message = "contains itself";
+  if (message) report({ path, code: "too-deep", message });
+  return Boolean(message);
+}
+
 /** Where a value's findings go, plus what a nested node needs. */
 interface Sink {
   report: Report;
@@ -124,16 +172,18 @@ function tryAlternative(
   alt: A2uiPropSchema,
   path: string,
   catalog: A2uiCatalogSchema,
+  up?: Trail,
 ): Trial {
   const errors: A2uiError[] = [];
   const warnings: A2uiError[] = [];
-  checkValue(value, alt, path, {
+  const sink: Sink = {
     report: (e) => errors.push({ ...e, node: "" }),
     warn: (e) => warnings.push({ ...e, node: "" }),
     errors,
     warnings,
     catalog,
-  });
+  };
+  checkValue(value, alt, path, sink, up);
   return { alt, errors, warnings };
 }
 
@@ -176,25 +226,40 @@ function noMatchErrors(
   const [first, ...rest] = plausible.filter((t) => t.errors.length === fewest);
   if (!first) return generic;
   if (!rest.length) return first.errors;
-  const shared = first.errors.filter((e) =>
-    rest.every((t) => t.errors.some((other) => other.path === e.path)),
-  );
+  // Path → messages per other alternative: a value may carry thousands of bad keys.
+  const others = rest.map((t) => {
+    const byPath = new Map<string, Set<string>>();
+    for (const e of t.errors) {
+      const messages = byPath.get(e.path);
+      if (messages) messages.add(e.message);
+      else byPath.set(e.path, new Set([e.message]));
+    }
+    return byPath;
+  });
+  const shared = first.errors.filter((e) => others.every((byPath) => byPath.has(e.path)));
   if (!shared.length) return generic;
   return shared.map((e) =>
-    rest.every((t) => t.errors.some((o) => o.path === e.path && o.message === e.message))
+    others.every((byPath) => byPath.get(e.path)?.has(e.message))
       ? e
       : { ...e, message: `not accepted here — ${expected}` },
   );
 }
 
-function checkValue(value: unknown, schema: A2uiPropSchema, path: string, sink: Sink): void {
+function checkValue(
+  value: unknown,
+  schema: A2uiPropSchema,
+  path: string,
+  sink: Sink,
+  up?: Trail,
+): void {
   const { report, warn, errors, warnings, catalog } = sink;
+  if (tooDeep(value, up, path, report)) return;
   if (schema.enum) {
     if (!schema.enum.includes(value as string | number)) {
       report({
         path,
         code: "invalid-value",
-        message: `must be one of ${schema.enum.map((e) => JSON.stringify(e)).join(", ")}; got ${JSON.stringify(value)}`,
+        message: `must be one of ${schema.enum.map((e) => JSON.stringify(e)).join(", ")}; got ${show(value)}`,
       });
     }
     return;
@@ -207,7 +272,7 @@ function checkValue(value: unknown, schema: A2uiPropSchema, path: string, sink: 
     const tagged = schema.anyOf.filter((alt) => !tagMismatch(value, alt));
     const trials: Trial[] = [];
     for (const alt of tagged) {
-      const trial = tryAlternative(value, alt, path, catalog);
+      const trial = tryAlternative(value, alt, path, catalog, up);
       trials.push(trial);
       if (trial.errors.length) continue;
       if (alt.deprecated) warnDeprecated(path.slice(path.lastIndexOf(".") + 1), alt, path, warn);
@@ -240,17 +305,17 @@ function checkValue(value: unknown, schema: A2uiPropSchema, path: string, sink: 
           code: "invalid-value",
           message: `must match ${schema.pattern}; got ${JSON.stringify(value)}`,
         });
-      } else if (schema.maxLength !== undefined && [...value].length > schema.maxLength) {
-        // Code points, as JSON Schema counts `maxLength`.
-        report({
-          path,
-          code: "invalid-value",
-          message: `at most ${schema.maxLength} characters; got ${[...value].length}`,
-        });
-      }
+      } else checkLength(value, schema.maxLength, path, report);
       break;
     case "number":
       if (typeof value !== "number" || !Number.isFinite(value)) bad("a number");
+      else if (value < (schema.minimum ?? -Infinity) || value > (schema.maximum ?? Infinity)) {
+        report({
+          path,
+          code: "invalid-value",
+          message: `must be${rangeText(schema)}; got ${value}`,
+        });
+      }
       break;
     case "boolean":
       if (typeof value !== "boolean") bad("a boolean");
@@ -272,7 +337,10 @@ function checkValue(value: unknown, schema: A2uiPropSchema, path: string, sink: 
           message: `expected ${count} items; got ${value.length}`,
         });
       }
-      if (items) value.forEach((item, i) => checkValue(item, items, `${path}[${i}]`, sink));
+      if (items)
+        value.forEach((item, i) =>
+          checkValue(item, items, `${path}[${i}]`, sink, below(value, up)),
+        );
       break;
     }
     case "object": {
@@ -291,9 +359,9 @@ function checkValue(value: unknown, schema: A2uiPropSchema, path: string, sink: 
         const keyPath = `${path}.${key}`;
         if (sub) {
           if (sub.deprecated) warnDeprecated(key, sub, keyPath, warn);
-          checkValue(item, sub, keyPath, sink);
+          checkValue(item, sub, keyPath, sink, below(value, up));
         } else if (additionalProperties) {
-          checkValue(item, additionalProperties, keyPath, sink);
+          checkValue(item, additionalProperties, keyPath, sink, below(value, up));
         } else {
           report({
             path: keyPath,
@@ -316,10 +384,11 @@ function checkValue(value: unknown, schema: A2uiPropSchema, path: string, sink: 
     case "node": {
       // Text, a number, one element, or a list of nodes — each element validated.
       const items = Array.isArray(value) ? value : [value];
+      const around = Array.isArray(value) ? below(value, up) : up;
       items.forEach((item, i) => {
         const p = Array.isArray(value) ? `${path}[${i}]` : path;
         if (typeof item === "string" || typeof item === "number") return;
-        if (isA2uiElement(item)) return checkNode(item, p, errors, warnings, catalog);
+        if (isA2uiElement(item)) return checkNode(item, p, errors, warnings, catalog, around);
         report({
           path: p,
           code: "invalid-value",
@@ -350,6 +419,8 @@ interface Place {
   parent: string;
   accepts?: string[];
   slot?: string;
+  /** The most characters of a plain string here. */
+  maxLength?: number;
 }
 
 /** Is `type` (or `"text"`) welcome in `place`? A catalog without composition rules allows all. */
@@ -381,6 +452,7 @@ function checkSlot(
   path: string,
   place: Place,
   sink: Sink,
+  up?: Trail,
 ): void {
   const { report, errors, warnings, catalog } = sink;
   const items = Array.isArray(value) ? value : [value];
@@ -398,6 +470,7 @@ function checkSlot(
       errors,
       warnings,
       catalog,
+      up,
       place,
     ),
   );
@@ -409,12 +482,19 @@ function checkNode(
   errors: A2uiError[],
   warnings: A2uiError[],
   catalog: A2uiCatalogSchema,
+  up?: Trail,
   place?: Place,
 ): void {
   const report: Report = (e) => errors.push({ ...e, node: path });
   const warn: Report = (e) => warnings.push({ ...e, node: path });
-  if (place && typeof node === "string") checkPlace(A2UI_TEXT_CHILD, place, path, catalog, report);
-  if (typeof node === "string") return;
+  if (typeof node === "string") {
+    if (!place) return;
+    checkPlace(A2UI_TEXT_CHILD, place, path, catalog, report);
+    checkLength(node, place.maxLength, path, report);
+    return;
+  }
+  if (tooDeep(node, up, path, report)) return;
+  const inside = below(node, up);
   if (!isA2uiElement(node)) {
     report({
       path,
@@ -444,7 +524,7 @@ function checkNode(
   }
   if (node.id !== undefined && typeof node.id !== "string") {
     report({ path: `${path}.id`, code: "invalid-value", message: "id must be a string" });
-  }
+  } else if (node.id !== undefined) checkLength(node.id, entry.idMaxLength, `${path}.id`, report);
   const props = node.props;
   if (props !== undefined && !isRecord(props)) {
     report({ path: `${path}.props`, code: "invalid-value", message: "props must be an object" });
@@ -472,8 +552,9 @@ function checkNode(
             value,
             slot,
             `${path}.props.${name}`,
-            { parent: node.type, accepts: slot.accepts, slot: name },
+            { parent: node.type, accepts: slot.accepts, slot: name, maxLength: slot.maxLength },
             { report, warn, errors, warnings, catalog },
+            inside,
           );
           continue;
         }
@@ -487,13 +568,8 @@ function checkNode(
           continue;
         }
         if (schema.deprecated) warnDeprecated(name, schema, `${path}.props.${name}`, warn);
-        checkValue(value, schema, `${path}.props.${name}`, {
-          report,
-          warn,
-          errors,
-          warnings,
-          catalog,
-        });
+        const sink: Sink = { report, warn, errors, warnings, catalog };
+        checkValue(value, schema, `${path}.props.${name}`, sink, inside);
       }
     }
   }
@@ -512,7 +588,7 @@ function checkNode(
       });
     } else {
       node.children.forEach((child, i) =>
-        checkNode(child, `${path}.children[${i}]`, errors, warnings, catalog, {
+        checkNode(child, `${path}.children[${i}]`, errors, warnings, catalog, inside, {
           parent: node.type,
           accepts: entry.childTypes,
         }),
@@ -565,11 +641,13 @@ export function validateA2uiSurface(input: unknown, catalog: A2uiCatalogSchema):
     report({
       path: "a2ui",
       code: "unsupported-version",
-      message: `expected "a2ui": "${A2UI_VERSION}"; got ${JSON.stringify(input.a2ui)}`,
+      message: `expected "a2ui": "${A2UI_VERSION}"; got ${show(input.a2ui)}`,
     });
   }
   if (input.title !== undefined && typeof input.title !== "string") {
     report({ path: "title", code: "invalid-value", message: "title must be a string" });
+  } else if (input.title !== undefined) {
+    checkLength(input.title, a2uiTitleMaxLength(catalog), "title", report);
   }
   const roots = a2uiRootTypes(catalog);
   if (roots) {
@@ -593,7 +671,9 @@ export function validateA2uiSurface(input: unknown, catalog: A2uiCatalogSchema):
       report({
         path: "root",
         code: "invalid-root",
-        message: `the root must be one of ${roots.join(", ")}; got ${rootType ?? "a value that is no element"}`,
+        message: roots.length
+          ? `the root must be one of ${roots.join(", ")}; got ${rootType ?? "a value that is no element"}`
+          : "this catalog has no root type, so it accepts no surface",
       });
     }
     checkNode(input.root, "root", errors, warnings, catalog);

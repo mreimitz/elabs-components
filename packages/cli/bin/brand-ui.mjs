@@ -562,6 +562,10 @@ async function cmdA2ui() {
     console.error(`a2ui: ${message}`);
     process.exit(1);
   };
+  // A mistyped flag must not fall back to the general catalog and pass.
+  const accepted = /^--(json|profile|profile=.*)$/s;
+  const unknown = argv.find((a) => a.startsWith("-") && !accepted.test(a));
+  if (unknown) fail(`unknown flag "${unknown}"\n${lib.A2UI_USAGE}`);
   const profile = flagValue("--profile");
   if (rest.some((a) => /^--profile(=|$)/.test(a))) {
     const known = Object.keys(lib.A2UI_PROFILES).join(", ");

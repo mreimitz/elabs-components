@@ -15,6 +15,13 @@
  * disagree about what a valid surface is.
  */
 
+/**
+ * The most levels a surface may nest, counting every child, slot, prop value, list item and
+ * field. Real pages stay under 30; without a limit, a hostile tree overflows the stack of
+ * whatever walks it.
+ */
+export const A2UI_MAX_DEPTH = 256;
+
 /** Protocol version this module understands (`"a2ui": "1"` on the root). */
 export const A2UI_VERSION = "1";
 
@@ -135,6 +142,10 @@ export interface A2uiPropSchema {
   pattern?: string;
   /** For `type: "string"` and `"text"`: the most characters. */
   maxLength?: number;
+  /** For `type: "number"`: the smallest value. */
+  minimum?: number;
+  /** For `type: "number"`: the largest value. */
+  maximum?: number;
 }
 
 /** In `accepts` and `childTypes`: a plain string is welcome, beside the listed types. */
@@ -149,6 +160,8 @@ export interface A2uiSlotSchema {
   accepts: string[];
   /** The most nodes. */
   max?: number;
+  /** The most characters of a plain string in the slot. */
+  maxLength?: number;
   required?: boolean;
   description?: string;
 }
@@ -185,6 +198,10 @@ export interface A2uiCatalogTypeSchema {
   parents?: string[];
   /** `false`: `props` is the whole list, without `A2UI_COMMON_PROPS`. */
   commonProps?: false;
+  /** The most characters of an element's `id`. */
+  idMaxLength?: number;
+  /** On a root type: the most characters of the surface's `title`. */
+  titleMaxLength?: number;
   /** `"server"`: complete as static HTML. `"client"`: needs JavaScript to draw. */
   rendering?: "server" | "client";
   status?: "approved";
@@ -207,12 +224,23 @@ export interface A2uiProfile {
 }
 
 /**
- * The types that may be a surface's root, or `null` when the catalog declares none (the
+ * The types that may be a surface's root, or `null` when no type declares `parents` (the
  * general catalog: any node may be the root).
+ *
+ * Once one type declares `parents` the answer is always a list, so a profile that lost its
+ * root type (a host left `Page` out) refuses every tree instead of accepting any root.
  */
 export function a2uiRootTypes(catalog: A2uiCatalogSchema): string[] | null {
-  const roots = Object.keys(catalog).filter((type) => catalog[type]?.parents?.length === 0);
-  return roots.length ? roots : null;
+  const entries = Object.entries(catalog);
+  if (!entries.some(([, entry]) => entry.parents)) return null;
+  const roots = entries.filter(([, entry]) => entry.parents?.length === 0);
+  return (roots.length ? roots : entries.filter(([, entry]) => !entry.parents)).map(([t]) => t);
+}
+
+/** The most characters of a surface's `title` under `catalog`: its root types say. */
+export function a2uiTitleMaxLength(catalog: A2uiCatalogSchema): number | undefined {
+  const limits = (a2uiRootTypes(catalog) ?? []).flatMap((t) => catalog[t]?.titleMaxLength ?? []);
+  return limits.length ? Math.min(...limits) : undefined;
 }
 
 /**
@@ -250,6 +278,8 @@ export type A2uiErrorCode =
   /** A node or text a slot does not accept. */
   | "slot-violation"
   | "too-many-in-slot"
+  /** Nested deeper than `A2UI_MAX_DEPTH`; nothing below the path was checked. */
+  | "too-deep"
   | "deprecated-prop";
 
 export interface A2uiError {
