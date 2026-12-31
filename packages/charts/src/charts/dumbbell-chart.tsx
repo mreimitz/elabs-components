@@ -982,8 +982,8 @@ function DumbbellPlot({
   const valueTicks = useMemo(() => valueScale.ticks(4), [valueScale]);
   const formatValueTick = useMemo(() => formatValueSet(valueTicks), [formatValueSet, valueTicks]);
 
-  // Annotations — RM-111: rows resolve in DRAWN order, so a row note follows
-  // its category through any sort. The slope variant has no category axis.
+  // Annotations — RM-111: rows resolve to the band they are DRAWN in, so a row
+  // note follows its category through any sort and past the `groupBy` headers. The slope variant has no category axis.
   const annotationLayers = useChartAnnotationLayers(
     useMemo(
       () =>
@@ -992,11 +992,24 @@ function DumbbellPlot({
           : categoryValueScales({
               categories: rows.map((row) => row.category),
               categoryAxis: isVertical ? "x" : "y",
+              categoryBands: rows.map(
+                (row, i) =>
+                  bandExtents[bandIndexByRowIndex.get(row.index) ?? i] as DumbbellBandExtent,
+              ),
               valueScale,
               innerWidth,
               innerHeight,
             }),
-      [innerHeight, innerWidth, isVertical, rows, valueScale, variant],
+      [
+        bandExtents,
+        bandIndexByRowIndex,
+        innerHeight,
+        innerWidth,
+        isVertical,
+        rows,
+        valueScale,
+        variant,
+      ],
     ),
   );
 

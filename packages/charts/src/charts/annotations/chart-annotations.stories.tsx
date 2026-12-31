@@ -252,6 +252,67 @@ export const DumbbellRowNotes: Story = {
   },
 };
 
+const REGIONAL_COMMUTE = [
+  { city: "Porto", region: "North", y2019: 8, y2024: 19 },
+  { city: "Braga", region: "North", y2019: 6, y2024: 11 },
+  { city: "Coimbra", region: "Centre", y2019: 7, y2024: 16 },
+  { city: "Leiria", region: "Centre", y2019: 9, y2024: 7 },
+  { city: "Lisbon", region: "South", y2019: 10, y2024: 24 },
+  { city: "Faro", region: "South", y2019: 12, y2024: 13 },
+];
+
+/**
+ * An arrow plot with `groupBy` and annotations together: each group header
+ * takes a band of its own, and every row note still sits on its row.
+ */
+export const GroupedArrowRowNotes: Story = {
+  args: {
+    annotations: [
+      { kind: "range", x1: 20, x2: 25, label: "Target" },
+      { kind: "row", category: "Braga", text: "**First** bike lanes" },
+      { kind: "row", category: "Leiria", text: "The only decline" },
+      { kind: "row", category: "Faro", text: "Barely moved" },
+    ],
+  },
+  render: (args) => (
+    <DumbbellChart
+      accessibleDescription="Share of commutes by bike, 2019 and 2024, per city and region."
+      accessibleLabel="Cycling share of commutes by region"
+      annotations={args.annotations}
+      category="city"
+      data={REGIONAL_COMMUTE}
+      endKey="y2024"
+      groupBy="region"
+      startKey="y2019"
+      valueFormat={{ suffix: "%" }}
+      variant="arrow"
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const centreOf = (el: Element) => {
+      const box = el.getBoundingClientRect();
+      return box.top + box.height / 2;
+    };
+    await waitFor(() => {
+      expect(
+        canvasElement.querySelectorAll('[data-slot="dumbbell-chart-group-header"]'),
+      ).toHaveLength(3);
+      const heads = canvasElement.querySelectorAll('[data-slot="dumbbell-chart-arrow-head"]');
+      expect(heads).toHaveLength(REGIONAL_COMMUTE.length);
+      const notedRows = ["Braga", "Leiria", "Faro"].map((city) =>
+        REGIONAL_COMMUTE.findIndex((row) => row.city === city),
+      );
+      // A narrow plot keys the notes under the chart instead of painting them.
+      const notes = canvasElement.querySelectorAll('[data-slot="chart-annotations-row"]');
+      expect([0, notedRows.length]).toContain(notes.length);
+      notes.forEach((note, i) => {
+        const head = heads[notedRows[i] as number] as Element;
+        expect(Math.abs(centreOf(note) - centreOf(head))).toBeLessThanOrEqual(3);
+      });
+    });
+  },
+};
+
 /** The same dumbbell from `ChartSpec.annotations`, rendered by `AutoChart`. */
 export const DumbbellFromSpec: Story = {
   args: { annotations: COMMUTE_ANNOTATIONS },
