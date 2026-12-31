@@ -195,7 +195,7 @@ export const Horizontal: Story = {
 /** A running total that drops below zero: the axis makes room for the lowest bar end, clear of the step names. */
 export const BelowZero: Story = {
   render: () => (
-    <div className="h-72 w-[560px]">
+    <div className="h-72 w-full max-w-[560px]">
       <WaterfallChart
         accessibleLabel="Visitor change by district, ending below zero"
         data={[
