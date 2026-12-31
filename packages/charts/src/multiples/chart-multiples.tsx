@@ -104,6 +104,11 @@ export interface ChartMultiplesScales {
   rangeRounding?: boolean;
   /** Pin either end of every panel's value domain (RM-108 `AxisDomain`). */
   yDomain?: AxisDomain;
+  /**
+   * Values the axis also covers, by the data key they belong to: a target line, a threshold.
+   * They count in every panel that draws that key.
+   */
+  include?: Readonly<Record<string, readonly number[]>>;
 }
 
 export type ChartMultiplesBaseline = ({ key: string } | { series: string }) & {
@@ -345,6 +350,7 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
   const yMode = scales?.y ?? "shared";
   const rangeRounding = scales?.rangeRounding;
   const yDomain = scales?.yDomain;
+  const include = scales?.include;
   const panelScales = useMemo(
     () =>
       computeFacetScales(
@@ -354,6 +360,7 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
           return facetValueExtent(
             panel.data,
             baselineKey && keys !== scaleKeys ? [...keys, baselineKey] : keys,
+            include,
           );
         }),
         { y: yMode, rangeRounding, tickTarget: panelTickTarget, yDomain },
@@ -369,6 +376,7 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
       yMode,
       rangeRounding,
       yDomain,
+      include,
     ],
   );
   const sharedXDomain = useMemo<[Date, Date] | undefined>(() => {

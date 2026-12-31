@@ -656,6 +656,58 @@ export const WithReferenceBand: Story = {
   ),
 };
 
+const marginData = [
+  { week: 1, margin: 4 },
+  { week: 2, margin: 13 },
+  { week: 3, margin: 21 },
+  { week: 4, margin: 7 },
+  { week: 5, margin: -6 },
+  { week: 6, margin: -2 },
+  { week: 7, margin: null },
+  { week: 8, margin: 12 },
+  { week: 9, margin: 18 },
+];
+
+/**
+ * `AreaBand from={10}` with `negativeFill` shades a line against a target. The side changes
+ * where the drawn curve crosses the target, the lower side is hatched, and a missing week
+ * leaves a gap in the shading as it does in the line.
+ */
+export const FillToTarget: Story = {
+  render: () => (
+    <div className="h-72 w-full max-w-[560px]">
+      <LineChart aspectRatio={undefined} data={marginData} xDataKey="week" xScale="linear">
+        <Grid horizontal />
+        <AreaBand
+          fill="var(--chart-div-pos-2)"
+          fillOpacity={0.3}
+          from={10}
+          highKey="margin"
+          negativeFill="var(--chart-div-neg-2)"
+        />
+        <ReferenceLine label="Target 10%" value={10} />
+        <Line dataKey="margin" stroke="var(--chart-1)" />
+        <XAxis />
+        <YAxis />
+      </LineChart>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot^="area-band-"] > path.visx-area'),
+      ).toHaveLength(2),
+    );
+    // The browser's own geometry: the fill passes through the points of the drawn line.
+    const line = canvasElement.querySelector<SVGPathElement>("path.visx-linepath")!;
+    const fill = canvasElement.querySelector<SVGPathElement>(
+      '[data-slot="area-band-above"] > path',
+    )!;
+    const run = line.getAttribute("d")!.split(/(?=M)/)[0]!;
+    await expect(fill.getAttribute("d")!.startsWith(run)).toBe(true);
+  },
+};
+
 // nulls / curve / outline / symbols / focus-hover — a null at index 3 (not an
 // edge), matching the Acceptance fixture in `line-chart.test.tsx`.
 const nullsData = [

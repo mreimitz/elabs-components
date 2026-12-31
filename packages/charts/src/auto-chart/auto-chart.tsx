@@ -48,6 +48,7 @@ import { useChartValueFormatter } from "../charts/chart-formatters";
 import {
   AreaChart,
   Area,
+  AreaBand,
   BarChart,
   Bar,
   BarXAxis,
@@ -87,6 +88,7 @@ import {
   RadarLabels,
   type RadarData,
   type RadarMetric,
+  ReferenceLine,
   ScatterChart,
   Scatter,
   CustomShapes,
@@ -151,6 +153,7 @@ import {
   resolveSpecHighlight,
   type SeriesHighlight,
 } from "./chart-spec-highlight";
+import { fillTargetsBySeries, resolveSpecFills, type SpecFill } from "./chart-spec-fill";
 import {
   isChartSeriesToken,
   isChartTone,
@@ -158,6 +161,7 @@ import {
   resolveChartTone,
 } from "../charts/chart-tone";
 import { ChartMultiples } from "../multiples/chart-multiples"; // ChartMultiples — RM-120
+import { useStableValue } from "../charts/use-stable-value";
 import { ComposedChart } from "../charts/composed-chart"; // Dual-axis — RM-121
 import { SeriesBar } from "../charts/series-bar"; // Dual-axis — RM-121
 import {
@@ -934,6 +938,7 @@ function renderChart(
           {...categoryScrollProps(spec)}
         >
           <Grid horizontal mode={axisProps.gridMode} />
+          {fillBands(resolveSpecFills(spec, type, series, timeData), series, curve)}
           {series.map((s) => (
             <Line
               curve={curve}
@@ -964,6 +969,7 @@ function renderChart(
     case "area":
     case "stream": {
       const timeData = timeCoercedData;
+      const fills = resolveSpecFills(spec, type, series, timeData);
       return (
         <AreaChart
           {...selectionSpecProps(spec, links)} // Selection chrome — RM-145
@@ -988,6 +994,7 @@ function renderChart(
           {...categoryScrollProps(spec)}
         >
           <Grid horizontal mode={axisProps.gridMode} />
+          {fillBands(fills, series, curve)}
           {series.map((s) => (
             <Area
               curve={curve}
@@ -995,6 +1002,8 @@ function renderChart(
               dimmed={s.highlight?.dimmed}
               dataKey={s.key}
               fill={s.color}
+              // The shading to the target takes the place of the wash down to the axis.
+              fillOpacity={fills.some((fill) => fill.seriesKey === s.key) ? 0 : undefined}
               key={s.key}
               stroke={s.color}
               symbols={symbols}
@@ -2156,9 +2165,15 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
     // field would remount the chart and replay its entrance.
     if (chartNode !== null && !(spec.facet && FACETED_CHART_TYPES.has(type))) {
       chartNode = (
-        <HighlightNote series={series} rows={spec.data} x={spec.x}>
+        <MarksNote
+          fills={resolveSpecFills(spec, type, series, spec.data)}
+          rows={spec.data}
+          series={series}
+          valueFormat={yFormat}
+          x={spec.x}
+        >
           {chartNode}
-        </HighlightNote>
+        </MarksNote>
       );
     }
   } catch {
@@ -2239,17 +2254,61 @@ function highlightChartType(spec: ChartSpec): ChartType | null {
   return inferChartType(spec);
 }
 
+// Fill to a target — #680
+/** Opacity of the solid side: a wash that keeps the lines and the grid readable. */
+const FILL_BETWEEN_OPACITY = 0.3;
+
+/** The shadings of `fillBetween`, and a dashed line for each named fixed target. */
+function fillBands(
+  fills: readonly SpecFill[],
+  series: readonly NormalizedSeries[],
+  curve: ChartSpec["curve"],
+): ReactNode[] {
+  const named = new Set<string>();
+  return fills.flatMap(({ seriesKey, target, above, below }, i) => {
+    const isFixed = "value" in target;
+    const band = (
+      <AreaBand
+        curve={curve}
+        dimmed={series.find((s) => s.key === seriesKey)?.highlight?.dimmed}
+        fill={above.color}
+        fillOpacity={FILL_BETWEEN_OPACITY}
+        fillStyle={above.style}
+        from={isFixed ? target.value : undefined}
+        highKey={seriesKey}
+        key={`fill-${i}`}
+        lowKey={isFixed ? undefined : target.seriesKey}
+        negativeFill={below.color}
+        negativeFillStyle={below.style}
+      />
+    );
+    if (!isFixed || target.label === undefined) return [band];
+    // Two series against one budget: one line.
+    const rule = `${target.value}:${target.label}`;
+    if (named.has(rule)) return [band];
+    named.add(rule);
+    return [
+      band,
+      <ReferenceLine key={`fill-target-${i}`} label={target.label} value={target.value} />,
+    ];
+  });
+}
+
 /**
- * Says what `highlight` sets apart at the end of the description of the chart inside: the
- * emphasis is ink only, so a screen reader would never hear of it.
+ * Says what `highlight` sets apart and what `fillBetween` shades, at the end of the description
+ * of the chart inside: both are ink only, so a screen reader would never hear of them.
  */
-function HighlightNote({
+function MarksNote({
   series,
+  fills,
+  valueFormat,
   rows,
   x,
   children,
 }: {
   series: readonly NormalizedSeries[];
+  fills: readonly SpecFill[];
+  valueFormat: (value: number) => string;
   rows: readonly Record<string, unknown>[];
   x: string;
   children: ReactNode;
@@ -2258,7 +2317,7 @@ function HighlightNote({
   const names = highlightedMarkNames(series, rows, x);
   const list = (items: string[]) =>
     new Intl.ListFormat(locale, { type: "conjunction" }).format(items);
-  const note = !names
+  const highlightNote = !names
     ? undefined
     : names.series.length > 0 && names.categories.length > 0
       ? t("charts.highlight.marksIn", {
@@ -2266,6 +2325,20 @@ function HighlightNote({
           categories: list(names.categories),
         })
       : t("charts.highlight.marks", { marks: list([...names.series, ...names.categories]) });
+  const fillNotes = fills.map(({ seriesLabel, target, above }) => {
+    const value = "value" in target ? valueFormat(target.value) : undefined;
+    const name =
+      value === undefined || target.label === undefined
+        ? (value ?? target.label ?? "")
+        : t("charts.fillBetween.labelledTarget", { label: target.label, value });
+    return t(
+      above.style === "hatch"
+        ? "charts.fillBetween.hatchedAbove"
+        : "charts.fillBetween.hatchedBelow",
+      { series: seriesLabel, target: name },
+    );
+  });
+  const note = [highlightNote, ...fillNotes].filter(Boolean).join(" ") || undefined;
   return <ChartDescriptionNoteContext value={note}>{children}</ChartDescriptionNoteContext>;
 }
 
@@ -2360,6 +2433,10 @@ function FacetedAutoChart({
 
   const bySeries = typeof facet.by !== "string";
   const data = type === "line" || type === "area" ? timeCoercedData : spec.data;
+  // Fill to a target — #680: the axis the panels share holds every target.
+  const fillTargets = useStableValue(
+    fillTargetsBySeries(resolveSpecFills(spec, type, visibleSeries, data)),
+  );
   const grid = (
     <ChartMultiples
       baseline={facet.baseline}
@@ -2368,7 +2445,7 @@ function FacetedAutoChart({
       data={data}
       dataKeys={visibleSeries.map((s) => s.key)}
       panelHeight={facet.panelHeight}
-      scales={{ ...facet.scales, yDomain: spec.axes?.y?.domain }}
+      scales={{ ...facet.scales, yDomain: spec.axes?.y?.domain, include: fillTargets }}
       sort={facet.sort}
       xDataKey={spec.x}
     >
@@ -2388,9 +2465,15 @@ function FacetedAutoChart({
           links,
         );
         return (
-          <HighlightNote series={panelSeries} rows={panel.data} x={spec.x}>
+          <MarksNote
+            fills={resolveSpecFills(spec, type, panelSeries, panel.data)}
+            rows={panel.data}
+            series={panelSeries}
+            valueFormat={yFormat}
+            x={spec.x}
+          >
             {chart}
-          </HighlightNote>
+          </MarksNote>
         );
       }}
     </ChartMultiples>

@@ -117,7 +117,7 @@ describe("AreaBand against a target (#680)", () => {
   };
   const num = (el: Element | null | undefined, name: string) => Number(el?.getAttribute(name));
   const targetY = (root: HTMLElement) =>
-    num(root.querySelector('[data-slot="reference-line"] line'), "y1");
+    num(root.querySelector('[data-slot="chart-reference-line"] line'), "y1");
   const points = (d: string) =>
     [...d.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])] as const);
 

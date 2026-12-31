@@ -272,6 +272,7 @@ encodes one as a default it says so in brackets.
 
 - Show a range as an overlay, counter within-the-bar bias with opacity, a pattern or a transparent bar, always label WHAT the range is (95 % CI, SD, …), and check it does not collapse on a phone. [`overlays: [{ kind: "range", label }]`]
 - A line chart's confidence band is an area range. [`AreaBand`]
+- When the message is the distance to a target, shade between the line and the target, above and below in two tones. [`fillBetween: [{ series, to, label }]`, or `AreaBand from={target} negativeFill`]
 
 ### Responsive
 

@@ -53,6 +53,7 @@ import {
   isChartType,
   secondCategoricalField,
 } from "./infer-chart-type";
+import { FILL_BETWEEN_TYPES } from "./chart-spec-fill";
 import { HIGHLIGHT_CATEGORY_TYPES, HIGHLIGHT_SERIES_TYPES } from "./chart-spec-highlight";
 import { CHART_TONES, isChartSeriesToken, isChartTone } from "../charts/chart-tone";
 import { CHART_DEFINITIONS } from "../definitions/registry";
@@ -295,6 +296,109 @@ function toneWarnings(s: ChartSpec, type: ChartType): SpecIssue[] {
   );
 }
 
+// Fill to a target — #680
+/** The first defect in the SHAPE of `fillBetween`. */
+function malformedFillBetween(s: ChartSpec): SpecIssue | null {
+  const entries: unknown = s.fillBetween;
+  if (entries === undefined) return null;
+  if (!Array.isArray(entries)) {
+    return issue(
+      "fillBetween",
+      "wrong-type",
+      `"fillBetween" must be a list: [{ series, to: number | { series }, above?, below?, label? }]`,
+    );
+  }
+  for (const [i, entry] of entries.entries()) {
+    const path = `fillBetween[${i}]`;
+    if (!isPlainRow(entry)) {
+      return issue(path, "wrong-type", `"${path}" must be an object: { series, to }`);
+    }
+    if (typeof entry.series !== "string") {
+      return issue(`${path}.series`, "wrong-type", `"${path}.series" must be a series key`);
+    }
+    const other = isPlainRow(entry.to) ? entry.to.series : undefined;
+    if (!Number.isFinite(entry.to) && typeof other !== "string") {
+      return issue(
+        `${path}.to`,
+        "invalid-value",
+        `"${path}.to" must be a finite number or { series: string }`,
+      );
+    }
+    if (other === entry.series) {
+      return issue(
+        `${path}.to`,
+        "invalid-value",
+        `"${entry.series}" is filled to itself: "to" must name another series, or a value`,
+      );
+    }
+    for (const side of ["above", "below"] as const) {
+      if (entry[side] !== undefined && !isChartTone(entry[side])) {
+        return issue(
+          `${path}.${side}`,
+          "invalid-value",
+          `"${side}" must be one of ${CHART_TONES.join(" | ")} — got ${JSON.stringify(entry[side])}`,
+        );
+      }
+    }
+    if (entry.label !== undefined && typeof entry.label !== "string") {
+      return issue(`${path}.label`, "wrong-type", `"${path}.label" must be text`);
+    }
+  }
+  return null;
+}
+
+/** Warnings for a well-formed `fillBetween` that draws nothing, or not all of itself. */
+function fillBetweenWarnings(
+  s: ChartSpec,
+  type: ChartType,
+  seriesKeys: readonly unknown[],
+): SpecIssue[] {
+  if (!s.fillBetween?.length) return [];
+  const types = [...FILL_BETWEEN_TYPES].join("/");
+  if (!FILL_BETWEEN_TYPES.has(type) || (type === "area" && s.stacked)) {
+    const chart = FILL_BETWEEN_TYPES.has(type) ? `stacked "${type}"` : `"${type}"`;
+    return [
+      issue(
+        "fillBetween",
+        "not-applicable",
+        `"fillBetween" is honoured by a ${types} spec that is not stacked — a ${chart} ignores it`,
+        "warning",
+      ),
+    ];
+  }
+  const { scale, domain } = s.axes?.y ?? {};
+  const [lo, hi] = Array.isArray(domain) ? domain : [];
+  const isPanelPerSeries = typeof s.facet?.by === "object";
+  return s.fillBetween.flatMap(({ series, to }, i): SpecIssue[] => {
+    const warn = (field: string, code: string, message: string) =>
+      issue(`fillBetween[${i}].${field}`, code, message, "warning");
+    const unknown = (field: string, key: string) =>
+      warn(field, "unknown-series", `"${key}" is not a series of this chart: nothing is shaded`);
+    if (!seriesKeys.includes(series)) return [unknown("series", series)];
+    if (typeof to !== "number") {
+      if (!seriesKeys.includes(to.series)) return [unknown("to", to.series)];
+      return isPanelPerSeries
+        ? [warn("to", "not-applicable", "each panel draws one series, so there is no second one")]
+        : [];
+    }
+    if (scale === "log" && to <= 0) {
+      return [
+        warn("to", "not-applicable", `a log axis starts above 0: nothing is shaded to ${to}`),
+      ];
+    }
+    if ((typeof lo === "number" && to < lo) || (typeof hi === "number" && to > hi)) {
+      return [
+        warn(
+          "to",
+          "not-applicable",
+          `${to} is outside "axes.y.domain", so the target itself is not visible`,
+        ),
+      ];
+    }
+    return [];
+  });
+}
+
 /** Warnings for a well-formed mark field (#674) that `type` ignores, or that names no mark. */
 function markFieldWarnings(
   s: ChartSpec,
@@ -533,7 +637,7 @@ function validateChartSpecInner(spec: unknown): ValidationResult<ChartSpec> {
   }
 
   // Mark fields (#674): a wrong shape is an error; a mark that is not there only warns, below.
-  const malformed = malformedMarkField(s);
+  const malformed = malformedMarkField(s) ?? malformedFillBetween(s);
   if (malformed) {
     issues.push(malformed);
     return { ok: false, issues };
@@ -689,7 +793,10 @@ function validateChartSpecInner(spec: unknown): ValidationResult<ChartSpec> {
     );
   }
 
-  if (type !== undefined) issues.push(...markFieldWarnings(s, type, seriesKeys, rows));
+  if (type !== undefined) {
+    issues.push(...markFieldWarnings(s, type, seriesKeys, rows));
+    issues.push(...fillBetweenWarnings(s, type, seriesKeys));
+  }
 
   return { ok: true, value: s, issues };
 }

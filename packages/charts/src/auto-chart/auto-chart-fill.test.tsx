@@ -137,7 +137,9 @@ describe("ChartSpec.fillBetween", () => {
     const root = draw(
       <AutoChart spec={spec({ fillBetween: [{ series: "sales", to: 10, label: "Budget" }] })} />,
     );
-    expect(root.querySelector('[data-slot="reference-line"]')?.textContent).toContain("Budget");
+    expect(root.querySelector('[data-slot="chart-reference-line"]')?.textContent).toContain(
+      "Budget",
+    );
   });
 
   it("says the target in the description, in the reader's language", () => {
@@ -240,6 +242,6 @@ describe("ChartSpec.fillBetween", () => {
     );
     expect(root.querySelectorAll('[data-slot="area-band-below"]')).toHaveLength(2);
     // A reference line draws only when its value is inside the axis.
-    expect(root.querySelectorAll('[data-slot="reference-line"] line')).toHaveLength(2);
+    expect(root.querySelectorAll('[data-slot="chart-reference-line"] line')).toHaveLength(2);
   });
 });
