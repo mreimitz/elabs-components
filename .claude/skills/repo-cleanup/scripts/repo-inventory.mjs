@@ -327,7 +327,7 @@ function gitAnalysis(root, limitFiles) {
         files.sort();
         for (let i = 0; i < files.length; i++)
           for (let j = i + 1; j < files.length; j++) {
-            const k = `${files[i]} ${files[j]}`;
+            const k = `${files[i]}\u0000${files[j]}`;
             pairs[k] = (pairs[k] ?? 0) + 1;
           }
       }
@@ -352,7 +352,7 @@ function gitAnalysis(root, limitFiles) {
       .sort((a, b) => b[1] - a[1])
       .slice(0, 15)
       .map(([k, n]) => {
-        const [a, b] = k.split(" ");
+        const [a, b] = k.split("\u0000");
         return { a, b, together: n };
       });
     const reverts = run(["log", "--oneline", "--grep=^Revert", "--no-merges"])

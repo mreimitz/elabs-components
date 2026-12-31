@@ -123,7 +123,7 @@ describe("reconcileGraph", () => {
     expect(ghostEdge.duration).toEqual(EMPTY_DURATION_STATS);
 
     expect(excludedActivities).toEqual(["B"]);
-    expect(excludedTransitions).toEqual([`AB`]);
+    expect(excludedTransitions).toEqual([`A\u0001B`]);
   });
 
   it("takes startActivities, endActivities and totals from the FILTERED graph", () => {

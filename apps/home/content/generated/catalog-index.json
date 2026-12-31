@@ -1885,7 +1885,7 @@
     "summary": "Declarative annotations: text notes, ranges, reference lines and row notes in data units.",
     "question": "",
     "block": null,
-    "stories": 8,
+    "stories": 11,
     "first": "charts-annotations--bikes-recipe",
     "featured": 0
   },
@@ -1971,6 +1971,20 @@
     "block": null,
     "stories": 2,
     "first": "display-aspectratio--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
+    "slug": "assetframe",
+    "name": "AssetFrame",
+    "group": "Display",
+    "package": "ui",
+    "component": "AssetFrame",
+    "summary": "A captioned frame around an asset the host renders: source and revision note, reserved ratio, ready/loading/unavailable/not-permitted.",
+    "question": "",
+    "block": null,
+    "stories": 7,
+    "first": "display-assetframe--default",
     "featured": 0
   },
   {
@@ -3173,7 +3187,7 @@
     "summary": "Before/after (or this-year/last-year) per category — a track with two markers and the delta between them, so the CHANGE is the mark, not a second bar. variant=\"slope\" swaps the per-category track for two shared value columns.",
     "question": "",
     "block": null,
-    "stories": 16,
+    "stories": 17,
     "first": "charts-dumbbellchart--default",
     "featured": 8
   },
@@ -4069,7 +4083,7 @@
     "summary": "Series and value labels on a chart: end labels, key labels and the collision layout that keeps every label readable or restates it for assistive technology.",
     "question": "",
     "block": null,
-    "stories": 6,
+    "stories": 9,
     "first": "charts-labels--end-labels-with-key-fallback",
     "featured": 0
   },

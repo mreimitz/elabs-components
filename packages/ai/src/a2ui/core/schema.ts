@@ -32,10 +32,19 @@ function propSchema(p: A2uiPropSchema): JsonSchema {
   if (p.anyOf) return { ...base, anyOf: p.anyOf.map(propSchema) };
   switch (p.type) {
     case "string":
+      return { ...base, type: "string", ...(p.pattern ? { pattern: p.pattern } : {}) };
     case "number":
     case "boolean":
-    case "array":
+    case "null":
       return { ...base, type: p.type };
+    case "array":
+      return {
+        ...base,
+        type: "array",
+        ...(p.items ? { items: propSchema(p.items) } : {}),
+        ...(p.minItems !== undefined ? { minItems: p.minItems } : {}),
+        ...(p.maxItems !== undefined ? { maxItems: p.maxItems } : {}),
+      };
     case "object":
       return {
         ...base,
@@ -46,9 +55,13 @@ function propSchema(p: A2uiPropSchema): JsonSchema {
                 Object.entries(p.properties).map(([n, sub]) => [n, propSchema(sub)]),
               ),
               ...(p.requiredProperties?.length ? { required: p.requiredProperties } : {}),
-              additionalProperties: false,
             }
           : {}),
+        ...(p.additionalProperties
+          ? { additionalProperties: propSchema(p.additionalProperties) }
+          : p.properties
+            ? { additionalProperties: false }
+            : {}),
       };
     case "node":
       return {

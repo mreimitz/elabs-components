@@ -160,6 +160,7 @@ export * from "./components/alert-dialog";
 export * from "./components/ambient-field";
 export * from "./components/app-shell";
 export * from "./components/aspect-ratio";
+export * from "./components/asset-frame";
 export * from "./components/attribution-panel";
 export * from "./components/avatar";
 export * from "./components/badge";

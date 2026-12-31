@@ -364,7 +364,8 @@ export interface ChartSpec {
    * `unit` always draw their own in-container key and never read this field;
    * the six types with no legend group of their own (`candlestick`/
    * `waterfall`/`histogram`/`box`/`strip`/`bump`) fall back to a plain key
-   * list, shown for 2+ series or an explicit `true`, hidden otherwise; every
+   * row, shown for 2+ series or an explicit `true`, hidden otherwise
+   * (`candlestick`: only when asked, its columns are not colours it draws); every
    * other type follows its own container's legend (`useContainerLegend`).
    *
    * WHEN TO USE. Prefer direct labels (`labels.series`) and leave the legend

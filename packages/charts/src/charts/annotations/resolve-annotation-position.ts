@@ -129,45 +129,55 @@ export function resolveAnnotationPosition(
   return x === undefined || y === undefined ? undefined : { x, y };
 }
 
+/** One category's row (or column) along the category axis, in plot px. */
+export interface RowBand {
+  offset: number;
+  size: number;
+}
+
 /**
- * A category axis of equal, gap-free rows (or columns) in DRAWN order — the
- * layout of a container that splits its extent evenly per category
- * (`DumbbellChart`). A category resolves to its row's centre wherever the
- * row sorts, so a `row` note follows its category through a re-sort.
+ * A category axis of rows (or columns) in DRAWN order — `DumbbellChart`'s
+ * layout. `bands[i]` is where category `i` is actually drawn, so group headers
+ * between rows are accounted for. A category resolves to its row's centre
+ * wherever the row sorts, so a `row` note follows its category through a
+ * re-sort or a `groupBy`.
  */
-export function rowBandAxis(categories: readonly string[], extent: number): AnnotationAxis {
-  const step = extent / Math.max(categories.length, 1);
-  const start = (value: AnnotationValue) => {
-    const i = categories.indexOf(value instanceof Date ? value.toISOString() : String(value));
-    return i < 0 ? undefined : i * step;
-  };
+export function rowBandAxis(
+  categories: readonly string[],
+  bands: readonly RowBand[],
+): AnnotationAxis {
+  const bandOf = (value: AnnotationValue): RowBand | undefined =>
+    bands[categories.indexOf(value instanceof Date ? value.toISOString() : String(value))];
   return {
     point: (value) => {
-      const s = start(value);
-      return s === undefined ? undefined : s + step / 2;
+      const band = bandOf(value);
+      return band && band.offset + band.size / 2;
     },
     span: (from, to) => {
-      const a = start(from);
-      const b = start(to);
-      if (a === undefined || b === undefined) return undefined;
-      return [Math.min(a, b), Math.max(a, b) + step];
+      const a = bandOf(from);
+      const b = bandOf(to);
+      if (!a || !b) return undefined;
+      return [Math.min(a.offset, b.offset), Math.max(a.offset + a.size, b.offset + b.size)];
     },
   };
 }
 
 /**
  * The scales of a category × value plot that draws its own rows (no
- * `ChartProvider`): `categoryAxis` names the axis the categories run along.
+ * `ChartProvider`): `categoryAxis` names the axis the categories run along,
+ * `categoryBands` where each category is drawn on it.
  */
 export function categoryValueScales({
   categories,
   categoryAxis,
+  categoryBands,
   valueScale,
   innerWidth,
   innerHeight,
 }: {
   categories: readonly string[];
   categoryAxis: "x" | "y";
+  categoryBands: readonly RowBand[];
   valueScale: ContinuousScale;
   innerWidth: number;
   innerHeight: number;
@@ -176,13 +186,13 @@ export function categoryValueScales({
   return categoryAxis === "y"
     ? {
         x: value,
-        y: rowBandAxis(categories, innerHeight),
+        y: rowBandAxis(categories, categoryBands),
         innerWidth,
         innerHeight,
         category: "y",
       }
     : {
-        x: rowBandAxis(categories, innerWidth),
+        x: rowBandAxis(categories, categoryBands),
         y: value,
         innerWidth,
         innerHeight,

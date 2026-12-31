@@ -331,6 +331,11 @@ RM-125 map height.
   not the viewport), plus 380 / 600 / 900 viewport presets in `apps/docs/.storybook/preview.tsx`
   for the driven check — screenshots in both themes quoting `data-chart-breakpoint` and the
   measured `<svg>` height.
+- **Quoting a count.** An acceptance number that depends on width (labels painted, ticks kept) names
+  the measured **container** width, never the viewport's: Storybook's padded layout takes about 16 px
+  a side, so a 380 px viewport gives the chart about 348 px. The RM-115 bubble chart painted
+  11 / 19 / 40 labels in wrappers pinned at 380 / 600 / 900 px, and 8 / 16 / 40 at viewports of the
+  same sizes.
 - **Rule text**: `.claude/rules/charts.md` gains a "Responsive" section with the thresholds, the
   no-font-scaling rule, the plot-height model and the `Responsive<T>`-never-`mobile*` rule.
 

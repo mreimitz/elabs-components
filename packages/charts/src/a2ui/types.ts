@@ -5,7 +5,7 @@
  * is what `createA2uiCatalog` checks at the call site.
  */
 export interface ChartsA2uiPropSchema {
-  type: "string" | "number" | "boolean" | "node" | "array" | "object" | "any";
+  type: "string" | "number" | "boolean" | "null" | "node" | "array" | "object" | "any";
   enum?: (string | number)[];
   required?: boolean;
   default?: unknown;
@@ -21,6 +21,14 @@ export interface ChartsA2uiPropSchema {
   properties?: Record<string, ChartsA2uiPropSchema>;
   /** Names from `properties` that must be present. */
   requiredProperties?: string[];
+  /** For `type: "object"`: the schema of every key `properties` does not name (a data row). */
+  additionalProperties?: ChartsA2uiPropSchema;
+  /** For `type: "array"`: the schema of every item. */
+  items?: ChartsA2uiPropSchema;
+  minItems?: number;
+  maxItems?: number;
+  /** For `type: "string"`: a regular expression the value must match. */
+  pattern?: string;
 }
 
 export interface ChartsA2uiTypeSchema {
