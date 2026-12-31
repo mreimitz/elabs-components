@@ -424,18 +424,17 @@ describe("XAxis / YAxis — width- and height-derived tick targets (RM-108)", ()
     }
   });
 
-  it("36-hour series paints times of day at every width, never a weekday fallback", () => {
-    for (const width of [380, 600, 900]) {
-      const labels = paintedXLabels(width, hourly36);
-      expect(labels.length).toBeGreaterThan(0);
-      for (const label of labels) {
-        expect(label).toMatch(/^\d{2}:\d{2}$/);
-      }
-    }
-    // The 380 px case names an exact shape in the Acceptance: a midnight tick
-    // recurring across the day boundary is a legitimate repeat, not a
-    // de-duped collision (see `buildDomainTicks`'s `usingCalendarTicks` guard).
-    expect(paintedXLabels(380, hourly36)).toEqual(["00:00", "12:00", "00:00"]);
+  it("36-hour series paints times of day, and the date where a day starts (#516)", () => {
+    // The first row is itself a midnight, so the axis opens on its date.
+    expect(paintedXLabels(380, hourly36)).toEqual(["Jan 1", "12:00", "Jan 2"]);
+    expect(paintedXLabels(900, hourly36)).toEqual([
+      "Jan 1",
+      "06:00",
+      "12:00",
+      "18:00",
+      "Jan 2",
+      "06:00",
+    ]);
   });
 
   it("never paints more auto x ticks than data rows", () => {
