@@ -1000,13 +1000,45 @@ describe("AutoChart", () => {
     });
   });
 
-  // `AutoLegend` (a plain `<ul>` list AutoChart draws itself) still shows
+  // `AutoLegend` (the static `ChartLegend` row AutoChart draws itself) shows
   // for the 6 container types with no legend group of their own —
   // candlestick, waterfall, histogram, box, strip, bump — with the same
   // show/hide default the legend engine uses (2+ series, or explicit
   // `legend:true`). `heatmap`/`calendar`/`choropleth`/`unit` are excluded:
   // each already draws its own in-container key.
   describe("AutoChart — AutoLegend fallback for container types with no legend group", () => {
+    const legendOf = (container: HTMLElement) =>
+      container.querySelector('[data-slot="chart-legend"][aria-label="Chart legend"]');
+
+    // #610: one legend look. The row, its type role and its place above the
+    // plot match what the legend engine mounts for every other family, and it
+    // stays a static key: these containers have nothing to dim or hide.
+    it("draws the shared legend row above the plot, static, with its title", () => {
+      const { container } = render(
+        <AutoChart
+          spec={{
+            type: "candlestick",
+            data: [
+              { day: "Mon", open: 10, high: 12, low: 9, close: 11 },
+              { day: "Tue", open: 11, high: 13, low: 10, close: 12 },
+            ],
+            x: "day",
+            series: ["open", "high", "low", "close"],
+            legend: { title: "Price" },
+          }}
+        />,
+      );
+      const legend = legendOf(container) as HTMLElement;
+      const plot = container.querySelector("[data-chart-breakpoint]") as HTMLElement;
+      expect(plot).not.toBeNull();
+      expect(legend.compareDocumentPosition(plot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(legend.querySelector("h3")).toHaveTextContent("Price");
+      expect(legend.querySelector("h3")).toHaveClass("text-meta");
+      for (const label of legend.querySelectorAll("span")) expect(label).toHaveClass("text-meta");
+      expect(legend.querySelector("button")).toBeNull();
+      expect(container.querySelector("ul[aria-label]")).toBeNull();
+    });
+
     it("candlestick: shows a legend by default — 4 real series", () => {
       const { container } = render(
         <AutoChart
@@ -1021,9 +1053,9 @@ describe("AutoChart", () => {
           }}
         />,
       );
-      const list = container.querySelector('ul[aria-label="Chart legend"]');
-      expect(list).toBeInTheDocument();
-      expect([...list!.querySelectorAll("li")].map((li) => li.textContent)).toEqual([
+      const legend = legendOf(container);
+      expect(legend).toBeInTheDocument();
+      expect([...legend!.querySelectorAll(":scope > *")].map((row) => row.textContent)).toEqual([
         "open",
         "high",
         "low",
@@ -1043,7 +1075,7 @@ describe("AutoChart", () => {
           }}
         />,
       );
-      expect(container.querySelector('ul[aria-label="Chart legend"]')).toBeInTheDocument();
+      expect(legendOf(container)).toBeInTheDocument();
     });
 
     it.each([
@@ -1065,7 +1097,7 @@ describe("AutoChart", () => {
           }}
         />,
       );
-      expect(container.querySelector('ul[aria-label="Chart legend"]')).toBeInTheDocument();
+      expect(legendOf(container)).toBeInTheDocument();
     });
 
     it.each([
@@ -1088,7 +1120,7 @@ describe("AutoChart", () => {
           }}
         />,
       );
-      expect(container.querySelector('ul[aria-label="Chart legend"]')).toBeInTheDocument();
+      expect(legendOf(container)).toBeInTheDocument();
     });
 
     it("heatmap/calendar/choropleth/unit draw their own key, never AutoLegend on top of it", () => {
@@ -1106,8 +1138,7 @@ describe("AutoChart", () => {
           }}
         />,
       );
-      expect(container.querySelector('ul[aria-label="Chart legend"]')).toBeNull();
-      expect(container.querySelector("ul.mt-2.flex.flex-wrap")).toBeNull();
+      expect(legendOf(container)).toBeNull();
     });
   });
 
