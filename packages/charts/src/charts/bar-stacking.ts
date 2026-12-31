@@ -267,8 +267,8 @@ export function stackBounds(segments: Iterable<readonly [number, number]>): BarS
 }
 
 /**
- * The segments of one row of a CUMULATIVE stack, the plain `stacked` path that
- * adds each series onto a running total: every numeric value in `keys` runs
+ * The segments of one row of a CUMULATIVE stack, `ComposedChart`'s plain
+ * `stacked` path that adds each series onto a running total: every numeric value in `keys` runs
  * from its `offsets` entry to that entry plus the value.
  */
 export function cumulativeStackSegments(

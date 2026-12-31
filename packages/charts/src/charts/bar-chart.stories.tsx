@@ -172,6 +172,54 @@ export const Stacked: Story = {
   ),
 };
 
+/** A lying stack: each part starts where the one before it ends, its label in its own middle. */
+export const StackedHorizontal: Story = {
+  render: () => (
+    <div className="h-72 w-[560px]">
+      <BarChart
+        accessibleLabel="Revenue and profit by month, lying"
+        data={monthlyData}
+        orientation="horizontal"
+        stacked
+        xDataKey="month"
+      >
+        <Bar dataKey="revenue" fill="var(--chart-1)" labels />
+        <Bar dataKey="profit" fill="var(--chart-2)" labels />
+        <BarYAxis />
+        <ChartTooltip />
+      </BarChart>
+    </div>
+  ),
+};
+
+const cashFlow = [
+  { quarter: "Q1", sales: 40, refunds: -12, services: 35 },
+  { quarter: "Q2", sales: 52, refunds: -18, services: 28 },
+  { quarter: "Q3", sales: 47, refunds: -9, services: 41 },
+  { quarter: "Q4", sales: 61, refunds: -22, services: 33 },
+];
+
+/** A stack with a negative series: it hangs below the zero line and moves none of its neighbours. */
+export const StackedWithNegative: Story = {
+  render: () => (
+    <div className="h-72 w-[560px]">
+      <BarChart
+        accessibleLabel="Cash flow by quarter, refunds below zero"
+        data={cashFlow}
+        stacked
+        xDataKey="quarter"
+      >
+        <Grid horizontal />
+        <Bar dataKey="sales" fill="var(--chart-1)" labels />
+        <Bar dataKey="refunds" fill="var(--chart-2)" labels />
+        <Bar dataKey="services" fill="var(--chart-3)" labels />
+        <BarXAxis />
+        <ChartTooltip />
+      </BarChart>
+    </div>
+  ),
+};
+
 /** Horizontal orientation — bars grow left-to-right. */
 export const Horizontal: Story = {
   render: () => (
