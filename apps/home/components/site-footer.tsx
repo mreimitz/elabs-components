@@ -54,7 +54,8 @@ export function SiteFooter() {
         <FooterColumn heading={shellCopy.footer.agentsHeading}>
           <FooterLink href="/llms.txt">{shellCopy.footer.llmsTxt}</FooterLink>
           <FooterLink href="/.well-known/mcp.json">{shellCopy.footer.mcpDiscovery}</FooterLink>
-          <FooterLink href="/mcp">{shellCopy.footer.hostedMcp}</FooterLink>
+          {/* The setup steps, not `/mcp`: that endpoint answers a browser with an empty 405 (#506). */}
+          <FooterLink href="/start#connect">{shellCopy.footer.hostedMcp}</FooterLink>
           <FooterLink href={storybookPath(shellCopy.footer.mcpServerDocId)}>
             {shellCopy.footer.mcpServerDoc}
           </FooterLink>
