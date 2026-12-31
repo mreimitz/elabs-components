@@ -7,7 +7,7 @@
  * that ignores the chart's own locale (a tick, a value label, an accessible name, an
  * sr-only restatement) shows up as a difference, whichever family owns it.
  */
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const MEASURED_BOX = { width: 900, height: 420 };
@@ -91,7 +91,7 @@ const square = (id: string, lon: number) => ({
     ],
   },
 });
-const geo: FeatureCollection<Geometry> = {
+const geo: FeatureCollection<Geometry, { id: string; name: string }> = {
   type: "FeatureCollection",
   features: [square("A", -20), square("B", 20)],
 };
@@ -326,14 +326,21 @@ describe("ChartSpec.locale (#676)", () => {
     expect(chartOf("auto").textContent).toBe(chartOf("hand").textContent);
   });
 
-  it("reaches the hover readout", () => {
+  it("reaches the hover readout", async () => {
     const { container } = render(
       <AutoChart spec={{ ...lineSpec, locale: "de-DE" } as ChartSpec} />,
     );
-    const plot = container.querySelector("svg g[transform]") as SVGGElement;
-    act(() => void fireEvent.mouseMove(plot, { clientX: 850, clientY: 120 }));
-    const box = document.querySelector('[data-slot="chart-tooltip-box"]');
-    expect(box?.textContent).toContain("4.567,5");
+    const plot = container.querySelector("svg > g") as SVGGElement;
+    fireEvent.mouseMove(plot, { clientX: 850, clientY: 120 });
+    const box = await waitFor(
+      () => {
+        const found = document.querySelector('[data-slot="chart-tooltip-box"]');
+        expect(found).not.toBeNull();
+        return found as HTMLElement;
+      },
+      { timeout: 3000 },
+    );
+    expect(box.textContent).toContain("4.567,5");
   });
 
   it("reaches an enclosing ChartFrame's table, and stays while the table shows", () => {
