@@ -505,7 +505,7 @@ export function MapGeoJSON<P extends GeoJSON.GeoJsonProperties = GeoJSON.GeoJson
   // whatever fell out of the set, so paint never sticks to a deselected shape.
   const selectedKey = useMemo(() => {
     if (selectedId == null) return "";
-    return (Array.isArray(selectedId) ? selectedId : [selectedId]).join(" ");
+    return (Array.isArray(selectedId) ? selectedId : [selectedId]).join("\u0000");
   }, [selectedId]);
   const appliedSelectionRef = useRef<(string | number)[]>([]);
   useEffect(() => {

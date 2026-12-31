@@ -19,6 +19,7 @@ import { CHART_HAIRLINE_WIDTH } from "../../chart-hairline";
 import { HaloText } from "../../marks/halo-text";
 import { Marginalia, noteLineHeight, wrapNote } from "../../marks/marginalia";
 import { PeakRing } from "../../marks/peak-ring";
+import { isBarGroupHeaderCategory } from "../bar-groups";
 import { useChartA11yContainerProps } from "../chart-a11y";
 import { useChartBreakpoint, warnChartOnce } from "../chart-breakpoint";
 import ChartStableContext, { chartCssVars, type LineConfig } from "../chart-context";
@@ -190,7 +191,7 @@ function useAnnotationScales(yAxisId: string | number | undefined): AnnotationSc
     const axisId = yAxisId == null || yAxisId === "" ? DEFAULT_Y_AXIS_ID : String(yAxisId);
     const yScale = stable.yScales[axisId] ?? stable.yScale;
     if (barScale) {
-      const band = bandAxis(barScale);
+      const band = bandAxis(barScale, isBarGroupHeaderCategory);
       const value = valueAxis(yScale);
       return orientation === "horizontal"
         ? { x: value, y: band, innerWidth, innerHeight, category: "y", host }

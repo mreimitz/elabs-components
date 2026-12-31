@@ -17,6 +17,7 @@ import { datePillFits } from "./tooltip/date-pill";
 import { useChartValueSetFormatter } from "./chart-formatters";
 import {
   type AxisTickCount,
+  capTickCount,
   resolveAxisTickTarget,
   tickTargetForWidth,
   withoutNonFiniteNumTicks,
@@ -1359,7 +1360,7 @@ const XAxisInner = memo(function XAxisInner({
   }, [numericRuler, xScaleType, ticks, numTicks]);
   const formatRulerValue = useChartValueSetFormatter(rulerTickValues);
 
-  const labelsToShow = useMemo(() => {
+  const candidateLabels = useMemo(() => {
     if (numericRuler && rulerTickValues.length > 0) {
       return rulerTickValues.map((value) => {
         const date = numericRuler.toPosition(value);
@@ -1429,6 +1430,12 @@ const XAxisInner = memo(function XAxisInner({
     locale,
     shortDateFmt,
   ]);
+  // Every path above treats `numTicks` as a target it may overshoot by a tick or
+  // two; the density cap is a ceiling, so it is enforced on the result (#519).
+  const labelsToShow = useMemo(
+    () => capTickCount(candidateLabels, maxTickTarget),
+    [candidateLabels, maxTickTarget],
+  );
 
   const warnedNonTimeTickPropsRef = useRef(false);
   useEffect(() => {

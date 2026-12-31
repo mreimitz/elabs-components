@@ -86,8 +86,8 @@ not a validator's afternoon. Locally: `pnpm --filter @elabs-ai/home build`, then
    the fresh-load scroll check; `/storybook/` skips with a reason when its origin is unreachable);
    the rest on Chromium at 1440×900, with `js-off` and `reduced-motion` also at 390×844:
    `theme-sweep` (every family × mode through the switch: `data-theme` and the body background
-   equal `themes.json`, region screenshots), `tour-tabs` (each tab interactive within 1 s plus its
-   named interaction), `agent-loop` (live `/mcp` calls, and the recorded trace when `/mcp`
+   equal `themes.json`, region screenshots), `tour-tabs` (every template page opens and
+   renders its screen), `agent-loop` (live `/mcp` calls, and the recorded trace when `/mcp`
    fails), `js-off`, `reduced-motion`, `a11y` (axe, two themes) and `keyboard` (Tab reaches every
    region; every stop shows a ring painted from `--ring`).
    **Why:** the site is the library's proof; a regression here is what a visitor sees first.

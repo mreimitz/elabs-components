@@ -3,6 +3,8 @@ import { expect, waitFor } from "storybook/test";
 import { Bar } from "../bar";
 import { BarXAxis } from "../bar-x-axis";
 import { BarChart } from "../bar-chart";
+import { SELECTION_EXCLUDED_OPACITY } from "../chart-selection";
+import { CustomShapes } from "../custom-shapes";
 import { Grid } from "../grid";
 import { Line } from "../line";
 import { LineChart } from "../line-chart";
@@ -297,6 +299,151 @@ export const BarValuesAutoAndHover: Story = {
   play: async ({ canvasElement }) => {
     await waitFor(() => {
       expect(canvasElement.querySelectorAll(".text-chart-value")).toHaveLength(4);
+    });
+  },
+};
+
+/**
+ * `focusOnHover` with end labels: focusing one series dims the others' lines,
+ * and every series keeps its name at the line's end.
+ */
+export const EndLabelsWithFocusOnHover: Story = {
+  render: () => (
+    <div className="h-80 w-full max-w-[720px]">
+      <LineChart
+        accessibleLabel="Bike sales since 2017, one series at a time"
+        animationDuration={0}
+        aspectRatio={undefined}
+        data={bikes}
+        focusOnHover
+      >
+        <Grid horizontal />
+        <Line dataKey="ebikes" name="E-bikes" seriesLabel="end" stroke="var(--chart-1)" />
+        <Line dataKey="cargo" name="Cargo bikes" seriesLabel="end" stroke="var(--chart-2)" />
+        <Line dataKey="city" name="City bikes" seriesLabel="end" stroke="var(--chart-3)" />
+        <XAxis />
+        <YAxis valueFormat={percent} />
+      </LineChart>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const names = ["E-bikes", "Cargo bikes", "City bikes"];
+    const endLabels = () =>
+      Array.from(canvasElement.querySelectorAll('[data-slot="series-end-label"]'), (el) =>
+        el.textContent?.trim(),
+      );
+    const lineOpacity = (i: number) =>
+      canvasElement
+        .querySelectorAll("path.visx-linepath:not([aria-hidden])")
+        [i]?.closest("g")
+        ?.getAttribute("opacity");
+    const targets = () =>
+      canvasElement.querySelectorAll<HTMLButtonElement>('[data-slot="series-focus-target"]');
+    await waitFor(() => {
+      expect(endLabels()).toEqual(names);
+      expect(targets()).toHaveLength(names.length);
+    });
+    targets()[1]?.focus();
+    await waitFor(() => {
+      expect(lineOpacity(1)).toBe("1");
+      expect(lineOpacity(0)).toBe(String(SELECTION_EXCLUDED_OPACITY));
+      expect(lineOpacity(2)).toBe(String(SELECTION_EXCLUDED_OPACITY));
+    });
+    expect(endLabels()).toEqual(names);
+    targets()[1]?.blur();
+    await waitFor(() => expect(lineOpacity(0)).toBe("1"));
+  },
+};
+
+/** Bar value labels with annotations: a target line and a note over the labelled columns. */
+export const BarValuesWithAnnotations: Story = {
+  render: () => (
+    <div className="h-80 w-full max-w-[560px]">
+      <BarChart
+        accessibleLabel="Sales by region against target"
+        annotations={[
+          { kind: "line", y: 1200, label: "Target", style: "dashed" },
+          { kind: "text", x: "East", y: 700, text: "Opened in **March**", anchor: "s", width: 25 },
+        ]}
+        aspectRatio={undefined}
+        data={regions}
+        xDataKey="region"
+      >
+        <Grid horizontal />
+        <Bar
+          animate={false}
+          dataKey="sales"
+          fill="var(--chart-1)"
+          labels={{ placement: "outside" }}
+        />
+        <BarXAxis />
+      </BarChart>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => {
+      expect(canvasElement.querySelectorAll(".text-chart-value")).toHaveLength(regions.length);
+      expect(canvasElement.querySelector('[data-slot="chart-annotations-line"]')).not.toBeNull();
+    });
+  },
+};
+
+const bubbles = Array.from({ length: 18 }, (_, i) => ({
+  id: `City ${i + 1}`,
+  income: 18 + i * 2.5,
+  transit: 14 + i * 1.6 + ((i * 7) % 9),
+  population: 40 + ((i * 53) % 17) * 45,
+}));
+
+/**
+ * A bubble chart with everything on at once: labels ranked by `sizeKey`, a
+ * trend line, and custom shapes behind the marks. A label that does not fit is
+ * restated for assistive technology, never lost.
+ */
+export const BubbleLabelsWithTrendAndShapes: Story = {
+  render: () => (
+    <div className="h-96 w-full max-w-[720px]">
+      <ScatterChart
+        accessibleLabel="Transit use against income, by city"
+        analytics={[{ kind: "trend", of: "transit", model: "linear" }]}
+        animationDuration={0}
+        aspectRatio={undefined}
+        data={bubbles}
+        xDataKey="income"
+        xScale="linear"
+      >
+        <Grid horizontal />
+        <CustomShapes
+          shapes={[{ kind: "line", y: 30, label: "National average", style: { dashed: true } }]}
+        />
+        <Scatter
+          dataKey="transit"
+          fill="var(--chart-1)"
+          labels={{ key: "id", mode: "auto" }}
+          sizeKey="population"
+          sizeRange={[4, 18]}
+        />
+        <XAxis />
+        <YAxis />
+      </ScatterChart>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => {
+      const painted = Array.from(
+        canvasElement.querySelectorAll('[data-slot="scatter-point-label"]'),
+        (el) => el.textContent,
+      );
+      const dropped = Number(
+        canvasElement
+          .querySelector('[data-slot="chart-labels-unpainted"]')
+          ?.getAttribute("data-count") ?? 0,
+      );
+      expect(painted.length + dropped).toBe(bubbles.length);
+      const largest = bubbles.reduce((a, b) => (b.population > a.population ? b : a));
+      expect(painted).toContain(largest.id);
+      expect(canvasElement.querySelector('[data-slot="scatter-custom-shapes"]')).not.toBeNull();
+      expect(canvasElement.querySelector('[data-slot="analytic-series-path"]')).not.toBeNull();
     });
   },
 };

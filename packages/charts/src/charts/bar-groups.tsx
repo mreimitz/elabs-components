@@ -2,7 +2,7 @@
 
 import { CHART_HAIRLINE_WIDTH } from "../chart-hairline";
 import { chartCssVars } from "./chart-context";
-import { groupBarRows } from "./bar-stacking";
+import { groupRows } from "./group-rows";
 
 /**
  * `groupBy` (RM-113): rows are gathered by a column, each group keeps its own
@@ -18,9 +18,15 @@ import { groupBarRows } from "./bar-stacking";
 /** Marks a synthetic group-header row; its value is the group name. */
 export const BAR_GROUP_HEADER_KEY = "__barGroupHeader";
 
+const HEADER_CATEGORY_PREFIX = "⁣group:";
+
 /** The category value a header row carries — unique, and never a real label. */
 export function barGroupHeaderCategory(name: string): string {
-  return `⁣group:${name}`;
+  return `${HEADER_CATEGORY_PREFIX}${name}`;
+}
+
+export function isBarGroupHeaderCategory(category: string): boolean {
+  return category.startsWith(HEADER_CATEGORY_PREFIX);
 }
 
 export function isBarGroupHeaderRow(row: Record<string, unknown> | undefined): boolean {
@@ -38,7 +44,7 @@ export function arrangeBarGroups(
   withHeaders: boolean,
 ): Record<string, unknown>[] {
   const out: Record<string, unknown>[] = [];
-  for (const group of groupBarRows(rows, groupBy)) {
+  for (const group of groupRows(rows, (row) => row[groupBy])) {
     if (withHeaders) {
       out.push({
         [xDataKey]: barGroupHeaderCategory(group.name),

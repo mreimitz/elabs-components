@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T15:48:58.873Z",
+  "generatedAt": "2026-12-31T17:01:13.539Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -16775,10 +16775,6 @@
           "module": "packages/charts/src/charts/annotations/index.ts"
         },
         {
-          "name": "AnnotationChangeHandler",
-          "module": "packages/charts/src/charts/annotations/index.ts"
-        },
-        {
           "name": "AnnotationColor",
           "module": "packages/charts/src/charts/annotations/index.ts"
         },
@@ -16796,10 +16792,6 @@
         },
         {
           "name": "AnnotationPlanEntry",
-          "module": "packages/charts/src/charts/annotations/index.ts"
-        },
-        {
-          "name": "AnnotationPosition",
           "module": "packages/charts/src/charts/annotations/index.ts"
         },
         {
@@ -17111,10 +17103,6 @@
           "module": "packages/charts/src/charts/chart-config-context.tsx"
         },
         {
-          "name": "ChartEditingProps",
-          "module": "packages/charts/src/charts/annotations/index.ts"
-        },
-        {
           "name": "ChartEmptyState",
           "module": "packages/charts/src/charts/props/chart-state.ts"
         },
@@ -17261,14 +17249,6 @@
         {
           "name": "ChartPalette",
           "module": "packages/charts/src/charts/chart-context.tsx"
-        },
-        {
-          "name": "ChartPart",
-          "module": "packages/charts/src/charts/annotations/index.ts"
-        },
-        {
-          "name": "ChartPartSelectHandler",
-          "module": "packages/charts/src/charts/annotations/index.ts"
         },
         {
           "name": "ChartPhase",
@@ -20905,7 +20885,6 @@
             "FrameSizeGroupProps",
             "Pick<LegendGroupProps, \"legend\">",
             "Pick<ChartStateGroupProps, \"status\">",
-            "ChartEditingProps",
             "Pick<TooltipGroupProps, \"tooltip\">"
           ],
           "props": [
@@ -21360,20 +21339,6 @@
               "from": "ChartSelectionGestureProps",
               "kind": "enum",
               "group": "selection-gesture"
-            },
-            {
-              "name": "onAnnotationChange",
-              "optional": true,
-              "type": "AnnotationChangeHandler",
-              "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole.",
-              "from": "ChartEditingProps"
-            },
-            {
-              "name": "onPartSelect",
-              "optional": true,
-              "type": "ChartPartSelectHandler",
-              "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button.",
-              "from": "ChartEditingProps"
             }
           ]
         },
@@ -21530,18 +21495,6 @@
               "optional": true,
               "type": "ChartSelectionIntentHandler",
               "description": "Selection intents from the gestures `spec.selection.gestures` enables (RM-145, ADR 0040 §3) — on bar, line, area, scatter, heatmap and the distribution families. With `spec.selection` unset nothing mounts."
-            },
-            {
-              "name": "onAnnotationChange",
-              "optional": true,
-              "type": "AnnotationChangeHandler",
-              "description": "Lets the reader move every `spec.annotations` entry that has an `id`, on the families that draw annotations. Write the position back into the spec: `{ ...annotation, ...position }`."
-            },
-            {
-              "name": "onPartSelect",
-              "optional": true,
-              "type": "ChartPartSelectHandler",
-              "description": "Reports which part was selected: an axis, a series, a legend entry, an annotation with an `id`, or the title `AutoChart` draws itself. A title a `ChartFrame` draws is reported by the frame's own `onPartSelect`."
             }
           ]
         },
@@ -21708,7 +21661,6 @@
             "Pick<LegendGroupProps, \"legend\">",
             "Pick<ChartStateGroupProps, \"status\">",
             "ChartCategoryNavigatorProps",
-            "ChartEditingProps",
             "Pick<TooltipGroupProps, \"tooltip\">"
           ],
           "props": [
@@ -22178,20 +22130,6 @@
               "from": "ChartNavigatorProps",
               "kind": "boolean",
               "group": "category-navigator"
-            },
-            {
-              "name": "onAnnotationChange",
-              "optional": true,
-              "type": "AnnotationChangeHandler",
-              "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole.",
-              "from": "ChartEditingProps"
-            },
-            {
-              "name": "onPartSelect",
-              "optional": true,
-              "type": "ChartPartSelectHandler",
-              "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button.",
-              "from": "ChartEditingProps"
             }
           ]
         },
@@ -22750,7 +22688,6 @@
         },
         "CandlestickChart": {
           "extends": [
-            "ChartEditingProps",
             "Omit<ChartNavigatorProps, \"maxVisibleItems\" | \"windowDomain\">",
             "FrameSizeGroupProps",
             "Pick<ChartStateGroupProps, \"status\">",
@@ -22940,20 +22877,6 @@
               "type": "ChartPalette",
               "description": "Colour ramp for the candles (RM-186): rising candles take the palette's gain colour and falling ones its loss colour (`\"diverging\"` is the sign pair, any other palette its first two colours). Unset: `--chart-1` / `--chart-5`, as before. Whatever the palette, a rising body is drawn hollow and a falling one solid, so the two never differ by colour alone.",
               "kind": "enum"
-            },
-            {
-              "name": "onAnnotationChange",
-              "optional": true,
-              "type": "AnnotationChangeHandler",
-              "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole.",
-              "from": "ChartEditingProps"
-            },
-            {
-              "name": "onPartSelect",
-              "optional": true,
-              "type": "ChartPartSelectHandler",
-              "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button.",
-              "from": "ChartEditingProps"
             },
             {
               "name": "scrollbar",
@@ -23678,12 +23601,6 @@
               "optional": true,
               "type": "Responsive<ChartDensity>",
               "description": "Furniture tier (`\"xs\" | \"sm\" | \"md\" | \"lg\"`, default `\"md\"`). Forwarded to every chart family through `useChartConfig()`; the frame itself drops `description` and the source row at `xs` and clamps the title to one line at `xs`/`sm`. Optionally per breakpoint (ADR 0039): inside a `narrow` chart `md`/`lg` become `sm` unless an explicit `narrow` entry says otherwise (`{ base: \"md\", narrow: \"md\" }` keeps the legend and value axis)."
-            },
-            {
-              "name": "onPartSelect",
-              "optional": true,
-              "type": "ChartPartSelectHandler",
-              "description": "Lets the reader select the frame's title: called with `{ kind: \"title\" }` by a click or from the keyboard. The chart inside reports its own parts through its own `onPartSelect`."
             },
             {
               "name": "children",
@@ -25280,7 +25197,6 @@
             "FrameSizeGroupProps",
             "Pick<LegendGroupProps, \"legend\">",
             "Pick<ChartStateGroupProps, \"status\">",
-            "ChartEditingProps",
             "Pick<TooltipGroupProps, \"tooltip\">"
           ],
           "props": [
@@ -25707,20 +25623,6 @@
               "from": "ChartSelectionGestureProps",
               "kind": "enum",
               "group": "selection-gesture"
-            },
-            {
-              "name": "onAnnotationChange",
-              "optional": true,
-              "type": "AnnotationChangeHandler",
-              "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole.",
-              "from": "ChartEditingProps"
-            },
-            {
-              "name": "onPartSelect",
-              "optional": true,
-              "type": "ChartPartSelectHandler",
-              "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button.",
-              "from": "ChartEditingProps"
             }
           ]
         },
@@ -26536,7 +26438,6 @@
         },
         "DumbbellChart": {
           "extends": [
-            "ChartEditingProps",
             "ChartSelectionProps",
             "ChartInteractionProps",
             "FrameSizeGroupProps",
@@ -26824,20 +26725,6 @@
               "type": "string",
               "description": "`legend`'s end-marker entry label, two-marker variants only. Default: `endKey`.",
               "kind": "string"
-            },
-            {
-              "name": "onAnnotationChange",
-              "optional": true,
-              "type": "AnnotationChangeHandler",
-              "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole.",
-              "from": "ChartEditingProps"
-            },
-            {
-              "name": "onPartSelect",
-              "optional": true,
-              "type": "ChartPartSelectHandler",
-              "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button.",
-              "from": "ChartEditingProps"
             },
             {
               "name": "selectionStates",
@@ -29009,7 +28896,6 @@
             "FrameSizeGroupProps",
             "Pick<LegendGroupProps, \"legend\">",
             "Pick<ChartStateGroupProps, \"status\">",
-            "ChartEditingProps",
             "Pick<TooltipGroupProps, \"tooltip\">"
           ],
           "props": [
@@ -29441,20 +29327,6 @@
               "from": "ChartSelectionGestureProps",
               "kind": "enum",
               "group": "selection-gesture"
-            },
-            {
-              "name": "onAnnotationChange",
-              "optional": true,
-              "type": "AnnotationChangeHandler",
-              "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole.",
-              "from": "ChartEditingProps"
-            },
-            {
-              "name": "onPartSelect",
-              "optional": true,
-              "type": "ChartPartSelectHandler",
-              "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button.",
-              "from": "ChartEditingProps"
             }
           ]
         },
@@ -32427,7 +32299,7 @@
               "name": "trend",
               "optional": true,
               "type": "\"linear\" | \"log\" | false",
-              "description": "A least-squares trend line (RM-115): `\"linear\"` (`y = a + bx`) or `\"log\"` (`y = a + b·ln(x)`, points with a non-positive x dropped). `false` (default): no trend line. See `trend-line.tsx` for the regression space it fits in and its accuracy caveat for `\"log\"` on a `xScale=\"linear\"` chart. @deprecated Use `analytics={[{ kind: \"trend\", of: dataKey, model }]}` on `ScatterChart` — the shared trend analytic, which adds the legend entry, the tooltip row and every trend model. `trend` keeps drawing the same line as an alias of it until its removal in 7.0.0.",
+              "description": "A least-squares trend line (RM-115): `\"linear\"` (`y = a + bx`) or `\"log\"` (`y = a + b·ln(x)`, points with a non-positive x dropped). `false` (default): no trend line. `\"log\"` is only an approximation on an `xScale=\"linear\"` chart: it fits the point's position along the axis, not your x value, so the lowest point drops out and the drawn line differs from a true fit. Use `analytics` with `model: \"log\"` there — it fits your own x values. @deprecated Use `analytics={[{ kind: \"trend\", of: dataKey, model }]}` on `ScatterChart` — the shared trend analytic, which adds the legend entry, the tooltip row and every trend model. `trend` keeps drawing the same line as an alias of it until its removal in 7.0.0.",
               "defaultValue": "false",
               "kind": "enum",
               "deprecated": {
@@ -32583,7 +32455,6 @@
         },
         "ScatterChart": {
           "extends": [
-            "ChartEditingProps",
             "ChartSelectionProps",
             "ChartSelectionGestureProps",
             "FrameSizeGroupProps",
@@ -32743,20 +32614,6 @@
               "type": "ChartPalette",
               "description": "Colour ramp for the series (RM-186): each `Scatter` that sets no `fill` / `stroke` of its own takes the next colour of `resolvePalette(palette, n)`. Unset: series cycle the twelve categorical colours, as before.",
               "kind": "enum"
-            },
-            {
-              "name": "onAnnotationChange",
-              "optional": true,
-              "type": "AnnotationChangeHandler",
-              "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole.",
-              "from": "ChartEditingProps"
-            },
-            {
-              "name": "onPartSelect",
-              "optional": true,
-              "type": "ChartPartSelectHandler",
-              "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button.",
-              "from": "ChartEditingProps"
             },
             {
               "name": "selectionStates",
@@ -34172,7 +34029,6 @@
         },
         "WaterfallChart": {
           "extends": [
-            "ChartEditingProps",
             "ChartInteractionProps<WaterfallStep>",
             "ChartSelectionProps<WaterfallRow>",
             "FrameSizeGroupProps",
@@ -34414,20 +34270,6 @@
               "type": "ChartPalette",
               "description": "Colour ramp for the steps (RM-186): increases take the palette's gain colour and decreases its loss colour (`\"diverging\"` is the sign pair, any other palette its first two colours). `positiveFill` / `negativeFill` still win. Unset: `--chart-1` / `--chart-2`, as before.",
               "kind": "enum"
-            },
-            {
-              "name": "onAnnotationChange",
-              "optional": true,
-              "type": "AnnotationChangeHandler",
-              "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole.",
-              "from": "ChartEditingProps"
-            },
-            {
-              "name": "onPartSelect",
-              "optional": true,
-              "type": "ChartPartSelectHandler",
-              "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button.",
-              "from": "ChartEditingProps"
             },
             {
               "name": "onDatapointClick",
@@ -49762,6 +49604,11 @@
           "module": "packages/ui/src/components/aspect-ratio/aspect-ratio.tsx"
         },
         {
+          "name": "AssetFrame",
+          "kind": "value",
+          "module": "packages/ui/src/components/asset-frame/asset-frame.tsx"
+        },
+        {
           "name": "AttributionPanel",
           "kind": "value",
           "module": "packages/ui/src/components/attribution-panel/attribution-panel.tsx"
@@ -51971,6 +51818,14 @@
         {
           "name": "AppSidebarProps",
           "module": "packages/ui/src/components/app-sidebar/app-sidebar.tsx"
+        },
+        {
+          "name": "AssetFrameProps",
+          "module": "packages/ui/src/components/asset-frame/asset-frame.tsx"
+        },
+        {
+          "name": "AssetFrameState",
+          "module": "packages/ui/src/components/asset-frame/asset-frame.tsx"
         },
         {
           "name": "Attribution",
@@ -54663,6 +54518,55 @@
             }
           ]
         },
+        "AssetFrame": {
+          "extends": [
+            "HTMLAttributes<HTMLElement>"
+          ],
+          "props": [
+            {
+              "name": "caption",
+              "optional": false,
+              "type": "string",
+              "description": "Required: the visible caption, and the accessible name of the figure in every state. It is shown for `not-permitted` too, so it must be text the page itself may show, not a protected asset's title."
+            },
+            {
+              "name": "state",
+              "optional": false,
+              "type": "AssetFrameState",
+              "description": "Required, so a missing answer can never show content: `children` render for `\"ready\"` only. - `\"loading\"` — a skeleton in the content box. - `\"unavailable\"` — a message; the asset is gone or cannot be reached. - `\"not-permitted\"` — a message; `source` and `asOf` are withheld as well."
+            },
+            {
+              "name": "alt",
+              "optional": true,
+              "type": "string",
+              "description": "Text alternative for a purely visual embed. When set, the content is exposed as ONE image with this name and its inner structure is hidden from assistive technology. Leave it out when the content speaks for itself: text, a table, an `<img alt>`, or anything interactive."
+            },
+            {
+              "name": "source",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "Where the asset comes from: a name, or a link the host renders."
+            },
+            {
+              "name": "asOf",
+              "optional": true,
+              "type": "string",
+              "description": "The revision or date shown, e.g. `\"Revision 12\"`; drawn as \"As of Revision 12\"."
+            },
+            {
+              "name": "aspectRatio",
+              "optional": true,
+              "type": "number",
+              "description": "Reserve a content box of this ratio (e.g. `16 / 9`) in every state, so nothing shifts. Content is fitted into the box and clipped to it. Leave it out for flowing content such as a document section, which then takes its own height."
+            },
+            {
+              "name": "children",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "The host's rendering of the asset: a static SVG, HTML or an image."
+            }
+          ]
+        },
         "AttributionPanel": {
           "extends": [
             "HTMLAttributes<HTMLElement>"
@@ -57036,13 +56940,19 @@
               "name": "href",
               "optional": true,
               "type": "string",
-              "description": "When set, the entire card becomes a keyboard-focusable link (stretched-link pattern). The visible focus ring is placed on the card via `focus-within`. Prefer a full absolute URL so the `<a>` is meaningful."
+              "description": "When set, the entire card becomes a keyboard-focusable link (stretched-link pattern). The card shows the focus ring while that link has keyboard focus. Prefer a full absolute URL so the `<a>` is meaningful."
             },
             {
               "name": "loading",
               "optional": true,
               "type": "boolean",
               "description": "Render skeleton placeholders in lieu of real content. Sets `aria-busy=\"true\"` on the card root so assistive technology knows the content is pending."
+            },
+            {
+              "name": "actions",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "Controls for the card, such as Preview and Open buttons. Rendered in their own row at the card's end edge, as siblings of the title link and above it, so they stay clickable when `href` is set. The row is kept while `loading`."
             }
           ]
         },
@@ -59894,7 +59804,7 @@
               "name": "onTabChange",
               "optional": true,
               "type": "(id: string) => void",
-              "description": "Fires when the visitor picks another tab."
+              "description": "Fires when the active tab changes: the visitor picked one, or the URL hash named one."
             },
             {
               "name": "title",
@@ -59912,7 +59822,7 @@
               "name": "hashKey",
               "optional": true,
               "type": "string",
-              "description": "When set, the active tab is read from and written to `#<hashKey>=<id>` (no history entries)."
+              "description": "When set, the active tab is written to `#<hashKey>=<id>` (no history entries) and follows it, on load and on every later hash change (in-page links, Back and Forward). An empty hash returns to the first-shown tab; an unknown id or an unrelated hash changes nothing."
             },
             {
               "name": "frameClassName",
@@ -61093,6 +61003,30 @@
           "category": "layout",
           "antiPatterns": []
         },
+        "AssetFrame": {
+          "purpose": "A captioned frame around an asset the host renders: source and revision note, reserved ratio, ready/loading/unavailable/not-permitted.",
+          "category": "display",
+          "relationships": {
+            "contains": [
+              "Skeleton",
+              "StatePanel"
+            ],
+            "pairsWith": [
+              "Image"
+            ]
+          },
+          "stateTokens": {
+            "loading": "Skeleton fills the content box; sr-only role=status",
+            "unavailable": "StatePanel message on bg-surface-muted inside role=status",
+            "not-permitted": "as unavailable, with a lock; source and asOf are withheld"
+          },
+          "antiPatterns": [
+            "Fetching the asset or checking access inside the frame — the host resolves both and passes `state` and `children`.",
+            "`alt` on text, tables or interactive content — it exposes the whole embed as one image; leave it out there.",
+            "A protected asset's title as `caption` — the caption stays visible when the state is `not-permitted`.",
+            "`aspectRatio` on flowing text — the box clips to its ratio; omit it and the text sets the height."
+          ]
+        },
         "Audio": {
           "purpose": "An audio player with its own controls (seek, play, time, scrubber, mute, volume) — voice replies, recordings, clips.",
           "category": "display",
@@ -61844,6 +61778,7 @@
         "AmbientField": "display-ambientfield--docs",
         "AppSidebar": "layout-appsidebar--docs",
         "AspectRatio": "display-aspectratio--docs",
+        "AssetFrame": "display-assetframe--docs",
         "AttributionPanel": "core-attributionpanel--docs",
         "Audio": "display-audio--docs",
         "Avatar": "display-avatar--docs",

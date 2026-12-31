@@ -1129,6 +1129,14 @@
   },
   {
     "section": "components",
+    "slug": "assetframe",
+    "name": "AssetFrame",
+    "group": "Display",
+    "package": "ui",
+    "component": "AssetFrame"
+  },
+  {
+    "section": "components",
     "slug": "assetpreview",
     "name": "AssetPreview",
     "group": "Media and Assets",

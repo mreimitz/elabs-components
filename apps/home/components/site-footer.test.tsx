@@ -1,0 +1,13 @@
+// @vitest-environment jsdom
+import { render, screen } from "@testing-library/react";
+import { expect, test } from "vitest";
+import cliPackageJson from "../../../packages/cli/package.json";
+import { SiteFooter } from "./site-footer";
+
+// `aria-label` is ignored on a plain <span> (role `generic`), so the word has to be text (#511).
+test("the version is named by its own text, not by a label on a generic element", () => {
+  render(<SiteFooter />);
+  const version = screen.getByText(`Version ${cliPackageJson.version}`);
+  expect(version).toBeTruthy();
+  expect(version.hasAttribute("aria-label")).toBe(false);
+});

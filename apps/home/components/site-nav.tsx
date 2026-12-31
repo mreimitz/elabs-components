@@ -35,9 +35,7 @@ const NAV_LINKS = [
   { href: "/#themes", label: shellCopy.nav.themesLink },
 ] as const;
 
-// Text, not icon glyphs: apps/home may import react/next/motion/@vercel/analytics/@elabs-ai/*
-// only (`pnpm check --rule home-imports`) — lucide-react is a package-internal dependency, not
-// one the site itself may import — and a plain label reads without JS exactly as well.
+// Text, not icon glyphs: a plain label needs no icon to be understood.
 function ExternalLinks() {
   return (
     <>

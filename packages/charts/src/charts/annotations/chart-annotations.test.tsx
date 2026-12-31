@@ -558,6 +558,34 @@ describe("the annotations prop on DumbbellChart", () => {
     expect(sorted).toBeLessThan(unsorted);
   });
 
+  it("keeps the row note on its row past the groupBy header bands (issue 549)", () => {
+    const grouped = [
+      { team: "Alpha", region: "North", before: 10, after: 30 },
+      { team: "Beta", region: "South", before: 20, after: 80 },
+      { team: "Gamma", region: "North", before: 5, after: 15 },
+    ];
+    // Drawn: North, Alpha, Gamma, South, Beta.
+    grouped.forEach((row) => {
+      const { container } = render(
+        <ChartConfigProvider value={{ breakpoint: "wide" }}>
+          <DumbbellChart
+            annotations={[{ kind: "row", category: row.team, text: "Record" }]}
+            category="team"
+            data={grouped}
+            endKey="after"
+            groupBy="region"
+            startKey="before"
+          />
+        </ChartConfigProvider>,
+      );
+      const noteY = Number(slot(container, "chart-annotations-row")[0]?.getAttribute("y"));
+      const ends = [...slot(container, "dumbbell-chart-marker-end")];
+      const drawn = ["Alpha", "Gamma", "Beta"].indexOf(row.team);
+      expect(noteY).toBeCloseTo(Number(ends[drawn]?.getAttribute("cy")), 6);
+      cleanup();
+    });
+  });
+
   it("restates the annotations in the description", () => {
     const { getByRole } = renderDumbbell("none");
     const figure = getByRole("figure", { name: "Teams" });

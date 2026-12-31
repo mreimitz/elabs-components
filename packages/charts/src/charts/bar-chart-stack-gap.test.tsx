@@ -31,6 +31,7 @@ import { BarChart, type BarChartProps } from "./bar-chart";
 import { type TooltipData, useChart, useChartHover, useYScale } from "./chart-context";
 import { ComposedChart, type ComposedChartProps } from "./composed-chart";
 import { SeriesBar } from "./series-bar";
+import { YAxis } from "./y-axis";
 
 afterEach(cleanup);
 
@@ -119,6 +120,46 @@ function renderBarStack(
     </BarChart>,
   );
 }
+
+describe("BarChart plain stack stays inside the plot (issue 549)", () => {
+  // The vertical axis was sized from the largest SINGLE segment, so the taller
+  // stack was drawn above the plot's top edge (a negative y).
+  it.each([
+    ["with no value axis", undefined],
+    ["with a YAxis domain request", <YAxis domain={[0, "auto"]} key="y" />],
+  ])("draws the tallest stack at or below the plot top %s", (_, axis) => {
+    const { container } = render(
+      <BarChart data={rows} stacked xDataKey="name">
+        {axis}
+        {KEYS.map((key) => (
+          <Bar animate={false} dataKey={key} fill={FILLS[key]} key={key} lineCap="butt" />
+        ))}
+        <ValueScaleProbe />
+      </BarChart>,
+    );
+    rows.forEach((row, i) => {
+      const top = (stackAt(container, ABC, i, false) as Three)[2].lo;
+      expect(top).toBeCloseTo(probe.scale(total(row)), 6);
+      expect(top).toBeGreaterThanOrEqual(0);
+    });
+  });
+
+  it("holds the negative tower too", () => {
+    const { container } = render(
+      <BarChart data={[{ name: "Net", a: -30, b: -25, c: -20 }]} stacked xDataKey="name">
+        {KEYS.map((key) => (
+          <Bar animate={false} dataKey={key} fill={FILLS[key]} key={key} lineCap="butt" />
+        ))}
+        <ValueScaleProbe />
+      </BarChart>,
+    );
+    expect(stackAt(container, ABC, 0, false)).toHaveLength(3);
+    // 75 below zero fits the axis: its pixel is not past the plot's own floor.
+    const [zero, end] = [probe.scale(0), probe.scale(-75)];
+    expect(end).toBeGreaterThan(zero);
+    expect(end).toBeLessThanOrEqual(288);
+  });
+});
 
 describe("BarChart stackGap (RM-164)", () => {
   it("vertical: the stack keeps its baseline and total, neighbours sit stackGap apart", () => {

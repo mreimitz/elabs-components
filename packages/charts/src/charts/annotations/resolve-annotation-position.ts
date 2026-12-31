@@ -34,8 +34,8 @@ export interface AnnotationAxis {
    * has no inverse (a map projection): annotations cannot be moved along it.
    */
   shift?(value: AnnotationValue, deltaPx: number): AnnotationValue | undefined;
-  /** Signed pixels one arrow-key step toward the axis end covers at `value`. */
-  step?(value: AnnotationValue): number;
+  /** Pixels one arrow-key step from `value` covers; `direction` is where it goes on screen. */
+  step?(value: AnnotationValue, direction: 1 | -1): number;
   /** The pixels a moved point may sit between. Default: the whole plot. */
   extent?: readonly [number, number];
   /** The axis positions instants, so a number on it is an epoch, not a quantity. */
@@ -271,42 +271,57 @@ export function timeAxis(
 const categoryName = (value: unknown): string =>
   value instanceof Date ? value.toISOString() : String(value);
 
-/** Move from category to category, in drawn order. */
+/** Move from category to category, to the centre nearest where the note was dropped. */
 function categoryMovement(
   categories: readonly unknown[],
   centreOf: (index: number) => number | undefined,
 ): Pick<AnnotationAxis, "shift" | "step" | "extent"> {
-  const last = categories.length - 1;
-  const first = centreOf(0);
-  const end = centreOf(last);
-  if (first === undefined || end === undefined) return {};
-  const pitch = last > 0 ? (end - first) / last : 0;
+  const placed = categories.flatMap((category, i) => {
+    const centre = centreOf(i);
+    return centre === undefined ? [] : [{ category, centre }];
+  });
+  if (placed.length === 0) return {};
+  const centres = placed.map((p) => p.centre);
+  const centreFor = (value: AnnotationValue) =>
+    placed.find((p) => categoryName(p.category) === categoryName(value))?.centre;
   return {
-    extent: [Math.min(first, end), Math.max(first, end)],
+    extent: [Math.min(...centres), Math.max(...centres)],
     shift: (value, deltaPx) => {
-      const index = categories.findIndex((c) => categoryName(c) === categoryName(value));
-      if (index < 0) return undefined;
-      if (pitch === 0 || deltaPx === 0) return value;
-      const next = clampIndex(index + Math.round(deltaPx / pitch), last);
-      return next === index ? value : (categories[next] as AnnotationValue);
+      const from = centreFor(value);
+      if (from === undefined) return undefined;
+      const target = from + deltaPx;
+      const nearest = placed.reduce((best, p) =>
+        Math.abs(p.centre - target) < Math.abs(best.centre - target) ? p : best,
+      );
+      return nearest.centre === from ? value : (nearest.category as AnnotationValue);
     },
-    step: () => pitch,
+    // Rows need not be evenly spaced (group headers), so a step is the distance
+    // to the next centre in that direction.
+    step: (value, direction) => {
+      const from = centreFor(value) ?? 0;
+      const ahead = centres.map((c) => (c - from) * direction).filter((d) => d > 0);
+      return ahead.length > 0 ? Math.min(...ahead) : 0;
+    },
   };
 }
 
-function clampIndex(index: number, last: number): number {
-  return Math.min(Math.max(index, 0), last);
-}
-
-/** A band (category) axis: a point is the band centre, a span runs edge to edge. */
-export function bandAxis(scale: BandScale): AnnotationAxis {
+/**
+ * A band (category) axis: a point is the band centre, a span runs edge to edge.
+ * `isReserved` names bands that hold no category (a group header row), which a
+ * move skips.
+ */
+export function bandAxis(
+  scale: BandScale,
+  isReserved: (category: string) => boolean = () => false,
+): AnnotationAxis {
   const start = (value: AnnotationValue) =>
     finite(scale(value instanceof Date ? value.toISOString() : String(value)));
   const point = (value: AnnotationValue) => {
     const s = start(value);
     return s === undefined ? undefined : s + scale.bandwidth() / 2;
   };
-  const categories = (scale as { domain?: () => readonly string[] }).domain?.() ?? [];
+  const domain = (scale as { domain?: () => readonly string[] }).domain?.() ?? [];
+  const categories = domain.filter((category) => !isReserved(category));
   return {
     ...categoryMovement(categories, (i) => point(categories[i] ?? "")),
     point,
@@ -329,40 +344,52 @@ export function resolveAnnotationPosition(
   return x === undefined || y === undefined ? undefined : { x, y };
 }
 
+/** One category's row (or column) along the category axis, in plot px. */
+export interface RowBand {
+  offset: number;
+  size: number;
+}
+
 /**
- * A category axis of equal, gap-free rows (or columns) in DRAWN order — the
- * layout of a container that splits its extent evenly per category
- * (`DumbbellChart`). A category resolves to its row's centre wherever the
- * row sorts, so a `row` note follows its category through a re-sort.
+ * A category axis of rows (or columns) in DRAWN order — `DumbbellChart`'s
+ * layout. `bands[i]` is where category `i` is actually drawn, so group headers
+ * between rows are accounted for. A category resolves to its row's centre
+ * wherever the row sorts, so a `row` note follows its category through a
+ * re-sort or a `groupBy`.
  */
-export function rowBandAxis(categories: readonly string[], extent: number): AnnotationAxis {
-  const step = extent / Math.max(categories.length, 1);
-  const start = (value: AnnotationValue) => {
-    const i = categories.indexOf(value instanceof Date ? value.toISOString() : String(value));
-    return i < 0 ? undefined : i * step;
-  };
+export function rowBandAxis(
+  categories: readonly string[],
+  bands: readonly RowBand[],
+): AnnotationAxis {
+  const bandOf = (value: AnnotationValue): RowBand | undefined =>
+    bands[categories.indexOf(value instanceof Date ? value.toISOString() : String(value))];
   return {
-    ...categoryMovement(categories, (i) => (i + 0.5) * step),
+    ...categoryMovement(categories, (i) => {
+      const band = bands[i];
+      return band && band.offset + band.size / 2;
+    }),
     point: (value) => {
-      const s = start(value);
-      return s === undefined ? undefined : s + step / 2;
+      const band = bandOf(value);
+      return band && band.offset + band.size / 2;
     },
     span: (from, to) => {
-      const a = start(from);
-      const b = start(to);
-      if (a === undefined || b === undefined) return undefined;
-      return [Math.min(a, b), Math.max(a, b) + step];
+      const a = bandOf(from);
+      const b = bandOf(to);
+      if (!a || !b) return undefined;
+      return [Math.min(a.offset, b.offset), Math.max(a.offset + a.size, b.offset + b.size)];
     },
   };
 }
 
 /**
  * The scales of a category × value plot that draws its own rows (no
- * `ChartProvider`): `categoryAxis` names the axis the categories run along.
+ * `ChartProvider`): `categoryAxis` names the axis the categories run along,
+ * `categoryBands` where each category is drawn on it.
  */
 export function categoryValueScales({
   categories,
   categoryAxis,
+  categoryBands,
   valueScale,
   innerWidth,
   innerHeight,
@@ -370,6 +397,7 @@ export function categoryValueScales({
 }: {
   categories: readonly string[];
   categoryAxis: "x" | "y";
+  categoryBands: readonly RowBand[];
   valueScale: ContinuousScale;
   innerWidth: number;
   innerHeight: number;
@@ -379,14 +407,14 @@ export function categoryValueScales({
   return categoryAxis === "y"
     ? {
         x: value,
-        y: rowBandAxis(categories, innerHeight),
+        y: rowBandAxis(categories, categoryBands),
         innerWidth,
         innerHeight,
         category: "y",
         host,
       }
     : {
-        x: rowBandAxis(categories, innerWidth),
+        x: rowBandAxis(categories, categoryBands),
         y: value,
         innerWidth,
         innerHeight,
@@ -491,11 +519,12 @@ export function moveAnnotation(
   return x ? { x: x[0] as AnnotationValue } : { y: (y as AnnotationValue[])[0] as AnnotationValue };
 }
 
-/** Pixels one arrow-key step moves `annotation` along an axis (signed like the axis). */
+/** Pixels one arrow-key step moves `annotation` along an axis, unsigned. */
 export function annotationKeyStep(
   annotation: ChartAnnotation,
   scales: AnnotationScales,
   axisName: "x" | "y",
+  direction: 1 | -1,
 ): number {
   const position = annotationPosition(annotation);
   const value =
@@ -506,7 +535,7 @@ export function annotationKeyStep(
         : "y1" in position
           ? position.y1
           : position[axisName];
-  return value === undefined ? 0 : Math.abs(scales[axisName].step?.(value) ?? 0);
+  return value === undefined ? 0 : Math.abs(scales[axisName].step?.(value, direction) ?? 0);
 }
 
 /** Whether two positions of one annotation are the same place. */

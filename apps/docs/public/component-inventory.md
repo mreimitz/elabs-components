@@ -15,7 +15,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | --- | --- | --: | --: | --- |
 | `@elabs-ai/components-tokens` | packages/tokens | 19 | 6 | Semantic CSS-variable themes + ThemeProvider/useTheme. |
 | `@elabs-ai/components-icons` | packages/icons | 32 | 0 | Brand/product-vocabulary icons + BrandLogo (generic glyphs use lucide-react). |
-| `@elabs-ai/components-ui` | packages/ui | 437 | 20 | Foundation + app UI (Button, Card, Dialog, Tabs, AppShell, …). |
+| `@elabs-ai/components-ui` | packages/ui | 438 | 20 | Foundation + app UI (Button, Card, Dialog, Tabs, AppShell, …). |
 | `@elabs-ai/components-data` | packages/data | 27 | 1 | TanStack DataTable, FilterBar, SearchInput, FacetFilter, ColumnPicker. |
 | `@elabs-ai/components-ai` | packages/ai | 449 | 14 | ChatShell, Conversation, Message, PromptInput, Tool, Reasoning, citations. |
 | `@elabs-ai/components-flow` | packages/flow | 49 | 8 | Branded React Flow canvas, nodes, edges, controls, inspector. |
@@ -130,6 +130,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | AppShell | component |  | `@elabs-ai/components-ui` | Top-level application frame — sidebar + header + content region. |
 | AppSidebar | component |  | `@elabs-ai/components-ui` | The opinionated application sidebar: the Sidebar skeleton behind typed header and footer slots, with the navigation as children. |
 | AspectRatio | component |  | `@elabs-ai/components-ui` | A box that keeps a fixed width-to-height ratio for whatever it wraps — an image, a video, a map. |
+| AssetFrame | component |  | `@elabs-ai/components-ui` | A captioned frame around an asset the host renders: source and revision note, reserved ratio, ready/loading/unavailable/not-permitted. |
 | AttributionPanel | component |  | `@elabs-ai/components-ui` |  |
 | ATTRIBUTIONS | component |  | `@elabs-ai/components-ui` |  |
 | Audio | component |  | `@elabs-ai/components-ui` | An audio player with its own controls (seek, play, time, scrubber, mute, volume) — voice replies, recordings, clips. |

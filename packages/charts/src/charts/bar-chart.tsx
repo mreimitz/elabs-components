@@ -92,6 +92,7 @@ import {
   resolveStackDomain,
   resolveStackMode,
   stackBounds,
+  stackedValueExtent,
 } from "./bar-stacking";
 import type { ChartDatapointClickHandler, ChartDatapointLabel } from "./chart-datapoint";
 import {
@@ -557,11 +558,19 @@ function resolveBarValueDomain(max: number, min: number): [number, number] {
   return [min * 1.1, domainMax];
 }
 
-/** One value axis' bar domain: the signed extent of `dataKeys`, zero-based (RM-027). */
+/**
+ * One value axis' bar domain: the signed extent of `dataKeys`, zero-based
+ * (RM-027) — of their row SUMS when `stacked`, or the stack runs off the plot.
+ */
 function resolveBarAxisDomain(
   data: Record<string, unknown>[],
   dataKeys: string[],
+  stacked: boolean,
 ): [number, number] {
+  if (stacked) {
+    const [stackMin, stackMax] = stackedValueExtent(data, dataKeys);
+    return resolveBarValueDomain(stackMax, stackMin);
+  }
   let max = 0;
   let min = 0;
   for (const d of data) {
@@ -1083,31 +1092,10 @@ const ChartCore = memo(function ChartCore({
       return { maxValue: max, minValue: min };
     }
     if (stacked) {
-      // For stacked bars, sum the POSITIVE and NEGATIVE segments at each
-      // category SEPARATELY — a diverging stack has an independent positive
-      // tower and negative tower sharing one zero baseline.
-      let max = 0;
-      let min = 0;
-      for (const d of domainData) {
-        let posSum = 0;
-        let negSum = 0;
-        for (const line of lines) {
-          const value = d[line.dataKey];
-          if (typeof value === "number") {
-            if (value >= 0) {
-              posSum += value;
-            } else {
-              negSum += value;
-            }
-          }
-        }
-        if (posSum > max) {
-          max = posSum;
-        }
-        if (negSum < min) {
-          min = negSum;
-        }
-      }
+      const [min, max] = stackedValueExtent(
+        domainData,
+        lines.map((line) => line.dataKey),
+      );
       return { maxValue: max, minValue: min };
     }
     // For grouped bars, find the max and min single values
@@ -1206,7 +1194,7 @@ const ChartCore = memo(function ChartCore({
         lines,
         resolveDomain: (dataKeys) =>
           widenDomainForAnalytics(
-            resolveBarAxisDomain(domainData, dataKeys),
+            resolveBarAxisDomain(domainData, dataKeys, Boolean(stacked)),
             analyticsExtents,
             dataKeys,
           ),
@@ -1216,7 +1204,15 @@ const ChartCore = memo(function ChartCore({
       lines,
       lengthEncoding: true,
     });
-  }, [analyticsExtents, domainData, hasValueAxisConfigs, isHorizontal, lines, valueAxisConfigs]);
+  }, [
+    analyticsExtents,
+    domainData,
+    hasValueAxisConfigs,
+    isHorizontal,
+    lines,
+    stacked,
+    valueAxisConfigs,
+  ]);
 
   // Horizontal bars have one value scale (the `left` request); vertical
   // bars resolve per axis id.
@@ -1248,7 +1244,7 @@ const ChartCore = memo(function ChartCore({
       innerHeight,
       resolveDomain: (dataKeys) =>
         widenDomainForAnalytics(
-          resolveBarAxisDomain(domainData, dataKeys),
+          resolveBarAxisDomain(domainData, dataKeys, Boolean(stacked)),
           analyticsExtents,
           dataKeys,
         ),
@@ -1260,6 +1256,7 @@ const ChartCore = memo(function ChartCore({
     isHorizontal,
     lines,
     richLayout,
+    stacked,
     valueScale,
     verticalValueAxes,
   ]);

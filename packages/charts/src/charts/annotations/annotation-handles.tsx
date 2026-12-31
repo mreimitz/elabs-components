@@ -317,7 +317,7 @@ function AnnotationHandleLayer({ annotations, scales, rects, host }: AnnotationH
       ...(pending?.id === annotation.id ? pending?.position : {}),
     } as ChartAnnotation;
     const delta =
-      sign * annotationKeyStep(current, scales, axis) * (event.shiftKey ? SHIFT_STEPS : 1);
+      sign * annotationKeyStep(current, scales, axis, sign) * (event.shiftKey ? SHIFT_STEPS : 1);
     const position = moveAnnotation(
       current,
       scales,

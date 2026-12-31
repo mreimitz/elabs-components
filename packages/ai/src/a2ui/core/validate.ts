@@ -43,7 +43,7 @@ function describeShape(s: A2uiPropSchema): string {
   }
   switch (s.type) {
     case "string":
-      return "a string";
+      return s.pattern ? `a string matching ${s.pattern}` : "a string";
     case "number":
       return "a number";
     case "boolean":
@@ -77,15 +77,110 @@ export const isA2uiElement = (v: unknown): v is A2uiElement =>
 /** Reserved keys on an element — anything else is a typo, not a prop. */
 const ELEMENT_KEYS = new Set(["type", "id", "props", "children", "on"]);
 
-function checkValue(
+/**
+ * `table[key]`, own keys only. A surface is untrusted JSON: a plain lookup answers
+ * `"constructor"` or `"__proto__"` from `Object.prototype`, and an unknown key would pass.
+ */
+function own<T>(table: Record<string, T>, key: string): T | undefined {
+  return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined;
+}
+
+/** Where a value's findings go, plus what a nested node needs. */
+interface Sink {
+  report: Report;
+  warn: Report;
+  errors: A2uiError[];
+  warnings: A2uiError[];
+  catalog: A2uiCatalogSchema;
+}
+
+/** A deprecated name still validates — `warnings`, never `errors` (ADR 0042 §8). */
+function warnDeprecated(name: string, schema: A2uiPropSchema, path: string, warn: Report): void {
+  const note = (schema.description ?? "").replace(/^Deprecated\s*[—-]\s*/i, "").trim();
+  warn({
+    path,
+    code: "deprecated-prop",
+    message: `"${name}" is deprecated${note ? ` — ${note}` : ""}`,
+  });
+}
+
+/** Findings gathered for one alternative; an empty `node` means "the node being checked". */
+interface Trial {
+  alt: A2uiPropSchema;
+  errors: A2uiError[];
+  warnings: A2uiError[];
+}
+
+function tryAlternative(
   value: unknown,
-  schema: A2uiPropSchema,
+  alt: A2uiPropSchema,
   path: string,
-  report: Report,
-  errors: A2uiError[],
-  warnings: A2uiError[],
   catalog: A2uiCatalogSchema,
-): void {
+): Trial {
+  const errors: A2uiError[] = [];
+  const warnings: A2uiError[] = [];
+  checkValue(value, alt, path, {
+    report: (e) => errors.push({ ...e, node: "" }),
+    warn: (e) => warnings.push({ ...e, node: "" }),
+    errors,
+    warnings,
+    catalog,
+  });
+  return { alt, errors, warnings };
+}
+
+/** Does `alt` carry a one-value tag (`kind: "line"`) that `value` contradicts? */
+function tagMismatch(value: unknown, alt: A2uiPropSchema): boolean {
+  if (!isRecord(value) || !alt.properties) return false;
+  return (alt.requiredProperties ?? []).some((name) => {
+    const tag = alt.properties?.[name]?.enum;
+    return tag?.length === 1 && value[name] !== tag[0];
+  });
+}
+
+const sameContainer = (value: unknown, alt: A2uiPropSchema): boolean =>
+  (Array.isArray(value) && alt.type === "array") || (isRecord(value) && alt.type === "object");
+
+/**
+ * What to say when no alternative matched. "Expected A, B or C" at the whole value hides
+ * the one bad key of a deep object, so the alternative the author most plausibly meant —
+ * the same container shape with the fewest problems — speaks for itself. When several
+ * tie, only the paths they all refuse are named; with none in common, the shape list is.
+ */
+function noMatchErrors(
+  value: unknown,
+  alternatives: A2uiPropSchema[],
+  trials: Trial[],
+  path: string,
+): A2uiError[] {
+  const expected = `expected ${describeShapes(alternatives)}`;
+  const generic: A2uiError[] = [
+    {
+      path,
+      node: "",
+      code: "invalid-value",
+      message: `${expected}; got ${Array.isArray(value) ? "array" : typeof value}`,
+    },
+  ];
+  const plausible = trials.filter((t) => sameContainer(value, t.alt));
+  if (!plausible.length) return generic;
+  const fewest = Math.min(...plausible.map((t) => t.errors.length));
+  const [first, ...rest] = plausible.filter((t) => t.errors.length === fewest);
+  if (!first) return generic;
+  if (!rest.length) return first.errors;
+  const shared = first.errors.filter((e) =>
+    rest.every((t) => t.errors.some((other) => other.path === e.path)),
+  );
+  if (!shared.length) return generic;
+  return shared.map((e) =>
+    rest.every((t) => t.errors.some((o) => o.path === e.path && o.message === e.message))
+      ? e
+      : { ...e, message: `not accepted here — ${expected}` },
+  );
+}
+
+function checkValue(value: unknown, schema: A2uiPropSchema, path: string, sink: Sink): void {
+  const { report, warn, errors, warnings, catalog } = sink;
   if (schema.enum) {
     if (!schema.enum.includes(value as string | number)) {
       report({
@@ -101,26 +196,22 @@ function checkValue(
   // alternatives are structurally similar). Each alternative is tried in an isolated
   // trial list so a failing attempt never leaks its own sub-errors into the real result.
   if (schema.anyOf) {
-    const matches = schema.anyOf.some((alt) => {
-      const trialErrors: A2uiError[] = [];
-      const trialWarnings: A2uiError[] = [];
-      checkValue(
-        value,
-        alt,
-        path,
-        (e) => trialErrors.push({ ...e, node: "" }),
-        trialErrors,
-        trialWarnings,
-        catalog,
-      );
-      return trialErrors.length === 0;
-    });
-    if (!matches) {
-      report({
-        path,
-        code: "invalid-value",
-        message: `expected ${describeShapes(schema.anyOf)}; got ${Array.isArray(value) ? "array" : typeof value}`,
-      });
+    const tagged = schema.anyOf.filter((alt) => !tagMismatch(value, alt));
+    const trials: Trial[] = [];
+    for (const alt of tagged) {
+      const trial = tryAlternative(value, alt, path, catalog);
+      trials.push(trial);
+      if (trial.errors.length) continue;
+      if (alt.deprecated) warnDeprecated(path.slice(path.lastIndexOf(".") + 1), alt, path, warn);
+      for (const w of trial.warnings) {
+        if (w.node) warnings.push(w);
+        else warn(w);
+      }
+      return;
+    }
+    for (const e of noMatchErrors(value, schema.anyOf, trials, path)) {
+      if (e.node) errors.push(e);
+      else report(e);
     }
     return;
   }
@@ -129,11 +220,18 @@ function checkValue(
     report({
       path,
       code: "invalid-value",
-      message: `expected ${expected}; got ${Array.isArray(value) ? "array" : typeof value}`,
+      message: `expected ${expected}; got ${value === null ? "null" : Array.isArray(value) ? "array" : typeof value}`,
     });
   switch (t) {
     case "string":
       if (typeof value !== "string") bad("a string");
+      else if (schema.pattern && !new RegExp(schema.pattern, "u").test(value)) {
+        report({
+          path,
+          code: "invalid-value",
+          message: `must match ${schema.pattern}; got ${JSON.stringify(value)}`,
+        });
+      }
       break;
     case "number":
       if (typeof value !== "number" || !Number.isFinite(value)) bad("a number");
@@ -141,43 +239,64 @@ function checkValue(
     case "boolean":
       if (typeof value !== "boolean") bad("a boolean");
       break;
-    case "array":
-      if (!Array.isArray(value)) bad("an array");
+    case "null":
+      if (value !== null) bad("null");
       break;
-    case "object":
+    case "array": {
+      if (!Array.isArray(value)) {
+        bad("an array");
+        break;
+      }
+      const { items, minItems = 0, maxItems = Infinity } = schema;
+      if (value.length < minItems || value.length > maxItems) {
+        const count = minItems === maxItems ? minItems : `${minItems} to ${maxItems}`;
+        report({
+          path,
+          code: "invalid-value",
+          message: `expected ${count} items; got ${value.length}`,
+        });
+      }
+      if (items) value.forEach((item, i) => checkValue(item, items, `${path}[${i}]`, sink));
+      break;
+    }
+    case "object": {
       if (!isRecord(value)) {
         bad("an object");
-      } else if (schema.properties) {
-        // A closed set of named sub-fields (e.g. `{ aspect }` / `{ base, medium?,
-        // narrow? }`) — an unlisted key or a missing required one rejects the whole value,
-        // same as the surface's own `additionalProperties: false`.
-        for (const key of Object.keys(value)) {
-          if (!schema.properties[key]) {
-            report({
-              path: `${path}.${key}`,
-              code: "invalid-value",
-              message: `unknown key "${key}" (allowed: ${Object.keys(schema.properties).join(", ") || "none"})`,
-            });
-            return;
-          }
+        break;
+      }
+      const { properties, additionalProperties } = schema;
+      if (!properties && !additionalProperties) break;
+      // A closed set of named sub-fields (e.g. `{ aspect }` / `{ base, medium?, narrow? }`)
+      // — an unlisted key is refused, same as the surface's own
+      // `additionalProperties: false` — unless the schema types its open keys.
+      for (const [key, item] of Object.entries(value)) {
+        if (item === undefined) continue;
+        const sub = own(properties ?? {}, key);
+        const keyPath = `${path}.${key}`;
+        if (sub) {
+          if (sub.deprecated) warnDeprecated(key, sub, keyPath, warn);
+          checkValue(item, sub, keyPath, sink);
+        } else if (additionalProperties) {
+          checkValue(item, additionalProperties, keyPath, sink);
+        } else {
+          report({
+            path: keyPath,
+            code: "invalid-value",
+            message: `unknown key "${key}" (allowed: ${Object.keys(properties ?? {}).join(", ") || "none"})`,
+          });
         }
-        for (const req of schema.requiredProperties || []) {
-          if (value[req] === undefined) {
-            report({
-              path: `${path}.${req}`,
-              code: "invalid-value",
-              message: `"${req}" is required`,
-            });
-            return;
-          }
-        }
-        for (const [key, sub] of Object.entries(schema.properties)) {
-          if (value[key] !== undefined) {
-            checkValue(value[key], sub, `${path}.${key}`, report, errors, warnings, catalog);
-          }
+      }
+      for (const req of schema.requiredProperties || []) {
+        if (value[req] === undefined) {
+          report({
+            path: `${path}.${req}`,
+            code: "invalid-value",
+            message: `"${req}" is required`,
+          });
         }
       }
       break;
+    }
     case "node": {
       // Text, a number, one element, or a list of nodes — each element validated.
       const items = Array.isArray(value) ? value : [value];
@@ -228,7 +347,7 @@ function checkNode(
     });
     return;
   }
-  const entry: A2uiCatalogTypeSchema | undefined = catalog[node.type];
+  const entry: A2uiCatalogTypeSchema | undefined = own(catalog, node.type);
   if (!entry) {
     report({
       path: `${path}.type`,
@@ -267,7 +386,7 @@ function checkNode(
     }
     if (props) {
       for (const [name, value] of Object.entries(props)) {
-        const schema = allowed[name];
+        const schema = own(allowed, name);
         if (!schema) {
           report({
             path: `${path}.props.${name}`,
@@ -276,18 +395,14 @@ function checkNode(
           });
           continue;
         }
-        // A separate list — never `errors` (ADR 0042 §8, orchestrator design decision after
-        // fix round 1): a deprecated prop still validates; `warnings` is how a caller learns
-        // about it without that ever risking `ok: false`.
-        if (schema.deprecated) {
-          const note = (schema.description ?? "").replace(/^Deprecated\s*[—-]\s*/i, "").trim();
-          warn({
-            path: `${path}.props.${name}`,
-            code: "deprecated-prop",
-            message: `"${name}" is deprecated${note ? ` — ${note}` : ""}`,
-          });
-        }
-        checkValue(value, schema, `${path}.props.${name}`, report, errors, warnings, catalog);
+        if (schema.deprecated) warnDeprecated(name, schema, `${path}.props.${name}`, warn);
+        checkValue(value, schema, `${path}.props.${name}`, {
+          report,
+          warn,
+          errors,
+          warnings,
+          catalog,
+        });
       }
     }
   }
@@ -315,7 +430,7 @@ function checkNode(
       report({ path: `${path}.on`, code: "invalid-value", message: "on must be an object" });
     } else {
       for (const [event, action] of Object.entries(node.on)) {
-        if (!entry.events[event]) {
+        if (!own(entry.events, event)) {
           report({
             path: `${path}.on.${event}`,
             code: "unknown-event",

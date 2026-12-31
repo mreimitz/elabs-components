@@ -619,18 +619,11 @@ describe("DataTable — virtualized a11y + composability", () => {
 
 // ─── #602: mount cost independent of row count ─────────────────────────────
 //
-// DataTable used to attach the client `getFilteredRowModel`/`getSortedRowModel`
-// unconditionally (unless `manualFiltering`/`manualSorting`), even for a plain
-// virtualized table that never filters or sorts. TanStack caches whichever
-// factory it's handed the FIRST time a row model is resolved
-// (`table._get{Filtered,Sorted}RowModel`) and never re-checks the option
-// afterwards, and `getFilteredRowModel`'s own "nothing is filtered" branch
-// still loops every row to reset `row.columnFilters`/`columnFiltersMeta` — so
-// attaching it eagerly cost real, unavoidable per-row work at mount even with
-// virtualization on. The fix (`data-table.tsx`) only ever attaches these once
-// filtering/sorting is actually active (or `stickyRows` needs the filtered
-// model to exclude pinned rows), latched via a ref that only turns on, never
-// off — matching TanStack's own permanent cache.
+// A virtualized mount still builds one TanStack row per record, so whatever each
+// row owns is multiplied by the data. Rows get no filter / grouping lookups until
+// something reads or writes them (`tanstack.ts`), an unfiltered table skips
+// TanStack's per-row "blank the filter results" pass, and the select-all header
+// does not build a memo per row.
 
 describe("DataTable — #602 mount cost independent of row count (50,000 rows)", () => {
   const bigData: Row[] = Array.from({ length: 50_000 }, (_, i) => ({
@@ -638,23 +631,11 @@ describe("DataTable — #602 mount cost independent of row count (50,000 rows)",
     value: i,
   }));
 
-  it("never invokes the client filtered/sorted row-model factories on a plain, unfiltered, unsorted mount (no extra per-row pass)", () => {
-    // Count INVOCATIONS of the row-model factories DataTable hands
-    // `useReactTable` — not wall-clock time. TanStack caches
-    // `table._get{Filtered,Sorted}RowModel` PERMANENTLY the first time it
-    // sees the matching option, and never rechecks the option on a later
-    // render (`ColumnFiltering`/`RowSorting` in @tanstack/table-core), so
-    // these staying `undefined` proves the factory was called ZERO times —
-    // not once per mount, and never again per re-render — independent of
-    // `bigData.length`. When it IS invoked, `getFilteredRowModel`'s own
-    // "nothing is filtered" branch still does a full extra pass over every
-    // row; skipping the invocation entirely is what removes that pass (the
-    // one unconditional touch TanStack's own `ColumnFiltering` feature makes
-    // to every row at creation is untouched — and out of `DataTable`'s
-    // control).
+  /** Mounts a virtualized table and returns its instance. */
+  function mountBig(props: Partial<React.ComponentProps<typeof DataTable<Row, unknown>>> = {}) {
     let table: TanstackTable<Row> | undefined;
-    render(
-      <DataTable
+    const view = render(
+      <DataTable<Row, unknown>
         columns={columns}
         data={bigData}
         enableRowVirtualization
@@ -662,14 +643,39 @@ describe("DataTable — #602 mount cost independent of row count (50,000 rows)",
           table = t;
           return null;
         }}
+        {...props}
       />,
     );
-    const internal = table as unknown as {
-      _getFilteredRowModel?: unknown;
-      _getSortedRowModel?: unknown;
-    };
-    expect(internal._getFilteredRowModel).toBeUndefined();
-    expect(internal._getSortedRowModel).toBeUndefined();
+    return { ...view, table: () => table! };
+  }
+
+  // Counts objects, not milliseconds: what a row owns is what 50,000 of them cost.
+  it("mounts without giving any row filter or grouping lookups", () => {
+    const { table } = mountBig();
+    const row = table().getCoreRowModel().rows[40_000]!;
+    const own = Object.keys(row).filter((key) => /columnFilters|groupingValues/.test(key));
+    expect(own).toEqual([]);
+    // Read directly they are still the empty objects TanStack documents.
+    expect(Object.keys(row.columnFilters)).toEqual([]);
+    expect(row.columnFilters).toBe(row.columnFilters);
+    // One row's lookup is never another's.
+    expect(table().getCoreRowModel().rows[1]!.columnFilters).not.toBe(row.columnFilters);
+  });
+
+  it("answers select-all without building a per-row memo, before and after a selection", () => {
+    const { table, container } = mountBig({
+      columns: [createSelectionColumn<Row>(), ...columns],
+    });
+    const perRowMemos = () =>
+      table()
+        .getCoreRowModel()
+        .rows.filter((row) => "_memo_getIsSomeSelected" in row).length;
+    const header = container.querySelector('[data-slot="data-table-select-all"]');
+    expect(header).toHaveAttribute("data-state", "unchecked");
+    expect(perRowMemos()).toBe(0);
+    act(() => table().setRowSelection({ "49999": true }));
+    expect(header).toHaveAttribute("data-state", "indeterminate");
+    expect(perRowMemos()).toBe(0);
   });
 
   it("mounts only a small window of DOM rows out of 50,000 (virtualization proof at scale)", () => {
@@ -2296,6 +2302,105 @@ describe("DataTable — #11 select-all / indeterminate", () => {
     fireEvent.click(rowCheckboxes(container)[2]!);
     expect(header).toHaveAttribute("data-state", "checked");
     expect(header).toHaveAttribute("aria-checked", "true");
+  });
+});
+
+describe("DataTable — select-all state matches TanStack's own answer (#602)", () => {
+  interface Node extends Row {
+    children?: Node[];
+  }
+  const tree: Node[] = [
+    { name: "Parent", value: 1, children: [{ name: "Child", value: 2 }] },
+    { name: "Leaf", value: 3 },
+  ];
+  const cases: [string, Record<string, boolean>, ((id: string) => boolean) | undefined, string][] =
+    [
+      ["nothing selected", {}, undefined, "unchecked"],
+      ["only `false` entries", { "1": false }, undefined, "unchecked"],
+      ["a child inside a collapsed parent", { "0.0": true }, undefined, "indeterminate"],
+      ["a row that cannot be selected", { "1": true }, (id) => id !== "1", "unchecked"],
+      ["an id that is not in the data", { gone: true }, undefined, "unchecked"],
+      ["every selectable row", { "0": true, "0.0": true }, (id) => id !== "1", "checked"],
+    ];
+  it.each(cases)("%s", (_name, rowSelection, canSelect, state) => {
+    let table: TanstackTable<Node> | undefined;
+    const { container } = render(
+      <DataTable<Node, unknown>
+        columns={[createSelectionColumn<Node>(), { accessorKey: "name", header: "Name" }]}
+        data={tree}
+        getSubRows={(node) => node.children}
+        rowSelection={rowSelection}
+        enableRowSelection={canSelect ? (row) => canSelect(row.id) : true}
+        toolbar={(t) => {
+          table = t;
+          return null;
+        }}
+      />,
+    );
+    expect(selectAllCheckbox(container)).toHaveAttribute("data-state", state);
+    const upstream = table!.getIsAllPageRowsSelected()
+      ? "checked"
+      : table!.getIsSomePageRowsSelected()
+        ? "indeterminate"
+        : "unchecked";
+    expect(state).toBe(upstream);
+  });
+});
+
+describe("DataTable — filter results on rows (#602)", () => {
+  it("records, then blanks, each row's filter result, and the first filter returns to page 1", async () => {
+    let table: TanstackTable<Row> | undefined;
+    render(
+      <DataTable
+        columns={columns}
+        data={Array.from({ length: 30 }, (_, i) => ({ name: `Row ${i}`, value: i }))}
+        enablePagination
+        initialView={{ pagination: { pageIndex: 2, pageSize: 10 } }}
+        toolbar={(t) => {
+          table = t;
+          return null;
+        }}
+      />,
+    );
+    const results = () =>
+      table!.getCoreRowModel().rows.map((row) => ({ ...row.columnFilters }) as object);
+    expect(table!.getState().pagination.pageIndex).toBe(2);
+    // Async: TanStack schedules the page reset after the filtered model updates.
+    await act(async () => table!.setColumnFilters([{ id: "name", value: "Row 1" }]));
+    expect(results()[0]).toEqual({ name: false });
+    expect(results()[1]).toEqual({ name: true });
+    expect(table!.getRowModel().rows).toHaveLength(10);
+    expect(table!.getPrePaginatedRowModel().rows).toHaveLength(11);
+    expect(table!.getState().pagination.pageIndex).toBe(0);
+    await act(async () => table!.setColumnFilters([]));
+    expect(results()[0]).toEqual({});
+    expect(table!.getPrePaginatedRowModel().rows).toHaveLength(30);
+  });
+
+  it("still groups by a column's own `getGroupingValue`", () => {
+    let table: TanstackTable<Row> | undefined;
+    render(
+      <DataTable
+        columns={[
+          { accessorKey: "name", header: "Name" },
+          {
+            accessorKey: "value",
+            header: "Value",
+            getGroupingValue: (row) => (row.value > 1 ? "high" : "low"),
+          },
+        ]}
+        data={data}
+        initialView={{ grouping: ["value"] }}
+        toolbar={(t) => {
+          table = t;
+          return null;
+        }}
+      />,
+    );
+    expect(table!.getGroupedRowModel().rows.map((row) => row.id)).toEqual([
+      "value:high",
+      "value:low",
+    ]);
   });
 });
 
