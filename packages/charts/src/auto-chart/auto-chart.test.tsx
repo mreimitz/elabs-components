@@ -1783,6 +1783,7 @@ describe("AutoChart selection pass-through (RM-073)", () => {
     { type: "dumbbell", series: ["sales", "target"] },
     { type: "unit" },
     { type: "treemap" },
+    { type: "waterfall" },
   ] as const)("forwards selectionStates to the $type family", ({ type, ...rest }) => {
     const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
       bottom: 300,
