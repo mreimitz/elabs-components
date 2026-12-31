@@ -5,6 +5,16 @@ const fmt = (n: number, opts?: Intl.NumberFormatOptions) =>
   new Intl.NumberFormat("en-US", opts).format(n);
 
 describe("column-meta", () => {
+  it("a whole currency amount has no stray .0 unless the column asks for decimals (#518)", () => {
+    const usd = { style: "currency", currency: "USD" } as const;
+    expect(formatCellValue(820, usd, fmt)).toBe("$820");
+    expect(formatCellValue(12.5, usd, fmt)).toBe("$12.5");
+    expect(formatCellValue(12, { ...usd, decimals: 2 }, fmt)).toBe("$12.00");
+    expect(formatCellValue(12, { ...usd, decimals: 1, optionalDecimals: false }, fmt)).toBe(
+      "$12.0",
+    );
+  });
+
   it("formatCellValue mirrors the charts valueFormat object shape", () => {
     expect(formatCellValue(1234.5, undefined, fmt)).toBe("1,234.5");
     expect(formatCellValue(1234.5, { abbreviate: false, decimals: 0 }, fmt)).toBe("1,235");

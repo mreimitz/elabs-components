@@ -148,3 +148,49 @@ export const AffordanceHintOnce: Story = {
     expect(again).not.toHaveAttribute("data-visible");
   },
 };
+
+/** With `hashKey`, the active tab follows the URL: in-page links, Back and Forward all switch it. */
+export const HashDeepLink: Story = {
+  args: { hashKey: "tour" },
+  beforeEach: () => {
+    const { pathname, search } = window.location;
+    const reset = () => window.history.replaceState(null, "", `${pathname}${search}`);
+    reset();
+    return reset;
+  },
+  decorators: [
+    (Story) => (
+      <div className="flex flex-col gap-6">
+        {/* `target="_self"`: Storybook's preview frame sets a `<base target>` of its own. */}
+        <nav aria-label="Jump to a surface" className="flex gap-4 text-body">
+          <a className="rounded-sm underline focus-ring" href="#tour=canvas" target="_self">
+            See the canvas
+          </a>
+          <a className="rounded-sm underline focus-ring" href="#tour=settings" target="_self">
+            See the settings
+          </a>
+        </nav>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const win = canvasElement.ownerDocument.defaultView!;
+    const expectTab = (name: string) =>
+      waitFor(() =>
+        expect(canvas.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true"),
+      );
+    await userEvent.click(canvas.getByRole("link", { name: "See the canvas" }));
+    await expectTab("Canvas");
+    await userEvent.click(canvas.getByRole("link", { name: "See the settings" }));
+    await expectTab("Settings");
+    win.history.back();
+    await expectTab("Canvas");
+    win.history.forward();
+    await expectTab("Settings");
+    await userEvent.click(canvas.getByRole("tab", { name: "Dashboard" }));
+    await expectTab("Dashboard");
+    await expect(win.location.hash).toBe("#tour=dashboard");
+  },
+};
