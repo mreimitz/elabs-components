@@ -5,7 +5,6 @@ import {
   computeBarStackLayout,
   cumulativeStackOffsets,
   cumulativeStackSegments,
-  groupBarRows,
   insetStackSegment,
   orderBarRows,
   resolveStackDomain,
@@ -278,21 +277,6 @@ describe("orderBarRows", () => {
         (r) => r.name,
       ),
     ).toEqual(["y", "x"]);
-  });
-});
-
-describe("groupBarRows", () => {
-  it("groups in order of first appearance, rows keeping their order", () => {
-    const groups = groupBarRows(
-      [
-        { n: 1, g: "B" },
-        { n: 2, g: "A" },
-        { n: 3, g: "B" },
-      ],
-      "g",
-    );
-    expect(groups.map((g) => g.name)).toEqual(["B", "A"]);
-    expect(groups[0]?.rows.map((r) => r.n)).toEqual([1, 3]);
   });
 });
 

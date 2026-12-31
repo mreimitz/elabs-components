@@ -68,7 +68,13 @@ brand-ui chart-for "weekday by hour ticket volume"
 Ranks `@elabs-ai/components-charts` chart containers for a free-text data-shape
 query by matching it against each container's own `@dataShape` JSDoc tag (never
 hand-typed into the manifest — see `packages/cli/lib/chart-for.mjs`). Add
-`--json` for a machine-readable `{ query, candidates }` payload. Also exposed as
+`--json` for a machine-readable `{ query, candidates, blocks }` payload.
+
+`candidates` are importable components (`kind: "component"`). `blocks` are copy-own
+registry blocks (`kind: "block"`, such as `kpi-movers-01`) whose `dataShapes` in
+`registry/registry.items.json` match the same query: install one with
+`npx shadcn@latest add https://elabs-ai.com/r/<block>.json`, never import it. The two
+lists are ranked separately, so a block never displaces a chart. Also exposed as
 the `chart_for` tool on `brand-ui mcp` (stdio), alongside `info`/`search`/`docs`/
 `tokens`/`audit`. See `skills/brand-ui/reference/chart-selection.md` for the full
 data-shape table and the chart-selection rules this command is meant to serve.

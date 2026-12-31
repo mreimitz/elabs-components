@@ -69,6 +69,8 @@ const DEFAULT_NOTE_WIDTH_PERCENT = 25;
 const MARKER_RADIUS = 8;
 /** Inset of a range / line label from its band edge, in px. */
 const LABEL_INSET = 4;
+/** How far a hanging label's box reaches above its hanging line, in px. */
+const HANGING_ASCENT = NOTE_FONT_SIZE / 5;
 /** Stripe pitch of a `pattern: "stripes"` range, in px. */
 const STRIPE_PITCH = 6;
 /**
@@ -213,6 +215,24 @@ export const LINE_LABEL_ABOVE_Y = -LABEL_INSET;
 /** The row above it, for an `x` range's label on the same host — the two never share a row. */
 export const RANGE_LABEL_ABOVE_Y = LINE_LABEL_ABOVE_Y - NOTE_FONT_SIZE - 2;
 
+/** Where a line's label prints: its end-aligned x, and its baseline as `y` + `dy`. */
+function lineLabelPoint({
+  axis,
+  position,
+  innerWidth,
+  innerHeight,
+  labelPlacement,
+}: Pick<
+  AnnotationLineMarkProps,
+  "axis" | "position" | "innerWidth" | "innerHeight" | "labelPlacement"
+>): { x: number; y: number; dy: number } {
+  if (axis === "y") return { x: innerWidth, y: position, dy: -LABEL_INSET };
+  const x = position - LABEL_INSET;
+  return labelPlacement === "above"
+    ? { x, y: LINE_LABEL_ABOVE_Y, dy: 0 }
+    : { x, y: innerHeight, dy: -LABEL_INSET };
+}
+
 /**
  * One reference line and its label — the `line` annotation's renderer. A `y`
  * line labels at its right end, above the line; an `x` line labels bottom-
@@ -232,7 +252,7 @@ export function AnnotationLineMark({
   labelPlacement = "inside",
 }: AnnotationLineMarkProps) {
   const horizontal = axis === "y";
-  const above = !horizontal && labelPlacement === "above";
+  const labelPoint = lineLabelPoint({ axis, position, innerWidth, innerHeight, labelPlacement });
   // No attributes on the group: `Grid`'s highlight rows/columns render through
   // this mark and must keep their exact DOM.
   return (
@@ -249,11 +269,11 @@ export function AnnotationLineMark({
       />
       {label ? (
         <HaloText
-          dy={above ? 0 : -LABEL_INSET}
+          dy={labelPoint.dy}
           fontSize={NOTE_FONT_SIZE}
           textAnchor="end"
-          x={horizontal ? innerWidth : position - LABEL_INSET}
-          y={horizontal ? position : above ? LINE_LABEL_ABOVE_Y : innerHeight}
+          x={labelPoint.x}
+          y={labelPoint.y}
         >
           {label}
         </HaloText>
@@ -284,6 +304,21 @@ function rangeSpan(
   return { isX, start, end };
 }
 
+/** Where a range's label prints, and whether that is the top margin (`above`). */
+function rangeLabelPoint(
+  span: { isX: boolean; start: number },
+  scales: AnnotationScales,
+): { x: number; y: number; above: boolean } {
+  // A horizontal-band host's bars fill the plot's height, so an x range's
+  // label moves into the top margin (its own row, above any x line's label).
+  const above = span.isX && scales.category === "y";
+  return {
+    x: (span.isX ? span.start : 0) + LABEL_INSET,
+    y: above ? RANGE_LABEL_ABOVE_Y : (span.isX ? 0 : span.start) + LABEL_INSET,
+    above,
+  };
+}
+
 /**
  * A range's label, painted in the `front` pass: the band itself paints under
  * the series, but its label must stay legible over a mark that covers the
@@ -296,9 +331,7 @@ function renderRangeLabelOverlay(
 ): ReactNode {
   const span = rangeSpan(annotation, scales);
   if (!span || !annotation.label) return null;
-  // A horizontal-band host's bars fill the plot's height, so an x range's
-  // label moves into the top margin (its own row, above any x line's label).
-  const above = span.isX && scales.category === "y";
+  const { x, y, above } = rangeLabelPoint(span, scales);
   return (
     <g
       data-analytic={annotation.analytic?.id}
@@ -310,8 +343,8 @@ function renderRangeLabelOverlay(
         dominantBaseline={above ? undefined : "hanging"}
         fill={chartCssVars.foregroundMuted}
         fontSize={NOTE_FONT_SIZE}
-        x={(span.isX ? span.start : 0) + LABEL_INSET}
-        y={above ? RANGE_LABEL_ABOVE_Y : (span.isX ? 0 : span.start) + LABEL_INSET}
+        x={x}
+        y={y}
       >
         {annotation.label}
       </HaloText>
@@ -369,11 +402,11 @@ function renderRange(
   );
 }
 
-function renderLine(
+/** A line's axis, pixel position and label placement; `null` when it is not drawn. */
+function linePlacement(
   annotation: ChartLineAnnotation,
-  index: number,
   scales: AnnotationScales,
-): ReactNode {
+): Required<Pick<AnnotationLineMarkProps, "axis" | "position" | "labelPlacement">> | null {
   const axis = annotation.y !== undefined ? "y" : "x";
   const position =
     axis === "y"
@@ -384,6 +417,20 @@ function renderLine(
   // drawn at all (an `"extend"` one has already grown the domain to fit).
   const limit = axis === "y" ? scales.innerHeight : scales.innerWidth;
   if (annotation.analytic && (position < -0.5 || position > limit + 0.5)) return null;
+  return {
+    axis,
+    position,
+    labelPlacement: axis === "x" && scales.category === "y" ? "above" : "inside",
+  };
+}
+
+function renderLine(
+  annotation: ChartLineAnnotation,
+  index: number,
+  scales: AnnotationScales,
+): ReactNode {
+  const placement = linePlacement(annotation, scales);
+  if (!placement) return null;
   return (
     <g
       data-analytic={annotation.analytic?.id}
@@ -393,12 +440,12 @@ function renderLine(
       key={`line-${index}`}
     >
       <AnnotationLineMark
-        axis={axis}
+        axis={placement.axis}
         innerHeight={scales.innerHeight}
         innerWidth={scales.innerWidth}
         label={annotation.label}
-        labelPlacement={axis === "x" && scales.category === "y" ? "above" : "inside"}
-        position={position}
+        labelPlacement={placement.labelPlacement}
+        position={placement.position}
         stroke={annotation.ink === "foreground" ? chartCssVars.foreground : chartCssVars.grid}
         strokeDasharray={LINE_DASH[annotation.style ?? "solid"]}
         strokeWidth={annotation.width ?? CHART_HAIRLINE_WIDTH}
@@ -516,6 +563,29 @@ function rowNoteGeometry(
   };
 }
 
+/** The box of a line's or a range's own label (plot px); `null` when it prints none. */
+function labelRect(
+  annotation: ChartLineAnnotation | ChartRangeAnnotation,
+  scales: AnnotationScales,
+  measure: MeasureNote,
+): LabelRect | null {
+  if (!annotation.label) return null;
+  const width = measure(annotation.label);
+  const height = noteLineHeight(NOTE_FONT_SIZE);
+  if (annotation.kind === "line") {
+    const placement = linePlacement(annotation, scales);
+    if (!placement) return null;
+    const { innerWidth, innerHeight } = scales;
+    const point = lineLabelPoint({ ...placement, innerWidth, innerHeight });
+    return { x: point.x - width, y: point.y + point.dy - NOTE_FONT_SIZE, width, height };
+  }
+  const span = rangeSpan(annotation, scales);
+  if (!span) return null;
+  const { x, y, above } = rangeLabelPoint(span, scales);
+  // Above the plot `y` is the baseline; inside it, the hanging line.
+  return { x, y: above ? y - NOTE_FONT_SIZE : y - HANGING_ASCENT, width, height };
+}
+
 /** Where a keyed row note puts its numbered marker: the note's own spot on the row. */
 function rowMarkerPoint(
   annotation: ChartRowAnnotation,
@@ -527,6 +597,22 @@ function rowMarkerPoint(
   return scales.category === "y"
     ? { x: scales.innerWidth - MARKER_RADIUS, y: at }
     : { x: at, y: LABEL_INSET + MARKER_RADIUS };
+}
+
+/** A numbered marker's centre before layout: its note's position, kept inside the plot. */
+function markerPoint(
+  annotation: ChartTextAnnotation | ChartRowAnnotation,
+  scales: AnnotationScales,
+): { x: number; y: number } | null {
+  const point =
+    annotation.kind === "row"
+      ? rowMarkerPoint(annotation, scales)
+      : resolveAnnotationPosition(annotation, scales);
+  if (!point) return null;
+  return {
+    x: clamp(point.x, MARKER_RADIUS, scales.innerWidth - MARKER_RADIUS),
+    y: clamp(point.y, MARKER_RADIUS, scales.innerHeight - MARKER_RADIUS),
+  };
 }
 
 function renderRow(
@@ -616,12 +702,9 @@ function renderMarker(
   annotation: ChartTextAnnotation | ChartRowAnnotation,
   index: number,
   number: number,
-  point: { x: number; y: number },
-  scales: AnnotationScales,
+  { x: cx, y: cy }: { x: number; y: number },
   lines: readonly LineConfig[],
 ): ReactNode {
-  const cx = clamp(point.x, MARKER_RADIUS, scales.innerWidth - MARKER_RADIUS);
-  const cy = clamp(point.y, MARKER_RADIUS, scales.innerHeight - MARKER_RADIUS);
   return (
     <g
       data-annotation-index={index}
@@ -749,7 +832,8 @@ function unresolvedAnchorWarnings(
  * value labels, a waterfall's value labels), nudged when they collide. A note
  * the solver cannot place is never hidden: inside an annotated container (the
  * `annotations` prop, `AutoChart`) it becomes a numbered marker listed in the
- * key; a hand-composed layer paints it where it asked to be.
+ * key; a hand-composed layer paints it where it asked to be. Markers go
+ * through the same solver, clear of every line and range label too.
  *
  * A solid range fills the pale band ink (`--chart-ring-background`); stripes
  * and reference lines paint the furniture ink (`--chart-grid`); all at full
@@ -846,6 +930,50 @@ export const ChartAnnotations = forwardRef<SVGGElement, ChartAnnotationsProps>(
       [annotations, breakpoint, demoted, basePlan],
     );
 
+    // Numbered markers step off what is already printed: the chart's own
+    // labels, every line and range label of this layer, the painted notes and
+    // each other. One the solver cannot place stays at its note's position.
+    const markers = useMemo(() => {
+      const points = new Map<number, { x: number; y: number }>();
+      if (!front) return points;
+      const boxes: AnnotationBox[] = [];
+      const printed: LabelRect[] = [...obstacles];
+      for (const { annotation, index, display } of plan) {
+        if (annotation.kind === "line" || annotation.kind === "range") {
+          const rect = labelRect(annotation, scales, measureNote);
+          if (rect) printed.push(rect);
+        } else if (display === "keyed") {
+          const point = markerPoint(annotation, scales);
+          if (!point) continue;
+          points.set(index, point);
+          boxes.push({
+            anchorSide: "left",
+            height: MARKER_RADIUS * 2,
+            id: `marker-${index}`,
+            index,
+            width: MARKER_RADIUS * 2,
+            x: point.x - MARKER_RADIUS,
+            y: point.y - MARKER_RADIUS,
+          });
+        } else if (display === "painted") {
+          const box = geometry.get(index)?.box;
+          const move = layout.moves.get(index);
+          if (box) {
+            printed.push({ ...box, x: box.x + (move?.dx ?? 0), y: box.y + (move?.dy ?? 0) });
+          }
+        }
+      }
+      const { moves } = layoutAnnotationBoxes(boxes, {
+        bounds: { x: 0, y: 0, width: scales.innerWidth, height: scales.innerHeight },
+        obstacles: printed,
+      });
+      for (const [index, { dx, dy }] of moves) {
+        const point = points.get(index);
+        if (point) points.set(index, { x: point.x + dx, y: point.y + dy });
+      }
+      return points;
+    }, [front, plan, scales, measureNote, obstacles, geometry, layout]);
+
     const ranges: ReactNode[] = [];
     const overlays: ReactNode[] = [];
     const notes: Array<{ priority: number; node: ReactNode }> = [];
@@ -864,13 +992,8 @@ export const ChartAnnotations = forwardRef<SVGGElement, ChartAnnotationsProps>(
         continue;
       }
       if (entry.display === "keyed" && entry.number !== undefined) {
-        const point =
-          annotation.kind === "row"
-            ? rowMarkerPoint(annotation, scales)
-            : resolveAnnotationPosition(annotation, scales);
-        if (point) {
-          overlays.push(renderMarker(annotation, index, entry.number, point, scales, lines));
-        }
+        const point = markers.get(index);
+        if (point) overlays.push(renderMarker(annotation, index, entry.number, point, lines));
         continue;
       }
       const g = geometry.get(index);

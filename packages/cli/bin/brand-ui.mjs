@@ -48,7 +48,8 @@ import {
 import { writeContext, checkContext } from "../lib/context.mjs";
 import { resolveAllProps } from "../lib/docgen.mjs";
 import { scanText } from "../lib/audit.mjs";
-import { matchChartFor, renderChartForText } from "../lib/chart-for.mjs";
+import { matchBlocksFor, matchChartFor, renderChartForText } from "../lib/chart-for.mjs";
+import { REGISTRY_HOMEPAGE } from "../lib/render-docs.mjs";
 import {
   ARCHETYPES,
   SHELL_IDS,
@@ -530,7 +531,8 @@ function docsJsonRecord(hit, props) {
  * chart containers for a free-text data shape. Thin renderer over
  * `matchChartFor`/`renderChartForText` (lib/chart-for.mjs); see that module for
  * the ranking rule and where `dataShapes` actually comes from (a container's own
- * `@dataShape` JSDoc tags — never hand-typed here or in the manifest).
+ * `@dataShape` JSDoc tags — never hand-typed here or in the manifest). Matching copy-own
+ * registry blocks follow as a separate list (`blocks` in --json, #572).
  */
 function cmdChartFor() {
   const query = args.join(" ");
@@ -541,8 +543,9 @@ function cmdChartFor() {
       "chart-for: no manifest (run inside the monorepo or install @elabs-ai/components-cli).",
     );
   const candidates = matchChartFor(manifest, query);
-  if (json) return out({ query, candidates });
-  console.log(renderChartForText(query, candidates));
+  const blocks = matchBlocksFor(manifest, query);
+  if (json) return out({ query, candidates, blocks });
+  console.log(renderChartForText(query, candidates, { blocks, registryBase: REGISTRY_HOMEPAGE }));
 }
 
 /**
@@ -1194,7 +1197,8 @@ const GENERAL_HELP = `brand-ui <command>
                          card where the brief one would not be smaller)
   chart-for "<shape>"    Rank @elabs-ai/components-charts chart containers for a data shape
       [--json]           ("weekday by hour ticket volume") — judge the shape first;
-                         see skills/brand-ui/reference/chart-selection.md
+                         see skills/brand-ui/reference/chart-selection.md; matching
+                         copy-own registry blocks are listed separately
   a2ui <verb>            A2UI surface v1 agent tooling — an agent-designed screen as data,
       catalog [<Type>]   rendered by <A2uiSurface> (@elabs-ai/components-ai): the types an
       schema             agent may emit (props, enums, events), the JSON Schema, a validator
@@ -1253,7 +1257,7 @@ const SUBCOMMAND_HELP = {
     "usage: brand-ui search <query> [--limit <n>] [--offset <n>]\n  Find components / hooks / registry items / archetype playbooks\n  --limit/--offset page the component and type lists (default: the first 30).",
   docs: "usage: brand-ui docs <Component...> [--json]\n  Locate a component and print its real props from source (or structured JSON with --json)",
   "chart-for":
-    'usage: brand-ui chart-for "<data shape>" [--json]\n  Rank @elabs-ai/components-charts chart containers for a data shape — see skills/brand-ui/reference/chart-selection.md',
+    'usage: brand-ui chart-for "<data shape>" [--json]\n  Rank @elabs-ai/components-charts chart containers for a data shape — see skills/brand-ui/reference/chart-selection.md\n  Matching copy-own registry blocks are listed separately (`blocks` in --json).',
   a2ui: "usage: brand-ui a2ui <catalog [<Type>]|schema|validate <file>|example> [--json]\n  Agent tooling for A2UI surfaces v1 — an agent-designed screen as data, rendered by <A2uiSurface>",
   audit:
     "usage: brand-ui audit <path> [--json] [--strict] [--register=product|brand]\n  Static token/style + content & visual anti-slop lint",

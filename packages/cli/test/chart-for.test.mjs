@@ -1,10 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { extractChartDataShapes } from "../lib/core.mjs";
-import { deviceHints, matchChartFor, queryRoles, renderChartForText } from "../lib/chart-for.mjs";
+import {
+  deviceHints,
+  matchBlocksFor,
+  matchChartFor,
+  queryRoles,
+  renderChartForText,
+} from "../lib/chart-for.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
@@ -252,4 +259,85 @@ test("a query with no device word prints no hint block", () => {
     { name: "ChoroplethChart", pkg: "p", score: 1, matchedShape: "x", avoidWhen: null },
   ]);
   assert.doesNotMatch(text, /also consider/);
+});
+
+// ── registry blocks (#572) ───────────────────────────────────────────────────
+
+const shipped = () => JSON.parse(readFileSync(join(repoRoot, "brand-ui.manifest.json"), "utf8"));
+
+test("the issue's query surfaces the cohort and movers blocks, marked as copy-own", () => {
+  const blocks = matchBlocksFor(shipped(), "monthly retention by cohort");
+  const names = blocks.map((b) => b.name);
+  assert.equal(names[0], "infographic-cohort-retention-01");
+  assert.ok(names.includes("kpi-movers-01"), names.join(","));
+  for (const b of blocks) {
+    assert.equal(b.kind, "block");
+    assert.equal("pkg" in b, false, "a block has no package to import from");
+  }
+  assert.equal(matchBlocksFor(shipped(), "top risers and fallers")[0].name, "kpi-movers-01");
+});
+
+test("blocks never change the chart ranking, even when a block scores higher", () => {
+  const manifest = shipped();
+  const { registry: _registry, ...chartsOnly } = manifest;
+  for (const q of [
+    "monthly retention by cohort",
+    "before and after revenue by team",
+    "weekday by hour ticket volume",
+    "kpi against target",
+  ]) {
+    const got = matchChartFor(manifest, q);
+    assert.deepEqual(got, matchChartFor(chartsOnly, q), q);
+    assert.ok(got.length && got.every((c) => c.kind === "component" && c.pkg), q);
+  }
+});
+
+test("matchBlocksFor skips blocks without shapes, honours its limit and tolerates no registry", () => {
+  const manifest = {
+    registry: [
+      { name: "plain", title: "Rank", description: "rank" },
+      { name: "b", title: "B", dataShapes: ["rank over periods"] },
+      { name: "a", title: "A", dataShapes: ["rank over periods"] },
+    ],
+  };
+  assert.deepEqual(
+    matchBlocksFor(manifest, "rank").map((b) => b.name),
+    ["a", "b"],
+  );
+  assert.equal(matchBlocksFor(manifest, "rank", { limit: 1 }).length, 1);
+  assert.deepEqual(matchBlocksFor(null, "rank"), []);
+  assert.deepEqual(matchBlocksFor({ packages: {} }, "rank"), []);
+});
+
+test("the text output is only extended: the chart part is unchanged and blocks get their own section", () => {
+  const query = "monthly retention by cohort";
+  const candidates = matchChartFor(shipped(), query);
+  const blocks = matchBlocksFor(shipped(), query);
+  const before = renderChartForText(query, candidates);
+  const after = renderChartForText(query, candidates, { blocks, registryBase: "https://r.test" });
+  const start = after.indexOf("\ncopy-own registry blocks (not importable");
+  const end = after.indexOf("\nPer the chart-selection rules");
+  assert.ok(start > 0 && end > start);
+  assert.equal(after.slice(0, start) + after.slice(end), before);
+  assert.match(after, /npx shadcn@latest add https:\/\/r\.test\/<block>\.json/);
+  assert.match(after, /- kpi-movers-01 {2}\(registry block, score/);
+  // No chart matched, but a block did: both facts are stated.
+  const blockOnly = renderChartForText("retention", [], { blocks });
+  assert.match(blockOnly, /no chart container declared a matching @dataShape/);
+  assert.match(blockOnly, /infographic-cohort-retention-01/);
+});
+
+test("CLI --json keeps { query, candidates } and adds blocks", () => {
+  const query = "monthly retention by cohort";
+  const stdout = execFileSync(
+    process.execPath,
+    [join(repoRoot, "packages/cli/bin/brand-ui.mjs"), "chart-for", query, "--json"],
+    { cwd: repoRoot, encoding: "utf8" },
+  );
+  const got = JSON.parse(stdout);
+  assert.deepEqual(got, {
+    query,
+    candidates: matchChartFor(shipped(), query),
+    blocks: matchBlocksFor(shipped(), query),
+  });
 });

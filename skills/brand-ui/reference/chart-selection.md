@@ -323,6 +323,11 @@ Per the chart-selection rules: compare at least 3 candidates and write down why 
 others lost — see skills/brand-ui/reference/chart-selection.md.
 ```
 
+Below the charts, a separate "copy-own registry blocks" section lists finished KPI cards
+and infographics whose authored `dataShapes` match the query (`blocks` in `--json`). Run
+the printed `npx shadcn@latest add` line to take one; a block is never an import, and it
+does not count towards the three charts you compare.
+
 28 containers carry their tags today, so this is what the command actually prints
 — the `score` is the count of your query's words that appear in the quoted shape
 text, and nothing else.

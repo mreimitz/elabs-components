@@ -218,3 +218,19 @@ test("stdio server outside any repo answers from the manifest packed with the CL
   assert.notEqual(docs.isError, true, docs.content[0].text);
   assert.match(docs.content[0].text, /Button/);
 });
+
+test("chart_for lists charts first, then copy-own registry blocks in their own section (#572)", (t) => {
+  if (!root) return t.skip("not inside the brand-ui monorepo");
+  const res = call("tools/call", {
+    name: "chart_for",
+    arguments: { shape: "monthly retention by cohort" },
+  });
+  assert.equal(res.result.content.length, 1, "still one text block");
+  const text = res.result.content[0].text;
+  assert.match(text, /^chart-for "monthly retention by cohort" — 5 candidate\(s\), ranked:/);
+  const [charts, blocks] = text.split("copy-own registry blocks (not importable");
+  assert.match(charts, /1\. \w+ {2}\(@elabs-ai\/components-charts, score/);
+  assert.doesNotMatch(charts, /kpi-movers-01/);
+  assert.match(blocks, /npx shadcn@latest add https:\/\/elabs-ai\.com\/r\/<block>\.json/);
+  assert.match(blocks, /kpi-movers-01 {2}\(registry block, score/);
+});
