@@ -7812,8 +7812,8 @@
           {
             "name": "dateFormat",
             "optional": true,
-            "type": "DateFormatPreset | ((value: Date) => string)",
-            "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), or a formatter function for full control. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
+            "type": "DateFormatPreset | Intl.DateTimeFormatOptions | ((value: Date) => string)",
+            "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), an `Intl.DateTimeFormat` options object (`{ month: \"long\" }`: plain JSON, follows the locale's own order; the hover readout uses the same options), or a formatter function for full control. Options `Intl` refuses are ignored with a development warning: the automatic rung stays. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
             "kind": "enum"
           },
           {
@@ -8283,6 +8283,12 @@
             "optional": true,
             "type": "ChartSelectionIntentHandler",
             "description": "Selection intents from the gestures `spec.selection.gestures` enables (RM-145, ADR 0040 §3) — on bar, line, area, scatter, heatmap and the distribution families. With `spec.selection` unset nothing mounts."
+          },
+          {
+            "name": "onUnmatchedRows",
+            "optional": true,
+            "type": "(report: ChartUnmatchedRows) => void",
+            "description": "`type: \"choropleth\"` only: the data rows that matched no region (#682). The map can only leave them out, so this is where a host learns that numbers are missing from it. Called after the map loaded, again whenever the outcome changes, and with empty `rows` once a report no longer holds. Never called for a map that matched from the start. WHEN TO USE. In an editor or an import check, to show which keys to fix. In development the same facts are a console warning without it."
           }
         ],
         "variants": null,
@@ -8471,9 +8477,19 @@
         "description": "A dual-axis spec with no line series cannot be drawn honestly: `ChartFallback` says so."
       },
       {
+        "id": "charts-autochart--locale-per-chart",
+        "name": "Locale Per Chart",
+        "description": "`spec.locale` sets the locale of ONE chart: the same rows read `Mai 24` and `2.000` on the left, `May 24` and `2,000` on the right, whatever the app around them uses. The third chart passes `Intl.DateTimeFormat` options as `dateFormat`, so the locale also decides the order of day, month and year."
+      },
+      {
         "id": "charts-autochart--choropleth-spec",
         "name": "Choropleth Spec",
-        "description": "`type: \"choropleth\"`: the rows join the bundled US-states map on their postal code, and a stepped quantile scale gives every class the same number of states. The map is fetched only when a spec names one, so a bar-chart spec never pays for it. At the narrow tier the colour key moves below the map and the place names step aside."
+        "description": "`type: \"choropleth\"`: the rows join the bundled US-states map, a schematic one (a square per state, not its borders), on their postal code, and a stepped quantile scale gives every class the same number of states. The map is fetched only when a spec names one, so a bar-chart spec never pays for it. At the narrow tier the colour key moves below the map and the place names step aside."
+      },
+      {
+        "id": "charts-autochart--choropleth-registered-set",
+        "name": "Choropleth Registered Set",
+        "description": "A region set the app registers by name: `ChartConfigProvider value={{ geo: { \"alpine-countries\": { load, key: \"iso\" } } }}`. The spec stays small, and its rows match on the set's own `key`. One row says `SLO` where the map says `SI`, so `onUnmatchedRows` reports it and Slovenia keeps the no-data fill."
       },
       {
         "id": "charts-autochart--choropleth-spec-without-map",
@@ -13666,8 +13682,8 @@
           {
             "name": "dateFormat",
             "optional": true,
-            "type": "DateFormatPreset | ((value: Date) => string)",
-            "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), or a formatter function for full control. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
+            "type": "DateFormatPreset | Intl.DateTimeFormatOptions | ((value: Date) => string)",
+            "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), an `Intl.DateTimeFormat` options object (`{ month: \"long\" }`: plain JSON, follows the locale's own order; the hover readout uses the same options), or a formatter function for full control. Options `Intl` refuses are ignored with a development warning: the automatic rung stays. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
             "kind": "enum"
           },
           {
@@ -19084,8 +19100,8 @@
           {
             "name": "dateFormat",
             "optional": true,
-            "type": "DateFormatPreset | ((value: Date) => string)",
-            "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), or a formatter function for full control. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
+            "type": "DateFormatPreset | Intl.DateTimeFormatOptions | ((value: Date) => string)",
+            "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), an `Intl.DateTimeFormat` options object (`{ month: \"long\" }`: plain JSON, follows the locale's own order; the hover readout uses the same options), or a formatter function for full control. Options `Intl` refuses are ignored with a development warning: the automatic rung stays. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
             "kind": "enum"
           },
           {
@@ -24878,8 +24894,8 @@
           {
             "name": "dateFormat",
             "optional": true,
-            "type": "DateFormatPreset | ((value: Date) => string)",
-            "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), or a formatter function for full control. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
+            "type": "DateFormatPreset | Intl.DateTimeFormatOptions | ((value: Date) => string)",
+            "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), an `Intl.DateTimeFormat` options object (`{ month: \"long\" }`: plain JSON, follows the locale's own order; the hover readout uses the same options), or a formatter function for full control. Options `Intl` refuses are ignored with a development warning: the automatic rung stays. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
             "kind": "enum"
           },
           {
