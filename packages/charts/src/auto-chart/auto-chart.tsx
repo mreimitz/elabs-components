@@ -21,6 +21,13 @@
  * - `"use client"` — uses hooks and relies on ResizeObserver internally.
  */
 
+import {
+  type AnnotationChangeHandler,
+  ChartEditingProvider,
+  type ChartPartSelectHandler,
+  useChartPartSelect,
+} from "../charts/annotations/chart-editing-context";
+import { ChartTitlePart } from "../charts/chart-title-part";
 import type { ScatterLabels } from "../charts/labels/point-labels";
 import { hasDisplayName, resolveSeriesLabelMode } from "../charts/labels/use-chart-labels";
 import {
@@ -1654,6 +1661,18 @@ export interface AutoChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "ti
    * distribution families. With `spec.selection` unset nothing mounts.
    */
   onSelectionIntent?: ChartSelectionIntentHandler;
+  /**
+   * Lets the reader move every `spec.annotations` entry that has an `id`, on
+   * the families that draw annotations. Write the position back into the spec:
+   * `{ ...annotation, ...position }`.
+   */
+  onAnnotationChange?: AnnotationChangeHandler;
+  /**
+   * Reports which part was selected: an axis, a series, a legend entry, an
+   * annotation with an `id`, or the title `AutoChart` draws itself. A title a
+   * `ChartFrame` draws is reported by the frame's own `onPartSelect`.
+   */
+  onPartSelect?: ChartPartSelectHandler;
 }
 
 /** The link inputs `AutoChart` forwards to its container. */
@@ -1705,6 +1724,15 @@ function resolveSpecSelection(
   };
 }
 
+/** The title `AutoChart` draws outside a frame, selectable when a host listens. */
+function AutoChartTitle({ children }: { children: ReactNode }) {
+  return (
+    <ChartTitlePart onPartSelect={useChartPartSelect()}>
+      <p className="mb-1 text-subtitle text-foreground">{children}</p>
+    </ChartTitlePart>
+  );
+}
+
 /**
  * AutoChart — smart, data-driven chart renderer.
  *
@@ -1728,6 +1756,8 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
     selectionStates,
     onDatapointClick,
     onSelectionIntent,
+    onAnnotationChange,
+    onPartSelect,
     ...props
   },
   ref,
@@ -2069,33 +2099,33 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
     </AutoChartErrorBoundary>
   );
   return (
-    <div
-      ref={ref}
-      className={cn("flex w-full flex-col", fillsFrame && "h-full min-h-0", className)}
-      {...props}
-    >
-      {/* Outside a frame, with no frame yet drawing this title as its
+    <ChartEditingProvider onAnnotationChange={onAnnotationChange} onPartSelect={onPartSelect}>
+      <div
+        ref={ref}
+        className={cn("flex w-full flex-col", fillsFrame && "h-full min-h-0", className)}
+        {...props}
+      >
+        {/* Outside a frame, with no frame yet drawing this title as its
           own header (bare, a tile with `headerSlot`, an explicit frame
           title, first paint before the frame confirms), or during SSR — this
           paragraph is the title. Once the frame confirms it draws the same
           title, this yields to it, never the other way around. */}
-      {title && !showsChromeTitle ? (
-        <p className="mb-1 text-subtitle text-foreground">{title}</p>
-      ) : null}
-      {spec.annotations?.length && ANNOTATED_CHART_TYPES.has(type) ? (
-        // Annotations — RM-111: one layout scope for the plot and its key, so
-        // the key lists the notes the layer had to demote to a marker.
-        <AnnotationLayoutProvider>
-          {chartBody}
-          <AnnotationKey annotations={spec.annotations} />
-        </AnnotationLayoutProvider>
-      ) : (
-        chartBody
-      )}
-      {showLegend && AUTO_LEGEND_FALLBACK_TYPES.has(type) ? (
-        <AutoLegend series={legendItems} />
-      ) : null}
-    </div>
+        {title && !showsChromeTitle ? <AutoChartTitle>{title}</AutoChartTitle> : null}
+        {spec.annotations?.length && ANNOTATED_CHART_TYPES.has(type) ? (
+          // Annotations — RM-111: one layout scope for the plot and its key, so
+          // the key lists the notes the layer had to demote to a marker.
+          <AnnotationLayoutProvider>
+            {chartBody}
+            <AnnotationKey annotations={spec.annotations} />
+          </AnnotationLayoutProvider>
+        ) : (
+          chartBody
+        )}
+        {showLegend && AUTO_LEGEND_FALLBACK_TYPES.has(type) ? (
+          <AutoLegend series={legendItems} />
+        ) : null}
+      </div>
+    </ChartEditingProvider>
   );
 });
 
@@ -2162,6 +2192,7 @@ function FacetedAutoChart({
   links,
   facetLegend,
 }: FacetedAutoChartProps) {
+  const onPartSelect = useChartPartSelect();
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [hiddenKeys, setHiddenKeys] = useState<ReadonlySet<string>>(NO_HIDDEN_KEYS);
   const interactive = facetLegend?.interactive ?? "none";
@@ -2238,6 +2269,12 @@ function FacetedAutoChart({
         onHover={interactive === "none" ? undefined : setHoveredIndex}
         hiddenKeys={interactive === "toggle" ? hiddenKeys : undefined}
         onToggleKey={interactive === "toggle" ? toggleKey : undefined}
+        toggleControl={interactive === "toggle" && onPartSelect ? "checkbox" : undefined}
+        onItemClick={
+          onPartSelect
+            ? (item) => onPartSelect({ kind: "legend-item", key: item.key ?? item.label })
+            : undefined
+        }
       />
       <SharedLegendHoverProvider hoveredKey={sharedHoveredKey}>{grid}</SharedLegendHoverProvider>
     </div>
