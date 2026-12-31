@@ -12,6 +12,7 @@ import {
   SITE_SAFE_PROFILE,
   validateA2uiSurface,
 } from "./core-entry";
+import type { A2uiSurfaceSpec } from "./core";
 import { SITE_SAFE_UI_BINDINGS } from "./site-safe-bindings";
 import { createA2uiCatalog } from "./ui-catalog";
 
@@ -362,11 +363,13 @@ describe("rendering", () => {
     render(
       <A2uiSurface
         catalog={catalog}
-        surface={page({
-          type: "AssetFrame",
-          props: { caption: "Pass rate", state: "ready", source: "Quality dashboard" },
-          children: [chart({})],
-        })}
+        surface={
+          page({
+            type: "AssetFrame",
+            props: { caption: "Pass rate", state: "ready", source: "Quality dashboard" },
+            children: [chart({})],
+          }) as A2uiSurfaceSpec
+        }
       />,
     );
     const figure = screen.getByRole("figure", { name: "Pass rate" });
@@ -386,10 +389,12 @@ describe("rendering", () => {
     render(
       <A2uiSurface
         catalog={createA2uiCatalog({ Hero, Link }, SLOTS)}
-        surface={page({
-          type: "Hero",
-          props: { title: "T", note: "n", actions: [link("One"), link("Two")] },
-        })}
+        surface={
+          page({
+            type: "Hero",
+            props: { title: "T", note: "n", actions: [link("One"), link("Two")] },
+          }) as A2uiSurfaceSpec
+        }
       />,
     );
     expect(screen.getByRole("navigation")).toHaveTextContent("OneTwo");
