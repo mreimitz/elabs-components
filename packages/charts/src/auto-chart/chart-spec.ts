@@ -776,7 +776,7 @@ export interface ChartSpec {
 
   // Facet — RM-120
   /**
-   * Small multiples for `line`/`area`/`bar`/`pie`: one panel per `by` column
+   * Small multiples for `line`/`area`/`bar`/`pie`/`dumbbell`: one panel per `by` column
    * value, or per series with `{ series: true }` — see {@link FacetSpec}.
    *
    * WHEN TO USE. The moment a line chart turns into spaghetti — from about
@@ -1020,7 +1020,8 @@ export interface AxisSpec {
 // Facet — RM-120
 /**
  * Small multiples (RM-120) — the serialisable subset of `ChartMultiples`,
- * honoured by `line`, `area`, `bar` and `pie` specs (ignored elsewhere). The
+ * honoured by `line`, `area`, `bar`, `pie` and `dumbbell` specs (ignored elsewhere; a
+ * dumbbell splits by a column only, since a panel needs both its measures). The
  * value-domain pin is the existing `axes.y.domain`.
  *
  * Presets:
@@ -1041,4 +1042,27 @@ export interface FacetSpec {
   baseline?: { key: string } | { series: string };
   /** Each panel's plot height (px or `{ aspect }`), per breakpoint. Default 200. */
   panelHeight?: Responsive<ChartPlotHeight>;
+
+  // Panel order, visibility and titles — #482
+  /** The narrowest panel `columns: "auto"` packs to, in px. Default 240. */
+  minPanelWidth?: number;
+  /** Reverses `sort`. */
+  reverse?: boolean;
+  /** Hovering one panel marks the same category in the others (line and area). Default `true`. */
+  syncHover?: boolean;
+  /**
+   * Shows a panel only at some widths, by panel key (the `by` value, or the series key):
+   * `{ SRAM: { base: true, narrow: false } }` hides one on phones. A panel left out always shows.
+   */
+  showAt?: Record<string, Responsive<boolean>>;
+  /**
+   * The figure beside each panel's title. `"end"`, `"delta"` and `"deltaPercent"` read the
+   * panel's first series and stay put; `"hovered"` (default) shows while a panel is hovered.
+   * `format` defaults to `valueFormat`, with a sign on a delta, and to a signed percentage for
+   * `"deltaPercent"`.
+   */
+  panelTitle?: {
+    value?: "end" | "delta" | "deltaPercent" | "hovered";
+    format?: ValueFormat;
+  };
 }

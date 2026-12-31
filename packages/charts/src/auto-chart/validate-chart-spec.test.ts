@@ -901,3 +901,74 @@ describe("validateChartSpec — waterfall and heatmap options (#679)", () => {
     ).toEqual([["highlight.categories[0]", "unknown-category", "warning"]]);
   });
 });
+
+describe("facet (#482)", () => {
+  const spec = {
+    type: "bar",
+    x: "quarter",
+    series: ["sales"],
+    data: [
+      { quarter: "Q1", region: "West", sales: 10 },
+      { quarter: "Q1", region: "East", sales: 7 },
+    ],
+  };
+  const found = (extra: object) =>
+    validateChartSpec({ ...spec, ...extra }).issues.map((i) => [i.path, i.code, i.severity]);
+
+  it("accepts every field, well formed", () => {
+    expect(
+      found({
+        facet: {
+          by: "region",
+          minPanelWidth: 180,
+          reverse: true,
+          syncHover: false,
+          showAt: { West: { base: true, narrow: false }, East: true },
+          panelTitle: { value: "deltaPercent", format: { style: "percent", decimals: 0 } },
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it.each(["scatter", "radar", "funnel"])("reports a facet that a %s ignores", (type) => {
+    expect(found({ type, facet: { by: "region" } })).toContainEqual([
+      "facet",
+      "not-applicable",
+      "warning",
+    ]);
+  });
+
+  it("reports a dumbbell split by series, and takes one split by a column", () => {
+    const dumbbell = { type: "dumbbell", series: ["sales"], y2: "sales" };
+    expect(found({ ...dumbbell, facet: { by: { series: true } } })).toContainEqual([
+      "facet",
+      "not-applicable",
+      "warning",
+    ]);
+    expect(found({ ...dumbbell, facet: { by: "region" } }).map(([path]) => path)).not.toContain(
+      "facet",
+    );
+  });
+
+  it.each([
+    ["facet", "wrong-type", "region"],
+    ["facet.by", "wrong-type", {}],
+    ["facet.minPanelWidth", "invalid-value", { by: "region", minPanelWidth: 0 }],
+    ["facet.reverse", "wrong-type", { by: "region", reverse: "yes" }],
+    ["facet.syncHover", "wrong-type", { by: "region", syncHover: 1 }],
+    ["facet.showAt", "wrong-type", { by: "region", showAt: { West: { narrow: false } } }],
+    ["facet.panelTitle", "wrong-type", { by: "region", panelTitle: "delta" }],
+    ["facet.panelTitle.value", "invalid-value", { by: "region", panelTitle: { value: "start" } }],
+  ])("refuses a malformed %s (%s)", (path, code, facet) => {
+    expect(found({ facet })).toEqual([[path, code, undefined]]);
+  });
+
+  it("warns about a panel or a column that is not there", () => {
+    expect(found({ facet: { by: "region", showAt: { South: false } } })).toEqual([
+      ["facet.showAt.South", "unknown-panel", "warning"],
+    ]);
+    expect(found({ facet: { by: "country" } })).toEqual([
+      ["facet.by", "unknown-column", "warning"],
+    ]);
+  });
+});

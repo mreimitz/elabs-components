@@ -42,7 +42,7 @@ import type { ChartDatapointClickHandler } from "../charts/chart-datapoint";
 import type { ChartHoverCategory } from "../charts/chart-hover-link";
 import type { ChartSelectionStatesResolver } from "../charts/chart-selection";
 import type { ChartSelectionIntentHandler } from "../charts/selection/types"; // Selection chrome — RM-145
-import { resolvePalette } from "../charts/chart-context";
+import { chartCssVars, resolvePalette } from "../charts/chart-context";
 import { useChartValueFormatter } from "../charts/chart-formatters";
 
 import {
@@ -155,7 +155,8 @@ import {
   resolveSpecHighlight,
   type SeriesHighlight,
 } from "./chart-spec-highlight";
-import { FACETED_CHART_TYPES, facetPanelKeys } from "./chart-spec-facet";
+import { facetPanelKeys, facetTitleFigure, isFacetApplied } from "./chart-spec-facet";
+import { FacetPanelTitle } from "../multiples/facet-panel-title";
 import {
   isChartSeriesToken,
   isChartTone,
@@ -163,7 +164,7 @@ import {
   resolveChartTone,
   type ChartTone,
 } from "../charts/chart-tone";
-import { ChartMultiples } from "../multiples/chart-multiples"; // ChartMultiples — RM-120
+import { ChartMultiples, type ChartMultiplesProps } from "../multiples/chart-multiples"; // ChartMultiples — RM-120
 import { ComposedChart } from "../charts/composed-chart"; // Dual-axis — RM-121
 import { SeriesBar } from "../charts/series-bar"; // Dual-axis — RM-121
 import {
@@ -404,7 +405,10 @@ function usesLegendEngine(type: ChartType): boolean {
 
 /** What a legend row needs of a series (or of a pie slice). */
 type AutoLegendItem = Pick<NormalizedSeries, "key" | "label" | "color"> &
-  Partial<Pick<NormalizedSeries, "fillStyle" | "dashFromIndex">>;
+  Partial<Pick<NormalizedSeries, "fillStyle" | "dashFromIndex">> & {
+    /** A hollow swatch, like the start marker of a dumbbell. */
+    isHollow?: boolean;
+  };
 
 interface AutoLegendProps {
   series: AutoLegendItem[];
@@ -470,6 +474,30 @@ function dumbbellKeys(spec: ChartSpec, series: NormalizedSeries[]): [string, str
   }
   const keyOf = (label: string) => series.find((x) => x.label === label)?.key ?? label;
   return [keyOf(ordered[0]), keyOf(ordered[1])];
+}
+
+/** The columns a dumbbell measures: its dots, or its two ends. */
+function dumbbellMeasures(spec: ChartSpec, series: NormalizedSeries[]): string[] {
+  const ends = dumbbellKeys(spec, series);
+  return dumbbellVariantOf(spec) === "dots" ? (spec.valueKeys ?? ends) : ends;
+}
+
+/**
+ * The one legend a faceted dumbbell shares, with the entries `DumbbellChart` draws for itself:
+ * one per dot column, or a hollow start and a filled end.
+ */
+function dumbbellLegendItems(spec: ChartSpec, series: NormalizedSeries[]): AutoLegendItem[] {
+  const keys = dumbbellMeasures(spec, series);
+  if (dumbbellVariantOf(spec) === "dots") {
+    const colors = resolvePalette("categorical", keys.length, { explicit: true });
+    return keys.map((key, i) => ({ key, label: key, color: colors[i % colors.length] ?? "" }));
+  }
+  return keys.map((key, i) => ({
+    key: `${i === 0 ? "start" : "end"}-${key}`,
+    label: series.find((s) => s.key === key)?.label ?? key,
+    color: chartCssVars.foreground,
+    isHollow: i === 0,
+  }));
 }
 
 // ---------------------------------------------------------------------------
@@ -1401,10 +1429,12 @@ function renderChart(
       // the "before"/"after" names a spec author gave them, falling back to
       // the bare key inside `DumbbellChart` itself when a series has none.
       const dots = variant === "dots";
-      const isHighlighted = series[0]?.highlight?.isHighlighted;
+      const { dimmed = false, isHighlighted } = series[0]?.highlight ?? {};
       return (
         <DumbbellChart
-          highlightKey={isHighlighted ? (row) => isHighlighted(row.datum) : undefined}
+          highlightKey={
+            dimmed ? NOTHING_HIGHLIGHTED : isHighlighted && ((row) => isHighlighted(row.datum))
+          }
           valueKeys={dots ? (spec.valueKeys ?? [startKey, endKey]) : undefined}
           legend={containerLegend}
           startLabel={dots ? undefined : series.find((s) => s.key === startKey)?.label}
@@ -2126,7 +2156,7 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
         // F09: one legend spans every panel, so no single number is each
         // entry's own yet. NaN is `ChartLegend`'s "no value": with
         // `legend: { values: true }` the column stays blank, never a false 0.
-        items: legendItems.map((s) => ({
+        items: (type === "dumbbell" ? dumbbellLegendItems(spec, series) : legendItems).map((s) => ({
           key: s.key,
           label: s.label,
           color: s.color,
@@ -2137,14 +2167,18 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
           ...((type === "line" || type === "area") && s.dashFromIndex === 0
             ? { marker: "dashed" as const }
             : {}),
+          ...(type === "dumbbell" && s.isHollow ? { marker: "hollow" as const } : {}),
         })),
         showValue: legendConfig?.values === true,
         title: legendConfig?.title as string | undefined,
         "aria-label": t("charts.legend.label"),
         interactive:
-          type === "pie" && legendConfig?.interactive === "toggle"
-            ? "hover"
-            : (legendConfig?.interactive ?? "hover"),
+          // A dumbbell legend keys the two ends of every row, so there is no mark to single out.
+          type === "dumbbell"
+            ? "none"
+            : type === "pie" && legendConfig?.interactive === "toggle"
+              ? "hover"
+              : (legendConfig?.interactive ?? "hover"),
       }
     : undefined;
 
@@ -2162,36 +2196,35 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
   // ── Render ────────────────────────────────────────────────────────────────
   let chartNode: ReactNode = null;
   try {
-    chartNode =
-      spec.facet && FACETED_CHART_TYPES.has(type) ? (
-        <FacetedAutoChart
-          type={type}
-          spec={spec}
-          facet={spec.facet}
-          series={series}
-          timeCoercedData={timeCoercedData}
-          yFormat={yFormat}
-          copyValueOnActivate={copyValueOnActivate}
-          links={links}
-          facetLegend={facetLegend}
-        />
-      ) : (
-        renderChart(
-          type,
-          spec,
-          series,
-          spec.data,
-          timeCoercedData,
-          effectivePlotHeight,
-          yFormat,
-          copyValueOnActivate,
-          links,
-          usesLegendEngine(type) ? showLegend : undefined,
-        )
-      );
+    chartNode = isFacetApplied(spec.facet, type) ? (
+      <FacetedAutoChart
+        type={type}
+        spec={spec}
+        facet={spec.facet}
+        series={series}
+        timeCoercedData={timeCoercedData}
+        yFormat={yFormat}
+        copyValueOnActivate={copyValueOnActivate}
+        links={links}
+        facetLegend={facetLegend}
+      />
+    ) : (
+      renderChart(
+        type,
+        spec,
+        series,
+        spec.data,
+        timeCoercedData,
+        effectivePlotHeight,
+        yFormat,
+        copyValueOnActivate,
+        links,
+        usesLegendEngine(type) ? showLegend : undefined,
+      )
+    );
     // Around every chart, not only a highlighted one: a wrapper that came and went with the
     // field would remount the chart and replay its entrance.
-    if (chartNode !== null && !(spec.facet && FACETED_CHART_TYPES.has(type))) {
+    if (chartNode !== null && !isFacetApplied(spec.facet, type)) {
       chartNode = (
         <HighlightNote
           series={series}
@@ -2424,16 +2457,37 @@ function FacetedAutoChart({
   );
   const highlightedPanels = wantedPanels?.size ? wantedPanels : null;
   const data = type === "line" || type === "area" ? timeCoercedData : spec.data;
+  const { showAt, panelTitle: titleSpec } = facet;
+  const panelTitle: ChartMultiplesProps["panelTitle"] = titleSpec
+    ? (panel, hovered) => (
+        <FacetPanelTitle
+          title={panel.title}
+          {...facetTitleFigure(titleSpec, panel.stats, hovered?.value, spec.valueFormat)}
+          currency={spec.currency}
+        />
+      )
+    : undefined;
   const grid = (
     <ChartMultiples
       baseline={facet.baseline}
       by={facet.by}
       columns={facet.columns}
       data={data}
-      dataKeys={visibleSeries.map((s) => s.key)}
+      dataKeys={
+        type === "dumbbell" ? dumbbellMeasures(spec, series) : visibleSeries.map((s) => s.key)
+      }
+      minPanelWidth={facet.minPanelWidth}
       panelHeight={facet.panelHeight}
+      panelTitle={panelTitle}
+      reverse={facet.reverse}
       scales={{ ...facet.scales, yDomain: spec.axes?.y?.domain }}
+      showAt={
+        showAt
+          ? (panel) => (Object.hasOwn(showAt, panel.key) ? showAt[panel.key] : undefined) ?? true
+          : undefined
+      }
       sort={facet.sort}
+      syncHover={facet.syncHover}
       xDataKey={spec.x}
     >
       {(panel) => {
@@ -2562,8 +2616,8 @@ function stepToneProps(tones: ChartSpec["stepTones"]) {
 }
 
 // Marks — #674
-/** `Bar highlightKey` of a series that steps back as a whole. */
-const NO_BAR = () => false;
+/** The `highlightKey` of a series, or a whole chart, that steps back. */
+const NOTHING_HIGHLIGHTED = () => false;
 
 /** `highlight` and `labels.values` as the props of one `Bar`. Neither set: no props. */
 function barMarkProps(
@@ -2573,7 +2627,7 @@ function barMarkProps(
   rows: Record<string, unknown>[],
 ): Pick<BarProps, "highlightKey" | "highlightMode" | "labels" | "valueFormat"> {
   const { highlight } = own;
-  const highlightKey = highlight?.dimmed ? NO_BAR : highlight?.isHighlighted;
+  const highlightKey = highlight?.dimmed ? NOTHING_HIGHLIGHTED : highlight?.isHighlighted;
   return {
     ...(highlightKey ? { highlightKey, highlightMode: "dim" as const } : {}),
     ...barValueLabelProps(spec, own.key, series, rows),

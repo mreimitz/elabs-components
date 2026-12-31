@@ -61,7 +61,12 @@ import {
   HIGHLIGHT_SERIES_TYPES,
   HIGHLIGHT_TYPES,
 } from "./chart-spec-highlight";
-import { FACETED_CHART_TYPES, facetPanelKeys } from "./chart-spec-facet";
+import {
+  FACET_TITLE_VALUES,
+  FACETED_CHART_TYPES,
+  facetPanelKeys,
+  isFacetApplied,
+} from "./chart-spec-facet";
 import { CHART_TONES, isChartSeriesToken, isChartTone } from "../charts/chart-tone";
 import { CHART_DEFINITIONS } from "../definitions/registry";
 import type { AnyChartDefinition } from "../definitions/define-chart";
@@ -394,6 +399,103 @@ function optionWarnings(s: ChartSpec, type: ChartType, rows: readonly unknown[])
   return out;
 }
 
+/** One boolean, or one per width tier. */
+function isResponsiveFlag(value: unknown): boolean {
+  if (typeof value === "boolean") return true;
+  if (!isPlainRow(value) || typeof value.base !== "boolean") return false;
+  return [value.medium, value.narrow].every((v) => v === undefined || typeof v === "boolean");
+}
+
+/** The first defect in the SHAPE of `facet` (#482). */
+function malformedFacet(facet: unknown): SpecIssue | null {
+  if (facet === undefined) return null;
+  if (!isPlainRow(facet)) return issue("facet", "wrong-type", `"facet" must be an object`);
+  const { by, minPanelWidth, showAt, panelTitle } = facet;
+  if (typeof by !== "string" && !(isPlainRow(by) && by.series === true)) {
+    return issue("facet.by", "wrong-type", `"facet.by" must name a column, or be { series: true }`);
+  }
+  if (
+    minPanelWidth !== undefined &&
+    !(typeof minPanelWidth === "number" && Number.isFinite(minPanelWidth) && minPanelWidth > 0)
+  ) {
+    return issue(
+      "facet.minPanelWidth",
+      "invalid-value",
+      `"facet.minPanelWidth" must be a width in px above 0 — got ${JSON.stringify(minPanelWidth)}`,
+    );
+  }
+  for (const key of ["reverse", "syncHover"] as const) {
+    if (facet[key] !== undefined && typeof facet[key] !== "boolean") {
+      return issue(`facet.${key}`, "wrong-type", `"facet.${key}" must be true or false`);
+    }
+  }
+  if (
+    showAt !== undefined &&
+    !(isPlainRow(showAt) && Object.values(showAt).every(isResponsiveFlag))
+  ) {
+    return issue(
+      "facet.showAt",
+      "wrong-type",
+      `"facet.showAt" must give each panel key true, false or { base, medium?, narrow? }`,
+    );
+  }
+  if (panelTitle === undefined) return null;
+  if (!isPlainRow(panelTitle)) {
+    return issue(
+      "facet.panelTitle",
+      "wrong-type",
+      `"facet.panelTitle" must be { value?, format? }`,
+    );
+  }
+  const { value } = panelTitle;
+  return value === undefined || FACET_TITLE_VALUES.some((known) => known === value)
+    ? null
+    : issue(
+        "facet.panelTitle.value",
+        "invalid-value",
+        `"facet.panelTitle.value" must be ${FACET_TITLE_VALUES.join(" | ")} — got ${JSON.stringify(value)}`,
+      );
+}
+
+/** Warnings for a well-formed `facet` (#482) that is ignored, or that names no panel. */
+function facetWarnings(
+  s: ChartSpec,
+  type: ChartType,
+  seriesKeys: readonly unknown[],
+  rows: readonly unknown[],
+): SpecIssue[] {
+  const { facet } = s;
+  if (!facet) return [];
+  if (!isFacetApplied(facet, type)) {
+    const message = FACETED_CHART_TYPES.has(type)
+      ? `a "${type}" splits by a column only, so one chart is drawn — name a column in "facet.by"`
+      : `"facet" is honoured by a ${[...FACETED_CHART_TYPES].join("/")} spec only — a "${type}" ignores it and draws one chart`;
+    return [issue("facet", "not-applicable", message, "warning")];
+  }
+  if (rows.length === 0) return [];
+  const panels = facetPanelKeys(facet, seriesKeys.map(String), rows.filter(isPlainRow));
+  if (panels.length === 0) {
+    return [
+      issue(
+        "facet.by",
+        "unknown-column",
+        `no row has a value in ${JSON.stringify(facet.by)}, so no panel is drawn`,
+        "warning",
+      ),
+    ];
+  }
+  return Object.keys(facet.showAt ?? {})
+    .filter((key) => !panels.includes(key))
+    .map((key) =>
+      issue(
+        `facet.showAt.${key}`,
+        "unknown-panel",
+        `there is no panel ${JSON.stringify(key)}, so this rule hides nothing`,
+        "warning",
+      ),
+    );
+}
+
 /** Chart types that paint a series in its `tone`. */
 const TONE_SPEC_TYPES: ReadonlySet<ChartType> = new Set([
   "bar",
@@ -478,7 +580,7 @@ function highlightWarnings(
           "warning",
         ),
   );
-  const facet = isPlainRow(s.facet) && FACETED_CHART_TYPES.has(type) ? s.facet : null;
+  const facet = isFacetApplied(s.facet, type) ? s.facet : null;
   if (!HIGHLIGHT_TYPES.has(type) && !(facet && highlight.panels)) {
     out.push(
       issue(
@@ -741,7 +843,7 @@ function validateChartSpecInner(spec: unknown): ValidationResult<ChartSpec> {
   }
 
   // Mark fields (#674): a wrong shape is an error; a mark that is not there only warns, below.
-  const malformed = malformedMarkField(s) ?? malformedOption(s);
+  const malformed = malformedMarkField(s) ?? malformedOption(s) ?? malformedFacet(s.facet);
   if (malformed) {
     issues.push(malformed);
     return { ok: false, issues };
@@ -898,7 +1000,11 @@ function validateChartSpecInner(spec: unknown): ValidationResult<ChartSpec> {
   }
 
   if (type !== undefined) {
-    issues.push(...markFieldWarnings(s, type, seriesKeys, rows), ...optionWarnings(s, type, rows));
+    issues.push(
+      ...markFieldWarnings(s, type, seriesKeys, rows),
+      ...optionWarnings(s, type, rows),
+      ...facetWarnings(s, type, seriesKeys, rows),
+    );
   }
 
   return { ok: true, value: s, issues };

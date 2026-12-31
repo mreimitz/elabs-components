@@ -128,6 +128,7 @@ import type { ChartMessages } from "./props/messages";
 import { ChartMessagesScope } from "./chart-messages";
 import { ReferenceRule } from "../marks/reference-rule";
 import { CHART_DASH } from "./chart-stroke";
+import { useChartFacetScope } from "./chart-config-context";
 import { LEGEND_DIM_OPACITY, SELECTION_EXCLUDED_OPACITY } from "./chart-opacity";
 import { type ChartHighlightKey, isContextMark } from "./highlight-key";
 import { useAnalyticsExtents } from "./analytics/analytics-context";
@@ -940,16 +941,19 @@ function DumbbellPlot({
   // the shared extents (the axis the annotation host resolved them on). An
   // explicit `valueAxis.range` tuple is the caller's decision and stays fixed.
   const analyticsExtents = useAnalyticsExtents();
+  // A `ChartMultiples` panel measures on the grid's domain unless the chart sets its own range.
+  const facetDomain = useChartFacetScope()?.yDomain;
+  const range = valueAxis?.range ?? facetDomain;
   const domain = useMemo(() => {
-    const base = computeDumbbellDomain(rows, valueAxis?.range);
-    if (Array.isArray(valueAxis?.range)) return base;
+    const base = computeDumbbellDomain(rows, range);
+    if (Array.isArray(range)) return base;
     return widenDomainForAnalytics(
       base,
       analyticsExtents,
       undefined,
       orientation === "horizontal" ? "x" : "y",
     );
-  }, [rows, valueAxis?.range, analyticsExtents, orientation]);
+  }, [rows, range, analyticsExtents, orientation]);
 
   // groupBy bands (RM-116): one header band per group, then its row bands —
   // byte-identical to `rows.map(row => ({ kind: "row", row }))` when `groupBy`

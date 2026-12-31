@@ -31,7 +31,6 @@ import {
   resolveResponsive,
 } from "../charts/chart-breakpoint";
 import { type ChartFacetScopeValue, useChartConfig } from "../charts/chart-config-context";
-import { useChartValueFormatter } from "../charts/chart-formatters";
 import type { ChartHoverCategory } from "../charts/chart-hover-link";
 import type { AxisDomain } from "../charts/y-axis-scales";
 import {
@@ -43,6 +42,7 @@ import {
   splitFacetRows,
 } from "./facet-layout";
 import { FacetPanel } from "./facet-panel";
+import { FacetPanelTitle } from "./facet-panel-title";
 import { tickTargetForHeight } from "../charts/tick-targets";
 import { computeFacetScales, facetValueExtent } from "./facet-scales";
 import {
@@ -206,23 +206,6 @@ function useElementWidth(): [(node: HTMLDivElement | null) => void, number] {
     return () => observer.disconnect();
   }, [node]);
   return [setNode, width];
-}
-
-function DefaultPanelTitle({ title, value }: { title: string; value: number | null | undefined }) {
-  const format = useChartValueFormatter();
-  return (
-    <div className="flex min-w-0 items-baseline justify-between gap-2">
-      <span className="truncate text-caption font-medium text-foreground">{title}</span>
-      {value != null ? (
-        <span
-          className="shrink-0 text-caption text-muted-foreground tabular-nums"
-          data-slot="chart-multiples-panel-value"
-        >
-          {format(value)}
-        </span>
-      ) : null}
-    </div>
-  );
 }
 
 function ChartMultiplesInner<T extends Record<string, unknown>>(
@@ -453,7 +436,7 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
               panelTitle ? (
                 panelTitle(panel, hovered)
               ) : (
-                <DefaultPanelTitle title={panel.title} value={hovered?.value} />
+                <FacetPanelTitle title={panel.title} value={hovered?.value} />
               )
             }
           >

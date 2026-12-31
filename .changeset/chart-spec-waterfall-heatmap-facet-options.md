@@ -9,3 +9,4 @@ A stored `ChartSpec` can express more of what the chart components already do.
 - New component props behind it: `highlightKey` on `WaterfallChart` and `DumbbellChart`, `columnHighlight` on `HeatmapChart`, `dimmed` on `PieSlice`.
 - Waterfall: `stepTones` (named theme roles; a `"negative"` step is also hatched), `connectors`, `start`, `end` and `labels.steps`. On the component, `stepFillStyle` hatches one kind of step.
 - Heatmap: `xOrder`, `yOrder`, and `labels.values: { placement: "all" }` prints every cell's value.
+- `facet` takes `minPanelWidth`, `reverse`, `syncHover`, `showAt` (by panel key) and `panelTitle` (a panel's end value, change or hovered value beside its title), and splits a dumbbell too. A `DumbbellChart` inside `ChartMultiples` now measures on the grid's shared scale unless it sets `valueAxis.range`. `validateChartSpec` reports a `facet` that the chart type ignores.

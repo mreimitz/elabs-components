@@ -1565,6 +1565,75 @@ export const FacetPanelHighlight: Story = {
   },
 };
 
+const chipPrices = [
+  { chip: "DRAM", values: [2.1, 2.6, 3.4, 5.9] },
+  { chip: "NAND", values: [38, 41, 44, 52] },
+  { chip: "HDD", values: [310, 305, 298, 281] },
+  { chip: "SRAM", values: [0.42, 0.43, 0.46, 0.5] },
+].flatMap(({ chip, values }) =>
+  values.map((price, i) => ({ chip, month: `2024-0${i * 2 + 1}-01`, price })),
+);
+
+/** The change of each panel in its title, largest first; the SRAM panel is left out on a phone. */
+export const FacetTitleAndVisibility: Story = {
+  args: {
+    spec: {
+      type: "line",
+      title: "Memory got dearer, disks did not",
+      description:
+        "Prices of four kinds of memory from January to July 2024, each on its own scale.",
+      x: "month",
+      xType: "time",
+      series: [{ key: "price", label: "Price" }],
+      data: chipPrices,
+      axes: { y: { position: "right" } },
+      facet: {
+        by: "chip",
+        columns: { base: 2, narrow: 1 },
+        scales: { y: "independent", rangeRounding: true },
+        sort: "deltaPercent",
+        panelTitle: { value: "deltaPercent" },
+        showAt: { SRAM: { base: true, narrow: false } },
+      },
+    } satisfies ChartSpec,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('[data-slot="chart-multiples-panel-value"]')?.textContent,
+      ).toBe("+181%"),
+    );
+  },
+};
+
+/** A dumbbell per year, on one shared scale and under one legend. */
+export const FacetDumbbell: Story = {
+  args: {
+    spec: {
+      type: "dumbbell",
+      title: "The pay gap closed in Sales, not in Legal",
+      description: "Hourly pay of women and men in two teams, in 2022 and 2024.",
+      x: "team",
+      series: [
+        { key: "women", label: "Women" },
+        { key: "men", label: "Men" },
+      ],
+      data: [
+        { team: "Sales", year: "2022", women: 38, men: 47 },
+        { team: "Legal", year: "2022", women: 61, men: 70 },
+        { team: "Sales", year: "2024", women: 49, men: 50 },
+        { team: "Legal", year: "2024", women: 64, men: 75 },
+      ],
+      facet: { by: "year" },
+    } satisfies ChartSpec,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-slot="dumbbell-chart"]')).toHaveLength(2),
+    );
+  },
+};
+
 /** `stepTones` paints the steps in theme roles: a negative tone is hatched too, never hue alone. */
 export const WaterfallStepOptions: Story = {
   args: {
