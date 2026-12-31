@@ -297,13 +297,16 @@ test("#671 scrollToHeading finds an explicit heading id in wysiwyg mode", async 
     />,
   );
   await waitFor(() => expect(screen.getByText("Costs")).toBeInTheDocument());
+  // The workspace takes its pre-edit baseline shortly after the editor is up.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 150)));
   act(() => {
     ref.current?.scrollToHeading("budget");
     // The caret is now in that heading, so an insert lands there.
-    ref.current?.insertAtCursor("Our ");
+    ref.current?.insertAtCursor("Sub");
   });
-  await waitFor(() => expect(onChange).toHaveBeenCalled());
-  expect(onChange.mock.lastCall?.[0]).toBe("# Plan\n\n## Our Costs {#budget}\n");
+  await waitFor(() =>
+    expect(onChange.mock.lastCall?.[0]).toBe("# Plan\n\n## SubCosts {#budget}\n"),
+  );
 });
 
 test("#273 getEditor() returns null in wysiwyg mode (source pane not mounted)", () => {

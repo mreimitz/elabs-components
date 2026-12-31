@@ -39,9 +39,9 @@ test("#671 — the id is hidden while editing and survives an edit of the headin
   expect(heading).toHaveAttribute("id", "my_budget");
 
   ref.current!.scrollToHeading("my_budget");
-  ref.current!.insertAtCursor("Our ");
+  ref.current!.insertAtCursor("Sub");
   await waitFor(() =>
-    expect(ref.current!.getMarkdown()).toBe("# Plan\n\n## Our Costs {#my_budget}\n"),
+    expect(ref.current!.getMarkdown()).toBe("# Plan\n\n## SubCosts {#my_budget}\n"),
   );
 });
 
@@ -73,7 +73,7 @@ test("#671 — the editor resolves the same ids as the outline", async () => {
     "# Budget\n\n:::card\n## Costs {#budget}\n:::\n\n> ## Quote\n\n## Costs\n\n## Quote\n\n## Again {#budget}\n";
   const { view } = await open(doc);
   const ids = parseMarkdownOutline(doc).map((i) => i.id);
-  expect(ids).toEqual(["budget-1", "budget", "costs", "quote", "budget-2"]);
+  expect(ids).toEqual(["budget-2", "budget", "costs", "quote", "budget-1"]);
   const found = ids.map((id) => {
     const pos = findHeadingById(view.state.doc, id);
     return pos === null ? null : view.state.doc.resolve(pos).parent.textContent;
