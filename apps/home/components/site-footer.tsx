@@ -74,8 +74,8 @@ export function SiteFooter() {
       </div>
       <div className="flex w-full items-center justify-between border-t border-border pt-6 text-caption text-muted-foreground">
         <span>{shellCopy.footer.license}</span>
-        <span aria-label={shellCopy.footer.versionLabel} className="tabular-nums">
-          v{cliPackageJson.version}
+        <span className="tabular-nums">
+          {shellCopy.footer.versionLabel} {cliPackageJson.version}
         </span>
       </div>
     </div>
