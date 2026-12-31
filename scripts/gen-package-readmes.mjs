@@ -51,7 +51,7 @@ const EXTRAS = {
   ],
   [`${SCOPE}/components-editor`]: [
     "`monaco-editor` is a peer — it owns `globalThis.MonacoEnvironment`, so two copies break it.",
-    "Import `.../monaco-environment` once at your app entry to enable language workers (Vite-only).",
+    "Import `.../monaco-environment` once at your app entry to enable language workers (Vite; in Next.js or webpack import `.../monaco-environment-url`).",
     "`./markdown/parse` and `./markdown/frontmatter` are pure, Monaco-free and server-safe.",
   ],
   [`${SCOPE}/components-maps`]: [

@@ -46,12 +46,18 @@ export default defineConfig([
     external: ["react", "react-dom", "monaco-editor"],
   },
   {
-    // The Vite worker wiring. `?worker` is a Vite-only import suffix that the
-    // CONSUMER's bundler must transform, so the specifiers are kept external and
-    // pass through to the output verbatim. Emitting real JS (rather than the
-    // raw .ts this used to ship via files:["src"]) means consumers don't have to
-    // transpile TypeScript out of node_modules, which most bundlers refuse to do.
-    entry: { "lib/monaco-environment": "src/lib/monaco-environment.ts" },
+    // The worker wiring, two opt-in entries. `monaco-environment` is for Vite:
+    // `?worker` is a Vite-only import suffix that the CONSUMER's bundler must
+    // transform, so those specifiers are kept external and pass through to the
+    // output verbatim. `monaco-environment-url` has no `?worker` imports; it uses
+    // `new Worker(new URL(…, import.meta.url))` for Next.js and webpack.
+    // Emitting real JS (rather than the raw .ts this used to ship via
+    // files:["src"]) means consumers don't have to transpile TypeScript out of
+    // node_modules, which most bundlers refuse to do.
+    entry: {
+      "lib/monaco-environment": "src/lib/monaco-environment.ts",
+      "lib/monaco-environment-url": "src/lib/monaco-environment-url.ts",
+    },
     format: ["esm"],
     dts: true,
     sourcemap: true,

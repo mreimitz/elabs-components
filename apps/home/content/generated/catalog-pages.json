@@ -37474,6 +37474,12 @@
             "optional": true,
             "type": "boolean",
             "description": "Reveal each direct child in turn (60 ms × `--motion-factor` apart) instead of the whole."
+          },
+          {
+            "name": "onEnter",
+            "optional": true,
+            "type": "() => void",
+            "description": "Called once, the first time any part of the element is on screen — the seam for work that should wait until the content is seen (preload an engine, start a query). It does not depend on the animation: it also fires under reduced motion, and shortly after mount for content that is already on screen. Without `IntersectionObserver` it fires on mount."
           }
         ],
         "variants": null,
@@ -37490,6 +37496,11 @@
         "id": "display-revealonenter--stagger",
         "name": "Stagger",
         "description": "Each child reveals 60 ms × `--motion-factor` after the one before."
+      },
+      {
+        "id": "display-revealonenter--on-enter",
+        "name": "On Enter",
+        "description": "`onEnter` fires once, the first time the content is on screen — the place to start a preload."
       },
       {
         "id": "display-revealonenter--dark",
@@ -38342,7 +38353,7 @@
       "antiPatterns": [
         "Passing Monaco a hardcoded theme — the bridge reads the active data-theme tokens; never override it.",
         "Using CodeEditor for read-only display — use CodeBlock (@elabs-ai/components-ai, Shiki) for non-editable code.",
-        "Forgetting the worker setup (import \"@elabs-ai/components-editor/monaco-environment\") — IntelliSense is off without it."
+        "Forgetting the worker setup (import \"@elabs-ai/components-editor/monaco-environment\" in Vite, \"@elabs-ai/components-editor/monaco-environment-url\" in Next.js or webpack) — IntelliSense is off without it."
       ]
     },
     "api": [
@@ -52753,7 +52764,7 @@
     "importFrom": null,
     "docsId": "patterns-blocks-ai-and-terminal-code-workspace--docs",
     "file": "apps/docs/stories/blocks/code-workspace.stories.tsx",
-    "summary": "Multi-file Monaco code editor with brand-ui tabs and token theming (wire @elabs-ai/components-editor/monaco-environment once at the app entry).",
+    "summary": "Multi-file Monaco code editor with brand-ui tabs and token theming (wire Monaco's workers once: @elabs-ai/components-editor/monaco-environment in Vite, @elabs-ai/components-editor/monaco-environment-url in Next.js or webpack).",
     "question": "",
     "about": "",
     "intent": null,
@@ -52768,7 +52779,7 @@
     "block": {
       "name": "code-workspace",
       "title": "Code workspace",
-      "description": "Multi-file Monaco code editor with brand-ui tabs and token theming (wire @elabs-ai/components-editor/monaco-environment once at the app entry).",
+      "description": "Multi-file Monaco code editor with brand-ui tabs and token theming (wire Monaco's workers once: @elabs-ai/components-editor/monaco-environment in Vite, @elabs-ai/components-editor/monaco-environment-url in Next.js or webpack).",
       "categories": [],
       "dependencies": [
         "@elabs-ai/components-editor",
