@@ -925,10 +925,10 @@ export type StructuredChartType = "sankey" | "network" | "tree";
 export type AnyChartType = ChartType | StructuredChartType;
 
 /** The title, text and attribution fields every structured spec shares with {@link ChartSpec}. */
-export interface StructuredChartSpecBase extends Pick<
+export type StructuredChartSpecBase = Pick<
   ChartSpec,
   "version" | "title" | "description" | "altText" | "notes" | "byline" | "source"
-> {}
+>;
 
 /** One node of a {@link SankeyChartSpec}. */
 export interface SankeySpecNode {

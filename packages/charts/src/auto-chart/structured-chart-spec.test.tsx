@@ -30,10 +30,15 @@ beforeAll(() => {
     unobserve() {}
     disconnect() {}
   } as unknown as typeof ResizeObserver;
+  // jsdom has no SVG geometry; a sankey link measures its own path.
+  if (!("getTotalLength" in Element.prototype)) {
+    Object.assign(Element.prototype, { getTotalLength: () => 0 });
+  }
 });
 
 import {
   NetworkChart,
+  type NetworkLayout,
   ParallelCoordinatesChart,
   SankeyChart,
   SankeyLink,
@@ -155,7 +160,7 @@ describe("AutoChart draws the same as the hand-composed chart", () => {
     expect(html).toMatch(/sankey-links/);
   });
 
-  it.each(["force", "circular", "arc"] as const)("network, layout %s", (layout) => {
+  it.each<NetworkLayout>(["force", "circular", "arc"])("network, layout %s", (layout) => {
     const html = regionHtml(<AutoChart spec={{ ...NETWORK, layout }} />);
     expect(html).toBe(
       regionHtml(
@@ -172,7 +177,7 @@ describe("AutoChart draws the same as the hand-composed chart", () => {
 
   it("network without a layout settles as a force layout", () => {
     expect(regionHtml(<AutoChart spec={NETWORK} />)).toBe(
-      regionHtml(<AutoChart spec={{ ...NETWORK, layout: "force" }} />),
+      regionHtml(<AutoChart spec={{ ...NETWORK, layout: "force" as const }} />),
     );
   });
 

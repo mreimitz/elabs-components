@@ -9,6 +9,7 @@ import { useMemo, type ReactNode } from "react";
 
 import {
   NetworkChart,
+  type NetworkDatapointDatum,
   SankeyChart,
   SankeyLink,
   SankeyNode,
@@ -78,7 +79,10 @@ function NetworkSpecChart({
       layout={spec.layout ?? "force"}
       links={spec.links}
       nodes={spec.nodes}
-      onDatapointClick={onDatapointClick}
+      onDatapointClick={
+        // The host's handler reads any datum; the network's own type has no index signature.
+        onDatapointClick as ChartDatapointClickHandler<NetworkDatapointDatum> | undefined
+      }
       plotHeight={plotHeight}
       valueFormat={spec.valueFormat}
     />

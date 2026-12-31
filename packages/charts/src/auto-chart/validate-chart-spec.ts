@@ -445,7 +445,7 @@ function validateChartSpecInner(spec: unknown): ValidationResult<AnyChartSpec> {
   // Parallel coordinates — #681: the container draws the first axes and stops.
   if (
     type === "parallel" &&
-    MAX_PARALLEL_SERIES !== undefined &&
+    typeof MAX_PARALLEL_SERIES === "number" &&
     seriesKeys.length > MAX_PARALLEL_SERIES
   ) {
     issues.push(

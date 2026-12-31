@@ -355,7 +355,7 @@ export const UnsupportedFallback: Story = {
   args: {
     spec: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- deliberately out-of-catalogue type so the story exercises ChartFallback
-      type: "sankey" as any,
+      type: "chord" as any,
       data: categoricalData,
       x: "quarter",
       series: [{ key: "north", label: "North" }],
@@ -367,7 +367,7 @@ export const UnsupportedFallback: Story = {
     await expect(fallback).toHaveAttribute("data-kind", "unsupported");
     await expect(fallback).toHaveTextContent("This chart can’t be displayed.");
     await expect(fallback).not.toHaveAttribute("aria-live");
-    await expect(fallback?.textContent ?? "").not.toMatch(/sankey|supported/i);
+    await expect(fallback?.textContent ?? "").not.toMatch(/chord|supported/i);
   },
 };
 
