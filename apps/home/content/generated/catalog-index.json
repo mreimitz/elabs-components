@@ -2081,7 +2081,7 @@
     "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart.",
     "question": "",
     "block": null,
-    "stories": 38,
+    "stories": 43,
     "first": "charts-autochart--line-inferred",
     "featured": 0
   },
@@ -2165,7 +2165,7 @@
     "summary": "Categorical comparison — composed from Bar + BarXAxis/BarYAxis inside its provider.",
     "question": "",
     "block": null,
-    "stories": 39,
+    "stories": 40,
     "first": "charts-barchart--default",
     "featured": 1
   },
