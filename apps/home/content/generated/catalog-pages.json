@@ -31201,13 +31201,19 @@
             "name": "href",
             "optional": true,
             "type": "string",
-            "description": "When set, the entire card becomes a keyboard-focusable link (stretched-link pattern). The visible focus ring is placed on the card via `focus-within`. Prefer a full absolute URL so the `<a>` is meaningful."
+            "description": "When set, the entire card becomes a keyboard-focusable link (stretched-link pattern). The card shows the focus ring while that link has keyboard focus. Prefer a full absolute URL so the `<a>` is meaningful."
           },
           {
             "name": "loading",
             "optional": true,
             "type": "boolean",
             "description": "Render skeleton placeholders in lieu of real content. Sets `aria-busy=\"true\"` on the card root so assistive technology knows the content is pending."
+          },
+          {
+            "name": "actions",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Controls for the card, such as Preview and Open buttons. Rendered in their own row at the card's end edge, as siblings of the title link and above it, so they stay clickable when `href` is set. The row is kept while `loading`."
           }
         ],
         "variants": null,
@@ -31248,6 +31254,26 @@
       {
         "id": "core-linkpreviewcard--long-content",
         "name": "Long Content",
+        "description": ""
+      },
+      {
+        "id": "core-linkpreviewcard--with-actions",
+        "name": "With Actions",
+        "description": ""
+      },
+      {
+        "id": "core-linkpreviewcard--with-actions-no-image",
+        "name": "With Actions No Image",
+        "description": ""
+      },
+      {
+        "id": "core-linkpreviewcard--with-actions-narrow",
+        "name": "With Actions Narrow",
+        "description": ""
+      },
+      {
+        "id": "core-linkpreviewcard--loading-with-actions",
+        "name": "Loading With Actions",
         "description": ""
       }
     ],
@@ -46409,6 +46435,16 @@
         "id": "layout-surfacetour--sticky-tabs",
         "name": "Sticky Tabs",
         "description": "The tab strip sticks at `--surface-tour-sticky-top` while the tour scrolls under it."
+      },
+      {
+        "id": "layout-surfacetour--on-decorated-ground",
+        "name": "On Decorated Ground",
+        "description": "On a textured ground the strip is transparent at rest, so the ground shows through; it turns opaque only while stuck. Here the tour scrolls inside a container, not the page."
+      },
+      {
+        "id": "layout-surfacetour--narrow-overflow",
+        "name": "Narrow Overflow",
+        "description": "On a phone the end of the strip fades only while tabs are cut off there."
       },
       {
         "id": "layout-surfacetour--affordance-hint-once",
