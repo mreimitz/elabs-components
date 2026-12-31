@@ -58,7 +58,7 @@ export const shellCopy = {
     github: "GitHub",
     npm: "npm",
     license: "MIT · by elabs-ai",
-    versionLabel: "version",
+    versionLabel: "Version",
   },
   /** Stable, external, not derived from the manifest — same standing as the "/storybook/" literal already in `app/page.tsx`. */
   links: {

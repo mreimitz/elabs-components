@@ -382,11 +382,11 @@ describe("XAxis / YAxis — width- and height-derived tick targets (RM-108)", ()
     return labels;
   }
 
-  it("ten-year daily series: ’16 ’18 ’20 ’22 ’24 at 380 px (narrow), full years 2016…2025 at 900 px", () => {
+  it("ten-year daily series: ’16 ’20 ’24 at 380 px (narrow), full years 2016…2025 at 900 px", () => {
     // 380 px forces RM-107's narrow breakpoint (`density="sm"`) explicitly —
     // jsdom never measures a real layout width, so `ChartConfigProvider`'s
     // `breakpoint` override stands in for a real narrow container here.
-    expect(paintedXLabels(380, daily10y, true)).toEqual(["’16", "’18", "’20", "’22", "’24"]);
+    expect(paintedXLabels(380, daily10y, true)).toEqual(["’16", "’20", "’24"]);
     expect(paintedXLabels(900, daily10y)).toEqual([
       "2016",
       "2017",
@@ -399,6 +399,29 @@ describe("XAxis / YAxis — width- and height-derived tick targets (RM-108)", ()
       "2024",
       "2025",
     ]);
+  });
+
+  it("never paints more than four x ticks at narrow, on any tick path (#519)", () => {
+    // Six monthly rows starting Jan 1: `Charts/Formatting`'s `AxisUnit` data.
+    const halfYear = Array.from({ length: 6 }, (_, i) => ({
+      date: new Date(2024, i, 1),
+      value: i,
+    }));
+    for (const data of [halfYear, monthly, daily10y, hourly36]) {
+      for (const axis of [<XAxis key="domain" />, <XAxis key="data" tickMode="data" />]) {
+        parentSize.width = 380;
+        const { container } = render(
+          <ChartConfigProvider value={{ breakpoint: "narrow" }}>
+            <LineChart data={data}>{axis}</LineChart>
+          </ChartConfigProvider>,
+        );
+        const count = container.querySelectorAll('[data-slot="x-axis"] span').length;
+        cleanup();
+        parentSize.width = 560;
+        expect(count).toBeGreaterThanOrEqual(2);
+        expect(count).toBeLessThanOrEqual(4);
+      }
+    }
   });
 
   it("36-hour series paints times of day, and the date where a day starts (#516)", () => {

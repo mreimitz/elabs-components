@@ -126,6 +126,76 @@ export const StickyTabs: Story = {
   },
 };
 
+/**
+ * On a textured ground the strip is transparent at rest, so the ground shows through; it turns
+ * opaque only while stuck. Here the tour scrolls inside a container, not the page.
+ */
+export const OnDecoratedGround: Story = {
+  parameters: { layout: "fullscreen" },
+  decorators: [
+    (Story) => (
+      <div
+        data-testid="scroller"
+        tabIndex={0}
+        role="region"
+        aria-label="Scrolling tour"
+        className="h-screen overflow-y-auto focus-ring-inset"
+        style={{ "--surface-tour-sticky-top": "16px" } as CSSProperties}
+      >
+        <div className="bg-grid-paper p-4">
+          <Story />
+          <div className="h-screen" />
+        </div>
+      </div>
+    ),
+  ],
+  play: async ({ canvas, canvasElement }) => {
+    const scroller = canvas.getByTestId("scroller");
+    const bar = canvasElement.querySelector<HTMLElement>('[data-slot="surface-tour-tabs"]')!;
+    const frame = canvasElement.querySelector<HTMLElement>('[data-slot="surface-tour-frame"]')!;
+    const background = () => getComputedStyle(bar).backgroundColor;
+    const layout = () => [scroller.scrollHeight, frame.offsetTop, bar.offsetHeight];
+    const transparent = "rgba(0, 0, 0, 0)";
+    const atRest = layout();
+    await expect(bar).not.toHaveAttribute("data-stuck");
+    await expect(background()).toBe(transparent);
+
+    const distance = bar.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 16;
+    scroller.scrollTop = distance + 40;
+    await waitFor(() => expect(bar).toHaveAttribute("data-stuck"));
+    await expect(background()).not.toBe(transparent);
+    await expect(layout()).toEqual(atRest);
+
+    // Just short of the sticky offset: at rest again.
+    scroller.scrollTop = distance - 4;
+    await waitFor(() => expect(bar).not.toHaveAttribute("data-stuck"));
+    await expect(background()).toBe(transparent);
+    scroller.scrollTop = 0;
+  },
+};
+
+/** On a phone the end of the strip fades only while tabs are cut off there. */
+export const NarrowOverflow: Story = {
+  globals: { viewport: { value: "mobile1", isRotated: false } },
+  args: {
+    tabs: ["Dashboard", "Canvas", "Settings", "Assistant", "Process explorer"].map((name) => ({
+      id: name,
+      label: name,
+      render: () => <Surface name={name} />,
+    })),
+  },
+  play: async ({ canvas }) => {
+    const list = canvas.getByRole("tablist");
+    const mask = () => getComputedStyle(list).maskImage;
+    await expect(window.innerWidth).toBeLessThan(768);
+    await waitFor(() => expect(mask()).toContain("gradient"));
+    list.scrollLeft = list.scrollWidth;
+    await waitFor(() => expect(mask()).toBe("none"));
+    list.scrollLeft = 0;
+    await waitFor(() => expect(mask()).toContain("gradient"));
+  },
+};
+
 /** The corner hint appears after a beat, leaves on the first interaction and stays gone this session. */
 export const AffordanceHintOnce: Story = {
   play: async ({ canvasElement }) => {
