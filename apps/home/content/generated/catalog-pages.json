@@ -6775,6 +6775,16 @@
         "description": "The same recipe from `ChartSpec.annotations`, rendered by `AutoChart`."
       },
       {
+        "id": "charts-annotations--bikes-recipe-narrow",
+        "name": "Bikes Recipe Narrow",
+        "description": "The recipe in 380 px and 288 px columns: no marker covers the ±0 or the Covid-19 label."
+      },
+      {
+        "id": "charts-annotations--marker-beside-line-label",
+        "name": "Marker Beside Line Label",
+        "description": "A note anchored where the reference line prints its label: the marker steps off the label."
+      },
+      {
         "id": "charts-annotations--desktop-only-note",
         "name": "Desktop Only Note",
         "description": "`showAt={{ base: true, narrow: false }}`: gone at narrow (no marker, no key row), still described."
