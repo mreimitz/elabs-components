@@ -49,8 +49,8 @@ export type KeptSource = {
   body?: string;
 };
 
-const OPENING = /^[ \t]*(:{2,})([^\r\n]*)/;
-const CLOSING = /\r?\n[ \t]*(:{3,})[ \t]*$/;
+const OPENING = /^[ \t]*(:{2,})([^\n]*)/;
+const CLOSING = /\n[ \t]*(:{3,})[ \t]*$/;
 
 function readSource(node: DirectiveMdast, markdown: string, topLevel: boolean) {
   let start = node.position?.start?.offset;
@@ -59,7 +59,8 @@ function readSource(node: DirectiveMdast, markdown: string, topLevel: boolean) {
   if (topLevel) while (start > 0 && /[ \t]/.test(markdown[start - 1]!)) start--;
   while (end < markdown.length && /[ \t]/.test(markdown[end]!)) end++;
 
-  const raw = markdown.slice(start, end);
+  // The serializer writes `\n`, so a kept part does too.
+  const raw = markdown.slice(start, end).replace(/\r\n?/g, "\n");
   const opening = OPENING.exec(raw);
   if (!opening) return undefined;
   const container = node.type === "containerDirective";
@@ -75,10 +76,13 @@ function readSource(node: DirectiveMdast, markdown: string, topLevel: boolean) {
     head: opening[2]!,
   };
   if (!container) return { ...source, raw };
-  // In a quote or list every line of the slice carries that block's prefix, and
-  // an unclosed directive would swallow whatever is written after it.
+  // In a quote or list every line of the slice carries that block's prefix.
+  if (!topLevel) return source;
   const closing = CLOSING.exec(raw);
-  if (!topLevel || !closing || closing[1]!.length < source.size) return source;
+  // Unclosed, it would swallow whatever is written after it: only the body is kept.
+  if (!closing || closing[1]!.length < source.size) {
+    return { ...source, body: raw.slice(opening[0].length).trimEnd() };
+  }
   return { ...source, raw, body: raw.slice(opening[0].length, closing.index) };
 }
 
@@ -165,16 +169,17 @@ export function keepSource(handler: DirectiveHandler): DirectiveHandler {
     const keep = (node as DirectiveMdast).data?.keep;
     if (keep?.raw !== undefined) return keep.raw;
     const output = handler(node, parent, state, info);
-    if (!keep || (node as DirectiveMdast).type !== "containerDirective") return output;
+    if ((node as DirectiveMdast).type !== "containerDirective") return output;
 
     const headEnd = output.indexOf("\n");
     const bodyEnd = output.lastIndexOf("\n");
     const [colons] = /^:+/.exec(output)!;
-    const head = keep.head ?? output.slice(colons.length, headEnd);
-    const body = keep.body ?? output.slice(headEnd, bodyEnd);
-    // The fence must be longer than any inside it, or an inner one closes it.
+    const head = keep?.head ?? output.slice(colons.length, headEnd);
+    const body = keep?.body ?? output.slice(headEnd, bodyEnd);
+    // The fence must be longer than any inside it, or an inner one closes it. The
+    // stock serializer only counts nesting, and a kept inner fence can be longer.
     const inner = Math.max(0, ...[...body.matchAll(/^[ \t]*(:{3,})/gm)].map((m) => m[1]!.length));
-    const fence = ":".repeat(Math.max(colons.length, keep.size ?? 0, inner + 1));
+    const fence = ":".repeat(Math.max(colons.length, keep?.size ?? 0, inner + 1));
     return `${fence}${head}${body}\n${fence}`;
   };
 }
