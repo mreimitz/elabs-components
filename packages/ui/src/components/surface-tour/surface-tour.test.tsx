@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderToString } from "react-dom/server";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import {
   AffordanceHint,
@@ -170,6 +171,51 @@ describe("SurfaceTour hash changes after load", () => {
       add.mockRestore();
       remove.mockRestore();
     }
+  });
+});
+
+describe("SurfaceTour strip", () => {
+  /** Lays the strip out `offset` px below the top of the `Tabs` root it sits in. */
+  function layOut(strip: HTMLElement, offset: number) {
+    strip.parentElement!.getBoundingClientRect = () => new DOMRect(0, 16 - offset, 300, 900);
+    strip.getBoundingClientRect = () => new DOMRect(0, 16, 300, 52);
+  }
+
+  it("is marked stuck only while displaced, in a scrolling container too", async () => {
+    const { container } = render(
+      <div data-testid="scroller">
+        <SurfaceTour tabs={makeTabs()} />
+      </div>,
+    );
+    const strip = container.querySelector<HTMLElement>('[data-slot="surface-tour-tabs"]')!;
+    const scroller = screen.getByTestId("scroller");
+    expect(strip).not.toHaveAttribute("data-stuck");
+    expect(strip.className.split(" ")).not.toContain("bg-background");
+    layOut(strip, 40);
+    fireEvent.scroll(scroller);
+    await waitFor(() => expect(strip).toHaveAttribute("data-stuck"));
+    layOut(strip, 0);
+    fireEvent.scroll(scroller);
+    await waitFor(() => expect(strip).not.toHaveAttribute("data-stuck"));
+  });
+
+  it("fades the tab list's end only while tabs are cut off there", async () => {
+    render(<SurfaceTour tabs={makeTabs()} />);
+    const list = screen.getByRole("tablist");
+    expect(list.className).not.toContain("mask-");
+    Object.defineProperty(list, "clientWidth", { value: 300 });
+    Object.defineProperty(list, "scrollWidth", { value: 500 });
+    fireEvent.scroll(list);
+    await waitFor(() => expect(list.className).toContain("mask-"));
+    list.scrollLeft = 200;
+    fireEvent.scroll(list);
+    await waitFor(() => expect(list.className).not.toContain("mask-"));
+  });
+
+  it("renders on the server, at rest", () => {
+    const html = renderToString(<SurfaceTour tabs={makeTabs()} />);
+    expect(html).toContain('data-slot="surface-tour-tabs"');
+    expect(html).not.toContain("data-stuck=");
   });
 });
 
