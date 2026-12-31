@@ -16114,7 +16114,7 @@
       {
         "id": "charts-formatting--date-ladder-short-span",
         "name": "Date Ladder Short Span",
-        "description": "A 36-hour series: the date ladder resolves to the \"hour\" rung on its own (no `dateFormat` override) — every tick reads a time of day, not a date. Fluid (`w-full`, no max-width) like `Charts/Axes`' `WidthDerivedTicks` — resize the canvas to watch the tick count (and, on a longer span, the ladder rung) track the plot's own pixel width, not the viewport."
+        "description": "A 36-hour series: the date ladder resolves to the \"hour\" rung on its own (no `dateFormat` override) — ticks read a time of day, and the tick that starts a day names the date (`Jan 2`), so the two midnights differ. Fluid (`w-full`, no max-width) like `Charts/Axes`' `WidthDerivedTicks` — resize the canvas to watch the tick count (and, on a longer span, the ladder rung) track the plot's own pixel width, not the viewport."
       },
       {
         "id": "charts-formatting--date-ladder-long-span",

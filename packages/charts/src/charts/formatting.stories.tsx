@@ -105,7 +105,8 @@ const shortSpanData = Array.from({ length: 36 }, (_, i) => ({
 
 /**
  * A 36-hour series: the date ladder resolves to the "hour" rung on its own
- * (no `dateFormat` override) — every tick reads a time of day, not a date.
+ * (no `dateFormat` override) — ticks read a time of day, and the tick that
+ * starts a day names the date (`Jan 2`), so the two midnights differ.
  * Fluid (`w-full`, no max-width) like `Charts/Axes`' `WidthDerivedTicks` —
  * resize the canvas to watch the tick count (and, on a longer span, the
  * ladder rung) track the plot's own pixel width, not the viewport.
@@ -122,6 +123,15 @@ export const DateLadderShortSpan: Story = {
       </LineChart>
     </div>
   ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => {
+      const labels = [...canvasElement.querySelectorAll('[data-slot="x-axis"] span')].map(
+        (n) => n.textContent,
+      );
+      expect(labels).toEqual(expect.arrayContaining(["Jan 1", "12:00", "Jan 2"]));
+      expect(labels).not.toContain("00:00");
+    });
+  },
 };
 
 // A real ten-year DAILY series, 2016-01-01 to 2025-12-31 (3,653 points, the
