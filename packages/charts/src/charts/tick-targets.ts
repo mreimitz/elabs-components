@@ -97,6 +97,21 @@ export function tickTargetForHeight(innerHeight: number): number {
 }
 
 /**
+ * Enforces a hard tick ceiling on a generated set. The targets above are hints a
+ * "nice" generator may exceed; a density cap (`sm`, at most four ticks) is not.
+ * Keeps every 2nd (3rd, …) entry, so the survivors stay evenly spaced and on the
+ * boundaries the generator chose. `max` unset, or a set within it, returns
+ * `ticks` itself.
+ */
+export function capTickCount<T>(ticks: T[], max: number | undefined): T[] {
+  if (max == null || ticks.length <= max) {
+    return ticks;
+  }
+  const stride = Math.ceil(ticks.length / max);
+  return ticks.filter((_, index) => index % stride === 0);
+}
+
+/**
  * One precedence for every axis: an explicit `numTicks` (the long-standing
  * override) wins, then a numeric `tickCount`, then `"auto"` → `autoTarget`.
  * A non-finite explicit value is ignored rather than trusted.

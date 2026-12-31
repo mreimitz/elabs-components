@@ -16099,7 +16099,7 @@
       {
         "id": "charts-formatting--value-format-object-spec",
         "name": "Value Format Object Spec",
-        "description": "`valueFormat` as an object spec instead of a preset string — one decimal, always-signed, a literal `\"%\"` suffix. Compare `WithPresetFormat` below: same axis, same data, only the format knob changed."
+        "description": "`valueFormat` as an object spec instead of a preset string — always abbreviated, one decimal, a literal `\"$\"` prefix. Compare `WithPresetFormat` below: same axis, same data, only the format knob changed."
       },
       {
         "id": "charts-formatting--with-preset-format",
@@ -16119,7 +16119,7 @@
       {
         "id": "charts-formatting--date-ladder-long-span",
         "name": "Date Ladder Long Span",
-        "description": "A ten-year DAILY series, fluid width like `Charts/Axes`' `WidthDerivedTicks` — resize the canvas to watch RM-108's width-derived tick target carry the RM-109 date ladder with it. The year rung's abbreviation follows the axis's own room, not the tick count: at 380 px `XAxis` is RM-107's `sm` (narrow, `cramped`) density, so `dateFormatForSpan` abbreviates — `’16 ’18 ’20 ’22 ’24`, a d3-\"nice\" 2-year calendar step; at 900 px there is room to spell the year out — `2016 2017 … 2025`, a 1-year step. Every label lands on a real calendar-year boundary (d3's own `.ticks()`, via `buildDomainTicks`'s `preferCalendarAlignment`) — no duplicate or skipped year within the step. The x axis itself stays visible at narrow — RM-107's `sm` density drops the value axis and legend only, never the category axis."
+        "description": "A ten-year DAILY series, fluid width like `Charts/Axes`' `WidthDerivedTicks` — resize the canvas to watch RM-108's width-derived tick target carry the RM-109 date ladder with it. The year rung's abbreviation follows the axis's own room, not the tick count: at 380 px `XAxis` is RM-107's `sm` (narrow, `cramped`) density, so `dateFormatForSpan` abbreviates — `’16 ’20 ’24`, a 2-year calendar step thinned to the four-tick cap; at 900 px there is room to spell the year out — `2016 2017 … 2025`, a 1-year step. Every label lands on a real calendar-year boundary (d3's own `.ticks()`, via `buildDomainTicks`'s `preferCalendarAlignment`) — no duplicate or skipped year within the step. The x axis itself stays visible at narrow — RM-107's `sm` density drops the value axis and legend only, never the category axis."
       },
       {
         "id": "charts-formatting--date-format-override",

@@ -40,9 +40,9 @@ const revenueData = [
 ];
 
 /**
- * `valueFormat` as an object spec instead of a preset string — one decimal,
- * always-signed, a literal `"%"` suffix. Compare `WithPresetFormat` below:
- * same axis, same data, only the format knob changed.
+ * `valueFormat` as an object spec instead of a preset string — always
+ * abbreviated, one decimal, a literal `"$"` prefix. Compare `WithPresetFormat`
+ * below: same axis, same data, only the format knob changed.
  */
 export const ValueFormatObjectSpec: Story = {
   render: () => (
@@ -51,11 +51,22 @@ export const ValueFormatObjectSpec: Story = {
         <Grid horizontal />
         <Line curve={curveNatural} dataKey="revenue" stroke="var(--chart-1)" />
         <XAxis />
-        <YAxis valueFormat={{ abbreviate: true, decimals: 1, sign: "always", suffix: "%" }} />
+        <YAxis valueFormat={{ abbreviate: true, decimals: 1, prefix: "$" }} />
         <ChartTooltip />
       </LineChart>
     </div>
   ),
+  play: async ({ canvasElement }) => {
+    const labels = (slot: "x-axis" | "y-axis") =>
+      [...canvasElement.querySelectorAll(`[data-slot="${slot}"] span`)].map((n) => n.textContent);
+    await waitFor(() => expect(labels("x-axis").length).toBeGreaterThan(0));
+    // A narrow chart hides its value axis and paints at most four x ticks.
+    if (canvasElement.querySelector('[data-chart-breakpoint="narrow"]')) {
+      expect(labels("x-axis").length).toBeLessThanOrEqual(4);
+      return;
+    }
+    await waitFor(() => expect(labels("y-axis")).toEqual(["$0", "$500K", "$1M", "$1.5M"]));
+  },
 };
 
 /** The `"compact"` preset string on the same axis/data, for comparison. */
@@ -141,7 +152,7 @@ const longSpanData = Array.from({ length: 3653 }, (_, i) => ({
  * RM-109 date ladder with it. The year rung's abbreviation follows the
  * axis's own room, not the tick count: at 380 px `XAxis` is RM-107's `sm`
  * (narrow, `cramped`) density, so `dateFormatForSpan` abbreviates —
- * `’16 ’18 ’20 ’22 ’24`, a d3-"nice" 2-year calendar step; at 900 px there is
+ * `’16 ’20 ’24`, a 2-year calendar step thinned to the four-tick cap; at 900 px there is
  * room to spell the year out — `2016 2017 … 2025`, a 1-year step. Every
  * label lands on a real calendar-year boundary (d3's own `.ticks()`, via
  * `buildDomainTicks`'s `preferCalendarAlignment`) — no duplicate or skipped
