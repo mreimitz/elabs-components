@@ -55,6 +55,7 @@ import {
   WATERFALL_ROW_KINDS,
 } from "./infer-chart-type";
 import {
+  drawnRows,
   HIGHLIGHT_CATEGORY_TYPES,
   HIGHLIGHT_ROW_TYPES,
   HIGHLIGHT_SERIES_TYPES,
@@ -233,10 +234,83 @@ function malformedMarkField(s: ChartSpec): SpecIssue | null {
   return null;
 }
 
+const STEP_TONE_KEYS = ["increase", "decrease", "total"] as const;
+const STEP_LABEL_VALUES: Record<string, readonly unknown[]> = {
+  totals: ["all", "totalsOnly"],
+  differences: ["absolute", "percent", "none"],
+  placement: ["inside", "outside"],
+  matchColor: [true, false],
+};
+
 /** The first defect in the SHAPE of a waterfall or heatmap option (#679). */
 function malformedOption(s: ChartSpec): SpecIssue | null {
   if (s.kindKey !== undefined && typeof s.kindKey !== "string") {
     return issue("kindKey", "wrong-type", `"kindKey" must name a column of "data"`);
+  }
+  for (const key of ["xOrder", "yOrder"] as const) {
+    const order: unknown = s[key];
+    if (order !== undefined && !(Array.isArray(order) && order.every(isText))) {
+      return issue(key, "wrong-type", `"${key}" must list labels, as text`);
+    }
+  }
+  for (const key of ["start", "end"] as const) {
+    const column: unknown = s[key];
+    if (column === undefined) continue;
+    if (
+      !isPlainRow(column) ||
+      !["undefined", "boolean"].includes(typeof column.show) ||
+      !["undefined", "string"].includes(typeof column.label)
+    ) {
+      return issue(key, "wrong-type", `"${key}" must be { show?: boolean, label?: string }`);
+    }
+  }
+  const connectors: unknown = s.connectors;
+  if (connectors !== undefined && ![true, false, "thin", "thick"].some((v) => v === connectors)) {
+    return issue(
+      "connectors",
+      "invalid-value",
+      `"connectors" must be true | false | "thin" | "thick" — got ${JSON.stringify(connectors)}`,
+    );
+  }
+  const steps: unknown = isPlainRow(s.labels) ? s.labels.steps : undefined;
+  if (steps !== undefined) {
+    if (!isPlainRow(steps)) {
+      return issue("labels.steps", "wrong-type", `"labels.steps" must be an object`);
+    }
+    for (const [key, values] of Object.entries(STEP_LABEL_VALUES)) {
+      const value = steps[key];
+      if (value === undefined ? key === "totals" : !values.some((known) => known === value)) {
+        return issue(
+          `labels.steps.${key}`,
+          "invalid-value",
+          `"labels.steps.${key}" must be ${values.join(" | ")} — got ${JSON.stringify(value)}`,
+        );
+      }
+    }
+  }
+  const tones: unknown = s.stepTones;
+  if (tones !== undefined && !isPlainRow(tones)) {
+    return issue(
+      "stepTones",
+      "wrong-type",
+      `"stepTones" must be an object: { ${STEP_TONE_KEYS.join(", ")} }`,
+    );
+  }
+  for (const [key, tone] of Object.entries(isPlainRow(tones) ? tones : {})) {
+    if (!STEP_TONE_KEYS.some((known) => known === key)) {
+      return issue(
+        `stepTones.${key}`,
+        "unknown-field",
+        `"stepTones" has no "${key}": it reads ${STEP_TONE_KEYS.join(", ")}`,
+      );
+    }
+    if (tone !== undefined && !isChartTone(tone)) {
+      return issue(
+        `stepTones.${key}`,
+        "invalid-value",
+        `"stepTones.${key}" is refused: it must be one of ${CHART_TONES.join(" | ")} — got ${JSON.stringify(tone)}`,
+      );
+    }
   }
   return null;
 }
@@ -245,16 +319,54 @@ function malformedOption(s: ChartSpec): SpecIssue | null {
 function optionWarnings(s: ChartSpec, type: ChartType, rows: readonly unknown[]): SpecIssue[] {
   const out: SpecIssue[] = [];
   const { kindKey } = s;
-  if (kindKey !== undefined && type !== "waterfall") {
+  const onlyOn = (path: string, value: unknown, owner: ChartType) => {
+    if (value === undefined || type === owner) return;
     out.push(
       issue(
-        "kindKey",
+        path,
         "not-applicable",
-        `"kindKey" is honoured by a waterfall spec only — a "${type}" ignores it`,
+        `"${path}" is honoured by a ${owner} spec only — a "${type}" ignores it`,
         "warning",
       ),
     );
-  } else if (kindKey !== undefined) {
+  };
+  for (const key of ["kindKey", "stepTones", "connectors", "start", "end"] as const) {
+    onlyOn(key, s[key], "waterfall");
+  }
+  onlyOn("labels.steps", s.labels?.steps, "waterfall");
+  const columns = { xOrder: s.x, yOrder: secondCategoricalField(s) };
+  for (const key of ["xOrder", "yOrder"] as const) {
+    const order = s[key];
+    const column = columns[key];
+    onlyOn(key, order, "heatmap");
+    if (type !== "heatmap" || !order || !column) continue;
+    const missing = rows
+      .filter(isPlainRow)
+      .map((row) => String(row[column]))
+      .find((label) => !order.includes(label));
+    if (missing !== undefined) {
+      out.push(
+        issue(
+          key,
+          "incomplete-order",
+          `"${key}" leaves out ${JSON.stringify(missing)}, so it is not drawn`,
+          "warning",
+        ),
+      );
+    }
+  }
+  const placement = s.labels?.values?.placement;
+  if ((type === "heatmap" || type === "calendar") && placement && placement !== "all") {
+    out.push(
+      issue(
+        "labels.values.placement",
+        "not-applicable",
+        `a "${type}" prints every value or none: use "all" — "${placement}" prints none`,
+        "warning",
+      ),
+    );
+  }
+  if (kindKey !== undefined && type === "waterfall") {
     const cells = rows.filter(isPlainRow).map((row) => row[kindKey]);
     const other = cells.find(
       (cell) => cell != null && cell !== "" && !WATERFALL_ROW_KINDS.some((kind) => kind === cell),
@@ -378,9 +490,10 @@ function highlightWarnings(
     );
     return out;
   }
-  const plainRows = rows.filter(isPlainRow);
-  const valuesOf = (key: string) => plainRows.map((row) => String(row[key]));
   const rowKey = HIGHLIGHT_ROW_TYPES.has(type) ? secondCategoricalField(s) : null;
+  // The rows the chart draws: a hidden column cannot be highlighted.
+  const plainRows = (rows.length > 0 ? drawnRows(s, type, rowKey) : []).filter(isPlainRow);
+  const valuesOf = (key: string) => plainRows.map((row) => String(row[key]));
   /** One list: does `type` read it, which names exist, and what to say when one does not. */
   const check = (
     key: keyof typeof HIGHLIGHT_LISTS,
@@ -389,7 +502,7 @@ function highlightWarnings(
     unknownCode: string,
     missing: (name: string) => string,
   ) => {
-    const names = highlight[key];
+    const names: readonly (string | number)[] | undefined = highlight[key];
     if (!names?.length) return;
     if (readBy !== null) {
       out.push(

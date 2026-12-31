@@ -138,6 +138,15 @@ export const WATERFALL_CHART = /* @__PURE__ */ defineChart<WaterfallChartProps>(
       tier: "advanced",
       description: "Fill of a total row.",
     }),
+    stepFillStyle: field.object({
+      fields: {
+        increase: field.enum({ values: ["solid", "hatch"] }),
+        decrease: field.enum({ values: ["solid", "hatch"] }),
+        total: field.enum({ values: ["solid", "hatch"] }),
+      },
+      tier: "advanced",
+      description: "Hatch one kind of step, so a gain and a loss read apart without colour.",
+    }),
     unit: field.number({
       tier: "advanced",
       description: "Draw each bar as a stack of rungs, one per this much value.",

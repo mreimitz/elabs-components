@@ -8,6 +8,7 @@
  */
 
 import type { ChartSpec, ChartSpecHighlight, ChartType } from "./chart-spec";
+import { waterfallRowKind } from "./infer-chart-type";
 
 /** Chart types that can set a whole series apart. */
 export const HIGHLIGHT_SERIES_TYPES: ReadonlySet<ChartType> = new Set([
@@ -59,6 +60,53 @@ export function pick(wanted: unknown, existing: ReadonlySet<string>): ReadonlySe
   if (!Array.isArray(wanted) || wanted.length === 0) return null;
   const found = new Set(wanted.map(String).filter((value) => existing.has(value)));
   return found.size === existing.size ? null : found;
+}
+
+/**
+ * The data row a waterfall's `start` or `end` acts on, or `-1` when it acts on another one: an
+ * inserted subtotal closes a grouped chart, and a sort may move the first or last step.
+ */
+function endpointIndex(spec: ChartSpec, end: "start" | "end"): number {
+  const index = end === "start" ? 0 : spec.data.length - 1;
+  const row = spec.data[index];
+  const moves = spec.sort !== undefined && spec.sort !== "data";
+  if (!row || (end === "end" && spec.groupBy !== undefined)) return -1;
+  return moves && waterfallRowKind(spec, row) === "step" ? -1 : index;
+}
+
+/**
+ * The rows `type` really draws: a waterfall without a hidden first or last column, a heatmap
+ * without the values its order leaves out. A mark that is not drawn cannot be highlighted.
+ */
+export function drawnRows(
+  spec: ChartSpec,
+  type: ChartType | null,
+  y: string | null,
+): ChartSpec["data"] {
+  if (type === "waterfall" && (spec.start?.show === false || spec.end?.show === false)) {
+    const first = spec.start?.show === false ? endpointIndex(spec, "start") : -1;
+    const last = spec.end?.show === false ? endpointIndex(spec, "end") : -1;
+    return spec.data.filter((_row, index) => index !== first && index !== last);
+  }
+  if (type === "heatmap" && (Array.isArray(spec.xOrder) || Array.isArray(spec.yOrder))) {
+    return spec.data.filter(
+      (row) =>
+        spec.xOrder?.includes(String(row?.[spec.x])) !== false &&
+        (y === null || spec.yOrder?.includes(String(row?.[y])) !== false),
+    );
+  }
+  return spec.data;
+}
+
+/** The new names `start` and `end` give two steps of a waterfall, by their name in the data. */
+export function relabelledSteps(spec: ChartSpec): ReadonlyMap<string, string> {
+  const names = new Map<string, string>();
+  for (const end of ["start", "end"] as const) {
+    const label = spec[end]?.label;
+    const row = label === undefined ? undefined : spec.data[endpointIndex(spec, end)];
+    if (row && label !== undefined) names.set(String(row[spec.x] ?? ""), label);
+  }
+  return names;
 }
 
 /**

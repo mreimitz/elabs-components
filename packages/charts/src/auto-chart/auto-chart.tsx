@@ -148,8 +148,10 @@ import { ChartDescriptionNoteContext } from "../charts/chart-a11y";
 import {
   CONTEXT_PANEL_SERIES,
   HIGHLIGHT_TYPES,
+  drawnRows,
   highlightedMarkNames,
   pick,
+  relabelledSteps,
   resolveSpecHighlight,
   type SeriesHighlight,
 } from "./chart-spec-highlight";
@@ -159,6 +161,7 @@ import {
   isChartTone,
   isNegativeTone,
   resolveChartTone,
+  type ChartTone,
 } from "../charts/chart-tone";
 import { ChartMultiples } from "../multiples/chart-multiples"; // ChartMultiples — RM-120
 import { ComposedChart } from "../charts/composed-chart"; // Dual-axis — RM-121
@@ -1300,6 +1303,9 @@ function renderChart(
           yDataKey={yKey}
           valueKey={valueKey}
           variant={type === "calendar" ? "calendar" : "matrix"}
+          xOrder={spec.xOrder}
+          yOrder={spec.yOrder}
+          labels={spec.labels?.values?.placement === "all" ? true : undefined}
           {...heatmapHighlightProps(series[0]?.highlight)}
           valueFormat={spec.valueFormat}
           accessibleLabel={spec.title}
@@ -1314,6 +1320,8 @@ function renderChart(
     case "waterfall": {
       const valueKey = series[0]?.key ?? "";
       const isHighlighted = series[0]?.highlight?.isHighlighted;
+      // The step carries its drawn name, `highlight` the one in the data.
+      const nameInData = new Map([...relabelledSteps(spec)].map(([name, drawn]) => [drawn, name]));
       const steps: WaterfallDatum[] = resolvedData.map((row) => {
         const label = String(row[x] ?? "");
         return {
@@ -1344,7 +1352,10 @@ function renderChart(
           plotHeight={plotHeight}
           orientation={orientation ?? "vertical"}
           highlightKey={
-            isHighlighted ? (step: WaterfallStep) => isHighlighted({ [x]: step.label }) : undefined
+            isHighlighted
+              ? (step: WaterfallStep) =>
+                  isHighlighted({ [x]: nameInData.get(step.label) ?? step.label })
+              : undefined
           }
           sort={waterfallSort}
           subtotalBy={spec.groupBy}
@@ -1354,6 +1365,11 @@ function renderChart(
           annotations={spec.annotations} // Annotations — RM-111: the prop paints, keys and describes.
           copyValueOnActivate={copyValueOnActivate}
           zoomToDifferences={spec.zoomToDifferences}
+          connectors={spec.connectors}
+          start={spec.start}
+          end={spec.end}
+          labels={spec.labels?.steps}
+          {...stepToneProps(spec.stepTones)}
           // WaterfallChart types its handler on its own `WaterfallStep` datum; the spec-driven
           // link is family-agnostic, so it is cast the same way `WaterfallChart` itself casts
           // an internal handler (see its own `onDatapointClick={onDatapointClick as
@@ -1894,6 +1910,7 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
   // without throwing; the guards then draw the empty box until the rest lands.
   const highlightType = spec.highlight ? highlightChartType(spec) : null;
   const highlightRowKey = highlightType === "heatmap" ? secondCategoricalField(spec) : null;
+  const highlightRows = highlightType ? drawnRows(spec, highlightType, highlightRowKey) : NO_ROWS;
   const series = useMemo(() => {
     const specSeries = Array.isArray(spec.series) ? spec.series : [];
     const keys = specSeries.map((s) => (typeof s === "string" ? s : s.key));
@@ -1908,16 +1925,16 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
             highlightType === "diverging-bar" && spec.stacked !== "diverging"
               ? keys.slice(0, 1)
               : keys,
-          rows: Array.isArray(spec.data) ? spec.data : [],
+          rows: highlightRows,
         })
       : null;
     return normalizeSeries(specSeries, highlightOf);
   }, [
     spec.series,
     spec.highlight,
-    spec.data,
     spec.x,
     spec.stacked,
+    highlightRows,
     highlightType,
     highlightRowKey,
   ]);
@@ -2176,7 +2193,12 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
     // field would remount the chart and replay its entrance.
     if (chartNode !== null && !(spec.facet && FACETED_CHART_TYPES.has(type))) {
       chartNode = (
-        <HighlightNote series={series} rows={spec.data} x={spec.x}>
+        <HighlightNote
+          series={series}
+          rows={highlightType ? highlightRows : spec.data}
+          x={spec.x}
+          renamed={type === "waterfall" ? relabelledSteps(spec) : undefined}
+        >
           {chartNode}
         </HighlightNote>
       );
@@ -2251,6 +2273,8 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
 });
 
 // Highlight — #674
+const NO_ROWS: ChartSpec["data"] = [];
+
 /** The chart type `highlight` is read for; `null` while the spec is still arriving. */
 function highlightChartType(spec: ChartSpec): ChartType | null {
   if (spec.type && !HIGHLIGHT_TYPES.has(spec.type)) return null;
@@ -2268,6 +2292,7 @@ function HighlightNote({
   rows,
   x,
   panel,
+  renamed,
   children,
 }: {
   series: readonly NormalizedSeries[];
@@ -2275,6 +2300,8 @@ function HighlightNote({
   x: string;
   /** The title of a highlighted facet panel, when the panel itself is all that is set apart. */
   panel?: string;
+  /** Categories drawn under another name than the one in the data. */
+  renamed?: ReadonlyMap<string, string>;
   children: ReactNode;
 }) {
   const { t, locale } = useLocale();
@@ -2282,16 +2309,17 @@ function HighlightNote({
     panel === undefined
       ? highlightedMarkNames(series, rows, x)
       : { series: [panel], categories: [] };
+  const categories = names?.categories.map((name) => renamed?.get(name) ?? name) ?? [];
   const list = (items: string[]) =>
     new Intl.ListFormat(locale, { type: "conjunction" }).format(items);
   const note = !names
     ? undefined
-    : names.series.length > 0 && names.categories.length > 0
+    : names.series.length > 0 && categories.length > 0
       ? t("charts.highlight.marksIn", {
           series: list(names.series),
-          categories: list(names.categories),
+          categories: list(categories),
         })
-      : t("charts.highlight.marks", { marks: list([...names.series, ...names.categories]) });
+      : t("charts.highlight.marks", { marks: list([...names.series, ...categories]) });
   return <ChartDescriptionNoteContext value={note}>{children}</ChartDescriptionNoteContext>;
 }
 
@@ -2510,6 +2538,26 @@ function heatmapHighlightProps(highlight: NormalizedSeries["highlight"]) {
     highlight: "none" as const,
     ...(rows ? { rowHighlight: (label: string) => rows.has(label) } : {}),
     ...(columns ? { columnHighlight: (label: string) => columns.has(label) } : {}),
+  };
+}
+
+// Waterfall tones — #679
+/**
+ * `stepTones` as the fills of a `WaterfallChart`. The negative tone also hatches its step, as it
+ * does a bar. A name that is not a role paints nothing: the chart keeps its own fill.
+ */
+function stepToneProps(tones: ChartSpec["stepTones"]) {
+  const fill = (tone: ChartTone | undefined) =>
+    isChartTone(tone) ? resolveChartTone(tone) : undefined;
+  const style = (tone: ChartTone | undefined) => (isNegativeTone(tone) ? "hatch" : undefined);
+  const { increase, decrease, total } = tones ?? {};
+  return {
+    positiveFill: fill(increase),
+    negativeFill: fill(decrease),
+    totalFill: fill(total),
+    stepFillStyle: [increase, decrease, total].some(isNegativeTone)
+      ? ({ increase: style(increase), decrease: style(decrease), total: style(total) } as const)
+      : undefined,
   };
 }
 

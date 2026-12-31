@@ -676,6 +676,7 @@ export {
   type WaterfallDatum,
   type WaterfallLabelsConfig,
   type WaterfallStep,
+  type WaterfallStepFillStyle,
 } from "./waterfall-chart";
 export type {
   WaterfallDataFormat,

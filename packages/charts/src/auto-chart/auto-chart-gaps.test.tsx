@@ -18,7 +18,7 @@ vi.mock("../charts/chart-parent-size", async () => {
   };
 });
 
-import { DumbbellChart, HeatmapChart, WaterfallChart } from "../charts";
+import { DumbbellChart, HeatmapChart, WaterfallChart, type WaterfallChartProps } from "../charts";
 import { SELECTION_EXCLUDED_OPACITY } from "../charts/chart-opacity";
 import { AutoChart } from "./auto-chart";
 import type { ChartSpec } from "./chart-spec";
@@ -307,5 +307,152 @@ describe("ChartSpec.highlight on facet panels", () => {
   it("dims nothing for a panel that is not there", () => {
     const root = draw(<AutoChart spec={{ ...spec("bar"), highlight: { panels: ["South"] } }} />);
     expect(root.querySelectorAll(`[opacity="${DIM}"]`)).toHaveLength(0);
+  });
+});
+
+describe("ChartSpec waterfall options", () => {
+  const steps = cash.map((row) => ({
+    label: row.item,
+    value: row.amount,
+    kind: row.role === "total" ? ("total" as const) : ("step" as const),
+  }));
+  const POSITIVE = "var(--chart-div-pos-2)";
+  const NEGATIVE = "var(--chart-div-neg-2)";
+
+  it.each<[string, Partial<ChartSpec>, Partial<WaterfallChartProps>]>([
+    ["connectors: false", { connectors: false }, { connectors: false }],
+    ["connectors: thick", { connectors: "thick" }, { connectors: "thick" }],
+    [
+      "start and end",
+      { start: { label: "January" }, end: { show: false } },
+      { start: { label: "January" }, end: { show: false } },
+    ],
+    [
+      "labels.steps",
+      { labels: { steps: { totals: "all", differences: "percent", placement: "inside" } } },
+      { labels: { totals: "all", differences: "percent", placement: "inside" } },
+    ],
+    [
+      "stepTones",
+      { stepTones: { increase: "positive", decrease: "negative", total: "series-3" } },
+      {
+        positiveFill: POSITIVE,
+        negativeFill: NEGATIVE,
+        totalFill: "var(--chart-3)",
+        stepFillStyle: { decrease: "hatch" },
+      },
+    ],
+  ])("draws %s like the component", (_label, extra, props) => {
+    const plain = plot(
+      draw(<AutoChart spec={bridge({ kindKey: "role" })} />),
+      "waterfall-chart-bars",
+    );
+    cleanup();
+    const auto = plot(
+      draw(<AutoChart spec={bridge({ kindKey: "role", ...extra })} />),
+      "waterfall-chart-bars",
+    );
+    cleanup();
+    const hand = plot(
+      draw(<WaterfallChart copyValueOnActivate data={steps} {...props} />),
+      "waterfall-chart-bars",
+    );
+    expect(auto).not.toBe(plain);
+    expect(auto).toBe(hand);
+  });
+
+  it("hatches whichever kind of step is in the negative tone", () => {
+    const root = draw(
+      <AutoChart
+        spec={bridge({
+          kindKey: "role",
+          stepTones: { increase: "negative", decrease: "positive" },
+        })}
+      />,
+    );
+    const strokes = [...root.querySelectorAll('[data-slot="waterfall-chart-step"]')].map((el) =>
+      el.getAttribute("stroke"),
+    );
+    expect(strokes).toEqual([null, NEGATIVE, null, null]);
+    expect(stepFills(root)[1]).toMatch(/^url\(#/);
+    expect(stepFills(root)[2]).toBe(POSITIVE);
+  });
+
+  it("paints nothing for a colour that is not a role", () => {
+    const stepTones = { increase: "#00ff00" } as unknown as ChartSpec["stepTones"];
+    const root = draw(<AutoChart spec={bridge({ kindKey: "role", stepTones })} />);
+    expect(stepFills(root)[1]).toBe("var(--chart-1)");
+  });
+
+  it("highlights a renamed column by its name in the data, and says the drawn one", () => {
+    const root = draw(
+      <AutoChart
+        spec={bridge({
+          ...named,
+          kindKey: "role",
+          start: { label: "January" },
+          highlight: { categories: ["Opening"] },
+        })}
+      />,
+    );
+    expect(root.querySelectorAll('[data-slot="waterfall-chart-context"]')).toHaveLength(3);
+    expect(descriptions(root)).toEqual(["By region. Highlighted: January."]);
+  });
+
+  it("dims nothing when the highlighted column is hidden", () => {
+    const root = draw(
+      <AutoChart
+        spec={bridge({
+          ...named,
+          kindKey: "role",
+          start: { show: false },
+          highlight: { categories: ["Opening"] },
+        })}
+      />,
+    );
+    expect(root.querySelector('[data-slot="waterfall-chart-context"]')).toBeNull();
+    expect(descriptions(root)).toEqual(["By region."]);
+  });
+});
+
+describe("ChartSpec heatmap options", () => {
+  it("orders the columns and rows and prints the values, like the component", () => {
+    const auto = draw(
+      <AutoChart
+        spec={heat({
+          xOrder: ["Q3", "Q1", "Q2"],
+          yOrder: ["East", "West"],
+          labels: { values: { placement: "all" } },
+        })}
+      />,
+    );
+    const axes = [...auto.querySelectorAll('[data-slot="heatmap-axes"] text')];
+    expect(axes.map((el) => el.textContent)).toEqual(["East", "West", "Q3", "Q1", "Q2"]);
+    const cells = plot(auto, "heatmap-chart");
+    cleanup();
+    const hand = draw(
+      <HeatmapChart
+        accessibleDescription="By region."
+        accessibleLabel="Sales"
+        copyValueOnActivate
+        data={grid}
+        labels
+        valueKey="sales"
+        xDataKey="quarter"
+        xOrder={["Q3", "Q1", "Q2"]}
+        yDataKey="region"
+        yOrder={["East", "West"]}
+      />,
+    );
+    expect(cells).toBe(plot(hand, "heatmap-chart"));
+    expect(cells).toContain(">13<");
+  });
+
+  it("highlights nothing in a row its order leaves out", () => {
+    const root = draw(
+      <AutoChart spec={heat({ yOrder: ["East"], highlight: { rows: ["West"] } })} />,
+    );
+    expect(outlined(root)).toEqual([0, 0, 0]);
+    expect(descriptions(root)).toEqual(["By region."]);
   });
 });

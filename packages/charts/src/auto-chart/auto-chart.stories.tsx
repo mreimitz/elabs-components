@@ -1564,3 +1564,50 @@ export const FacetPanelHighlight: Story = {
     );
   },
 };
+
+/** `stepTones` paints the steps in theme roles: a negative tone is hatched too, never hue alone. */
+export const WaterfallStepOptions: Story = {
+  args: {
+    spec: {
+      type: "waterfall",
+      title: "Cash barely moved this month",
+      description: "Cash from 120 to 118 thousand euros, with each step as a share of the total.",
+      x: "item",
+      series: ["amount"],
+      data: cashBridge,
+      kindKey: "role",
+      stepTones: { increase: "positive", decrease: "negative" },
+      start: { label: "1 January" },
+      end: { label: "31 January" },
+      connectors: "thick",
+      labels: { steps: { totals: "all", differences: "percent" } },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot="waterfall-chart-step"][stroke]'),
+      ).toHaveLength(2),
+    );
+  },
+};
+
+/** `xOrder` / `yOrder` put the grid in its own order; `labels.values` prints every cell. */
+export const HeatmapOrderAndValues: Story = {
+  args: {
+    spec: {
+      type: "heatmap",
+      title: "Visits per weekday, latest hour first",
+      description: "Visits per weekday and hour, with every value printed.",
+      x: "hour",
+      y2: "day",
+      series: ["visits"],
+      data: visitsByHour,
+      xOrder: ["18", "16", "14", "12", "10", "08"],
+      yOrder: ["Fri", "Thu", "Wed", "Tue", "Mon"],
+      labels: { values: { placement: "all" } },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+};

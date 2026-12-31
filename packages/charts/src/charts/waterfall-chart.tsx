@@ -57,7 +57,16 @@ import { useChartValueFormatter, useChartValueSetFormatter } from "./chart-forma
 import { Grid } from "./grid";
 import { isDataLabelsOn, type ChartDataLabelsConfig } from "./props/data-labels";
 import { ChartTooltip } from "./tooltip";
-import { isPaletteFill, makeSeriesPattern, seriesPatternId } from "./series-pattern";
+import {
+  HAIRLINE_HATCH_OUTLINE_WIDTH,
+  hairlineHatchId,
+  isHatchableFill,
+  isPaletteFill,
+  makeHairlineHatch,
+  makeSeriesPattern,
+  type SeriesFillStyle,
+  seriesPatternId,
+} from "./series-pattern";
 import { useHighDecoration } from "./use-high-decoration";
 import { useResolvedRadius } from "./use-resolved-radius";
 import type { ChartValueFormat } from "./value-format";
@@ -209,6 +218,16 @@ function isWaterfallLabelsConfig(
   value: boolean | WaterfallLabelsConfig | ChartDataLabelsConfig | undefined,
 ): value is WaterfallLabelsConfig {
   return typeof value === "object" && value !== null && "totals" in value;
+}
+
+/** How each kind of step is filled (`WaterfallChart stepFillStyle`). Unset kinds stay solid. */
+export interface WaterfallStepFillStyle {
+  /** An increasing step. */
+  increase?: SeriesFillStyle;
+  /** A decreasing step. */
+  decrease?: SeriesFillStyle;
+  /** A `"total"` or `"subtotal"` row. */
+  total?: SeriesFillStyle;
 }
 
 /** One connector's VALUE-space (not pixel) endpoints — the running-total
@@ -438,6 +457,7 @@ interface WaterfallBarsProps {
   zoomToDifferences?: boolean;
   labels?: WaterfallLabelsConfig;
   highlightKey?: ChartHighlightKey<WaterfallStep>;
+  stepFillStyle?: WaterfallStepFillStyle;
 }
 
 function WaterfallBars({
@@ -453,6 +473,7 @@ function WaterfallBars({
   zoomToDifferences,
   labels,
   highlightKey,
+  stepFillStyle,
 }: WaterfallBarsProps) {
   const { barScale, bandWidth, yScale, margin, orientation, innerWidth, innerHeight } = useChart();
   const isHorizontal = orientation === "horizontal";
@@ -517,6 +538,13 @@ function WaterfallBars({
       .map((color, index) => ({ color, index }))
       .filter(({ color, index }) => drawn.has(index) && isPaletteFill(color));
   }, [high, rows, positiveFill, negativeFill, totalFill]);
+  // `stepFillStyle="hatch"` (#679): the same hairline hatch a `Bar` draws, in the step's own
+  // fill. It is asked for by name, so it wins over the decoration pattern above.
+  const hatches = [
+    { color: positiveFill, style: stepFillStyle?.increase },
+    { color: negativeFill, style: stepFillStyle?.decrease },
+    { color: totalFill, style: stepFillStyle?.total },
+  ].map(({ color, style }) => (style === "hatch" && isHatchableFill(color) ? color : null));
   const patternedIndices = useMemo(
     () => new Set(patternFills.map(({ index }) => index)),
     [patternFills],
@@ -839,6 +867,13 @@ function WaterfallBars({
           )}
         </defs>
       )}
+      {hatches.some((color) => color !== null) && (
+        <defs>
+          {hatches.map((color, index) =>
+            color === null ? null : makeHairlineHatch(hairlineHatchId(index, patternScope), color),
+          )}
+        </defs>
+      )}
       {zoomedZeroPx !== null && (
         <line
           stroke="var(--chart-foreground-muted)"
@@ -852,6 +887,7 @@ function WaterfallBars({
       {geometry.map((g, i) => {
         const fill = fillForRow(g.row, positiveFill, negativeFill, totalFill);
         const rowPatternIndex = patternIndexForRow(g.row);
+        const hatch = hatches[rowPatternIndex] ?? null;
         const stepFill = patternedIndices.has(rowPatternIndex)
           ? `url(#${seriesPatternId(rowPatternIndex, patternScope)})`
           : fill;
@@ -934,8 +970,10 @@ function WaterfallBars({
           <path
             d={roundedRectPath(g.x, g.y, g.width, g.height, corners)}
             data-slot="waterfall-chart-step"
-            fill={stepFill}
+            fill={hatch ? `url(#${hairlineHatchId(rowPatternIndex, patternScope)})` : stepFill}
             onClick={onClick}
+            stroke={hatch ?? undefined}
+            strokeWidth={hatch ? HAIRLINE_HATCH_OUTLINE_WIDTH : undefined}
             style={onClick ? { cursor: "pointer" } : undefined}
           />
         );
@@ -1116,6 +1154,11 @@ export interface WaterfallChartProps
   negativeFill?: string;
   /** Fill for a `"total"` row. Default `var(--chart-foreground)`. */
   totalFill?: string;
+  /**
+   * Hatch one kind of step in its own fill: `{ decrease: "hatch" }` tells a loss from a gain
+   * without colour. Not applied to `unit` rungs. Default: every kind solid.
+   */
+  stepFillStyle?: WaterfallStepFillStyle;
   /** When set, render each bar as a counted `UnitStack` of rungs (the F9
    * look) instead of a solid capsule — one rung per `unit` of value. Off by
    * default. */
@@ -1191,6 +1234,7 @@ const WaterfallChartUnscoped = forwardRef<HTMLDivElement, WaterfallChartProps>(
       sort,
       start,
       status,
+      stepFillStyle,
       subtotalBy,
       subtotalLabel,
       totalFill,
@@ -1329,6 +1373,7 @@ const WaterfallChartUnscoped = forwardRef<HTMLDivElement, WaterfallChartProps>(
               positiveFill={positiveFill}
               rows={rows}
               showValues={showValues}
+              stepFillStyle={stepFillStyle}
               totalFill={totalFill}
               unit={unit}
               valueFormat={valueFormat}

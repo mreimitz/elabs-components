@@ -60,7 +60,12 @@ import type { ChartTooltipVariant } from "../charts/tooltip/chart-tooltip";
 import type { ChartPlotHeight } from "../charts/chart-breakpoint"; // Facet — RM-120
 import type { DualAxisOptions } from "../charts/y-axis-scales"; // Dual-axis — RM-121
 import type { FacetSort } from "../multiples/facet-sort"; // Facet — RM-120
-import type { WaterfallDataFormat, WaterfallSort } from "../charts/waterfall-steps"; // RM-122
+import type {
+  WaterfallDataFormat,
+  WaterfallEndpointOptions,
+  WaterfallSort,
+} from "../charts/waterfall-steps"; // RM-122
+import type { WaterfallLabelsConfig } from "../charts/waterfall-chart"; // #679
 import type { ContainerLegendConfig } from "../charts/legend/use-container-legend";
 // Choropleth — RM-124
 import type { FeatureCollection, Geometry } from "geojson";
@@ -242,6 +247,17 @@ export interface ChartSpecHighlight {
   rows?: (string | number)[];
   /** With `facet`: whole panels, by the `by` value (or the series key of a series facet). */
   panels?: string[];
+}
+
+// Waterfall tones — #679
+/** The theme role of each kind of waterfall step (`ChartSpec.stepTones`). */
+export interface ChartSpecStepTones {
+  /** A step up. */
+  increase?: ChartTone;
+  /** A step down. */
+  decrease?: ChartTone;
+  /** A total or subtotal. */
+  total?: ChartTone;
 }
 
 export interface ChartSpec {
@@ -799,6 +815,34 @@ export interface ChartSpec {
    * "Opening", "Closing" and any other language need this.
    */
   kindKey?: string;
+  /**
+   * `type: "waterfall"` only: the theme role each kind of step is painted in. A kind in the
+   * `"negative"` tone is also hatched, so a loss reads apart without colour. Unset kinds keep
+   * the chart's own colours.
+   *
+   * WHEN TO USE. `{ increase: "positive", decrease: "negative" }` when up is good and down is
+   * bad. Leave it out when a step has no such meaning.
+   */
+  stepTones?: ChartSpecStepTones;
+  /**
+   * `type: "waterfall"` only: the dashed line that hands one step over to the next — `true` /
+   * `"thin"` (default), `"thick"` or `false`.
+   */
+  connectors?: boolean | "thin" | "thick";
+  /** `type: "waterfall"` only: rename the first column, or hide it with `show: false`. */
+  start?: WaterfallEndpointOptions;
+  /** `type: "waterfall"` only: rename the last column, or hide it with `show: false`. */
+  end?: WaterfallEndpointOptions;
+  /**
+   * `type: "heatmap"` only: the columns, in the order they are drawn. A value that is not
+   * listed is not drawn.
+   *
+   * WHEN TO USE. When the labels have an order of their own (weekdays, sizes) and the rows of
+   * `data` do not arrive in it.
+   */
+  xOrder?: string[];
+  /** `type: "heatmap"` only: `xOrder` for the rows of the grid. */
+  yOrder?: string[];
 
   // Category scrolling — RM-141
   /**
@@ -900,6 +944,7 @@ export interface ChartLabelsSpec {
   series?: Responsive<SeriesLabelMode>;
   /**
    * line / area / bar / diverging-bar: automatic value labels on every series — `{ placement: "first" | "last" | "all" | "peaks", count?, minGap?, outline?, matchColor?, format? }`.
+   * A heatmap or calendar (#679) reads `placement: "all"` only, which prints every cell's value.
    * On bars (#674) `"first"` / `"last"` count in drawn order, `minGap` defaults to 1, `format`
    * defaults to the chart's `valueFormat`, and `outline` / `matchColor` are ignored.
    *
@@ -913,6 +958,14 @@ export interface ChartLabelsSpec {
   // Pie slices — RM-114
   /** pie/donut: slice labels — see {@link ChartSpecPieLabels}. Ignored elsewhere. */
   slices?: ChartSpecPieLabels;
+
+  // WaterfallChart — #679
+  /**
+   * waterfall: which steps print a value, and how — `{ totals: "all" | "totalsOnly",
+   * differences?: "absolute" | "percent" | "none", placement?: "inside" | "outside",
+   * matchColor? }`. Unset: every step prints its signed value.
+   */
+  steps?: WaterfallLabelsConfig;
 
   // BarChart — RM-113
   /** bar: the grey label on each `comparison` column — `"value"` | `"difference"` | `"none"` (default). */

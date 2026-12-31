@@ -809,3 +809,95 @@ describe("validateChartSpec — highlight on rows, steps, cells and panels (#679
     ]);
   });
 });
+
+describe("validateChartSpec — waterfall and heatmap options (#679)", () => {
+  const bridge = {
+    type: "waterfall",
+    data: [
+      { item: "Total", amount: 100 },
+      { item: "Costs", amount: -30 },
+    ],
+    x: "item",
+    series: ["amount"],
+  };
+  const cells = {
+    type: "heatmap",
+    data: [
+      { quarter: "Q1", region: "West", sales: 4 },
+      { quarter: "Q2", region: "East", sales: 6 },
+    ],
+    x: "quarter",
+    y2: "region",
+    series: ["sales"],
+  };
+  const found = (spec: object) =>
+    validateChartSpec(spec).issues.map((i) => [i.path, i.code, i.severity]);
+
+  it("accepts every option on its own chart", () => {
+    expect(
+      found({
+        ...bridge,
+        stepTones: { increase: "positive", decrease: "negative", total: "series-3" },
+        connectors: "thick",
+        start: { label: "Opening" },
+        end: { show: false },
+        labels: { steps: { totals: "all", differences: "percent" } },
+      }),
+    ).toEqual([]);
+    expect(
+      found({
+        ...cells,
+        xOrder: ["Q2", "Q1"],
+        yOrder: ["West", "East"],
+        labels: { values: { placement: "all" } },
+      }),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["stepTones.decrease", "invalid-value", { stepTones: { decrease: "#ff0000" } }],
+    ["stepTones.down", "unknown-field", { stepTones: { down: "negative" } }],
+    ["stepTones", "wrong-type", { stepTones: "negative" }],
+    ["connectors", "invalid-value", { connectors: "dotted" }],
+    ["start", "wrong-type", { start: "Opening" }],
+    ["end", "wrong-type", { end: { label: 3 } }],
+    ["xOrder", "wrong-type", { xOrder: "Q1" }],
+    ["labels.steps.totals", "invalid-value", { labels: { steps: { totals: "some" } } }],
+    ["labels.steps.totals", "invalid-value", { labels: { steps: { placement: "inside" } } }],
+  ])("refuses a malformed %s (%s)", (path, code, extra) => {
+    expect(found({ ...bridge, ...extra })).toEqual([[path, code, undefined]]);
+  });
+
+  it("warns on a chart that ignores the option", () => {
+    const options = {
+      stepTones: { decrease: "negative" },
+      connectors: false,
+      start: {},
+      end: {},
+      labels: { steps: { totals: "all" } },
+      xOrder: ["Total", "Costs"],
+    };
+    expect(found({ ...bridge, type: "bar", ...options })).toEqual(
+      ["stepTones", "connectors", "start", "end", "labels.steps", "xOrder"].map((path) => [
+        path,
+        "not-applicable",
+        "warning",
+      ]),
+    );
+  });
+
+  it("warns about a value an order leaves out, and labels a heatmap cannot place", () => {
+    expect(found({ ...cells, yOrder: ["West"] })).toEqual([
+      ["yOrder", "incomplete-order", "warning"],
+    ]);
+    expect(found({ ...cells, labels: { values: { placement: "peaks" } } })).toEqual([
+      ["labels.values.placement", "not-applicable", "warning"],
+    ]);
+  });
+
+  it("does not find a highlight on a column that is hidden", () => {
+    expect(
+      found({ ...bridge, start: { show: false }, highlight: { categories: ["Total"] } }),
+    ).toEqual([["highlight.categories[0]", "unknown-category", "warning"]]);
+  });
+});
