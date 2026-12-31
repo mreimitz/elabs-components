@@ -26,6 +26,20 @@ describe("ChartTooltipContent", () => {
     expect(screen.getByText("9,876")).toBeInTheDocument();
   });
 
+  it("prints a whole currency value in full, without a trailing .0 (#518)", () => {
+    render(
+      <ChartTooltipContent
+        rows={[
+          { color: "#4f81c4", label: "Revenue", value: 1_102_900 },
+          { color: "#e37c2f", label: "Cost", value: 1234.5 },
+        ]}
+        valueFormat="currency"
+      />,
+    );
+    expect(screen.getByText("$1,102,900")).toBeInTheDocument();
+    expect(screen.getByText("$1,234.5")).toBeInTheDocument();
+  });
+
   it("renders optional children", () => {
     render(
       <ChartTooltipContent rows={rows}>
