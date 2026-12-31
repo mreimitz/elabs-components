@@ -140,15 +140,16 @@ function renderPropValue(value: A2uiPropValue, path: string, ctx: RenderCtx): un
 }
 
 function renderNode(node: A2uiNode, path: string, ctx: RenderCtx): ReactNode {
-  if (typeof node === "string" || typeof node === "number") return node;
   if (ctx.invalid.has(path)) return null;
+  if (typeof node === "string" || typeof node === "number") return node;
   const entry = ctx.catalog[node.type];
   if (!entry) return null;
   const props: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(node.props ?? {})) {
     const schema = entry.schema.props[name];
     props[name] =
-      schema?.type === "node" ? renderPropValue(value, `${path}.props.${name}`, ctx) : value;
+      schema?.type === "node" || entry.schema.slots?.[name]
+        ? renderPropValue(value, `${path}.props.${name}`, ctx) : value;
   }
   for (const [event, action] of Object.entries(node.on ?? {})) {
     const handlerName = entry.schema.events[event];

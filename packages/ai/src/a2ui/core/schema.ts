@@ -9,7 +9,11 @@ import {
   A2UI_VERSION,
   type A2uiCatalogSchema,
   type A2uiCatalogTypeSchema,
+  type A2uiProfile,
+  A2UI_TEXT_CHILD,
+  a2uiRootTypes,
   type A2uiPropSchema,
+  type A2uiSlotSchema,
 } from "./spec";
 
 export const A2UI_SURFACE_SCHEMA_ID =
@@ -32,7 +36,13 @@ function propSchema(p: A2uiPropSchema): JsonSchema {
   if (p.anyOf) return { ...base, anyOf: p.anyOf.map(propSchema) };
   switch (p.type) {
     case "string":
-      return { ...base, type: "string", ...(p.pattern ? { pattern: p.pattern } : {}) };
+    case "text":
+      return {
+        ...base,
+        type: "string",
+        ...(p.pattern ? { pattern: p.pattern } : {}),
+        ...(p.maxLength !== undefined ? { maxLength: p.maxLength } : {}),
+      };
     case "number":
     case "boolean":
     case "null":
@@ -78,9 +88,31 @@ function propSchema(p: A2uiPropSchema): JsonSchema {
   }
 }
 
+/** One node out of `accepts`. */
+const nodeOf = (accepts: string[]): JsonSchema => ({
+  anyOf: accepts.map((t) =>
+    t === A2UI_TEXT_CHILD ? { type: "string" } : { $ref: `#/$defs/${t}` },
+  ),
+});
+
+function slotSchema(slot: A2uiSlotSchema): JsonSchema {
+  const one = nodeOf(slot.accepts);
+  return {
+    ...(slot.description ? { description: slot.description } : {}),
+    anyOf: [
+      one,
+      { type: "array", items: one, ...(slot.max !== undefined ? { maxItems: slot.max } : {}) },
+    ],
+  };
+}
+
 function elementSchema(type: string, entry: A2uiCatalogTypeSchema): JsonSchema {
-  const props = entry.builtin ? entry.props : { ...A2UI_COMMON_PROPS, ...entry.props };
-  const required = Object.entries(entry.props)
+  const props =
+    entry.builtin || entry.commonProps === false
+      ? entry.props
+      : { ...A2UI_COMMON_PROPS, ...entry.props };
+  const slots = entry.slots ?? {};
+  const required = [...Object.entries(entry.props), ...Object.entries(slots)]
     .filter(([, p]) => p.required)
     .map(([name]) => name);
   const properties: JsonSchema = {
@@ -88,7 +120,10 @@ function elementSchema(type: string, entry: A2uiCatalogTypeSchema): JsonSchema {
     id: { type: "string" },
     props: {
       type: "object",
-      properties: Object.fromEntries(Object.entries(props).map(([n, p]) => [n, propSchema(p)])),
+      properties: Object.fromEntries([
+        ...Object.entries(props).map(([n, p]) => [n, propSchema(p)]),
+        ...Object.entries(slots).map(([n, s]) => [n, slotSchema(s)]),
+      ]),
       ...(required.length ? { required } : {}),
       additionalProperties: false,
     },
@@ -100,7 +135,12 @@ function elementSchema(type: string, entry: A2uiCatalogTypeSchema): JsonSchema {
       additionalProperties: false,
     },
   };
-  if (entry.children) properties.children = { type: "array", items: { $ref: "#/$defs/node" } };
+  if (entry.children) {
+    properties.children = {
+      type: "array",
+      items: entry.childTypes ? nodeOf(entry.childTypes) : { $ref: "#/$defs/node" },
+    };
+  }
   return {
     type: "object",
     ...(entry.summary ? { description: entry.summary } : {}),
@@ -110,20 +150,45 @@ function elementSchema(type: string, entry: A2uiCatalogTypeSchema): JsonSchema {
   };
 }
 
+/** What names a published schema document. */
+export interface A2uiSchemaMeta {
+  id?: string;
+  title?: string;
+  description?: string;
+}
+
+/** The JSON Schema document of a profile (`site-safe`). */
+export function buildA2uiProfileSchema({
+  profile,
+  profileVersion,
+  components,
+}: A2uiProfile): JsonSchema {
+  return buildA2uiSurfaceSchema(components, {
+    id: A2UI_SURFACE_SCHEMA_ID.replace("a2ui-surface.v1", `a2ui-surface.${profile}.v1`),
+    title: `A2UI surface v1, ${profile} profile ${profileVersion} (brand-ui)`,
+    description: `A stored page as data, under the ${profile} profile: every type, prop, slot and parent is listed, and nothing else is accepted.`,
+  });
+}
+
 /** Build the JSON Schema document for `catalog`. Deterministic: sorted types. */
-export function buildA2uiSurfaceSchema(catalog: A2uiCatalogSchema): JsonSchema {
+export function buildA2uiSurfaceSchema(
+  catalog: A2uiCatalogSchema,
+  meta: A2uiSchemaMeta = {},
+): JsonSchema {
   const types = Object.keys(catalog).sort();
+  const roots = a2uiRootTypes(catalog);
   return {
     $schema: "https://json-schema.org/draft/2020-12/schema",
-    $id: A2UI_SURFACE_SCHEMA_ID,
-    title: "A2UI surface v1 (brand-ui)",
+    $id: meta.id ?? A2UI_SURFACE_SCHEMA_ID,
+    title: meta.title ?? "A2UI surface v1 (brand-ui)",
     description:
+      meta.description ??
       "An agent-designed screen as data: a tree of brand-ui catalog nodes. Every `type` is a catalog entry, props are checked per type, and `on` binds catalog events to host actions. Text is a plain string child.",
     type: "object",
     properties: {
       a2ui: { const: A2UI_VERSION },
       title: { type: "string", description: "Accessible name of the surface region." },
-      root: { $ref: "#/$defs/node" },
+      root: roots ? nodeOf(roots.sort()) : { $ref: "#/$defs/node" },
     },
     required: ["a2ui", "root"],
     additionalProperties: false,

@@ -200,6 +200,37 @@ is valid the day the component has it, and never before. Agents read the same ta
 
 {/* brand-ui:gen:a2ui-catalog:end */}
 
+## Stored website pages: the `site-safe` profile
+
+A page that is saved and published needs stricter rules than a screen in a chat. The
+`site-safe` profile is a second, smaller catalog. It lists every block a page may use, and for
+each one its props, its slots, the parents it may sit in, how it renders and when to use it.
+Everything else is refused with its path: `className`, a colour, a free link, an event, an
+unknown key.
+
+The root is a `Page`. A **slot** is a named place for nodes: its content sits in `props` under
+the slot's name, as one node or a list.
+
+```tsx
+import { A2uiSurface, SITE_SAFE_UI_BINDINGS, createA2uiCatalog } from "@elabs-ai/components-ai";
+import { SITE_SAFE_PROFILE, validateA2uiSurface } from "@elabs-ai/components-ai/a2ui/core";
+import { CHARTS_A2UI_BINDINGS } from "@elabs-ai/components-charts";
+
+// On the server: this entry runs in Node without React.
+const result = validateA2uiSurface(tree, SITE_SAFE_PROFILE.components);
+
+// In the editor.
+const catalog = createA2uiCatalog(
+  { ...SITE_SAFE_UI_BINDINGS, ...CHARTS_A2UI_BINDINGS },
+  SITE_SAFE_PROFILE.components,
+);
+<A2uiSurface surface={tree} catalog={catalog} />;
+```
+
+The same contract ships as JSON Schema, `@elabs-ai/components-ai/a2ui/site-safe.schema.json`.
+From a terminal, use `brand-ui a2ui catalog --profile site-safe`, and the same flag on `schema`
+and `validate`.
+
 ## Extend it with your own types
 
 `ai` may not import its sibling packages, so a chart, a map or a domain card joins the

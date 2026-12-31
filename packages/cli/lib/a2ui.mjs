@@ -6,6 +6,9 @@
  *   validate <file> [--json]      validate a surface; `path  code  message` per problem, exit 1
  *   example                       a small valid surface to start from
  *
+ * `--profile site-safe` answers catalog / schema / validate for a stored website page
+ * instead of the general catalog (#638).
+ *
  * The logic is NOT re-implemented here: it runs the esbuild bundle of the engine-free
  * core in `@elabs-ai/components-ai` (`a2ui.generated.mjs`, written by `pnpm gen`), so the
  * CLI, the hosted MCP and `<A2uiSurface>` can never disagree about what is valid.
@@ -16,6 +19,8 @@ import {
   A2UI_COMMON_PROPS,
   A2UI_VERSION,
   CHARTS_A2UI_CATALOG_SCHEMA,
+  SITE_SAFE_PROFILE,
+  buildA2uiProfileSchema,
   buildA2uiSurfaceSchema,
   validateA2uiSurface,
 } from "./a2ui.generated.mjs";
@@ -27,6 +32,12 @@ import {
  */
 export const FULL_CATALOG_SCHEMA = { ...A2UI_CATALOG_SCHEMA, ...CHARTS_A2UI_CATALOG_SCHEMA };
 
+/** The stricter catalogs `--profile` can name. */
+export const A2UI_PROFILES = { [SITE_SAFE_PROFILE.profile]: SITE_SAFE_PROFILE };
+
+const catalogOf = (profile) =>
+  profile ? A2UI_PROFILES[profile].components : FULL_CATALOG_SCHEMA;
+
 const PKG_SHORT = {
   builtin: "builtin",
   "@elabs-ai/components-ui": "ui",
@@ -37,17 +48,17 @@ const short = (source) => PKG_SHORT[source] ?? source;
 export const A2UI_VERB_DOCS = [
   {
     verb: "catalog",
-    usage: "brand-ui a2ui catalog [<Type>] [--json]",
-    does: "Lists every type an agent may emit in a surface — props with enums and defaults, required props, events (`on.click` → the host action), whether it takes children — or the full entry for one type.",
+    usage: "brand-ui a2ui catalog [<Type>] [--profile site-safe] [--json]",
+    does: "Lists every type an agent may emit in a surface — props with enums and defaults, required props, events (`on.click` → the host action), whether it takes children — or the full entry for one type. `--profile site-safe` lists the blocks a stored website page may use, with slots, parents and guidance.",
   },
   {
     verb: "schema",
-    usage: "brand-ui a2ui schema",
-    does: "Prints the A2UI surface v1 JSON Schema (draft 2020-12; also published as `@elabs-ai/components-ai/a2ui/schema.json`) — feed it to a structured-output mode.",
+    usage: "brand-ui a2ui schema [--profile site-safe]",
+    does: "Prints the A2UI surface v1 JSON Schema (draft 2020-12; also published as `@elabs-ai/components-ai/a2ui/schema.json`) — feed it to a structured-output mode. With `--profile site-safe`, the page schema (`@elabs-ai/components-ai/a2ui/site-safe.schema.json`).",
   },
   {
     verb: "validate",
-    usage: "brand-ui a2ui validate <file> [--json]",
+    usage: "brand-ui a2ui validate <file> [--profile site-safe] [--json]",
     does: "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface.",
   },
   {
@@ -60,7 +71,7 @@ export const A2UI_VERB_DOCS = [
 export const A2UI_VERBS = A2UI_VERB_DOCS.map((d) => d.verb);
 
 export const A2UI_USAGE =
-  "usage: brand-ui a2ui <catalog [<Type>]|schema|validate <file>|example> [--json]\n" +
+  "usage: brand-ui a2ui <catalog [<Type>]|schema|validate <file>|example> [--profile site-safe] [--json]\n" +
   "  Agent tooling for A2UI surfaces v1 — an agent-designed screen as data, rendered by <A2uiSurface>";
 
 /** The generated SKILL.md region: the verb table an agent reads before emitting a surface. */
@@ -202,20 +213,23 @@ function shapeText(p) {
 }
 
 /** The JSON Schema object (identical to `@elabs-ai/components-ai/a2ui/schema.json`). */
-export function a2uiSchema() {
-  return buildA2uiSurfaceSchema(FULL_CATALOG_SCHEMA);
+export function a2uiSchema(profile) {
+  return profile
+    ? buildA2uiProfileSchema(A2UI_PROFILES[profile])
+    : buildA2uiSurfaceSchema(FULL_CATALOG_SCHEMA);
 }
 
 /** The catalog schema (per type), or one type's entry (`null` when unknown). */
-export function a2uiCatalog(type) {
-  if (!type) return FULL_CATALOG_SCHEMA;
-  return FULL_CATALOG_SCHEMA[type] ?? null;
+export function a2uiCatalog(type, profile) {
+  const catalog = catalogOf(profile);
+  if (!type) return catalog;
+  return catalog[type] ?? null;
 }
 
 /** `validateA2uiSurface` over a parsed value: `{ ok, errors, warnings }` (ADR 0042 §8 —
  *  `errors` is blocking-only, `warnings` (e.g. a deprecated prop) never flips `ok`). */
-export function validateSurface(input) {
-  const result = validateA2uiSurface(input, FULL_CATALOG_SCHEMA);
+export function validateSurface(input, profile) {
+  const result = validateA2uiSurface(input, catalogOf(profile));
   return { ok: result.ok, errors: result.errors, warnings: result.warnings };
 }
 
@@ -226,18 +240,32 @@ const propLine = (name, p) => {
 };
 
 /** One line per type, or the full entry for one type. */
-export function renderCatalogText(catalog, type) {
+export function renderCatalogText(catalog, type, profile) {
   if (type) {
     const entry = catalog[type];
     if (!entry) {
-      return `a2ui: unknown type "${type}". Types: ${Object.keys(FULL_CATALOG_SCHEMA).join(", ")}`;
+      return `a2ui: unknown type "${type}". Types: ${Object.keys(catalog).join(", ")}`;
     }
     const lines = [`${type}  (${entry.source}${entry.children ? " · takes children" : ""})`];
     if (entry.summary) lines.push(`  ${entry.summary}`);
     const props = Object.entries(entry.props);
     lines.push(`  props${props.length ? ":" : ": none beyond the common DOM props"}`);
     for (const [name, p] of props) lines.push(propLine(name, p));
-    if (!entry.builtin) {
+    for (const [name, slot] of Object.entries(entry.slots ?? {})) {
+      const bits = [`slot for ${slot.accepts.join(" | ")}`];
+      if (slot.max !== undefined) bits.push(`at most ${slot.max}`);
+      lines.push(
+        `      ${name}${slot.required ? "" : "?"}: ${bits.join(" · ")}${slot.description ? ` — ${slot.description}` : ""}`,
+      );
+    }
+    if (entry.childTypes) lines.push(`  children: ${entry.childTypes.join(", ")}`);
+    if (entry.parents) lines.push(`  sits in: ${entry.parents.join(", ") || "the root only"}`);
+    if (entry.rendering) lines.push(`  rendering: ${entry.rendering}`);
+    if (entry.guidance) {
+      lines.push(`  use: ${entry.guidance.use}`);
+      lines.push(`  avoid: ${entry.guidance.avoid.join("; ")}`);
+    }
+    if (!entry.builtin && entry.commonProps !== false) {
       lines.push(`  also: ${Object.keys(A2UI_COMMON_PROPS).join(", ")}`);
     }
     const events = Object.entries(entry.events);
@@ -258,6 +286,17 @@ export function renderCatalogText(catalog, type) {
     const shown = props.slice(0, 6).join(", ") + (props.length > 6 ? `, +${props.length - 6}` : "");
     return `  ${t.padEnd(width)}  ${short(e.source).padEnd(8)}  ${(marks || "—").padEnd(28)}  ${shown || "—"}`;
   });
+  if (profile) {
+    const { profileVersion } = A2UI_PROFILES[profile];
+    return [
+      `A2UI ${profile} profile ${profileVersion} — ${Object.keys(catalog).length} blocks a stored page may use. Nothing else is accepted.`,
+      "",
+      `  ${"type".padEnd(width)}  ${"package".padEnd(8)}  ${"accepts".padEnd(28)}  props (first six)`,
+      ...rows,
+      "",
+      `Details: brand-ui a2ui catalog <Type> --profile ${profile} · schema: brand-ui a2ui schema --profile ${profile}`,
+    ].join("\n");
+  }
   return [
     `A2UI catalog v${A2UI_CATALOG_VERSION} — ${Object.keys(catalog).length} types an agent may emit (protocol "a2ui": "${A2UI_VERSION}").`,
     `Packages: ui + builtins render with <A2uiSurface>'s default catalog (@elabs-ai/components-ai); charts types need the app to merge CHARTS_A2UI_BINDINGS (@elabs-ai/components-charts) via createA2uiCatalog.`,

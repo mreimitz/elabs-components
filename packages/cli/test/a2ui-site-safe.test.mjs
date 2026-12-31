@@ -1,0 +1,180 @@
+/**
+ * The `site-safe` profile (#638): what `buildProfile` refuses to publish, the CLI verbs with
+ * `--profile`, and the React-free entry a server imports.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { build as bundle } from "esbuild";
+
+import { loadDefinitionsSnapshot } from "../lib/core.mjs";
+import { buildProfile, SITE_SAFE_SOURCE_PATH } from "../scripts/gen-a2ui-catalog.mjs";
+
+const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+const BIN = fileURLToPath(new URL("../bin/brand-ui.mjs", import.meta.url));
+const readJson = (path) => JSON.parse(readFileSync(join(REPO_ROOT, path), "utf8"));
+const source = readJson(SITE_SAFE_SOURCE_PATH);
+const manifest = readJson("brand-ui.manifest.json");
+const definitions = loadDefinitionsSnapshot(REPO_ROOT);
+
+const build = (components) =>
+  buildProfile(
+    { ...source, components: { ...source.components, ...components } },
+    manifest,
+    definitions,
+  ).components;
+
+/** An entry with nothing missing, on a component of the marketing package. */
+const hero = (extra = {}) => ({
+  package: "@elabs-ai/components-marketing",
+  status: "approved",
+  phase: "mvp",
+  summary: "The top of a landing page.",
+  props: { title: { type: "text", required: true, maxLength: 120 } },
+  slots: { media: { accepts: ["AssetFrame"], max: 1 } },
+  children: false,
+  parents: ["Page"],
+  rendering: "server",
+  guidance: { use: "Top of a landing page, once.", avoid: ["Two on one page"] },
+  ...extra,
+});
+const frame = (extra = {}) => ({
+  AssetFrame: { ...source.components.AssetFrame, parents: ["Page", "Hero"], ...extra },
+});
+
+test("every block declares props, slots, children, parents, rendering and guidance", () => {
+  for (const [type, entry] of Object.entries(build({}))) {
+    assert.equal(typeof entry.props, "object", type);
+    assert.equal(typeof entry.slots, "object", type);
+    assert.equal(entry.children, Array.isArray(entry.childTypes), type);
+    assert.ok(Array.isArray(entry.parents), type);
+    assert.match(entry.rendering, /^(server|client)$/, type);
+    assert.ok(entry.guidance.use && entry.guidance.avoid.length, type);
+    assert.ok(entry.summary, type);
+    assert.equal(entry.commonProps, false, type);
+    assert.deepEqual(entry.events, {}, type);
+  }
+});
+
+test("a new entry: listed props only, slots kept apart, children derived from parents", () => {
+  const built = build({ Hero: hero(), ...frame() });
+  assert.deepEqual(Object.keys(built.Hero.props), ["title"]);
+  assert.deepEqual(built.Hero.props.title, { required: true, type: "text", maxLength: 120 });
+  assert.deepEqual(built.Hero.slots, { media: { accepts: ["AssetFrame"], max: 1 } });
+  assert.deepEqual(built.Page.childTypes, ["AssetFrame", "AutoChart", "Hero"]);
+});
+
+test("the published site-safe set has no open prop, no way to style and no free link", () => {
+  const text = JSON.stringify(build({}));
+  assert.doesNotMatch(text, /"type":"(any|node)"(?!,"anyOf")/);
+  assert.doesNotMatch(text, /"(className|style|href|colors|thumbProps|activeFill|inactiveFill)":/);
+  assert.doesNotMatch(text, /"deprecated"/);
+});
+
+test("an entry that leaves something open or contradictory stops the build", () => {
+  const refused = [
+    [{ parents: undefined }, /"Hero" needs "parents"/],
+    [{ rendering: undefined }, /"Hero" needs "rendering"/],
+    [{ guidance: { use: "x", avoid: [] } }, /"Hero" needs "guidance"/],
+    [{ children: undefined }, /"Hero" needs "children"/],
+    [{ status: "planned" }, /"Hero" needs "status": "approved"/],
+    [{ omit: ["animate"] }, /"Hero" has unknown key "omit"/],
+    [{ props: { title: {} } }, /"Hero\.title" is open \(node\)/],
+    [{ props: { list: { type: "array" } } }, /"Hero\.list" is an array without an item schema/],
+    [{ props: { box: { type: "object" } } }, /"Hero\.box" is an object without a list of keys/],
+    [{ props: { className: { type: "string" } } }, /may not list "className"/],
+    [{ props: { href: { type: "string" } } }, /"Hero\.href" is a link that takes free text/],
+    [
+      { props: { tiles: { type: "array", items: { type: "object", properties: { fill: { type: "text" } } } } } },
+      /"Hero\.tiles\[\]\.fill" is named like paint/,
+    ],
+    [{ props: { inkColor: { type: "string" } } }, /"Hero\.inkColor" is named like paint/],
+    [
+      { props: { box: { type: "object", properties: { style: { type: "string" } } } } },
+      /"Hero\.box\.style" may not be in a stored tree/,
+    ],
+    [{ props: { title: { type: "text", without: ["nope"] } } }, /has no field "nope"/],
+    [{ slots: { media: { accepts: [] } } }, /"Hero\.media" needs a non-empty "accepts"/],
+    [{ slots: { media: { accepts: ["Nope"] } } }, /slot for "Nope", which has no entry/],
+    [{ slots: { media: { accepts: ["AutoChart"] } } }, /which does not list it in "parents"/],
+    [{ slots: { ruled: { accepts: ["text"] } } }, /the component takes no nodes there/],
+    [{ slots: { title: { accepts: ["text"] } } }, /"Hero\.title" is both a prop and a slot/],
+    [{ parents: ["Nope"] }, /names the parent "Nope", which has no entry/],
+    [{ parents: ["AutoChart"] }, /which takes no children and has no slot for it/],
+    [{ children: true }, /takes children, but no entry names it as a parent/],
+  ];
+  for (const [extra, message] of refused)
+    assert.throws(
+      () => build({ Hero: hero({ slots: {}, ...extra }) }),
+      message,
+      JSON.stringify(extra),
+    );
+});
+
+test("brand-ui a2ui --profile site-safe: schema, catalog and validate", () => {
+  const run = (...args) =>
+    spawnSync(process.execPath, [BIN, "a2ui", ...args], { encoding: "utf8" });
+  const schema = run("schema", "--profile", "site-safe");
+  assert.equal(schema.status, 0, schema.stderr);
+  const printed = JSON.parse(schema.stdout);
+  assert.equal(printed.$schema, "https://json-schema.org/draft/2020-12/schema");
+  const { exports, publishConfig, files } = readJson("packages/ai/package.json");
+  const shipped = exports["./a2ui/site-safe.schema.json"];
+  assert.equal(publishConfig.exports["./a2ui/site-safe.schema.json"], shipped);
+  assert.ok(files.includes("schemas"));
+  assert.deepEqual(readJson(join("packages/ai", shipped)), printed);
+
+  assert.match(run("catalog", "--profile=site-safe").stdout, /site-safe profile 1\.0\.0/);
+  const one = run("catalog", "AssetFrame", "--profile", "site-safe").stdout;
+  assert.match(one, /source\?: slot for text · at most 1/);
+  assert.match(one, /sits in: Page/);
+  assert.doesNotMatch(one, /also: id/);
+  assert.equal(run("catalog", "Slider", "--profile", "site-safe").status, 1);
+  assert.match(run("schema", "--profile", "nope").stderr, /unknown profile "nope"/);
+  assert.equal(run("schema", "--profile").status, 1);
+
+  const dir = mkdtempSync(join(tmpdir(), "brand-ui-site-safe-"));
+  try {
+    const file = join(dir, "page.json");
+    const validate = (root, ...args) => {
+      writeFileSync(file, JSON.stringify({ a2ui: "1", root }));
+      return run("validate", file, "--json", ...args);
+    };
+    const card = { type: "Card", children: ["Fine in the general catalog"] };
+    assert.equal(validate(card).status, 0);
+    assert.equal(validate(card, "--profile", "site-safe").status, 1);
+    assert.equal(validate({ type: "Page" }, "--profile", "site-safe").status, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("@elabs-ai/components-ai/a2ui/core runs in Node with nothing installed beside it", async () => {
+  const { exports } = readJson("packages/ai/package.json");
+  const entry = join("packages/ai", exports["./a2ui/core"].default);
+  const result = await bundle({
+    entryPoints: [entry],
+    absWorkingDir: REPO_ROOT,
+    bundle: true,
+    packages: "external",
+    format: "esm",
+    write: false,
+    metafile: true,
+  });
+  const imports = Object.values(result.metafile.inputs).flatMap((input) => input.imports);
+  assert.deepEqual(
+    imports.filter((i) => i.external).map((i) => i.path),
+    [],
+  );
+  const code = result.outputFiles[0].text;
+  const core = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
+  const { components } = core.SITE_SAFE_PROFILE;
+  const check = (root) => core.validateA2uiSurface({ a2ui: "1", root }, components);
+  assert.equal(check({ type: "Page" }).ok, true);
+  assert.equal(check({ type: "Page", props: { className: "x" } }).ok, false);
+});

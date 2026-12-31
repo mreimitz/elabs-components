@@ -6,7 +6,9 @@
  */
 import {
   A2UI_COMMON_PROPS,
+  A2UI_TEXT_CHILD,
   A2UI_VERSION,
+  a2uiRootTypes,
   type A2uiAction,
   type A2uiCatalogSchema,
   type A2uiCatalogTypeSchema,
@@ -14,6 +16,7 @@ import {
   type A2uiError,
   type A2uiNode,
   type A2uiPropSchema,
+  type A2uiSlotSchema,
   type A2uiSurfaceSpec,
 } from "./spec";
 
@@ -44,6 +47,8 @@ function describeShape(s: A2uiPropSchema): string {
   switch (s.type) {
     case "string":
       return s.pattern ? `a string matching ${s.pattern}` : "a string";
+    case "text":
+      return "text";
     case "number":
       return "a number";
     case "boolean":
@@ -84,6 +89,9 @@ const ELEMENT_KEYS = new Set(["type", "id", "props", "children", "on"]);
 function own<T>(table: Record<string, T>, key: string): T | undefined {
   return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined;
 }
+
+/** The keys of the surface document itself. */
+const ENVELOPE_KEYS = new Set(["a2ui", "title", "root"]);
 
 /** Where a value's findings go, plus what a nested node needs. */
 interface Sink {
@@ -224,12 +232,20 @@ function checkValue(value: unknown, schema: A2uiPropSchema, path: string, sink: 
     });
   switch (t) {
     case "string":
+    case "text":
       if (typeof value !== "string") bad("a string");
       else if (schema.pattern && !new RegExp(schema.pattern, "u").test(value)) {
         report({
           path,
           code: "invalid-value",
           message: `must match ${schema.pattern}; got ${JSON.stringify(value)}`,
+        });
+      } else if (schema.maxLength !== undefined && [...value].length > schema.maxLength) {
+        // Code points, as JSON Schema counts `maxLength`.
+        report({
+          path,
+          code: "invalid-value",
+          message: `at most ${schema.maxLength} characters; got ${[...value].length}`,
         });
       }
       break;
@@ -329,15 +345,76 @@ function checkAction(value: unknown, path: string, report: Report): value is A2u
   return true;
 }
 
+/** Where a node sits: its parent, and the slot when it is not in `children`. */
+interface Place {
+  parent: string;
+  accepts?: string[];
+  slot?: string;
+}
+
+/** Is `type` (or `"text"`) welcome in `place`? A catalog without composition rules allows all. */
+function checkPlace(
+  type: string,
+  { parent, accepts, slot }: Place,
+  path: string,
+  catalog: A2uiCatalogSchema,
+  report: Report,
+): void {
+  const parents = own(catalog, type)?.parents;
+  if ((!accepts || accepts.includes(type)) && (!parents || parents.includes(parent))) return;
+  const what = type === A2UI_TEXT_CHILD ? "plain text" : `"${type}"`;
+  const where = slot ? `the "${slot}" slot of "${parent}"` : `"${parent}"`;
+  report({
+    path,
+    code: slot ? "slot-violation" : "parent-violation",
+    message:
+      `${what} may not sit in ${where}` +
+      (accepts ? ` (accepted: ${accepts.join(", ") || "none"})` : "") +
+      (parents ? `; "${type}" sits in: ${parents.join(", ") || "the root only"}` : ""),
+  });
+}
+
+/** A slot's content: one node or a list, each of an accepted type. */
+function checkSlot(
+  value: unknown,
+  slot: A2uiSlotSchema,
+  path: string,
+  place: Place,
+  sink: Sink,
+): void {
+  const { report, errors, warnings, catalog } = sink;
+  const items = Array.isArray(value) ? value : [value];
+  if (slot.max !== undefined && items.length > slot.max) {
+    report({
+      path,
+      code: "too-many-in-slot",
+      message: `the "${place.slot}" slot of "${place.parent}" takes at most ${slot.max}; got ${items.length}`,
+    });
+  }
+  items.forEach((item, i) =>
+    checkNode(
+      item,
+      Array.isArray(value) ? `${path}[${i}]` : path,
+      errors,
+      warnings,
+      catalog,
+      place,
+    ),
+  );
+}
+
 function checkNode(
   node: unknown,
   path: string,
   errors: A2uiError[],
   warnings: A2uiError[],
   catalog: A2uiCatalogSchema,
+  place?: Place,
 ): void {
   const report: Report = (e) => errors.push({ ...e, node: path });
   const warn: Report = (e) => warnings.push({ ...e, node: path });
+  if (place && typeof node === "string")
+    checkPlace(A2UI_TEXT_CHILD, place, path, catalog, report);
   if (typeof node === "string") return;
   if (!isA2uiElement(node)) {
     report({
@@ -356,6 +433,7 @@ function checkNode(
     });
     return;
   }
+  if (place) checkPlace(node.type, place, path, catalog, report);
   for (const key of Object.keys(node)) {
     if (!ELEMENT_KEYS.has(key)) {
       report({
@@ -372,10 +450,12 @@ function checkNode(
   if (props !== undefined && !isRecord(props)) {
     report({ path: `${path}.props`, code: "invalid-value", message: "props must be an object" });
   } else {
-    const allowed: Record<string, A2uiPropSchema> = entry.builtin
-      ? entry.props
-      : { ...A2UI_COMMON_PROPS, ...entry.props };
-    for (const [name, schema] of Object.entries(entry.props)) {
+    const allowed: Record<string, A2uiPropSchema> =
+      entry.builtin || entry.commonProps === false
+        ? entry.props
+        : { ...A2UI_COMMON_PROPS, ...entry.props };
+    const slots = entry.slots ?? {};
+    for (const [name, schema] of [...Object.entries(entry.props), ...Object.entries(slots)]) {
       if (schema.required && (props === undefined || props[name] === undefined)) {
         report({
           path: `${path}.props.${name}`,
@@ -386,12 +466,24 @@ function checkNode(
     }
     if (props) {
       for (const [name, value] of Object.entries(props)) {
+        const slot = own(slots, name);
+        if (slot) {
+          if (value === undefined) continue;
+          checkSlot(
+            value,
+            slot,
+            `${path}.props.${name}`,
+            { parent: node.type, accepts: slot.accepts, slot: name },
+            { report, warn, errors, warnings, catalog },
+          );
+          continue;
+        }
         const schema = own(allowed, name);
         if (!schema) {
           report({
             path: `${path}.props.${name}`,
             code: "unknown-prop",
-            message: `"${name}" is not a prop of "${node.type}" (allowed: ${Object.keys(allowed).join(", ") || "none"})`,
+            message: `"${name}" is not a prop of "${node.type}" (allowed: ${[...Object.keys(allowed), ...Object.keys(slots)].join(", ") || "none"})`,
           });
           continue;
         }
@@ -421,7 +513,10 @@ function checkNode(
       });
     } else {
       node.children.forEach((child, i) =>
-        checkNode(child, `${path}.children[${i}]`, errors, warnings, catalog),
+        checkNode(child, `${path}.children[${i}]`, errors, warnings, catalog, {
+          parent: node.type,
+          accepts: entry.childTypes,
+        }),
       );
     }
   }
@@ -477,9 +572,31 @@ export function validateA2uiSurface(input: unknown, catalog: A2uiCatalogSchema):
   if (input.title !== undefined && typeof input.title !== "string") {
     report({ path: "title", code: "invalid-value", message: "title must be a string" });
   }
+  const roots = a2uiRootTypes(catalog);
+  if (roots) {
+    // A catalog that declares its roots is closed at the envelope too.
+    for (const key of Object.keys(input)) {
+      if (ENVELOPE_KEYS.has(key)) continue;
+      report({
+        path: key,
+        code: "invalid-root",
+        message: `unknown key "${key}" (allowed: ${[...ENVELOPE_KEYS].join(", ")})`,
+      });
+    }
+  }
   if (input.root === undefined) {
     report({ path: "root", code: "invalid-root", message: "root is required" });
   } else {
+    const rootType = isA2uiElement(input.root) ? input.root.type : null;
+    // An unknown type is reported as that, once, by `checkNode`.
+    const known = rootType === null || own(catalog, rootType);
+    if (roots && known && !(rootType !== null && roots.includes(rootType))) {
+      report({
+        path: "root",
+        code: "invalid-root",
+        message: `the root must be one of ${roots.join(", ")}; got ${rootType ?? "a value that is no element"}`,
+      });
+    }
     checkNode(input.root, "root", errors, warnings, catalog);
   }
   const spec = input as unknown as A2uiSurfaceSpec;

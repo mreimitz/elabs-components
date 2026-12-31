@@ -1,0 +1,81 @@
+{
+  "$comment": "The `site-safe` profile SOURCE (#638): the blocks a stored website page may use. `pnpm gen` (packages/cli/scripts/gen-a2ui-catalog.mjs, `buildProfile`) merges each entry with the manifest. To add a block, add ONE entry here and run `pnpm gen`. Every entry needs: `package` (default ui), `status` \"approved\", `phase`, `summary`, `props` (an allow list; `{}` takes type, default and description from the manifest; a free string becomes `text`, so give it a `maxLength`; a string that is not shown, such as an id or a link target, needs a `pattern`), `slots` (node props: `{ \"accepts\": [types or \"text\"], \"max\" }`), `children` (false; true for blocks; \"text\" for text and blocks), `parents` ([] for a root), `rendering` and `guidance`. Children are derived from `parents`: a block that names Page as a parent becomes a child of Page. A block a slot accepts must name the slot's owner in `parents`. A prop with a `shape` may leave fields out with `without`. The build stops on anything open: `any`, an untyped array or object, className, style, a free-text link or colour. profileVersion is semver of the rules: major when a tree that validated before no longer does.",
+  "profile": "site-safe",
+  "profileVersion": "1.0.0",
+  "components": {
+    "Page": {
+      "builtin": true,
+      "status": "approved",
+      "phase": "mvp",
+      "summary": "One page of the site: its blocks, top to bottom.",
+      "children": true,
+      "parents": [],
+      "rendering": "server",
+      "guidance": {
+        "use": "The root of every stored page.",
+        "avoid": ["A page inside another page"]
+      }
+    },
+    "AssetFrame": {
+      "status": "approved",
+      "phase": "mvp",
+      "summary": "A captioned frame around one embedded asset, such as a chart.",
+      "props": {
+        "caption": { "maxLength": 160 },
+        "alt": {
+          "maxLength": 500,
+          "description": "Text alternative for a purely visual embed. Leave it out when the content speaks for itself."
+        },
+        "asOf": { "maxLength": 60 },
+        "aspectRatio": {
+          "description": "Width divided by height of the content box, reserved in every state."
+        },
+        "state": {
+          "enum": ["ready", "loading", "unavailable", "not-permitted"],
+          "required": true,
+          "description": "Set by the host. Content shows for \"ready\" only."
+        }
+      },
+      "slots": {
+        "source": {
+          "accepts": ["text"],
+          "max": 1,
+          "description": "Where the asset comes from."
+        }
+      },
+      "children": true,
+      "parents": ["Page"],
+      "rendering": "server",
+      "guidance": {
+        "use": "Put a caption, a source or a revision on an embedded asset.",
+        "avoid": [
+          "A caption that names an asset the reader may not see",
+          "A frame around plain text"
+        ]
+      }
+    },
+    "AutoChart": {
+      "package": "@elabs-ai/components-charts",
+      "status": "approved",
+      "phase": "mvp",
+      "summary": "One chart from a serializable ChartSpec. Colours come from the theme.",
+      "props": {
+        "spec": {
+          "shape": "ChartSpec",
+          "type": "object",
+          "required": true,
+          "description": "The chart: rows in `data`, the category field in `x`, the value fields in `series`; the mark is picked from the data when `type` is left out.",
+          "without": ["source.href", "symbols.style", "shapes[].style"]
+        },
+        "plotHeight": {}
+      },
+      "children": false,
+      "parents": ["Page", "AssetFrame"],
+      "rendering": "client",
+      "guidance": {
+        "use": "Show a comparison or a trend with inline data.",
+        "avoid": ["A single figure", "A chart without `altText` or a title"]
+      }
+    }
+  }
+}

@@ -52,7 +52,7 @@ const PAINT_POLICY = {
   "symbols.colorBy": { type: "string" },
 };
 
-const PAINT_NAME =
+export const PAINT_NAME =
   /colou?r|fill|stroke|paint|background|gradient|shadow|^ink$|class|^style$|^css|^vars$/i;
 
 /** A value a data cell may hold. */
@@ -68,7 +68,7 @@ const UNROLL = { TreemapNode: 8 };
 const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Is there free text at this property itself (not under a deeper, separately named one)? */
-function hasFreeText(schema) {
+export function hasFreeText(schema) {
   if (schema.enum) return false;
   if (schema.anyOf) return schema.anyOf.some(hasFreeText);
   if (schema.type === "array") return !schema.items || hasFreeText(schema.items);
@@ -76,7 +76,7 @@ function hasFreeText(schema) {
     return schema.additionalProperties
       ? hasFreeText(schema.additionalProperties)
       : !schema.properties;
-  return schema.type === "string" || schema.type === "any" || schema.type === "node";
+  return ["string", "text", "any", "node"].includes(schema.type);
 }
 
 const schemaCache = new Map();

@@ -19,7 +19,12 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
-    "./a2ui/schema.json": "./schemas/a2ui-surface.v1.schema.json"
+    "./a2ui/core": {
+      "types": "./src/a2ui/core-entry.ts",
+      "default": "./src/a2ui/core-entry.ts"
+    },
+    "./a2ui/schema.json": "./schemas/a2ui-surface.v1.schema.json",
+    "./a2ui/site-safe.schema.json": "./schemas/a2ui-surface.site-safe.v1.schema.json"
   },
   "publishConfig": {
     "access": "public",
@@ -29,11 +34,16 @@
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
       },
-      "./a2ui/schema.json": "./schemas/a2ui-surface.v1.schema.json"
+      "./a2ui/core": {
+        "types": "./dist/a2ui-core.d.ts",
+        "default": "./dist/a2ui-core.js"
+      },
+      "./a2ui/schema.json": "./schemas/a2ui-surface.v1.schema.json",
+      "./a2ui/site-safe.schema.json": "./schemas/a2ui-surface.site-safe.v1.schema.json"
     }
   },
   "scripts": {
-    "build": "tsup",
+    "build": "rm -rf dist && tsup",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
