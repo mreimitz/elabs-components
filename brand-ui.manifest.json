@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T15:29:11.984Z",
+  "generatedAt": "2026-12-31T17:01:13.539Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -56940,13 +56940,19 @@
               "name": "href",
               "optional": true,
               "type": "string",
-              "description": "When set, the entire card becomes a keyboard-focusable link (stretched-link pattern). The visible focus ring is placed on the card via `focus-within`. Prefer a full absolute URL so the `<a>` is meaningful."
+              "description": "When set, the entire card becomes a keyboard-focusable link (stretched-link pattern). The card shows the focus ring while that link has keyboard focus. Prefer a full absolute URL so the `<a>` is meaningful."
             },
             {
               "name": "loading",
               "optional": true,
               "type": "boolean",
               "description": "Render skeleton placeholders in lieu of real content. Sets `aria-busy=\"true\"` on the card root so assistive technology knows the content is pending."
+            },
+            {
+              "name": "actions",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "Controls for the card, such as Preview and Open buttons. Rendered in their own row at the card's end edge, as siblings of the title link and above it, so they stay clickable when `href` is set. The row is kept while `loading`."
             }
           ]
         },

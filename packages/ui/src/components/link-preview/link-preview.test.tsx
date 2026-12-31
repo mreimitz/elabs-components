@@ -126,6 +126,40 @@ describe("LinkPreviewCard", () => {
   });
 
   // -------------------------------------------------------------------------
+  // Actions (#683)
+  // -------------------------------------------------------------------------
+
+  const actions = (
+    <>
+      <button type="button">Preview</button>
+      <button type="button">Open</button>
+    </>
+  );
+
+  it("renders actions in their own slot, outside the link and the text", () => {
+    const { container } = render(
+      <LinkPreviewCard title="React docs" href="https://react.dev" actions={actions} />,
+    );
+    const slot = container.querySelector('[data-slot="link-preview-card-actions"]');
+    const button = screen.getByRole("button", { name: "Preview" });
+    expect(slot).toContainElement(button);
+    expect(screen.getByRole("link")).not.toContainElement(button);
+    expect(screen.getByRole("link")).toHaveAccessibleName("React docs");
+    expect(slot).not.toContainElement(screen.getByText("React docs"));
+  });
+
+  it("renders no actions slot without actions", () => {
+    const { container } = render(<LinkPreviewCard title="Plain" />);
+    expect(container.querySelector('[data-slot="link-preview-card-actions"]')).toBeNull();
+  });
+
+  it("reserves the actions slot while loading without exposing the actions", () => {
+    const { container } = render(<LinkPreviewCard loading actions={actions} />);
+    expect(container.querySelector('[data-slot="link-preview-card-actions"]')).not.toBeNull();
+    expect(screen.getByText("Preview").closest(".invisible")).not.toBeNull();
+  });
+
+  // -------------------------------------------------------------------------
   // LinkPreview alias
   // -------------------------------------------------------------------------
 

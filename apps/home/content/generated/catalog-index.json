@@ -4139,7 +4139,7 @@
     "summary": "A rich, presentational link-preview card (unfurled URL / bookmark block).",
     "question": "",
     "block": null,
-    "stories": 7,
+    "stories": 11,
     "first": "core-linkpreviewcard--default",
     "featured": 0
   },
