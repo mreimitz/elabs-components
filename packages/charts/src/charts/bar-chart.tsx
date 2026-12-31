@@ -418,6 +418,26 @@ function extractBarGroupGaps(children: ReactNode): Readonly<Record<string, numbe
   return gaps;
 }
 
+/**
+ * The LOWER edge column of each mark that floats (`lowerKey`, a waterfall
+ * step): its `dataKey` holds only the upper edge, so without this the value
+ * domain never sees how far down the bar reaches. Internal: `Bar` always
+ * starts at zero and has no such prop.
+ */
+function extractBarLowerKeys(children: ReactNode): Readonly<Record<string, string>> {
+  const keys: Record<string, string> = {};
+  Children.forEach(children, (child) => {
+    if (!isBarChild(child)) {
+      return;
+    }
+    const { dataKey, lowerKey } = child.props as BarProps & { lowerKey?: string };
+    if (lowerKey) {
+      keys[dataKey] = lowerKey;
+    }
+  });
+  return keys;
+}
+
 /** Default gap between the bars of one group — `Bar`'s own `groupGap` default. */
 const DEFAULT_BAR_GROUP_GAP = 4;
 
@@ -557,23 +577,23 @@ function resolveBarValueDomain(max: number, min: number): [number, number] {
 }
 
 /**
- * One value axis' bar domain: the signed extent of `dataKeys`, zero-based
- * (RM-027) — of their row SUMS when `stacked`, or the stack runs off the plot.
+ * The signed `[min, max]` of bars that do not stack, zero-including: every
+ * `dataKeys` value, and the lower edge of a mark that floats (`lowerKeys`).
  */
-function resolveBarAxisDomain(
-  data: Record<string, unknown>[],
-  dataKeys: string[],
-  stacked: boolean,
+function barValueExtent(
+  data: readonly Record<string, unknown>[],
+  dataKeys: readonly string[],
+  lowerKeys: Readonly<Record<string, string>>,
 ): [number, number] {
-  if (stacked) {
-    const [stackMin, stackMax] = stackedValueExtent(data, dataKeys);
-    return resolveBarValueDomain(stackMax, stackMin);
-  }
+  const columns = dataKeys.flatMap((key) => {
+    const lower = lowerKeys[key];
+    return lower === undefined ? [key] : [key, lower];
+  });
   let max = 0;
   let min = 0;
   for (const d of data) {
-    for (const key of dataKeys) {
-      const value = d[key];
+    for (const column of columns) {
+      const value = d[column];
       if (typeof value === "number") {
         if (value > max) {
           max = value;
@@ -584,6 +604,22 @@ function resolveBarAxisDomain(
       }
     }
   }
+  return [min, max];
+}
+
+/**
+ * One value axis' bar domain: the signed extent of `dataKeys`, zero-based
+ * (RM-027) — of their row SUMS when `stacked`, or the stack runs off the plot.
+ */
+function resolveBarAxisDomain(
+  data: Record<string, unknown>[],
+  dataKeys: string[],
+  stacked: boolean,
+  lowerKeys: Readonly<Record<string, string>>,
+): [number, number] {
+  const [min, max] = stacked
+    ? stackedValueExtent(data, dataKeys)
+    : barValueExtent(data, dataKeys, lowerKeys);
   return resolveBarValueDomain(max, min);
 }
 
@@ -806,6 +842,7 @@ const ChartCore = memo(function ChartCore({
   // below (and the scales it drives) don't rebuild on an unrelated re-render.
   const allLines = useStableValue(useMemo(() => extractBarConfigs(children), [children]));
   const barStackGaps = useStableValue(useMemo(() => extractBarStackGaps(children), [children]));
+  const barLowerKeys = useStableValue(useMemo(() => extractBarLowerKeys(children), [children]));
   const barGroupGaps = useStableValue(useMemo(() => extractBarGroupGaps(children), [children]));
   // RM-118 toggle: every calculation BELOW this point (row order, stack
   // layout, the value domain, per-axis scales, tooltip positions and the
@@ -1078,15 +1115,13 @@ const ChartCore = memo(function ChartCore({
         max = Math.max(max, stackLayout.max);
         min = Math.min(min, stackLayout.min);
       } else {
-        for (const line of lines) {
-          for (const d of domainData) {
-            const value = d[line.dataKey];
-            if (typeof value === "number") {
-              max = Math.max(max, value);
-              min = Math.min(min, value);
-            }
-          }
-        }
+        const [low, high] = barValueExtent(
+          domainData,
+          lines.map((line) => line.dataKey),
+          barLowerKeys,
+        );
+        max = Math.max(max, high);
+        min = Math.min(min, low);
       }
       return { maxValue: max, minValue: min };
     }
@@ -1098,23 +1133,14 @@ const ChartCore = memo(function ChartCore({
       return { maxValue: max, minValue: min };
     }
     // For grouped bars, find the max and min single values
-    let max = 0;
-    let min = 0;
-    for (const line of lines) {
-      for (const d of domainData) {
-        const value = d[line.dataKey];
-        if (typeof value === "number") {
-          if (value > max) {
-            max = value;
-          }
-          if (value < min) {
-            min = value;
-          }
-        }
-      }
-    }
+    const [min, max] = barValueExtent(
+      domainData,
+      lines.map((line) => line.dataKey),
+      barLowerKeys,
+    );
     return { maxValue: max, minValue: min };
   }, [
+    barLowerKeys,
     comparison,
     data,
     domainData,
@@ -1193,7 +1219,7 @@ const ChartCore = memo(function ChartCore({
         lines,
         resolveDomain: (dataKeys) =>
           widenDomainForAnalytics(
-            resolveBarAxisDomain(domainData, dataKeys, Boolean(stacked)),
+            resolveBarAxisDomain(domainData, dataKeys, Boolean(stacked), barLowerKeys),
             analyticsExtents,
             dataKeys,
           ),
@@ -1205,6 +1231,7 @@ const ChartCore = memo(function ChartCore({
     });
   }, [
     analyticsExtents,
+    barLowerKeys,
     domainData,
     hasValueAxisConfigs,
     isHorizontal,
@@ -1248,13 +1275,14 @@ const ChartCore = memo(function ChartCore({
       innerHeight,
       resolveDomain: (dataKeys) =>
         widenDomainForAnalytics(
-          resolveBarAxisDomain(domainData, dataKeys, Boolean(stacked)),
+          resolveBarAxisDomain(domainData, dataKeys, Boolean(stacked), barLowerKeys),
           analyticsExtents,
           dataKeys,
         ),
     });
   }, [
     analyticsExtents,
+    barLowerKeys,
     domainData,
     innerHeight,
     isHorizontal,

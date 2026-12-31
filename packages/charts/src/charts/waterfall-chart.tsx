@@ -416,6 +416,8 @@ interface WaterfallBarsProps {
   /** Unused — present only so this satisfies `extractBarConfigs`'s "any
    * direct child with a string `dataKey`" series-registration heuristic. */
   dataKey: string;
+  /** Unused here too: names the row's lower edge for `BarChart`'s value domain. */
+  lowerKey: keyof WaterfallRow;
   rows: WaterfallRow[];
   positiveFill: string;
   negativeFill: string;
@@ -1281,6 +1283,7 @@ const WaterfallChartUnscoped = forwardRef<HTMLDivElement, WaterfallChartProps>(
               connectors={connectors}
               dataKey="__cumulative"
               labels={labels}
+              lowerKey="base"
               negativeFill={negativeFill}
               positiveFill={positiveFill}
               rows={rows}
