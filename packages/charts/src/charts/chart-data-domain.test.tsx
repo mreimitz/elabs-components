@@ -152,11 +152,15 @@ describe("the value axis follows new data in the harder cases (#672)", () => {
 
   it("does not replay the entrance", async () => {
     const phases: ChartPhase[] = [];
+    // One identity: a new callback is told the current phase again.
+    const report = (phase: ChartPhase) => {
+      phases.push(phase);
+    };
     const chart = (data: Row[]) => (
       <LineChart
         animationDuration={20}
         data={data}
-        onPhaseChange={(phase) => phases.push(phase)}
+        onPhaseChange={report}
         xDataKey="date"
         yDomainTweenDuration={20}
       >
