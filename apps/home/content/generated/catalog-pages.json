@@ -46437,6 +46437,16 @@
         "description": "The tab strip sticks at `--surface-tour-sticky-top` while the tour scrolls under it."
       },
       {
+        "id": "layout-surfacetour--on-decorated-ground",
+        "name": "On Decorated Ground",
+        "description": "On a textured ground the strip is transparent at rest, so the ground shows through; it turns opaque only while stuck. Here the tour scrolls inside a container, not the page."
+      },
+      {
+        "id": "layout-surfacetour--narrow-overflow",
+        "name": "Narrow Overflow",
+        "description": "On a phone the end of the strip fades only while tabs are cut off there."
+      },
+      {
         "id": "layout-surfacetour--affordance-hint-once",
         "name": "Affordance Hint Once",
         "description": "The corner hint appears after a beat, leaves on the first interaction and stays gone this session."
