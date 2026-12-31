@@ -330,12 +330,23 @@ export function Area(rawProps: AreaProps) {
     },
     [ownBand, yScale, innerHeight],
   );
+  // The fill ends at the plot's bottom when a host axis starts above the band,
+  // as an unstacked area does; the crest keeps its true position.
+  const fillY0 = useCallback(
+    (d: Record<string, unknown>, index: number) => Math.min(stackY0(d, index), innerHeight),
+    [stackY0, innerHeight],
+  );
   const stackY1 = useCallback(
     (_d: Record<string, unknown>, index: number) => {
       const pair = ownBand?.values[index];
       return pair ? (yScale(pair[1]) ?? 0) : 0;
     },
     [ownBand, yScale],
+  );
+
+  const fillY1 = useCallback(
+    (d: Record<string, unknown>, index: number) => Math.min(stackY1(d, index), innerHeight),
+    [stackY1, innerHeight],
   );
 
   // Widest point of THIS series' own band — `labelBands`' "series name at the
@@ -478,8 +489,8 @@ export function Area(rawProps: AreaProps) {
           data={renderData}
           fill={areaFill}
           x={(d) => xScale(xAccessor(d)) ?? 0}
-          y0={stackY0}
-          y1={stackY1}
+          y0={fillY0}
+          y1={fillY1}
         />
       ) : showSeriesContent && useHairline ? (
         <HairlineArea

@@ -133,6 +133,42 @@ describe('AreaChart offset="none" stands on its own axis (#664)', () => {
     expectEdges(edge(container, "c"), [130, 140, 150, 160]);
   });
 
+  it("ends every fill at the plot's bottom under a host axis above zero", async () => {
+    const { container } = render(stack({ children: <YAxis domain={[90, 130]} /> }));
+    await waitFor(() => expect(edge(container, "c")).toHaveLength(4));
+    const bottom = Number(probe.scales.left?.range()[0]);
+    const fills = [...container.querySelectorAll("path[fill]")].filter((path) =>
+      (path.getAttribute("d") ?? "").endsWith("Z"),
+    );
+    expect(fills.length).toBeGreaterThanOrEqual(KEYS.length);
+    for (const path of fills) {
+      for (const point of (path.getAttribute("d") ?? "").matchAll(/,([-\d.e]+)/g)) {
+        expect(Number(point[1])).toBeLessThanOrEqual(bottom);
+      }
+    }
+  });
+
+  it("leaves a target line out of the navigator shadow's totals", () => {
+    // A target that moves: a constant one would only shift the shadow, not reshape it.
+    const moving = data.map((row, i) => ({ ...row, target: [300, 100, 500, 50][i] }));
+    const shadow = (children?: React.ReactNode) => {
+      const { container, unmount } = render(
+        stack({
+          children,
+          data: moving,
+          defaultWindow: { kind: "time", start: month(0), end: month(2) },
+        }),
+      );
+      const path = container.querySelector('[data-slot="chart-navigator-shadow"]');
+      const d = path?.getAttribute("d");
+      unmount();
+      return d;
+    };
+    const alone = shadow();
+    expect(alone).toBeTruthy();
+    expect(shadow(<Line dataKey="target" stroke="var(--chart-4)" />)).toBe(alone);
+  });
+
   it("stacks each axis by itself", async () => {
     const { container } = render(stack({}, { b: "right", c: "right" }));
     await waitFor(() => expect(edge(container, "c", "right")).toHaveLength(4));

@@ -206,6 +206,12 @@ export interface ChartFacetScopeValue {
   hoverCategory?: ChartHoverCategory;
   /** Reports this panel's hovered category (move → category, leave → `null`). */
   onHoverCategory?: (category: ChartHoverCategory) => void;
+  /**
+   * A stacked chart reports what its bands cover on the primary axis (`null`
+   * when it unmounts), and the grid fits `yDomain` to that instead of to single
+   * series (#664). Must be a stable function.
+   */
+  onStackExtent?: (panelKey: string, extent: readonly [number, number] | null) => void;
 }
 
 const ChartFacetScopeContext = createContext<ChartFacetScopeValue | null>(null);

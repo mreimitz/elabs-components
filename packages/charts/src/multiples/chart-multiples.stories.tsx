@@ -1,7 +1,18 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, waitFor } from "storybook/test";
 
 import { AutoChart } from "../auto-chart/auto-chart";
-import { ChartConfigProvider, ChartTooltip, Grid, Line, LineChart, XAxis, YAxis } from "../charts";
+import {
+  Area,
+  AreaChart,
+  ChartConfigProvider,
+  ChartTooltip,
+  Grid,
+  Line,
+  LineChart,
+  XAxis,
+  YAxis,
+} from "../charts";
 import {
   ChartMultiples,
   type ChartMultiplesHover,
@@ -150,6 +161,71 @@ export const SharedScaleMultiples: Story = {
       )}
     </ChartMultiples>
   ),
+};
+
+const STACK_KEYS = ["desktop", "tablet", "mobile"] as const;
+const VISITS = ["North", "South"].flatMap((region, r) =>
+  Array.from({ length: 6 }, (_, i) => ({
+    region,
+    month: new Date(2024, i, 1),
+    desktop: 40 + i * 8 - r * 20,
+    tablet: 60 - i * 4 - r * 10,
+    mobile: 30 + i * 6 - r * 15,
+  })),
+);
+
+function StackedPanels({ offset }: { offset: "none" | "expand" }) {
+  return (
+    <ChartMultiples
+      by="region"
+      columns={{ base: 2, narrow: 1 }}
+      data={VISITS}
+      dataKeys={[...STACK_KEYS]}
+      xDataKey="month"
+    >
+      {(panel) => (
+        <AreaChart
+          accessibleLabel={`${panel.title} visits by device`}
+          animationDuration={0}
+          data={panel.data}
+          offset={offset}
+          xDataKey="month"
+        >
+          <Grid horizontal />
+          {STACK_KEYS.map((key, i) => (
+            <Area dataKey={key} fill={`var(--chart-${i + 1})`} key={key} />
+          ))}
+          <XAxis />
+          <YAxis />
+          <ChartTooltip />
+        </AreaChart>
+      )}
+    </ChartMultiples>
+  );
+}
+
+const axisLabels = (root: HTMLElement) =>
+  Array.from(root.querySelectorAll('[data-slot="y-axis"] span')).map((n) => n.textContent ?? "");
+
+/** Stacked areas: the shared scale fits the tallest stack, not the largest single series. */
+export const StackedAreaMultiples: Story = {
+  args: { children: () => null, dataKeys: [...STACK_KEYS], xDataKey: "month" },
+  render: () => <StackedPanels offset="none" />,
+  play: async ({ canvasElement }) => {
+    // The tallest stack is 180; no single series passes 80.
+    await waitFor(() =>
+      expect(Math.max(...axisLabels(canvasElement).map(Number))).toBeGreaterThanOrEqual(180),
+    );
+  },
+};
+
+/** `offset="expand"` in panels: every panel reads each band's share, 0 to 100%. */
+export const StackedToFullMultiples: Story = {
+  args: { children: () => null, dataKeys: [...STACK_KEYS], xDataKey: "month" },
+  render: () => <StackedPanels offset="expand" />,
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(axisLabels(canvasElement)).toContain("100%"));
+  },
 };
 
 /** Sorted by % change, with the all-chip average repeated muted behind every panel. */

@@ -125,10 +125,15 @@ export interface UseAnimatedYDomainsOptions {
   /** Signature of the visible x window, `""` without one. Tells a pan from new data. */
   windowSignature?: string;
   /**
-   * Signature of the y-domains over ALL rows. Tells a pan apart from new data
-   * that arrives together with a moved window (a sliding live window).
+   * Signature of ALL rows, whatever the window shows. Tells a pan apart from new
+   * data that arrives together with a moved window (a sliding live window).
    */
   dataSignature?: string;
+  /**
+   * The y-domains over ALL rows. A chart that has shown every row keeps this
+   * axis while it is zoomed, so no pan can leave the plot. Default `targetByAxis`.
+   */
+  allRowsByAxis?: Record<string, YDomain>;
 }
 
 export function useAnimatedYDomains({
@@ -136,16 +141,35 @@ export function useAnimatedYDomains({
   durationMs,
   chartPhase,
   skeletonByAxis,
-  targetByAxis,
+  targetByAxis: visibleByAxis,
   onSettled,
   tweenOnTargetChange = false,
   hiddenKeysSignature = "",
   windowSignature = "",
   dataSignature = "",
+  allRowsByAxis,
 }: UseAnimatedYDomainsOptions): Record<string, YDomain> {
   // One reduced-motion source (RM-189): the tokens hook — the person's own
   // motion setting wins over the OS.
   const reducedMotion = useReducedMotion();
+  const isTargetPhase =
+    chartPhase === "exitingReady" ||
+    chartPhase === "gridTweenReady" ||
+    chartPhase === "revealing" ||
+    chartPhase === "ready";
+  // Which rows the axis fits while a window holds it still: the first window a
+  // chart was shown with, or all rows from the moment it was shown without one.
+  // Loading starts over.
+  const fitsAllRowsRef = useRef(false);
+  if (!isTargetPhase) {
+    fitsAllRowsRef.current = false;
+  } else if (windowSignature === "") {
+    fitsAllRowsRef.current = true;
+  }
+  const targetByAxis =
+    allRowsByAxis && fitsAllRowsRef.current && windowSignature !== "" && !tweenOnTargetChange
+      ? allRowsByAxis
+      : visibleByAxis;
   const destinationByAxis = resolveAnimatedYDestinationDomains(
     chartPhase,
     skeletonByAxis,
@@ -167,6 +191,12 @@ export function useAnimatedYDomains({
   // also runs when an unrelated dependency changes, which would strand the axis
   // halfway.
   const controlRef = useRef<ReturnType<typeof tweenDomains>>(undefined);
+  const targetSignature = JSON.stringify(targetByAxis);
+  const targetSignatureRef = useRef(targetSignature);
+  targetSignatureRef.current = targetSignature;
+  // The last target the axis was sent to. A held pan does not count, so the axis
+  // still moves when a later target equals one it was held back from.
+  const appliedRef = useRef(isTargetPhase ? targetSignature : "");
   useEffect(() => () => controlRef.current?.stop(), []);
 
   useEffect(() => {
@@ -182,6 +212,8 @@ export function useAnimatedYDomains({
     // it would overwrite the snap below.
     controlRef.current?.stop();
     controlRef.current = undefined;
+
+    appliedRef.current = isTargetPhase ? targetSignatureRef.current : "";
 
     const settle = () => {
       onSettledRef.current?.();
@@ -218,19 +250,18 @@ export function useAnimatedYDomains({
       setAnimatedByAxis,
       onSettled: settle,
     });
-  }, [chartPhase, durationMs, enabled, reducedMotion]);
+  }, [chartPhase, durationMs, enabled, isTargetPhase, reducedMotion]);
 
   // One effect for every reason the target can move while the axis already shows
   // real data: a legend toggle (RM-118), new `data` (#672) and, opted in, a brush.
   // Kept as ONE so a toggle and a data change in the same commit start one tween,
   // not two that overwrite each other.
   //
-  // It runs in every phase that renders `targetByAxis`, not only `"ready"`: a
-  // change that lands during the entrance would otherwise be recorded as seen
-  // and leave the axis stale until the reveal finishes.
-  const isLiveDomainPhase =
-    chartPhase === "ready" || chartPhase === "revealing" || chartPhase === "gridTweenReady";
-  const targetSignature = JSON.stringify(targetByAxis);
+  // It also runs during the entrance, so a change that lands there does not wait
+  // for the reveal to finish. Not during `"gridTweenReady"`: that phase ends when
+  // ITS tween ends, and data arriving faster than that would restart it forever.
+  // The next phase snaps to the latest target.
+  const isLiveDomainPhase = chartPhase === "ready" || chartPhase === "revealing";
   const seenRef = useRef({
     data: dataSignature,
     hidden: hiddenKeysSignature,
@@ -249,15 +280,19 @@ export function useAnimatedYDomains({
     if (!isLiveDomainPhase) {
       return;
     }
-    const hiddenChanged = seen.hidden !== hiddenKeysSignature;
-    if (seen.target === targetSignature && !hiddenChanged) {
+    if (appliedRef.current === targetSignature) {
       return;
     }
-    const onlyWindowMoved = seen.window !== windowSignature && seen.data === dataSignature;
-    if (onlyWindowMoved && !hiddenChanged && !tweenOnTargetChange) {
+    // Under a window the axis holds still unless there is a reason to move it:
+    // a toggled series, new rows, or a target that changed in the same window.
+    const changedInPlace = seen.window === windowSignature && seen.target !== targetSignature;
+    const hasReason =
+      seen.hidden !== hiddenKeysSignature || seen.data !== dataSignature || changedInPlace;
+    if (windowSignature !== "" && !tweenOnTargetChange && !hasReason) {
       return;
     }
 
+    appliedRef.current = targetSignature;
     controlRef.current?.stop();
     controlRef.current = tweenDomains({
       destination: targetRef.current,

@@ -2219,12 +2219,7 @@ function FacetedAutoChart({
       data={data}
       dataKeys={visibleSeries.map((s) => s.key)}
       panelHeight={facet.panelHeight}
-      scales={{
-        ...facet.scales,
-        yDomain: spec.axes?.y?.domain,
-        // Stacked bands draw on the panel's axis (#664), so it fits their totals.
-        stacked: type === "area" && Boolean(spec.stacked),
-      }}
+      scales={{ ...facet.scales, yDomain: spec.axes?.y?.domain }}
       sort={facet.sort}
       xDataKey={spec.x}
     >

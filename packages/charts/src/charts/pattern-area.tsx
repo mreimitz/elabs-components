@@ -25,18 +25,20 @@ export interface PatternAreaProps {
  * Pair with `PatternLines` in `AreaChart` children and an `Area` with `fillOpacity={0}` for the stroke line.
  */
 export function PatternArea({ dataKey, fill, curve = curveMonotoneX }: PatternAreaProps) {
-  const { renderData, xScale, yScale, xAccessor, areaBandOf } = useChartStable();
+  const { innerHeight, renderData, xScale, yScale, xAccessor, areaBandOf } = useChartStable();
 
   // In a stack the pattern fills its series' own band, under the paired `Area`'s stroke.
   if (areaBandOf && renderData[0] && areaBandOf(renderData[0], dataKey)) {
+    const edgeOf = (row: Record<string, unknown>, edge: 0 | 1) =>
+      Math.min(yScale(areaBandOf(row, dataKey)?.[edge] ?? 0) ?? 0, innerHeight);
     return (
       <VisxArea
         curve={resolveCurve(curve)}
         data={renderData}
         fill={fill}
         x={(d) => xScale(xAccessor(d)) ?? 0}
-        y0={(d) => yScale(areaBandOf(d, dataKey)?.[0] ?? 0) ?? 0}
-        y1={(d) => yScale(areaBandOf(d, dataKey)?.[1] ?? 0) ?? 0}
+        y0={(d) => edgeOf(d, 0)}
+        y1={(d) => edgeOf(d, 1)}
       />
     );
   }

@@ -882,11 +882,16 @@ export function useChartSeriesMode(): ChartSeriesModeValue {
 export function TimeSeriesChartInner(props: TimeSeriesChartInnerProps) {
   const { navigator, ...coreProps } = props;
   const { width, height, lines, hiddenKeys } = props;
-  // Navigator — RM-140: the shadow pools the visible series (stack totals when stacked).
+  // Navigator — RM-140: the shadow pools the visible series (stack totals when
+  // stacked, without a `Line` that stands beside the stack).
   const areaStacked = useAreaStacked();
   const valueKeys = useMemo(
-    () => lines.filter((line) => !hiddenKeys?.has(line.dataKey)).map((line) => line.dataKey),
-    [lines, hiddenKeys],
+    () =>
+      lines
+        .filter((line) => !hiddenKeys?.has(line.dataKey))
+        .filter((line) => !areaStacked || line.stacked !== false)
+        .map((line) => line.dataKey),
+    [areaStacked, lines, hiddenKeys],
   );
   // Category scrolling — RM-141: a band x scrolls by INDEX, through the same
   // `xDomain` seam; the value axis stays on the full data unless asked.
@@ -1290,24 +1295,29 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   );
 
   // #672: new data moves the value axis, a pan alone does not (unless opted in).
-  // The domains over all rows tell the two apart when both change at once.
+  // The rows' own signature tells the two apart when both change at once.
   const yDomainFollowsWindow = Boolean(xDomain) && !yDomainFromAllRows;
-  const allRowsDomainSignature = useMemo(
+  const yDomainAllRowsByAxis = useMemo(
     () =>
       yDomainFollowsWindow
-        ? JSON.stringify(
-            computeYDomainsByAxis({
-              lines,
-              resolveDomain: (dataKeys) => resolveYDomain(data, dataKeys),
-            }),
-          )
-        : "",
-    [data, lines, resolveYDomain, yDomainFollowsWindow],
+        ? computeYDomainsByAxis({
+            lines,
+            resolveDomain: (dataKeys) => resolveYDomain(data, dataKeys),
+          })
+        : yDomainTargetByAxis,
+    [data, lines, resolveYDomain, yDomainFollowsWindow, yDomainTargetByAxis],
   );
+  const rowsSignature = useMemo(() => {
+    const [first] = data;
+    const last = data.at(-1);
+    const span = first && last ? `${xAccessor(first).getTime()}:${xAccessor(last).getTime()}` : "";
+    return `${data.length}:${span}:${JSON.stringify(yDomainAllRowsByAxis)}`;
+  }, [data, xAccessor, yDomainAllRowsByAxis]);
 
   const animatedYDomainsByAxis = useAnimatedYDomains({
+    allRowsByAxis: yDomainAllRowsByAxis,
     chartPhase,
-    dataSignature: allRowsDomainSignature,
+    dataSignature: rowsSignature,
     durationMs: yDomainTweenDuration,
     enabled: yDomainTween,
     hiddenKeysSignature,
@@ -1315,8 +1325,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
     skeletonByAxis: yDomainSkeletonByAxis,
     targetByAxis: yDomainTargetByAxis,
     tweenOnTargetChange: tweenYDomainOnXDomainChange && xDomain != null,
-    windowSignature:
-      xDomain && yDomainFollowsWindow ? `${xDomain[0].getTime()}:${xDomain[1].getTime()}` : "",
+    windowSignature: xDomain ? `${xDomain[0].getTime()}:${xDomain[1].getTime()}` : "",
   });
 
   // RM-108: `YAxis domain` / `scale` requests, read off the direct children.
@@ -1327,6 +1336,29 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   const hasValueAxisConfigs = Object.keys(valueAxisConfigs).length > 0;
   const valueAxisData = xDomain && !yDomainFromAllRows ? visiblePlotData : data;
   const areaBandOf = useMemo(() => areaStacker?.(plotData), [areaStacker, plotData]);
+  // ChartMultiples: only this chart knows how it stacks, so it tells the grid what
+  // the primary axis has to cover. A baseline is drawn at its raw value, which has a
+  // place only on the running-total axis.
+  const reportStackExtent = facet?.onStackExtent;
+  const facetPanelKey = facet?.panelKey;
+  const facetBaselineKey = facet?.baselineKey;
+  const facetStackExtent = useMemo(() => {
+    if (!reportStackExtent || !areaStacker) return undefined;
+    const primaryLines = groupLinesByYAxisId(lines).get(DEFAULT_Y_AXIS_ID) ?? [];
+    if (primaryLines.length === 0) return undefined;
+    if (areaStackOffset === "expand") return [0, 1] as const;
+    const keys = primaryLines.map((line) => line.dataKey);
+    if (areaStackOffset === "none" && facetBaselineKey) keys.push(facetBaselineKey);
+    return areaStackValueExtent(data, keys, areaStacker(data));
+  }, [areaStackOffset, areaStacker, data, facetBaselineKey, lines, reportStackExtent]);
+  const facetStackLow = facetStackExtent?.[0];
+  const facetStackHigh = facetStackExtent?.[1];
+  useLayoutEffect(() => {
+    if (!reportStackExtent || facetPanelKey === undefined) return undefined;
+    if (facetStackLow === undefined || facetStackHigh === undefined) return undefined;
+    reportStackExtent(facetPanelKey, [facetStackLow, facetStackHigh]);
+    return () => reportStackExtent(facetPanelKey, null);
+  }, [facetPanelKey, facetStackHigh, facetStackLow, reportStackExtent]);
   const valueAxes = useMemo(
     () =>
       hasValueAxisConfigs
