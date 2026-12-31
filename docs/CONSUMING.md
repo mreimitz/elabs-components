@@ -410,8 +410,11 @@ const overrides = deriveTheme({ primary: tenant.brandColor }); // e.g. "oklch(0.
 - **`@elabs-ai/components-flow`** — `import "@xyflow/react/dist/style.css"` once.
 - **`@elabs-ai/components-editor`** — `import "@elabs-ai/components-editor/monaco-environment"`
   once at the app entry to enable Monaco's language workers (completions,
-  diagnostics). Vite-only; other bundlers wire `self.MonacoEnvironment.getWorker`
-  themselves. Without it the editor still renders and highlights.
+  diagnostics). That one is Vite-only; in Next.js (Turbopack or webpack) import
+  `@elabs-ai/components-editor/monaco-environment-url` instead, in the client module
+  that loads the editor. Other bundlers wire `self.MonacoEnvironment.getWorker`
+  themselves. Without it the editor still renders and highlights, but Monaco runs its
+  worker code on the main thread.
   Subpaths: `…/markdown` (the authoring + preview suite), `…/markdown/parse` and
   `…/markdown/frontmatter` (pure, Monaco-free, server-safe).
   You do **not** import the editor's CSS — the bundles import their own.

@@ -105,11 +105,12 @@ const MonacoEditor = dynamic(
   { ssr: false },
 );
 
-/** Fetch the editor chunk AND Monaco itself; rejects if either request fails. */
+/** Fetch the editor chunk, Monaco itself and its worker setup; rejects if any request fails. */
 const preloadMonaco = () =>
   Promise.all([
     import("@elabs-ai/components-editor"),
     import("@elabs-ai/components-editor/monaco"),
+    import("@elabs-ai/components-editor/monaco-environment-url"),
   ]);
 
 type EditorState = "textarea" | "loading" | "monaco";
