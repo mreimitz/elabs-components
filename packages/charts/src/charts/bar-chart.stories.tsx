@@ -175,7 +175,7 @@ export const Stacked: Story = {
 /** A lying stack: each part starts where the one before it ends, its label in its own middle. */
 export const StackedHorizontal: Story = {
   render: () => (
-    <div className="h-72 w-[560px]">
+    <div className="h-72 w-full max-w-[560px]">
       <BarChart
         accessibleLabel="Revenue and profit by month, lying"
         data={monthlyData}
@@ -202,7 +202,7 @@ const cashFlow = [
 /** A stack with a negative series: it hangs below the zero line and moves none of its neighbours. */
 export const StackedWithNegative: Story = {
   render: () => (
-    <div className="h-72 w-[560px]">
+    <div className="h-72 w-full max-w-[560px]">
       <BarChart
         accessibleLabel="Cash flow by quarter, refunds below zero"
         data={cashFlow}

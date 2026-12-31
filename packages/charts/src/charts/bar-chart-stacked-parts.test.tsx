@@ -182,6 +182,18 @@ describe("BarChart plain stack: each part stands on the one before (issue 665)",
     expect(KEYS.map((key) => num(partOf(totals.container, key, 0), "rx"))).toEqual([0, 0, 0]);
   });
 
+  it("one unusable value draws nothing and leaves the other parts in place", () => {
+    const { container } = renderStack([
+      { name: "North", a: 40, b: Number.NaN, c: 35 },
+      { name: "South", a: 30, b: Number.POSITIVE_INFINITY, c: 20 },
+    ]);
+    expect(container.querySelectorAll(`rect[fill="${FILLS.b}"]`).length).toBe(0);
+    const c = spanOf(partOf(container, "c", 0), false);
+    expect(c.hi).toBeCloseTo(probe.scale(40), 6);
+    expect(c.lo).toBeCloseTo(probe.scale(75), 6);
+    expect(c.lo).toBeGreaterThan(0);
+  });
+
   it("the tooltip dot of a negative part sits on its outer end", async () => {
     const { container } = renderStack(WITH_NEGATIVE, { animationDuration: 0 });
     const layer = container.querySelector('g[style*="cursor"]') as SVGGElement;

@@ -336,7 +336,7 @@ export function stackedValueExtent(
     let negSum = 0;
     for (const key of keys) {
       const value = row[key];
-      if (typeof value === "number") {
+      if (typeof value === "number" && Number.isFinite(value)) {
         if (value >= 0) {
           posSum += value;
         } else {
