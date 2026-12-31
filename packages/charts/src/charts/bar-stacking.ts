@@ -539,22 +539,3 @@ export function orderBarRows<T extends Record<string, unknown>>(
   }
   return out;
 }
-
-/** Rows split by `groupBy`, groups in order of first appearance, rows keeping their order. */
-export function groupBarRows<T extends Record<string, unknown>>(
-  rows: readonly T[],
-  groupBy: string,
-): Array<{ name: string; rows: T[] }> {
-  const groups = new Map<string, T[]>();
-  for (const row of rows) {
-    const raw = row[groupBy];
-    const name = raw === undefined || raw === null ? "" : String(raw);
-    const bucket = groups.get(name);
-    if (bucket) {
-      bucket.push(row);
-    } else {
-      groups.set(name, [row]);
-    }
-  }
-  return [...groups].map(([name, groupRows]) => ({ name, rows: groupRows }));
-}
