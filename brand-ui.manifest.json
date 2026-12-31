@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T13:39:45.678Z",
+  "generatedAt": "2026-12-31T14:12:10.063Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -32299,7 +32299,7 @@
               "name": "trend",
               "optional": true,
               "type": "\"linear\" | \"log\" | false",
-              "description": "A least-squares trend line (RM-115): `\"linear\"` (`y = a + bx`) or `\"log\"` (`y = a + b·ln(x)`, points with a non-positive x dropped). `false` (default): no trend line. See `trend-line.tsx` for the regression space it fits in and its accuracy caveat for `\"log\"` on a `xScale=\"linear\"` chart. @deprecated Use `analytics={[{ kind: \"trend\", of: dataKey, model }]}` on `ScatterChart` — the shared trend analytic, which adds the legend entry, the tooltip row and every trend model. `trend` keeps drawing the same line as an alias of it until its removal in 7.0.0.",
+              "description": "A least-squares trend line (RM-115): `\"linear\"` (`y = a + bx`) or `\"log\"` (`y = a + b·ln(x)`, points with a non-positive x dropped). `false` (default): no trend line. `\"log\"` is only an approximation on an `xScale=\"linear\"` chart: it fits the point's position along the axis, not your x value, so the lowest point drops out and the drawn line differs from a true fit. Use `analytics` with `model: \"log\"` there — it fits your own x values. @deprecated Use `analytics={[{ kind: \"trend\", of: dataKey, model }]}` on `ScatterChart` — the shared trend analytic, which adds the legend entry, the tooltip row and every trend model. `trend` keeps drawing the same line as an alias of it until its removal in 7.0.0.",
               "defaultValue": "false",
               "kind": "enum",
               "deprecated": {
