@@ -219,6 +219,31 @@ export const AffordanceHintOnce: Story = {
   },
 };
 
+/** Below the fold the hint waits: it is neither shown nor used up until its corner is on screen. */
+export const AffordanceHintBelowFold: Story = {
+  decorators: [
+    (Story) => (
+      <div>
+        <p className="h-screen text-body text-muted-foreground">Scroll down to the tour.</p>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const win = canvasElement.ownerDocument.defaultView!;
+    const hint = canvasElement.querySelector<HTMLElement>('[data-slot="affordance-hint"]')!;
+    const seen = () => win.sessionStorage.getItem("surface-tour-hint:tour:dashboard");
+    win.scrollTo(0, 0);
+    await expect(hint.getBoundingClientRect().top).toBeGreaterThan(win.innerHeight);
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await expect(hint).not.toHaveAttribute("data-visible");
+    await expect(seen()).toBeNull();
+    hint.scrollIntoView({ block: "center" });
+    await waitFor(() => expect(hint).toHaveAttribute("data-visible"), { timeout: 3000 });
+    await expect(seen()).toBe("1");
+  },
+};
+
 /** With `hashKey`, the active tab follows the URL: in-page links, Back and Forward all switch it. */
 export const HashDeepLink: Story = {
   args: { hashKey: "tour" },

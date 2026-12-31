@@ -26,6 +26,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../tabs";
 // ─────────────────────────────── AffordanceHint ───────────────────────────────
 
 const HINT_DELAY_MS = 800;
+/** Share of the hint that must be on screen before it counts as visible. */
+const HINT_VISIBLE_RATIO = 0.5;
 
 function hintSeen(key: string): boolean {
   try {
@@ -46,15 +48,16 @@ function markHintSeen(key: string) {
 export interface AffordanceHintProps extends HTMLAttributes<HTMLSpanElement> {
   /** `sessionStorage` key: once the hint has shown (or the visitor interacted), it never returns this session. */
   storageKey: string;
-  /** ms after mount before the hint appears; skipped entirely when the motion gate is closed. Default 800. */
+  /** ms the hint's corner must stay on screen before the hint appears; 0 when motion is reduced. Default 800. */
   delay?: number;
 }
 
 /**
  * A one-time visual nudge ("Drag a tile") pinned in the corner of its positioned parent. It
- * appears `delay` ms after mounting (at once when motion is reduced), leaves on the first
- * `pointerdown`/`keydown` inside that parent, and shows once per `storageKey` per session. It is
- * `aria-hidden` — the surface it points at is accessible on its own; this is a visual cue only.
+ * appears once its corner has been on screen for `delay` ms (at once when motion is reduced);
+ * scrolling away earlier starts the wait over. It leaves on the first `pointerdown`/`keydown`
+ * inside that parent, and shows once per `storageKey` per session. It is `aria-hidden` — the
+ * surface it points at is accessible on its own; this is a visual cue only.
  */
 export const AffordanceHint = forwardRef<HTMLSpanElement, AffordanceHintProps>(
   function AffordanceHint(
@@ -69,25 +72,46 @@ export const AffordanceHint = forwardRef<HTMLSpanElement, AffordanceHintProps>(
       const el = innerRef.current;
       const host = el?.parentElement;
       if (!el || !host || hintSeen(storageKey)) return;
-      const wait = isMotionAtFloor(readMotionFactor(el)) ? 0 : delay;
-      const timer = window.setTimeout(() => {
-        markHintSeen(storageKey);
-        setVisible(true);
-      }, wait);
-      const dismiss = () => {
+      let timer: number | undefined;
+      let observer: IntersectionObserver | undefined;
+      const start = () => {
         window.clearTimeout(timer);
-        markHintSeen(storageKey);
-        setVisible(false);
+        const wait = isMotionAtFloor(readMotionFactor(el)) ? 0 : delay;
+        timer = window.setTimeout(() => {
+          observer?.disconnect();
+          markHintSeen(storageKey);
+          setVisible(true);
+        }, wait);
+      };
+      const stop = () => {
+        observer?.disconnect();
+        window.clearTimeout(timer);
         host.removeEventListener("pointerdown", dismiss, true);
         host.removeEventListener("keydown", dismiss, true);
+      };
+      const dismiss = () => {
+        stop();
+        markHintSeen(storageKey);
+        setVisible(false);
       };
       host.addEventListener("pointerdown", dismiss, true);
       host.addEventListener("keydown", dismiss, true);
-      return () => {
-        window.clearTimeout(timer);
-        host.removeEventListener("pointerdown", dismiss, true);
-        host.removeEventListener("keydown", dismiss, true);
-      };
+      if (typeof IntersectionObserver === "undefined") {
+        start(); // Cannot tell where the hint is: count from mount.
+      } else {
+        // The hint is laid out while transparent, so it is its own sentinel. A batch can hold
+        // several crossings; the last one is the current state.
+        observer = new IntersectionObserver(
+          (entries) => {
+            const ratio = entries[entries.length - 1]?.intersectionRatio ?? 0;
+            if (ratio >= HINT_VISIBLE_RATIO) start();
+            else window.clearTimeout(timer);
+          },
+          { threshold: HINT_VISIBLE_RATIO },
+        );
+        observer.observe(el);
+      }
+      return stop;
     }, [storageKey, delay]);
 
     return (
@@ -215,7 +239,7 @@ export interface SurfaceTourTab {
   useCase?: ReactNode;
   /** The actions row under the frame (typically a `SurfaceTourActions`). */
   actions?: ReactNode;
-  /** Corner hint shown once per session when the surface first mounts. */
+  /** Corner hint shown once per session, when the surface first comes into view. */
   hint?: ReactNode;
   /** Renders the surface. May suspend (a `React.lazy` or `next/dynamic` component). */
   render: () => ReactNode;

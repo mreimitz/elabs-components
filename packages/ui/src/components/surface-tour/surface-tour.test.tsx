@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import {
@@ -220,31 +220,138 @@ describe("SurfaceTour strip", () => {
 });
 
 describe("AffordanceHint", () => {
-  beforeEach(() => window.sessionStorage.clear());
-
-  it("appears after the delay, leaves on the first keydown and never returns this session", () => {
-    vi.useFakeTimers();
-    const view = render(
+  /** Reports the share of the hint on screen, one entry per crossing in the batch. */
+  let report: (...ratios: number[]) => void;
+  const observe = vi.fn();
+  const disconnect = vi.fn();
+  const hint = () => screen.getByText("Drag a tile");
+  const seen = () => window.sessionStorage.getItem("hint-a");
+  const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+  const mount = () =>
+    render(
       <div data-testid="host">
         <AffordanceHint storageKey="hint-a">Drag a tile</AffordanceHint>
       </div>,
     );
-    const hint = screen.getByText("Drag a tile");
-    expect(hint).toHaveAttribute("aria-hidden", "true");
-    expect(hint).not.toHaveAttribute("data-visible");
-    act(() => vi.advanceTimersByTime(800));
-    expect(hint).toHaveAttribute("data-visible");
-    fireEvent.keyDown(screen.getByTestId("host"), { key: "a" });
-    expect(hint).not.toHaveAttribute("data-visible");
-    view.unmount();
-    render(
-      <div>
-        <AffordanceHint storageKey="hint-a">Again</AffordanceHint>
-      </div>,
+
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    vi.useFakeTimers();
+    observe.mockClear();
+    disconnect.mockClear();
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: (entries: { intersectionRatio: number }[]) => void) {
+          report = (...ratios) =>
+            act(() => callback(ratios.map((intersectionRatio) => ({ intersectionRatio }))));
+        }
+        observe = observe;
+        disconnect = disconnect;
+      },
     );
-    act(() => vi.advanceTimersByTime(2000));
-    expect(screen.getByText("Again")).not.toHaveAttribute("data-visible");
+  });
+  afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
+    document.documentElement.style.removeProperty("--motion-factor");
+  });
+
+  it("appears after the delay, leaves on the first keydown and never returns this session", () => {
+    const view = mount();
+    expect(hint()).toHaveAttribute("aria-hidden", "true");
+    report(1);
+    wait(799);
+    expect(hint()).not.toHaveAttribute("data-visible");
+    expect(seen()).toBeNull();
+    wait(1);
+    expect(hint()).toHaveAttribute("data-visible");
+    expect(seen()).toBe("1");
+    expect(disconnect).toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByTestId("host"), { key: "a" });
+    expect(hint()).not.toHaveAttribute("data-visible");
+    view.unmount();
+    observe.mockClear();
+    mount();
+    wait(2000);
+    expect(observe).not.toHaveBeenCalled();
+    expect(hint()).not.toHaveAttribute("data-visible");
+  });
+
+  it("waits off screen without being used up, and counts from when it comes into view", () => {
+    mount();
+    expect(observe).toHaveBeenCalledWith(hint());
+    report(0);
+    wait(10_000);
+    expect(hint()).not.toHaveAttribute("data-visible");
+    expect(seen()).toBeNull();
+    report(0.2); // Only a sliver: not readable yet.
+    wait(10_000);
+    expect(seen()).toBeNull();
+    report(1);
+    wait(799);
+    expect(hint()).not.toHaveAttribute("data-visible");
+    wait(1);
+    expect(hint()).toHaveAttribute("data-visible");
+  });
+
+  it("starts the wait over when it leaves the screen before the delay ends", () => {
+    mount();
+    report(1);
+    wait(500);
+    report(0);
+    wait(5000);
+    expect(hint()).not.toHaveAttribute("data-visible");
+    expect(seen()).toBeNull();
+    report(0, 1, 0); // A fast scroll past, delivered as one batch.
+    wait(5000);
+    expect(seen()).toBeNull();
+    report(1);
+    wait(799);
+    expect(hint()).not.toHaveAttribute("data-visible");
+    wait(1);
+    expect(hint()).toHaveAttribute("data-visible");
+  });
+
+  it("skips the delay under reduced motion, but still waits to be on screen", () => {
+    document.documentElement.style.setProperty("--motion-factor", "0.001");
+    mount();
+    wait(5000);
+    expect(seen()).toBeNull();
+    report(1);
+    wait(0);
+    expect(hint()).toHaveAttribute("data-visible");
+  });
+
+  it("is used up by an interaction with its host before it shows", () => {
+    mount();
+    report(1);
+    wait(100);
+    fireEvent.pointerDown(screen.getByTestId("host"));
+    expect(seen()).toBe("1");
+    expect(disconnect).toHaveBeenCalled();
+    wait(5000);
+    expect(hint()).not.toHaveAttribute("data-visible");
+  });
+
+  it("leaves no timer, observer or mark behind when it unmounts during the delay", () => {
+    const view = mount();
+    report(1);
+    wait(100);
+    view.unmount();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(disconnect).toHaveBeenCalled();
+    wait(5000);
+    expect(seen()).toBeNull();
+  });
+
+  it("counts from mount where IntersectionObserver is missing", () => {
+    vi.stubGlobal("IntersectionObserver", undefined);
+    mount();
+    wait(799);
+    expect(hint()).not.toHaveAttribute("data-visible");
+    wait(1);
+    expect(hint()).toHaveAttribute("data-visible");
   });
 });
 
