@@ -6,7 +6,8 @@
  *
  * Same measurement mocks as `auto-chart.test.tsx`: jsdom lays nothing out.
  */
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import type { ReactElement } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -62,6 +63,7 @@ import {
   isStructuredChartType,
   STRUCTURED_CHART_TYPES,
 } from "./infer-chart-type";
+import { STRUCTURED_SPEC_LIMITS } from "./structured-spec";
 import { validateChartSpec } from "./validate-chart-spec";
 
 afterEach(() => {
@@ -117,9 +119,18 @@ const PARALLEL: ChartSpec = {
   series: [{ key: "price", label: "Price" }, "weight", "range"],
 };
 
+/** Renders, and waits for the charts that are loaded on demand. */
+async function renderLoaded(ui: ReactElement) {
+  const view = render(ui);
+  await waitFor(() =>
+    expect(view.container.querySelector('[data-slot="structured-chart-loading"]')).toBeNull(),
+  );
+  return view;
+}
+
 /** The chart region's markup, with the ids React and the charts mint per mount blanked. */
-function regionHtml(ui: ReactElement): string {
-  const { container, unmount } = render(ui);
+async function regionHtml(ui: ReactElement): Promise<string> {
+  const { container, unmount } = await renderLoaded(ui);
   const region = container.querySelector("[data-chart-breakpoint]");
   expect(region).not.toBeNull();
   const html = region?.outerHTML ?? "";
@@ -135,11 +146,11 @@ function problem(spec: unknown) {
 }
 
 describe("AutoChart draws the same as the hand-composed chart", () => {
-  it("sankey", () => {
+  it("sankey", async () => {
     const format = (value: number) => String(value);
-    const html = regionHtml(<AutoChart spec={{ ...SANKEY, title: "Visits" }} />);
+    const html = await regionHtml(<AutoChart spec={{ ...SANKEY, title: "Visits" }} />);
     expect(html).toBe(
-      regionHtml(
+      await regionHtml(
         <SankeyChart
           accessibleLabel="Visits"
           data={{
@@ -160,10 +171,10 @@ describe("AutoChart draws the same as the hand-composed chart", () => {
     expect(html).toMatch(/sankey-links/);
   });
 
-  it.each<NetworkLayout>(["force", "circular", "arc"])("network, layout %s", (layout) => {
-    const html = regionHtml(<AutoChart spec={{ ...NETWORK, layout }} />);
+  it.each<NetworkLayout>(["force", "circular", "arc"])("network, layout %s", async (layout) => {
+    const html = await regionHtml(<AutoChart spec={{ ...NETWORK, layout }} />);
     expect(html).toBe(
-      regionHtml(
+      await regionHtml(
         <NetworkChart
           copyValueOnActivate
           layout={layout}
@@ -175,16 +186,16 @@ describe("AutoChart draws the same as the hand-composed chart", () => {
     expect(html).toContain("Database");
   });
 
-  it("network without a layout settles as a force layout", () => {
-    expect(regionHtml(<AutoChart spec={NETWORK} />)).toBe(
-      regionHtml(<AutoChart spec={{ ...NETWORK, layout: "force" as const }} />),
+  it("network without a layout settles as a force layout", async () => {
+    expect(await regionHtml(<AutoChart spec={NETWORK} />)).toBe(
+      await regionHtml(<AutoChart spec={{ ...NETWORK, layout: "force" as const }} />),
     );
   });
 
-  it("tree, from rows in any order, siblings in row order", () => {
-    const html = regionHtml(<AutoChart spec={TREE} />);
+  it("tree, from rows in any order, siblings in row order", async () => {
+    const html = await regionHtml(<AutoChart spec={TREE} />);
     expect(html).toBe(
-      regionHtml(
+      await regionHtml(
         <TreeChart
           copyValueOnActivate
           data={{
@@ -201,10 +212,10 @@ describe("AutoChart draws the same as the hand-composed chart", () => {
     expect(html).toContain("Cleo");
   });
 
-  it("parallel", () => {
-    const html = regionHtml(<AutoChart spec={PARALLEL} />);
+  it("parallel", async () => {
+    const html = await regionHtml(<AutoChart spec={PARALLEL} />);
     expect(html).toBe(
-      regionHtml(
+      await regionHtml(
         <ParallelCoordinatesChart
           copyValueOnActivate
           data={PARALLEL.data}
@@ -216,8 +227,8 @@ describe("AutoChart draws the same as the hand-composed chart", () => {
     expect(html).toContain("Price");
   });
 
-  it("shows the title once above a structured chart", () => {
-    const { getAllByText } = render(<AutoChart spec={{ ...TREE, title: "Team" }} />);
+  it("shows the title once above a structured chart", async () => {
+    const { getAllByText } = await renderLoaded(<AutoChart spec={{ ...TREE, title: "Team" }} />);
     expect(getAllByText("Team")).toHaveLength(1);
   });
 });
@@ -226,17 +237,21 @@ describe("drill-down", () => {
   it.each([
     ["network", NETWORK as AnyChartSpec, { id: "api", label: "API" }],
     ["parallel", PARALLEL as AnyChartSpec, { name: "Model A" }],
-  ])("%s reports the activated datapoint", (_name, spec, datum) => {
+  ])("%s reports the activated datapoint", async (_name, spec, datum) => {
     const onDatapointClick = vi.fn();
-    const { container } = render(<AutoChart onDatapointClick={onDatapointClick} spec={spec} />);
+    const { container } = await renderLoaded(
+      <AutoChart onDatapointClick={onDatapointClick} spec={spec} />,
+    );
     const target = container.querySelector('[data-slot="chart-datapoint-layer"] button');
     fireEvent.click(target as Element);
     expect(onDatapointClick.mock.calls[0]?.[0].datum).toMatchObject(datum);
   });
 
-  it("tree hands back the host's own row", () => {
+  it("tree hands back the host's own row", async () => {
     const onDatapointClick = vi.fn();
-    const { getByRole } = render(<AutoChart onDatapointClick={onDatapointClick} spec={TREE} />);
+    const { getByRole } = await renderLoaded(
+      <AutoChart onDatapointClick={onDatapointClick} spec={TREE} />,
+    );
     fireEvent.click(getByRole("treeitem", { name: /^Dev/ }));
     expect(onDatapointClick.mock.calls[0]?.[0].datum).toMatchObject({
       id: "4",
@@ -355,6 +370,13 @@ describe("validation", () => {
     ["tree: a loop beside the root", rows([1, null], [2, 3], [3, 2]), "data[1].boss", "cycle"],
     ["tree: a row that is its own parent", rows([1, null], [2, 2]), "data[1].boss", "cycle"],
     [
+      "tree: a label that is an object",
+      { ...TREE, data: [{ code: 1, boss: null, who: { first: "Ada" } }] },
+      "data[0].who",
+      "wrong-type",
+    ],
+    ["parallel: one axis", { ...PARALLEL, series: ["price"] }, "series", "too-few-series"],
+    [
       "parallel: too few axes",
       { ...PARALLEL, series: ["price", "weight"] },
       "series",
@@ -366,32 +388,40 @@ describe("validation", () => {
     expect(problem(spec)).toMatchObject({ ok: false, path, code });
   });
 
-  it.each(broken.filter(([name]) => !name.startsWith("parallel")))(
-    "renders a fallback, never throws — %s",
-    (_name, spec) => {
-      vi.spyOn(console, "warn").mockImplementation(() => {});
-      const error = vi.spyOn(console, "error").mockImplementation(() => {});
-      const { container } = render(<AutoChart spec={spec as AnyChartSpec} />);
-      expect(container.querySelector('[data-slot="chart-fallback"]')).toBeInTheDocument();
-      // Refused before it is drawn, not caught after the chart threw.
-      expect(error).not.toHaveBeenCalled();
-    },
-  );
+  it.each(broken)("renders a fallback, never throws — %s", (_name, spec) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { container } = render(<AutoChart spec={spec as AnyChartSpec} />);
+    expect(container.querySelector('[data-slot="chart-fallback"]')).toBeInTheDocument();
+    // Refused before it is drawn, not caught after the chart threw.
+    expect(error).not.toHaveBeenCalled();
+  });
 
   it("names the loop it found", () => {
     const { message } = problem(rows([1, null], [2, 4], [3, 2], [4, 3])) as { message: string };
     expect(message).toMatch(/2.*4.*3.*2/);
   });
 
-  it("walks a very long chain without overflowing the stack", () => {
-    const n = 50_000;
-    const chain = Array.from({ length: n }, (_, i) => ({ code: i, boss: i === 0 ? null : i - 1 }));
-    expect(validateChartSpec({ ...rows(), data: chain }).ok).toBe(true);
-    const nodes = Array.from({ length: n }, (_, i) => ({ id: String(i) }));
-    const links = nodes.slice(1).map((node, i) => link(String(i), node.id));
-    expect(validateChartSpec({ type: "sankey", nodes, links }).ok).toBe(true);
-    links.push(link(String(n - 1), "0"));
-    expect(problem({ type: "sankey", nodes, links })).toMatchObject({ code: "cycle" });
+  it("draws two nodes with one label, each on its own", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { getAllByText } = await renderLoaded(
+      <AutoChart
+        spec={{
+          type: "sankey",
+          nodes: [{ id: "a", label: "Other" }, { id: "b", label: "Other" }, { id: "c" }],
+          links: [link("a", "c") as never, link("b", "c") as never, link("b", "c") as never],
+        }}
+      />,
+    );
+    expect(getAllByText("Other")).toHaveLength(2);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it("lets a one-row tree leave the parent column out", async () => {
+    const spec = { ...TREE, data: [{ code: 1, who: "Ada" }] };
+    expect(validateChartSpec(spec)).toMatchObject({ ok: true, issues: [] });
+    const { getByRole } = await renderLoaded(<AutoChart spec={spec} />);
+    expect(getByRole("treeitem", { name: /^Ada/ })).toBeInTheDocument();
   });
 
   it("warns that a seventh parallel axis is not drawn", () => {
@@ -409,11 +439,96 @@ describe("validation", () => {
     });
   });
 
+  it("warns about the parallel rows that are drawn broken, or not at all", () => {
+    const data = [
+      { name: "A", price: 5, weight: null, range: 7 },
+      { name: "B", price: 1, weight: 2, range: 3 },
+      { name: "C", price: "", range: "n/a" },
+    ];
+    expect(validateChartSpec({ ...PARALLEL, data })).toMatchObject({
+      ok: true,
+      issues: [
+        {
+          path: "data",
+          code: "missing-value",
+          severity: "warning",
+          message: expect.stringMatching(/^1 of 3 rows .*data\[0\]\.weight/),
+        },
+        {
+          path: "data",
+          code: "row-not-drawn",
+          severity: "warning",
+          message: expect.stringMatching(/^1 of 3 rows /),
+        },
+      ],
+    });
+  });
+
   it("still reports an unknown version as a warning", () => {
     expect(validateChartSpec({ ...SANKEY, version: 2 })).toMatchObject({
       ok: true,
       issues: [{ code: "unsupported-version", severity: "warning" }],
     });
+  });
+});
+
+describe("size limits", () => {
+  const { sankey, network, tree } = STRUCTURED_SPEC_LIMITS;
+  const nodes = (n: number) => Array.from({ length: n }, (_, i) => ({ id: String(i) }));
+  /** `m` links that only ever run from a lower node to a higher one. */
+  const links = (n: number, m: number) =>
+    Array.from({ length: m }, (_, i) => {
+      const source = i % (n - 1);
+      return { source: String(source), target: String(source + 1), value: 1 };
+    });
+  const graph = (type: string, n: number, m: number) => ({
+    type,
+    nodes: nodes(n),
+    links: links(n, m),
+  });
+  /** `depth` levels in a line, and the rest of the rows under the root. */
+  const rows = (n: number, depth: number) => ({
+    type: "tree",
+    idKey: "id",
+    parentKey: "up",
+    data: Array.from({ length: n }, (_, i) => ({
+      id: i,
+      up: i === 0 ? null : i < depth ? i - 1 : 0,
+    })),
+  });
+
+  it.each([
+    ["sankey nodes", graph("sankey", sankey.nodes + 1, 5), "nodes", sankey.nodes],
+    ["sankey links", graph("sankey", 5, sankey.links + 1), "links", sankey.links],
+    ["network nodes", graph("network", network.nodes + 1, 5), "nodes", network.nodes],
+    ["network links", graph("network", 5, network.links + 1), "links", network.links],
+    ["tree rows", rows(tree.rows + 1, 2), "data", tree.rows],
+    ["tree levels", rows(tree.depth + 1, tree.depth + 1), "data", tree.depth],
+    ["a huge, very deep tree", rows(50_000, 50_000), "data", tree.rows],
+  ])("refuses too many %s, in the validator and before drawing", (_name, spec, path, limit) => {
+    expect(problem(spec)).toMatchObject({
+      ok: false,
+      path,
+      code: "too-large",
+      message: expect.stringContaining(`at most ${limit}`),
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { getByText, container } = render(<AutoChart spec={spec as unknown as AnyChartSpec} />);
+    expect(getByText("Too many items to draw as a chart.")).toBeInTheDocument();
+    expect(container.querySelector("svg")).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(`at most ${limit}`));
+  });
+
+  it.each([
+    ["sankey", graph("sankey", sankey.nodes, sankey.links)],
+    ["network", graph("network", network.nodes, network.links)],
+    ["tree", rows(tree.rows, tree.depth)],
+  ])("draws the largest %s that validates", async (_name, spec) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(validateChartSpec(spec).ok).toBe(true);
+    const { container } = await renderLoaded(<AutoChart spec={spec as unknown as AnyChartSpec} />);
+    expect(container.querySelector('[data-slot="chart-fallback"]')).toBeNull();
+    expect(container.querySelector("svg")).not.toBeNull();
   });
 });
 
@@ -426,6 +541,12 @@ describe("a spec that is still arriving", () => {
   ])("draws the empty box: %j", (partial) => {
     const { getByRole } = render(<AutoChart spec={partial as unknown as AnyChartSpec} />);
     expect(getByRole("status")).toHaveTextContent("No data to display");
+  });
+
+  it("server-renders the loading box, not the chart", () => {
+    const html = renderToString(<AutoChart spec={{ ...SANKEY, title: "Visits" }} />);
+    expect(html).toContain("Visits");
+    expect(html).toContain('data-slot="structured-chart-loading"');
   });
 
   it("draws the skeleton while loading", () => {

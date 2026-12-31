@@ -534,7 +534,8 @@ export function SankeyNode({
             index={index}
             isFaded={isFaded}
             labelPlacement={labelPlacement}
-            key={`node-${node.name}`}
+            // By position: two nodes may share a name.
+            key={`node-${index}`}
             lineHeightPx={lineHeightPx}
             name={node.name}
             nameVisible={nameVisible}

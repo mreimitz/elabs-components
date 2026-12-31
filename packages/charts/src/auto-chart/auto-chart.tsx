@@ -7,7 +7,7 @@
  * AutoChart picks and renders the correct existing chart container.
  * Supports every `ChartType` (`CHART_TYPES`) from a flat spec, and the specs
  * made of connections — sankey, network, tree (#681) — which `StructuredChart`
- * draws from their own shape. Those three and `parallel` are never inferred:
+ * draws from their own shape, its code fetched on first use. Those three and `parallel` are never inferred:
  * see the `ChartType` docblock in `./chart-spec`.
  *
  * Design constraints:
@@ -152,7 +152,8 @@ import {
   secondCategoricalField,
   isStructuredChartSpec,
 } from "./infer-chart-type";
-import { StructuredChart } from "./structured-chart";
+import { parallelSpecIssue } from "./parallel-spec";
+import { LoadedStructuredChart, loadStructuredChart } from "./structured-chart-loader";
 import { isStructuredSpecEmpty, structuredSpecIssue } from "./structured-spec";
 
 // ---------------------------------------------------------------------------
@@ -1790,6 +1791,11 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
     () => (structured ? structuredSpecIssue(structured) : null),
     [structured],
   );
+  // Fetch the code while the data is still loading, so the reader waits once.
+  const needsStructuredChart = structured !== null;
+  useEffect(() => {
+    if (needsStructuredChart) loadStructuredChart();
+  }, [needsStructuredChart]);
   // RM-117: inside a ChartFrame, the spec's title, notes, byline and source
   // join the frame's own header/footer (the frame's own props win). No-op
   // outside a frame — see the standalone title paragraph below.
@@ -1886,6 +1892,9 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
         <ChartFallback
           ref={ref}
           kind={empty ? "empty" : "unsupported"}
+          message={
+            !empty && structuredIssue?.code === "too-large" ? t("charts.chart.tooLarge") : undefined
+          }
           className={cn("w-full", className)}
           style={fallbackStyle}
           {...props}
@@ -1893,7 +1902,7 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
       );
     }
     const chart = (
-      <StructuredChart
+      <LoadedStructuredChart
         spec={structured}
         plotHeight={effectivePlotHeight}
         copyValueOnActivate={copyValueOnActivate}
@@ -2000,6 +2009,22 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
   const choroplethProblem = type === "choropleth" ? choroplethSpecProblem(spec) : null;
   if (choroplethProblem) {
     warnChartOnce(`AutoChart.choropleth:${choroplethProblem}`, `[AutoChart] ${choroplethProblem}.`);
+    return (
+      <ChartFallback
+        ref={ref}
+        kind="unsupported"
+        className={cn("w-full", className)}
+        style={fallbackStyle}
+        {...props}
+      />
+    );
+  }
+
+  // Parallel coordinates — #681
+  const parallelProblem = type === "parallel" ? parallelSpecIssue(spec) : null;
+  if (parallelProblem) {
+    const { message } = parallelProblem;
+    warnChartOnce(`AutoChart.parallel:${message}`, `[AutoChart] ${message}.`);
     return (
       <ChartFallback
         ref={ref}

@@ -21,6 +21,20 @@ import type { SankeyChartSpec, StructuredChartSpec, TreeChartSpec } from "./char
 
 const NETWORK_LAYOUTS = ["force", "circular", "arc"] as const satisfies readonly NetworkLayout[];
 
+/**
+ * The largest spec that is drawn. A layout runs in one go on the page's own
+ * thread, so past these sizes a chart would freeze it, and nobody could read
+ * the picture anyway. Chosen from measurements in Chromium so that laying out
+ * and drawing the largest one takes about LIMIT_MS ms or less.
+ *
+ * `depth` counts the levels of a tree, its root included.
+ */
+export const STRUCTURED_SPEC_LIMITS = {
+  sankey: { nodes: 100, links: 200 },
+  network: { nodes: 200, links: 400 },
+  tree: { rows: 300, depth: 50 },
+} as const;
+
 /** How many names a loop is spelled out with before it is cut short. */
 const MAX_LOOP_NAMES = 8;
 
@@ -51,7 +65,31 @@ function describeLoop(names: readonly string[]): string {
  */
 export function structuredSpecIssue(spec: StructuredChartSpec): SpecIssue | null {
   const fields = spec as unknown as Entry;
-  return spec.type === "tree" ? treeIssue(fields) : graphIssue(spec.type, fields);
+  // Size first: it is the one check that costs nothing on a huge spec.
+  return (
+    sizeIssue(spec.type, fields) ??
+    (spec.type === "tree" ? treeIssue(fields) : graphIssue(spec.type, fields))
+  );
+}
+
+function tooLarge(path: string, type: string, limit: number, what: string, got: number): SpecIssue {
+  return issue(
+    path,
+    "too-large",
+    `a "${type}" spec draws at most ${limit} ${what} — got ${got}; group or filter them first`,
+  );
+}
+
+function sizeIssue(type: StructuredChartSpec["type"], fields: Entry): SpecIssue | null {
+  const over = (path: string, what: string, limit: number) => {
+    const list = fields[path];
+    return Array.isArray(list) && list.length > limit
+      ? tooLarge(path, type, limit, what, list.length)
+      : null;
+  };
+  if (type === "tree") return over("data", "rows", STRUCTURED_SPEC_LIMITS.tree.rows);
+  const { nodes, links } = STRUCTURED_SPEC_LIMITS[type];
+  return over("nodes", "nodes", nodes) ?? over("links", "links", links);
 }
 
 /**
@@ -249,6 +287,8 @@ function treeIssue(fields: Entry): SpecIssue | null {
   const rows = data as Entry[];
   for (const key of ["idKey", "parentKey", "labelKey"]) {
     const column = fields[key];
+    // A single row is its own root, so it may leave the parent column out.
+    if (key === "parentKey" && rows.length === 1) continue;
     if (typeof column === "string" && !rows.some((row) => column in row)) {
       return issue(key, "unknown-column", `"${key}" names a column that no row has`);
     }
@@ -266,6 +306,14 @@ function treeIssue(fields: Entry): SpecIssue | null {
       return issue(`data[${i}].${idKey}`, "duplicate-id", `two rows have the id "${id}"`);
     }
     rowOf.set(id, i);
+    const label = typeof fields.labelKey === "string" ? row[fields.labelKey] : undefined;
+    if (typeof label === "object" && label !== null) {
+      return issue(
+        `data[${i}].${fields.labelKey}`,
+        "wrong-type",
+        "a label must be text or a number, not an object",
+      );
+    }
   }
 
   const parents = new Map<string, string>();
@@ -302,7 +350,27 @@ function treeIssue(fields: Entry): SpecIssue | null {
       `${roots.length} rows have no parent — a tree has one root; add a row above them`,
     );
   }
-  return null;
+  const depth = treeDepth(rowOf.keys(), parents);
+  const { depth: deepest } = STRUCTURED_SPEC_LIMITS.tree;
+  return depth > deepest ? tooLarge("data", "tree", deepest, "levels", depth) : null;
+}
+
+/** How many levels the rows make, root included. Only for parents without a loop. */
+function treeDepth(ids: Iterable<string>, parents: ReadonlyMap<string, string>): number {
+  const level = new Map<string, number>();
+  let deepest = 0;
+  for (const start of ids) {
+    const chain: string[] = [];
+    let id: string | undefined = start;
+    while (id !== undefined && !level.has(id)) {
+      chain.push(id);
+      id = parents.get(id);
+    }
+    let above = id === undefined ? 0 : (level.get(id) as number);
+    for (const below of chain.reverse()) level.set(below, ++above);
+    deepest = Math.max(deepest, above);
+  }
+  return deepest;
 }
 
 /** One loop of parents, or `null`. A row known to reach the root is never walked twice. */

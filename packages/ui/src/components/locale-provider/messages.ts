@@ -528,6 +528,10 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // dev-only console warning, never into this string.
   "charts.chart.empty": "No data to display",
   "charts.chart.unsupported": "This chart can’t be displayed.",
+  // A spec past the size AutoChart can lay out without freezing the page (#681).
+  "charts.chart.tooLarge": "Too many items to draw as a chart.",
+  // In place of a number, where a row has none (a parallel-coordinates axis).
+  "charts.chart.noValue": "no value",
   "charts.metricGrid.loading": "Loading metrics…",
   // Chart drill-down (#349). The chart SVG is aria-hidden, so these names are
   // the ONLY thing AT reads for an interactive datapoint — there is no

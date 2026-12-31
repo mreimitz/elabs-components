@@ -1351,6 +1351,64 @@ export const ParallelSpec: Story = {
   },
 };
 
+/**
+ * A row with no number on an axis keeps its line, broken at the gap; a number
+ * between two gaps is a dot. Its name and hover box say “no value”.
+ */
+export const ParallelSpecWithGaps: Story = {
+  args: {
+    spec: {
+      type: "parallel",
+      data: [
+        { site: "Lyon", cost: 42, staff: 18, output: 310, defects: 2.1 },
+        { site: "Porto", cost: 35, staff: null, output: 260, defects: 3.4 },
+        { site: "Graz", cost: 51, staff: 24, output: null, defects: 1.2 },
+        { site: "Turin", cost: null, staff: 21, output: null, defects: 2.8 },
+      ],
+      x: "site",
+      series: [
+        { key: "cost", label: "Cost" },
+        { key: "staff", label: "Staff" },
+        { key: "output", label: "Output" },
+        { key: "defects", label: "Defects" },
+      ],
+      valueFormat: "number",
+      title: "Four sites, some figures missing",
+    } satisfies ChartSpec,
+    plotHeight: 320,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByRole("button", {
+        name: "Porto, Cost 35, Staff no value, Output 260, Defects 3.4",
+      }),
+    ).toBeInTheDocument();
+    // Porto's cost, Graz's defects, and both of Turin's numbers stand alone.
+    await expect(
+      canvasElement.querySelectorAll('[data-slot="parallel-coordinates-point"]'),
+    ).toHaveLength(4);
+  },
+};
+
+/** Past `STRUCTURED_SPEC_LIMITS` the chart says so instead of freezing the page. */
+export const NetworkSpecTooLarge: Story = {
+  args: {
+    spec: {
+      type: "network",
+      nodes: Array.from({ length: 5000 }, (_, i) => ({ id: `n${i}` })),
+      links: [],
+      title: "Every device",
+    } satisfies NetworkChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByText("Too many items to draw as a chart."),
+    ).toBeInTheDocument();
+  },
+};
+
 /** A flow that loops back has no left and right: `ChartFallback`, and `validateChartSpec` names the loop. */
 export const SankeySpecWithLoop: Story = {
   args: {

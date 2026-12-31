@@ -2,20 +2,19 @@
 
 /**
  * structured-chart.tsx — draws a sankey, network or tree spec (#681) with its
- * own container. `AutoChart` has already refused a spec with a problem
+ * own container. Loaded on demand by `structured-chart-loader.tsx`; import it
+ * from nowhere else. `AutoChart` has already refused a spec with a problem
  * (`structuredSpecIssue`), so nothing here guards the shape again.
  */
 import { useMemo, type ReactNode } from "react";
 
-import {
-  NetworkChart,
-  type NetworkDatapointDatum,
-  SankeyChart,
-  SankeyLink,
-  SankeyNode,
-  SankeyTooltip,
-  TreeChart,
-} from "../charts";
+// Straight from their files: through the barrel, a bundler may keep them with `AutoChart`.
+import { NetworkChart, type NetworkDatapointDatum } from "../charts/network/network-chart";
+import { SankeyChart } from "../charts/sankey/sankey-chart";
+import { SankeyLink } from "../charts/sankey/sankey-link";
+import { SankeyNode } from "../charts/sankey/sankey-node";
+import { SankeyTooltip } from "../charts/sankey/sankey-tooltip";
+import { TreeChart } from "../charts/tree-chart";
 import type { ChartPlotHeight, Responsive } from "../charts/chart-breakpoint";
 import type { ChartDatapointClickHandler } from "../charts/chart-datapoint";
 import { useChartValueFormatter } from "../charts/chart-formatters";
@@ -27,7 +26,7 @@ import type {
 } from "./chart-spec";
 import { sankeyData, treeRoot } from "./structured-spec";
 
-interface StructuredChartProps<Spec extends StructuredChartSpec = StructuredChartSpec> {
+export interface StructuredChartProps<Spec extends StructuredChartSpec = StructuredChartSpec> {
   spec: Spec;
   plotHeight: Responsive<ChartPlotHeight> | undefined;
   copyValueOnActivate: boolean;

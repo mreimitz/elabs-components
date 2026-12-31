@@ -61,6 +61,7 @@ import {
   secondCategoricalField,
   STRUCTURED_CHART_TYPES,
 } from "./infer-chart-type";
+import { parallelSpecIssue, parallelSpecWarnings } from "./parallel-spec";
 import { structuredSpecIssue } from "./structured-spec";
 import { CHART_DEFINITIONS } from "../definitions/registry";
 import type { AnyChartDefinition } from "../definitions/define-chart";
@@ -158,11 +159,6 @@ export function minSeriesFor(type: ChartType): number {
   const targets = definitionForSpecType(type)?.targets ?? [];
   return targets.filter((t) => t.role === "measure").reduce((sum, t) => sum + t.min, 0);
 }
-
-/** The most axes a `"parallel"` spec draws, read off the same targets. */
-const MAX_PARALLEL_SERIES = definitionForSpecType("parallel")?.targets.find(
-  (t) => t.role === "measure",
-)?.max;
 
 /**
  * Types where AutoChart renders a real, non-empty chart today even with
@@ -424,7 +420,8 @@ function validateChartSpecInner(spec: unknown): ValidationResult<AnyChartSpec> {
   // `{ series: ["2024"], y2: "2025" }` form — see `y2`'s TSDoc in
   // `chart-spec.ts`), so it counts toward the total here the same way a
   // second `series` entry would; nowhere else does `y2` name a measure.
-  if (type !== undefined && type !== "candlestick") {
+  // Parallel has its own check below, shared with `AutoChart`.
+  if (type !== undefined && type !== "candlestick" && type !== "parallel") {
     const needed = minSeriesFor(type);
     const effectiveSeriesCount =
       type === "dumbbell" && s.y2 !== undefined ? seriesKeys.length + 1 : seriesKeys.length;
@@ -442,20 +439,11 @@ function validateChartSpecInner(spec: unknown): ValidationResult<AnyChartSpec> {
     }
   }
 
-  // Parallel coordinates — #681: the container draws the first axes and stops.
-  if (
-    type === "parallel" &&
-    typeof MAX_PARALLEL_SERIES === "number" &&
-    seriesKeys.length > MAX_PARALLEL_SERIES
-  ) {
-    issues.push(
-      issue(
-        "series",
-        "too-many-series",
-        `a "parallel" spec draws its first ${MAX_PARALLEL_SERIES} series — got ${seriesKeys.length}`,
-        "warning",
-      ),
-    );
+  // Parallel coordinates — #681
+  if (type === "parallel") {
+    const problem = parallelSpecIssue(s);
+    if (problem) return { ok: false, issues: [...issues, problem] };
+    issues.push(...parallelSpecWarnings(s));
   }
 
   // Field applicability — an optional field AutoChart's own render switch
