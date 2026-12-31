@@ -16,7 +16,7 @@
  */
 import { cn } from "@elabs-ai/components-ui/lib/cn";
 import type { IRange } from "monaco-editor";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { MonacoCodeEditor } from "../../code-editor";
 import { monacoContentAccess } from "../../lib/editor-content-access";
@@ -57,10 +57,56 @@ export interface MonacoSlashMenuProps {
 const ID_PREFIX = "brand-monaco-slash";
 const LISTBOX_ID = `${ID_PREFIX}-listbox`;
 
-/** Fixed/absolute coords of the popup anchor. */
+/** Gap kept between the popup and the window edges. */
+const VIEWPORT_MARGIN = 8;
+
+/** Viewport coords of the caret line the popup is anchored to. */
 interface Coords {
+  /** Bottom edge of the caret line. */
+  top: number;
+  /** Top edge of the caret line. */
+  lineTop: number;
+  left: number;
+}
+
+/** Where the popup goes once it has been measured. */
+interface Placement {
   top: number;
   left: number;
+  /** Set only when the popup fits on neither side of the caret line. */
+  maxHeight?: number;
+}
+
+/**
+ * Below the caret line if the popup fits there, else above, else the roomier side
+ * with a height limit. A popup already above stays there while it fits, so it
+ * does not jump as filtering shrinks it.
+ */
+function placeMenu(menu: HTMLElement, coords: Coords, wasAbove: boolean) {
+  // Measure without the previous limit. Lifting it lets the listbox drop its
+  // scroll position, so put that back.
+  const list = menu.querySelector<HTMLElement>('[role="listbox"]');
+  const scrollTop = list?.scrollTop ?? 0;
+  const limit = menu.style.maxHeight;
+  menu.style.maxHeight = "";
+  const height = menu.scrollHeight;
+  const width = menu.offsetWidth;
+  menu.style.maxHeight = limit;
+  if (list) list.scrollTop = scrollTop;
+
+  const below = window.innerHeight - VIEWPORT_MARGIN - coords.top;
+  const above = coords.lineTop - VIEWPORT_MARGIN;
+  const fitsBelow = height <= below;
+  const up = height <= above ? wasAbove || !fitsBelow : !fitsBelow && above > below;
+  const room = Math.max(up ? above : below, 0);
+  const rightmost = window.innerWidth - VIEWPORT_MARGIN - width;
+
+  return {
+    up,
+    top: up ? coords.lineTop - Math.min(height, room) : coords.top,
+    left: Math.max(Math.min(coords.left, rightmost), VIEWPORT_MARGIN),
+    maxHeight: height > room ? room : undefined,
+  };
 }
 
 function getCaretCoords(editor: MonacoCodeEditor): Coords | null {
@@ -71,8 +117,10 @@ function getCaretCoords(editor: MonacoCodeEditor): Coords | null {
   const domNode = editor.getDomNode();
   if (!domNode) return null;
   const rect = domNode.getBoundingClientRect();
+  const lineTop = rect.top + scrolled.top;
   return {
-    top: rect.top + scrolled.top + (scrolled.height ?? 20),
+    top: lineTop + (scrolled.height ?? 20),
+    lineTop,
     left: rect.left + scrolled.left,
   };
 }
@@ -89,7 +137,9 @@ export function MonacoSlashMenu({
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const [coords, setCoords] = useState<Coords | null>(null);
+  const [place, setPlace] = useState<Placement | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const aboveRef = useRef(false);
 
   // Insert the chosen snippet. Typed-`/` mode REPLACES the `/` (triggerRange) with
   // the block; hotkey mode inserts via insertDirective at the caret/line. Always
@@ -173,13 +223,35 @@ export function MonacoSlashMenu({
 
     const onResize = () => update();
     window.addEventListener("resize", onResize);
+    // A scrolling page moves the editor. The listbox's own scroll does not.
+    const onScroll = (e: Event) => {
+      if (!menuRef.current?.contains(e.target as Node)) update();
+    };
+    window.addEventListener("scroll", onScroll, true);
 
     return () => {
       scrollSub.dispose();
       cursorSub.dispose();
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("scroll", onScroll, true);
     };
   }, [open, editor]);
+
+  // Choose the side before paint, and again when the caret moves or the query
+  // changes the popup's height.
+  useLayoutEffect(() => {
+    if (!open) {
+      aboveRef.current = false;
+      setCoords(null);
+      setPlace(null);
+      return;
+    }
+    const menu = menuRef.current;
+    if (!menu || !coords) return;
+    const { up, ...next } = placeMenu(menu, coords, aboveRef.current);
+    aboveRef.current = up;
+    setPlace(next);
+  }, [open, coords, query, commands]);
 
   // Close on editor blur.
   useEffect(() => {
@@ -324,9 +396,16 @@ export function MonacoSlashMenu({
   return (
     <div
       ref={menuRef}
-      className={cn(className)}
+      // A column, so a height limit shrinks the listbox and it scrolls.
+      className={cn("flex flex-col", className)}
       // Fixed positioning so it overlays the editor regardless of scroll.
-      style={{ position: "fixed", top: coords.top, left: coords.left, zIndex: 50 }}
+      style={{
+        position: "fixed",
+        top: place?.top ?? coords.top,
+        left: place?.left ?? coords.left,
+        maxHeight: place?.maxHeight,
+        zIndex: 50,
+      }}
       // Prevent the mousedown from stealing focus from the editor.
       onMouseDown={(e) => e.preventDefault()}
     >

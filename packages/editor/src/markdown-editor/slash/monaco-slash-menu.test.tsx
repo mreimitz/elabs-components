@@ -11,7 +11,7 @@
  */
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { IRange } from "monaco-editor";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("monaco-editor", () => ({
   Selection: class {},
@@ -194,5 +194,96 @@ describe("MonacoSlashMenu — run-only commands (#299)", () => {
     expect(editor.executeEdits).toHaveBeenCalledWith("brand-slash-typed", [
       { range: triggerRange, text: "" },
     ]);
+  });
+});
+
+describe("MonacoSlashMenu — stays inside the window (#668)", () => {
+  const HEIGHT = 300;
+  let natural = HEIGHT;
+
+  const commands: SlashCommand[] = [
+    { id: "brand-card", label: "Card", snippet: ":::card\n:::", run: () => {} },
+  ];
+
+  function setViewport(width: number, height: number) {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: height });
+  }
+
+  /** Renders with the caret line spanning `lineTop` … `lineTop + 20`. */
+  function renderAt(lineTop: number, left = 10) {
+    const editor = makeEditor();
+    editor.getScrolledVisiblePosition.mockReturnValue({ top: lineTop, left, height: 20 });
+    render(
+      <MonacoSlashMenu editor={editor as never} commands={commands} open onOpenChange={vi.fn()} />,
+    );
+    const menu = screen.getByRole("listbox").parentElement as HTMLElement;
+    return { editor, menu };
+  }
+
+  beforeEach(() => {
+    natural = HEIGHT;
+    setViewport(1024, 768);
+    // jsdom has no `scrollIntoView`; a query change scrolls the active row.
+    Element.prototype.scrollIntoView = vi.fn();
+    // As a browser does: a `max-height` limit also limits the measured height.
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(function (this: Element) {
+      const limit = parseFloat((this as HTMLElement).style.maxHeight);
+      return Number.isNaN(limit) ? natural : Math.min(natural, limit);
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(288);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+    setViewport(1024, 768);
+  });
+
+  it("opens below the caret line when there is room", () => {
+    const { menu } = renderAt(100);
+    expect(menu.style.top).toBe("120px");
+    expect(menu.style.maxHeight).toBe("");
+  });
+
+  it("opens above, bottom edge on the caret line, when there is no room below", () => {
+    const { menu } = renderAt(740);
+    expect(menu.style.top).toBe(`${740 - HEIGHT}px`);
+    expect(menu.style.maxHeight).toBe("");
+  });
+
+  it.each([
+    { side: "below", lineTop: 150, top: "170px", maxHeight: "222px" },
+    { side: "above", lineTop: 250, top: "8px", maxHeight: "242px" },
+  ])("with no room on either side, limits the height on the roomier side ($side)", (c) => {
+    setViewport(1024, 400);
+    const { menu } = renderAt(c.lineTop);
+    expect(menu.style.top).toBe(c.top);
+    expect(menu.style.maxHeight).toBe(c.maxHeight);
+    // Re-measuring a limited menu must not mistake the limit for its height.
+    fireEvent(window, new Event("resize"));
+    expect(menu.style.top).toBe(c.top);
+    expect(menu.style.maxHeight).toBe(c.maxHeight);
+  });
+
+  it("stays above while filtering shrinks it enough to fit below", () => {
+    const { menu, editor } = renderAt(500);
+    expect(menu.style.top).toBe(`${500 - HEIGHT}px`);
+    natural = 100;
+    fireEvent.keyDown(editor.domNode, { key: "c" });
+    expect(menu.style.top).toBe("400px");
+  });
+
+  it("re-measures when the window resizes", () => {
+    const { menu } = renderAt(500);
+    setViewport(1024, 1200);
+    natural = 600;
+    fireEvent(window, new Event("resize"));
+    expect(menu.style.top).toBe("520px");
+  });
+
+  it("stays inside the right window edge", () => {
+    const { menu } = renderAt(100, 1000);
+    expect(menu.style.left).toBe(`${1024 - 8 - 288}px`);
   });
 });
