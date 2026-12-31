@@ -36,6 +36,7 @@ import { YAxis } from "../y-axis";
 import type { AnnotationPosition, ChartAnnotation } from "./annotation-types";
 import {
   type AnnotationScales,
+  annotationKeyStep,
   bandAxis,
   categoryValueScales,
   moveAnnotation,
@@ -321,6 +322,7 @@ describe("moveAnnotation on every axis", () => {
     const scales = categoryValueScales({
       categories: ["a", "b", "c"],
       categoryAxis: "y",
+      categoryBands: [0, 100, 200].map((offset) => ({ offset, size: 100 })),
       valueScale: scaleLinear({ domain: [0, 100], range: [0, 500] }) as never,
       ...size,
     });
@@ -328,6 +330,33 @@ describe("moveAnnotation on every axis", () => {
     expect(moveAnnotation({ kind: "row", category: "a", text: "n" }, scales, 50, 100)).toEqual({
       category: "b",
     });
+  });
+
+  it("unevenly spaced rows: a move lands on the row drawn there, one key press per row", () => {
+    // A tall group header sits between b and c, and the array order is not the drawn order.
+    const scales = categoryValueScales({
+      categories: ["a", "c", "b"],
+      categoryAxis: "y",
+      categoryBands: [
+        { offset: 20, size: 40 },
+        { offset: 220, size: 40 },
+        { offset: 60, size: 40 },
+      ],
+      valueScale: scaleLinear({ domain: [0, 100], range: [0, 500] }) as never,
+      ...size,
+    });
+    const note = (category: string): ChartAnnotation => ({
+      id: "n",
+      kind: "row",
+      category,
+      text: "n",
+    });
+    expect(moveAnnotation(note("a"), scales, 0, 45)).toEqual({ category: "b" });
+    expect(moveAnnotation(note("b"), scales, 0, 60)).toEqual({ category: "b" });
+    expect(moveAnnotation(note("b"), scales, 0, 100)).toEqual({ category: "c" });
+    expect(annotationKeyStep(note("b"), scales, "y", 1)).toBe(160);
+    expect(annotationKeyStep(note("b"), scales, "y", -1)).toBe(40);
+    expect(annotationKeyStep(note("c"), scales, "y", 1)).toBe(0);
   });
 
   it("does not move along an axis without an inverse", () => {
@@ -378,6 +407,59 @@ describe("containers", () => {
     fireEvent.keyDown(handle(), { key: "ArrowDown" });
     fireEvent.keyDown(handle(), { key: "Enter" });
     expect(kit.onAnnotationChange).toHaveBeenCalledWith("row", { category: "South" });
+  });
+});
+
+describe("grouped rows", () => {
+  const GROUPED = [
+    { name: "North", now: 40, before: 20, area: "Home" },
+    { name: "South", now: 70, before: 50, area: "Home" },
+    { name: "Lisbon", now: 90, before: 60, area: "Abroad" },
+  ];
+
+  it.each([
+    [
+      "DumbbellChart",
+      (props: object) => (
+        <DumbbellChart
+          category="name"
+          data={GROUPED}
+          endKey="now"
+          groupBy="area"
+          startKey="before"
+          {...props}
+        />
+      ),
+    ],
+    [
+      "horizontal BarChart",
+      (props: object) => (
+        <BarChart
+          animationDuration={0}
+          data={GROUPED}
+          groupBy="area"
+          orientation="horizontal"
+          xDataKey="name"
+          {...props}
+        >
+          <Bar dataKey="now" />
+          <BarYAxis />
+        </BarChart>
+      ),
+    ],
+  ])("%s: a row note steps over a group header, never onto it", (_name, chart) => {
+    const kit: Kit = { onAnnotationChange: vi.fn() };
+    render(
+      <Controlled initial={[{ id: "row", kind: "row", category: "South", text: "Up" }]} kit={kit}>
+        {(props) => chart(props)}
+      </Controlled>,
+    );
+    fireEvent.keyDown(handle(), { key: "ArrowDown" });
+    fireEvent.keyDown(handle(), { key: "Enter" });
+    expect(kit.onAnnotationChange).toHaveBeenLastCalledWith("row", { category: "Lisbon" });
+    fireEvent.keyDown(handle(), { key: "ArrowUp" });
+    fireEvent.keyDown(handle(), { key: "Enter" });
+    expect(kit.onAnnotationChange).toHaveBeenLastCalledWith("row", { category: "South" });
   });
 });
 

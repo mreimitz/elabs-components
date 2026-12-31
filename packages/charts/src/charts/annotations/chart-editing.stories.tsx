@@ -8,6 +8,7 @@ import { BarValueAxis } from "../bar-value-axis";
 import { BarYAxis } from "../bar-y-axis";
 import { ChartConfigProvider } from "../chart-config-context";
 import { ComposedChart } from "../composed-chart";
+import { DumbbellChart } from "../dumbbell-chart";
 import { Grid } from "../grid";
 import { Line } from "../line";
 import { LineChart } from "../line-chart";
@@ -200,6 +201,40 @@ export const HorizontalBars: Story = {
     annotationButton(canvasElement, "note").focus();
     await userEvent.keyboard("{ArrowDown}{Enter}");
     await waitFor(() => expect(log.textContent).toContain('move note {"category":"South"}'));
+  },
+};
+
+const GROUPED_REGIONS = [
+  { region: "North", before: 30, now: 42, area: "Home" },
+  { region: "South", before: 52, now: 71, area: "Home" },
+  { region: "Lisbon", before: 60, now: 88, area: "Abroad" },
+  { region: "Oslo", before: 35, now: 47, area: "Abroad" },
+];
+
+/** Grouped rows: a row note moves past a group header to the next row. */
+export const GroupedRows: Story = {
+  args: { annotations: [] },
+  render: () => (
+    <Editable initial={[{ id: "note", kind: "row", category: "South", text: "New team" }]}>
+      {(props) => (
+        <DumbbellChart
+          accessibleLabel="Units by region, before and now"
+          category="region"
+          data={GROUPED_REGIONS}
+          endKey="now"
+          groupBy="area"
+          startKey="before"
+          {...props}
+        />
+      )}
+    </Editable>
+  ),
+  play: async ({ canvasElement }) => {
+    const log = within(canvasElement).getByTestId("log");
+    await waitFor(() => expect(annotationButton(canvasElement, "note")).not.toBeNull());
+    annotationButton(canvasElement, "note").focus();
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    await waitFor(() => expect(log.textContent).toContain('move note {"category":"Lisbon"}'));
   },
 };
 

@@ -570,6 +570,14 @@ describe("validateChartSpec — never throws", () => {
     expect(validateChartSpec(spec).ok).toBe(false);
   });
 
+  it("accepts annotations with an id, without a warning (#673)", () => {
+    const result = validateChartSpec({
+      ...CHART_TYPE_FIXTURES.line,
+      annotations: [{ id: "launch", kind: "line", y: 110, label: "Goal" }],
+    });
+    expect(result).toMatchObject({ ok: true, issues: [] });
+  });
+
   it("reports ok:false for every one of them", () => {
     for (const input of garbageInputs) {
       expect(validateChartSpec(input).ok).toBe(false);

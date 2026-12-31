@@ -52,6 +52,21 @@ describe("charts A2UI catalog", () => {
     expect(() => assertAnalyticsSpecContract([{ kind: "line", value: "average" }])).toThrow();
   });
 
+  it("the closed spec schema takes an annotation id and lists no misspelling of it (#673)", () => {
+    const spec = CHARTS_A2UI_CATALOG_SCHEMA.AutoChart!.props.spec!;
+    const item = spec.properties!.annotations!.items!;
+    // One entry per declared shape: a range and a line each have an x and a y form.
+    const kinds = item.anyOf ?? [];
+    expect(new Set(kinds.flatMap((kind) => kind.properties!.kind!.enum))).toEqual(
+      new Set(["text", "range", "line", "row"]),
+    );
+    for (const kind of kinds) {
+      expect(kind.properties!.id).toEqual({ type: "string" });
+      expect(kind.requiredProperties).not.toContain("id");
+      expect(kind.additionalProperties).toBeUndefined();
+    }
+  });
+
   // Selection chrome — RM-145
   it("describes ChartSpec.selection so an agent can ask for range and lasso selection", () => {
     const spec = CHARTS_A2UI_CATALOG_SCHEMA.AutoChart!.props.spec as { description?: string };

@@ -1,7 +1,11 @@
 "use client";
 
 import { type ReactNode, forwardRef, useId, useMemo } from "react";
-import { type ChartEditingProps, ChartEditingProvider } from "./annotations/chart-editing-context";
+import {
+  type ChartEditingProps,
+  ChartEditingProvider,
+  type ChartPartSelectHandler,
+} from "./annotations/chart-editing-context";
 import { useSvgId } from "./svg-id";
 import { scaleLinear } from "@visx/scale";
 import { cn } from "@elabs-ai/components-ui";
@@ -1029,6 +1033,12 @@ export interface WaterfallChartProps
     FrameSizeGroupProps,
     Pick<ChartStateGroupProps, "status">,
     Pick<ValueFormatGroupProps, "valueFormat"> {
+  /**
+   * Reports which part was selected: an axis or an annotation with an `id`.
+   * Every bar is a step of one running total, so a click on a bar stays a
+   * datapoint click and reports no series.
+   */
+  onPartSelect?: ChartPartSelectHandler;
   /**
    * messages group (RM-187): this chart's own words, keyed by the ui
    * catalogue's `charts.*` message keys. A key set here wins over the
