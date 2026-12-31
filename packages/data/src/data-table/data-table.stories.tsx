@@ -2097,3 +2097,51 @@ export const BulletCells: Story = {
     await expect(rect("target").height).toBeGreaterThan(rect("bar").height);
   },
 };
+
+/**
+ * A fixed `range`, with numbers past it: an arrow outside the track instead of
+ * a full bar with the tick on its end, which would read as “target met”. The
+ * larger of two numbers past the same end stands further out.
+ */
+export const BulletCellsPastTheRange: Story = {
+  render: () => (
+    <div className="w-full max-w-[480px]">
+      <DataTable
+        columns={[
+          { accessorKey: "case", header: "Case" },
+          {
+            accessorKey: "done",
+            header: "Done, scale 0 to 100",
+            meta: {
+              numeric: true,
+              visual: { kind: "bullet", targetKey: "goal", range: [0, 100] },
+            },
+          },
+        ]}
+        data={[
+          { case: "Met at the end", done: 100, goal: 100 },
+          { case: "Target out of reach", done: 100, goal: 150 },
+          { case: "Value past the end", done: 150, goal: 80 },
+          { case: "Both past, met", done: 150, goal: 120 },
+          { case: "Both past, not met", done: 120, goal: 150 },
+          { case: "Below the start", done: -20, goal: 50 },
+        ]}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const cells = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="bullet-cell"]')];
+    const part = (i: number, name: string) =>
+      cells[i]!.querySelector(`[data-slot="bullet-cell-${name}"]`)?.getBoundingClientRect();
+    const track = (i: number) => part(i, "track")!;
+    // Met: the tick is on the track. Not met: the arrow is past it.
+    await expect(part(0, "target")!.left).toBeLessThan(track(0).right);
+    await expect(part(1, "target-past")!.left).toBeGreaterThanOrEqual(track(1).right - 0.5);
+    await expect(part(3, "value-past")!.left).toBeGreaterThan(part(3, "target-past")!.right);
+    await expect(part(4, "target-past")!.left).toBeGreaterThan(part(4, "value-past")!.right);
+    await expect(part(5, "value-past")!.right).toBeLessThanOrEqual(track(5).left + 0.5);
+    // The marks stay inside their own cell.
+    const cell = cells[4]!.closest("td")!.getBoundingClientRect();
+    await expect(part(4, "target-past")!.right).toBeLessThanOrEqual(cell.right);
+  },
+};

@@ -160,8 +160,8 @@ export interface DataTableBulletVisual {
    */
   valueKey?: string;
   /**
-   * Qualitative ranges behind the bar, in ascending order of `to`; the last one
-   * runs to the end of the scale.
+   * Qualitative ranges behind the bar; the one with the highest `to` runs to the
+   * end of the scale.
    *
    * WHEN TO USE. When fixed thresholds mean something to the reader. Two or
    * three: more shades cannot be told apart at this size.
@@ -169,7 +169,8 @@ export interface DataTableBulletVisual {
   bands?: readonly DataTableBulletBand[];
   /**
    * What a full-width drawing spans. `"column"` (default): every value, target
-   * and band of this column; `[min, max]`: fixed. Zero is always inside it.
+   * and band of this column; `[min, max]`: fixed. Zero is always inside it. A
+   * value or target past a fixed range is drawn as an arrow outside that end.
    *
    * WHEN TO USE `[min, max]`: to compare two tables, or for a known scale such
    * as a percentage.

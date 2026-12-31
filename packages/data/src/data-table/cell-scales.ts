@@ -90,12 +90,33 @@ export function positionOn(value: number, domain: readonly [number, number]): nu
   return negative ? start : start + size;
 }
 
+/** Which end of the track a number falls outside of, or `null` when the track reaches it. */
+export function pastEnd(
+  value: number | null,
+  [lo, hi]: readonly [number, number],
+): "start" | "end" | null {
+  if (value === null) return null;
+  return value > hi ? "end" : value < lo ? "start" : null;
+}
+
+/**
+ * The bands to draw, in ascending order. Takes whatever the column meta holds:
+ * in an `AutoGrid` spec it is unchecked JSON, and one bad entry must not take
+ * the table down.
+ */
+export function bulletBands(bands: unknown): readonly DataTableBulletBand[] {
+  if (!Array.isArray(bands)) return [];
+  return (bands as (DataTableBulletBand | null)[])
+    .filter((band): band is DataTableBulletBand => Number.isFinite(band?.to))
+    .sort((a, b) => a.to - b.to);
+}
+
 /** The finite number under `key` in a row, or `null`. */
 export function rowNumber(original: unknown, key: string): number | null {
   return seriesValues(original, [key])[0] ?? null;
 }
 
-/** The band a value falls in; past the last threshold, the last band. */
+/** The band a value falls in, of bands in ascending order; past the last threshold, the last band. */
 export function bulletBandOf(
   value: number | null,
   bands: readonly DataTableBulletBand[] | undefined,
@@ -111,7 +132,7 @@ export function bulletDomain(
   extent: NumericExtent | null,
 ): readonly [number, number] {
   if (Array.isArray(visual.range)) return barDomain(visual.range, null, null);
-  const { valueKey, targetKey, bands } = visual;
+  const { valueKey, targetKey } = visual;
   const drawn = extentOf(
     rows.flatMap((row) =>
       seriesValues(row.original, valueKey ? [valueKey, targetKey] : [targetKey]),
@@ -121,7 +142,7 @@ export function bulletDomain(
     "column",
     unionExtent(
       unionExtent(valueKey ? null : extent, drawn),
-      extentOf((bands ?? []).map((band) => band.to)),
+      extentOf(bulletBands(visual.bands).map((band) => band.to)),
     ),
     null,
   );

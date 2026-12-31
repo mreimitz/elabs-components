@@ -2,7 +2,7 @@
 
 import { forwardRef, type HTMLAttributes } from "react";
 import { cn } from "@elabs-ai/components-ui/lib/cn";
-import { barGeometry, bulletBandOf, positionOn } from "../cell-scales";
+import { barGeometry, bulletBandOf, bulletBands, pastEnd, positionOn } from "../cell-scales";
 import type { DataTableBulletBand } from "../column-meta";
 import { BAR_CELL_NEGATIVE_COLOR, BAR_CELL_POSITIVE_COLOR } from "./bar-cell";
 
@@ -25,7 +25,7 @@ export interface BulletCellProps extends HTMLAttributes<HTMLDivElement> {
   target: number | null;
   /** The target in words ("target 120"), read out after the value. */
   targetLabel: string;
-  /** Qualitative ranges in ascending order; the value's own band is read out by name. */
+  /** Qualitative ranges; the value's own band is read out by name. */
   bands?: readonly DataTableBulletBand[];
   /** `[lo, hi]` of the track, shared by the column; always contains zero. */
   domain: readonly [number, number];
@@ -34,17 +34,64 @@ export interface BulletCellProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 /**
+ * The arrow past an end of the track, for a number a fixed range cannot show: a
+ * solid head on the bar, an open one, as tall as the tick, for the target. When
+ * both are past the same end, the larger one stands further out.
+ */
+function PastEndMark({
+  part,
+  end,
+  outer,
+  color,
+}: {
+  part: "value" | "target";
+  end: "start" | "end";
+  outer: boolean;
+  color: string;
+}) {
+  const height = part === "value" ? 8 : 20;
+  return (
+    <svg
+      data-slot={`bullet-cell-${part}-past`}
+      data-end={end}
+      data-outer={outer || undefined}
+      viewBox={`0 0 4 ${height}`}
+      width={4}
+      height={height}
+      className={cn(
+        "absolute top-1/2 -translate-y-1/2",
+        end === "end" ? "rtl:-scale-x-100" : "-scale-x-100 rtl:scale-x-100",
+      )}
+      style={{ [end === "end" ? "insetInlineEnd" : "insetInlineStart"]: outer ? -9 : -4 }}
+    >
+      {part === "value" ? (
+        <path d="M0 0 4 4 0 8Z" fill={color} />
+      ) : (
+        <path d="M.75 1 3.25 10 .75 19" fill="none" stroke={color} strokeWidth={1.5} />
+      )}
+    </svg>
+  );
+}
+
+/**
  * An in-cell bullet (CSS only): the value as a bar from zero, the target as an
- * upright tick taller than the bar, optional bands behind both. Shape carries
- * the difference, so it reads without colour; the target and the band's name
- * are in the text for a screen reader.
+ * upright tick taller than the bar, optional bands behind both. A number past a
+ * fixed range gets an arrow outside the track instead, so a target out of reach
+ * never looks met. Shape carries the difference, so it reads without colour; the
+ * target and the band's name are in the text for a screen reader.
  */
 export const BulletCell = forwardRef<HTMLDivElement, BulletCellProps>(function BulletCell(
-  { value, label, target, targetLabel, bands, domain, labelWidth, className, ...props },
+  { value, label, target, targetLabel, bands: bandsProp, domain, labelWidth, className, ...props },
   ref,
 ) {
   const bar = barGeometry(value ?? Number.NaN, domain);
+  const bands = bulletBands(bandsProp);
   const band = bulletBandOf(value, bands);
+  const barColor = bar.negative ? BAR_CELL_NEGATIVE_COLOR : BAR_CELL_POSITIVE_COLOR;
+  const valuePast = pastEnd(value, domain);
+  const targetPast = pastEnd(target, domain);
+  const bothPast = valuePast !== null && valuePast === targetPast;
+  const valueFurther = Math.abs(value ?? 0) >= Math.abs(target ?? 0);
   return (
     <div
       ref={ref}
@@ -60,20 +107,25 @@ export const BulletCell = forwardRef<HTMLDivElement, BulletCellProps>(function B
       >
         {label}
         <span className="sr-only">
-          {[label ? `, ${targetLabel}` : targetLabel, ...(band ? [band.label] : [])].join(", ")}
+          {[label ? `, ${targetLabel}` : targetLabel, ...(band?.label ? [band.label] : [])].join(
+            ", ",
+          )}
         </span>
       </span>
       <span
         aria-hidden="true"
         data-slot="bullet-cell-track"
-        className={cn("relative block h-4 min-w-12 flex-1", !bands?.length && "bg-muted")}
+        className={cn(
+          "relative block h-4 min-w-12 flex-1",
+          bands.length === 0 && "bg-chart-ring-background",
+        )}
       >
-        {bands?.map((entry, i) => {
+        {bands.map((entry, i) => {
           const start = i === 0 ? 0 : positionOn(bands[i - 1]?.to ?? 0, domain);
           const end = i === bands.length - 1 ? 100 : positionOn(entry.to, domain);
           return (
             <span
-              key={entry.to}
+              key={i}
               data-slot="bullet-cell-band"
               className={cn("absolute inset-y-0", i > 0 && "border-s border-card")}
               style={{
@@ -98,10 +150,26 @@ export const BulletCell = forwardRef<HTMLDivElement, BulletCellProps>(function B
           style={{
             insetInlineStart: `${bar.start}%`,
             width: `${bar.size}%`,
-            backgroundColor: bar.negative ? BAR_CELL_NEGATIVE_COLOR : BAR_CELL_POSITIVE_COLOR,
+            backgroundColor: barColor,
           }}
         />
-        {target !== null && (
+        {valuePast && (
+          <PastEndMark
+            part="value"
+            end={valuePast}
+            outer={bothPast && valueFurther}
+            color={barColor}
+          />
+        )}
+        {targetPast && (
+          <PastEndMark
+            part="target"
+            end={targetPast}
+            outer={bothPast && !valueFurther}
+            color="var(--foreground)"
+          />
+        )}
+        {target !== null && !targetPast && (
           <span
             data-slot="bullet-cell-target"
             className="absolute -inset-y-0.5 w-0.5 -translate-x-1/2 bg-foreground rtl:translate-x-1/2"

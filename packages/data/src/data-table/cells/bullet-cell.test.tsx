@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
-import { bulletBandOf, bulletDomain, positionOn } from "../cell-scales";
+import { bulletBandOf, bulletBands, bulletDomain, positionOn } from "../cell-scales";
 import { BulletCell } from "./bullet-cell";
 
 const BANDS = [
@@ -77,6 +77,91 @@ describe("BulletCell", () => {
     expect(parts(container, "target")[0]?.style.insetInlineStart).toBe("10%");
     expect(parts(container, "zero")).toHaveLength(1);
   });
+});
+
+describe("a number past a fixed range", () => {
+  const draw = (value: number, target: number, domain: [number, number] = [0, 100]) => {
+    const { container } = render(
+      <BulletCell
+        domain={domain}
+        label={String(value)}
+        target={target}
+        targetLabel={`target ${target}`}
+        value={value}
+      />,
+    );
+    const past = (part: string) => {
+      const [mark] = parts(container, `${part}-past`);
+      return mark && `${mark.dataset.end}${mark.dataset.outer ? ", outer" : ""}`;
+    };
+    return {
+      container,
+      tick: parts(container, "target").length,
+      value: past("value"),
+      target: past("target"),
+    };
+  };
+
+  it("marks a target out of reach past the end, with no tick for the bar to touch", () => {
+    const cell = draw(100, 150);
+    expect(cell).toMatchObject({ tick: 0, value: undefined, target: "end" });
+    // The one thing a sighted reader cannot measure is still said.
+    expect(cell.container).toHaveTextContent("100, target 150");
+  });
+
+  it("marks a value past the end, and keeps the tick of a target inside", () => {
+    expect(draw(150, 80)).toMatchObject({ tick: 1, value: "end", target: undefined });
+  });
+
+  it("stands the larger one further out when both are past the same end", () => {
+    expect(draw(150, 120)).toMatchObject({ tick: 0, value: "end, outer", target: "end" });
+    expect(draw(120, 150)).toMatchObject({ tick: 0, value: "end", target: "end, outer" });
+  });
+
+  it("marks the start of the scale the same way", () => {
+    expect(draw(-20, 50)).toMatchObject({ tick: 1, value: "start" });
+  });
+
+  it("draws no mark for a target met exactly at the end", () => {
+    expect(draw(100, 100)).toMatchObject({ tick: 1, value: undefined, target: undefined });
+  });
+});
+
+describe("bands from an unchecked spec", () => {
+  it("sorts them, so the value is given its own band", () => {
+    const { container } = render(
+      <BulletCell
+        bands={[...BANDS].reverse()}
+        domain={[0, 100]}
+        label="20"
+        target={null}
+        targetLabel="no target"
+        value={20}
+      />,
+    );
+    expect(container).toHaveTextContent("20, no target, Poor");
+    expect(parts(container, "band").map((b) => b.style.insetInlineStart)).toEqual([
+      "0%",
+      "40%",
+      "80%",
+    ]);
+  });
+
+  it.each([["Good"], [{ to: 40 }], [null], [[null, { to: "x" }]]])(
+    "reads %j as no bands",
+    (bands) => {
+      expect(bulletBands(bands)).toEqual([]);
+      const visual = { kind: "bullet", targetKey: "t", bands: bands as never } as const;
+      expect(bulletDomain(visual, [], { min: 0, max: 60 })).toEqual([0, 60]);
+    },
+  );
+});
+
+it("draws the unbanded track in a shade a striped row does not have", () => {
+  const { container } = render(
+    <BulletCell domain={[0, 100]} label="1" target={null} targetLabel="no target" value={1} />,
+  );
+  expect(parts(container, "track")[0]).toHaveClass("bg-chart-ring-background");
 });
 
 describe("bullet scales", () => {
