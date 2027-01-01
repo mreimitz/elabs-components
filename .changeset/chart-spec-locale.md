@@ -12,4 +12,11 @@ Each chart can print its numbers and dates in its own language format, so a Germ
 
 `validateChartSpec` reports a locale or a date option that `Intl` refuses. `AutoChart` then keeps the locale of the surrounding `ChartConfigProvider`, else the app's, or the automatic labels instead of failing.
 
+Also without a `locale` of its own, a chart now follows the app's in two more places:
+
+- Screen readers hear grouped numbers for choropleth regions and unit charts: `1,234.5` in English, where it was `1234.5`.
+- An x value with a fraction uses the decimal mark of the app's locale, `2,5` in German. Whole numbers such as years stay ungrouped.
+
+If only some x values are dates without a time, a requested time zone is ignored for the whole chart. `validateChartSpec` now warns about that, and so does the console in development.
+
 The A2UI `site-safe` profile is version 1.1.0, because its charts accept the new `locale`, date options and region-set fields. Pages stamped with an earlier 1.x version stay valid.

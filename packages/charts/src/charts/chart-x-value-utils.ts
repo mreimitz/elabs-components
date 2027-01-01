@@ -67,16 +67,29 @@ export function parseDateValue(value: unknown): Date {
 }
 
 /**
- * Whether any row's raw x value is a date without a time. Such a day is the same everywhere, so
- * the chart ignores a `timeZone`: local midnight printed in another zone is the day before.
+ * How many rows have a raw x value that is a date without a time. Such a day is the same
+ * everywhere, so from the first one on the chart ignores a `timeZone`: local midnight printed
+ * in another zone is the day before.
  */
-export function hasDateOnlyX(data: unknown, xDataKey: string): boolean {
+export function dateOnlyX(data: unknown, xDataKey: string): "none" | "some" | "all" {
+  if (!Array.isArray(data)) return "none";
+  let bare = 0;
+  let timed = 0;
+  for (const row of data as unknown[]) {
+    const value = (row as Record<string, unknown> | null | undefined)?.[xDataKey];
+    if (value === null || value === undefined) continue;
+    if (typeof value === "string" && DATE_ONLY.test(value)) bare += 1;
+    else if (!isInvalidDate(parseDateValue(value))) timed += 1;
+  }
+  if (bare === 0) return "none";
+  return timed === 0 ? "all" : "some";
+}
+
+/** The sentence for a requested `timeZone` that mixed x values make the chart ignore. */
+export function mixedDatesMessage(xDataKey: string): string {
   return (
-    Array.isArray(data) &&
-    data.some((row: unknown) => {
-      const value = (row as Record<string, unknown> | null | undefined)?.[xDataKey];
-      return typeof value === "string" && DATE_ONLY.test(value);
-    })
+    `"${xDataKey}" mixes dates with a time and dates without one, so timeZone is ignored for ` +
+    "the whole chart: give every row a time, or none"
   );
 }
 

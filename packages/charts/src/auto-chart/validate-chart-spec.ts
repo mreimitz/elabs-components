@@ -53,7 +53,12 @@ import {
   isChartType,
   secondCategoricalField,
 } from "./infer-chart-type";
-import { chartDateFormatProblem, chartLocaleStatus } from "../charts/chart-locale-tag";
+import {
+  chartDateFormatProblem,
+  chartLocaleStatus,
+  sharedDateOptions,
+} from "../charts/chart-locale-tag";
+import { dateOnlyX, mixedDatesMessage } from "../charts/chart-x-value-utils";
 import {
   type ChartGeoCollection,
   joinGeoRows,
@@ -545,6 +550,9 @@ function validateChartSpecInner(
   }
 
   const rows = Array.isArray(s.data) ? s.data : [];
+  if (sharedDateOptions(s.dateFormat)?.timeZone && dateOnlyX(rows, s.x) === "some") {
+    issues.push(issue("dateFormat", "time-zone-ignored", mixedDatesMessage(s.x), "warning"));
+  }
   const seriesKeys = (Array.isArray(s.series) ? s.series : []).map((entry) =>
     typeof entry === "string" ? entry : entry?.key,
   );

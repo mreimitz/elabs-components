@@ -9,7 +9,7 @@ import { AxisTitle, type AxisTitlePlacement, crosshairLabelOpacity } from "./axi
 import { CHART_DENSITY_SM_MAX_TICKS, useChartConfig } from "./chart-config-context";
 import { warnChartOnce } from "./chart-breakpoint";
 import { useChart, useChartStable } from "./chart-context";
-import { useChartLocale, useIsDateOnlyChart } from "./chart-locale";
+import { useChartLocale, useIsDateOnlyChart, useMixedDatesWarning } from "./chart-locale";
 import { chartDateFormatProblem } from "./chart-locale-tag";
 import { getDateFormat } from "./intl-cache";
 import { useChartFrameSeriesBridge } from "../chart-frame/inline-chip";
@@ -1296,6 +1296,9 @@ const XAxisInner = memo(function XAxisInner({
   // #676: an options object is one fixed format, like a function. Keyed by its JSON, so an
   // inline literal does not rebuild the axis on every render.
   const isDateOnlyChart = useIsDateOnlyChart();
+  useMixedDatesWarning(
+    typeof dateFormat === "object" && dateFormat ? dateFormat.timeZone : undefined,
+  );
   const dateOptionsKey =
     typeof dateFormat === "object" && dateFormat !== null ? JSON.stringify(dateFormat) : undefined;
   const dateOptionsFormat = useMemo(() => {

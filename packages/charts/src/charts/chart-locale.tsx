@@ -11,15 +11,16 @@
  * a locale tag names no message catalogue, and guessing one would drop the app's own
  * messages. Same reason a nested `LocaleProvider` is not used here (it also adds a `<div>`).
  */
-import { createContext, type ReactNode, useContext, useMemo } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useMemo } from "react";
 import { type LocaleContextValue, useLocale } from "@elabs-ai/components-ui";
 
+import { warnChartOnce } from "./chart-breakpoint";
 import {
   ChartConfigValueProvider,
   resolveChartLocale,
   useChartConfig,
 } from "./chart-config-context";
-import { hasDateOnlyX } from "./chart-x-value-utils";
+import { dateOnlyX, mixedDatesMessage } from "./chart-x-value-utils";
 import { getDateFormat, getNumberFormat } from "./intl-cache";
 import { type ChartDateOptions, sharedDateOptions } from "./chart-locale-tag";
 
@@ -28,11 +29,21 @@ export function useOwnChartLocale(): string | undefined {
   return useChartConfig().locale;
 }
 
-const DateOnlyContext = createContext(false);
+/** `mixedKey`: the x field, when only SOME of its values are dates without a time. */
+const DateOnlyContext = createContext<{ mixedKey?: string } | null>(null);
 
 /** Internal: this chart's x values are dates without a time, so no `timeZone` applies (#694). */
 export function useIsDateOnlyChart(): boolean {
-  return useContext(DateOnlyContext);
+  return useContext(DateOnlyContext) !== null;
+}
+
+/** Internal: one development warning when mixed x values make this chart ignore a `timeZone`. */
+export function useMixedDatesWarning(timeZone: string | undefined): void {
+  const mixedKey = useContext(DateOnlyContext)?.mixedKey;
+  useEffect(() => {
+    if (!timeZone || mixedKey === undefined) return;
+    warnChartOnce(`timeZone:${mixedKey}`, `[charts] ${mixedDatesMessage(mixedKey)}.`);
+  }, [timeZone, mixedKey]);
 }
 
 /**
@@ -49,9 +60,23 @@ export function ChartDateScope({
   children: ReactNode;
 }) {
   // A container inside `AutoChart` sees its rows already parsed, so the outer answer stands.
-  const outer = useIsDateOnlyChart();
-  const own = useMemo(() => hasDateOnlyX(data, xDataKey), [data, xDataKey]);
-  return <DateOnlyContext.Provider value={outer || own}>{children}</DateOnlyContext.Provider>;
+  const outer = useContext(DateOnlyContext);
+  const own = useMemo(() => {
+    const kind = dateOnlyX(data, xDataKey);
+    return kind === "none" ? null : { mixedKey: kind === "some" ? xDataKey : undefined };
+  }, [data, xDataKey]);
+  return (
+    <DateOnlyContext.Provider value={outer ?? own}>
+      <ConfiguredZoneWarning />
+      {children}
+    </DateOnlyContext.Provider>
+  );
+}
+
+/** Reports a zone from `ChartConfigProvider` or a spec; `XAxis` reports its own. No DOM. */
+function ConfiguredZoneWarning() {
+  useMixedDatesWarning(useChartConfig().dateOptions?.timeZone);
+  return null;
 }
 
 export interface ChartLocaleValue extends LocaleContextValue {

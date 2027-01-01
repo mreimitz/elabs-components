@@ -551,7 +551,24 @@ describe("one day in every date text (#676)", () => {
       { timeout: 4000 },
     );
     expect(box.textContent).toContain("Sat, Nov 30");
+    // The pill under the plot stacks every row's month, then every row's day.
+    expect(document.body.textContent).toContain("FebAprSepNov29303030");
     expect(texts(container).filter((text) => UTC_DAY.test(text))).toEqual([]);
+  });
+
+  it("the spoken description names that day, in the chart's locale", () => {
+    const data = [
+      { month: "2024-03-10T00:00:00Z", sales: 1234.5 },
+      { month: "2024-05-20T00:00:00Z", sales: 2345.5 },
+      { month: "2024-10-15T00:00:00Z", sales: 3456.5 },
+    ];
+    render(
+      <AutoChart
+        data-testid="chart"
+        spec={{ ...lineSpec, data, locale: "de-DE", dateFormat } as ChartSpec}
+      />,
+    );
+    expect(chartOf("chart").textContent).toContain("over 9. März 2024–14. Okt. 2024;");
   });
 
   it("the table of an enclosing ChartFrame names that day", () => {
@@ -701,6 +718,57 @@ describe("an unusable locale or preset (#676)", () => {
   });
 });
 
+describe("dates with and without a time in one chart (#676)", () => {
+  const mixed = months.map((row, i) => (i === 1 ? { ...row, month: "2024-05-01T12:00:00Z" } : row));
+  const zone = { timeZone: "America/New_York" };
+  const zoneWarnings = (warn: { mock: { calls: unknown[][] } }) =>
+    warn.mock.calls.map(([text]) => String(text)).filter((text) => text.includes("timeZone"));
+
+  it("one development warning names the field whose time zone is ignored", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const spec = { ...lineSpec, data: mixed, dateFormat: zone } as ChartSpec;
+    const { rerender } = render(<AutoChart spec={spec} />);
+    rerender(<AutoChart spec={{ ...spec, title: "Again" }} />);
+    expect(zoneWarnings(warn)).toEqual([expect.stringContaining('"month" mixes dates')]);
+  });
+
+  it("a hand-composed chart warns for the zone of its XAxis", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    render(
+      <LineChart data={mixed} xDataKey="month">
+        <Line dataKey="sales" />
+        <XAxis dateFormat={{ month: "short", ...zone }} />
+      </LineChart>,
+    );
+    expect(zoneWarnings(warn)).toEqual([expect.stringContaining('"month" mixes dates')]);
+  });
+
+  it.each([
+    ["every date lacks a time", months, zone],
+    ["every date has a time", timed, zone],
+    ["no zone is asked for", mixed, { month: "short" }],
+    ["the other value is no date", [...months, { ...months[0], month: "Total" }], zone],
+  ])("says nothing when %s", (_name, data, dateFormat) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const spec = { ...lineSpec, data, dateFormat } as ChartSpec;
+    render(<AutoChart spec={spec} />);
+    expect(zoneWarnings(warn)).toEqual([]);
+    expect(validateChartSpec(spec).issues.map((i) => i.code)).not.toContain("time-zone-ignored");
+  });
+
+  it("validateChartSpec warns and names the field", () => {
+    const result = validateChartSpec({ ...lineSpec, data: mixed, dateFormat: zone });
+    expect(result.ok).toBe(true);
+    expect(result.issues).toEqual([
+      expect.objectContaining({
+        path: "dateFormat",
+        code: "time-zone-ignored",
+        severity: "warning",
+        message: expect.stringContaining('"month"'),
+      }),
+    ]);
+  });
+});
 describe("validateChartSpec: locale and dateFormat (#676)", () => {
   const check = (extra: Record<string, unknown>) => validateChartSpec({ ...lineSpec, ...extra });
 
