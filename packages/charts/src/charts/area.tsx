@@ -42,6 +42,7 @@ import {
   seriesDashArray,
   seriesPatternId,
 } from "./series-pattern";
+import { useChartPartSelect } from "./annotations/chart-editing-context";
 import { useChartSeriesMode, type NullsMode } from "./time-series-chart-shell";
 import { useHighDecoration } from "./use-high-decoration";
 import { AREA_PART } from "../definitions/parts/area.definition";
@@ -362,6 +363,7 @@ export function Area(rawProps: AreaProps) {
   // `undefined` outside an `offset`-configured `AreaChart`, so an ordinary
   // `Area` computes nothing extra here and renders exactly as before.
   const stackConfig = useAreaStackConfig();
+  const partSelect = useChartPartSelect();
   const stackKeys = useMemo(() => lines.map((line) => line.dataKey), [lines]);
   const stackBands = useMemo(() => {
     if (!stackConfig) return undefined;
@@ -534,6 +536,7 @@ export function Area(rawProps: AreaProps) {
         <VisxArea
           curve={resolvedCurve}
           data={renderData}
+          data-series-key={partSelect ? dataKey : undefined}
           fill={areaFill}
           x={(d) => xScale(xAccessor(d)) ?? 0}
           y0={stackY0}

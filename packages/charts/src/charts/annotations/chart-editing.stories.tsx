@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ReactNode, useState } from "react";
 import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
+import { AutoChart } from "../../auto-chart/auto-chart";
 import { ChartFrame } from "../../chart-frame/chart-frame";
 import { Bar } from "../bar";
 import { BarChart } from "../bar-chart";
@@ -263,6 +264,79 @@ export const SelectSeries: Story = {
     await expect(canvas.getByTestId("log").textContent).toContain(
       'part {"kind":"series","key":"signups"}',
     );
+  },
+};
+
+const STACK_ROWS = DAYS.slice(0, 12).map((day, i) => ({
+  date: day.date.toISOString(),
+  web: 40 + i,
+  store: 30 + (i % 4),
+}));
+
+/** The painted middle of each band at the centre of the plot, in client pixels. */
+function bandCentres(root: HTMLElement) {
+  return [...root.querySelectorAll<SVGPathElement>("path[data-series-key]")].map((band) => {
+    const box = band.getBBox();
+    const x = box.x + box.width / 2;
+    const inside: number[] = [];
+    for (let y = box.y; y <= box.y + box.height; y += 1)
+      if (band.isPointInFill(new DOMPoint(x, y))) inside.push(y);
+    const point = new DOMPoint(x, inside[Math.floor(inside.length / 2)]).matrixTransform(
+      band.getScreenCTM() as DOMMatrix,
+    );
+    return { key: band.dataset.seriesKey, x: point.x, y: point.y };
+  });
+}
+
+/** Stacked and stream areas: a click selects the band that is painted there. */
+export const StackedAreas: Story = {
+  args: { annotations: [] },
+  render: () => (
+    <Editable initial={[]}>
+      {({ onPartSelect }) => (
+        <>
+          {(["area", "stream"] as const).map((type) => (
+            <AutoChart
+              key={type}
+              onPartSelect={onPartSelect}
+              spec={{
+                type,
+                stacked: true,
+                title: type === "area" ? "Orders, stacked" : "Orders, as a stream",
+                x: "date",
+                data: STACK_ROWS,
+                series: [
+                  { key: "web", label: "Web" },
+                  { key: "store", label: "Store" },
+                ],
+              }}
+            />
+          ))}
+        </>
+      )}
+    </Editable>
+  ),
+  play: async ({ canvasElement }) => {
+    const log = within(canvasElement).getByTestId("log");
+    await waitFor(() => expect(bandCentres(canvasElement)).toHaveLength(4));
+    const entries = () => log.textContent?.split(" | ").filter((e) => e.startsWith("part")) ?? [];
+    for (const [index, { key }] of bandCentres(canvasElement).entries()) {
+      const part = `part {"kind":"series","key":"${key}"}`;
+      // A chart takes clicks once its entrance has finished.
+      await waitFor(
+        async () => {
+          const at = bandCentres(canvasElement)[index] as { x: number; y: number };
+          const count = entries().length;
+          await fireEvent.click(document.elementFromPoint(at.x, at.y) as Element, {
+            clientX: at.x,
+            clientY: at.y,
+          });
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          await expect(entries().slice(count)).toEqual([part]);
+        },
+        { timeout: 8000, interval: 250 },
+      );
+    }
   },
 };
 

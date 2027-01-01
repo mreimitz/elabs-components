@@ -1491,6 +1491,15 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
     (x: number, y: number, rowIndex: number, target: EventTarget): string | null => {
       const bar = target instanceof Element ? target.closest("[data-series-key]") : null;
       if (bar) return bar.getAttribute("data-series-key");
+      if (areaStacked) {
+        // A stacked band is drawn at running totals in its own scale: ask the painted
+        // shape. The band's edge stroke lies over it, so the event target is not enough.
+        const bands =
+          containerRef.current?.querySelectorAll<SVGPathElement>("path[data-series-key]");
+        const point = typeof DOMPoint === "function" ? new DOMPoint(x, y) : undefined;
+        const hit = [...(bands ?? [])].find((band) => point && band.isPointInFill?.(point));
+        return hit?.getAttribute("data-series-key") ?? null;
+      }
       let best: string | null = null;
       let bestDistance = SERIES_HIT_RADIUS;
       for (const line of lines) {
@@ -1515,7 +1524,18 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       }
       return best;
     },
-    [composedBarDataKeys, hiddenKeys, lines, visiblePlotData, xAccessor, xScale, yScale, yScales],
+    [
+      areaStacked,
+      composedBarDataKeys,
+      containerRef,
+      hiddenKeys,
+      lines,
+      visiblePlotData,
+      xAccessor,
+      xScale,
+      yScale,
+      yScales,
+    ],
   );
 
   const handlePlotClick = useCallback(

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("../charts/chart-parent-size", () => {
@@ -48,6 +48,43 @@ describe("AutoChart editing callbacks", () => {
     expect(onPartSelect).toHaveBeenLastCalledWith({ kind: "title" });
     fireEvent.click(screen.getByRole("button", { name: /select x axis/i }));
     expect(onPartSelect).toHaveBeenLastCalledWith({ kind: "axis", key: "x" });
+  });
+
+  it.each([
+    ["stacked area", { type: "area", stacked: true }],
+    ["stream", { type: "stream" }],
+  ] as const)("%s: a click selects the band it lands in, at any height", async (_name, kind) => {
+    const onPartSelect = vi.fn();
+    const data = SPEC.data?.map((row) => ({ ...row, a: 40, b: 30 }));
+    const { container } = render(
+      <AutoChart
+        onPartSelect={onPartSelect}
+        spec={{ ...SPEC, ...kind, annotations: undefined, data }}
+      />,
+    );
+    const bands = container.querySelectorAll("path.visx-area");
+    expect(bands).toHaveLength(2);
+    for (const [index, key] of ["a", "b"].entries()) {
+      const band = bands[index] as Element;
+      await waitFor(() => {
+        fireEvent.click(band, { clientX: 450, clientY: 200 });
+        expect(onPartSelect).toHaveBeenCalled();
+      });
+      onPartSelect.mockClear();
+      for (let clientY = 0; clientY <= 400; clientY += 5)
+        fireEvent.click(band, { clientX: 450, clientY });
+      const hits = onPartSelect.mock.calls.map(([part]) => part);
+      expect(hits).toHaveLength(81);
+      expect(new Set(hits.map((part) => JSON.stringify(part)))).toEqual(
+        new Set([JSON.stringify({ kind: "series", key })]),
+      );
+      onPartSelect.mockClear();
+    }
+    // Off the bands, the raw values of the series are not lines to hit.
+    const plot = container.querySelector("svg > g") as SVGGElement;
+    for (let clientY = 0; clientY <= 400; clientY += 5)
+      fireEvent.click(plot, { clientX: 450, clientY });
+    expect(onPartSelect).not.toHaveBeenCalled();
   });
 
   it("adds no targets without the callbacks", () => {

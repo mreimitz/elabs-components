@@ -14,7 +14,6 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MutableRefObject,
   type PointerEvent as ReactPointerEvent,
-  type SyntheticEvent,
   useEffect,
   useId,
   useRef,
@@ -26,6 +25,7 @@ import { getDateFormat, getNumberFormat } from "../chart-formatters";
 import { useChartTranslate } from "../chart-messages";
 import { CHART_DRAG_TOUCH_ACTION, CHART_ZOOM_TOUCH_ACTION } from "../gestures/touch-action";
 import type { LabelRect } from "../labels/label-layout";
+import { ISOLATE_EVENTS, leavePlot } from "../plot-overlay-events";
 import {
   type AnnotationPosition,
   annotationText,
@@ -85,26 +85,6 @@ interface Drag {
   position: AnnotationPosition;
   release: () => void;
 }
-
-const stop = (event: SyntheticEvent) => event.stopPropagation();
-
-/**
- * React events bubble through a portal to the plot `<g>`, whose own handlers
- * would read a press on a handle as a click on the nearest datapoint.
- */
-const ISOLATE_EVENTS = {
-  onClick: stop,
-  onMouseDown: stop,
-  onMouseMove: stop,
-  onMouseUp: stop,
-  onPointerDown: stop,
-  onPointerMove: stop,
-  onPointerUp: stop,
-  onTouchEnd: stop,
-  onTouchMove: stop,
-  onTouchStart: stop,
-  onKeyDown: stop,
-} as const;
 
 /** Lines sit over ranges and notes over lines, as they paint. */
 const LAYER_OF = { range: 1, line: 2, row: 3, text: 3 } as const;
@@ -189,6 +169,26 @@ function AnnotationHandleLayer({ annotations, scales, rects, host }: AnnotationH
     setStatus(t("charts.edit.cancelled", { label: nameOf(annotation) }));
   };
 
+  // Escape ends the move before anything else hears it: a dialog around the chart
+  // listens on the document and would close on the same key press.
+  const cancelGrabbedRef = useRef<() => void>(() => undefined);
+  cancelGrabbedRef.current = () => {
+    const annotation = annotations.find((a) => a.id === grabbed);
+    suppressClickRef.current = dragRef.current !== null;
+    if (annotation) cancel(annotation);
+  };
+  useEffect(() => {
+    if (grabbed === null) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      cancelGrabbedRef.current();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [grabbed]);
+
   /** The one place a move is reported. */
   const commit = (annotation: ChartAnnotation, position: AnnotationPosition) => {
     setGrabbed(null);
@@ -213,7 +213,9 @@ function AnnotationHandleLayer({ annotations, scales, rects, host }: AnnotationH
   ) => {
     event.stopPropagation();
     suppressClickRef.current = false;
-    if (!movable || event.button !== 0 || dragRef.current) return;
+    // A second finger belongs to the chart's pinch, wherever the first one landed.
+    const joinsGesture = event.pointerType === "touch" && !event.isPrimary;
+    if (!movable || event.button !== 0 || dragRef.current || joinsGesture) return;
     commitPending(annotation);
     const button = event.currentTarget;
     const { pointerId } = event;
@@ -386,6 +388,7 @@ function AnnotationHandleLayer({ annotations, scales, rects, host }: AnnotationH
               onPartSelect?.({ kind: "annotation", key: id });
             }}
             onKeyDown={(event) => handleKeyDown(annotation, movement, event)}
+            onMouseEnter={() => leavePlot(host.containerRef.current)}
             onPointerCancel={() => {
               if (dragRef.current) cancel(annotation);
             }}

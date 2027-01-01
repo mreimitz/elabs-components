@@ -27,6 +27,7 @@ import { BarValueAxis } from "../bar-value-axis";
 import { BarXAxis } from "../bar-x-axis";
 import { BarYAxis } from "../bar-y-axis";
 import { ChartConfigProvider } from "../chart-config-context";
+import { useChartHover } from "../chart-context";
 import { DumbbellChart } from "../dumbbell-chart";
 import { Line } from "../line";
 import { LineChart } from "../line-chart";
@@ -56,10 +57,12 @@ beforeAll(() => {
     class PointerEventPolyfill extends MouseEvent {
       pointerId: number;
       pointerType: string;
+      isPrimary: boolean;
       constructor(type: string, init: PointerEventInit = {}) {
         super(type, init);
         this.pointerId = init.pointerId ?? 0;
         this.pointerType = init.pointerType ?? "";
+        this.isPrimary = init.isPrimary ?? false;
       }
     }
     globalThis.PointerEvent = PointerEventPolyfill as unknown as typeof PointerEvent;
@@ -460,6 +463,114 @@ describe("grouped rows", () => {
     fireEvent.keyDown(handle(), { key: "ArrowUp" });
     fireEvent.keyDown(handle(), { key: "Enter" });
     expect(kit.onAnnotationChange).toHaveBeenLastCalledWith("row", { category: "South" });
+  });
+});
+
+describe("the plot under a handle or an axis target", () => {
+  const plotOf = (container: HTMLElement) => container.querySelector("svg > g") as SVGGElement;
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
+
+  it("a pinch whose second finger lands on a note moves nothing", () => {
+    const kit = renderLine(NOTE);
+    const note = handle();
+    const plot = plotOf(document.body);
+    const before = note.style.left;
+    const one = { button: 0, pointerId: 1, pointerType: "touch", isPrimary: true };
+    const two = { button: 0, pointerId: 2, pointerType: "touch", isPrimary: false };
+    fireEvent.pointerDown(plot, { ...one, clientX: 300, clientY: 100 });
+    fireEvent.pointerDown(note, { ...two, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(note, { ...two, clientX: 190, clientY: 130 });
+    expect(note.style.left).toBe(before);
+    fireEvent.pointerUp(note, { ...two, clientX: 190, clientY: 130 });
+    fireEvent.pointerUp(plot, { ...one, clientX: 300, clientY: 100 });
+    expect(kit.onAnnotationChange).not.toHaveBeenCalled();
+    // One finger on the note still drags it.
+    fireEvent.pointerDown(note, { ...one, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(note, { ...one, clientX: 190, clientY: 130 });
+    fireEvent.pointerUp(note, { ...one, clientX: 190, clientY: 130 });
+    expect(kit.onAnnotationChange).toHaveBeenCalledTimes(1);
+  });
+
+  let tooltip: unknown = null;
+  function TooltipProbe() {
+    tooltip = useChartHover().tooltipData;
+    return null;
+  }
+  const editing = { onAnnotationChange: () => undefined, onPartSelect: () => undefined };
+
+  it.each([
+    [
+      "LineChart",
+      <LineChart animationDuration={0} annotations={[NOTE]} data={DAYS} key="line" {...editing}>
+        <Line dataKey="sales" />
+        <XAxis />
+        <YAxis />
+        <TooltipProbe />
+      </LineChart>,
+      [/select x axis/i, /select y axis/i, /annotation: launch/i],
+    ],
+    [
+      "BarChart",
+      <BarChart animationDuration={0} data={ROWS} key="bar" {...editing}>
+        <Bar dataKey="now" />
+        <BarXAxis />
+        <TooltipProbe />
+      </BarChart>,
+      [/select x axis/i],
+    ],
+  ] as const)(
+    "%s: moving onto a target closes the tooltip and opens no other",
+    async (_n, chart, targets) => {
+      tooltip = null;
+      const { container } = render(chart);
+      const plot = plotOf(container);
+      for (const name of targets) {
+        const button = screen.getByRole("button", { name });
+        await waitFor(() => {
+          fireEvent.mouseMove(plot, { clientX: 300, clientY: 120 });
+          expect(tooltip).not.toBeNull();
+        });
+        fireEvent.mouseOut(plot, { relatedTarget: button });
+        await waitFor(() => expect(tooltip).toBeNull());
+        fireEvent.mouseMove(button, { clientX: 300, clientY: 120 });
+        await settle();
+        expect(tooltip).toBeNull();
+      }
+    },
+  );
+
+  it("Escape cancels a move without reaching a dialog around the chart", () => {
+    const kit = renderLine(NOTE);
+    const dialog = vi.fn();
+    document.addEventListener("keydown", dialog, true);
+    try {
+      fireEvent.keyDown(handle(), { key: "ArrowRight" });
+      dialog.mockClear();
+      fireEvent.keyDown(handle(), { key: "Escape" });
+      expect(dialog).not.toHaveBeenCalled();
+      expect(screen.getByRole("status").textContent).toMatch(/launch/i);
+      // Nothing is being moved any more, so the next press is the dialog's.
+      fireEvent.keyDown(handle(), { key: "Escape" });
+      expect(dialog).toHaveBeenCalledTimes(1);
+    } finally {
+      document.removeEventListener("keydown", dialog, true);
+    }
+    expect(kit.onAnnotationChange).not.toHaveBeenCalled();
+  });
+
+  it("the series buttons are one tab stop, moved by the arrow keys", () => {
+    render(
+      <LineChart animationDuration={0} data={DAYS} onPartSelect={vi.fn()}>
+        <Line dataKey="sales" />
+        <Line dataKey="week" />
+      </LineChart>,
+    );
+    const [first, second] = screen.getAllByRole("button", { name: /select series/i });
+    expect([first?.tabIndex, second?.tabIndex]).toEqual([0, -1]);
+    first?.focus();
+    fireEvent.keyDown(first as HTMLElement, { key: "ArrowDown" });
+    expect(second).toHaveFocus();
+    expect([first?.tabIndex, second?.tabIndex]).toEqual([-1, 0]);
   });
 });
 

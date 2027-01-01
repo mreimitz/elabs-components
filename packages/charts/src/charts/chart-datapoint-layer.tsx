@@ -623,6 +623,7 @@ export const ChartDatapointLayer = forwardRef<HTMLDivElement, ChartDatapointLaye
     const context = use(ChartDatapointContext);
     const t = useChartTranslate();
     const [activeId, setActiveId] = useState<string | null>(null);
+    const [activeSeries, setActiveSeries] = useState<string | null>(null);
     const rootRef = useRef<HTMLDivElement | null>(null);
     const pendingFocusRef = useRef<string | null>(null);
     const warnedRef = useRef(false);
@@ -745,6 +746,27 @@ export const ChartDatapointLayer = forwardRef<HTMLDivElement, ChartDatapointLaye
       }
     }
     const seriesTargets = [...lastOfSeries.values()];
+    // One tab stop for all series, like the datapoints beside them.
+    const seriesStop =
+      activeSeries !== null && lastOfSeries.has(activeSeries)
+        ? activeSeries
+        : seriesTargets[0]?.seriesKey;
+    const handleSeriesKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+      const last = seriesTargets.length - 1;
+      const next = {
+        ArrowRight: Math.min(index + 1, last),
+        ArrowDown: Math.min(index + 1, last),
+        ArrowLeft: Math.max(index - 1, 0),
+        ArrowUp: Math.max(index - 1, 0),
+        Home: 0,
+        End: last,
+      }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      rootRef.current
+        ?.querySelectorAll<HTMLButtonElement>('[data-slot="chart-series-part"]')
+        [next]?.focus();
+    };
 
     const handleFocus = (event: React.FocusEvent<HTMLButtonElement>) => {
       // `interactions.passive === false` turns hover feedback off; focus follows.
@@ -851,7 +873,7 @@ export const ChartDatapointLayer = forwardRef<HTMLDivElement, ChartDatapointLaye
             type="button"
           />
         ))}
-        {seriesTargets.map((target) => (
+        {seriesTargets.map((target, index) => (
           <button
             aria-label={t("charts.edit.series", {
               series: target.seriesLabel ?? (target.seriesKey as string),
@@ -864,12 +886,15 @@ export const ChartDatapointLayer = forwardRef<HTMLDivElement, ChartDatapointLaye
               event.stopPropagation();
               context.selectSeries?.(target.seriesKey as string);
             }}
+            onFocus={() => setActiveSeries(target.seriesKey as string)}
+            onKeyDown={(event) => handleSeriesKeyDown(event, index)}
             style={{
               left: target.rect.x,
               top: target.rect.y,
               width: target.rect.width,
               height: target.rect.height,
             }}
+            tabIndex={target.seriesKey === seriesStop ? 0 : -1}
             type="button"
           />
         ))}

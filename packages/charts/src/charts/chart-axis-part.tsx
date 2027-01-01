@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useChartPartSelect } from "./annotations/chart-editing-context";
 import { useChartStable } from "./chart-context";
 import { useChartTranslate } from "./chart-messages";
+import { ISOLATE_EVENTS, leavePlot } from "./plot-overlay-events";
 
 /** The smallest target size, in px (WCAG 2.5.8). */
 const MIN_AXIS_TARGET = 24;
@@ -47,16 +48,17 @@ export function ChartAxisPart({ axis, side }: ChartAxisPartProps) {
   const thickness = Math.max(margin[side], MIN_AXIS_TARGET);
   return createPortal(
     <button
+      {...ISOLATE_EVENTS}
       aria-label={t(AXIS_LABEL_KEY[axis])}
       className="absolute rounded-sm hover:bg-foreground/5 focus-ring"
       data-chart-export="exclude"
       data-part={`axis:${axis}`}
       data-slot="chart-axis-part"
       onClick={(event) => {
-        // The portal bubbles to the plot, which would read a datapoint click.
         event.stopPropagation();
         onPartSelect({ kind: "axis", key: axis });
       }}
+      onMouseEnter={() => leavePlot(container)}
       style={{
         [side]: 0,
         ...(horizontal
