@@ -1418,7 +1418,7 @@ export const ATTRIBUTIONS: readonly Attribution[] = [
     id: "tailwind-merge",
     category: "dependency",
     name: "tailwind-merge",
-    version: "2.6.1",
+    version: "3.7.3",
     license: "MIT",
     copyright: "Dany Castillo",
     url: "https://www.npmjs.com/package/tailwind-merge",
