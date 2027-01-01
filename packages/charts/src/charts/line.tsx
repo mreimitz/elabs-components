@@ -1,5 +1,6 @@
 "use client";
 
+import { useDimmedUnlessSelected } from "./chart-selection";
 import { svgIdPart } from "./svg-id";
 import { LinePath } from "@visx/shape";
 import { useCallback, useId, useMemo, useRef, useState } from "react";
@@ -22,7 +23,7 @@ import { LINE_LOADING_LOOP_PAUSE_MS } from "./line-loading-timing";
 import { resolveDashTailBounds, usePathStrokeMetrics } from "./path-stroke-utils";
 import { SeriesDashTailOverlay } from "./series-dash-tail-overlay";
 import { SeriesHighlightLayer } from "./series-highlight-layer";
-import { SeriesHoverDim } from "./series-hover-dim";
+import { DimmedMarkers, SeriesHoverDim } from "./series-hover-dim";
 import { resolveSeriesSymbols, SeriesMarkers, type SeriesSymbolsSpec } from "./series-markers";
 import {
   type MarkerVariant,
@@ -217,6 +218,12 @@ export interface LineProps {
    */
   valueLabels?: ChartValueLabels;
   /**
+   * Draw this series as context around another one: it rests at a low opacity until the
+   * reader points at it or at its legend row. Its name label keeps full contrast.
+   * Default: `false`.
+   */
+  dimmed?: boolean;
+  /**
    * Data index from which the line stroke becomes dashed (inclusive).
    * Useful for projecting incomplete periods, e.g. dashed from yesterday through today.
    */
@@ -269,6 +276,7 @@ export function Line(rawProps: LineProps) {
     symbols,
     nulls: nullsProp,
     outline,
+    dimmed: dimmedProp,
     dashFromIndex,
     dashArray,
     dashStroke,
@@ -296,6 +304,7 @@ export function Line(rawProps: LineProps) {
     chartPhase,
     notifyLoadingPulseComplete,
   } = useChartStable();
+  const dimmed = useDimmedUnlessSelected(dimmedProp);
   const yScale = useYScale(yAxisId);
   const seriesMode = useChartSeriesMode();
   const resolvedNulls: NullsMode = nullsProp ?? seriesMode.nulls ?? "gap";
@@ -401,7 +410,10 @@ export function Line(rawProps: LineProps) {
     [dataKey, yScale],
   );
 
-  const hasDashTail = resolveDashTailBounds(dashFromIndex, data.length);
+  // Dashed from the first point: the whole path is one dashed stroke, so it needs no measured
+  // length and a still (server) render draws it too.
+  const fullyDashed = dashFromIndex === 0;
+  const hasDashTail = !fullyDashed && resolveDashTailBounds(dashFromIndex, data.length);
   const fadeSides = resolveFadeSides(fadeEdges);
   const lineStroke = fadeSides.any ? `url(#${gradientId})` : stroke;
   const fadeStops = fadeSides.any ? fadeGradientStops(fadeSides) : null;
@@ -409,7 +421,7 @@ export function Line(rawProps: LineProps) {
     chartPhase === "revealing" || chartPhase === "ready" || chartPhase === "exitingReady";
   let visibleStroke = "transparent";
   if (showSeriesStroke && !hasDashTail) {
-    visibleStroke = lineStroke;
+    visibleStroke = fullyDashed ? (dashStroke ?? lineStroke) : lineStroke;
   }
   // `outline` halo (RM-112): `true` → 2px on each side, a number → that many px.
   const outlineWidth = outline === true ? 2 : outline === false ? 0 : outline;
@@ -452,6 +464,7 @@ export function Line(rawProps: LineProps) {
 
       <SeriesHoverDim
         dataKey={dataKey}
+        dimmed={dimmed}
         dimOpacity={0.3}
         enabled={effectiveShowHighlight}
         seriesIndex={seriesIndex}
@@ -475,7 +488,7 @@ export function Line(rawProps: LineProps) {
           defined={resolvedNulls === "gap" ? isDefined : undefined}
           innerRef={pathRef}
           stroke={visibleStroke}
-          strokeDasharray={bpDashArray}
+          strokeDasharray={fullyDashed ? dashArray : bpDashArray}
           strokeLinecap="round"
           strokeWidth={strokeWidth}
           x={(d) => xScale(xAccessor(d)) ?? 0}
@@ -484,7 +497,7 @@ export function Line(rawProps: LineProps) {
 
         <SeriesDashTailOverlay
           dashArray={dashArray}
-          dashFromIndex={dashFromIndex}
+          dashFromIndex={hasDashTail ? dashFromIndex : undefined}
           dashStroke={dashStroke ?? lineStroke}
           data={data}
           innerHeight={innerHeight}
@@ -524,17 +537,19 @@ export function Line(rawProps: LineProps) {
       </SeriesHoverDim>
 
       {effectiveShowMarkers ? (
-        <SeriesMarkers
-          animate={animate}
-          dataKey={dataKey}
-          {...markers}
-          fill={resolvedSymbols ? symbolsFill : (markers?.fill ?? stroke)}
-          placement={resolvedSymbols?.placement}
-          radius={resolvedSymbols?.size ?? markers?.radius}
-          shape={symbols?.shape ?? markers?.shape ?? bpMarkerShape}
-          spaced={addDecorationMarkers}
-          stroke={resolvedSymbols ? symbolsStroke : (markers?.stroke ?? markers?.fill ?? stroke)}
-        />
+        <DimmedMarkers dimmed={dimmed}>
+          <SeriesMarkers
+            animate={animate}
+            dataKey={dataKey}
+            {...markers}
+            fill={resolvedSymbols ? symbolsFill : (markers?.fill ?? stroke)}
+            placement={resolvedSymbols?.placement}
+            radius={resolvedSymbols?.size ?? markers?.radius}
+            shape={symbols?.shape ?? markers?.shape ?? bpMarkerShape}
+            spaced={addDecorationMarkers}
+            stroke={resolvedSymbols ? symbolsStroke : (markers?.stroke ?? markers?.fill ?? stroke)}
+          />
+        </DimmedMarkers>
       ) : null}
 
       {markerVariantPoints && showSeriesStroke ? (

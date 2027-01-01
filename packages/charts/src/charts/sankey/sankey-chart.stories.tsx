@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { DecorationProvider } from "@elabs-ai/components-tokens";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fireEvent, userEvent, waitFor } from "storybook/test";
+import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
 import { ChartFrame } from "../../chart-frame/chart-frame";
 import { SankeyChart } from "./sankey-chart";
 import { SankeyLink, sankeyNodeColors } from "./sankey-link";
@@ -336,6 +336,88 @@ function boxOverlapRatio(a: DOMRect, b: DOMRect): number {
   const smallerArea = Math.min(a.width * a.height, b.width * b.height);
   return smallerArea === 0 ? 0 : overlapArea / smallerArea;
 }
+
+const phoneData = {
+  nodes: [
+    { name: "Organic search" },
+    { name: "Email newsletter" },
+    { name: "Paid ads" },
+    { name: "Product page" },
+    { name: "Pricing page" },
+    { name: "Trial started" },
+    { name: "Left without signing up" },
+  ],
+  links: [
+    { source: 0, target: 3, value: 4200 },
+    { source: 0, target: 4, value: 1600 },
+    { source: 1, target: 3, value: 1900 },
+    { source: 2, target: 4, value: 2400 },
+    { source: 3, target: 5, value: 2300 },
+    { source: 3, target: 6, value: 3800 },
+    { source: 4, target: 5, value: 1700 },
+    { source: 4, target: 6, value: 2300 },
+  ],
+};
+
+/**
+ * In a phone-sized box the labels take at most a quarter of the width per side.
+ * A long name is shortened; the hover box and the text a screen reader gets keep
+ * it in full. An explicit `margin` still wins.
+ */
+export const PhoneWidth: Story = {
+  args: { data: phoneData, animationDuration: 0 },
+  render: (args) => (
+    <div className="flex flex-col gap-6">
+      {[420, 320].map((width) => (
+        <div data-width={width} key={width} style={{ width }}>
+          <SankeyChart {...args}>
+            <SankeyLink />
+            <SankeyNode formatValue={(value) => value.toLocaleString("en")} />
+            <SankeyTooltip />
+          </SankeyChart>
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    for (const width of [420, 320]) {
+      const box = canvasElement.querySelector<HTMLElement>(`[data-width="${width}"]`)!;
+      const labels = () => [
+        ...box.querySelectorAll<SVGTextElement>(
+          '[data-slot="sankey-node-name"], [data-slot="sankey-node-value"]',
+        ),
+      ];
+      await waitFor(() => expect(labels().length).toBeGreaterThan(7));
+      await waitFor(() => {
+        const frame = box.getBoundingClientRect();
+        const rects = labels().map((label) => label.getBoundingClientRect());
+        for (const [i, a] of rects.entries()) {
+          // Inside the chart, so nothing is cut off…
+          expect(a.left).toBeGreaterThanOrEqual(frame.left - 0.5);
+          expect(a.right).toBeLessThanOrEqual(frame.right + 0.5);
+          // …and clear of every other label (a line box may graze the next line).
+          for (const b of rects.slice(i + 1)) expect(boxOverlapRatio(a, b)).toBeLessThan(0.1);
+        }
+      });
+      // Three columns, each clear of the next by more than its own width.
+      const columns = [
+        ...new Set([...box.querySelectorAll(".sankey-nodes rect")].map((r) => r.getAttribute("x"))),
+      ]
+        .map(Number)
+        .sort((a, b) => a - b);
+      expect(columns).toHaveLength(3);
+      expect(Math.min(columns[1]! - columns[0]!, columns[2]! - columns[1]!)).toBeGreaterThan(40);
+      // The shortened name is whole in the text and in the hover box.
+      const full = "Left without signing up";
+      expect(labels().some((label) => label.textContent === full)).toBe(false);
+      expect(box.querySelector('[data-slot="sankey-node-names"]')).toHaveTextContent(full);
+      const node = box.querySelectorAll(".sankey-nodes > g")[6]!;
+      await userEvent.hover(node.querySelector("rect")!);
+      await waitFor(() => expect(within(box).getAllByText(full)).toHaveLength(2));
+      await userEvent.unhover(node.querySelector("rect")!);
+    }
+  },
+};
 
 export const Threads: Story = {
   args: {

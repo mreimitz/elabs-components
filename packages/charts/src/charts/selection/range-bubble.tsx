@@ -16,6 +16,7 @@ import { type KeyboardEvent, type RefObject, useLayoutEffect, useRef, useState }
 import { cn, Input, useLocale } from "@elabs-ai/components-ui";
 import { chartCssVars } from "../chart-context";
 import type { RangeAxisModel, RangeEdge } from "./range-select";
+import { toLocalIsoDay } from "../chart-x-value-utils";
 
 export interface RangeBubbleProps {
   model: RangeAxisModel;
@@ -70,14 +71,9 @@ function useAxisClamp(
   return shift;
 }
 
-function pad(n: number): string {
-  return String(n).padStart(2, "0");
-}
-
 /** Epoch ms → the `<input type="date">` value, in local time. */
 export function toDateInputValue(ms: number): string {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return toLocalIsoDay(ms);
 }
 
 /** A typed bubble value → the model's data space, or `null` when it does not parse. */

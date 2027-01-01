@@ -243,6 +243,13 @@ export interface A2uiCatalogTypeSchema {
   titleMaxLength?: number;
   /** On a root type: the stamp a surface must carry. Without one, a stamp is not checked. */
   stamp?: A2uiProfileStamp;
+  /**
+   * On a root type: the tree is the content of one document. The validator then warns about a
+   * missing title or language and about the order of the headings.
+   */
+  page?: true;
+  /** The headings it draws itself, in reading order, before those of its slots and children. */
+  headings?: A2uiHeadingRule[];
   /** `"server"`: complete as static HTML. `"client"`: needs JavaScript to draw. */
   rendering?: "server" | "client";
   /** `"deprecated"`: still valid and still drawn, with a `deprecated-type` warning. */
@@ -252,6 +259,17 @@ export interface A2uiCatalogTypeSchema {
   /** The release phase that needs the type. */
   phase?: "mvp" | "v1";
   guidance?: A2uiGuidance;
+}
+
+/** A heading a type draws, for the outline of a page (`core/page.ts`). */
+export interface A2uiHeadingRule {
+  /**
+   * The text prop it shows: `"title"`, or `"features[].title"` for one heading per item. Where
+   * there is no text, there is no heading.
+   */
+  from: string;
+  /** From 1 to 6, or the name of the number prop that says it (its `default` when left out). */
+  level: number | string;
 }
 
 /** How a type takes a `binding` in place of inline data (`binding.ts`, `resolveBindings`). */
@@ -407,13 +425,27 @@ export type A2uiErrorCode =
   | "unresolved-link"
   /** From `A2uiSurface`: an image is drawn as its placeholder, because it has no address. */
   | "unresolved-image"
+  /** From `renderSurfaceToHtml`: a block is drawn as unavailable, because it has no rows yet. */
+  | "unresolved-binding"
+  /** From `renderSurfaceToHtml`: a block draws only in a browser, so its place in the HTML is empty. */
+  | "not-static"
   /** From `resolveBindings`: the host's resolver threw or rejected. */
   | "resolver-failed"
   /** From `resolveBindings`: the data does not fit the binding or the block. */
   | "invalid-result"
   /** A type marked `status: "deprecated"`. A warning, never an error. */
   | "deprecated-type"
-  | "deprecated-prop";
+  | "deprecated-prop"
+  // Findings about a page that is valid and drawn all the same: warnings, never errors.
+  /** The surface has no `title`, or a blank one. Only under a root type marked `page`, like the next. */
+  | "missing-title"
+  /** The page does not say its language. */
+  | "missing-lang"
+  | "second-h1"
+  /** A heading more than one level below the one before it. */
+  | "skipped-heading"
+  /** A `role` that only the frame of a document may have, such as `"main"`. */
+  | "stray-landmark";
 
 export interface A2uiError {
   /** JSON-pointer-ish path: `root.children[2].props.variant`. */

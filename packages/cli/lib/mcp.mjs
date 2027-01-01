@@ -273,6 +273,7 @@ function toolInfo(ctx) {
   const pkgs = Object.keys(manifest.packages);
   const taste = activeTaste(ctx.root, manifest);
   const lines = [
+    `version: ${SERVER_INFO.version} · release notes, with what to do when you upgrade: ${ctx.siteOrigin || DOCS_SITE_URL}/releases.md`,
     `packages (${pkgs.length}): ${pkgs.join(", ")}`,
     `themes (${(manifest.themes || []).length}): ${(manifest.themes || []).join(", ")}  · default: ${manifest.defaultTheme ?? "—"}`,
     `radius: ${manifest.radius ?? "—"} · tokens: ${manifest.tokenCount ?? 0} · registry items: ${(manifest.registry || []).length}`,

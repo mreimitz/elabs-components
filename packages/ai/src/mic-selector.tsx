@@ -236,10 +236,16 @@ export const MicSelectorContent = ({
   popoverOptions,
   ...props
 }: MicSelectorContentProps) => {
+  const { t } = useLocale();
   const { width, onValueChange, value } = useContext(MicSelectorContext);
 
   return (
-    <PopoverContent className={cn("p-0", className)} style={{ width }} {...popoverOptions}>
+    <PopoverContent
+      aria-label={t("ai.micSelector.searchPlaceholder")}
+      className={cn("p-0", className)}
+      style={{ width }}
+      {...popoverOptions}
+    >
       <Command onValueChange={onValueChange} value={value} {...props} />
     </PopoverContent>
   );

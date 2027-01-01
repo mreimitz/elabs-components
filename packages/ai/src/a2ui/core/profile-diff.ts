@@ -718,6 +718,9 @@ const TYPE_KEYS = new Set<string>([
   "idMaxLength",
   "titleMaxLength",
   "stamp",
+  // Both only lead to warnings: the same trees validate.
+  "page",
+  "headings",
 ] satisfies (keyof A2uiCatalogTypeSchema)[]);
 
 /** What may sit in a place of `parent`: the place and the child both have a say. */

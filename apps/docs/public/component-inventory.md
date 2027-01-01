@@ -13,15 +13,15 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 
 | Package | Path | Components | Hooks | Purpose |
 | --- | --- | --: | --: | --- |
-| `@elabs-ai/components-tokens` | packages/tokens | 19 | 6 | Semantic CSS-variable themes + ThemeProvider/useTheme. |
+| `@elabs-ai/components-tokens` | packages/tokens | 19 | 7 | Semantic CSS-variable themes + ThemeProvider/useTheme. |
 | `@elabs-ai/components-icons` | packages/icons | 32 | 0 | Brand/product-vocabulary icons + BrandLogo (generic glyphs use lucide-react). |
-| `@elabs-ai/components-ui` | packages/ui | 438 | 20 | Foundation + app UI (Button, Card, Dialog, Tabs, AppShell, …). |
-| `@elabs-ai/components-data` | packages/data | 27 | 1 | TanStack DataTable, FilterBar, SearchInput, FacetFilter, ColumnPicker. |
-| `@elabs-ai/components-ai` | packages/ai | 463 | 14 | ChatShell, Conversation, Message, PromptInput, Tool, Reasoning, citations. |
+| `@elabs-ai/components-ui` | packages/ui | 442 | 20 | Foundation + app UI (Button, Card, Dialog, Tabs, AppShell, …). |
+| `@elabs-ai/components-data` | packages/data | 28 | 1 | TanStack DataTable, FilterBar, SearchInput, FacetFilter, ColumnPicker. |
+| `@elabs-ai/components-ai` | packages/ai | 464 | 14 | ChatShell, Conversation, Message, PromptInput, Tool, Reasoning, citations. |
 | `@elabs-ai/components-flow` | packages/flow | 49 | 8 | Branded React Flow canvas, nodes, edges, controls, inspector. |
 | `@elabs-ai/components-maps` | packages/maps | 33 | 7 | MapLibre GL maps: MapCanvas, markers, popups, controls, routes, arcs, GeoJSON, clusters. |
-| `@elabs-ai/components-charts` | packages/charts | 272 | 59 | MetricCard, MetricGrid, ChartCard, ChartFrame (expand/flip/download). |
-| `@elabs-ai/components-marketing` | packages/marketing | 9 | 0 | Hero, FeatureGrid, UseCaseCard, StatsBand, CTASection, LogoStrip. |
+| `@elabs-ai/components-charts` | packages/charts | 275 | 59 | MetricCard, MetricGrid, ChartCard, ChartFrame (expand/flip/download). |
+| `@elabs-ai/components-marketing` | packages/marketing | 10 | 0 | Hero, FeatureGrid, UseCaseCard, StatsBand, CTASection, LogoStrip. |
 | `@elabs-ai/components-editor` | packages/editor | 8 | 1 | Token-themed Monaco editor: CodeEditor, DiffEditor, CodeWorkspace. |
 | `@elabs-ai/components-viewer` | packages/viewer | 19 | 2 | FileViewer — any file (image, audio, video, text, code, JSON, CSV, markdown, PDF, docx, pptx, xlsx) via a pluggable adapter registry. |
 | `@elabs-ai/components-terminal` | packages/terminal | 31 | 1 | Terminal surfaces: shell/agent output and coding-agent CLI look-alikes. |
@@ -58,6 +58,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | useReducedMotion | hook |  | `@elabs-ai/components-tokens` |  |
 | useTasteProfile | hook |  | `@elabs-ai/components-tokens` |  |
 | useTheme | hook |  | `@elabs-ai/components-tokens` |  |
+| useThemeScope | hook |  | `@elabs-ai/components-tokens` |  |
 
 ## @elabs-ai/components-icons
 
@@ -421,6 +422,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | SchemaFormTitle | component |  | `@elabs-ai/components-ui` |  |
 | ScrollArea | component |  | `@elabs-ai/components-ui` | A scroll container with themed, overlay scrollbars that stay consistent across platforms. |
 | ScrollBar | component |  | `@elabs-ai/components-ui` |  |
+| Section | component | tone=default*\|surface\|muted\|brand · spacing=sm\|md*\|lg | `@elabs-ai/components-ui` | A band of a web page: a ground across the full row, an optional header, and content inside a width. |
 | SectionHeader | component |  | `@elabs-ai/components-ui` |  |
 | SegmentedField | component |  | `@elabs-ai/components-ui` |  |
 | Select | component |  | `@elabs-ai/components-ui` | Single-choice dropdown from a known set of options. |
@@ -465,6 +467,9 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | SidebarSeparator | component |  | `@elabs-ai/components-ui` |  |
 | SidebarTrigger | component |  | `@elabs-ai/components-ui` |  |
 | SideDock | component |  | `@elabs-ai/components-ui` |  |
+| SiteFooter | component |  | `@elabs-ai/components-ui` | The footer of a website: name and tagline, columns of links, legal links and a note. |
+| SiteHeader | component |  | `@elabs-ai/components-ui` | The header of a website: brand, navigation and up to two actions, in the banner of a SiteShell. |
+| SiteNav | component |  | `@elabs-ai/components-ui` | A website's navigation bar: brand, links or groups of links, and actions; CSS turns it into a menu where it is narrow. |
 | SiteShell | component |  | `@elabs-ai/components-ui` |  |
 | SiteShellFooter | component |  | `@elabs-ai/components-ui` |  |
 | SiteShellHeader | component |  | `@elabs-ai/components-ui` |  |
@@ -581,6 +586,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | AutoGrid | component |  | `@elabs-ai/components-data` |  |
 | BarCell | component |  | `@elabs-ai/components-data` |  |
 | BLANK_KEY | component |  | `@elabs-ai/components-data` |  |
+| BulletCell | component |  | `@elabs-ai/components-data` |  |
 | CategoryLegend | component |  | `@elabs-ai/components-data` |  |
 | ColumnPicker | component |  | `@elabs-ai/components-data` |  |
 | ColumnsCell | component |  | `@elabs-ai/components-data` |  |
@@ -620,6 +626,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | A2UI_CATALOG_VERSION | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_COMMON_PROPS | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_IMAGE_SOURCE_SCHEMA | component |  | `@elabs-ai/components-ai` |  |
+| A2UI_LANGUAGE_TAG_SCHEMA | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_LINK_TARGET_SCHEMA | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_MAX_DEPTH | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_PROFILE_VERSION_PATTERN | component |  | `@elabs-ai/components-ai` |  |
@@ -1097,6 +1104,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | A2UI_CATALOG_VERSION | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_COMMON_PROPS | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_IMAGE_SOURCE_SCHEMA | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
+| A2UI_LANGUAGE_TAG_SCHEMA | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_LINK_TARGET_SCHEMA | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_MAX_DEPTH | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_PROFILE_VERSION_PATTERN | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
@@ -1236,7 +1244,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | AreaBand | component |  | `@elabs-ai/components-charts` |  |
 | AreaChart | component |  | `@elabs-ai/components-charts` | Cumulative or part-of-whole trend over time — a filled line. |
 | AreaChartLoading | component |  | `@elabs-ai/components-charts` |  |
-| AutoChart | component |  | `@elabs-ai/components-charts` | Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart. |
+| AutoChart | component |  | `@elabs-ai/components-charts` | Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec. |
 | Bar | component |  | `@elabs-ai/components-charts` |  |
 | BarChart | component |  | `@elabs-ai/components-charts` | Categorical comparison — composed from Bar + BarXAxis/BarYAxis inside its provider. |
 | BarValueAxis | component |  | `@elabs-ai/components-charts` |  |
@@ -1261,6 +1269,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | CHART_SPEC_PALETTES | component |  | `@elabs-ai/components-charts` |  |
 | CHART_STAGGER_BAR_MS | component |  | `@elabs-ai/components-charts` |  |
 | CHART_STAGGER_DOT_MS | component |  | `@elabs-ai/components-charts` |  |
+| CHART_TONES | component |  | `@elabs-ai/components-charts` |  |
 | CHART_TYPES | component |  | `@elabs-ai/components-charts` |  |
 | ChartAnnotations | component |  | `@elabs-ai/components-charts` |  |
 | ChartBrush | component |  | `@elabs-ai/components-charts` | A drag-to-select range control under a chart that zooms the plot above to the brushed window. |
@@ -1284,6 +1293,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | ChartRevealClip | component |  | `@elabs-ai/components-charts` |  |
 | CHARTS_A2UI_BINDINGS | component |  | `@elabs-ai/components-charts` |  |
 | CHARTS_A2UI_CATALOG_SCHEMA | component |  | `@elabs-ai/components-charts` |  |
+| CHARTS_A2UI_STATIC_BINDINGS | component |  | `@elabs-ai/components-charts` |  |
 | ChartSelectionGestureHitArea | component |  | `@elabs-ai/components-charts` |  |
 | ChartSelectionGestureHost | component |  | `@elabs-ai/components-charts` |  |
 | ChartSelectionGestureLayer | component |  | `@elabs-ai/components-charts` |  |
@@ -1477,6 +1487,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | Sparkline | component |  | `@elabs-ai/components-charts` | Tiny, axis-less trend that lives inside a KPI tile or a table cell. |
 | StaticChartPreviewProvider | component |  | `@elabs-ai/components-charts` |  |
 | STRIP_MAX_ROWS_PER_GROUP | component |  | `@elabs-ai/components-charts` |  |
+| STRUCTURED_CHART_TYPES | component |  | `@elabs-ai/components-charts` |  |
 | TIME_MIN_SPAN_STEPS | component |  | `@elabs-ai/components-charts` |  |
 | TreeChart | component |  | `@elabs-ai/components-charts` | Fixed-spacing hierarchy diagram, left to right or top to bottom, drawn as dots or as your own same-size cards, whose branches open and close by default — no values, no sizes: ‘who belongs to whom’. |
 | TREEMAP_BAND_COLOR | component |  | `@elabs-ai/components-charts` |  |
@@ -1569,6 +1580,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | GatesBand | component |  | `@elabs-ai/components-marketing` | A marketing band listing the quality gates a release passes, each with its status. |
 | Hero | component |  | `@elabs-ai/components-marketing` | Above-the-fold marketing headline, subcopy and the primary call to action. |
 | LogoStrip | component |  | `@elabs-ai/components-marketing` |  |
+| MARKETING_A2UI_BINDINGS | component |  | `@elabs-ai/components-marketing` |  |
 | StatsBand | component |  | `@elabs-ai/components-marketing` |  |
 | TrustStrip | component |  | `@elabs-ai/components-marketing` |  |
 | UseCaseCard | component |  | `@elabs-ai/components-marketing` |  |

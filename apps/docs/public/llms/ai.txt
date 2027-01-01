@@ -13,6 +13,7 @@ Import from `@elabs-ai/components-ai`. Part of brand-ui — see the root `llms.t
 - A2UI_CATALOG_VERSION
 - A2UI_COMMON_PROPS
 - A2UI_IMAGE_SOURCE_SCHEMA
+- A2UI_LANGUAGE_TAG_SCHEMA
 - A2UI_LINK_TARGET_SCHEMA
 - A2UI_MAX_DEPTH
 - A2UI_PROFILE_VERSION_PATTERN
@@ -784,6 +785,7 @@ Import from `@elabs-ai/components-ai`. Part of brand-ui — see the root `llms.t
 - A2UI_CATALOG_VERSION (`@elabs-ai/components-ai/a2ui/core` · component)
 - A2UI_COMMON_PROPS (`@elabs-ai/components-ai/a2ui/core` · component)
 - A2UI_IMAGE_SOURCE_SCHEMA (`@elabs-ai/components-ai/a2ui/core` · component)
+- A2UI_LANGUAGE_TAG_SCHEMA (`@elabs-ai/components-ai/a2ui/core` · component)
 - A2UI_LINK_TARGET_SCHEMA (`@elabs-ai/components-ai/a2ui/core` · component)
 - A2UI_MAX_DEPTH (`@elabs-ai/components-ai/a2ui/core` · component)
 - A2UI_PROFILE_VERSION_PATTERN (`@elabs-ai/components-ai/a2ui/core` · component)

@@ -24,6 +24,7 @@ import {
   A2UI_VISIBLE_TEXT_PATTERN,
   type A2uiLinkResolver,
   type A2uiLinkTarget,
+  type A2uiResolvedLink,
   resolveA2uiLink,
 } from "./core/link";
 
@@ -32,16 +33,55 @@ export interface SiteLinkContextValue {
   resolveLink?: A2uiLinkResolver;
   /**
    * Called with the value of the tree itself: the `to` or `src` object, or the rich text a link
-   * is in. Absent while content still arrives.
+   * is in, or the `binding`. Absent while content still arrives.
    */
   onUnresolved?: (
     value: unknown,
     reason: string,
-    code?: "unresolved-link" | "unresolved-image",
+    code?: "unresolved-link" | "unresolved-image" | "unresolved-binding",
   ) => void;
+  /** The id of the page the reader is on, for the navigation. */
+  currentPage?: string;
+  /** This render writes HTML (`renderSurfaceToHtml`): nothing mounts, so no effect ever runs. */
+  isStatic?: boolean;
 }
 
 export const SiteLinkContext = createContext<SiteLinkContextValue>({});
+
+type Report = Parameters<NonNullable<SiteLinkContextValue["onUnresolved"]>>;
+
+/**
+ * For a component to say during its render what has no address. It is passed on once the
+ * component is mounted, or at once in a static render, where no effect runs.
+ */
+export function useUnresolvedReport(): (...report: Report) => void {
+  const { onUnresolved, isStatic } = useContext(SiteLinkContext);
+  const reports: Report[] = [];
+  // After every render: `onUnresolved` passes the same report on only once.
+  useEffect(() => reports.forEach((report) => onUnresolved?.(...report)));
+  return (...report) => (isStatic ? onUnresolved?.(...report) : void reports.push(report));
+}
+
+/** The attributes of an `<a>` for a resolved target. An outside address opens in a new tab. */
+export const linkAttributes = ({ href, kind }: Extract<A2uiResolvedLink, { ok: true }>) => ({
+  href,
+  target: kind === "external" ? "_blank" : undefined,
+  rel: kind === "external" ? "noopener noreferrer" : undefined,
+});
+
+/** What follows the text of a link that opens in a new tab: a marker, and words for it. */
+export function ExternalMark({ className }: { className?: string }) {
+  const { t } = useLocale();
+  return (
+    <>
+      <ExternalLink aria-hidden="true" className={cn("shrink-0", className)} />
+      <span className="sr-only"> {t("ai.siteLink.external")}</span>
+    </>
+  );
+}
+
+/** The marker inside running text, where nothing else sizes or spaces it. */
+export const INLINE_MARK = "ms-1 inline size-3.5 align-[-0.125em]";
 
 export interface SiteLinkProps extends Omit<
   AnchorHTMLAttributes<HTMLAnchorElement>,
@@ -64,15 +104,13 @@ export const SiteLink = forwardRef<HTMLAnchorElement, SiteLinkProps>(function Si
   { to, label, variant = "link", className, ...props },
   ref,
 ) {
-  const { t } = useLocale();
-  const { resolveLink, onUnresolved } = useContext(SiteLinkContext);
+  const { resolveLink } = useContext(SiteLinkContext);
+  const report = useUnresolvedReport();
   const link = useMemo(() => resolveA2uiLink(to, resolveLink), [to, resolveLink]);
   const named = typeof label === "string" && VISIBLE.test(label);
   const problem = !named ? "the link has no text" : link.ok ? undefined : link.reason;
 
-  useEffect(() => {
-    if (problem !== undefined) onUnresolved?.(to, problem);
-  }, [to, problem, onUnresolved]);
+  if (problem !== undefined) report(to, problem);
 
   if (!named) return null;
   if (!link.ok)
@@ -87,25 +125,12 @@ export const SiteLink = forwardRef<HTMLAnchorElement, SiteLinkProps>(function Si
     ...props,
     ref,
     "data-slot": "site-link",
-    href: link.href,
-    target: external ? "_blank" : undefined,
-    rel: external ? "noopener noreferrer" : undefined,
+    ...linkAttributes(link),
   };
   const content = (
     <>
       {label}
-      {external ? (
-        <>
-          <ExternalLink
-            aria-hidden="true"
-            className={cn(
-              "shrink-0",
-              variant === "link" && "ms-1 inline size-3.5 align-[-0.125em]",
-            )}
-          />
-          <span className="sr-only"> {t("ai.siteLink.external")}</span>
-        </>
-      ) : null}
+      {external ? <ExternalMark className={variant === "link" ? INLINE_MARK : undefined} /> : null}
     </>
   );
   if (variant === "link")

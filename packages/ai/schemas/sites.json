@@ -3,6 +3,43 @@
   "profileVersion": "1.1.0",
   "schema": "@elabs-ai/components-ai/a2ui/site-safe.schema.json",
   "blocks": {
+    "Alert": {
+      "status": "approved",
+      "phase": "mvp",
+      "source": "@elabs-ai/components-ui",
+      "summary": "A callout: a short note that stands out from the text, with an icon and a colour for its tone.",
+      "rendering": "server",
+      "slots": {},
+      "parents": ["Page", "Section", "Grid", "Stack"],
+      "guidance": {
+        "use": "Point out one thing a reader must not miss: a condition, a deadline, a risk.",
+        "avoid": [
+          "Several callouts in a row",
+          "A callout as decoration, or for the main message of a section"
+        ],
+        "rules": [
+          "Give it a `title`, a RichText, or both.",
+          "Pick the `variant` by meaning. A reader gets it from the icon and its name too, so do not write \"Warning:\" in the title."
+        ],
+        "example": {
+          "type": "Alert",
+          "props": {
+            "variant": "warning",
+            "title": "Prices change on 1 March"
+          },
+          "children": [
+            {
+              "type": "RichText",
+              "props": {
+                "subset": "site-markdown-1",
+                "text": "Plans that start before then keep their price for a year."
+              }
+            }
+          ]
+        }
+      },
+      "schema": "#/$defs/Alert"
+    },
     "AssetFrame": {
       "status": "approved",
       "phase": "mvp",
@@ -17,7 +54,7 @@
           "description": "Where the asset comes from."
         }
       },
-      "parents": ["Page"],
+      "parents": ["Page", "Section", "Grid", "Stack", "Card", "Hero"],
       "guidance": {
         "use": "Put a caption, a source or a revision on an embedded asset.",
         "avoid": [
@@ -75,7 +112,7 @@
       "summary": "One chart from a serializable ChartSpec. Colours come from the theme.",
       "rendering": "client",
       "slots": {},
-      "parents": ["Page", "AssetFrame"],
+      "parents": ["Page", "Section", "AssetFrame", "Grid", "Stack", "Card"],
       "guidance": {
         "use": "Show a comparison or a trend, with inline data or a `binding` to a table.",
         "avoid": ["A single figure", "A chart without `altText` or a title"],
@@ -115,6 +152,313 @@
       },
       "schema": "#/$defs/AutoChart"
     },
+    "Card": {
+      "status": "approved",
+      "phase": "mvp",
+      "source": "@elabs-ai/components-ui",
+      "summary": "A raised box around one subject, usually one of several in a Grid.",
+      "rendering": "server",
+      "slots": {},
+      "parents": ["Section", "Grid", "Stack"],
+      "headings": [
+        {
+          "from": "title",
+          "level": "level"
+        }
+      ],
+      "guidance": {
+        "use": "Set subjects of equal weight beside each other, such as plans, teams or offers.",
+        "avoid": ["A card around a whole section", "A single card where a Section is enough"],
+        "rules": [
+          "Cards in one Grid have the same parts in the same order.",
+          "`level` 3 is right in a Section with a `title`; under a level-3 heading it is 4.",
+          "The card itself is no link: end it with a SiteLink that says where it goes."
+        ],
+        "example": {
+          "type": "Card",
+          "props": {
+            "title": "Team",
+            "description": "For up to ten people."
+          },
+          "children": [
+            {
+              "type": "RichText",
+              "props": {
+                "subset": "site-markdown-1",
+                "text": "Everything in Free, and a shared history."
+              }
+            },
+            {
+              "type": "SiteLink",
+              "props": {
+                "to": {
+                  "page": "team"
+                },
+                "label": "About the team plan"
+              }
+            }
+          ]
+        }
+      },
+      "schema": "#/$defs/Card"
+    },
+    "CTASection": {
+      "status": "approved",
+      "phase": "mvp",
+      "source": "@elabs-ai/components-marketing",
+      "summary": "A panel in the theme's primary colour with a heading, a sentence and up to two links: what to do next.",
+      "rendering": "server",
+      "slots": {
+        "actions": {
+          "accepts": ["SiteLink"],
+          "max": 2,
+          "description": "Links under the text."
+        }
+      },
+      "parents": ["Section"],
+      "headings": [
+        {
+          "from": "title",
+          "level": 2
+        }
+      ],
+      "guidance": {
+        "use": "Close a page with the one thing the reader should do next.",
+        "avoid": [
+          "More than one on a page",
+          "A `Section` with a \"brand\" tone around it",
+          "Invented urgency"
+        ],
+        "rules": [
+          "Put it in a `Section` of its own without a `title`: it has its own level-2 heading.",
+          "Make its main link a \"secondary\" button: a \"default\" one has the colour of the panel."
+        ],
+        "example": {
+          "type": "CTASection",
+          "props": {
+            "title": "Start with a free month",
+            "description": "No card needed.",
+            "actions": {
+              "type": "SiteLink",
+              "props": {
+                "to": {
+                  "page": "sign-up"
+                },
+                "label": "Start free",
+                "variant": "secondary"
+              }
+            }
+          }
+        }
+      },
+      "schema": "#/$defs/CTASection"
+    },
+    "FeatureGrid": {
+      "status": "approved",
+      "phase": "mvp",
+      "source": "@elabs-ai/components-marketing",
+      "summary": "A grid of short points, each with a title, a sentence and an optional icon. One column on a phone.",
+      "rendering": "server",
+      "slots": {},
+      "parents": ["Section"],
+      "headings": [
+        {
+          "from": "features[].title",
+          "level": 3
+        }
+      ],
+      "guidance": {
+        "use": "Show two to six parallel points, such as what a product does.",
+        "avoid": [
+          "Steps in an order, which a list in a `RichText` shows better",
+          "A point that needs more than two sentences"
+        ],
+        "rules": [
+          "Give the `Section` around it a `title`: the titles of the points are level-3 headings below it.",
+          "Pick `columns` so that the last row is full.",
+          "Give every point an icon or none."
+        ],
+        "example": {
+          "type": "FeatureGrid",
+          "props": {
+            "columns": 2,
+            "features": [
+              {
+                "title": "Hourly forecasts",
+                "description": "Every container gets a new arrival time each hour.",
+                "icon": "clock"
+              },
+              {
+                "title": "Alerts",
+                "description": "Your team hears of a delay before the customer does.",
+                "icon": "bell"
+              }
+            ]
+          }
+        }
+      },
+      "schema": "#/$defs/FeatureGrid"
+    },
+    "Grid": {
+      "status": "approved",
+      "phase": "mvp",
+      "source": "builtin",
+      "summary": "Blocks side by side in equal columns, and one below the other on a phone.",
+      "rendering": "server",
+      "slots": {},
+      "parents": ["Page", "Section"],
+      "guidance": {
+        "use": "Set cards, images or charts beside each other, or text beside a picture.",
+        "avoid": [
+          "Three or four columns in a Section of width \"prose\"",
+          "Columns to move a block to the right"
+        ],
+        "rules": [
+          "Each child is one cell. Put a Stack in a cell that needs more than one block.",
+          "Blocks fill the rows in reading order, which is also their order on a phone.",
+          "Use as many columns as there are blocks, or a number that fills every row."
+        ],
+        "example": {
+          "type": "Grid",
+          "props": {
+            "columns": 2,
+            "gap": "lg"
+          },
+          "children": [
+            {
+              "type": "RichText",
+              "props": {
+                "subset": "site-markdown-1",
+                "text": "Forecasts come from the position of the ship."
+              }
+            },
+            {
+              "type": "RichText",
+              "props": {
+                "subset": "site-markdown-1",
+                "text": "They are new **every hour**."
+              }
+            }
+          ]
+        }
+      },
+      "schema": "#/$defs/Grid"
+    },
+    "Heading": {
+      "status": "approved",
+      "phase": "mvp",
+      "source": "@elabs-ai/components-ui",
+      "summary": "A heading inside a section or between blocks.",
+      "rendering": "server",
+      "slots": {},
+      "parents": ["Page", "Section", "Stack"],
+      "headings": [
+        {
+          "from": "text",
+          "level": "level"
+        }
+      ],
+      "guidance": {
+        "use": "Divide a long section into parts, or name the page with a level-1 heading.",
+        "avoid": [
+          "A heading for the start of a section, which has a `title`",
+          "A level picked for its size",
+          "A heading with nothing under it"
+        ],
+        "rules": [
+          "The `title` of a Section is level 2, so a heading inside one starts at level 3.",
+          "Use level 1 once, for the name of the page."
+        ],
+        "example": {
+          "type": "Heading",
+          "props": {
+            "text": "What you pay for",
+            "level": 2
+          }
+        }
+      },
+      "schema": "#/$defs/Heading"
+    },
+    "Hero": {
+      "status": "approved",
+      "phase": "mvp",
+      "source": "@elabs-ai/components-marketing",
+      "summary": "The opening of a page: the page's main heading, a sentence or two, up to two links and a picture beside them.",
+      "rendering": "server",
+      "slots": {
+        "actions": {
+          "accepts": ["SiteLink"],
+          "max": 2,
+          "description": "Links under the text."
+        },
+        "media": {
+          "accepts": ["Image", "AssetFrame"],
+          "max": 1,
+          "description": "Beside the text, and below it on a narrow screen. Without it the text is centred."
+        }
+      },
+      "parents": ["Page"],
+      "headings": [
+        {
+          "from": "title",
+          "level": 1
+        }
+      ],
+      "guidance": {
+        "use": "Open a page that presents something, such as the home page.",
+        "avoid": [
+          "A second hero on a page",
+          "A hero inside a section",
+          "A headline of general praise"
+        ],
+        "rules": [
+          "Put it first on the page. Its title is the page's only level-1 heading.",
+          "Say in the title what the reader gets; leave the details to the sections below.",
+          "Make the main link a \"default\" button and the other one an \"outline\" button.",
+          "Put a chart in `media` inside an `AssetFrame`."
+        ],
+        "example": {
+          "type": "Hero",
+          "props": {
+            "title": "Arrival times you can plan with",
+            "description": "A forecast for every container, updated each hour.",
+            "actions": [
+              {
+                "type": "SiteLink",
+                "props": {
+                  "to": {
+                    "page": "sign-up"
+                  },
+                  "label": "Start free",
+                  "variant": "default"
+                }
+              },
+              {
+                "type": "SiteLink",
+                "props": {
+                  "to": {
+                    "page": "pricing"
+                  },
+                  "label": "See pricing",
+                  "variant": "outline"
+                }
+              }
+            ],
+            "media": {
+              "type": "Image",
+              "props": {
+                "src": {
+                  "asset": "ws/harbour"
+                },
+                "alt": "Containers on a quay",
+                "aspectRatio": 1.5
+              }
+            }
+          }
+        }
+      },
+      "schema": "#/$defs/Hero"
+    },
     "Image": {
       "status": "approved",
       "phase": "mvp",
@@ -122,7 +466,7 @@
       "summary": "One image of the site, in a box of a fixed shape that is there before the image loads.",
       "rendering": "server",
       "slots": {},
-      "parents": ["Page", "AssetFrame"],
+      "parents": ["Page", "Section", "AssetFrame", "Grid", "Stack", "Card", "Hero"],
       "guidance": {
         "use": "Show a photo, a drawing or a screenshot that the site holds.",
         "avoid": [
@@ -162,11 +506,17 @@
         "use": "The root of every stored page.",
         "avoid": ["A page inside another page"],
         "rules": [
-          "Takes no props: the page's name is the `title` beside `root`.",
+          "Give every page a name in the `title` beside `root`, and its language in `lang`.",
+          "Use one level-1 heading, and go down one heading level at a time. The validator warns about a second one and about a skipped level.",
+          "No block takes a `role`, `hidden` or `aria-hidden`: the landmarks are in the frame, and a block the reader should not get is left out.",
           "Use an element `id` once on a page."
         ],
         "example": {
           "type": "Page",
+          "props": {
+            "lang": "en",
+            "description": "Plans and prices for every team size."
+          },
           "children": [
             {
               "type": "AssetFrame",
@@ -187,11 +537,12 @@
       "summary": "Paragraphs and lists with emphasis and links, written in a small closed subset of Markdown.",
       "rendering": "server",
       "slots": {},
-      "parents": ["Page"],
+      "parents": ["Page", "Section", "Grid", "Stack", "Card", "Alert"],
       "guidance": {
-        "use": "Write the running text of a page.",
+        "use": "Write the running text of a page, also in a card or a callout.",
         "avoid": [
-          "A heading made of bold text",
+          "A single introduction or a line of small print, which is a Text",
+          "A heading made of bold text, where a Heading belongs",
           "A whole article in one block",
           "HTML of any kind"
         ],
@@ -212,6 +563,260 @@
       },
       "schema": "#/$defs/RichText"
     },
+    "Section": {
+      "status": "approved",
+      "phase": "mvp",
+      "source": "@elabs-ai/components-ui",
+      "summary": "A band of the page: a ground across the full row, with an optional heading and blocks inside a width.",
+      "rendering": "server",
+      "slots": {
+        "actions": {
+          "accepts": ["SiteLink"],
+          "max": 2,
+          "description": "Links beside the heading. Shown only with a `title`."
+        }
+      },
+      "parents": ["Page"],
+      "headings": [
+        {
+          "from": "title",
+          "level": 2
+        }
+      ],
+      "guidance": {
+        "use": "Divide a page into parts, each with one subject.",
+        "avoid": [
+          "A section for a single link",
+          "More than one \"brand\" section on a page",
+          "A section inside a section"
+        ],
+        "rules": [
+          "Give a section a `title` unless it only continues the one before.",
+          "`description`, `eyebrow` and `actions` show only together with a `title`.",
+          "Give it an `id` when a link should lead to it: that is the `anchor` of the link's target.",
+          "On \"brand\", make a link in `actions` a \"secondary\" or \"outline\" button, which has a surface of its own.",
+          "Change the `tone` between neighbours to set them apart; do not use a tone for its meaning."
+        ],
+        "example": {
+          "type": "Section",
+          "id": "plans",
+          "props": {
+            "title": "Plans",
+            "description": "Every plan starts with a free month.",
+            "tone": "muted",
+            "actions": [
+              {
+                "type": "SiteLink",
+                "props": {
+                  "to": {
+                    "page": "pricing"
+                  },
+                  "label": "See pricing",
+                  "variant": "outline"
+                }
+              }
+            ]
+          },
+          "children": [
+            {
+              "type": "AssetFrame",
+              "props": {
+                "caption": "Users by plan",
+                "state": "loading"
+              }
+            }
+          ]
+        }
+      },
+      "schema": "#/$defs/Section"
+    },
+    "SiteFooter": {
+      "status": "approved",
+      "phase": "mvp",
+      "source": "@elabs-ai/components-ui",
+      "summary": "The end of every page: the site's name, columns of links, and a last row for legal links and a note.",
+      "rendering": "server",
+      "slots": {},
+      "parents": ["SiteFrame"],
+      "headings": [
+        {
+          "from": "columns[].title",
+          "level": 2
+        }
+      ],
+      "guidance": {
+        "use": "List the pages a reader looks for at the end, and the legal ones.",
+        "avoid": ["A column with one link", "A call to action, which belongs on the page"],
+        "rules": [
+          "Give each column a title that says what its links have in common.",
+          "Put privacy, terms and an imprint in `legal`, not in a column."
+        ],
+        "example": {
+          "type": "SiteFooter",
+          "props": {
+            "brand": {
+              "name": "Harbourline",
+              "tagline": "Arrival times you can plan with."
+            },
+            "columns": [
+              {
+                "title": "Product",
+                "links": [
+                  {
+                    "label": "Pricing",
+                    "to": {
+                      "page": "pricing"
+                    }
+                  },
+                  {
+                    "label": "Customers",
+                    "to": {
+                      "page": "customers"
+                    }
+                  }
+                ]
+              }
+            ],
+            "legal": [
+              {
+                "label": "Privacy",
+                "to": {
+                  "page": "privacy"
+                }
+              }
+            ],
+            "note": "© 2027 Harbourline"
+          }
+        }
+      },
+      "schema": "#/$defs/SiteFooter"
+    },
+    "SiteFrame": {
+      "status": "approved",
+      "phase": "mvp",
+      "source": "builtin",
+      "summary": "The frame of the site: the header and footer around every page. One tree per site, stored beside the pages.",
+      "rendering": "server",
+      "slots": {
+        "header": {
+          "accepts": ["SiteHeader"],
+          "max": 1,
+          "description": "The top of every page."
+        },
+        "footer": {
+          "accepts": ["SiteFooter"],
+          "max": 1,
+          "description": "The end of every page."
+        }
+      },
+      "parents": [],
+      "guidance": {
+        "use": "The root of the one frame tree of a site.",
+        "avoid": ["A frame per page", "A page inside the frame tree: the host puts it there"],
+        "rules": [
+          "Change the navigation or the footer here, and every page of the site has the change.",
+          "The frame brings the skip link and the main region of the document; no page has its own."
+        ],
+        "example": {
+          "type": "SiteFrame",
+          "props": {
+            "header": {
+              "type": "SiteHeader",
+              "props": {
+                "brand": {
+                  "name": "Harbourline",
+                  "to": {
+                    "page": "home"
+                  }
+                },
+                "items": [
+                  {
+                    "label": "Pricing",
+                    "to": {
+                      "page": "pricing"
+                    }
+                  }
+                ]
+              }
+            },
+            "footer": {
+              "type": "SiteFooter",
+              "props": {
+                "brand": {
+                  "name": "Harbourline"
+                },
+                "columns": [],
+                "note": "© 2027 Harbourline"
+              }
+            }
+          }
+        }
+      },
+      "schema": "#/$defs/SiteFrame"
+    },
+    "SiteHeader": {
+      "status": "approved",
+      "phase": "mvp",
+      "source": "@elabs-ai/components-ui",
+      "summary": "The top of every page: the site's name and its navigation, which moves into a menu on a phone.",
+      "rendering": "server",
+      "slots": {},
+      "parents": ["SiteFrame"],
+      "guidance": {
+        "use": "Name the site and lead to its main pages.",
+        "avoid": ["An entry for every page of the site", "The same page twice"],
+        "rules": [
+          "Keep a label to one or two words: eight long ones take a second row.",
+          "Group entries only when there are more than about six.",
+          "Do not mark the current page: the host says which page is open, and its link is marked."
+        ],
+        "example": {
+          "type": "SiteHeader",
+          "props": {
+            "brand": {
+              "name": "Harbourline",
+              "to": {
+                "page": "home"
+              }
+            },
+            "items": [
+              {
+                "label": "Pricing",
+                "to": {
+                  "page": "pricing"
+                }
+              },
+              {
+                "label": "Resources",
+                "items": [
+                  {
+                    "label": "Documentation",
+                    "to": {
+                      "external": "https://example.com/docs"
+                    }
+                  },
+                  {
+                    "label": "Customers",
+                    "to": {
+                      "page": "customers"
+                    }
+                  }
+                ]
+              }
+            ],
+            "actions": [
+              {
+                "label": "Start free",
+                "to": {
+                  "page": "sign-up"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "schema": "#/$defs/SiteHeader"
+    },
     "SiteLink": {
       "status": "approved",
       "phase": "mvp",
@@ -219,7 +824,7 @@
       "summary": "A link to a page or an asset of this site, an outside address or an e-mail address, as text or as a button.",
       "rendering": "server",
       "slots": {},
-      "parents": ["Page"],
+      "parents": ["Page", "Section", "Stack", "Card", "Alert", "Hero", "CTASection"],
       "guidance": {
         "use": "Lead a reader to another page, an asset, an outside address or an e-mail address.",
         "avoid": [
@@ -245,6 +850,128 @@
         }
       },
       "schema": "#/$defs/SiteLink"
+    },
+    "Stack": {
+      "status": "approved",
+      "phase": "mvp",
+      "source": "builtin",
+      "summary": "Blocks that belong together, one below the other or in a row that wraps.",
+      "rendering": "server",
+      "slots": {},
+      "parents": ["Page", "Section", "Grid", "Stack"],
+      "guidance": {
+        "use": "Put several blocks into one cell of a Grid, or two links beside each other.",
+        "avoid": [
+          "A stack around the blocks of a Section, which stacks them itself",
+          "A row of cards, images or charts: use a Grid"
+        ],
+        "rules": [
+          "Use a \"row\" for links and other small blocks.",
+          "A smaller `gap` shows that blocks belong together."
+        ],
+        "example": {
+          "type": "Stack",
+          "props": {
+            "direction": "row"
+          },
+          "children": [
+            {
+              "type": "SiteLink",
+              "props": {
+                "to": {
+                  "page": "sign-up"
+                },
+                "label": "Start free",
+                "variant": "default"
+              }
+            },
+            {
+              "type": "SiteLink",
+              "props": {
+                "to": {
+                  "page": "pricing"
+                },
+                "label": "Compare the plans",
+                "variant": "outline"
+              }
+            }
+          ]
+        }
+      },
+      "schema": "#/$defs/Stack"
+    },
+    "StatsBand": {
+      "status": "approved",
+      "phase": "mvp",
+      "source": "@elabs-ai/components-marketing",
+      "summary": "A band of headline figures, each with a label. One column on a phone, four on a wider screen.",
+      "rendering": "server",
+      "slots": {},
+      "parents": ["Section"],
+      "guidance": {
+        "use": "Show a few figures that carry the message of a page.",
+        "avoid": [
+          "Figures a reader should compare, which an `AutoChart` shows",
+          "A figure without a source on the page or behind a link"
+        ],
+        "rules": [
+          "Use four figures: that fills the row.",
+          "Write the value with its unit, such as \"98 %\" or \"2.4 h\".",
+          "Say in the label what is counted and for when."
+        ],
+        "example": {
+          "type": "StatsBand",
+          "props": {
+            "stats": [
+              {
+                "value": "412",
+                "label": "Customers in 2026"
+              },
+              {
+                "value": "98 %",
+                "label": "Forecasts within an hour"
+              },
+              {
+                "value": "61",
+                "label": "Ports covered"
+              },
+              {
+                "value": "24 h",
+                "label": "Notice of a delay"
+              }
+            ]
+          }
+        }
+      },
+      "schema": "#/$defs/StatsBand"
+    },
+    "Text": {
+      "status": "approved",
+      "phase": "mvp",
+      "source": "@elabs-ai/components-ui",
+      "summary": "One plain paragraph that stands apart from the running text: an introduction or small print.",
+      "rendering": "server",
+      "slots": {},
+      "parents": ["Page", "Section", "Stack", "Card"],
+      "guidance": {
+        "use": "Open a page or a part of it with one larger sentence, or end it with a condition in small print.",
+        "avoid": [
+          "Running text, a list, or text with a link or emphasis in it: that is RichText",
+          "A heading, or the caption of an image, which goes on an AssetFrame"
+        ],
+        "rules": [
+          "Write one \"lead\" under a heading, not several.",
+          "Markup is not read: a * shows as a *."
+        ],
+        "example": {
+          "type": "Text",
+          "props": {
+            "text": "Know when your container arrives, to the hour.",
+            "variant": "lead"
+          }
+        }
+      },
+      "schema": "#/$defs/Text"
     }
   }
 }

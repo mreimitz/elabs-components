@@ -294,7 +294,9 @@ export function buildA2uiSurfaceSchema(
       },
       title: {
         type: "string",
-        description: "Accessible name of the surface region.",
+        description: roots?.some((type) => catalog[type]!.page)
+          ? "The title of the page, for its tab and for search results. Every page should have one."
+          : "Accessible name of the surface region.",
         ...(titleMaxLength !== undefined ? { maxLength: titleMaxLength } : {}),
       },
       root: roots ? nodeOf(roots.sort(), catalog) : { $ref: "#/$defs/node" },

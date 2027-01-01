@@ -48,6 +48,7 @@
  * context — the DOM stays byte-identical to a chart that never heard of it.
  */
 
+import { areaPlottedValue } from "./area-stacked";
 import {
   cloneElement,
   createContext,
@@ -57,9 +58,10 @@ import {
   type ReactNode,
   type SVGProps,
   use,
+  useMemo,
 } from "react";
 
-import { chartCssVars, useChart } from "./chart-context";
+import { chartCssVars, useChart, useChartStable } from "./chart-context";
 import { chartRowCategory } from "./chart-hover-link";
 import {
   EXCLUDED_DASH_ARRAY,
@@ -245,6 +247,29 @@ export function resolveMarkPaint<TDatum = Record<string, unknown>>(
   return markSelectionPaint(resolveMarkState(selection, point), selection.dimExcluded ?? true);
 }
 
+/** Has the reader picked something? A resolver that calls every mark `associated` has not. */
+export function isSelectionActive(state: SelectionState | undefined): boolean {
+  return state === "selected" || state === "excluded";
+}
+
+/**
+ * `dimmed` of a line or area, off while a selection is active (#674): what the reader picks
+ * wins over what the author set apart, and a mark never dims twice.
+ */
+export function useDimmedUnlessSelected(dimmed: boolean | undefined): boolean {
+  const selection = useChartSelection();
+  const { data, dateLabels, xAccessor, xScaleType } = useChartStable();
+  return useMemo(() => {
+    if (!dimmed || !selection) return Boolean(dimmed);
+    const chart = { data, dateLabels, xAccessor, xScaleType };
+    return !data.some((datum, index) =>
+      isSelectionActive(
+        resolveMarkState(selection, { category: chartRowCategory(chart, index), datum }),
+      ),
+    );
+  }, [dimmed, selection, data, dateLabels, xAccessor, xScaleType]);
+}
+
 // ── Shared mark paint ────────────────────────────────────────────────────────
 
 /** Props that stroke a cloned mark shape as a paint-only overlay. */
@@ -377,7 +402,7 @@ export function ChartSelectionSeriesLayer() {
         chart.yScale;
       const ring = createElement("circle", {
         cx: x,
-        cy: scale(raw) ?? 0,
+        cy: scale(areaPlottedValue(chart.areaBandOf, row, line.dataKey, raw)) ?? 0,
         key: line.dataKey,
         r: SERIES_POINT_RADIUS,
       });

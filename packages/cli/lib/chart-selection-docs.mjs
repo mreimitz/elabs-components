@@ -249,7 +249,8 @@ const INFERRED_ROWS = [
 ];
 
 /**
- * The "Manual-select" table — containers `ChartSpec`/`AutoChart` never infer. Order
+ * The "Manual-select" table — containers `AutoChart` never infers. Some it draws when the
+ * spec names the type (the generated `ChartSpec` type column); the rest take JSX. Order
  * matches the published table.
  */
 const MANUAL_ROWS = [
@@ -324,16 +325,23 @@ export function renderInferredTable(root) {
   );
 }
 
+/** The spec types that draw `id` when a spec names them (`definitions.generated.json`). */
+function specTypesCell(snapshot, id) {
+  const types = snapshot[CHARTS_PKG]?.[id]?.specTypes ?? [];
+  return types.length ? types.map((t) => `\`${t}\``).join(" / ") : "—";
+}
+
 /** The "Manual-select" table body (RM-199). */
 export function renderManualSelectTable(root) {
   const snapshot = loadDefinitionsSnapshot(root);
   const rows = MANUAL_ROWS.map((r) => [
     dataShapeFor(snapshot, r.id, r.shapeIndex ?? 0),
     `\`${r.id}\``,
+    specTypesCell(snapshot, r.id),
     keyPropsCell(snapshot, r.id, r.extra),
     avoidWhenFor(snapshot, r.id, r.shapeIndex ?? 0),
   ]);
-  return renderTable(["Shape", "Container", "Key props", "Avoid when"], rows);
+  return renderTable(["Shape", "Container", "`ChartSpec` type", "Key props", "Avoid when"], rows);
 }
 
 /** Chart-kind definitions in the snapshot — the count `components.md`'s selection row shows. */
@@ -417,8 +425,8 @@ export function renderTableSplitSummary() {
     `${inferredCount} of the containers below are reachable through \`AutoChart\`'s shape ` +
     "inference — give `AutoChart` a `ChartSpec` and it picks one of these `ChartType` values " +
     `for you, in a fixed priority order. The other ${manualCount} (marked **manual-select** ` +
-    "below) read shapes a flat `{ x, series[] }` spec cannot express without ambiguity — a " +
-    "node/link pair, a per-row dimension list, a nested hierarchy — so `AutoChart` never " +
-    "guesses at them; you reach for the container directly."
+    "below) are never guessed: nothing in the rows says that this is the chart you meant. " +
+    "Where that table names a `ChartSpec` type, set `type` and `AutoChart` draws it; for the " +
+    "rest, reach for the container directly."
   );
 }

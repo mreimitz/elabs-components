@@ -19,6 +19,7 @@ Import from `@elabs-ai/components-marketing`. Part of brand-ui — see the root 
   - avoid: A hero image without explicit width/height (and fetchpriority) — it is the page's largest layout-shift risk.
   - avoid: Version/beta eyebrows in the hero — a marketing-surface tell; drop it unless the brief is about the launch.
 - LogoStrip
+- MARKETING_A2UI_BINDINGS
 - StatsBand
 - TrustStrip
 - UseCaseCard

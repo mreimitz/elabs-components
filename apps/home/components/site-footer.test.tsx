@@ -38,3 +38,10 @@ test("the site and index page descriptions fit in a search result", () => {
   ];
   expect(descriptions.filter((text) => text.length > 155)).toEqual([]);
 });
+
+test("Release notes opens this site's page in the same tab", () => {
+  const { container } = render(<SiteFooter />);
+  const link = container.querySelector('a[href="/releases"]');
+  expect(link?.textContent).toBe("Release notes");
+  expect(link?.hasAttribute("target")).toBe(false);
+});
