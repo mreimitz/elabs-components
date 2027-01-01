@@ -20,7 +20,7 @@ Import from `@elabs-ai/components-charts`. Part of brand-ui — see the root `ll
   - avoid: Overlapping opaque areas — either stack them or switch to a LineChart.
   - avoid: Leaving status="loading" unhandled — AreaChartLoading is the shipped skeleton.
 - AreaChartLoading
-- AutoChart — Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart.
+- AutoChart — Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.
   - avoid: Hand-picking a chart type when the spec already encodes the intent — AutoChart is the agent-facing entry point.
   - avoid: Putting raw colors in a spec's series — the chart-1…chart-5 tokens are the palette in every theme.
   - avoid: Passing an empty dataset with no not-ready signal — render the loading state instead of an empty frame.
@@ -60,6 +60,7 @@ Import from `@elabs-ai/components-charts`. Part of brand-ui — see the root `ll
 - CHART_SPEC_PALETTES
 - CHART_STAGGER_BAR_MS
 - CHART_STAGGER_DOT_MS
+- CHART_TONES
 - CHART_TYPES
 - ChartAnnotations
 - ChartBrush — A drag-to-select range control under a chart that zooms the plot above to the brushed window.
@@ -393,6 +394,7 @@ Import from `@elabs-ai/components-charts`. Part of brand-ui — see the root `ll
   - avoid: Fixing its width in pixels — let the tile or cell own the box so it reflows.
 - StaticChartPreviewProvider
 - STRIP_MAX_ROWS_PER_GROUP
+- STRUCTURED_CHART_TYPES
 - TIME_MIN_SPAN_STEPS
 - TreeChart — Fixed-spacing hierarchy diagram, left to right or top to bottom, drawn as dots or as your own same-size cards, whose branches open and close by default — no values, no sizes: ‘who belongs to whom’.
   - avoid: Reaching for TreeChart when the real question is 'how big is each part' — that is TreemapChart's job (leaf AREA proportional to value). A tree answers only 'what contains what'.

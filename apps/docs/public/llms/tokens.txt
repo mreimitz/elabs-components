@@ -39,7 +39,4 @@ Import from `@elabs-ai/components-tokens`. Part of brand-ui — see the root `ll
 - useReducedMotion
 - useTasteProfile
 - useTheme
-
-## Subpath exports
-
-- THEME_COLORS (`@elabs-ai/components-tokens/drawn-colors` · component)
+- useThemeScope

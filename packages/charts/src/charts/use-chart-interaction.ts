@@ -36,13 +36,19 @@ interface UseChartInteractionParams {
   bisectDate: (data: Record<string, unknown>[], date: Date, lo: number) => number;
   canInteract: boolean;
   /**
+   * The axis value a series' mark ends at, when that is not its own value: the
+   * outer end of a stacked column's part, or the edge of a stacked area's band
+   * (#664). Unset: the raw value.
+   */
+  plottedValue?: (rowIndex: number, dataKey: string, value: number) => number;
+  /**
    * Fires on a click inside the plot area, with the nearest datapoint already
    * resolved by the SAME bisector lookup the tooltip uses (#349) — the drill-down
    * path must never re-derive nearest-point maths. `pointerY` is in plot-area
    * coordinates so the caller can pick the closest SERIES on a multi-line chart.
    */
   onPlotClick?: (
-    resolved: { tooltip: TooltipData; pointerY: number },
+    resolved: { tooltip: TooltipData; pointerX: number; pointerY: number },
     event: React.MouseEvent<SVGGElement>,
   ) => void;
 }
@@ -71,6 +77,7 @@ export function useChartInteraction({
   xAccessor,
   bisectDate,
   canInteract,
+  plottedValue,
   onPlotClick,
 }: UseChartInteractionParams): ChartInteractionResult {
   const {
@@ -111,7 +118,8 @@ export function useChartInteraction({
         const value = d[line.dataKey];
         if (typeof value === "number") {
           const axisScale = yScales[normalizeYAxisId(line.yAxisId)] ?? yScale;
-          yPositions[line.dataKey] = axisScale(value) ?? 0;
+          yPositions[line.dataKey] =
+            axisScale(plottedValue?.(finalIndex, line.dataKey, value) ?? value) ?? 0;
         }
       }
 
@@ -122,7 +130,7 @@ export function useChartInteraction({
         yPositions,
       };
     },
-    [xScale, yScale, yScales, data, lines, xAccessor, bisectDate],
+    [xScale, yScale, yScales, data, lines, xAccessor, bisectDate, plottedValue],
   );
 
   const getChartPoint = useCallback(
@@ -173,7 +181,7 @@ export function useChartInteraction({
       }
       const tooltip = resolveTooltipFromX(chartPoint.x);
       if (tooltip) {
-        onPlotClick({ tooltip, pointerY: chartPoint.y }, event);
+        onPlotClick({ tooltip, pointerX: chartPoint.x, pointerY: chartPoint.y }, event);
       }
     },
     [getChartPoint, onPlotClick, resolveTooltipFromX],

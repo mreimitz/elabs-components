@@ -33,6 +33,7 @@ import type {
   GanttTimeUnit,
 } from "./gantt";
 import { computeCriticalPath, type CriticalPath } from "./gantt-schedule";
+import { parseDateValue } from "../charts/chart-x-value-utils";
 
 /** A {@link GanttGap} with its dates pre-coerced, mirroring {@link ResolvedTask}. */
 export interface ResolvedGap {
@@ -190,8 +191,7 @@ export interface ResolvedTask {
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function toDate(v: Date | string | number): Date {
-  if (v instanceof Date) return v;
-  return new Date(v);
+  return parseDateValue(v);
 }
 
 /**

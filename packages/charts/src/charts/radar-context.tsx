@@ -46,6 +46,13 @@ export interface RadarData {
   label: string;
   /** Color for this data series (defaults to chart-1 through chart-12) */
   color?: string;
+  /**
+   * How the polygon's outline and its legend swatch are drawn. Default: `"solid"`.
+   *
+   * WHEN TO USE. `"dashed"` for the one series that has to read apart without its hue — a
+   * loss beside a gain, a plan beside the actuals. Say which in its `label`.
+   */
+  outline?: "solid" | "dashed";
   /** Metric values (key -> value, normalized 0-100) */
   values: Record<string, number>;
 }

@@ -16,7 +16,7 @@ export function generateChartSkeletonData(
 ): Record<string, unknown>[] {
   const dataKey = options.dataKey ?? DEFAULT_SKELETON_DATA_KEY;
   const pointCount = options.pointCount ?? DEFAULT_SKELETON_POINT_COUNT;
-  const baseDate = options.baseDate ?? new Date("2025-01-01");
+  const baseDate = options.baseDate ?? new Date(2025, 0, 1);
 
   return Array.from({ length: pointCount }, (_, index) => {
     const date = new Date(baseDate);

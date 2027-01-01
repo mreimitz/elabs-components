@@ -36,11 +36,13 @@ import {
   useRef,
   useState,
 } from "react";
-import { cn, mergeRefs, useControllableState, useLocale } from "@elabs-ai/components-ui";
+import { cn, mergeRefs, useControllableState } from "@elabs-ai/components-ui";
+import { useChartLocale } from "../chart-locale";
 import { useChartBreakpoint } from "../chart-breakpoint";
 import { useChartInteractionPolicy } from "../chart-config-context";
 import { chartCssVars } from "../chart-context";
 import { getDateFormat } from "../chart-formatters";
+import { hasTimeOfDay, parseDateValue } from "../chart-x-value-utils";
 import { CHART_HAIRLINE_WIDTH } from "../../chart-hairline";
 import {
   SELECTED_OUTLINE_CORE_COLOR,
@@ -133,7 +135,7 @@ function toNumberExtent(extent: [Date, Date] | [number, number]): NumericExtent 
 
 const defaultTimeAccessor = (row: Record<string, unknown>): Date | number => {
   const v = row.date;
-  return v instanceof Date ? v : new Date(v as string | number);
+  return parseDateValue(v);
 };
 
 const toMs = (v: Date | number): number => (v instanceof Date ? v.getTime() : v);
@@ -212,7 +214,7 @@ export const ChartNavigator = forwardRef<HTMLDivElement, ChartNavigatorStripProp
     },
     forwardedRef,
   ) {
-    const { t, locale } = useLocale();
+    const { t, locale, dateOptions } = useChartLocale();
     const breakpoint = useChartBreakpoint();
     const vertical = orientation === "vertical";
     const thickness = thicknessProp ?? navigatorThickness(scrollbar, breakpoint);
@@ -277,15 +279,19 @@ export const ChartNavigator = forwardRef<HTMLDivElement, ChartNavigatorStripProp
           const row = edge === "start" ? Math.round(value) + 1 : Math.round(value);
           return t("charts.navigator.row", { row, total });
         }
-        const withTime = dataStep > 0 && dataStep < 86_400_000;
-        return getDateFormat(locale, {
-          year: "numeric",
-          month: "short",
-          day: "numeric",
-          ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
-        }).format(new Date(value));
+        const withTime = dataStep > 0 && dataStep < 86_400_000 && times.some(hasTimeOfDay);
+        return getDateFormat(
+          locale,
+          {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+            ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
+          },
+          dateOptions,
+        ).format(new Date(value));
       },
-      [dataStep, extent, kind, locale, t],
+      [dataStep, dateOptions, extent, kind, locale, t, times],
     );
 
     const [announcement, setAnnouncement] = useState("");

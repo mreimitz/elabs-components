@@ -24,8 +24,13 @@ export interface ComposedChartContextValue {
   composedBarGap?: number;
   /** When true, `SeriesBar` segments stack in child order at each x. */
   composedStacked?: boolean;
-  /** Per-row cumulative offsets for stacked `SeriesBar` (data index → dataKey → offset). */
+  /** Where each stacked `SeriesBar` part starts, its end nearest zero (data index → dataKey → value). */
   composedStackOffsets?: Map<number, Map<string, number>>;
+  /**
+   * While a window narrows x: each visible row's index in the full data, which the
+   * stack is keyed by. Unset: the rows are the data.
+   */
+  composedRowIndexes?: readonly number[];
   /** Vertical gap in px between stacked `SeriesBar` segments. Default: 0 */
   composedStackGap?: number;
 }
@@ -37,6 +42,7 @@ const NO_COMPOSED_CHART: ComposedChartContextValue = {
   composedBarGap: undefined,
   composedStacked: undefined,
   composedStackOffsets: undefined,
+  composedRowIndexes: undefined,
   composedStackGap: undefined,
 };
 
@@ -51,6 +57,7 @@ export function useComposedChartSlice(value: ComposedChartContextValue): Compose
     composedBarGap,
     composedStacked,
     composedStackOffsets,
+    composedRowIndexes,
     composedStackGap,
   } = value;
   return useMemo(
@@ -61,6 +68,7 @@ export function useComposedChartSlice(value: ComposedChartContextValue): Compose
       composedBarGap,
       composedStacked,
       composedStackOffsets,
+      composedRowIndexes,
       composedStackGap,
     }),
     [
@@ -70,6 +78,7 @@ export function useComposedChartSlice(value: ComposedChartContextValue): Compose
       composedBarGap,
       composedStacked,
       composedStackOffsets,
+      composedRowIndexes,
       composedStackGap,
     ],
   );

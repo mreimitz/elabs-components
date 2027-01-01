@@ -116,6 +116,11 @@ export const BAR_PART = /* @__PURE__ */ definePart<BarProps>()({
         description: "The one category drawn in ink as the hero bar.",
       }),
     ),
+    highlightMode: field.enum({
+      values: ["ink", "dim"],
+      tier: "advanced",
+      description: "Draw the hero bar in ink, or keep every fill and dim the other bars.",
+    }),
     palette: paletteGroup.fields.palette,
     zeroLine: field.boolean({
       tier: "advanced",
@@ -130,6 +135,7 @@ export const BAR_PART = /* @__PURE__ */ definePart<BarProps>()({
     animationType: "grow",
     fadedOpacity: 0.3,
     groupGap: 4,
+    highlightMode: "ink",
   },
   targets: [],
   // RM-193 — ADR 0042 A.3, row 12. `BarShowValues` moves as is: `identity`.

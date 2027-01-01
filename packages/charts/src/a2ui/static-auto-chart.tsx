@@ -22,8 +22,8 @@ const DRAWN: [width: number, shown: string][] = [
 
 export const StaticAutoChart = forwardRef<
   HTMLDivElement,
-  Pick<AutoChartProps, "spec"> & Omit<HTMLAttributes<HTMLDivElement>, "children">
->(function StaticAutoChart({ spec, className, ...props }, ref) {
+  Pick<AutoChartProps, "spec" | "plotHeight"> & Omit<HTMLAttributes<HTMLDivElement>, "children">
+>(function StaticAutoChart({ spec, plotHeight, className, ...props }, ref) {
   return (
     <div
       {...props}
@@ -36,7 +36,7 @@ export const StaticAutoChart = forwardRef<
         <div key={width} className={cn("overflow-x-auto", shown)}>
           <div className="mx-auto w-fit">
             <StaticChartPreviewProvider width={width}>
-              <AutoChart spec={spec} />
+              <AutoChart spec={spec} plotHeight={plotHeight} />
             </StaticChartPreviewProvider>
           </div>
         </div>

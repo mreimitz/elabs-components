@@ -331,16 +331,23 @@ export function layoutRows({ data, unit, width, rowHeight }: RowsLayoutOptions):
   return { rows, seriesRects, rowHeight };
 }
 
-/** `label: value (share%)` per row — the `role="img"` accessible summary. */
-export function buildUnitChartSummary(data: readonly UnitChartDatum[], total: number): string {
+/** `label: value (share%)` per row — the `role="img"` accessible summary. Pass the formatters
+ * to print it in a locale; without them the numbers are plain JavaScript text. */
+export function buildUnitChartSummary(
+  data: readonly UnitChartDatum[],
+  total: number,
+  formatValue: (value: number) => string = String,
+  /** Formats a share given as a fraction (`0.5`). */
+  formatShare: (share: number) => string = (share) => `${Math.round(share * 100)}%`,
+): string {
   if (data.length === 0) {
     return "No data";
   }
   const sum = data.reduce((a, b) => a + b.value, 0);
   const denominator = total > 0 ? total : sum;
   const parts = data.map((d) => {
-    const share = denominator > 0 ? Math.round((d.value / denominator) * 100) : 0;
-    return `${d.label}: ${d.value} (${share}%)`;
+    const share = denominator > 0 ? d.value / denominator : 0;
+    return `${d.label}: ${formatValue(d.value)} (${formatShare(share)})`;
   });
   return parts.join(", ");
 }

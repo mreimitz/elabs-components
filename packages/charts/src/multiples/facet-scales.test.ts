@@ -25,6 +25,12 @@ describe("facetValueExtent", () => {
     expect(facetValueExtent(rows, ["a", "b"])).toEqual([-1, 9]);
     expect(facetValueExtent([{ a: "x" }], ["a"])).toBeNull();
   });
+
+  it("holds the values a key brings along, in the panels that draw it (#680)", () => {
+    const rows = [{ a: 3, b: 5 }];
+    expect(facetValueExtent(rows, ["a"], { a: [40, -2], b: [99] })).toEqual([-2, 40]);
+    expect(facetValueExtent([], ["a"], { a: [40] })).toBeNull();
+  });
 });
 
 describe("sharedFacetScale", () => {

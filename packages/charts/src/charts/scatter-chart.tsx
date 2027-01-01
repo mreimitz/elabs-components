@@ -1,6 +1,10 @@
 "use client";
 
 import type { Transition } from "motion/react";
+import type {
+  ChartEditingProps,
+  ChartPartSelectHandler,
+} from "./annotations/chart-editing-context";
 import { getChartChildComponentName } from "./chart-defs";
 import {
   Children,
@@ -13,11 +17,13 @@ import {
   useState,
 } from "react";
 import { useLayoutMeasure } from "./layout-size";
-import { cn, mergeRefs } from "@elabs-ai/components-ui";
+import { cn, type LocaleContextValue, mergeRefs } from "@elabs-ai/components-ui";
 import { DEFAULT_CHART_ENTER_TRANSITION } from "./animation";
 import { ChartA11yLabel, type ChartA11yProps, useChartA11yContainerProps } from "./chart-a11y";
 // Labels — RM-110
 import { useChartAutoSummary } from "./chart-a11y";
+import { useColorByBoundaryFormat } from "./chart-formatters";
+import { useChartLocale } from "./chart-locale";
 import {
   applySeriesPalette,
   type ChartLegendEntry,
@@ -46,6 +52,7 @@ import { fitTrend, trendDirection, type TrendPoint } from "./trend-line";
 // Analytics — RM-138 / RM-139
 import { mergeScatterTrendAliases, scatterTrendAliases } from "./analytics/scatter-trend-alias";
 import type { ChartAnalytic } from "./analytics/types";
+import { parseDateValue } from "./chart-x-value-utils";
 import type { ChartAnnotation } from "./annotations/annotation-types";
 import { useAnnotatedChart } from "./annotations/with-chart-annotations";
 import { useDefaultChartTooltip } from "./tooltip/default-chart-tooltip";
@@ -75,11 +82,18 @@ import { useResolvedChartProps } from "./use-resolved-chart-props";
 
 export interface ScatterChartProps
   extends
+    ChartEditingProps,
     ChartSelectionProps,
     ChartSelectionGestureProps,
     FrameSizeGroupProps,
     Pick<LegendGroupProps, "legend">,
     Pick<ChartStateGroupProps, "status"> {
+  /**
+   * Reports which part was selected: an axis, a legend entry or an annotation
+   * with an `id`. A click on a point reports no series: this chart has no
+   * per-point targets, so a series is reachable through its legend entry only.
+   */
+  onPartSelect?: ChartPartSelectHandler;
   /** Data array — each item should have a date field and numeric values */
   data: Record<string, unknown>[];
   /** Key in data for the x-axis (date). Default: "date" */
@@ -193,6 +207,7 @@ function extractScatterConfigs(children: ReactNode): LineConfig[] {
         stroke: props.fill || props.stroke || seriesColor,
         strokeWidth: maxRadius,
         yAxisId: props.yAxisId,
+        ...(props.shape ? { shape: props.shape } : {}),
       });
       seriesIndex += 1;
     }
@@ -264,6 +279,7 @@ function describeScatterTrends(
   children: ReactNode,
   xDataKey: string,
   xScaleType: ScatterXScaleType,
+  formatNumber: LocaleContextValue["formatNumber"],
 ): string[] {
   const sentences: string[] = [];
 
@@ -278,16 +294,13 @@ function describeScatterTrends(
           const yValue = row[dataKey];
           if (typeof yValue !== "number" || !Number.isFinite(yValue)) continue;
           const rawX = row[xDataKey];
-          const x =
-            xScaleType === "time"
-              ? new Date(rawX as string | number | Date).getTime()
-              : Number(rawX);
+          const x = xScaleType === "time" ? parseDateValue(rawX).getTime() : Number(rawX);
           if (!Number.isFinite(x)) continue;
           points.push({ x, y: yValue });
         }
         const fit = fitTrend(points, props.trend === "log" ? "log" : "linear");
         if (fit) {
-          sentences.push(`trend ${trendDirection(fit)} (r² ${fit.r2.toFixed(2)})`);
+          sentences.push(`trend ${trendDirection(fit)} (r² ${formatNumber(fit.r2, R2_FORMAT)})`);
         }
       }
       const kids = (child.props as { children?: ReactNode } | undefined)?.children;
@@ -298,6 +311,11 @@ function describeScatterTrends(
 
   return sentences;
 }
+
+const R2_FORMAT: Intl.NumberFormatOptions = {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+};
 
 interface ChartInnerProps {
   width: number;
@@ -437,6 +455,7 @@ const ScatterChartBase = forwardRef<HTMLDivElement, ScatterChartBaseProps>(funct
         label: line.name ?? line.dataKey,
         color: line.stroke || "var(--chart-line-primary)",
         kind: "series" as const,
+        ...(line.shape ? { shape: line.shape } : {}),
         ...(legendValues ? { value: countLegendValue(data, line.dataKey) } : {}),
       })),
     [scatterConfigsForLegend, legendValues, data],
@@ -444,12 +463,13 @@ const ScatterChartBase = forwardRef<HTMLDivElement, ScatterChartBaseProps>(funct
   // R4: a `<Scatter colorBy>` child's own colour key is ONE key per chart —
   // when it resolves a non-empty legend, it REPLACES the plain per-series
   // rows above (never both at once). See the `legend` prop's own doc.
+  const formatBoundary = useColorByBoundaryFormat();
   const colorByConfig = useMemo(() => extractScatterColorBy(children), [children]);
   const colorByLegendItems: ChartLegendEntry[] = useMemo(() => {
     if (!colorByConfig) {
       return [];
     }
-    const resolution = resolveColorBy(data, colorByConfig);
+    const resolution = resolveColorBy(data, colorByConfig, { formatBoundary });
     const counts = legendValues ? countColorByStops(data, colorByConfig, resolution) : null;
     return resolution.legend.map((item, i) => ({
       key: `${item.label}-${i}`,
@@ -458,7 +478,7 @@ const ScatterChartBase = forwardRef<HTMLDivElement, ScatterChartBaseProps>(funct
       kind: "color" as const,
       ...(counts ? { value: counts[i] } : {}),
     }));
-  }, [colorByConfig, data, legendValues]);
+  }, [colorByConfig, data, formatBoundary, legendValues]);
   const effectiveLegendItems = colorByLegendItems.length > 0 ? colorByLegendItems : legendItems;
   const [legendHoveredIndex, setLegendHoveredIndex] = useState<number | null>(null);
   const handleLegendHoverChange = useCallback((index: number | null) => {
@@ -494,10 +514,13 @@ const ScatterChartBase = forwardRef<HTMLDivElement, ScatterChartBaseProps>(funct
     () => resolveScatterXScaleType({ data, xDataKey, xScaleType }),
     [data, xDataKey, xScaleType],
   );
+  const { formatNumber } = useChartLocale();
   const trendSentences = useMemo(
     () =>
-      isAutoSummary ? describeScatterTrends(data, children, xDataKey, resolvedXScaleType) : [],
-    [isAutoSummary, data, children, xDataKey, resolvedXScaleType],
+      isAutoSummary
+        ? describeScatterTrends(data, children, xDataKey, resolvedXScaleType, formatNumber)
+        : [],
+    [isAutoSummary, data, children, xDataKey, resolvedXScaleType, formatNumber],
   );
   const fullDescription =
     trendSentences.length > 0 && description

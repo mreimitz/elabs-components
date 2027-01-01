@@ -13,14 +13,14 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 
 | Package | Path | Components | Hooks | Purpose |
 | --- | --- | --: | --: | --- |
-| `@elabs-ai/components-tokens` | packages/tokens | 19 | 6 | Semantic CSS-variable themes + ThemeProvider/useTheme. |
+| `@elabs-ai/components-tokens` | packages/tokens | 19 | 7 | Semantic CSS-variable themes + ThemeProvider/useTheme. |
 | `@elabs-ai/components-icons` | packages/icons | 32 | 0 | Brand/product-vocabulary icons + BrandLogo (generic glyphs use lucide-react). |
 | `@elabs-ai/components-ui` | packages/ui | 442 | 20 | Foundation + app UI (Button, Card, Dialog, Tabs, AppShell, …). |
-| `@elabs-ai/components-data` | packages/data | 27 | 1 | TanStack DataTable, FilterBar, SearchInput, FacetFilter, ColumnPicker. |
+| `@elabs-ai/components-data` | packages/data | 28 | 1 | TanStack DataTable, FilterBar, SearchInput, FacetFilter, ColumnPicker. |
 | `@elabs-ai/components-ai` | packages/ai | 464 | 14 | ChatShell, Conversation, Message, PromptInput, Tool, Reasoning, citations. |
 | `@elabs-ai/components-flow` | packages/flow | 49 | 8 | Branded React Flow canvas, nodes, edges, controls, inspector. |
 | `@elabs-ai/components-maps` | packages/maps | 33 | 7 | MapLibre GL maps: MapCanvas, markers, popups, controls, routes, arcs, GeoJSON, clusters. |
-| `@elabs-ai/components-charts` | packages/charts | 273 | 59 | MetricCard, MetricGrid, ChartCard, ChartFrame (expand/flip/download). |
+| `@elabs-ai/components-charts` | packages/charts | 275 | 59 | MetricCard, MetricGrid, ChartCard, ChartFrame (expand/flip/download). |
 | `@elabs-ai/components-marketing` | packages/marketing | 10 | 0 | Hero, FeatureGrid, UseCaseCard, StatsBand, CTASection, LogoStrip. |
 | `@elabs-ai/components-editor` | packages/editor | 8 | 1 | Token-themed Monaco editor: CodeEditor, DiffEditor, CodeWorkspace. |
 | `@elabs-ai/components-viewer` | packages/viewer | 19 | 2 | FileViewer — any file (image, audio, video, text, code, JSON, CSV, markdown, PDF, docx, pptx, xlsx) via a pluggable adapter registry. |
@@ -58,7 +58,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | useReducedMotion | hook |  | `@elabs-ai/components-tokens` |  |
 | useTasteProfile | hook |  | `@elabs-ai/components-tokens` |  |
 | useTheme | hook |  | `@elabs-ai/components-tokens` |  |
-| THEME_COLORS | component |  | `@elabs-ai/components-tokens/drawn-colors` |  |
+| useThemeScope | hook |  | `@elabs-ai/components-tokens` |  |
 
 ## @elabs-ai/components-icons
 
@@ -586,6 +586,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | AutoGrid | component |  | `@elabs-ai/components-data` |  |
 | BarCell | component |  | `@elabs-ai/components-data` |  |
 | BLANK_KEY | component |  | `@elabs-ai/components-data` |  |
+| BulletCell | component |  | `@elabs-ai/components-data` |  |
 | CategoryLegend | component |  | `@elabs-ai/components-data` |  |
 | ColumnPicker | component |  | `@elabs-ai/components-data` |  |
 | ColumnsCell | component |  | `@elabs-ai/components-data` |  |
@@ -1243,7 +1244,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | AreaBand | component |  | `@elabs-ai/components-charts` |  |
 | AreaChart | component |  | `@elabs-ai/components-charts` | Cumulative or part-of-whole trend over time — a filled line. |
 | AreaChartLoading | component |  | `@elabs-ai/components-charts` |  |
-| AutoChart | component |  | `@elabs-ai/components-charts` | Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart. |
+| AutoChart | component |  | `@elabs-ai/components-charts` | Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec. |
 | Bar | component |  | `@elabs-ai/components-charts` |  |
 | BarChart | component |  | `@elabs-ai/components-charts` | Categorical comparison — composed from Bar + BarXAxis/BarYAxis inside its provider. |
 | BarValueAxis | component |  | `@elabs-ai/components-charts` |  |
@@ -1268,6 +1269,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | CHART_SPEC_PALETTES | component |  | `@elabs-ai/components-charts` |  |
 | CHART_STAGGER_BAR_MS | component |  | `@elabs-ai/components-charts` |  |
 | CHART_STAGGER_DOT_MS | component |  | `@elabs-ai/components-charts` |  |
+| CHART_TONES | component |  | `@elabs-ai/components-charts` |  |
 | CHART_TYPES | component |  | `@elabs-ai/components-charts` |  |
 | ChartAnnotations | component |  | `@elabs-ai/components-charts` |  |
 | ChartBrush | component |  | `@elabs-ai/components-charts` | A drag-to-select range control under a chart that zooms the plot above to the brushed window. |
@@ -1485,6 +1487,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | Sparkline | component |  | `@elabs-ai/components-charts` | Tiny, axis-less trend that lives inside a KPI tile or a table cell. |
 | StaticChartPreviewProvider | component |  | `@elabs-ai/components-charts` |  |
 | STRIP_MAX_ROWS_PER_GROUP | component |  | `@elabs-ai/components-charts` |  |
+| STRUCTURED_CHART_TYPES | component |  | `@elabs-ai/components-charts` |  |
 | TIME_MIN_SPAN_STEPS | component |  | `@elabs-ai/components-charts` |  |
 | TreeChart | component |  | `@elabs-ai/components-charts` | Fixed-spacing hierarchy diagram, left to right or top to bottom, drawn as dots or as your own same-size cards, whose branches open and close by default — no values, no sizes: ‘who belongs to whom’. |
 | TREEMAP_BAND_COLOR | component |  | `@elabs-ai/components-charts` |  |

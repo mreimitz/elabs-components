@@ -1222,7 +1222,7 @@
       {
         "id": "ai-attachments--preview",
         "name": "Preview",
-        "description": "Preview — an inline chip that opens a larger preview on hover."
+        "description": "Preview — an inline chip that opens a larger preview on hover. Ends open, so the axe run after the play checks the card."
       }
     ],
     "block": null,
@@ -3653,7 +3653,7 @@
       {
         "id": "ai-contextpanel--mobile",
         "name": "Mobile",
-        "description": "Below the mobile breakpoint the same state drives a Sheet (research 09 §B.4)."
+        "description": "Below the mobile breakpoint the same state drives a Sheet (research 09 §B.4). Ends open, so the axe run after the play checks the sheet."
       }
     ],
     "block": null,
@@ -5452,6 +5452,173 @@
     "block": null,
     "template": null
   },
+  "components/ai/micselector": {
+    "section": "components",
+    "slug": "micselector",
+    "name": "MicSelector",
+    "title": "AI/MicSelector",
+    "group": "Composer",
+    "package": "ai",
+    "component": "MicSelector",
+    "importFrom": "@elabs-ai/components-ai",
+    "docsId": "ai-micselector--docs",
+    "file": "packages/ai/src/mic-selector.stories.tsx",
+    "summary": "Input-device picker for voice capture — a searchable Command list in a Popover.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "Input-device picker for voice capture — a searchable Command list in a Popover.",
+      "category": "ai",
+      "relationships": {
+        "contains": [
+          "MicSelectorTrigger",
+          "MicSelectorContent",
+          "MicSelectorList",
+          "MicSelectorItem"
+        ],
+        "pairsWith": ["SpeechInput", "VoiceSelector"]
+      },
+      "antiPatterns": [
+        "Enumerating devices before the user asks — device labels need permission, so an unprompted list reads as empty/garbled.",
+        "Rendering the raw `deviceId` — show the human label; the id is machine detail.",
+        "Skipping MicSelectorEmpty — no devices (or no permission) is a real state, not a blank popover."
+      ]
+    },
+    "api": [
+      {
+        "name": "MicSelector",
+        "extends": ["ComponentProps<typeof Popover>"],
+        "props": [
+          {
+            "name": "defaultValue",
+            "optional": true,
+            "type": "string"
+          },
+          {
+            "name": "value",
+            "optional": true,
+            "type": "string | undefined"
+          },
+          {
+            "name": "onValueChange",
+            "optional": true,
+            "type": "(value: string | undefined) => void"
+          },
+          {
+            "name": "open",
+            "optional": true,
+            "type": "boolean"
+          },
+          {
+            "name": "onOpenChange",
+            "optional": true,
+            "type": "(open: boolean) => void"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "MicSelectorContent",
+        "extends": ["ComponentProps<typeof Command>"],
+        "props": [
+          {
+            "name": "popoverOptions",
+            "optional": true,
+            "type": "ComponentProps<typeof PopoverContent>"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "MicSelectorEmpty",
+        "extends": ["ComponentProps<typeof CommandEmpty>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "MicSelectorInput",
+        "extends": ["ComponentProps<typeof CommandInput>"],
+        "props": [
+          {
+            "name": "value",
+            "optional": true,
+            "type": "string"
+          },
+          {
+            "name": "defaultValue",
+            "optional": true,
+            "type": "string"
+          },
+          {
+            "name": "onValueChange",
+            "optional": true,
+            "type": "(value: string) => void"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "MicSelectorItem",
+        "extends": ["ComponentProps<typeof CommandItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "MicSelectorLabel",
+        "extends": ["ComponentProps<\"span\">"],
+        "props": [
+          {
+            "name": "device",
+            "optional": false,
+            "type": "MediaDeviceInfo"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "MicSelectorList",
+        "extends": ["Omit<ComponentProps<typeof CommandList>, \"children\">"],
+        "props": [
+          {
+            "name": "children",
+            "optional": false,
+            "type": "(devices: MediaDeviceInfo[]) => ReactNode"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "MicSelectorTrigger",
+        "extends": ["ComponentProps<typeof Button>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "MicSelectorValue",
+        "extends": ["ComponentProps<\"span\">"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "ai-micselector--default",
+        "name": "Default",
+        "description": "The microphone list. Ends open, so the axe run after the play checks the popover."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
   "components/ai/modelproviderlogo": {
     "section": "components",
     "slug": "modelproviderlogo",
@@ -5536,6 +5703,135 @@
         "id": "ai-modelproviderlogo--live-remote-logos",
         "name": "Live Remote Logos",
         "description": "Live logos from the default remote origin. ⚠️ The only story here that reaches the network (`models.dev`). Each falls back to the neutral glyph if blocked."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/ai/openin": {
+    "section": "components",
+    "slug": "openin",
+    "name": "OpenIn",
+    "title": "AI/OpenIn",
+    "group": "Conversation",
+    "package": "ai",
+    "component": "OpenIn",
+    "importFrom": "@elabs-ai/components-ai",
+    "docsId": "ai-openin--docs",
+    "file": "packages/ai/src/open-in-chat.stories.tsx",
+    "summary": "A menu that hands the current prompt off to an external chat product via a deep link.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "A menu that hands the current prompt off to an external chat product via a deep link.",
+      "category": "ai",
+      "relationships": {
+        "contains": ["OpenInTrigger", "OpenInContent", "OpenInItem", "OpenInLabel"],
+        "pairsWith": ["Composer", "PromptInput"]
+      },
+      "antiPatterns": [
+        "Adding a provider by pasting a new origin inline — every shipped https origin has to be allow-listed and documented (`pnpm check --rule remote-origins`).",
+        "Sending anything but the prompt — the deep link leaves your app, so it must not carry conversation or user data.",
+        "Presenting it as a primary action — it is an escape hatch beside the answer, not the way to continue the chat."
+      ]
+    },
+    "api": [
+      {
+        "name": "OpenIn",
+        "extends": ["ComponentProps<typeof DropdownMenu>"],
+        "props": [
+          {
+            "name": "query",
+            "optional": false,
+            "type": "string"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInChatGPT",
+        "extends": ["ComponentProps<typeof DropdownMenuItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInClaude",
+        "extends": ["ComponentProps<typeof DropdownMenuItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInContent",
+        "extends": ["ComponentProps<typeof DropdownMenuContent>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInCursor",
+        "extends": ["ComponentProps<typeof DropdownMenuItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInItem",
+        "extends": ["ComponentProps<typeof DropdownMenuItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInLabel",
+        "extends": ["ComponentProps<typeof DropdownMenuLabel>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInScira",
+        "extends": ["ComponentProps<typeof DropdownMenuItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInSeparator",
+        "extends": ["ComponentProps<typeof DropdownMenuSeparator>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInT3",
+        "extends": ["ComponentProps<typeof DropdownMenuItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInTrigger",
+        "extends": ["ComponentProps<typeof DropdownMenuTrigger>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInv0",
+        "extends": ["ComponentProps<typeof DropdownMenuItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "ai-openin--default",
+        "name": "Default",
+        "description": "The list of products. Ends open, so the axe run after the play checks the menu."
       }
     ],
     "block": null,
@@ -6098,7 +6394,7 @@
       {
         "id": "ai-selectiontoolbar--default",
         "name": "Default",
-        "description": "Default — select any text in the transcript to reveal the Quote toolbar."
+        "description": "Default — select any text in the transcript to reveal the Quote toolbar. Ends with a sentence selected, so the axe run after the play checks the toolbar."
       },
       {
         "id": "ai-selectiontoolbar--quote-into-composer",
@@ -7310,6 +7606,176 @@
     "block": null,
     "template": null
   },
+  "components/ai/voiceselector": {
+    "section": "components",
+    "slug": "voiceselector",
+    "name": "VoiceSelector",
+    "title": "AI/VoiceSelector",
+    "group": "Composer",
+    "package": "ai",
+    "component": "VoiceSelector",
+    "importFrom": "@elabs-ai/components-ai",
+    "docsId": "ai-voiceselector--docs",
+    "file": "packages/ai/src/voice-selector.stories.tsx",
+    "summary": "Voice picker for speech output — searchable list with per-voice attributes and preview.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "Voice picker for speech output — searchable list with per-voice attributes and preview.",
+      "category": "ai",
+      "relationships": {
+        "contains": [
+          "VoiceSelectorTrigger",
+          "VoiceSelectorContent",
+          "VoiceSelectorList",
+          "VoiceSelectorPreview"
+        ],
+        "pairsWith": ["AudioPlayer", "MicSelector"]
+      },
+      "antiPatterns": [
+        "Listing voices with no preview — a name tells the user nothing about how the voice sounds.",
+        "Auto-playing a preview on hover — playback is a click, not a pointer side effect.",
+        "Describing a voice by gender/age alone — the attributes are supplementary; the label is the identity."
+      ]
+    },
+    "api": [
+      {
+        "name": "VoiceSelector",
+        "extends": ["ComponentProps<typeof Dialog>"],
+        "props": [
+          {
+            "name": "value",
+            "optional": true,
+            "type": "string"
+          },
+          {
+            "name": "defaultValue",
+            "optional": true,
+            "type": "string"
+          },
+          {
+            "name": "onValueChange",
+            "optional": true,
+            "type": "(value: string | undefined) => void"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorAccent",
+        "extends": ["ComponentProps<\"span\">"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorAge",
+        "extends": ["ComponentProps<\"span\">"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorAttributes",
+        "extends": ["ComponentProps<\"div\">"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorBullet",
+        "extends": ["ComponentProps<\"span\">"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorContent",
+        "extends": ["ComponentProps<typeof DialogContent>"],
+        "props": [
+          {
+            "name": "title",
+            "optional": true,
+            "type": "ReactNode"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorDescription",
+        "extends": ["ComponentProps<\"span\">"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorDialog",
+        "extends": ["ComponentProps<typeof CommandDialog>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorEmpty",
+        "extends": ["ComponentProps<typeof CommandEmpty>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorGender",
+        "extends": ["ComponentProps<\"span\">"],
+        "props": [
+          {
+            "name": "value",
+            "optional": true,
+            "type": "\"male\" | \"female\" | \"transgender\" | \"androgyne\" | \"non-binary\" | \"intersex\""
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorGroup",
+        "extends": ["ComponentProps<typeof CommandGroup>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorInput",
+        "extends": ["ComponentProps<typeof CommandInput>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorItem",
+        "extends": ["ComponentProps<typeof CommandItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorList",
+        "extends": ["ComponentProps<typeof CommandList>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "ai-voiceselector--default",
+        "name": "Default",
+        "description": "The voice list. Ends open, so the axe run after the play checks the dialog."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
   "components/charts/analytics": {
     "section": "components",
     "slug": "analytics",
@@ -7631,6 +8097,7 @@
           "FrameSizeGroupProps",
           "Pick<LegendGroupProps, \"legend\">",
           "Pick<ChartStateGroupProps, \"status\">",
+          "ChartEditingProps",
           "Pick<TooltipGroupProps, \"tooltip\">"
         ],
         "props": [
@@ -7848,7 +8315,7 @@
             "name": "offset",
             "optional": true,
             "type": "AreaStackOffset",
-            "description": "Streamgraph baseline (RM-029) — maps to `d3-shape`'s `stackOffsetNone` / `Silhouette` / `Wiggle` / `Expand`. Unset (default): no stacking — every child `Area` renders independently, exactly as today. Set it to stack every child `Area` (in JSX order) using that baseline; `\"silhouette\"` is the F16 lieflat \"Stream Ribbon\" look.",
+            "description": "Streamgraph baseline (RM-029) — maps to `d3-shape`'s `stackOffsetNone` / `Silhouette` / `Wiggle` / `Expand`. Unset (default): no stacking — every child `Area` renders independently, exactly as today. Set it to stack every child `Area` (in JSX order) using that baseline; `\"silhouette\"` is the F16 lieflat \"Stream Ribbon\" look. The bands are drawn on the chart's own y-axis, each `yAxisId` stacked by itself, and the axis fits them (a `YAxis domain` still wins). A `Line` child is not stacked. What the axis reads: - `\"none\"`: the running total. A band's upper edge is the sum up to it. - `\"expand\"`: each band's share of its row, 0 to 1. A `YAxis` prints percent unless it sets its own format; the tooltip keeps the raw values. - `\"silhouette\"` / `\"wiggle\"`: distance from a baseline that is centred or moves. Only a band's thickness is its value, so consider leaving the `YAxis` out.",
             "kind": "enum"
           },
           {
@@ -7885,6 +8352,12 @@
             "type": "ContainerLegendProp",
             "description": "Legend engine (RM-118): `true` or a config object mounts `ChartLegend` beside the plot via `useContainerLegend`; `{ interactive: \"toggle\" }` hides a band and re-tweens the y-domain. Unset (default) renders NOTHING new (R1, moved into `useContainerLegend` itself) — RM-110's end labels stay the default multi-series key for `AreaChart`. `{ values: true }` prints each series' own last point inside the visible x window (never a stack total), in the format of the `YAxis` on its `yAxisId`; plain numbers when the series' axes format differently.",
             "kind": "union"
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part was selected: an axis, a series, a legend entry or an annotation with an `id`. With `offset` a click anywhere in a band selects its series; without it the areas overlap, so the click has to be on the line. A click that selects a series does not also call `onDatapointClick`."
           },
           {
             "name": "annotations",
@@ -8085,6 +8558,13 @@
             "from": "ChartSelectionGestureProps",
             "kind": "enum",
             "group": "selection-gesture"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+            "from": "ChartEditingProps"
           }
         ],
         "variants": null,
@@ -8216,6 +8696,13 @@
             "kind": "object"
           },
           {
+            "name": "dimmed",
+            "optional": true,
+            "type": "boolean",
+            "description": "Draw this series as context around another one: it rests at a low opacity until the reader points at it or at its legend row. Its name label keeps full contrast. Default: `false`.",
+            "kind": "boolean"
+          },
+          {
             "name": "dashFromIndex",
             "optional": true,
             "type": "number",
@@ -8308,7 +8795,7 @@
             "name": "lowKey",
             "optional": true,
             "type": "string",
-            "description": "Key in data for the band's lower edge. Ignored (and optional) when `from=\"zero\"` — the low edge is the value-axis zero line instead."
+            "description": "Key in data for the band's lower edge. Ignored (and optional) when `from` is set — the low edge is then one fixed value instead of a series."
           },
           {
             "name": "highKey",
@@ -8319,8 +8806,8 @@
           {
             "name": "from",
             "optional": true,
-            "type": "\"zero\"",
-            "description": "Bracket the band between `highKey` and the value-axis zero line instead of a second series (Datawrapper: area fill \"between a line and zero\"). `lowKey` is ignored when set."
+            "type": "\"zero\" | number",
+            "description": "Bracket the band between `highKey` and one fixed value instead of a second series: a number (a target, a threshold), or `\"zero\"` for the value-axis zero line. The value axis grows to include it, except in a `ComposedChart` with `yAxes`, which sets its own axes. `lowKey` is ignored when set."
           },
           {
             "name": "fill",
@@ -8332,19 +8819,43 @@
             "name": "fillOpacity",
             "optional": true,
             "type": "number",
-            "description": "Fill opacity. Default 1 — the token itself already carries the wash."
+            "description": "Opacity of a solid fill. Default 1 — the token itself already carries the wash. A hatched side ignores it: its rules are hairlines and would fade away."
+          },
+          {
+            "name": "fillStyle",
+            "optional": true,
+            "type": "SeriesFillStyle",
+            "description": "How `fill` is painted: `\"solid\"` (default) or `\"hatch\"`."
           },
           {
             "name": "negativeFill",
             "optional": true,
             "type": "string",
-            "description": "Fill colour for any segment where the high edge dips BELOW the low edge (`highKey < lowKey`, or `highKey < 0` under `from=\"zero\"`) — Datawrapper's negative-difference fill (River bar-line combination recipe). Unset: the whole band paints `fill` regardless of sign — today's behaviour."
+            "description": "Fill colour where the high edge runs BELOW the low edge (`highKey < lowKey`, or `highKey < from`). The colour changes exactly where the two drawn edges cross, also on a curve. Unset: the whole band paints `fill` regardless of sign."
+          },
+          {
+            "name": "negativeFillStyle",
+            "optional": true,
+            "type": "SeriesFillStyle",
+            "description": "How `negativeFill` is painted. Default `\"hatch\"`, so the two sides also read apart without colour; `\"solid\"` only when something else in the chart tells them apart."
+          },
+          {
+            "name": "nulls",
+            "optional": true,
+            "type": "NullsMode",
+            "description": "How the band treats a missing sample. Default: the chart's own `nulls`, else `\"gap\"` — the same as the `Line` it follows."
+          },
+          {
+            "name": "dimmed",
+            "optional": true,
+            "type": "boolean",
+            "description": "The band steps back with a `dimmed` `Line` / `Area` on the same `highKey`."
           },
           {
             "name": "curve",
             "optional": true,
             "type": "CurveFactory | CurveAlias",
-            "description": "Curve function, matching the series it brackets. Default `curveMonotoneX`."
+            "description": "Curve function. Give it the `curve` of the series it brackets, so that the fill ends on the drawn line. Default `\"monotone\"`, like `Line` and `Area`."
           },
           {
             "name": "yAxisId",
@@ -8549,8 +9060,8 @@
           {
             "name": "dateFormat",
             "optional": true,
-            "type": "DateFormatPreset | ((value: Date) => string)",
-            "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), or a formatter function for full control. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
+            "type": "DateFormatPreset | Intl.DateTimeFormatOptions | ((value: Date) => string)",
+            "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), an `Intl.DateTimeFormat` options object (`{ month: \"long\" }`: plain JSON, follows the locale's own order), or a formatter function for full control. It shapes this axis' ticks; the tooltip keeps its fuller date. A `timeZone` here therefore moves the ticks alone: for the whole chart set `ChartConfigProvider`'s `dateOptions` (a `ChartSpec` does that for you). It is ignored when any x value is a date without a time (`\"2026-07-01\"`). Options `Intl` refuses are ignored with a development warning: the automatic rung stays. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
             "kind": "enum"
           },
           {
@@ -8867,6 +9378,16 @@
         "description": ""
       },
       {
+        "id": "charts-areachart--stacked",
+        "name": "Stacked",
+        "description": "`offset=\"none\"`: the axis reads the running total, and every band stands on it. The first two series always sum to 100, so their edge lies on the reference line. New data moves the axis with the stack."
+      },
+      {
+        "id": "charts-areachart--stacked-to-full",
+        "name": "Stacked To Full",
+        "description": "`offset=\"expand\"`: each band's share of its row. The axis runs 0 to 100%."
+      },
+      {
         "id": "charts-areachart--streamgraph",
         "name": "Streamgraph",
         "description": "`AreaChart offset=\"silhouette\"` — three product lines composed into a streamgraph, centered around zero rather than a hard baseline. Band order (bottom → top) follows JSX order: desktop, tablet, mobile."
@@ -8931,11 +9452,11 @@
     "importFrom": "@elabs-ai/components-charts",
     "docsId": "charts-autochart--docs",
     "file": "packages/charts/src/auto-chart/auto-chart.stories.tsx",
-    "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart.",
+    "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
     "question": "",
     "about": "",
     "intent": {
-      "purpose": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart.",
+      "purpose": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
       "category": "chart",
       "relationships": {
         "usedInside": ["ChartFrame", "ChartCard"],
@@ -8958,8 +9479,8 @@
           {
             "name": "spec",
             "optional": false,
-            "type": "ChartSpec",
-            "description": "The serializable chart specification produced by an LLM tool-call. `spec.type` is optional; omit it and the data shape decides (see `explainChartType`). The full `ChartType` union AutoChart renders is: `line` | `area` | `bar` | `pie` | `scatter` | `radar` | `funnel` | `candlestick` | `heatmap` | `calendar` | `waterfall` | `dumbbell` | `unit` | `treemap` | `histogram` | `box` | `strip` | `bump` | `stream` | `diverging-bar` | `dual-axis` | `choropleth`. Anything else — including `network`, `parallel`, `tree` and `sankey`, which stay explicit-container-only — renders `ChartFallback` instead. That list is not hand-kept prose: `auto-chart.test.tsx` parses it back out of this comment and asserts it equals `CHART_TYPES`, so a type added to the union without being documented here fails the suite."
+            "type": "AnyChartSpec",
+            "description": "The serializable chart specification produced by an LLM tool-call. `spec.type` is optional; omit it and the data shape decides (see `explainChartType`). The full `ChartType` union AutoChart renders is: `line` | `area` | `bar` | `pie` | `scatter` | `radar` | `funnel` | `candlestick` | `heatmap` | `calendar` | `waterfall` | `dumbbell` | `unit` | `treemap` | `histogram` | `box` | `strip` | `bump` | `stream` | `diverging-bar` | `dual-axis` | `choropleth` | `parallel`. Three more types have a spec shape of their own, because connections do not fit rows and columns: `sankey` and `network` take `nodes` and `links`, `tree` takes rows with an `idKey` and a `parentKey`. Name the type; these three and `parallel` are never inferred. A link to a missing node, a duplicate id, or a loop where none is allowed renders `ChartFallback`; `validateChartSpec` says which. Any other type renders `ChartFallback` too. That list is not hand-kept prose: `auto-chart.test.tsx` parses it back out of this comment and asserts it equals `CHART_TYPES`, so a type added to the union without being documented here fails the suite."
           },
           {
             "name": "plotHeight",
@@ -9013,13 +9534,43 @@
             "name": "onDatapointClick",
             "optional": true,
             "type": "ChartDatapointClickHandler",
-            "description": "Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar, dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar). Absent on scatter/radar/candlestick — those containers don't accept it yet. Unset by default, so the default render stays byte-identical (#349's own rule: \"with it unset the chart renders exactly as before\")."
+            "description": "Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar, dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar, parallel, network, tree). A tree's `datum.data` is the row from the spec. Absent on scatter/radar/candlestick/sankey — those containers don't accept it yet. Unset by default, so the default render stays byte-identical (#349's own rule: \"with it unset the chart renders exactly as before\")."
           },
           {
             "name": "onSelectionIntent",
             "optional": true,
             "type": "ChartSelectionIntentHandler",
             "description": "Selection intents from the gestures `spec.selection.gestures` enables (RM-145, ADR 0040 §3) — on bar, line, area, scatter, heatmap and the distribution families. With `spec.selection` unset nothing mounts."
+          },
+          {
+            "name": "onViewChange",
+            "optional": true,
+            "type": "(view: ChartSpecView) => void",
+            "description": "Called when the reader changes what the chart shows, once per zoom or pan when it ends, with the whole `view` to store: put it in `spec.view` and the chart draws the same picture again, also after `JSON.stringify`. Back at all of the data the view has no `window`. Setting it makes the view CONTROLLED: the chart always shows `spec.view`, so a host that does not store the report puts the reader back. Without it `spec.view` is a start the reader can change, and the chart moves again when `spec.view` changes. In a `facet` over dates a reader can zoom, and the zoom is reported, when the panels share one date range; when their ranges differ there is no zoom and nothing is reported. Never called for a change the host made, so storing every report does not loop. Highlight is not changed by any gesture; it comes back as it was given."
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every `spec.annotations` entry that has an `id`, on the families that draw annotations, except `choropleth`: a note on a map can neither be moved nor selected. Write the position back into the spec: `{ ...annotation, ...position }`."
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part was selected: an axis, a series, a legend entry, an annotation with an `id`, or the title `AutoChart` draws itself. A title a `ChartFrame` draws is reported by the frame's own `onPartSelect`. With `spec.facet`, a part inside a panel also names its `panel`. These types report their title only: `sankey`, `network`, `tree`, `parallel`, `heatmap`, `calendar`, `unit`, `histogram`, `box`, `choropleth` and `funnel` (plus its legend entry when it shows a legend). A `strip` adds its series, a `bump` one series per entity, keyed by the entity's name."
+          },
+          {
+            "name": "onUnmatchedRows",
+            "optional": true,
+            "type": "(report: ChartUnmatchedRows) => void",
+            "description": "`type: \"choropleth\"` only: the data rows that matched no region (#682). The map can only leave them out, so this is where a host learns that numbers are missing from it. Called after the map loaded, again whenever the outcome changes, and with empty `rows` once a report no longer holds. Never called for a map that matched from the start. WHEN TO USE. In an editor or an import check, to show which keys to fix. In development the same facts are a console warning without it."
+          },
+          {
+            "name": "onDuplicateRows",
+            "optional": true,
+            "type": "(report: ChartDuplicateRows) => void",
+            "description": "`type: \"choropleth\"` only: rows left out because a later row names the same region, for example a country listed once per year. Called like `onUnmatchedRows`. WHEN TO USE. With `onUnmatchedRows`, wherever a host checks a chart's data."
           }
         ],
         "variants": null,
@@ -9208,14 +9759,169 @@
         "description": "A dual-axis spec with no line series cannot be drawn honestly: `ChartFallback` says so."
       },
       {
+        "id": "charts-autochart--locale-per-chart",
+        "name": "Locale Per Chart",
+        "description": "`spec.locale` sets the locale of ONE chart: the same rows read `Mai 24` and `2.000` on the left, `May 24` and `2,000` on the right, whatever the app around them uses. The third chart passes `Intl.DateTimeFormat` options as `dateFormat`, so the locale also decides the order of day, month and year."
+      },
+      {
         "id": "charts-autochart--choropleth-spec",
         "name": "Choropleth Spec",
-        "description": "`type: \"choropleth\"`: the rows join the bundled US-states map on their postal code, and a stepped quantile scale gives every class the same number of states. The map is fetched only when a spec names one, so a bar-chart spec never pays for it. At the narrow tier the colour key moves below the map and the place names step aside."
+        "description": "`type: \"choropleth\"`: the rows join the bundled US-states map, a schematic one (a square per state, not its borders), on their postal code, and a stepped quantile scale gives every class the same number of states. The map is fetched only when a spec names one, so a bar-chart spec never pays for it. At the narrow tier the colour key moves below the map and the place names step aside."
+      },
+      {
+        "id": "charts-autochart--choropleth-registered-set",
+        "name": "Choropleth Registered Set",
+        "description": "A region set the app registers by name: `ChartConfigProvider value={{ geo: { \"alpine-countries\": { load, key: \"iso\" } } }}`. The spec stays small, and its rows match on the set's own `key`. The map is framed on the countries that have data. One row says `SLO` where the map says `SI`, so `onUnmatchedRows` reports it and Slovenia keeps the no-data fill."
       },
       {
         "id": "charts-autochart--choropleth-spec-without-map",
         "name": "Choropleth Spec Without Map",
         "description": "A choropleth spec with no map cannot be drawn: `ChartFallback` says so."
+      },
+      {
+        "id": "charts-autochart--series-tones",
+        "name": "Series Tones",
+        "description": "A series names a theme role, never a colour. `positive` and `negative` share one lightness, so the negative series is hatched as well, and its legend swatch is hollow."
+      },
+      {
+        "id": "charts-autochart--series-tones-line",
+        "name": "Series Tones Line",
+        "description": "On a line, `negative` is dashed: hue is never the only cue."
+      },
+      {
+        "id": "charts-autochart--series-tones-area",
+        "name": "Series Tones Area",
+        "description": "An area takes the same dashed edge, and the same dashed key."
+      },
+      {
+        "id": "charts-autochart--series-tones-dual-axis",
+        "name": "Series Tones Dual Axis",
+        "description": "On two axes each key matches its mark: hollow for the hatched columns, dashed for the line."
+      },
+      {
+        "id": "charts-autochart--series-tones-scatter",
+        "name": "Series Tones Scatter",
+        "description": "Points have no line to dash: `negative` is a diamond, in the plot and in the key."
+      },
+      {
+        "id": "charts-autochart--series-tones-radar",
+        "name": "Series Tones Radar",
+        "description": "A radar outline is dashed for `negative`."
+      },
+      {
+        "id": "charts-autochart--bar-highlight",
+        "name": "Bar Highlight",
+        "description": "`highlight.categories` sets one bar apart; `labels.values` prints the number it is about."
+      },
+      {
+        "id": "charts-autochart--line-highlight",
+        "name": "Line Highlight",
+        "description": "`highlight.series` sets one line apart: the others stay readable as context."
+      },
+      {
+        "id": "charts-autochart--bar-hatched-plan",
+        "name": "Bar Hatched Plan",
+        "description": "`fillStyle: \"hatch\"` marks numbers of another kind — here a plan beside the actuals."
+      },
+      {
+        "id": "charts-autochart--view-walkthrough",
+        "name": "View Walkthrough",
+        "description": "One chart told in three steps: a series, a time range, back to everything. Each step is a `spec.view`; the host keeps the view, so what you zoom to by hand (`+` and `-` on the focused chart, or a pinch) is stored the same way, as the JSON under the chart."
+      },
+      {
+        "id": "charts-autochart--waterfall-totals-by-column",
+        "name": "Waterfall Totals By Column",
+        "description": "`kindKey` marks the totals, whatever they are called; `highlight` sets one step apart."
+      },
+      {
+        "id": "charts-autochart--dumbbell-highlight",
+        "name": "Dumbbell Highlight",
+        "description": "One dumbbell row set apart: the other rows dim, their names stay readable."
+      },
+      {
+        "id": "charts-autochart--heatmap-highlight",
+        "name": "Heatmap Highlight",
+        "description": "`rows` and `categories` together outline the cell where they cross."
+      },
+      {
+        "id": "charts-autochart--facet-panel-highlight",
+        "name": "Facet Panel Highlight",
+        "description": "`highlight.panels` sets one facet panel apart from the others."
+      },
+      {
+        "id": "charts-autochart--facet-title-and-visibility",
+        "name": "Facet Title And Visibility",
+        "description": "The change of each panel in its title, largest first; the SRAM panel is left out on a phone."
+      },
+      {
+        "id": "charts-autochart--facet-dumbbell",
+        "name": "Facet Dumbbell",
+        "description": "A dumbbell per year, on one shared scale and under one legend."
+      },
+      {
+        "id": "charts-autochart--waterfall-step-options",
+        "name": "Waterfall Step Options",
+        "description": "`stepTones` paints the steps in theme roles: a negative tone is hatched too, never hue alone."
+      },
+      {
+        "id": "charts-autochart--waterfall-callouts",
+        "name": "Waterfall Callouts",
+        "description": "`callouts` ties a short note to the step that explains the result, by its name in the data."
+      },
+      {
+        "id": "charts-autochart--heatmap-order-and-values",
+        "name": "Heatmap Order And Values",
+        "description": "`xOrder` / `yOrder` put the grid in its own order; `labels.values` prints every cell."
+      },
+      {
+        "id": "charts-autochart--fill-between-target",
+        "name": "Fill Between Target",
+        "description": "`fillBetween` shades a line against a fixed value; `label` names it on the plot."
+      },
+      {
+        "id": "charts-autochart--fill-between-series",
+        "name": "Fill Between Series",
+        "description": "`to: { series }` shades between two lines, in tones that carry no judgement."
+      },
+      {
+        "id": "charts-autochart--fill-between-area",
+        "name": "Fill Between Area",
+        "description": "On an area chart the shading takes the place of the wash; below zero is the loss."
+      },
+      {
+        "id": "charts-autochart--sankey-spec",
+        "name": "Sankey Spec",
+        "description": "`type: \"sankey\"`: a quantity moving one way. The nodes have ids, the links refer to them. For plain relationships use a network; for one path through fixed stages a funnel."
+      },
+      {
+        "id": "charts-autochart--network-spec",
+        "name": "Network Spec",
+        "description": "`type: \"network\"`: who is connected to whom, loops allowed. `group` colours the nodes; a node with no `value` is sized by how many links it has."
+      },
+      {
+        "id": "charts-autochart--tree-spec",
+        "name": "Tree Spec",
+        "description": "`type: \"tree\"`: flat rows, one per node, each naming its parent. It shows membership only; when every branch has a size worth comparing use a treemap."
+      },
+      {
+        "id": "charts-autochart--parallel-spec",
+        "name": "Parallel Spec",
+        "description": "`type: \"parallel\"`: each series is an axis and each row a line across them. Use it to compare entities over three to six measures in different units. The rows alone would read as grouped bars, so the type has to be named."
+      },
+      {
+        "id": "charts-autochart--parallel-spec-with-gaps",
+        "name": "Parallel Spec With Gaps",
+        "description": "A row with no number on an axis keeps its line, broken at the gap; a number between two gaps is a dot. Its name and hover box say “no value”."
+      },
+      {
+        "id": "charts-autochart--network-spec-too-large",
+        "name": "Network Spec Too Large",
+        "description": "Past `STRUCTURED_SPEC_LIMITS` the chart says so instead of freezing the page."
+      },
+      {
+        "id": "charts-autochart--sankey-spec-with-loop",
+        "name": "Sankey Spec With Loop",
+        "description": "A flow that loops back has no left and right: `ChartFallback`, and `validateChartSpec` names the loop."
       }
     ],
     "block": null,
@@ -9526,6 +10232,7 @@
           "Pick<LegendGroupProps, \"legend\">",
           "Pick<ChartStateGroupProps, \"status\">",
           "ChartCategoryNavigatorProps",
+          "ChartEditingProps",
           "Pick<TooltipGroupProps, \"tooltip\">"
         ],
         "props": [
@@ -9995,6 +10702,20 @@
             "from": "ChartNavigatorProps",
             "kind": "boolean",
             "group": "category-navigator"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+            "from": "ChartEditingProps"
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button. Shading (`AreaBand`) and a waterfall's `callouts` are not parts: neither can be selected or moved.",
+            "from": "ChartEditingProps"
           }
         ],
         "variants": null,
@@ -10139,6 +10860,14 @@
             "type": "BarHighlightKey",
             "description": "Mark ONE bar as this series' \"hero\": it draws in `--chart-foreground` ink while every OTHER bar draws from `palette` instead of `fill` — lieflat's one-hero-bar-in-ink convention. A string/number is matched against the bar's category value; a function receives `(datum, index)`. Default: off (every bar draws `fill`).",
             "kind": "union"
+          },
+          {
+            "name": "highlightMode",
+            "optional": true,
+            "type": "\"ink\" | \"dim\"",
+            "description": "How `highlightKey` sets the hero apart. `\"ink\"` (default): the hero draws in `--chart-foreground` and the others from `palette`. `\"dim\"`: every bar keeps its own fill (and `fillStyle`), and the others step back to a low opacity — use it when the colour carries the series, as in a grouped or stacked chart. A function `highlightKey` that matches nothing dims the whole series.",
+            "defaultValue": "\"ink\"",
+            "kind": "enum"
           },
           {
             "name": "palette",
@@ -10703,6 +11432,11 @@
         "id": "charts-barchart--diverging-decorated",
         "name": "Diverging — high decoration",
         "description": "#254: `Diverging` pinned to high decoration — the render path `Diverging`'s own lock cannot see. At `--decoration` 8-10 `bar.tsx` swaps the palette fill for a `url(#bp-series-…)` pattern (ADR 0011); this story proves that swap actually fires (not merely that a selector tolerates it) so the broadened `data-slot` selector above is verified on both render paths, not just one."
+      },
+      {
+        "id": "charts-barchart--highlight-dim",
+        "name": "Highlight Dim",
+        "description": "`highlightMode=\"dim\"` keeps every bar's own colour and lets the others step back, so a grouped chart can set one bar apart without losing which series is which."
       },
       {
         "id": "charts-barchart--highlight",
@@ -11620,12 +12354,19 @@
       {
         "name": "CandlestickChart",
         "extends": [
+          "ChartEditingProps",
           "Omit<ChartNavigatorProps, \"maxVisibleItems\" | \"windowDomain\">",
           "FrameSizeGroupProps",
           "Pick<ChartStateGroupProps, \"status\">",
           "Pick<TooltipGroupProps, \"tooltip\">"
         ],
         "props": [
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part was selected: an axis or an annotation with an `id`. The candles are one price record, so a click on a candle reports no series."
+          },
           {
             "name": "data",
             "optional": false,
@@ -11809,6 +12550,13 @@
             "type": "ChartPalette",
             "description": "Colour ramp for the candles (RM-186): rising candles take the palette's gain colour and falling ones its loss colour (`\"diverging\"` is the sign pair, any other palette its first two colours). Unset: `--chart-1` / `--chart-5`, as before. Whatever the palette, a rising body is drawn hollow and a falling one solid, so the two never differ by colour alone.",
             "kind": "enum"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+            "from": "ChartEditingProps"
           },
           {
             "name": "scrollbar",
@@ -12754,6 +13502,12 @@
             "description": "Furniture tier (`\"xs\" | \"sm\" | \"md\" | \"lg\"`, default `\"md\"`). Forwarded to every chart family through `useChartConfig()`; the frame itself drops `description` and the source row at `xs` and clamps the title to one line at `xs`/`sm`. Optionally per breakpoint (ADR 0039): inside a `narrow` chart `md`/`lg` become `sm` unless an explicit `narrow` entry says otherwise (`{ base: \"md\", narrow: \"md\" }` keeps the legend and value axis)."
           },
           {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Lets the reader select the frame's title: called with `{ kind: \"title\" }` by a click or from the keyboard. The chart inside reports its own parts through its own `onPartSelect`."
+          },
+          {
             "name": "children",
             "optional": false,
             "type": "ReactNode",
@@ -13284,8 +14038,8 @@
           {
             "name": "children",
             "optional": false,
-            "type": "(panel: ChartMultiplesPanel<T>) => ReactNode",
-            "description": "Renders one panel's chart."
+            "type": "(panel: ChartMultiplesPanel<T>, panels: readonly ChartMultiplesPanel<T>[]) => ReactNode",
+            "description": "Renders one panel's chart. `panels` are all the panels drawn at this width, in drawn order."
           }
         ],
         "variants": null,
@@ -13302,6 +14056,16 @@
         "id": "charts-chartmultiples--shared-scale-multiples",
         "name": "Shared Scale Multiples",
         "description": "One shared scale: value labels paint on the first column only."
+      },
+      {
+        "id": "charts-chartmultiples--stacked-area-multiples",
+        "name": "Stacked Area Multiples",
+        "description": "Stacked areas: the shared scale fits the tallest stack, not the largest single series."
+      },
+      {
+        "id": "charts-chartmultiples--stacked-to-full-multiples",
+        "name": "Stacked To Full Multiples",
+        "description": "`offset=\"expand\"` in panels: every panel reads each band's share, 0 to 100%."
       },
       {
         "id": "charts-chartmultiples--sorted-with-baseline-multiples",
@@ -13880,6 +14644,7 @@
           "FrameSizeGroupProps",
           "Pick<LegendGroupProps, \"legend\">",
           "Pick<ChartStateGroupProps, \"status\">",
+          "ChartEditingProps",
           "Pick<TooltipGroupProps, \"tooltip\">"
         ],
         "props": [
@@ -14306,6 +15071,20 @@
             "from": "ChartSelectionGestureProps",
             "kind": "enum",
             "group": "selection-gesture"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+            "from": "ChartEditingProps"
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button. Shading (`AreaBand`) and a waterfall's `callouts` are not parts: neither can be selected or moved.",
+            "from": "ChartEditingProps"
           }
         ],
         "variants": null,
@@ -14413,8 +15192,8 @@
           {
             "name": "dateFormat",
             "optional": true,
-            "type": "DateFormatPreset | ((value: Date) => string)",
-            "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), or a formatter function for full control. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
+            "type": "DateFormatPreset | Intl.DateTimeFormatOptions | ((value: Date) => string)",
+            "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), an `Intl.DateTimeFormat` options object (`{ month: \"long\" }`: plain JSON, follows the locale's own order), or a formatter function for full control. It shapes this axis' ticks; the tooltip keeps its fuller date. A `timeZone` here therefore moves the ticks alone: for the whole chart set `ChartConfigProvider`'s `dateOptions` (a `ChartSpec` does that for you). It is ignored when any x value is a date without a time (`\"2026-07-01\"`). Options `Intl` refuses are ignored with a development warning: the automatic rung stays. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
             "kind": "enum"
           },
           {
@@ -15135,6 +15914,16 @@
         "id": "charts-composedchart--stacked-bars",
         "name": "Stacked Bars",
         "description": "Two bar series stacked, plus a trend line."
+      },
+      {
+        "id": "charts-composedchart--stacked-negative",
+        "name": "Stacked Negative",
+        "description": "Losses stack down from zero while gains stack up, so a negative part never eats into the parts after it, and the net line shares the same axis."
+      },
+      {
+        "id": "charts-composedchart--grouped-negative",
+        "name": "Grouped Negative",
+        "description": "The same months side by side: every bar starts at the zero line, whatever its sign."
       },
       {
         "id": "charts-composedchart--loading",
@@ -16224,12 +17013,19 @@
       {
         "name": "DumbbellChart",
         "extends": [
+          "ChartEditingProps",
           "ChartSelectionProps",
           "ChartInteractionProps",
           "FrameSizeGroupProps",
           "Pick<ChartStateGroupProps, \"status\">"
         ],
         "props": [
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part was selected: a legend entry or an annotation with an `id`. A row compares two measures, so a click on it stays a datapoint click and reports no series; the axes here are not selectable."
+          },
           {
             "name": "messages",
             "optional": true,
@@ -16421,6 +17217,13 @@
             "description": "Per-row colour override — return a `var(--…)` token to recolour that row's connector/markers/labels, or `undefined` to keep the row on the resolved `palette`. The one seam an \"argument, not a chart\" infographic needs to emphasise a row or two (a status tone) while the rest stay on the shared palette — never a second palette, since most rows should read as unremarkable, not as a competing category. Unset (default) is byte-identical to today's per-row palette colouring."
           },
           {
+            "name": "highlightKey",
+            "optional": true,
+            "type": "ChartHighlightKey<DumbbellRow>",
+            "description": "The row this chart is about, by its `category` value, or a test for more than one: it keeps its paint and the marks of the other rows dim. Every label stays at full strength. Default: none.",
+            "kind": "union"
+          },
+          {
             "name": "valueFormat",
             "optional": true,
             "type": "ChartValueFormat",
@@ -16511,6 +17314,13 @@
             "type": "string",
             "description": "`legend`'s end-marker entry label, two-marker variants only. Default: `endKey`.",
             "kind": "string"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+            "from": "ChartEditingProps"
           },
           {
             "name": "selectionStates",
@@ -16747,6 +17557,84 @@
         "id": "charts-dumbbellchart--legend-placement",
         "name": "Legend, placement and hover",
         "description": "`legend` replaces the always-on corner colour key above with the shared container-legend engine — same three rows, now placement-aware and with a real hover: pointing at a row dims every OTHER key's dots, on every row."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/charts/editing": {
+    "section": "components",
+    "slug": "editing",
+    "name": "Editing",
+    "title": "Charts/Editing",
+    "group": "Analytics and Interaction",
+    "package": "charts",
+    "component": "ChartAnnotations",
+    "importFrom": "@elabs-ai/components-charts",
+    "docsId": "charts-editing--docs",
+    "file": "packages/charts/src/charts/annotations/chart-editing.stories.tsx",
+    "summary": "Two opt-in callbacks for an authoring surface.",
+    "question": "",
+    "about": "",
+    "intent": null,
+    "api": [
+      {
+        "name": "ChartAnnotations",
+        "extends": ["Omit<SVGProps<SVGGElement>, \"children\">"],
+        "props": [
+          {
+            "name": "annotations",
+            "optional": false,
+            "type": "readonly ChartAnnotation[]",
+            "description": "The annotations, in reading order (the narrow key numbers them in this order)."
+          },
+          {
+            "name": "layer",
+            "optional": true,
+            "type": "ChartAnnotationsLayer",
+            "description": "`back` paints ranges (behind the marks), `front` paints lines, rows, notes and narrow markers (over the marks), `all` paints both in place. A chart shell that finds this layer among its children paints it twice, `back` first and `front` over the series, so a consumer never sets this."
+          },
+          {
+            "name": "yAxisId",
+            "optional": true,
+            "type": "string | number",
+            "description": "Value axis the `y` positions resolve against. Default: the primary axis."
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "charts-editing--move-and-select",
+        "name": "Move And Select",
+        "description": "A time axis: move the range, the goal line and the note, or select any part."
+      },
+      {
+        "id": "charts-editing--horizontal-bars",
+        "name": "Horizontal Bars",
+        "description": "Horizontal bars: values run along x, and a row note moves from row to row."
+      },
+      {
+        "id": "charts-editing--grouped-rows",
+        "name": "Grouped Rows",
+        "description": "Grouped rows: a row note moves past a group header to the next row."
+      },
+      {
+        "id": "charts-editing--select-series",
+        "name": "Select Series",
+        "description": "Bars and a line in one chart: a click selects the series of the mark under it."
+      },
+      {
+        "id": "charts-editing--stacked-areas",
+        "name": "Stacked Areas",
+        "description": "Stacked and stream areas: a click selects the band painted there, its edge line included."
+      },
+      {
+        "id": "charts-editing--narrow-markers",
+        "name": "Narrow Markers",
+        "description": "At the narrow tier a note is a numbered marker; the marker is what moves."
       }
     ],
     "block": null,
@@ -18363,6 +19251,12 @@
             "description": "Every row this predicate matches (by its \\`y\\` label) gets a dashed rail around the whole row plus a bold row label -- emphasis for \"the finding is about this ROW\", not just one cell in it (#280). Shape + weight, never hue alone (WCAG 1.4.1). Default \\`undefined\\` -- no row emphasis."
           },
           {
+            "name": "columnHighlight",
+            "optional": true,
+            "type": "(columnLabel: string) => boolean",
+            "description": "The same rail for every column this predicate matches (by its `x` label), with a bold column label. Together with `rowHighlight`, only the cells where both match are outlined: \"the finding is about this CELL\". Ignored on `variant=\"calendar\"`. Default: none."
+          },
+          {
             "name": "showValueHalo",
             "optional": true,
             "type": "boolean",
@@ -18956,6 +19850,7 @@
           "FrameSizeGroupProps",
           "Pick<LegendGroupProps, \"legend\">",
           "Pick<ChartStateGroupProps, \"status\">",
+          "ChartEditingProps",
           "Pick<TooltipGroupProps, \"tooltip\">"
         ],
         "props": [
@@ -19387,6 +20282,20 @@
             "from": "ChartSelectionGestureProps",
             "kind": "enum",
             "group": "selection-gesture"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+            "from": "ChartEditingProps"
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button. Shading (`AreaBand`) and a waterfall's `callouts` are not parts: neither can be selected or moved.",
+            "from": "ChartEditingProps"
           }
         ],
         "variants": null,
@@ -19528,6 +20437,13 @@
             "type": "ChartValueLabels",
             "description": "Automatic value labels (RM-110): `{ placement: \"first\" | \"last\" | \"all\" | \"peaks\", count?, outline?, matchColor?, format? }`. Placed with every other label through one collision pass — a label that cannot be placed is dropped and restated `sr-only`. `labelPeaks={n}` is the alias `{ placement: \"peaks\", count: n }` (exact, uncompacted numbers).",
             "kind": "object"
+          },
+          {
+            "name": "dimmed",
+            "optional": true,
+            "type": "boolean",
+            "description": "Draw this series as context around another one: it rests at a low opacity until the reader points at it or at its legend row. Its name label keeps full contrast. Default: `false`.",
+            "kind": "boolean"
           },
           {
             "name": "dashFromIndex",
@@ -19831,8 +20747,8 @@
           {
             "name": "dateFormat",
             "optional": true,
-            "type": "DateFormatPreset | ((value: Date) => string)",
-            "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), or a formatter function for full control. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
+            "type": "DateFormatPreset | Intl.DateTimeFormatOptions | ((value: Date) => string)",
+            "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), an `Intl.DateTimeFormat` options object (`{ month: \"long\" }`: plain JSON, follows the locale's own order), or a formatter function for full control. It shapes this axis' ticks; the tooltip keeps its fuller date. A `timeZone` here therefore moves the ticks alone: for the whole chart set `ChartConfigProvider`'s `dateOptions` (a `ChartSpec` does that for you). It is ignored when any x value is a date without a time (`\"2026-07-01\"`). Options `Intl` refuses are ignored with a development warning: the automatic rung stays. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
             "kind": "enum"
           },
           {
@@ -20129,6 +21045,11 @@
         "description": ""
       },
       {
+        "id": "charts-linechart--zoom-keeps-the-value-axis",
+        "name": "Zoom Keeps The Value Axis",
+        "description": "Zooming (pinch, Ctrl + wheel, `+` and `0`) moves the x axis only. The value axis keeps the range of all rows, so no pan can push the line off the plot."
+      },
+      {
         "id": "charts-linechart--with-reference-line",
         "name": "With Reference Line",
         "description": "A labelled threshold on the series’ own y-scale — a target, a budget, an SLA. Drawn in `--chart-foreground` with a dash (meaning, not gridline) and a haloed label; it stays outside the reveal clip like `Grid`."
@@ -20212,6 +21133,11 @@
         "id": "charts-linechart--with-reference-band",
         "name": "With Reference Band",
         "description": ""
+      },
+      {
+        "id": "charts-linechart--fill-to-target",
+        "name": "Fill To Target",
+        "description": "`AreaBand from={10}` with `negativeFill` shades a line against a target. The side changes where the drawn curve crosses the target, the lower side is hatched, and a missing week leaves a gap in the shading as it does in the line."
       },
       {
         "id": "charts-linechart--nulls-gap",
@@ -21077,6 +22003,7 @@
           "Pick<LegendGroupProps, \"legend\">",
           "Pick<ChartStateGroupProps, \"status\">",
           "ChartCategoryNavigatorProps",
+          "ChartEditingProps",
           "Pick<TooltipGroupProps, \"tooltip\">"
         ],
         "props": [
@@ -21546,6 +22473,20 @@
             "from": "ChartNavigatorProps",
             "kind": "boolean",
             "group": "category-navigator"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+            "from": "ChartEditingProps"
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button. Shading (`AreaBand`) and a waterfall's `callouts` are not parts: neither can be selected or moved.",
+            "from": "ChartEditingProps"
           }
         ],
         "variants": null,
@@ -21690,6 +22631,14 @@
             "type": "BarHighlightKey",
             "description": "Mark ONE bar as this series' \"hero\": it draws in `--chart-foreground` ink while every OTHER bar draws from `palette` instead of `fill` — lieflat's one-hero-bar-in-ink convention. A string/number is matched against the bar's category value; a function receives `(datum, index)`. Default: off (every bar draws `fill`).",
             "kind": "union"
+          },
+          {
+            "name": "highlightMode",
+            "optional": true,
+            "type": "\"ink\" | \"dim\"",
+            "description": "How `highlightKey` sets the hero apart. `\"ink\"` (default): the hero draws in `--chart-foreground` and the others from `palette`. `\"dim\"`: every bar keeps its own fill (and `fillStyle`), and the others step back to a low opacity — use it when the colour carries the series, as in a grouped or stacked chart. A function `highlightKey` that matches nothing dims the whole series.",
+            "defaultValue": "\"ink\"",
+            "kind": "enum"
           },
           {
             "name": "palette",
@@ -22509,7 +23458,31 @@
       ],
       "dataShapes": ["many numeric dimensions compared across entities at once"],
       "avoidWhen": "more than about 2 entities need per-entity detail — use small-multiple radar",
-      "avoidWhens": ["more than about 2 entities need per-entity detail — use small-multiple radar"]
+      "avoidWhens": [
+        "more than about 2 entities need per-entity detail — use small-multiple radar"
+      ],
+      "targets": [
+        {
+          "from": {
+            "prop": "entity"
+          },
+          "id": "entity",
+          "label": "Entity",
+          "max": 1,
+          "min": 1,
+          "role": "dimension"
+        },
+        {
+          "from": {
+            "prop": "dimensions"
+          },
+          "id": "axes",
+          "label": "Axes",
+          "max": 6,
+          "min": 3,
+          "role": "measure"
+        }
+      ]
     },
     "api": [
       {
@@ -23408,6 +24381,12 @@
             "optional": true,
             "type": "number",
             "description": "Paper-seam stroke (px) between this slice and its neighbors — RM-030's `seams`. Injected automatically by `PieChart` via `cloneElement` when its `seams` prop is > 0. Default: no stroke (today's behavior)."
+          },
+          {
+            "name": "dimmed",
+            "optional": true,
+            "type": "boolean",
+            "description": "This slice is context around a highlighted one, so it rests dimmed. Default: false"
           }
         ],
         "variants": null,
@@ -24597,7 +25576,7 @@
             "name": "margin",
             "optional": true,
             "type": "Partial<Margin>",
-            "description": "Chart margins"
+            "description": "Chart margins. Default: 180 px left and right for the labels; below 768 px only what the names need, at most a quarter of the width per side."
           },
           {
             "name": "animationDuration",
@@ -24952,6 +25931,11 @@
         "description": ""
       },
       {
+        "id": "charts-sankeychart--phone-width",
+        "name": "Phone Width",
+        "description": "In a phone-sized box the labels take at most a quarter of the width per side. A long name is shortened; the hover box and the text a screen reader gets keep it in full. An explicit `margin` still wins."
+      },
+      {
         "id": "charts-sankeychart--threads",
         "name": "Threads",
         "description": ""
@@ -25024,6 +26008,7 @@
       {
         "name": "ScatterChart",
         "extends": [
+          "ChartEditingProps",
           "ChartSelectionProps",
           "ChartSelectionGestureProps",
           "FrameSizeGroupProps",
@@ -25032,6 +26017,12 @@
           "Pick<TooltipGroupProps, \"tooltip\">"
         ],
         "props": [
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part was selected: an axis, a legend entry or an annotation with an `id`. A click on a point reports no series: this chart has no per-point targets, so a series is reachable through its legend entry only."
+          },
           {
             "name": "data",
             "optional": false,
@@ -25183,6 +26174,13 @@
             "type": "ChartPalette",
             "description": "Colour ramp for the series (RM-186): each `Scatter` that sets no `fill` / `stroke` of its own takes the next colour of `resolvePalette(palette, n)`. Unset: series cycle the twelve categorical colours, as before.",
             "kind": "enum"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+            "from": "ChartEditingProps"
           },
           {
             "name": "selectionStates",
@@ -25625,8 +26623,8 @@
           {
             "name": "dateFormat",
             "optional": true,
-            "type": "DateFormatPreset | ((value: Date) => string)",
-            "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), or a formatter function for full control. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
+            "type": "DateFormatPreset | Intl.DateTimeFormatOptions | ((value: Date) => string)",
+            "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), an `Intl.DateTimeFormat` options object (`{ month: \"long\" }`: plain JSON, follows the locale's own order), or a formatter function for full control. It shapes this axis' ticks; the tooltip keeps its fuller date. A `timeZone` here therefore moves the ticks alone: for the whole chart set `ChartConfigProvider`'s `dateOptions` (a `ChartSpec` does that for you). It is ignored when any x value is a date without a time (`\"2026-07-01\"`). Options `Intl` refuses are ignored with a development warning: the automatic rung stays. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
             "kind": "enum"
           },
           {
@@ -26446,6 +27444,7 @@
           "Pick<LegendGroupProps, \"legend\">",
           "Pick<ChartStateGroupProps, \"status\">",
           "ChartCategoryNavigatorProps",
+          "ChartEditingProps",
           "Pick<TooltipGroupProps, \"tooltip\">"
         ],
         "props": [
@@ -26915,6 +27914,20 @@
             "from": "ChartNavigatorProps",
             "kind": "boolean",
             "group": "category-navigator"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+            "from": "ChartEditingProps"
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button. Shading (`AreaBand`) and a waterfall's `callouts` are not parts: neither can be selected or moved.",
+            "from": "ChartEditingProps"
           }
         ],
         "variants": null,
@@ -27059,6 +28072,14 @@
             "type": "BarHighlightKey",
             "description": "Mark ONE bar as this series' \"hero\": it draws in `--chart-foreground` ink while every OTHER bar draws from `palette` instead of `fill` — lieflat's one-hero-bar-in-ink convention. A string/number is matched against the bar's category value; a function receives `(datum, index)`. Default: off (every bar draws `fill`).",
             "kind": "union"
+          },
+          {
+            "name": "highlightMode",
+            "optional": true,
+            "type": "\"ink\" | \"dim\"",
+            "description": "How `highlightKey` sets the hero apart. `\"ink\"` (default): the hero draws in `--chart-foreground` and the others from `palette`. `\"dim\"`: every bar keeps its own fill (and `fillStyle`), and the others step back to a low opacity — use it when the colour carries the series, as in a grouped or stacked chart. A function `highlightKey` that matches nothing dims the whole series.",
+            "defaultValue": "\"ink\"",
+            "kind": "enum"
           },
           {
             "name": "palette",
@@ -30473,6 +31494,7 @@
       {
         "name": "WaterfallChart",
         "extends": [
+          "ChartEditingProps",
           "ChartInteractionProps<WaterfallStep>",
           "ChartSelectionProps<WaterfallRow>",
           "FrameSizeGroupProps",
@@ -30480,6 +31502,12 @@
           "Pick<ValueFormatGroupProps, \"valueFormat\">"
         ],
         "props": [
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part was selected: an axis or an annotation with an `id`. Every bar is a step of one running total, so a click on a bar stays a datapoint click and reports no series."
+          },
           {
             "name": "messages",
             "optional": true,
@@ -30614,6 +31642,13 @@
             "kind": "color"
           },
           {
+            "name": "stepFillStyle",
+            "optional": true,
+            "type": "WaterfallStepFillStyle",
+            "description": "Hatch one kind of step in its own fill: `{ decrease: \"hatch\" }` tells a loss from a gain without colour. Not applied to `unit` rungs. Default: every kind solid.",
+            "kind": "object"
+          },
+          {
             "name": "unit",
             "optional": true,
             "type": "number",
@@ -30625,6 +31660,13 @@
             "optional": true,
             "type": "ChartValueFormat",
             "description": "Value/label format. Default `\"compact\"`.",
+            "kind": "union"
+          },
+          {
+            "name": "highlightKey",
+            "optional": true,
+            "type": "ChartHighlightKey<WaterfallStep>",
+            "description": "The step this chart is about, by `label`, or a test for more than one: it keeps its fill and the other steps dim. Every value label stays at full strength. Default: none.",
             "kind": "union"
           },
           {
@@ -30714,6 +31756,13 @@
             "type": "ChartPalette",
             "description": "Colour ramp for the steps (RM-186): increases take the palette's gain colour and decreases its loss colour (`\"diverging\"` is the sign pair, any other palette its first two colours). `positiveFill` / `negativeFill` still win. Unset: `--chart-1` / `--chart-2`, as before.",
             "kind": "enum"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+            "from": "ChartEditingProps"
           },
           {
             "name": "onDatapointClick",
@@ -33529,7 +34578,7 @@
       {
         "id": "data-columnpicker--custom-label",
         "name": "Custom Label",
-        "description": "The trigger label is overridable when \"Columns\" is the wrong word for the domain."
+        "description": "The trigger label is overridable when \"Columns\" is the wrong word for the domain. Ends open, so the axe run after the play checks the menu."
       }
     ],
     "block": null,
@@ -34187,6 +35236,16 @@
         "description": "Tab into the grid, then use the arrow keys; Shift+arrows or a drag select a range."
       },
       {
+        "id": "data-datagrid--column-menu-open",
+        "name": "Column Menu Open",
+        "description": "The column menu (Alt+↓ on a header). Ends open, so the axe run checks the menu."
+      },
+      {
+        "id": "data-datagrid--cell-menu-open",
+        "name": "Cell Menu Open",
+        "description": "The right-click menu on a cell. Ends open, so the axe run checks the menu."
+      },
+      {
         "id": "data-datagrid--virtualized",
         "name": "Virtualized",
         "description": "20,000 rows, virtualized: arrow keys and Page Up / Down scroll the focused cell into view."
@@ -34204,7 +35263,7 @@
       {
         "id": "data-datagrid--filtering",
         "name": "Filtering",
-        "description": "Every header has a filter button: text conditions (Trade), a value checklist with counts (Desk, Side, Trader), number conditions (Quantity … P&L), dates with relative ranges (Trade date) and yes / no (Settled). The floating row under the headers filters as you type — try `>5000` in Quantity or `-1000..0` in P&L. Active filters show as chips above the grid."
+        "description": "Every header has a filter button: text conditions (Trade), a value checklist with counts (Desk, Side, Trader), number conditions (Quantity … P&L), dates with relative ranges (Trade date) and yes / no (Settled). The floating row under the headers filters as you type — try `>5000` in Quantity or `-1000..0` in P&L. Active filters show as chips above the grid. Ends with the Desk filter open, so the axe run after the play checks the panel."
       },
       {
         "id": "data-datagrid--filtering-large",
@@ -35113,6 +36172,16 @@
         "id": "data-datatable--exact-search",
         "name": "Exact Search",
         "description": "`searchMode=\"exact\"` matches a whole cell value (case-insensitive) instead of a substring: \"lyon\" finds Lyon, \"ly\" finds nothing."
+      },
+      {
+        "id": "data-datatable--bullet-cells",
+        "name": "Bullet Cells",
+        "description": "A bullet per row: the bar is the value, the tick its target. Every row shares one scale, so bars and ticks compare down the column. The second column adds bands; the last row has no target and draws no tick."
+      },
+      {
+        "id": "data-datatable--bullet-cells-past-the-range",
+        "name": "Bullet Cells Past The Range",
+        "description": "A fixed `range`, with numbers past it: an arrow outside the track instead of a full bar with the tick on its end, which would read as “target met”. The larger of two numbers past the same end stands further out."
       }
     ],
     "block": null,
@@ -35173,7 +36242,7 @@
       {
         "id": "data-facetfilter--with-selection",
         "name": "With Selection",
-        "description": "With a selection the trigger carries a count badge and the menu gains \"Clear filters\"."
+        "description": "With a selection the trigger carries a count badge and the menu gains \"Clear filters\". Ends open, so the axe run after the play checks the menu."
       },
       {
         "id": "data-facetfilter--toolbar-alignment",
@@ -39631,7 +40700,7 @@
             "name": "value",
             "optional": true,
             "type": "string",
-            "description": "Controlled markdown value. Pair with `onChange`."
+            "description": "Controlled markdown value. Pair with `onChange`. To show another file, change both in the same render, and add a `key` per file if two can hold the same text."
           },
           {
             "name": "defaultValue",
@@ -39643,7 +40712,7 @@
             "name": "onChange",
             "optional": true,
             "type": "(markdown: string) => void",
-            "description": "Fires on every edit with the full markdown document."
+            "description": "Fires with the full markdown document, up to 200 ms after an edit. If `value` changes before that, the edit goes to the `onChange` passed with the old `value`."
           },
           {
             "name": "readOnly",
@@ -39747,6 +40816,11 @@
         "id": "editor-markdowneditor--focus-indicator",
         "name": "Keyboard focus",
         "description": "#309 — the editable's own compound focus indicator. Resolves the governing theme element FROM THE SUBJECT (`el.closest(\"[data-theme]\")`, never a guessed ancestor — quality-gates.md § Theme-safe), reads RESOLVED computed values (not the class string — a class-string assertion passed on the previous, invisible wrapper ring, which is exactly how this shipped), and asserts at least one of the indicator's two layers clears 3:1 against the ground the editable sits on. `markdown-editor.focus.test.ts` locks the stylesheet TEXT; this is the rendered-surface proof."
+      },
+      {
+        "id": "editor-markdowneditor--directive-with-raw-html",
+        "name": "Directive With Raw Html",
+        "description": "Raw HTML inside a directive is shown as its source and kept when saving."
       },
       {
         "id": "editor-markdowneditor--custom-directive-views",
@@ -44124,6 +45198,11 @@
         "description": ""
       },
       {
+        "id": "forms-select--open-list",
+        "name": "Open list with groups",
+        "description": "Every part of the list: group labels, a separator, a disabled option and the selected one. Ends open, so the axe run after the play checks the list."
+      },
+      {
         "id": "forms-select--clipped-value-gets-title",
         "name": "Clipped Value Gets Title",
         "description": "A long, composed value clipped by `line-clamp-1`, recovered on mouse hover by the automatic native `title` — the zero-extra-code path. The trigger measures its own content, so the `title` appears here and NOT on a short value (see `Default`, which has none). `aria-label` is on the trigger because the value is not a name: the `title` is a hover affordance, never the field's label."
@@ -45469,6 +46548,11 @@
         "id": "foundations-theming--dials",
         "name": "Orthogonal dials",
         "description": ""
+      },
+      {
+        "id": "foundations-theming--region-overlays",
+        "name": "Overlays in a themed region",
+        "description": "A dark region in a light page: what opens from the region keeps the region's look."
       }
     ],
     "block": null,
@@ -51408,6 +52492,11 @@
         "id": "navigation-navnotifications--custom-trigger-class",
         "name": "Custom Trigger Class",
         "description": "`className` styles the component ROOT — the bell trigger — and merges LAST, so a caller-supplied radius replaces the shipped `rounded-full`."
+      },
+      {
+        "id": "navigation-navnotifications--menu-open",
+        "name": "Menu Open",
+        "description": "The open list. Ends open, so the axe run after the play checks the entries."
       }
     ],
     "block": null,
@@ -52311,6 +53400,11 @@
         "id": "overlays-contextmenu--keyboard-focus-indicator",
         "name": "Keyboard focus",
         "description": "Locks WCAG 1.4.11 keyboard-focus contrast (#308): a menu item's `focus:bg-accent` fill alone is not a visible indicator (~1.17–1.40:1 against `--popover`). Moving focus with the keyboard must additionally paint a compound ring (`focus-ring-inset`): a real `boxShadow` layer, or a non-zero, non-`none` `outline`."
+      },
+      {
+        "id": "overlays-contextmenu--open-with-every-part",
+        "name": "Open, every part",
+        "description": "Every part in one menu, with the submenu open. Ends open, so the axe run after the play checks the contents."
       }
     ],
     "block": null,
@@ -52642,6 +53736,11 @@
         "id": "overlays-dropdownmenu--keyboard-focus-indicator",
         "name": "Keyboard focus",
         "description": "Locks WCAG 1.4.11 keyboard-focus contrast (#308): a menu item's `focus:bg-accent` fill alone measures ~1.17–1.40:1 against `--popover` in both themes — not a visible indicator. Moving focus with the keyboard must additionally paint a compound ring (`focus-ring-inset`): a real `boxShadow` layer, or a non-zero, non-`none` `outline`."
+      },
+      {
+        "id": "overlays-dropdownmenu--open-with-every-part",
+        "name": "Open, every part",
+        "description": "Every part in one menu, with the submenu open. Ends open, so the axe run after the play checks the contents."
       }
     ],
     "block": null,
@@ -63953,6 +65052,18 @@
             "description": "@default \"TB\""
           },
           {
+            "name": "syncViewports",
+            "optional": true,
+            "type": "boolean",
+            "description": "Side by side, panning or zooming one map moves the other the same way; \"Fit view\" fits each map to its own content. No effect on a superimposed comparison. @default true"
+          },
+          {
+            "name": "layoutEngine",
+            "optional": true,
+            "type": "ProcessMapProps[\"layoutEngine\"]",
+            "description": "Forwarded to every map. `\"elk\"` keeps room for the label pills, so none sits on an activity or on another pill; it needs the optional peer elkjs. @default \"dagre\""
+          },
+          {
             "name": "loading",
             "optional": true,
             "type": "boolean",
@@ -63973,17 +65084,27 @@
       {
         "id": "process-processcompare--side-by-side",
         "name": "Side By Side",
-        "description": "Two independent panes, one shared abstraction slider above both."
+        "description": "Two maps that pan and zoom together, one shared abstraction slider above both."
       },
       {
         "id": "process-processcompare--superimposed",
         "name": "Superimposed",
-        "description": "One map over the union of both graphs, with the diff legend and diff-labelled titles."
+        "description": "One map over both runs. Every activity and transition is marked as common, only before or only after, and what both runs have prints its change."
+      },
+      {
+        "id": "process-processcompare--superimposed-default-layout",
+        "name": "Superimposed Default Layout",
+        "description": "The default layout on a discovered log. It reserves no room for labels, so one may reach over the edge of a card; it then lies on top, and its state mark and number stay readable."
+      },
+      {
+        "id": "process-processcompare--narrow-panel",
+        "name": "Narrow Panel",
+        "description": "The same pair in a narrow panel on a wide screen: the two maps stack."
       },
       {
         "id": "process-processcompare--before-after",
         "name": "Before After",
-        "description": "The named use case: a \"Before\"/\"After\" pair from the same process, toggled into the accessible table twin, which both sides always share (RM-064's own contract — the same numbers the canvas draws, never a second source of truth)."
+        "description": "The same pair side by side. The table view switches both sides at once."
       },
       {
         "id": "process-processcompare--no-overlap",
@@ -64384,6 +65505,12 @@
             "optional": true,
             "type": "ConformanceResult",
             "description": "A replay result (RM-061's `tokenReplay`) to overlay (RM-062). When given, every node and edge carries `data-conformance=\"both\" | \"logOnly\" | \"modelOnly\"` — additive to `data-selection` — painted as a status tone PLUS a glyph and a line style, with the state's word in the accessible name and a Conformance column in the table twin. Omit for today's map, unchanged. Usually reached through `ConformanceOverlay`."
+          },
+          {
+            "name": "comparison",
+            "optional": true,
+            "type": "ProcessMapComparison",
+            "description": "A comparison of two graphs to mark on the map (RM-064), where `graph` is their union. Every node and edge it names carries `data-diff-state=\"common\" | \"aOnly\" | \"bOnly\"`: a glyph plus an outline (nodes) or a line body (edges), the state's words and the change in the accessible name, and two columns in the table twin. Takes precedence over `conformance`. Usually reached through `ProcessCompare`. Omit for the map unchanged. Ignored with `objectCentric`, which draws one line per object type."
           },
           {
             "name": "objectCentric",

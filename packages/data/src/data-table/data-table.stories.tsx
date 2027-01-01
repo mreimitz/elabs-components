@@ -2023,3 +2023,125 @@ export const ExactSearch: Story = {
     await expect(canvasElement.querySelector("tbody tr")).toHaveTextContent("Lyon");
   },
 };
+
+// Bullet cells — #681
+
+const quotaRows = [
+  { team: "North", sales: 128, quota: 120 },
+  { team: "South", sales: 74, quota: 110 },
+  { team: "East", sales: 96, quota: 95 },
+  { team: "West", sales: 41, quota: 80 },
+  { team: "Online", sales: 152, quota: null },
+];
+
+/**
+ * A bullet per row: the bar is the value, the tick its target. Every row shares
+ * one scale, so bars and ticks compare down the column. The second column adds
+ * bands; the last row has no target and draws no tick.
+ */
+export const BulletCells: Story = {
+  render: () => (
+    <div className="w-full max-w-[720px]">
+      <DataTable<(typeof quotaRows)[number], unknown>
+        columns={[
+          { accessorKey: "team", header: "Team" },
+          {
+            accessorKey: "sales",
+            header: "Sales against quota",
+            enableSorting: true,
+            meta: {
+              numeric: true,
+              format: { prefix: "$", suffix: "k" },
+              visual: { kind: "bullet", targetKey: "quota" },
+            },
+          },
+          {
+            id: "banded",
+            accessorFn: (row) => row.sales,
+            header: "With bands",
+            meta: {
+              numeric: true,
+              visual: {
+                kind: "bullet",
+                targetKey: "quota",
+                bands: [
+                  { to: 60, label: "Low" },
+                  { to: 100, label: "Fair" },
+                  { to: 160, label: "Good" },
+                ],
+              },
+            },
+          },
+        ]}
+        data={quotaRows}
+        getRowId={(row) => row.team}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector("tbody td:nth-child(2)")).toHaveTextContent(
+      "$128k, target $120k",
+    );
+    const tracks = [
+      ...canvasElement.querySelectorAll<HTMLElement>(
+        'tbody td:nth-child(2) [data-slot="bullet-cell-track"]',
+      ),
+    ].map((el) => Math.round(el.getBoundingClientRect().width));
+    await expect(new Set(tracks).size).toBe(1);
+    // North passed its quota: the tick stands inside the bar, and shows past it top and bottom.
+    const rect = (part: string) =>
+      canvasElement
+        .querySelector<HTMLElement>(`tbody td:nth-child(2) [data-slot="bullet-cell-${part}"]`)!
+        .getBoundingClientRect();
+    await expect(rect("target").right).toBeLessThan(rect("bar").right);
+    await expect(rect("target").height).toBeGreaterThan(rect("bar").height);
+  },
+};
+
+/**
+ * A fixed `range`, with numbers past it: an arrow outside the track instead of
+ * a full bar with the tick on its end, which would read as “target met”. The
+ * larger of two numbers past the same end stands further out.
+ */
+export const BulletCellsPastTheRange: Story = {
+  render: () => (
+    <div className="w-full max-w-[480px]">
+      <DataTable
+        columns={[
+          { accessorKey: "case", header: "Case" },
+          {
+            accessorKey: "done",
+            header: "Done, scale 0 to 100",
+            meta: {
+              numeric: true,
+              visual: { kind: "bullet", targetKey: "goal", range: [0, 100] },
+            },
+          },
+        ]}
+        data={[
+          { case: "Met at the end", done: 100, goal: 100 },
+          { case: "Target out of reach", done: 100, goal: 150 },
+          { case: "Value past the end", done: 150, goal: 80 },
+          { case: "Both past, met", done: 150, goal: 120 },
+          { case: "Both past, not met", done: 120, goal: 150 },
+          { case: "Below the start", done: -20, goal: 50 },
+        ]}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const cells = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="bullet-cell"]')];
+    const part = (i: number, name: string) =>
+      cells[i]!.querySelector(`[data-slot="bullet-cell-${name}"]`)?.getBoundingClientRect();
+    const track = (i: number) => part(i, "track")!;
+    // Met: the tick is on the track. Not met: the arrow is past it.
+    await expect(part(0, "target")!.left).toBeLessThan(track(0).right);
+    await expect(part(1, "target-past")!.left).toBeGreaterThanOrEqual(track(1).right - 0.5);
+    await expect(part(3, "value-past")!.left).toBeGreaterThan(part(3, "target-past")!.right);
+    await expect(part(4, "target-past")!.left).toBeGreaterThan(part(4, "value-past")!.right);
+    await expect(part(5, "value-past")!.right).toBeLessThanOrEqual(track(5).left + 0.5);
+    // The marks stay inside their own cell.
+    const cell = cells[4]!.closest("td")!.getBoundingClientRect();
+    await expect(part(4, "target-past")!.right).toBeLessThanOrEqual(cell.right);
+  },
+};

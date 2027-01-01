@@ -29,7 +29,7 @@
  *                           or a cva axis adds reaches the catalog unless it is named there,
  *                           and a nested field that is deprecated is dropped. A named prop
  *                           still inherits its type, default and description.
- *   "shape": "ChartSpec"    on a prop: its nested, closed schema comes from the TypeScript
+ *   "shape": "AnyChartSpec" on a prop: its nested, closed schema comes from the TypeScript
  *                           type (chart-spec-schema.mjs), not from this file. "LinkTarget"
  *                           is where a link goes and "VisibleText" is text that is not blank
  *                           (packages/ai/src/a2ui/core/link.ts, #639). "ImageSource" is an
@@ -449,7 +449,10 @@ export function variantAxes(extendsList, variants) {
 
 /** What a prop's `"shape"` may name. */
 const SHAPES = {
-  ChartSpec: () => chartSpecSchema(),
+  AnyChartSpec: () => chartSpecSchema(),
+  // Without the specs made of connections (#681): what a profile with a `binding` to
+  // `spec.data` takes, since those have no flat rows to bind.
+  ChartSpec: () => chartSpecSchema({ typeName: "ChartSpec" }),
   /** Where a link goes (`core/link.ts`): the one schema for every prop that names a target. */
   LinkTarget: () => structuredClone(A2UI_LINK_TARGET_SCHEMA),
   /** An image by its asset id, never an address. */

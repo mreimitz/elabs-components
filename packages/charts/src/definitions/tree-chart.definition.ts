@@ -45,7 +45,7 @@ export const TREE_CHART = /* @__PURE__ */ defineChart<TreeChartProps>()({
   version: 1,
   label: "Tree",
   description: "A hierarchy of membership only, as a node-link tree.",
-  specTypes: [],
+  specTypes: ["tree"],
   groups: [messagesGroup, a11yGroup, interactionCommons.group],
   fields: {
     data: looseFieldFor<TreeChartProps["data"]>()(

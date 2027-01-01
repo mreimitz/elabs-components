@@ -102,7 +102,13 @@ const PILL_HEIGHT = 24;
 function pillSize(edges: readonly ProcessMapEdge[]): { width: number; height: number } {
   let characters = 0;
   for (const { data } of edges) {
-    const text = [data?.label, data?.secondaryLabel].filter(Boolean).join(" ");
+    const text = [
+      data?.label,
+      data?.secondaryLabel,
+      data?.diff && `✓ · ${data.diff.changeText ?? ""}`,
+    ]
+      .filter(Boolean)
+      .join(" ");
     characters = Math.max(characters, text.length);
   }
   return {
@@ -283,7 +289,10 @@ export function useProcessLayout({
       const started = performance.now();
       const layoutOptions = {
         direction,
-        nodeSpacing: NODE_SPACING,
+        // A comparison widens the pills, and dagre reserves nothing for them.
+        nodeSpacing: currentEdges.some(({ data }) => data?.diff)
+          ? Math.max(NODE_SPACING, pillSize(currentEdges).width)
+          : NODE_SPACING,
         rankSpacing: RANK_SPACING[direction],
       };
       const settle = (

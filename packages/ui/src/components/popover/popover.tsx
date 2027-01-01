@@ -1,6 +1,9 @@
+"use client";
+
 import { forwardRef, type ComponentPropsWithoutRef, type ElementRef } from "react";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import { cn } from "../../lib/cn";
+import { useThemeScopeProps } from "../../lib/use-theme-scope-props";
 
 export const Popover = PopoverPrimitive.Root;
 export const PopoverTrigger = PopoverPrimitive.Trigger;
@@ -10,6 +13,7 @@ export const PopoverContent = forwardRef<
   ElementRef<typeof PopoverPrimitive.Content>,
   ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>
 >(function PopoverContent({ className, align = "center", sideOffset = 4, ...props }, ref) {
+  const scopedProps = useThemeScopeProps(props);
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Content
@@ -23,7 +27,7 @@ export const PopoverContent = forwardRef<
           "data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2",
           className,
         )}
-        {...props}
+        {...scopedProps}
       />
     </PopoverPrimitive.Portal>
   );

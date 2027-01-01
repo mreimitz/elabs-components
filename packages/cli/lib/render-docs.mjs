@@ -459,6 +459,10 @@ export function renderLlmsHub(manifest, { siteOrigin = HOSTED_DOCS_URL, siteRout
     `- Templates (whole screens, copy-own): ${siteOrigin}/llms/templates — every template's ` +
       "scenario, the views it shows, the blocks and packages it is made of, and the one command that copies it in",
   );
+  lines.push(
+    `- Release notes: ${siteOrigin}/releases.md — what changed in each version, what to do when you ` +
+      "upgrade, and what comes next",
+  );
   lines.push(`- Docs site: ${storybookUrl} (Storybook — every component, live, in every theme)`);
   lines.push(`- Discovery: ${siteOrigin}/.well-known/mcp.json`);
   lines.push("- Manifest: `brand-ui.manifest.json` (machine-readable ground truth)");
