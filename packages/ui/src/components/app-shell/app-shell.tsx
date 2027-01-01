@@ -129,7 +129,8 @@ function NavDrawer({ children }: { children: ReactNode }) {
         aria-describedby={undefined}
         onClick={closeOnLink}
         // Same chrome as Sidebar's mobile drawer, but as wide as the node itself.
-        className="w-fit max-w-[calc(100vw-3rem)] min-w-56 border-0 bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+        // The ring: in a drawer of links only, Radix focuses the panel first.
+        className="w-fit max-w-[calc(100vw-3rem)] min-w-56 border-0 bg-sidebar p-0 text-sidebar-foreground focus-ring-inset [&>button]:hidden"
       >
         <SheetTitle className="sr-only">{t("ui.appShell.navigation")}</SheetTitle>
         <div className="flex h-full *:grow">{children}</div>

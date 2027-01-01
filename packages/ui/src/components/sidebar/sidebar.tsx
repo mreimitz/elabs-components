@@ -259,6 +259,9 @@ export const Sidebar = forwardRef<
 ) {
   const { isMobile, openMobile, setOpenMobile, open, setOpen } = useSidebar();
   const { t } = useLocale();
+  // The mobile Sheet has no `SheetTrigger` (any `SidebarTrigger` may open it), so
+  // Radix cannot know where focus came from: remember it and give it back.
+  const openedFromRef = useRef<HTMLElement | null>(null);
 
   // The collapse mechanism (gap spacer + fixed slide) is the canonical
   // useCollapsiblePanel hook (#190, research 09 §B.2) — Sidebar passes its
@@ -304,6 +307,13 @@ export const Sidebar = forwardRef<
             data-mobile="true"
             side={side}
             className="w-[var(--sidebar-width)] bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+            onOpenAutoFocus={() => {
+              openedFromRef.current = document.activeElement as HTMLElement | null;
+            }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              openedFromRef.current?.focus();
+            }}
             style={{ "--sidebar-width": SIDEBAR_WIDTH_MOBILE } as CSSProperties}
           >
             <SheetHeader className="sr-only">

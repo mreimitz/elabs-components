@@ -261,6 +261,11 @@ describe("AppShell — mobile navigation (#review 2.1: sidebar disappears below 
     await user.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
 
     expect(await screen.findByRole("button", { name: "Dashboard" })).toBeInTheDocument();
+
+    // Its Sheet has no trigger of its own, so the Sidebar hands focus back itself.
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Toggle Sidebar" })).toHaveFocus();
   });
 
   const setWidth = (value: number) =>
