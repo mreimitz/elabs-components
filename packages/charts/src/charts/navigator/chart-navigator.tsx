@@ -213,7 +213,7 @@ export const ChartNavigator = forwardRef<HTMLDivElement, ChartNavigatorStripProp
     },
     forwardedRef,
   ) {
-    const { t, locale } = useChartLocale();
+    const { t, locale, dateOptions } = useChartLocale();
     const breakpoint = useChartBreakpoint();
     const vertical = orientation === "vertical";
     const thickness = thicknessProp ?? navigatorThickness(scrollbar, breakpoint);
@@ -279,14 +279,18 @@ export const ChartNavigator = forwardRef<HTMLDivElement, ChartNavigatorStripProp
           return t("charts.navigator.row", { row, total });
         }
         const withTime = dataStep > 0 && dataStep < 86_400_000;
-        return getDateFormat(locale, {
-          year: "numeric",
-          month: "short",
-          day: "numeric",
-          ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
-        }).format(new Date(value));
+        return getDateFormat(
+          locale,
+          {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+            ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
+          },
+          dateOptions,
+        ).format(new Date(value));
       },
-      [dataStep, extent, kind, locale, t],
+      [dataStep, dateOptions, extent, kind, locale, t],
     );
 
     const [announcement, setAnnouncement] = useState("");

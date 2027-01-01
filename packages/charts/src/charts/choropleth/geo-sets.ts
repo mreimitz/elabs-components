@@ -32,30 +32,34 @@ export interface ChartGeoSet {
 }
 
 /** The names that work without registering anything. */
-export type BundledGeoName = "world" | "us-states";
+export type BundledGeoName = "world" | "us-states-schematic" | "us-states";
+
+const US_STATES_SCHEMATIC: ChartGeoSet = {
+  load: () =>
+    import("./us-states-fixture").then(({ usStatesData }) => ({
+      ...usStatesData,
+      // The fixture carries a sample `value` for its own stories.
+      features: usStatesData.features.map((feature) => ({
+        ...feature,
+        properties: { id: feature.properties?.id, name: feature.properties?.name },
+      })),
+    })),
+};
 
 /**
  * The bundled maps. Both carry exactly two properties, `id` and `name`.
  *
  * - `world` — 177 countries, Natural Earth 1:110m (public domain). `id` is the ISO 3166-1
  *   NUMERIC code as three digits (`"040"` is Austria): `"AT"` and `"AUT"` do not match.
- * - `us-states` — SCHEMATIC: a square near each of the 50 states' positions, not their
+ * - `us-states-schematic` — a square near each of the 50 states' positions, not their
  *   borders. `id` is the two-letter postal code (`"CA"`).
+ * - `us-states` — the same drawing under its older name. An app can register real boundaries
+ *   under it; `us-states-schematic` still draws the squares then.
  */
 export const BUNDLED_GEO_SETS: Readonly<Record<BundledGeoName, ChartGeoSet>> = {
   world: { load: () => import("./world-fixture").then((m) => m.worldFeatureCollection()) },
-  "us-states": {
-    load: () =>
-      import("./us-states-fixture").then(({ usStatesData }) => ({
-        ...usStatesData,
-        // The fixture carries a sample `value` for its own stories. In a real chart it would
-        // colour a state the data has no row for.
-        features: usStatesData.features.map((feature) => ({
-          ...feature,
-          properties: { id: feature.properties?.id, name: feature.properties?.name },
-        })),
-      })),
-  },
+  "us-states-schematic": US_STATES_SCHEMATIC,
+  "us-states": US_STATES_SCHEMATIC,
 };
 
 export type ChartGeoSets = Readonly<Record<string, ChartGeoSet>>;
@@ -104,39 +108,78 @@ export interface ChartUnmatchedRows {
 }
 
 /**
+ * Data rows the map leaves out because a LATER row names the same region. The fields read as
+ * in {@link ChartUnmatchedRows}; `rows` holds the ones that are not drawn.
+ */
+export type ChartDuplicateRows = ChartUnmatchedRows;
+
+/**
  * Joins rows to regions: `row[row] === feature.properties[feature]`, compared as text, so a
  * numeric code and its string spelling meet. `"id"` falls back to the feature's own GeoJSON
  * `id`. A matched row's fields are merged onto the feature's properties (the row wins), the
  * flat record the choropleth's scale, labels and symbols read. When two rows name one
- * region the last one is drawn.
+ * region the last one is drawn and the others are `duplicates`.
+ *
+ * `dataKeys` are the fields the chart reads as data. Name them for a boundary SET, whose own
+ * properties are facts about the file: a region without a row must not show its `population`
+ * as if it were the chart's. Leave them out for inline GeoJSON, which may carry its values.
  */
 export function joinGeoRows(
   geo: ChartGeoCollection,
   rows: readonly Record<string, unknown>[],
   row: string,
   feature: string,
-): { data: ChartGeoCollection; unmatched: ChartUnmatchedRows } {
+  dataKeys: readonly string[] = [],
+): {
+  data: ChartGeoCollection;
+  unmatched: ChartUnmatchedRows;
+  duplicates: ChartDuplicateRows;
+  /** The regions no row names, as the map file has them. */
+  bare: ChartGeoCollection["features"];
+} {
   const byKey = new Map<string, Record<string, unknown>>();
   for (const entry of rows) {
     const value = entry?.[row];
     if (value !== undefined && value !== null) byKey.set(String(value), entry);
   }
   const regions = new Set<string>();
+  const bare: ChartGeoCollection["features"] = [];
   const features = geo.features.map((region) => {
     const raw = region.properties?.[feature] ?? (feature === "id" ? region.id : undefined);
-    if (raw === undefined || raw === null) return region;
-    regions.add(String(raw));
-    const match = byKey.get(String(raw));
-    return match ? { ...region, properties: { ...region.properties, ...match } } : region;
+    const hasKey = raw !== undefined && raw !== null;
+    if (hasKey) regions.add(String(raw));
+    const match = hasKey ? byKey.get(String(raw)) : undefined;
+    if (!match) bare.push(region);
+    const cleared = dataKeys.some((key) => region.properties && key in region.properties);
+    if (!match && !cleared) return region;
+    const properties = { ...region.properties };
+    if (cleared) for (const key of dataKeys) delete properties[key];
+    return { ...region, properties: { ...properties, ...match } };
   });
-  const lost = rows.filter((entry) => {
+  const isMatched = (entry: Record<string, unknown>) => {
     const value = entry?.[row];
-    return value === undefined || value === null || !regions.has(String(value));
+    return value !== undefined && value !== null && regions.has(String(value));
+  };
+  const report = (lost: readonly Record<string, unknown>[]) => ({
+    rows: lost,
+    values: lost.map((entry) => entry?.[row]),
+    row,
+    feature,
   });
   return {
     data: { ...geo, features },
-    unmatched: { rows: lost, values: lost.map((entry) => entry?.[row]), row, feature },
+    unmatched: report(rows.filter((entry) => !isMatched(entry))),
+    duplicates: report(
+      rows.filter((entry) => isMatched(entry) && byKey.get(String(entry[row])) !== entry),
+    ),
+    bare,
   };
+}
+
+/** The first few values of a report, for a sentence. */
+function shownValues(values: readonly unknown[]): string {
+  const shown = values.slice(0, 5).map((value) => JSON.stringify(value) ?? "(none)");
+  return `${shown.join(", ")}${values.length > shown.length ? ", …" : ""}`;
 }
 
 /** One sentence for whoever wrote the chart. Names the first few keys only. */
@@ -144,10 +187,18 @@ export function unmatchedRowsMessage(
   { rows, values, row, feature }: ChartUnmatchedRows,
   total: number,
 ): string {
-  const shown = values.slice(0, 5).map((value) => JSON.stringify(value) ?? "(none)");
-  const more = values.length > shown.length ? ", …" : "";
   return (
     `${rows.length} of ${total} rows match no region, so the map leaves them out: ` +
-    `"${row}" ${shown.join(", ")}${more} compared with the region property "${feature}"`
+    `"${row}" ${shownValues(values)} compared with the region property "${feature}"`
+  );
+}
+
+export function duplicateRowsMessage(
+  { rows, values, row }: ChartDuplicateRows,
+  total: number,
+): string {
+  return (
+    `${rows.length} of ${total} rows are left out because a later row names the same region: ` +
+    `"${row}" ${shownValues(values)}. Keep one row per region`
   );
 }

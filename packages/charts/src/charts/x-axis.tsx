@@ -206,8 +206,10 @@ export interface XAxisProps {
    * The date-format LADDER (RM-109): a preset from `date-format.ts`
    * (`"year"` → `"yearShort"` → `"month"` → `"day"` → `"weekday"` →
    * `"hour"` → `"minute"`), an `Intl.DateTimeFormat` options object (`{ month:
-   * "long" }`: plain JSON, follows the locale's own order; the hover readout uses the
-   * same options), or a formatter function for full control.
+   * "long" }`: plain JSON, follows the locale's own order), or a formatter function for
+   * full control. It shapes this axis' ticks; the tooltip keeps its fuller date. A
+   * `timeZone` here therefore moves the ticks alone: for the whole chart set
+   * `ChartConfigProvider`'s `dateOptions` (a `ChartSpec` does that for you).
    *
    * Options `Intl` refuses are ignored with a development warning: the automatic rung stays.
    *
@@ -1205,7 +1207,7 @@ const XAxisInner = memo(function XAxisInner({
     innerWidth,
     innerHeight,
   } = useChart();
-  const { locale } = useChartLocale();
+  const { locale, dateOptions } = useChartLocale();
   // RM-187: every fallback date label below prints in the provider locale.
   const { shortDateFmt } = useChartFormatters();
 
@@ -1277,11 +1279,19 @@ const XAxisInner = memo(function XAxisInner({
       );
       return undefined;
     }
-    const format = getDateFormat(locale, options);
+    const format = getDateFormat(locale, options, dateOptions);
     return (date: Date) => format.format(date);
-  }, [dateOptionsKey, locale]);
+  }, [dateOptionsKey, locale, dateOptions]);
   const fixedDateFormat = typeof dateFormat === "function" ? dateFormat : dateOptionsFormat;
-  const datePreset = typeof dateFormat === "string" ? dateFormat : undefined;
+  // An unknown preset would print one fixed shape on every tick.
+  const presetProblem = typeof dateFormat === "string" ? chartDateFormatProblem(dateFormat) : null;
+  if (presetProblem) {
+    warnChartOnce(
+      `XAxis.dateFormat:${String(dateFormat)}`,
+      `[XAxis] dateFormat ${presetProblem}; the automatic date labels are used instead.`,
+    );
+  }
+  const datePreset = typeof dateFormat === "string" && !presetProblem ? dateFormat : undefined;
 
   const ladderPreset = useMemo<DateFormatPreset>(() => {
     if (datePreset !== undefined) {
@@ -1313,15 +1323,17 @@ const XAxisInner = memo(function XAxisInner({
 
   // The axis' own tick formatter for the resolved rung.
   const ladderDateFormat = useMemo(
-    () => fixedDateFormat ?? makeDateFmtForPreset(locale, ladderPreset),
-    [fixedDateFormat, locale, ladderPreset],
+    () => fixedDateFormat ?? makeDateFmtForPreset(locale, ladderPreset, dateOptions),
+    [fixedDateFormat, locale, ladderPreset, dateOptions],
   );
   // Tooltips/hover read the FINER sibling rung (RM-109) — an axis showing
   // "year" ticks still wants a hovered point to read "month", not repeat the
   // same year the visible tick already named.
   const hoveredDateFormat = useMemo(
-    () => fixedDateFormat ?? makeDateFmtForPreset(locale, finerDateFormatPreset(ladderPreset)),
-    [fixedDateFormat, locale, ladderPreset],
+    () =>
+      fixedDateFormat ??
+      makeDateFmtForPreset(locale, finerDateFormatPreset(ladderPreset), dateOptions),
+    [fixedDateFormat, locale, ladderPreset, dateOptions],
   );
 
   // #352: on a band/linear axis the scale's domain holds SYNTHETIC instants, so

@@ -59,6 +59,7 @@ import {
   joinGeoRows,
   knownGeoNames,
   unknownGeoMessage,
+  duplicateRowsMessage,
   unmatchedRowsMessage,
 } from "../charts/choropleth/geo-sets";
 import { CHART_DEFINITIONS } from "../definitions/registry";
@@ -489,7 +490,7 @@ function validateChartSpecInner(
   } else if (type === "choropleth" && Array.isArray((s.geo as ChartGeoCollection)?.features)) {
     // A named set loads on demand, so only an inline map can be joined here; `AutoChart`
     // reports the same through `onUnmatchedRows` once a named one arrived.
-    const { unmatched } = joinGeoRows(
+    const { unmatched, duplicates, bare } = joinGeoRows(
       s.geo as ChartGeoCollection,
       rows.filter(isPlainRow),
       s.match?.row ?? s.x,
@@ -498,6 +499,30 @@ function validateChartSpecInner(
     if (unmatched.rows.length > 0) {
       issues.push(
         issue("data", "unmatched-rows", unmatchedRowsMessage(unmatched, rows.length), "warning"),
+      );
+    }
+    if (duplicates.rows.length > 0) {
+      issues.push(
+        issue("data", "duplicate-rows", duplicateRowsMessage(duplicates, rows.length), "warning"),
+      );
+    }
+    // An inline map may carry its values on purpose, so it is drawn as given. With a `match`
+    // the rows are the data, and a number from the file beside them is worth a question.
+    const valueKey = s.scale?.key ?? seriesKeys[0];
+    const own =
+      s.match && valueKey !== undefined
+        ? bare.filter((region) => Number.isFinite(region.properties?.[valueKey]))
+        : [];
+    if (own.length > 0) {
+      issues.push(
+        issue(
+          "geo",
+          "region-own-values",
+          `${own.length} ${own.length === 1 ? "region has" : "regions have"} no data row and ` +
+            `${own.length === 1 ? "shows" : "show"} the number in the map's own ${JSON.stringify(valueKey)} ` +
+            "property as data. Remove that property from the map, or add the rows",
+          "warning",
+        ),
       );
     }
   }

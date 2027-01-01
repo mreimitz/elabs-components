@@ -472,7 +472,7 @@ export function TimeSeriesNavigatorHost({
   } = navigator;
   const facet = useChartFacetScope();
   const breakpoint = useChartBreakpoint();
-  const { locale, t } = useChartLocale();
+  const { locale, dateOptions, t } = useChartLocale();
 
   const explicit = scrollbar === "miniChart" || scrollbar === "bar";
   const windowGiven = windowProp !== undefined || defaultWindow !== undefined;
@@ -589,18 +589,22 @@ export function TimeSeriesNavigatorHost({
   const describeWindow = useCallback(
     (w: NumericWindow) => {
       const step = times ? medianStep(times) : 0;
-      const fmt = getDateFormat(locale, {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-        ...(step > 0 && step < 86_400_000 ? { hour: "2-digit", minute: "2-digit" } : {}),
-      });
+      const fmt = getDateFormat(
+        locale,
+        {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+          ...(step > 0 && step < 86_400_000 ? { hour: "2-digit", minute: "2-digit" } : {}),
+        },
+        dateOptions,
+      );
       return t("charts.navigator.announce", {
         start: fmt.format(new Date(w.start)),
         end: fmt.format(new Date(w.end)),
       });
     },
-    [locale, t, times],
+    [locale, dateOptions, t, times],
   );
   const handleZoomChange = useCallback(
     (next: NumericWindow, meta: NavigatorChangeMeta) => {
@@ -974,7 +978,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   // depends on label TEXT widths only, never on positions, so it is acyclic).
   const breakpoint = useChartBreakpoint();
   const unpaintedStore = useUnpaintedLabelsStore();
-  const { locale } = useChartLocale();
+  const { locale, dateOptions } = useChartLocale();
   const { currency: configCurrency } = useChartConfig();
   const { measure: measureLabel } = useTextMeasurerOf(containerRef);
   const areaStacked = useAreaStacked();
@@ -1102,8 +1106,9 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
         type: xScaleResolution.type,
         xDataKey,
         locale,
+        dateOptions,
       }),
-    [encoderSource, xScaleResolution.type, xDataKey, locale],
+    [encoderSource, xScaleResolution.type, xDataKey, locale, dateOptions],
   );
 
   const bisectDate = useDateBisector(xAccessor);

@@ -51,6 +51,7 @@ import {
   type Responsive,
   warnChartOnceFor,
 } from "../chart-breakpoint";
+import { useChartLocale } from "../chart-locale";
 import { useChartTranslate } from "../chart-messages";
 import type { ChartMessages } from "../props/messages";
 import { ChartMessagesScope } from "../chart-messages";
@@ -432,14 +433,18 @@ const SankeyChartCore = memo(function SankeyChartCore({
   // `value` = its numeric value, so the shared default ("<category>: <value>")
   // already reads as a route + value. This override only adds the one thing
   // the target payload can't carry — CURRENT pin state, which lives here.
+  const { formatNumber } = useChartLocale();
   const threadDatapointLabel = useCallback(
     (point: { index: number; category?: unknown; value?: unknown }) => {
       const category = point.category == null ? "" : String(point.category);
-      const value = point.value == null ? "" : String(point.value);
+      const value =
+        typeof point.value === "number"
+          ? formatNumber(point.value, { maximumFractionDigits: 6 })
+          : String(point.value ?? "");
       const base = `${category}: ${value}`;
       return pinnedLinkIndex === point.index ? `${base}, pinned` : base;
     },
-    [pinnedLinkIndex],
+    [formatNumber, pinnedLinkIndex],
   );
 
   const threads = mode === "threads" ? data.links : EMPTY_THREADS;

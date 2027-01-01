@@ -224,7 +224,9 @@ describe("region sets registered on ChartConfigProvider (#682)", () => {
       </ChartConfigProvider>,
     );
     expect(container.querySelector('[data-kind="unsupported"]')).not.toBeNull();
-    expect(String(warn.mock.calls[0]?.[0])).toContain("world, us-states, at-districts");
+    expect(String(warn.mock.calls[0]?.[0])).toContain(
+      "world, us-states-schematic, us-states, at-districts",
+    );
   });
 
   it.each([
@@ -313,6 +315,139 @@ describe("rows without a region (#682)", () => {
   });
 });
 
+describe("a region without a row (#682)", () => {
+  // The boundary file knows a population of its own; the chart's rows only know region 901.
+  const withOwnNumbers = {
+    ...districts,
+    features: districts.features.map((feature) => ({
+      ...feature,
+      properties: { ...feature.properties, people: 999 },
+    })),
+  };
+  const oneRow = { data: [{ code: 901, people: 120 }] };
+  const names = (container: HTMLElement) =>
+    [...container.querySelectorAll('[role="option"]')].map((el) => el.getAttribute("aria-label"));
+
+  it("a registered set never shows the file's own number as data", async () => {
+    const { container } = render(
+      <ChartConfigProvider
+        value={{ geo: { "at-districts": { load: async () => withOwnNumbers, key: "iso" } } }}
+      >
+        <AutoChart spec={spec(oneRow)} />
+      </ChartConfigProvider>,
+    );
+    await waitFor(() => expect(regions(container)).toHaveLength(2));
+    expect(names(container)).toEqual(["District 901, people: 120", "District 902"]);
+    expect(regions(container)[1]?.getAttribute("fill")).not.toMatch(/--chart-/);
+  });
+
+  it("nor for a region whose row has no value", async () => {
+    const { container } = render(
+      <ChartConfigProvider
+        value={{ geo: { "at-districts": { load: async () => withOwnNumbers, key: "iso" } } }}
+      >
+        <AutoChart spec={spec({ data: [...oneRow.data, { code: 902 }] })} />
+      </ChartConfigProvider>,
+    );
+    await waitFor(() => expect(regions(container)).toHaveLength(2));
+    expect(names(container)[1]).toBe("District 902");
+  });
+
+  it("an inline map is drawn as given, and the validator asks about it", () => {
+    const inline = spec({
+      ...oneRow,
+      geo: withOwnNumbers,
+      match: { row: "code", feature: "iso" },
+    });
+    const { container } = render(<AutoChart spec={inline} />);
+    expect(names(container)[1]).toBe("District 902, people: 999");
+
+    const { ok, issues } = validateChartSpec(inline);
+    expect(ok).toBe(true);
+    expect(issues).toEqual([
+      expect.objectContaining({
+        path: "geo",
+        code: "region-own-values",
+        severity: "warning",
+        message: expect.stringMatching(/^1 region has no data row.*"people"/),
+      }),
+    ]);
+  });
+
+  it("no such warning without a match, or when the file has no such number", () => {
+    const codes = (extra: Record<string, unknown>) =>
+      validateChartSpec(spec({ ...oneRow, ...extra })).issues.map((i) => i.code);
+    expect(codes({ geo: withOwnNumbers })).not.toContain("region-own-values");
+    expect(codes({ geo: districts, match: { row: "code", feature: "iso" } })).not.toContain(
+      "region-own-values",
+    );
+  });
+});
+
+describe("two rows for one region (#682)", () => {
+  const data = [
+    { code: 901, people: 1 },
+    { code: 902, people: 2 },
+    { code: 901, people: 3 },
+  ];
+  const inline = { geo: districts, match: { row: "code", feature: "iso" } };
+
+  it("reports the rows that are not drawn, once, and warns", () => {
+    const onDuplicateRows = vi.fn();
+    const ui = () => (
+      <AutoChart
+        onDuplicateRows={onDuplicateRows}
+        spec={spec({ ...inline, data: data.map((r) => ({ ...r })) })}
+      />
+    );
+    const { rerender } = render(ui());
+    rerender(ui());
+    expect(onDuplicateRows).toHaveBeenCalledTimes(1);
+    expect(onDuplicateRows).toHaveBeenCalledWith({
+      rows: [data[0]],
+      values: [901],
+      row: "code",
+      feature: "iso",
+    });
+    const messages = warn.mock.calls.map(([m]) => String(m));
+    expect(messages.filter((m) => m.includes("1 of 3 rows are left out"))).toHaveLength(1);
+  });
+
+  it("is a validator warning for an inline map", () => {
+    expect(validateChartSpec(spec({ ...inline, data })).issues).toEqual([
+      expect.objectContaining({ code: "duplicate-rows", severity: "warning" }),
+    ]);
+  });
+});
+
+describe("the schematic US map (#682)", () => {
+  const data = [
+    { code: "CA", people: 1 },
+    { code: "TX", people: 2 },
+  ];
+
+  it("us-states draws the same as us-states-schematic", async () => {
+    const shapes = [];
+    for (const geo of ["us-states-schematic", "us-states"]) {
+      const { container, unmount } = render(<AutoChart spec={spec({ geo, data })} />);
+      await waitFor(() => expect(regions(container)).toHaveLength(50));
+      shapes.push(drawn(container));
+      unmount();
+    }
+    expect(shapes[0]).toEqual(shapes[1]);
+    expect(validateChartSpec(spec({ geo: "us-states-schematic", data })).issues).toEqual([]);
+  });
+
+  it("stays the drawing when an app registers real boundaries as us-states", async () => {
+    const { container } = render(
+      <ChartConfigProvider value={{ geo: { "us-states": sets["at-districts"] } }}>
+        <AutoChart spec={spec({ geo: "us-states-schematic", data })} />
+      </ChartConfigProvider>,
+    );
+    await waitFor(() => expect(regions(container)).toHaveLength(50));
+  });
+});
+
 describe("validateChartSpec: region sets (#682)", () => {
   it("knows a name only when told the app's sets", () => {
     expect(validateChartSpec(spec(), { geoNames: ["at-districts"] })).toMatchObject({
@@ -322,7 +457,9 @@ describe("validateChartSpec: region sets (#682)", () => {
     const unknown = validateChartSpec(spec({ geo: "atlantis" }), { geoNames: ["at-districts"] });
     expect(unknown.ok).toBe(false);
     expect(unknown.issues[0]).toMatchObject({ path: "geo", code: "unknown-geo" });
-    expect(unknown.issues[0]?.message).toContain("world, us-states, at-districts");
+    expect(unknown.issues[0]?.message).toContain(
+      "world, us-states-schematic, us-states, at-districts",
+    );
     // Without the list it cannot tell, so it warns instead of refusing.
     expect(validateChartSpec(spec())).toMatchObject({
       ok: true,

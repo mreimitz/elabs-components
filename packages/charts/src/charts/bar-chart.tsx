@@ -111,7 +111,7 @@ import {
   useValueAxisConfigs,
   useValueAxisWarnings,
 } from "./cartesian-shell-hooks";
-import { useChartFormatters } from "./chart-formatters";
+import { useChartFormatters, useColorByBoundaryFormat } from "./chart-formatters";
 import { ChartLoadingAnnouncement, ChartLoadingLabel } from "./chart-loading-label";
 import { type ChartSelectionProps, ChartSelectionProvider } from "./chart-selection";
 import {
@@ -870,16 +870,17 @@ const ChartCore = memo(function ChartCore({
     [data, divergingCenter, lines, stackMode, stackOrder],
   );
 
+  const formatBoundary = useColorByBoundaryFormat();
   const colorResolution = useMemo(
     () =>
       colorBy && !isLoadingStatus
         ? resolveColorBy(
             data.filter((row) => !isBarGroupHeaderRow(row)),
             colorBy,
-            BAR_COLOR_BY_OPTIONS,
+            { ...BAR_COLOR_BY_OPTIONS, formatBoundary },
           )
         : null,
-    [colorBy, data, isLoadingStatus],
+    [colorBy, data, formatBoundary, isLoadingStatus],
   );
 
   const legendItems = useMemo(

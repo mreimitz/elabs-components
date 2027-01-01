@@ -530,7 +530,7 @@ function GestureEngineLayer({
   getEventTarget,
   children,
 }: ChartSelectionGesturePlotLayerProps & { scope: GestureScopeValue }) {
-  const { locale, t } = useChartLocale();
+  const { locale, dateOptions, t } = useChartLocale();
   const rootRef = useRef<SVGGElement>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
   const host = use(HostContext)?.host ?? null;
@@ -603,6 +603,7 @@ function GestureEngineLayer({
       x: xAxis
         ? buildRangeAxisModel(xAxis, "x", innerWidth, {
             locale,
+            dateOptions,
             label: labelX,
             formatValue: formatValue?.x,
           })
@@ -618,6 +619,7 @@ function GestureEngineLayer({
   }, [
     axisLabels?.x,
     axisLabels?.y,
+    dateOptions,
     formatValue?.x,
     formatValue?.y,
     innerHeight,

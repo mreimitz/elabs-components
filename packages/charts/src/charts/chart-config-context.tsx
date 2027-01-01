@@ -3,10 +3,16 @@
 import { createContext, type ReactNode, useContext, useMemo } from "react";
 import {
   resolveResponsive,
+  warnChartOnce,
   type ChartBreakpoint,
   type ChartHostPlotHeight,
   type Responsive,
 } from "./chart-breakpoint";
+import {
+  type ChartDateOptions,
+  chartDateFormatProblem,
+  chartLocaleStatus,
+} from "./chart-locale-tag";
 import { DEFAULT_CHART_INTERACTIONS, type ChartInteractions } from "./chart-interactions";
 import type { ChartGeoSets } from "./choropleth/geo-sets";
 import type { ChartHoverCategory } from "./chart-hover-link"; // Facet scope — RM-120
@@ -77,6 +83,16 @@ export interface ChartConfigValue {
    * it unless they set their own; a chart's own `locale` prop still wins.
    */
   locale?: string;
+  /**
+   * The time zone, calendar, digits and hour clock of every date the charts inside print:
+   * ticks, tooltip, keyboard target names, summaries, a `ChartFrame`'s table.
+   *
+   * WHEN TO USE. When a date must be read in a fixed zone whatever the reader's own is:
+   * `{ timeZone: "America/New_York" }` for a trading day. `XAxis dateFormat` reaches that
+   * axis alone, so put the zone here. In a `ChartSpec`, `dateFormat` does both. Options
+   * `Intl` refuses are ignored with a development warning; nested providers inherit them.
+   */
+  dateOptions?: ChartDateOptions;
   // Region sets — #682
   /**
    * Region boundary sets by name, for `ChartSpec.geo`:
@@ -141,12 +157,47 @@ export interface ChartConfigProviderProps {
   children: ReactNode;
 }
 
+/**
+ * The locale charts use when `requested` is set inside a scope that has `outer`. A tag this
+ * runtime cannot format with never replaces a working one.
+ */
+export function resolveChartLocale(
+  requested: string | undefined,
+  outer: string | undefined,
+): string | undefined {
+  if (requested === undefined) return outer;
+  const status = chartLocaleStatus(requested);
+  if (status === "ok") return requested;
+  warnChartOnce(
+    `locale:${String(requested)}`,
+    `[charts] locale ${JSON.stringify(requested)} is ${
+      status === "malformed" ? "not a BCP 47 tag" : "not supported by this runtime"
+    }; the surrounding locale is used instead.`,
+  );
+  return outer;
+}
+
+function resolveDateOptions(
+  requested: ChartDateOptions | undefined,
+  outer: ChartDateOptions | undefined,
+): ChartDateOptions | undefined {
+  if (!requested) return outer;
+  const problem = chartDateFormatProblem(requested);
+  if (!problem) return requested;
+  warnChartOnce(
+    `dateOptions:${JSON.stringify(requested)}`,
+    `[charts] dateOptions ${problem}; they are ignored.`,
+  );
+  return outer;
+}
+
 export function ChartConfigProvider({ value, children }: ChartConfigProviderProps) {
   // A host's forced plot height reaches through a story's or an app's own
   // provider (set for interactions, say) — an expand view must not be undone.
   const outer = useContext(ChartConfigContext);
   const outerPlotHeight = outer?.plotHeight;
   const outerLocale = outer?.locale;
+  const outerDateOptions = outer?.dateOptions;
   const outerGeo = outer?.geo;
   const merged = useMemo<ChartConfigValue>(
     () => ({
@@ -158,10 +209,11 @@ export function ChartConfigProvider({ value, children }: ChartConfigProviderProp
       density: densityBase(value?.density ?? DEFAULT_CHART_CONFIG.density),
       densityByBreakpoint: value?.density ?? DEFAULT_CHART_CONFIG.density,
       plotHeight: value?.plotHeight ?? outerPlotHeight,
-      locale: value?.locale ?? outerLocale,
+      locale: resolveChartLocale(value?.locale, outerLocale),
+      dateOptions: resolveDateOptions(value?.dateOptions, outerDateOptions),
       geo: value?.geo && outerGeo ? { ...outerGeo, ...value.geo } : (value?.geo ?? outerGeo),
     }),
-    [value, outerPlotHeight, outerLocale, outerGeo],
+    [value, outerPlotHeight, outerLocale, outerDateOptions, outerGeo],
   );
 
   return <ChartConfigContext.Provider value={merged}>{children}</ChartConfigContext.Provider>;

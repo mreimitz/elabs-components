@@ -21,6 +21,33 @@ export function chartLocaleStatus(locale: unknown): ChartLocaleStatus {
   }
 }
 
+/**
+ * The date options that decide WHICH day or hour a date names, not how long the text is.
+ * Every date text of one chart must share them, or a tick and its tooltip name two days.
+ */
+export type ChartDateOptions = Pick<
+  Intl.DateTimeFormatOptions,
+  "timeZone" | "calendar" | "numberingSystem" | "hourCycle" | "hour12"
+>;
+
+const SHARED_DATE_KEYS = [
+  "timeZone",
+  "calendar",
+  "numberingSystem",
+  "hourCycle",
+  "hour12",
+] as const;
+
+/** The {@link ChartDateOptions} in a `dateFormat`, or `undefined`: none, a preset, or unusable. */
+export function sharedDateOptions(dateFormat: unknown): ChartDateOptions | undefined {
+  if (typeof dateFormat !== "object" || chartDateFormatProblem(dateFormat)) return undefined;
+  const given = dateFormat as Intl.DateTimeFormatOptions;
+  const entries = SHARED_DATE_KEYS.flatMap((key) =>
+    given[key] === undefined ? [] : [[key, given[key]]],
+  );
+  return entries.length > 0 ? (Object.fromEntries(entries) as ChartDateOptions) : undefined;
+}
+
 /** Every key `Intl.DateTimeFormat` reads. It ignores any other, so a typo would go unseen. */
 const DATE_OPTION_KEYS: ReadonlySet<string> = new Set([
   "calendar",

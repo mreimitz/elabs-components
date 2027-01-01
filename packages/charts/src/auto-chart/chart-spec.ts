@@ -416,7 +416,9 @@ export interface ChartSpec {
    * Or an `Intl.DateTimeFormat` options object, for a shape no preset has:
    * `{ day: "2-digit", month: "2-digit", year: "2-digit" }` reads `31.12.26` in
    * `de-DE` and `12/31/26` in `en-US`. The locale decides the order, so there is no
-   * pattern syntax. The hover readout then uses the same options.
+   * pattern syntax. The options shape the axis ticks; tooltip, target names, summary and a
+   * `ChartFrame`'s table keep their fuller date, in the same `timeZone`, `calendar`,
+   * `numberingSystem` and hour clock, so they always name the day the axis names.
    *
    * WHEN TO USE. Leave it out first: the ladder already fits the span. Name a preset
    * to hold the granularity still, and pass options only for a house style.
@@ -770,8 +772,10 @@ export interface ChartSpec {
    *
    * - `"world"`: countries, Natural Earth 1:110m. Region key `id`: the ISO 3166-1 NUMERIC
    *   code as three digits (`"040"`, not `"AT"` or `"AUT"`); also `name`.
-   * - `"us-states"`: SCHEMATIC, a square near each of the 50 states' positions, not their
+   * - `"us-states-schematic"`: a square near each of the 50 states' positions, not their
    *   borders. Region key `id`: the two-letter postal code (`"CA"`); also `name`.
+   * - `"us-states"`: the same schematic drawing, kept for stored charts. An app can register
+   *   real boundaries under this name.
    * - a name the app registered through `ChartConfigProvider`'s `geo`;
    * - an inline GeoJSON `FeatureCollection`, exterior rings clockwise.
    *
@@ -783,7 +787,8 @@ export interface ChartSpec {
    * `type: "choropleth"` only: joins a data row to a region — `row` names the row field,
    * `feature` the region property (`"id"`, `"name"`, …). Values are compared as text, case
    * and leading zeros included. A row that finds no region is left out of the map;
-   * `AutoChart` reports it through `onUnmatchedRows` and a development warning.
+   * `AutoChart` reports it through `onUnmatchedRows` and a development warning, and rows
+   * that name a region twice through `onDuplicateRows` (the last one is drawn).
    */
   match?: ChartSpecGeoMatch;
 }
@@ -793,6 +798,7 @@ export interface ChartSpec {
 export type ChartSpecGeo =
   | FeatureCollection<Geometry, ChoroplethFeatureProperties>
   | "world"
+  | "us-states-schematic"
   | "us-states"
   | (string & {});
 

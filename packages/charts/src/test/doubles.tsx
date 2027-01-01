@@ -1324,7 +1324,7 @@ function assertChoroplethSpecContract(spec: unknown, geoNames: readonly string[]
       "AutoChart",
       "spec.geo",
       geo,
-      `a "choropleth" spec needs a GeoJSON FeatureCollection, "world" or "us-states"`,
+      `a "choropleth" spec needs a GeoJSON FeatureCollection, "world" or "us-states-schematic"`,
     );
   }
 

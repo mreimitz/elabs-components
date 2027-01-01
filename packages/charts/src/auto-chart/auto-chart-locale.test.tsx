@@ -45,7 +45,19 @@ import type { FeatureCollection, Geometry } from "geojson";
 import { LocaleProvider } from "@elabs-ai/components-ui";
 import { ChartFrame } from "../chart-frame/chart-frame";
 import { resetWarnOnce } from "@elabs-ai/components-ui/definition";
-import { ChartConfigProvider, ChartTooltip, Grid, Line, LineChart, XAxis, YAxis } from "../charts";
+import {
+  ChartConfigProvider,
+  ChartTooltip,
+  defaultNetworkDatapointLabel,
+  Grid,
+  Line,
+  LineChart,
+  Scatter,
+  ScatterChart,
+  XAxis,
+  YAxis,
+} from "../charts";
+import { ChartMessagesScope, useChartTranslate } from "../charts/chart-messages";
 import { makeValueFmt } from "../charts/chart-formatters";
 import { AutoChart } from "./auto-chart";
 import { CHART_TYPES } from "./infer-chart-type";
@@ -411,6 +423,245 @@ describe("ChartSpec.dateFormat as Intl options (#676)", () => {
     bad.unmount();
     render(<AutoChart data-testid="bad" spec={lineSpec} />);
     expect(badMarkup).toBe(markup(chartOf("bad")));
+  });
+});
+
+/** Every text a reader or a screen reader gets, one entry per element. */
+function texts(root: Element): string[] {
+  const out: string[] = [];
+  for (const el of [root, ...root.querySelectorAll("*")]) {
+    for (const name of ["aria-label", "aria-valuetext", "title"]) {
+      const value = el.getAttribute(name);
+      if (value) out.push(value);
+    }
+    for (const child of el.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE && child.textContent) out.push(child.textContent);
+    }
+  }
+  return out;
+}
+
+describe("numbers for screen readers (#676)", () => {
+  // `1.234,5` is German; `1234.5` and `12.34` are raw. A dot is a group mark only before
+  // exactly three digits.
+  const RAW = /\d\.\d{1,2}(?!\d)|\d\.\d{4,}|\d{4,}\.\d/;
+
+  it.each(CHART_TYPES)('"%s": no text has a raw decimal point under de-DE', (type) => {
+    render(
+      <AutoChart
+        data-testid="chart"
+        onDatapointClick={noop}
+        spec={{ title: "Chart", ...SPECS[type], locale: "de-DE" } as ChartSpec}
+      />,
+    );
+    expect(texts(chartOf("chart")).filter((text) => RAW.test(text))).toEqual([]);
+  });
+
+  it("choropleth: a region is named with its value in German", () => {
+    render(<AutoChart spec={{ ...SPECS.choropleth, locale: "de-DE" } as ChartSpec} />);
+    expect(screen.getByRole("option", { name: "Region A, hours: 1.234,5" })).toBeInTheDocument();
+  });
+
+  it("unit: the summary prints value and share in German", () => {
+    render(<AutoChart spec={{ ...SPECS.unit, locale: "de-DE" } as ChartSpec} />);
+    expect(screen.getByRole("img", { name: /Cycled: 1\.234,5 \([\d.]+\u00a0%\)/ })).toBeTruthy();
+  });
+
+  it("scatter: the fit of a trend line is described in German", () => {
+    const { container } = render(
+      <ChartConfigProvider value={{ locale: "de-DE" }}>
+        <ScatterChart
+          accessibleLabel="Fit"
+          data={[
+            { x: 1, y: 2 },
+            { x: 2, y: 5 },
+            { x: 3, y: 4 },
+          ]}
+          xDataKey="x"
+          xScale="linear"
+        >
+          <Scatter dataKey="y" trend="linear" />
+        </ScatterChart>
+      </ChartConfigProvider>,
+    );
+    expect(container.textContent).toMatch(/r² 0,\d\d/);
+  });
+
+  it("network: the default node name takes the chart's number format", () => {
+    const point = {
+      datum: { id: "a", label: "Alpha", value: 1234.5, degree: 1 },
+    } as unknown as Parameters<typeof defaultNetworkDatapointLabel>[0];
+    const german = new Intl.NumberFormat("de-DE");
+    expect(defaultNetworkDatapointLabel(point, (v) => german.format(v))).toBe(
+      "Alpha, value 1.234,5, 1 link",
+    );
+  });
+});
+
+// `2024-10-01` is midnight UTC, so in New York it is still 30 September.
+describe("one day in every date text (#676)", () => {
+  const dateFormat = {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "America/New_York",
+  } as const;
+  const UTC_DAY = /\b(Mar|May|Oct|Dec) 1\b/;
+
+  it.each(["line", "area", "stream", "dual-axis", "candlestick"] as const)(
+    '"%s": axis, target names and summary name the day in the spec\'s time zone',
+    (type) => {
+      render(
+        <AutoChart
+          data-testid="chart"
+          onDatapointClick={noop}
+          spec={{ title: "Chart", ...SPECS[type], locale: "en-US", dateFormat } as ChartSpec}
+        />,
+      );
+      const all = texts(chartOf("chart"));
+      expect(all.filter((text) => UTC_DAY.test(text))).toEqual([]);
+      expect(all.some((text) => text.includes("Sep 30"))).toBe(true);
+    },
+  );
+
+  it("the hover title names that day too", async () => {
+    const { container } = render(
+      <AutoChart spec={{ ...lineSpec, locale: "en-US", dateFormat } as ChartSpec} />,
+    );
+    const plot = container.querySelector("svg > g") as SVGGElement;
+    const box = await waitFor(
+      () => {
+        fireEvent.mouseMove(plot, { clientX: 850, clientY: 120 });
+        const found = document.querySelector('[data-slot="chart-tooltip-box"]');
+        expect(found).not.toBeNull();
+        return found as HTMLElement;
+      },
+      { timeout: 4000 },
+    );
+    expect(box.textContent).toContain("Sat, Nov 30");
+    expect(texts(container).filter((text) => UTC_DAY.test(text))).toEqual([]);
+  });
+
+  it("the table of an enclosing ChartFrame names that day", () => {
+    render(
+      <ChartFrame
+        columns={[{ key: "month" }, { key: "sales" }]}
+        data={months}
+        features={["table"]}
+        title="Sales"
+      >
+        <AutoChart spec={{ ...lineSpec, locale: "en-US", dateFormat } as ChartSpec} />
+      </ChartFrame>,
+    );
+    act(() => void fireEvent.click(screen.getByRole("button", { name: /table/i })));
+    expect(screen.getByRole("cell", { name: /^Sep 30, 2024/ })).toBeInTheDocument();
+    expect(screen.queryByRole("cell", { name: /2024-10-01/ })).toBeNull();
+  });
+
+  it("leaves the table's dates as given when the options name no zone or calendar", () => {
+    render(
+      <ChartFrame
+        columns={[{ key: "month" }, { key: "sales" }]}
+        data={months}
+        features={["table"]}
+        title="Sales"
+      >
+        <AutoChart spec={{ ...lineSpec, dateFormat: { month: "long" } } as ChartSpec} />
+      </ChartFrame>,
+    );
+    act(() => void fireEvent.click(screen.getByRole("button", { name: /table/i })));
+    expect(screen.getByRole("cell", { name: "2024-10-01" })).toBeInTheDocument();
+  });
+
+  it("draws the same as the hand-composed chart under ChartConfigProvider dateOptions", () => {
+    const rows = months.map((r) => ({ ...r, month: new Date(r.month) }));
+    render(
+      <>
+        <AutoChart
+          data-testid="auto"
+          spec={{ ...lineSpec, title: undefined, locale: "en-US", dateFormat } as ChartSpec}
+        />
+        <ChartConfigProvider
+          value={{ locale: "en-US", dateOptions: { timeZone: "America/New_York" } }}
+        >
+          <div data-testid="hand">
+            <LineChart data={rows} xDataKey="month">
+              <Grid />
+              <Line dataKey="sales" name="Sales" />
+              <XAxis dateFormat={{ day: "numeric", month: "short", year: "numeric" }} />
+              <YAxis formatValue={makeValueFmt("en-US", "number")} />
+              <ChartTooltip />
+            </LineChart>
+          </div>
+        </ChartConfigProvider>
+      </>,
+    );
+    expect(chartOf("auto").textContent).toContain("Sep 30, 2024");
+    expect(chartOf("auto").textContent).toBe(chartOf("hand").textContent);
+  });
+});
+
+describe("an unusable locale or preset (#676)", () => {
+  it.each([["de_DE"], [""], ["xx-XX"], [null]])(
+    "spec locale %j falls back to the ChartConfigProvider's, not the app's",
+    (locale) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(noop);
+      render(
+        <LocaleProvider locale="en-US">
+          <ChartConfigProvider value={{ locale: "de-DE" }}>
+            <AutoChart
+              onDatapointClick={noop}
+              spec={{ ...lineSpec, locale } as unknown as ChartSpec}
+            />
+          </ChartConfigProvider>
+        </LocaleProvider>,
+      );
+      expect(screen.getByRole("button", { name: /1\.234,5/ })).toBeInTheDocument();
+      expect(warn).toHaveBeenCalled();
+    },
+  );
+
+  it("a nested ChartConfigProvider's bad locale falls back to the outer one", () => {
+    vi.spyOn(console, "warn").mockImplementation(noop);
+    render(
+      <ChartConfigProvider value={{ locale: "de-DE" }}>
+        <ChartConfigProvider value={{ locale: "de_DE" }}>
+          <AutoChart onDatapointClick={noop} spec={lineSpec} />
+        </ChartConfigProvider>
+      </ChartConfigProvider>,
+    );
+    expect(screen.getByRole("button", { name: /1\.234,5/ })).toBeInTheDocument();
+  });
+
+  it("an unknown preset keeps the automatic labels and warns", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(noop);
+    const bad = render(
+      <AutoChart
+        data-testid="chart"
+        spec={{ ...lineSpec, dateFormat: "dd.MM.yyyy" } as unknown as ChartSpec}
+      />,
+    );
+    const badMarkup = markup(chartOf("chart"));
+    bad.unmount();
+    render(<AutoChart data-testid="chart" spec={lineSpec} />);
+    expect(badMarkup).toBe(markup(chartOf("chart")));
+    expect(warn.mock.calls.some(([m]) => String(m).includes("dateFormat"))).toBe(true);
+  });
+
+  it("plural forms follow the language of the words, not the chart's locale", () => {
+    const Count = () => <p>{useChartTranslate()("charts.legend.showItem", { count: 1 })}</p>;
+    render(
+      <LocaleProvider locale="en-US">
+        <ChartConfigProvider value={{ locale: "ja-JP" }}>
+          <ChartMessagesScope
+            messages={{ "charts.legend.showItem": { one: "{count} node", other: "{count} nodes" } }}
+          >
+            <Count />
+          </ChartMessagesScope>
+        </ChartConfigProvider>
+      </LocaleProvider>,
+    );
+    expect(screen.getByText("1 node")).toBeInTheDocument();
   });
 });
 

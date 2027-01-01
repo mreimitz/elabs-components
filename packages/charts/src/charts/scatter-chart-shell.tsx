@@ -38,6 +38,7 @@ import {
   useValueAxisWarnings,
 } from "./cartesian-shell-hooks";
 import { useChartFormatters } from "./chart-formatters";
+import { useChartLocale } from "./chart-locale";
 import { type ChartPhase, DEFAULT_CHART_LIFECYCLE } from "./chart-phase";
 import { fallbackXLabel, isInvalidDate } from "./chart-x-value-utils";
 import { findYAxisTooltipHint, withYAxisTooltipHint } from "./time-series-chart-shell";
@@ -172,6 +173,7 @@ export function ScatterChartInner({
     }
   }, [numericXAxis, data.length]);
 
+  const { locale } = useChartLocale();
   const linearEncoder = useMemo(
     () =>
       resolvedXScaleType === "linear"
@@ -179,12 +181,13 @@ export function ScatterChartInner({
             data,
             type: "linear",
             xDataKey,
+            locale,
             numericAxis: numericXAxis
               ? { domain: numericXAxis.domain, scale: numericXAxis.scale }
               : undefined,
           })
         : null,
-    [resolvedXScaleType, data, xDataKey, numericXAxis],
+    [resolvedXScaleType, data, xDataKey, numericXAxis, locale],
   );
 
   const numericXRuler = useMemo<NumericXRuler | null>(
@@ -307,12 +310,12 @@ export function ScatterChartInner({
       const date = xAccessor(d);
       if (isInvalidDate(date)) {
         hasInvalid = true;
-        return fallbackXLabel(d[xDataKey]);
+        return fallbackXLabel(d[xDataKey], locale);
       }
       return shortDateFmt.format(date);
     });
     return { hasInvalid, labels };
-  }, [data, xAccessor, xDataKey, linearEncoder, shortDateFmt]);
+  }, [data, xAccessor, xDataKey, linearEncoder, shortDateFmt, locale]);
 
   const dateLabels = dateLabelInfo.labels;
 

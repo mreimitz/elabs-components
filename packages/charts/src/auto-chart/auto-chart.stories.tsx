@@ -1194,7 +1194,7 @@ export const ChoroplethSpec: Story = {
   args: {
     spec: {
       type: "choropleth",
-      geo: "us-states",
+      geo: "us-states-schematic",
       match: { row: "state", feature: "id" },
       data: choroplethSpecData,
       x: "state",

@@ -115,6 +115,7 @@ import type {
 import { SharedLegendHoverProvider } from "../charts/legend/legend-hover";
 import type { XAxisProps } from "../charts/x-axis";
 import { useChartConfig } from "../charts/chart-config-context";
+import { chartRowDate } from "../charts/chart-x-value-utils";
 import { ChartLocaleScope, useOwnChartLocale } from "../charts/chart-locale";
 import type { YAxisProps } from "../charts/y-axis";
 import {
@@ -142,7 +143,9 @@ import {
   BUNDLED_GEO_SETS,
   type ChartGeoCollection,
   type ChartGeoSets,
+  type ChartDuplicateRows,
   type ChartUnmatchedRows,
+  duplicateRowsMessage,
   findGeoSet,
   joinGeoRows,
   knownGeoNames,
@@ -224,14 +227,8 @@ function coerceDatesToDate(
   xKey: string,
 ): Record<string, unknown>[] {
   return data.map((row) => {
-    const v = row[xKey];
-    if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v)) {
-      const d = new Date(v);
-      if (!Number.isNaN(d.getTime())) {
-        return { ...row, [xKey]: d };
-      }
-    }
-    return row;
+    const d = typeof row[xKey] === "string" ? chartRowDate(row[xKey]) : undefined;
+    return d ? { ...row, [xKey]: d } : row;
   });
 }
 
@@ -668,6 +665,29 @@ interface AutoChoroplethProps {
   plotHeight: Responsive<ChartPlotHeight> | undefined;
   yFormat: (value: number) => string;
   onUnmatchedRows?: AutoChartProps["onUnmatchedRows"];
+  onDuplicateRows?: AutoChartProps["onDuplicateRows"];
+}
+
+/**
+ * Tells the host and the console about rows the map leaves out (#682): once per outcome, not
+ * per render, since a host building its spec inline hands over a new `data` array every time.
+ */
+function useLeftOutRows(
+  report: ChartUnmatchedRows,
+  message: string,
+  onReport: ((report: ChartUnmatchedRows) => void) | undefined,
+): void {
+  const onReportRef = useRef(onReport);
+  onReportRef.current = onReport;
+  const reportedRef = useRef("");
+  const outcome = report.rows.length > 0 ? `${message}|${report.values.join("|")}` : "";
+  useEffect(() => {
+    if (reportedRef.current === outcome) return;
+    reportedRef.current = outcome;
+    if (outcome) warnChartOnce(`AutoChart.rows:${message}`, `[AutoChart] ${message}.`);
+    onReportRef.current?.(report);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `outcome` IS the identity of `report` and `message`.
+  }, [outcome]);
 }
 
 /** `type: "choropleth"` with an inline — or already loaded — map. */
@@ -675,41 +695,44 @@ function AutoChoroplethMap({
   spec,
   geo,
   setKey,
+  isNamedSet = false,
   fitToData,
   series,
   plotHeight,
   yFormat,
   onUnmatchedRows,
+  onDuplicateRows,
 }: AutoChoroplethProps & {
   geo: ChoroplethGeoCollection;
   setKey?: string;
+  /** A registered or bundled set: its own properties are never the chart's data. */
+  isNamedSet?: boolean;
   fitToData?: boolean;
 }): ReactNode {
   const valueKey = spec.scale?.key ?? series[0]?.key ?? "value";
   const matchRow = spec.match?.row ?? spec.x;
   const matchFeature = spec.match?.feature ?? setKey ?? "id";
   const rows = spec.data;
-  const { data, unmatched } = useMemo(
-    () => joinGeoRows(geo, rows ?? [], matchRow, matchFeature),
-    [geo, rows, matchRow, matchFeature],
+  const symbols = choroplethSymbolsSpec(spec);
+  const dataKeys = isNamedSet
+    ? [
+        valueKey,
+        ...series.map((item) => item.key),
+        symbols && (symbols.key ?? "value"),
+        symbols?.sizeKey,
+        symbols?.colorBy,
+      ]
+        .filter((key) => key !== undefined)
+        .join("\n")
+    : "";
+  const { data, unmatched, duplicates } = useMemo(
+    () =>
+      joinGeoRows(geo, rows ?? [], matchRow, matchFeature, dataKeys ? dataKeys.split("\n") : []),
+    [geo, rows, matchRow, matchFeature, dataKeys],
   );
-  // #682: report once per outcome, not per render: a host building its spec inline hands
-  // over a new `data` array every time.
-  const reportRef = useRef(onUnmatchedRows);
-  reportRef.current = onUnmatchedRows;
-  const reportedRef = useRef("");
-  const unmatchedMessage =
-    unmatched.rows.length > 0 ? unmatchedRowsMessage(unmatched, rows?.length ?? 0) : "";
-  const outcome = unmatchedMessage && `${unmatchedMessage}|${unmatched.values.join("|")}`;
-  useEffect(() => {
-    if (reportedRef.current === outcome) return;
-    reportedRef.current = outcome;
-    if (unmatchedMessage) {
-      warnChartOnce(`AutoChart.unmatched:${unmatchedMessage}`, `[AutoChart] ${unmatchedMessage}.`);
-    }
-    reportRef.current?.(unmatched);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `outcome` IS the identity of `unmatched` (see above).
-  }, [outcome]);
+  const total = rows?.length ?? 0;
+  useLeftOutRows(unmatched, unmatchedRowsMessage(unmatched, total), onUnmatchedRows);
+  useLeftOutRows(duplicates, duplicateRowsMessage(duplicates, total), onDuplicateRows);
   const scale: ChoroplethScaleSpec = { type: "continuous", ...spec.scale, key: valueKey };
   const valueLabel = series[0]?.label ?? valueKey;
   const readValue = (feature: ChoroplethFeature): number | undefined => {
@@ -728,14 +751,21 @@ function AutoChoroplethMap({
           : { title: valueLabel, valueFormat: spec.valueFormat, currency: spec.currency }
       }
       labels={spec.labels?.places}
-      symbols={choroplethSymbolsSpec(spec)}
+      symbols={symbols}
       annotations={spec.annotations}
       accessibleLabel={spec.title}
       accessibleDescription={withAnnotationDescription(
         spec.description ?? spec.altText,
         spec.annotations,
       )}
-      keyboardNav={{ getFeatureValue: readValue, valueLabel }}
+      keyboardNav={{
+        getFeatureValue: (feature) => {
+          const value = readValue(feature);
+          // Without a `valueFormat` the tooltip compacts; a spoken name keeps every digit.
+          return value === undefined || spec.valueFormat === undefined ? value : yFormat(value);
+        },
+        valueLabel,
+      }}
     >
       <ChoroplethFeatureComponent />
       <ChoroplethTooltip
@@ -790,7 +820,13 @@ function AutoChoroplethSet({ name, ...rest }: AutoChoroplethProps & { name: stri
       // districts, a dot at that scale, so it is framed on the regions with data.
       const isRegistered = !Object.values(BUNDLED_GEO_SETS).some((bundled) => bundled === set);
       return (
-        <AutoChoroplethMap {...rest} geo={result.geo} setKey={set?.key} fitToData={isRegistered} />
+        <AutoChoroplethMap
+          {...rest}
+          geo={result.geo}
+          isNamedSet
+          setKey={set?.key}
+          fitToData={isRegistered}
+        />
       );
     }
     return (
@@ -1558,6 +1594,7 @@ function renderChart(
         plotHeight,
         yFormat,
         onUnmatchedRows: links.onUnmatchedRows,
+        onDuplicateRows: links.onDuplicateRows,
       });
     }
 
@@ -1698,6 +1735,13 @@ export interface AutoChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "ti
    * development the same facts are a console warning without it.
    */
   onUnmatchedRows?: (report: ChartUnmatchedRows) => void;
+  /**
+   * `type: "choropleth"` only: rows left out because a later row names the same region, for
+   * example a country listed once per year. Called like `onUnmatchedRows`.
+   *
+   * WHEN TO USE. With `onUnmatchedRows`, wherever a host checks a chart's data.
+   */
+  onDuplicateRows?: (report: ChartDuplicateRows) => void;
 }
 
 /** The link inputs `AutoChart` forwards to its container. */
@@ -1710,6 +1754,7 @@ type AutoChartLinkProps = Pick<
   | "onDatapointClick"
   | "onSelectionIntent"
   | "onUnmatchedRows"
+  | "onDuplicateRows"
 >;
 
 /**
@@ -1763,7 +1808,7 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
   // #676: one scope at the root, so every hook below (this component's own included)
   // formats in the spec's locale and no family needs a prop for it.
   return (
-    <ChartLocaleScope locale={props.spec.locale}>
+    <ChartLocaleScope dateFormat={props.spec.dateFormat} locale={props.spec.locale}>
       <AutoChartBody {...props} ref={ref} />
     </ChartLocaleScope>
   );
@@ -1784,12 +1829,13 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
     onDatapointClick,
     onSelectionIntent,
     onUnmatchedRows,
+    onDuplicateRows,
     ...props
   },
   ref,
 ) {
   const { t } = useLocale();
-  const { geo: geoSets } = useChartConfig();
+  const { geo: geoSets, dateOptions } = useChartConfig();
   // RM-117: inside a ChartFrame, the spec's title, notes, byline and source
   // join the frame's own header/footer (the frame's own props win). No-op
   // outside a frame — see the standalone title paragraph below.
@@ -1804,6 +1850,8 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
     byline: spec.byline,
     source: spec.source,
     locale: useOwnChartLocale(),
+    dateOptions,
+    dateColumn: spec.x,
   });
   // `height` is the deprecated alias; `plotHeight` wins when both are set.
   if (height !== undefined) {
@@ -2062,6 +2110,7 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
     onDatapointClick,
     onSelectionIntent,
     onUnmatchedRows,
+    onDuplicateRows,
   };
 
   // ── Render ────────────────────────────────────────────────────────────────

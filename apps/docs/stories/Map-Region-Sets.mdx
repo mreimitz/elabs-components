@@ -10,17 +10,19 @@ your own.
 
 ## The bundled maps
 
-| `geo`         | What it draws                                                                           | `id`                                                        | `name`                                |
-| ------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------- |
-| `"world"`     | 177 countries, Natural Earth 1:110m                                                     | ISO 3166-1 **numeric** code, three digits: `"040"`, `"276"` | Natural Earth short name: `"Austria"` |
-| `"us-states"` | **Schematic:** one square near each of the 50 states' positions. These are not borders. | Two-letter postal code: `"CA"`                              | State name: `"California"`            |
+| `geo`                   | What it draws                                                                           | `id`                                                        | `name`                                |
+| ----------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------- |
+| `"world"`               | 177 countries, Natural Earth 1:110m                                                     | ISO 3166-1 **numeric** code, three digits: `"040"`, `"276"` | Natural Earth short name: `"Austria"` |
+| `"us-states-schematic"` | **Schematic:** one square near each of the 50 states' positions. These are not borders. | Two-letter postal code: `"CA"`                              | State name: `"California"`            |
 
 - In `"world"`, `"AT"` and `"AUT"` do not match, and neither does the number `40`: the code is
   `"040"`. Kosovo, Northern Cyprus and Somaliland have no numeric code, so their `id` is their
   `name` (`"Kosovo"`, `"N. Cyprus"`, `"Somaliland"`).
-- `"us-states"` has no District of Columbia. Alaska and Hawaii sit below the mainland, not at their
-  real positions. Use it for a quick overview. If borders matter, register a real set under the
-  same name (below) and every stored chart picks it up.
+- `"us-states-schematic"` has no District of Columbia. Alaska and Hawaii sit below the mainland, not
+  at their real positions. Use it for a quick overview.
+- `"us-states"` is an older name for the same drawing and keeps working. If borders matter, register
+  a real set under `"us-states"` (below): every chart stored with that name then shows it, and
+  `"us-states-schematic"` stays the drawing.
 
 ## How a row finds its region
 
@@ -39,16 +41,23 @@ your own.
 - `match.feature` is the property of a region. Default: the registered set's `key`, else `"id"`,
   which also reads the GeoJSON feature's own `id`.
 - The two are compared **as text**, exactly: `276` matches `"276"`, but `"ca"` does not match `"CA"`.
-- Keep one row per region. When two rows name the same region, the last one is drawn.
-- A region without a row keeps the no-data fill.
+- Keep one row per region. When two rows name the same region, the last one is drawn and the others
+  are reported (below).
+- A region without a row keeps the no-data fill. In a bundled or registered set, a number in the
+  boundary file never stands in for a missing row.
+- An **inline** map is drawn as given, because a stored chart may carry its values in the regions on
+  purpose. If it also has a `match`, `validateChartSpec` returns a `region-own-values` warning for
+  regions that have no row but show a number of their own.
 
-### Rows that match no region
+### Rows that are left out
 
-The map can only leave them out, so they are reported in three places:
+A row that matches no region, and an earlier row for a region that a later row names again, cannot be
+drawn. Both are reported in three places:
 
-- `AutoChart onUnmatchedRows` receives the rows, their values and the two fields that were compared.
+- `AutoChart onUnmatchedRows` and `onDuplicateRows` receive the rows, their values and the two fields
+  that were compared.
 - In development, the console shows one warning with the first few values.
-- `validateChartSpec` returns an `unmatched-rows` warning for an inline map. It cannot look inside a
+- `validateChartSpec` returns an `unmatched-rows` or `duplicate-rows` warning for an inline map. It cannot look inside a
   named set, which loads only when a chart draws it.
 
 ## Register your own set

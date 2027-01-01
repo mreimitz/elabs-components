@@ -18,6 +18,7 @@ import {
   type ChartDensity,
   type ChartInteractions,
 } from "../charts/chart-config-context";
+import type { ChartDateOptions } from "../charts/chart-locale-tag";
 import {
   exportChartPng,
   exportChartSvg,
@@ -56,6 +57,10 @@ export interface ChartFrameChromeInput {
   altText?: string;
   /** The locale the chart prints in (`ChartSpec.locale`), so the frame's table matches it. */
   locale?: string;
+  /** The chart's time zone and calendar, set together with `dateColumn`. */
+  dateOptions?: ChartDateOptions;
+  /** The column of the chart's dates: with `dateOptions`, the table prints it in that zone. */
+  dateColumn?: string;
 }
 
 /** One series colour a chart publishes to its frame (RM-117) — read by `InlineChip`. */
@@ -136,6 +141,10 @@ export interface ChartFrameMeta {
   series: Readonly<Record<string, ChartFrameSeriesEntry>>;
   /** The locale a chart in the body prints in, when it sets its own. */
   locale?: string;
+  /** The time zone and calendar a chart in the body prints dates in, when it sets its own. */
+  dateOptions?: ChartDateOptions;
+  /** The column holding that chart's dates. */
+  dateColumn?: string;
   /** Chrome handed up by a chart in the body (RM-117); the frame's props win. */
   chrome: ChartFrameChromeInput;
 }
@@ -197,7 +206,9 @@ const sameChrome = (a: ChartFrameChromeInput, b: ChartFrameChromeInput) =>
   a.byline === b.byline &&
   a.source === b.source &&
   a.altText === b.altText &&
-  a.locale === b.locale;
+  a.locale === b.locale &&
+  a.dateOptions === b.dateOptions &&
+  a.dateColumn === b.dateColumn;
 
 function reducer(state: ChartFrameState, action: Action): ChartFrameState {
   switch (action.type) {
@@ -304,13 +315,20 @@ export function ChartFrameProvider({
   // to table view after removing it.
   const lastChromeTitleRef = useRef<ReactNode>(undefined);
   // The chart's locale takes the same path: the table must keep printing in it.
-  const lastChromeLocaleRef = useRef<string | undefined>(undefined);
+  const lastChromeFormatRef = useRef<
+    Pick<ChartFrameChromeInput, "locale" | "dateOptions" | "dateColumn">
+  >({});
   if (state.view !== "table") {
     lastChromeTitleRef.current = chrome.title;
-    lastChromeLocaleRef.current = chrome.locale;
+    lastChromeFormatRef.current = chrome;
   }
-  const chartLocale =
-    chrome.locale ?? (state.view === "table" ? lastChromeLocaleRef.current : undefined);
+  const {
+    locale: chartLocale,
+    dateOptions,
+    dateColumn,
+  } = state.view === "table" && !chrome.locale && !chrome.dateOptions
+    ? lastChromeFormatRef.current
+    : chrome;
   const resolvedTitle =
     title ?? chrome.title ?? (state.view === "table" ? lastChromeTitleRef.current : undefined);
   const titleText = typeof resolvedTitle === "string" ? resolvedTitle : undefined;
@@ -386,6 +404,8 @@ export function ChartFrameProvider({
       interactions: { passive, active, select, edit },
       series: mergeSeries(seriesRegistry),
       locale: chartLocale,
+      dateOptions,
+      dateColumn,
       chrome,
     }),
     [
@@ -402,6 +422,8 @@ export function ChartFrameProvider({
       edit,
       seriesRegistry,
       chartLocale,
+      dateOptions,
+      dateColumn,
       chrome,
     ],
   );
@@ -436,6 +458,10 @@ function mergeChrome(registry: Registry<ChartFrameChromeInput>): ChartFrameChrom
     out.source ??= chrome.source;
     out.altText ??= chrome.altText;
     out.locale ??= chrome.locale;
+    if (chrome.dateOptions && !out.dateOptions) {
+      out.dateOptions = chrome.dateOptions;
+      out.dateColumn = chrome.dateColumn;
+    }
   }
   return out;
 }
@@ -467,12 +493,26 @@ export function useChartFrameChrome(chrome: ChartFrameChromeInput): void {
   const frame = use(ChartFrameContext);
   const id = useId();
   const register = frame?.actions.registerChrome;
-  const { title, notes, byline, source, altText, locale } = chrome;
+  const { title, notes, byline, source, altText, locale, dateColumn } = chrome;
+  // By content: a chart's config is rebuilt on every frame render, and a new object here would
+  // register again, render the frame again, and so on without end.
+  const dateKey = chrome.dateOptions ? JSON.stringify(chrome.dateOptions) : undefined;
   useIsomorphicLayoutEffect(() => {
     if (!register) return undefined;
-    if (!title && !notes && !byline && !source && !altText && !locale) return undefined;
-    return register(id, { title, notes, byline, source, altText, locale });
-  }, [register, id, title, notes, byline, source, altText, locale]);
+    if (!title && !notes && !byline && !source && !altText && !locale && !dateKey) {
+      return undefined;
+    }
+    return register(id, {
+      title,
+      notes,
+      byline,
+      source,
+      altText,
+      locale,
+      dateOptions: dateKey ? (JSON.parse(dateKey) as ChartDateOptions) : undefined,
+      dateColumn,
+    });
+  }, [register, id, title, notes, byline, source, altText, locale, dateKey, dateColumn]);
 }
 
 /**

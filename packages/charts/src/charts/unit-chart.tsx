@@ -54,6 +54,7 @@ import {
   useRegisterDatapointTargets,
 } from "./chart-datapoint-layer";
 import { useChartFormatters } from "./chart-formatters";
+import { useChartLocale } from "./chart-locale";
 import { ChartLegend, type LegendItem } from "./chart-legend";
 import { ChartTooltipBox } from "./tooltip/tooltip-box";
 import { ChartTooltipContent, type TooltipRow } from "./tooltip/tooltip-content";
@@ -304,6 +305,7 @@ export const UnitChartBody = forwardRef<HTMLDivElement, UnitChartProps>(function
 
   const { t } = useLocale();
   const { intFmt } = useChartFormatters();
+  const { formatNumber } = useChartLocale();
 
   const displayData = useMemo(
     () => (sort === "desc" ? [...data].sort((a, b) => b.value - a.value) : data),
@@ -321,7 +323,16 @@ export const UnitChartBody = forwardRef<HTMLDivElement, UnitChartProps>(function
     [displayData, unit, total],
   );
 
-  const summary = useMemo(() => buildUnitChartSummary(displayData, total), [displayData, total]);
+  const summary = useMemo(
+    () =>
+      buildUnitChartSummary(
+        displayData,
+        total,
+        (value) => formatNumber(value, { maximumFractionDigits: 6 }),
+        (share) => formatNumber(share, { style: "percent", maximumFractionDigits: 0 }),
+      ),
+    [displayData, total, formatNumber],
+  );
 
   // Moved above the loading/empty branches (RM-183 review round 2, F6): both
   // the caption text and these swatches come straight from `displayData`,

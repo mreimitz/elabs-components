@@ -89,6 +89,7 @@ export type {
   NetworkNodeDatum,
   NetworkNodeLayout,
 } from "./network-types";
+import { useChartLocale } from "../chart-locale";
 import { useChartTranslate } from "../chart-messages";
 import type { ChartMessages } from "../props/messages";
 import { ChartMessagesScope } from "../chart-messages";
@@ -200,11 +201,15 @@ function warnOnce(message: string): void {
  */
 export function defaultNetworkDatapointLabel(
   point: Omit<ChartDatapoint<NetworkDatapointDatum>, "source">,
+  /** Prints the node's value. Default: plain JavaScript text; the chart passes its locale's. */
+  formatValue: (value: number) => string = String,
 ): string {
   const datum = point.datum;
   const parts = [datum.label ?? datum.id];
   if (datum.group !== undefined) parts.push(datum.group);
-  if (Number.isFinite(datum.value)) parts.push(`value ${datum.value}`);
+  if (typeof datum.value === "number" && Number.isFinite(datum.value)) {
+    parts.push(`value ${formatValue(datum.value)}`);
+  }
   parts.push(`${datum.degree} ${datum.degree === 1 ? "link" : "links"}`);
   return parts.join(", ");
 }
@@ -597,12 +602,18 @@ const NetworkChartUnscoped = forwardRef<HTMLDivElement, NetworkChartProps>(
     const resolved = useResolvedChartProps(NETWORK_CHART, props);
     const { copyValueOnActivate, datapointLabel, maxInteractiveDatapoints, onDatapointClick } =
       resolved;
+    const { formatNumber } = useChartLocale();
+    const defaultLabel = useCallback(
+      (point: Omit<ChartDatapoint<NetworkDatapointDatum>, "source">) =>
+        defaultNetworkDatapointLabel(point, (value) =>
+          formatNumber(value, { maximumFractionDigits: 6 }),
+        ),
+      [formatNumber],
+    );
     return (
       <AutoChartDatapointProvider
         copyValueOnActivate={copyValueOnActivate}
-        datapointLabel={
-          (datapointLabel ?? defaultNetworkDatapointLabel) as unknown as ChartDatapointProviderLabel
-        }
+        datapointLabel={(datapointLabel ?? defaultLabel) as unknown as ChartDatapointProviderLabel}
         maxInteractiveDatapoints={maxInteractiveDatapoints}
         onDatapointClick={onDatapointClick as unknown as ChartDatapointProviderHandler}
       >

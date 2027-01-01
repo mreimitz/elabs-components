@@ -14,49 +14,66 @@
 import { type ReactNode, useMemo } from "react";
 import { type LocaleContextValue, useLocale } from "@elabs-ai/components-ui";
 
-import { warnChartOnce } from "./chart-breakpoint";
-import { ChartConfigValueProvider, useChartConfig } from "./chart-config-context";
+import {
+  ChartConfigValueProvider,
+  resolveChartLocale,
+  useChartConfig,
+} from "./chart-config-context";
 import { getDateFormat, getNumberFormat } from "./intl-cache";
-import { chartLocaleStatus } from "./chart-locale-tag";
+import { type ChartDateOptions, sharedDateOptions } from "./chart-locale-tag";
 
-/** The locale set for the charts here (`ChartConfigProvider locale`), or `undefined`: none, or unusable. */
+/** The locale set for the charts here (`ChartConfigProvider locale`), always one `Intl` takes. */
 export function useOwnChartLocale(): string | undefined {
-  const { locale: requested } = useChartConfig();
-  return useMemo(() => {
-    if (requested === undefined) return undefined;
-    const status = chartLocaleStatus(requested);
-    if (status === "ok") return requested;
-    warnChartOnce(
-      `locale:${String(requested)}`,
-      `[charts] locale ${JSON.stringify(requested)} is ${
-        status === "malformed" ? "not a BCP 47 tag" : "not supported by this runtime"
-      }; the surrounding locale is used instead.`,
-    );
-    return undefined;
-  }, [requested]);
+  return useChartConfig().locale;
+}
+
+export interface ChartLocaleValue extends LocaleContextValue {
+  /** The chart's time zone, calendar and clock: pass it to every `getDateFormat` call. */
+  dateOptions?: ChartDateOptions;
 }
 
 /** `useLocale()` for chart parts: `locale`, `formatNumber` and `formatDate` follow the chart. */
-export function useChartLocale(): LocaleContextValue {
+export function useChartLocale(): ChartLocaleValue {
   const outer = useLocale();
-  const own = useOwnChartLocale();
-  return useMemo<LocaleContextValue>(() => {
-    if (own === undefined || own === outer.locale) return outer;
+  const { locale: own, dateOptions } = useChartConfig();
+  return useMemo<ChartLocaleValue>(() => {
+    if ((own === undefined || own === outer.locale) && !dateOptions) return outer;
+    const locale = own ?? outer.locale;
     return {
       ...outer,
-      locale: own,
-      formatNumber: (n, opts) => getNumberFormat(own, opts).format(n),
-      formatDate: (d, opts) => getDateFormat(own, opts).format(d),
+      locale,
+      dateOptions,
+      formatNumber: (n, opts) => getNumberFormat(locale, opts).format(n),
+      formatDate: (d, opts) => getDateFormat(locale, opts, dateOptions).format(d),
     };
-  }, [own, outer]);
+  }, [own, outer, dateOptions]);
 }
 
-/** Internal: scopes `locale` to a subtree and leaves every other chart setting alone. No DOM. */
-export function ChartLocaleScope({ locale, children }: { locale?: string; children: ReactNode }) {
+/**
+ * Internal: scopes a spec's `locale` and `dateFormat` to a subtree and leaves every other
+ * chart setting alone. No DOM.
+ */
+export function ChartLocaleScope({
+  locale,
+  dateFormat,
+  children,
+}: {
+  locale?: string;
+  dateFormat?: unknown;
+  children: ReactNode;
+}) {
   const config = useChartConfig();
-  const value = useMemo(
-    () => (locale === undefined ? config : { ...config, locale }),
-    [config, locale],
-  );
+  // Keyed by its JSON: a host building its spec inline hands over a new object every render.
+  const dateKey =
+    typeof dateFormat === "object" && dateFormat ? JSON.stringify(dateFormat) : undefined;
+  const value = useMemo(() => {
+    const dateOptions = dateKey === undefined ? undefined : sharedDateOptions(JSON.parse(dateKey));
+    if (locale === undefined && !dateOptions) return config;
+    return {
+      ...config,
+      locale: resolveChartLocale(locale, config.locale),
+      dateOptions: dateOptions ? { ...config.dateOptions, ...dateOptions } : config.dateOptions,
+    };
+  }, [config, locale, dateKey]);
   return <ChartConfigValueProvider value={value}>{children}</ChartConfigValueProvider>;
 }
