@@ -6,7 +6,7 @@
  * it, so it is typechecked and tested. It imports NOTHING from `@elabs-ai/components-process` on purpose: a handover network is a
  * general "who hands off to whom" graph over any log with a case id, an activity and a
  * resource, and `@elabs-ai/components-flow` already draws exactly that shape with
- * `layoutFlow` + `FlowWeightedEdge` — so this is a recipe, not a
+ * `layoutFlowElk` + `FlowWeightedEdge` — so this is a recipe, not a
  * new component, per R20's own "reuse" instruction.
  *
  * See docs/examples/handover-network/README.md for the aggregation this file implements and how to layer resource-role
@@ -16,13 +16,13 @@
  * `@elabs-ai/components-flow`'s own barrel docblock (`import "@xyflow/react/dist/style.css"`)
  * — this file does not import it again.
  */
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useEdgesState, useNodesState, type Edge } from "@xyflow/react";
 import {
   CanvasShell,
   FlowNode,
   FlowWeightedEdge,
-  layoutFlow,
+  layoutFlowElk,
   ZoomControls,
   type BrandFlowNode,
   type FlowWeightedEdgeData,
@@ -92,49 +92,34 @@ const EDGE_TYPES = { weighted: FlowWeightedEdge };
 
 /** Every edge in one network shares this group, so the width scale is min-maxed once. */
 const HANDOVER_SCALE_GROUP = "handover-network";
-/** Room between ranks for the count pill on each edge. */
-const RANK_SPACING = 96;
+/** Room `layoutFlowElk` keeps on every edge for its count. */
+const COUNT_LABEL_SIZE = { width: 48, height: 24 };
+
+interface LaidOutNetwork {
+  nodes: BrandFlowNode[];
+  edges: Edge<FlowWeightedEdgeData>[];
+}
 
 /**
- * Lays a handover network out with `flow`'s own `layoutFlow`, so work runs top to bottom and
- * a handover that returns to an earlier resource is routed around the boxes, dashed
- * (`variant: "back"`), instead of hiding its count under them. Draws every pair with
- * `FlowWeightedEdge` so the count is a stroke width AND a printed pill before it is a tint,
- * never colour alone (WCAG 1.4.1).
+ * Places the resources with `flow`'s own `layoutFlowElk` and draws every pair along the route
+ * it computed, so no line runs behind a box and no count is hidden. The count is a stroke
+ * width AND a printed pill before it is a tint, never colour alone (WCAG 1.4.1). A handover
+ * that returns to an earlier resource is dashed (`variant: "back"`).
+ *
+ * elkjs is an optional peer of `@elabs-ai/components-flow`: install it next to this file.
  */
-export function HandoverNetwork({ rows }: { rows: readonly HandoverEventRow[] }) {
-  const pairs = useMemo(() => computeHandoverPairs(rows), [rows]);
+async function layoutHandovers(pairs: readonly HandoverPair[]): Promise<LaidOutNetwork> {
+  const resources = [...new Set(pairs.flatMap((pair) => [pair.from, pair.to]))];
+  const maxCount = Math.max(1, ...pairs.map((pair) => pair.count));
 
-  const seedNodes = useMemo<BrandFlowNode[]>(() => {
-    const resources = [...new Set(pairs.flatMap((pair) => [pair.from, pair.to]))];
-    return resources.map((resource) => ({
+  const laidOut = await layoutFlowElk<BrandFlowNode, Edge<FlowWeightedEdgeData>>(
+    resources.map((resource) => ({
       id: resource,
       type: "brand",
-      position: { x: 0, y: 0 }, // `layoutFlow` below places it
-
+      position: { x: 0, y: 0 },
       data: { kind: "Resource", title: resource },
-    }));
-  }, [pairs]);
-
-  const seedEdges = useMemo<Edge[]>(
-    () =>
-      pairs.map((pair) => ({
-        id: `${pair.from}->${pair.to}`,
-        source: pair.from,
-        target: pair.to,
-        type: "weighted",
-      })),
-    [pairs],
-  );
-
-  const { nodes: laidOutNodes, backEdges } = useMemo(
-    () => layoutFlow(seedNodes, seedEdges, { rankSpacing: RANK_SPACING }),
-    [seedNodes, seedEdges],
-  );
-
-  const laidOutEdges = useMemo<Edge<FlowWeightedEdgeData>[]>(() => {
-    const maxCount = Math.max(1, ...pairs.map((pair) => pair.count));
-    return pairs.map((pair) => ({
+    })),
+    pairs.map((pair) => ({
       id: `${pair.from}->${pair.to}`,
       source: pair.from,
       target: pair.to,
@@ -142,31 +127,63 @@ export function HandoverNetwork({ rows }: { rows: readonly HandoverEventRow[] })
       data: {
         weight: pair.count,
         scaleGroup: HANDOVER_SCALE_GROUP,
-        // A second, redundant tint channel — the count is already the stroke width and
-        // the printed pill; see this file's own docblock.
         value: pair.count,
         valueDomain: [1, maxCount],
         label: String(pair.count),
-        variant: backEdges.includes(`${pair.from}->${pair.to}`) ? "back" : "forward",
       },
-    }));
-  }, [pairs, backEdges]);
+    })),
+    { edgeRouting: "orthogonal", edgeLabelSize: COUNT_LABEL_SIZE },
+  );
 
-  const [nodes, , onNodesChange] = useNodesState(laidOutNodes);
-  const [edges, , onEdgesChange] = useEdgesState(laidOutEdges);
+  return {
+    nodes: laidOut.nodes,
+    edges: laidOut.edges.map((edge) => ({
+      ...edge,
+      data: {
+        ...edge.data,
+        route: laidOut.edgeRoutes[edge.id],
+        variant: laidOut.backEdges.includes(edge.id) ? "back" : "forward",
+      },
+    })),
+  };
+}
+
+function HandoverCanvas({ network }: { network: LaidOutNetwork }) {
+  const [nodes, , onNodesChange] = useNodesState(network.nodes);
+  const [edges, , onEdgesChange] = useEdgesState(network.edges);
+
+  return (
+    <CanvasShell
+      nodes={nodes}
+      edges={edges}
+      nodeTypes={NODE_TYPES}
+      edgeTypes={EDGE_TYPES}
+      onNodesChange={onNodesChange}
+      onEdgesChange={onEdgesChange}
+    >
+      <ZoomControls />
+    </CanvasShell>
+  );
+}
+
+export function HandoverNetwork({ rows }: { rows: readonly HandoverEventRow[] }) {
+  const pairs = useMemo(() => computeHandoverPairs(rows), [rows]);
+  const [result, setResult] = useState<{ pairs: HandoverPair[]; network: LaidOutNetwork }>();
+
+  useEffect(() => {
+    let current = true;
+    void layoutHandovers(pairs).then((network) => {
+      if (current) setResult({ pairs, network });
+    });
+    return () => {
+      current = false;
+    };
+  }, [pairs]);
 
   return (
     <div className="h-[560px]">
-      <CanvasShell
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={NODE_TYPES}
-        edgeTypes={EDGE_TYPES}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-      >
-        <ZoomControls />
-      </CanvasShell>
+      {/* A new set of rows mounts a fresh canvas once its layout is ready. */}
+      {result?.pairs === pairs ? <HandoverCanvas network={result.network} /> : null}
     </div>
   );
 }

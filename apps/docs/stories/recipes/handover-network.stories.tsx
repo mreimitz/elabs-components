@@ -43,6 +43,15 @@ export const Default: Story = {
     await waitFor(() => {
       for (const resource of ["Intake", "Claims", "Finance", "Legal", "Fraud"])
         expect(canvas.getByText(resource)).toBeVisible();
+      // The two busiest handovers skip a rank: their counts must not sit behind a box.
+      const counts = canvas.getAllByText("4");
+      expect(counts).toHaveLength(2);
+      for (const count of counts) {
+        const { left, top, width, height } = count.getBoundingClientRect();
+        const onTop = document.elementFromPoint(left + width / 2, top + height / 2);
+        expect(onTop && (count.contains(onTop) || onTop.contains(count))).toBe(true);
+        expect(onTop?.closest(".react-flow__node")).toBeNull();
+      }
     });
   },
 };
