@@ -17,6 +17,9 @@ import { describeViewRange, toNavigatorWindow, VIEW_TYPES, xAxisIsTime } from ".
 
 const WINDOW_FIELDS = { time: ["from", "to"], index: ["start", "end"] } as const;
 
+/** How the edge of a time window starts: with its year. Whether the day exists is read later. */
+export const ISO_DATE_START = /^\d{4}(-|$)/;
+
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -55,7 +58,7 @@ export function malformedView(view: unknown): SpecIssue | null {
       kind === "index"
         ? Number.isInteger(value)
         : typeof value === "string" &&
-          /^\d{4}(-|$)/.test(value) &&
+          ISO_DATE_START.test(value) &&
           !isInvalidDate(parseDateValue(value));
     if (!ok) {
       return error(

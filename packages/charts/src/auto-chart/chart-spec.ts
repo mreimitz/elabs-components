@@ -223,10 +223,6 @@ export interface ChartSeriesSpec {
   mark?: "line" | "area" | "column";
 }
 
-/**
- * The serializable chart specification emitted by an LLM tool-call.
- * AutoChart reads this and picks + renders the correct chart container.
- */
 /** `ChartSpec.selection` (RM-145): which gestures select, and how they commit. */
 export interface ChartSpecSelection {
   /** `range` (axis), `rect`, `lasso`, `radial`. A toolbar offers them beside a pointer. */
@@ -311,6 +307,10 @@ export interface ChartSpecView {
   highlight?: ChartSpecHighlight;
 }
 
+/**
+ * The serializable chart specification emitted by an LLM tool-call.
+ * AutoChart reads this and picks + renders the correct chart container.
+ */
 export interface ChartSpec {
   /**
    * The spec shape's version. Optional — an absent `version` reads as `1`,
@@ -1040,7 +1040,7 @@ export interface ChartSpecTooltip {
   variant?: ChartTooltipVariant;
   /**
    * `ChartTooltip focus` — registers "focus requested" on the shared
-   * series-mode context standalone, so RM-112's per-series dim
+   * series-mode context standalone, so the per-series dim
    * (`SeriesHoverDim`) fires with no `focusOnHover` needed on the rendered
    * `LineChart`/`AreaChart` container.
    */

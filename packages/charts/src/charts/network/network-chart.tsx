@@ -632,7 +632,7 @@ const NetworkChartUnscoped = forwardRef<HTMLDivElement, NetworkChartProps>(
 // RM-187: scopes this chart's `messages` overrides (the `messages` group) to
 // its subtree — see `chart-messages.tsx`. Renders no DOM of its own.
 /**
- * `NetworkChart` — a node-link graph in three layouts (RM-036).
+ * `NetworkChart` — a node-link graph in three layouts.
  *
  * Token-driven, theme-safe, deterministic and keyboard-operable. See the module
  * header for the three decisions that shape it: the force layout is SOLVED, not
@@ -641,7 +641,7 @@ const NetworkChartUnscoped = forwardRef<HTMLDivElement, NetworkChartProps>(
  *
  * The container follows the package's `role="figure"` a11y convention
  * (`chart-a11y.tsx`) rather than a bare `role="img"`, so a reader can still
- * reach the datapoint targets inside it; the summary string RM-036 asks for
+ * reach the datapoint targets inside it; the summary string
  * (`"Network, 60 nodes, 140 links, 5 groups"`) is the default accessible name.
  *
  * @dataShape arbitrary node and edge relationships with no hierarchy

@@ -118,7 +118,7 @@ function definitionForSpecType(type: ChartType): AnyChartDefinition | undefined 
  * `data` — `TreemapChart`'s `contract.dataKind === "hierarchy"` today; a
  * future hierarchy-shaped family joins this set with no edit here.
  */
-const HIERARCHY_SPEC_TYPES: ReadonlySet<AnyChartType> = new Set(
+export const HIERARCHY_SPEC_TYPES: ReadonlySet<AnyChartType> = new Set(
   CHART_DEFINITION_LIST.filter((def) => def.contract.dataKind === "hierarchy").flatMap(
     (def) => def.specTypes,
   ),
@@ -154,7 +154,7 @@ const SECOND_DIMENSION_SPEC_TYPES: ReadonlySet<AnyChartType> = new Set(
  * Used only by the field-applicability warning below — never by the
  * REQUIRED-column check above, which stays keyed on the narrower set.
  */
-const Y2_APPLICABLE_SPEC_TYPES: ReadonlySet<AnyChartType> = new Set<AnyChartType>([
+export const Y2_APPLICABLE_SPEC_TYPES: ReadonlySet<AnyChartType> = new Set<AnyChartType>([
   ...TWO_DIMENSION_DEFINITIONS.flatMap((def) => def.specTypes),
   "dumbbell",
 ]);
@@ -165,7 +165,7 @@ const Y2_APPLICABLE_SPEC_TYPES: ReadonlySet<AnyChartType> = new Set<AnyChartType
  * instead of a hand-typed list, so a future renamed/added OHLC target changes
  * this automatically.
  */
-const CANDLESTICK_MEASURE_FIELDS: readonly string[] = (
+export const CANDLESTICK_MEASURE_FIELDS: readonly string[] = (
   definitionForSpecType("candlestick")?.targets ?? []
 )
   .filter((t) => t.role === "measure" && "field" in t.from)
@@ -175,7 +175,7 @@ const CANDLESTICK_MEASURE_FIELDS: readonly string[] = (
  * Spec types sharing `"histogram"`'s own definition (`DistributionChart`) —
  * `histogram`/`box`/`strip` today. `spec.group` is only ever read for these.
  */
-const DISTRIBUTION_SPEC_TYPES: ReadonlySet<AnyChartType> = new Set(
+export const DISTRIBUTION_SPEC_TYPES: ReadonlySet<AnyChartType> = new Set(
   definitionForSpecType("histogram")?.specTypes ?? [],
 );
 
@@ -231,7 +231,7 @@ export interface ValidateChartSpecOptions {
 }
 
 /** Spec types that draw a series as bars, so `series[].fillStyle` can hatch it (#674). */
-const FILL_STYLE_SPEC_TYPES: ReadonlySet<ChartType> = new Set([
+export const FILL_STYLE_SPEC_TYPES: ReadonlySet<ChartType> = new Set([
   "bar",
   "diverging-bar",
   "dual-axis",
@@ -379,11 +379,28 @@ function malformedOption(s: ChartSpec): SpecIssue | null {
   return null;
 }
 
+/** The one chart type that reads each waterfall or heatmap option (#679). */
+export const OPTION_SPEC_TYPES = {
+  kindKey: "waterfall",
+  stepTones: "waterfall",
+  connectors: "waterfall",
+  start: "waterfall",
+  end: "waterfall",
+  callouts: "waterfall",
+  "labels.steps": "waterfall",
+  xOrder: "heatmap",
+  yOrder: "heatmap",
+} as const satisfies Record<string, ChartType>;
+
+/** The one chart type that reads `palette`: see this module's own header. */
+export const PALETTE_SPEC_TYPE = "treemap" satisfies ChartType;
+
 /** Warnings for a well-formed option (#679) that `type` ignores, or that names nothing here. */
 function optionWarnings(s: ChartSpec, type: ChartType, rows: readonly unknown[]): SpecIssue[] {
   const out: SpecIssue[] = [];
   const { kindKey } = s;
-  const onlyOn = (path: string, value: unknown, owner: ChartType) => {
+  const onlyOn = (path: keyof typeof OPTION_SPEC_TYPES, value: unknown) => {
+    const owner = OPTION_SPEC_TYPES[path];
     if (value === undefined || type === owner) return;
     out.push(
       issue(
@@ -395,9 +412,9 @@ function optionWarnings(s: ChartSpec, type: ChartType, rows: readonly unknown[])
     );
   };
   for (const key of ["kindKey", "stepTones", "connectors", "start", "end", "callouts"] as const) {
-    onlyOn(key, s[key], "waterfall");
+    onlyOn(key, s[key]);
   }
-  onlyOn("labels.steps", s.labels?.steps, "waterfall");
+  onlyOn("labels.steps", s.labels?.steps);
   if (type === "waterfall" && s.callouts?.length) {
     const names = drawnSteps({ ...s, data: rows.filter(isPlainRow) }).map((step) => step.name);
     if (s.orientation === "horizontal") {
@@ -434,11 +451,15 @@ function optionWarnings(s: ChartSpec, type: ChartType, rows: readonly unknown[])
       }
     }
   }
-  const columns = { xOrder: s.x, yOrder: secondCategoricalField(s) };
+  // Read for a heatmap only: a treemap may come without `data` and `series`.
+  const columns = {
+    xOrder: s.x,
+    yOrder: type === "heatmap" ? secondCategoricalField(s) : undefined,
+  };
   for (const key of ["xOrder", "yOrder"] as const) {
     const order = s[key];
     const column = columns[key];
-    onlyOn(key, order, "heatmap");
+    onlyOn(key, order);
     if (type !== "heatmap" || !order || !column) continue;
     const missing = rows
       .filter(isPlainRow)
@@ -592,7 +613,7 @@ function facetWarnings(
 }
 
 /** Chart types that paint a series in its `tone`. */
-const TONE_SPEC_TYPES: ReadonlySet<ChartType> = new Set([
+export const TONE_SPEC_TYPES: ReadonlySet<ChartType> = new Set([
   "bar",
   "diverging-bar",
   "dual-axis",
@@ -1238,13 +1259,13 @@ function validateChartSpecInner(
       );
       return { ok: false, issues };
     }
-    const paletteType = s.type ?? (hasHierarchy ? "treemap" : type);
-    if (paletteType !== undefined && paletteType !== "treemap") {
+    const paletteType = s.type ?? (hasHierarchy ? PALETTE_SPEC_TYPE : type);
+    if (paletteType !== undefined && paletteType !== PALETTE_SPEC_TYPE) {
       issues.push(
         issue(
           "palette",
           "not-applicable",
-          `"palette" is honoured by a "treemap" spec only — a "${paletteType}" ignores it`,
+          `"palette" is honoured by a "${PALETTE_SPEC_TYPE}" spec only — a "${paletteType}" ignores it`,
         ),
       );
       return { ok: false, issues };

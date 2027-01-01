@@ -18,6 +18,12 @@ import type { ChartSpec, ChartType } from "./chart-spec";
 /** Chart types that shade between a series and a target. A stacked `area` does not. */
 export const FILL_BETWEEN_TYPES: ReadonlySet<ChartType> = new Set(["line", "area"]);
 
+/** The tones of the two sides when an entry names none. */
+export const DEFAULT_FILL_TONES = {
+  above: "positive",
+  below: "negative",
+} as const satisfies Record<string, ChartTone>;
+
 /** One shading a chart draws. */
 export interface SpecFill {
   /** Names the pair; a spec that shades the same pair twice draws the first entry. */
@@ -125,8 +131,8 @@ export function resolveSpecFills(
     if (drawn.has(id)) return [];
     drawn.add(id);
 
-    const aboveTone = toneOf(above, "positive");
-    const belowTone = toneOf(below, "negative");
+    const aboveTone = toneOf(above, DEFAULT_FILL_TONES.above);
+    const belowTone = toneOf(below, DEFAULT_FILL_TONES.below);
     // Exactly one side is hatched, so the two read apart without colour (WCAG 1.4.1): the one
     // that is the loss, else the lower one.
     const hatchAbove = isNegativeTone(aboveTone) && !isNegativeTone(belowTone);

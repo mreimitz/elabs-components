@@ -908,7 +908,7 @@ const TreemapChartUnscoped = forwardRef<HTMLDivElement, TreemapChartProps>(
 // RM-187: scopes this chart's `messages` overrides (the `messages` group) to
 // its subtree — see `chart-messages.tsx`. Renders no DOM of its own.
 /**
- * `TreemapChart` — a two-level squarified treemap (RM-025). Area encodes
+ * `TreemapChart` — a two-level squarified treemap. Area encodes
  * value straight from the `d3-hierarchy` layout (no sqrt); the default
  * `palette: "mono"` gives every leaf one shade, so groups are separated by
  * their title band + paper gap alone, never by colour.

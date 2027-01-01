@@ -44,6 +44,7 @@ import type { ChartHoverCategory } from "../charts/chart-hover-link";
 import type { AxisDomain } from "../charts/y-axis-scales";
 import {
   FACET_GAP,
+  FACET_DEFAULT_PANEL_HEIGHT,
   FACET_MIN_PANEL_WIDTH,
   facetCell,
   isFacetColumnBottom,
@@ -63,9 +64,6 @@ import {
 
 /** Row key a `baseline: { key }` panel's values are joined into every panel under. */
 export const FACET_BASELINE_KEY = "__facetBaseline";
-
-/** Default panel plot height, in px. */
-export const FACET_DEFAULT_PANEL_HEIGHT = 200;
 
 /** Default column count: auto-packed, one column at `narrow`. */
 export const FACET_DEFAULT_COLUMNS: Responsive<number | "auto"> = { base: "auto", narrow: 1 };

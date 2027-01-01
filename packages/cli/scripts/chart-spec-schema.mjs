@@ -14,6 +14,11 @@
  * Paint fails closed. A property whose name says colour (`PAINT_NAME`) and whose value is
  * free text stops the build until `PAINT_POLICY` says what a stored tree may put there, so
  * a colour field added to the component can never reach the catalog unnoticed.
+ *
+ * `annotated` (#677) reads the same type for a person: each property keeps its JSDoc as
+ * `description`, each object its type's `name`, and a type that holds itself becomes a
+ * `$ref` into `definitions` where the catalog, which has no references, unrolls it.
+ * `gen-chart-spec-schema.mjs` publishes that reading.
  */
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -75,19 +80,42 @@ const UNROLL = { TreemapNode: 8 };
 
 const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** References of this repository (an issue, a decision) that mean nothing to an app author. */
+const INTERNAL_REF = String.raw`(?:RM-\d+|ADR \d+(?: §[\d–-]+)?|#\d+)`;
+
+/** A JSDoc text as plain sentences: links by name, one line per paragraph or list item. */
+export function plainDoc(text) {
+  return text
+    .replace(
+      /\{@link\s+([^\s}|]+)(?:[|\s]+([^}]+))?\}/g,
+      (_, name, label) => label ?? `\`${name}\``,
+    )
+    .replace(new RegExp(`\\s*\\(${INTERNAL_REF}(?:\\s*[/,]\\s*${INTERNAL_REF})*\\)`, "g"), "")
+    .replace(new RegExp(`(?:,| —| ×)\\s*${INTERNAL_REF}`, "g"), "")
+    .replace(new RegExp(`${INTERNAL_REF}[,:]\\s*`, "g"), "")
+    .split(/\n\s*\n/)
+    .map((paragraph) => paragraph.replace(/\s*\n\s*(?!\s*- )/g, " ").trim())
+    .filter(Boolean)
+    .join("\n\n");
+}
+
 const schemaCache = new Map();
 
 /**
  * The closed schema of `typeName` in `file`. Memoised: the type program costs seconds and
  * one gen asks more than once.
  */
-export function chartSpecSchema({ file = CHART_SPEC_PATH, typeName = "AnyChartSpec" } = {}) {
-  const cacheKey = `${file}#${typeName}`;
-  if (!schemaCache.has(cacheKey)) schemaCache.set(cacheKey, readSchema(file, typeName));
+export function chartSpecSchema({
+  file = CHART_SPEC_PATH,
+  typeName = "AnyChartSpec",
+  annotated = false,
+} = {}) {
+  const cacheKey = `${file}#${typeName}#${annotated}`;
+  if (!schemaCache.has(cacheKey)) schemaCache.set(cacheKey, readSchema(file, typeName, annotated));
   return structuredClone(schemaCache.get(cacheKey));
 }
 
-function readSchema(file, typeName) {
+function readSchema(file, typeName, annotated) {
   const abs = join(REPO_ROOT, file);
   const program = ts.createProgram([abs], {
     strict: true,
@@ -112,6 +140,20 @@ function readSchema(file, typeName) {
   const refuse = (path, why) => {
     throw new Error(`chart-spec-schema: ${typeName}.${path || "(root)"} ${why}`);
   };
+
+  /** `annotated`: the types that hold themselves, and the schema of each, by name. */
+  const recursive = new Set();
+  const definitions = {};
+
+  /** `annotated`: what the JSDoc of a property or a type says. */
+  function docs(symbol) {
+    if (!annotated || !symbol) return {};
+    const text = ts.displayPartsToString(symbol.getDocumentationComment(checker));
+    const tag = symbol.getJsDocTags(checker).find((t) => t.name === "deprecated");
+    const note = tag ? `Deprecated. ${ts.displayPartsToString(tag.text)}` : "";
+    const description = plainDoc([text, note].filter(Boolean).join("\n\n"));
+    return { ...(description ? { description } : {}), ...(tag ? { deprecated: true } : {}) };
+  }
 
   /** A type → its schema, or `null` when JSON cannot carry it (a function, a `Date`, `never`). */
   function toSchema(type, path, seen) {
@@ -187,6 +229,10 @@ function readSchema(file, typeName) {
     }
 
     const name = type.symbol?.name ?? "";
+    if (annotated && seen.includes(type)) {
+      recursive.add(type);
+      return { type: "object", $ref: name };
+    }
     const depth = seen.filter((t) => t === type).length;
     if (depth >= (UNROLL[name] ?? DEFAULT_UNROLL)) return null;
     const inner = [...seen, type];
@@ -219,17 +265,23 @@ function readSchema(file, typeName) {
           );
       }
       if (!schema) continue;
-      properties[prop.name] = schema;
+      properties[prop.name] = { ...docs(prop), ...schema };
       if (!(prop.flags & ts.SymbolFlags.Optional)) requiredProperties.push(prop.name);
     }
     if (!Object.keys(properties).length && !additionalProperties)
       refuse(path, `is an object with no readable keys (${checker.typeToString(type)})`);
-    return {
+    const schema = {
+      ...(annotated && name && !name.startsWith("__") ? { name, ...docs(type.symbol) } : {}),
       type: "object",
       ...(Object.keys(properties).length ? { properties } : {}),
       ...(requiredProperties.length ? { requiredProperties } : {}),
       ...(additionalProperties ? { additionalProperties } : {}),
     };
+    if (!recursive.has(type)) return schema;
+    if (definitions[name] && JSON.stringify(definitions[name]) !== JSON.stringify(schema))
+      refuse(path, `meets two different types called "${name}" that hold themselves`);
+    definitions[name] = schema;
+    return { type: "object", $ref: name };
   }
 
   const schema = toSchema(checker.getDeclaredTypeOfSymbol(symbol), "", []);
@@ -242,9 +294,12 @@ function readSchema(file, typeName) {
   // a treemap carries `hierarchy` instead, and AutoChart draws its own empty state.
   // The one thing kept is a one-value `type`: it is how the validator knows which
   // alternative of the union a spec meant.
+  // `annotated` keeps what a spec made of connections needs: it has no such other shape.
   for (const alternative of schema.anyOf ?? [schema]) {
+    if (annotated && alternative.properties?.type?.enum?.length === 1) continue;
     if (alternative.properties?.type?.enum?.length === 1) alternative.requiredProperties = ["type"];
     else delete alternative.requiredProperties;
   }
+  if (Object.keys(definitions).length) schema.definitions = definitions;
   return schema;
 }

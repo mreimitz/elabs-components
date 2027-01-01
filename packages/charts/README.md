@@ -105,12 +105,86 @@ Where to look:
 
 - **The type itself:** `packages/charts/src/auto-chart/chart-spec.ts` (`ChartSpec`,
   `AnyChartSpec`, `ChartType`, `AxisSpec`, `ChartLabelsSpec`, `FacetSpec`, …).
+- **As data, in this package:** `chart-spec.schema.json`, see below.
 - **From an install:** `pnpm exec brand-ui docs AutoChart` prints the live prop
   table and the full `ChartType` union from source — never guess a field name.
 - **Which field for which picture:** `skills/brand-ui/reference/chart-selection.md`
   (data-shape table, cross-cutting devices, and the editorial rules behind the
   defaults), or `brand-ui chart-for "<your data shape>"`.
 - **Worked examples:** the `Charts/Recipes/River` stories.
+
+### The spec and the charts as data
+
+Two JSON files come with the package, for an editor, a check in CI or an agent's prompt. Both
+are plain data: reading them loads no chart and no React, and importing a chart does not load
+them. Each carries the version of the package it came with.
+
+| Import                                               | Holds                                                           |
+| ---------------------------------------------------- | --------------------------------------------------------------- |
+| `@elabs-ai/components-charts/chart-spec.schema.json` | The JSON Schema (draft 2020-12) of every spec `AutoChart` takes |
+| `@elabs-ai/components-charts/chart-definitions.json` | Per chart component: its props, data roles and spec types       |
+
+In the schema, `$defs` has `ChartSpec` for the flat types and `SankeyChartSpec`,
+`NetworkChartSpec` and `TreeChartSpec` for the other three. A field has its description, type
+and allowed values. `default` is there where the code states one value for every chart.
+`x-chart-types` lists the types that read the field; a field without it says in its
+description where it applies.
+
+List the fields of a chart type:
+
+```js
+import schema from "@elabs-ai/components-charts/chart-spec.schema.json" with { type: "json" };
+
+const fieldsOf = (type) =>
+  Object.entries(schema.$defs.ChartSpec.properties)
+    .filter(([, field]) => field["x-chart-types"]?.includes(type) ?? true)
+    .map(([name, field]) => ({ name, description: field.description }));
+
+fieldsOf("waterfall"); // has `stepTones`, has no `xOrder`
+```
+
+Validate a stored spec, here with [Ajv](https://ajv.js.org). `strict: false` lets it pass over
+the `x-` keywords:
+
+```js
+import Ajv from "ajv/dist/2020.js";
+import schema from "@elabs-ai/components-charts/chart-spec.schema.json" with { type: "json" };
+
+const validate = new Ajv({ strict: false }).compile(schema);
+if (!validate(JSON.parse(stored))) console.error(validate.errors);
+```
+
+List the props of a chart component:
+
+```js
+import definitions from "@elabs-ai/components-charts/chart-definitions.json" with { type: "json" };
+
+Object.keys(definitions.charts.BarChart.fields); // parts and surfaces sit beside `charts`
+```
+
+The schema and `validateChartSpec` judge a spec alike, with two exceptions. Use the schema for
+the shape of a stored spec, and `validateChartSpec` once its rows are there.
+
+Only `validateChartSpec` refuses what depends on the values:
+
+- a series, `x` or `group` that names a column no row has, and a heatmap, calendar or bump
+  chart without a second label column;
+- in a sankey, network or tree: a link to a missing node, a duplicate id, a loop, a sankey in
+  which nothing flows, a second root, or more than 200 levels;
+- `fillBetween` from a series to itself;
+- a date in `view.window` that does not exist, a time zone or a combination of date options
+  that `Intl` refuses, and a `geo` name when it is called with the names the app registered.
+
+It also warns, without refusing, about a field the chart type ignores. The schema lets such a
+field pass; `x-chart-types` has the list.
+
+Only the schema refuses what `AutoChart` passes over and draws without:
+
+- a field that does not exist, or an option of the flat charts on a sankey, network or tree;
+- a value of the wrong type in a field that `validateChartSpec` does not check, such as a
+  number as `title`;
+- a `version` other than 1;
+- a list or an object as a value inside a row.
 
 ## Analytics, navigator and selection
 

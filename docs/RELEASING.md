@@ -29,8 +29,9 @@ changesets it opens or updates **"Release: version packages"**, produced by
    release notes: date and new components in `docs/releases/history.json`, and
    `docs/releases/next.md` becomes `docs/releases/<version>.md`;
 3. `pnpm install --lockfile-only`;
-4. `node scripts/gen.mjs --only home` — regenerates the website files that carry the version
-   (`apps/home/content/generated/*.json`, `apps/home/public/.well-known/mcp.json`). Without it,
+4. `node scripts/gen.mjs --only chart-spec,home` — regenerates the files that carry the version:
+   the website's (`apps/home/content/generated/*.json`, `apps/home/public/.well-known/mcp.json`)
+   and the two in `packages/charts/schemas/`. Without it,
    every merged Version PR left them stale and turned the next CI run red.
 
 The release notes page (`/releases`) needs no step of its own. Its words are optional: a `title:`,
