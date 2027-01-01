@@ -94,6 +94,7 @@
     "@elabs-ai/components-charts": "workspace:*",
     "@elabs-ai/components-eslint-config": "workspace:*",
     "@elabs-ai/components-icons": "workspace:*",
+    "@elabs-ai/components-marketing": "workspace:*",
     "@elabs-ai/components-tokens": "workspace:*",
     "@elabs-ai/components-typescript-config": "workspace:*",
     "@elabs-ai/components-ui": "workspace:*",

@@ -12,3 +12,5 @@ export * from "./logo-strip";
 export * from "./trust-strip";
 // GatesBand — RM-103 (TokenSpotlight lives in @elabs-ai/components-ui: it is client code)
 export * from "./gates-band";
+// What the blocks of a stored website page render as (#641).
+export * from "./a2ui";

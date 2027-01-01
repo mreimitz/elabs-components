@@ -1,3 +1,4 @@
+import { MARKETING_A2UI_BINDINGS } from "@elabs-ai/components-marketing";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Ajv2020 from "ajv/dist/2020";
@@ -21,7 +22,10 @@ import { createA2uiCatalog } from "./ui-catalog";
 /** The frame around every page of a stored site (#640). */
 const SITE = SITE_SAFE_PROFILE.components;
 const { profile, profileVersion } = SITE_SAFE_PROFILE;
-const catalog = createA2uiCatalog({ ...SITE_SAFE_UI_BINDINGS, AutoChart: () => null }, SITE);
+const catalog = createA2uiCatalog(
+  { ...SITE_SAFE_UI_BINDINGS, ...MARKETING_A2UI_BINDINGS, AutoChart: () => null },
+  SITE,
+);
 const accepts = new Ajv2020({ strict: false }).compile(siteSafeSchema);
 
 const surface = (root: unknown) =>

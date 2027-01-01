@@ -3209,6 +3209,14 @@
   },
   {
     "section": "components",
+    "slug": "site-sections",
+    "name": "Site Sections",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "A2uiSurface"
+  },
+  {
+    "section": "components",
     "slug": "sitefooter",
     "name": "SiteFooter",
     "group": "Layout",

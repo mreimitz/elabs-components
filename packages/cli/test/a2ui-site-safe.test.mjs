@@ -28,9 +28,22 @@ const STAMP = { a2ui: "1", profile: source.profile, profileVersion: source.profi
 const manifest = readJson("brand-ui.manifest.json");
 const definitions = loadDefinitionsSnapshot(REPO_ROOT);
 
+/** A `Hero` of the test takes the place of the shipped one, which no other entry then names. */
+const withoutHero = Object.fromEntries(
+  Object.entries(source.components)
+    .filter(([type]) => type !== "Hero")
+    .map(([type, entry]) => [
+      type,
+      { ...entry, parents: entry.parents.filter((parent) => parent !== "Hero") },
+    ]),
+);
+
 const build = (components) =>
   buildProfile(
-    { ...source, components: { ...source.components, ...components } },
+    {
+      ...source,
+      components: { ...("Hero" in components ? withoutHero : source.components), ...components },
+    },
     manifest,
     definitions,
   ).components;

@@ -15,10 +15,11 @@ import { SiteLink } from "./site-link";
  *
  * ```ts
  * import { CHARTS_A2UI_BINDINGS } from "@elabs-ai/components-charts";
+ * import { MARKETING_A2UI_BINDINGS } from "@elabs-ai/components-marketing";
  * import { SITE_SAFE_PROFILE } from "@elabs-ai/components-ai/a2ui/core";
  *
  * const catalog = createA2uiCatalog(
- *   { ...SITE_SAFE_UI_BINDINGS, ...CHARTS_A2UI_BINDINGS },
+ *   { ...SITE_SAFE_UI_BINDINGS, ...CHARTS_A2UI_BINDINGS, ...MARKETING_A2UI_BINDINGS },
  *   SITE_SAFE_PROFILE.components,
  * );
  * ```

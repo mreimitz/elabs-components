@@ -1,3 +1,4 @@
+import { MARKETING_A2UI_BINDINGS } from "@elabs-ai/components-marketing";
 import { render, screen, within } from "@testing-library/react";
 import Ajv2020 from "ajv/dist/2020";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -19,7 +20,10 @@ import { createA2uiCatalog } from "./ui-catalog";
 /** Columns, stack, card, callout, heading and text of a stored page (#662). */
 const { profile, profileVersion, components: SITE } = SITE_SAFE_PROFILE;
 const NEW = ["Alert", "Card", "Grid", "Heading", "Stack", "Text"];
-const catalog = createA2uiCatalog({ ...SITE_SAFE_UI_BINDINGS, AutoChart: () => null }, SITE);
+const catalog = createA2uiCatalog(
+  { ...SITE_SAFE_UI_BINDINGS, ...MARKETING_A2UI_BINDINGS, AutoChart: () => null },
+  SITE,
+);
 const accepts = new Ajv2020({ strict: false }).compile(siteSafeSchema);
 
 type Node = { type: string; props?: object; children?: unknown[] };

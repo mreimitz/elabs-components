@@ -6806,6 +6806,137 @@
     "block": null,
     "template": null
   },
+  "components/ai/site-sections": {
+    "section": "components",
+    "slug": "site-sections",
+    "name": "Site Sections",
+    "title": "AI/Site Sections",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "A2uiSurface",
+    "importFrom": "@elabs-ai/components-ai",
+    "docsId": "ai-site-sections--docs",
+    "file": "packages/ai/src/a2ui/site-sections.stories.tsx",
+    "summary": "The SAFE generative-UI path: renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "The SAFE generative-UI path (D2): renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
+      "category": "ai",
+      "relationships": {
+        "usedInside": ["Message", "ToolOutput", "Artifact"],
+        "pairsWith": ["uiCatalog", "createA2uiCatalog", "validateA2uiSurface"],
+        "avoidNextTo": [
+          "JSXPreview for the same surface — pick the data path or the escape hatch, not both"
+        ]
+      },
+      "stateTokens": {
+        "loading": "layout-shaped Skeleton + role=status live region until the first node paints",
+        "streaming": "isStreaming → the JSON prefix is completed, valid nodes draw, invalid-yet nodes are pruned; no error until the input settles",
+        "error": "settled + invalid → role=alert listing every problem with its path; onError once"
+      },
+      "antiPatterns": [
+        "Letting the agent emit className, style or code — a surface is data; the validator rejects anything outside `brand-ui a2ui catalog`.",
+        "Resolving actions inside the surface — `on.<event>` names a host verb; the app's onAction decides what it means (D5).",
+        "Reaching for A2UI for a chat that only shows messages — that is a conversation (UIMessage); A2UI is for screens the agent designs.",
+        "Extending the catalog with a component that owns its own colours — every catalog type renders on semantic tokens so a surface inherits the app's theme."
+      ]
+    },
+    "api": [
+      {
+        "name": "A2uiSurface",
+        "extends": ["Omit<ComponentProps<\"div\">, \"children\" | \"onError\">"],
+        "props": [
+          {
+            "name": "surface",
+            "optional": false,
+            "type": "A2uiSurfaceSpec | string | null | undefined",
+            "description": "The agent's surface: a parsed spec, or its JSON text (may be a streaming prefix)."
+          },
+          {
+            "name": "catalog",
+            "optional": true,
+            "type": "A2uiCatalog",
+            "description": "Which types render, and how. Defaults to the shipped `uiCatalog`."
+          },
+          {
+            "name": "onAction",
+            "optional": true,
+            "type": "A2uiActionHandler",
+            "description": "Receives every `on.<event>` binding the user triggers."
+          },
+          {
+            "name": "isStreaming",
+            "optional": true,
+            "type": "boolean",
+            "description": "Content is arriving incrementally — build up, suppress transient errors."
+          },
+          {
+            "name": "loading",
+            "optional": true,
+            "type": "boolean",
+            "description": "No surface yet (fetch-then-show) — forces the skeleton."
+          },
+          {
+            "name": "resolveLink",
+            "optional": true,
+            "type": "A2uiLinkResolver",
+            "description": "Where the pages and assets of a stored page are: a link asks for the address of a `page` or an `asset`, and an image for that of its file (second argument `\"image\"`). Keep the function stable between renders (`useCallback`)."
+          },
+          {
+            "name": "page",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "For a surface whose root is a `SiteFrame`: the page to draw in its `<main>`, usually an `A2uiSurface` of its own. It shows also when the frame itself cannot be drawn."
+          },
+          {
+            "name": "currentPage",
+            "optional": true,
+            "type": "string",
+            "description": "For a surface whose root is a `SiteFrame`: the `id` of the page the reader is on. Its link in the navigation gets `aria-current=\"page\"`."
+          },
+          {
+            "name": "onError",
+            "optional": true,
+            "type": "(errors: A2uiError[]) => void",
+            "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target, and each image without an address as one `unresolved-image`."
+          },
+          {
+            "name": "skeleton",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Replace the default skeleton (shown before the first paint while pending)."
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "ai-site-sections--whole-page",
+        "name": "Whole Page",
+        "description": "All four, each where it belongs: `Hero` on the page, the others in a `Section`."
+      },
+      {
+        "id": "ai-site-sections--hero-without-media",
+        "name": "Hero Without Media",
+        "description": "Without `media` the text of a `Hero` is centred."
+      },
+      {
+        "id": "ai-site-sections--ruled-features",
+        "name": "Ruled Features",
+        "description": "`ruled` draws lines between the points instead of a gap."
+      },
+      {
+        "id": "ai-site-sections--long-words",
+        "name": "Long Words",
+        "description": "A word that is longer than a phone is wide breaks; the page does not scroll sideways."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
   "components/ai/suggestion": {
     "section": "components",
     "slug": "suggestion",
@@ -50265,7 +50396,7 @@
     "api": [
       {
         "name": "CTASection",
-        "extends": [],
+        "extends": ["Omit<HTMLAttributes<HTMLElement>, \"title\" | \"children\">"],
         "props": [
           {
             "name": "title",
@@ -50287,11 +50418,6 @@
             "optional": true,
             "type": "boolean",
             "description": "Reveal the band on mount. Motion-gated. Defaults to true."
-          },
-          {
-            "name": "className",
-            "optional": true,
-            "type": "string"
           }
         ],
         "variants": null,
@@ -50352,7 +50478,7 @@
     "api": [
       {
         "name": "FeatureGrid",
-        "extends": [],
+        "extends": ["Omit<HTMLAttributes<HTMLDivElement>, \"children\">"],
         "props": [
           {
             "name": "features",
@@ -50375,11 +50501,6 @@
             "optional": true,
             "type": "boolean",
             "description": "Stagger the cells in on mount. Motion-gated. Defaults to true."
-          },
-          {
-            "name": "className",
-            "optional": true,
-            "type": "string"
           }
         ],
         "variants": null,
@@ -50545,7 +50666,7 @@
     "api": [
       {
         "name": "Hero",
-        "extends": [],
+        "extends": ["Omit<HTMLAttributes<HTMLElement>, \"title\" | \"children\">"],
         "props": [
           {
             "name": "eyebrow",
@@ -50580,11 +50701,6 @@
             "optional": true,
             "type": "boolean",
             "description": "Reveal the text stack (and split media) on mount. Motion-gated. Defaults to true."
-          },
-          {
-            "name": "className",
-            "optional": true,
-            "type": "string"
           }
         ],
         "variants": null,
@@ -50717,14 +50833,14 @@
     "importFrom": "@elabs-ai/components-marketing",
     "docsId": "marketing-statsband--docs",
     "file": "packages/marketing/src/stats-band/stats-band.stories.tsx",
-    "summary": "Horizontal band of headline numbers.",
+    "summary": "Band of headline numbers: one column on a phone, four from the sm breakpoint.",
     "question": "",
     "about": "",
     "intent": null,
     "api": [
       {
         "name": "StatsBand",
-        "extends": [],
+        "extends": ["Omit<HTMLAttributes<HTMLDivElement>, \"children\">"],
         "props": [
           {
             "name": "stats",
@@ -50736,11 +50852,6 @@
             "optional": true,
             "type": "boolean",
             "description": "Stagger the stat blocks in on mount. Motion-gated. Defaults to true."
-          },
-          {
-            "name": "className",
-            "optional": true,
-            "type": "string"
           }
         ],
         "variants": null,
