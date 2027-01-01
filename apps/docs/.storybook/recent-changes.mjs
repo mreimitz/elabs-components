@@ -1,4 +1,4 @@
-// What a component's page says under "Recently changed" (recent-changes.tsx), worked out by main.ts.
+// What a component's page says under "Recently changed" (recent-changes-block.tsx), worked out by main.ts.
 
 /** How many releases count as recent, besides the work that waits for the next one. */
 const RECENT_RELEASES = 3;
