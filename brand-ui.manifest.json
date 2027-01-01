@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T19:58:18.454Z",
+  "generatedAt": "2027-01-01T20:06:28.329Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -17576,7 +17576,7 @@
         {
           "name": "FACET_DEFAULT_PANEL_HEIGHT",
           "kind": "value",
-          "module": "packages/charts/src/multiples/chart-multiples.tsx"
+          "module": "packages/charts/src/multiples/facet-layout.ts"
         },
         {
           "name": "FORCE_ALPHA_MIN",

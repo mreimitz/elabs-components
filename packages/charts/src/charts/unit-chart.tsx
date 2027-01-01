@@ -848,7 +848,7 @@ UnitChartBase.displayName = "UnitChartBase";
  * `UnitChart` — draws `layout="waffle" | "field" | "rows"`. When
  * `onDatapointClick`/`copyValueOnActivate` is set the body is wrapped in a
  * `ChartDatapointProvider` so its series can register keyboard targets — the
- * provider has to sit ABOVE the component that registers (#349).
+ * provider has to sit ABOVE the component that registers.
  *
  * @dataShape parts of a whole as discrete unit counts rather than a percentage, as
  *   layout="waffle"

@@ -196,8 +196,8 @@ export interface WaterfallCallout {
 }
 
 /**
- * Value-label control for every row (RM-122) — Datawrapper's "show totals" /
- * "show differences". Given at all, it REPLACES the plain `labels` flag's own
+ * Value-label control for every row (RM-122): which totals and
+ * which differences it prints. Given at all, it REPLACES the plain `labels` flag's own
  * default label text/placement (default rendering, `labels` unset, is
  * unaffected — every published story keeps its byte-identical output).
  */

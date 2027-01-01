@@ -148,8 +148,7 @@ export function sortWaterfallSteps(
 
 // ── start / end endpoints ───────────────────────────────────────────────────
 
-/** Show/relabel the chart's own first (`start`) or last (`end`) row —
- * Datawrapper's "start and end columns with custom labels". */
+/** Show or rename the chart's own first (`start`) or last (`end`) row. */
 export interface WaterfallEndpointOptions {
   /** Show this endpoint row. Default `true` — set `false` to drop it. */
   show?: boolean;

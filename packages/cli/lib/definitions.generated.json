@@ -3208,7 +3208,7 @@
       "label": "Chart card",
       "module": "packages/charts/src/chart-card/chart-card.tsx",
       "prose": {
-        "summary": "Presentational container for a chart. Intentionally chart-library-agnostic: pass a Recharts/visx/Chart.js element as children and use the `--chart-1..12` tokens for series colors so charts theme with the rest of the system."
+        "summary": "Presentational container for a chart. Intentionally chart-library-agnostic: pass any chart element as children and use the `--chart-1..12` tokens for series colors so charts theme with the rest of the system."
       },
       "targets": [],
       "version": 1
@@ -5833,7 +5833,7 @@
         "avoidWhen": "the stages are not sequential, or there is no drop-off story to tell",
         "avoidWhens": ["the stages are not sequential, or there is no drop-off story to tell"],
         "dataShapes": ["a sequential process with drop-off between stages"],
-        "summary": "Token-driven funnel chart. When `onDatapointClick` is set the body is wrapped in a `ChartDatapointProvider` so the stages can register keyboard targets — the provider has to sit ABOVE the component that registers (#349)."
+        "summary": "Token-driven funnel chart. When `onDatapointClick` is set the body is wrapped in a `ChartDatapointProvider` so the stages can register keyboard targets — the provider has to sit ABOVE the component that registers."
       },
       "specTypes": ["funnel"],
       "targets": [
@@ -8842,7 +8842,7 @@
         "avoidWhen": "the relationship really is a hierarchy — use a tree chart or a treemap",
         "avoidWhens": ["the relationship really is a hierarchy — use a tree chart or a treemap"],
         "dataShapes": ["arbitrary node and edge relationships with no hierarchy"],
-        "summary": "`NetworkChart` — a node-link graph in three layouts (RM-036).\n\nToken-driven, theme-safe, deterministic and keyboard-operable. See the module header for the three decisions that shape it: the force layout is SOLVED, not animated; the keyboard path lives outside the `aria-hidden` SVG; adjacency emphasis is a CSS class driven by one piece of state.\n\nThe container follows the package's `role=\"figure\"` a11y convention (`chart-a11y.tsx`) rather than a bare `role=\"img\"`, so a reader can still reach the datapoint targets inside it; the summary string RM-036 asks for (`\"Network, 60 nodes, 140 links, 5 groups\"`) is the default accessible name."
+        "summary": "`NetworkChart` — a node-link graph in three layouts.\n\nToken-driven, theme-safe, deterministic and keyboard-operable. Three decisions shape it: the force layout is SOLVED, not animated; the keyboard path lives outside the `aria-hidden` SVG; adjacency emphasis is a CSS class driven by one piece of state.\n\nThe container follows the package's `role=\"figure\"` a11y convention rather than a bare `role=\"img\"`, so a reader can still reach the datapoint targets inside it; the summary string (`\"Network, 60 nodes, 140 links, 5 groups\"`) is the default accessible name."
       },
       "specTypes": ["network"],
       "targets": [],
@@ -12003,7 +12003,7 @@
         "avoidWhen": "the hierarchy has fewer than 2 levels — a flat bar chart is clearer",
         "avoidWhens": ["the hierarchy has fewer than 2 levels — a flat bar chart is clearer"],
         "dataShapes": ["a nested hierarchy sized by one measure"],
-        "summary": "`TreemapChart` — a two-level squarified treemap (RM-025). Area encodes value straight from the `d3-hierarchy` layout (no sqrt); the default `palette: \"mono\"` gives every leaf one shade, so groups are separated by their title band + paper gap alone, never by colour.\n\nToken-driven, theme-safe, keyboard-operable: leaves register as `ChartDatapointLayer` targets when `onDatapointClick`/`copyValueOnActivate` is set (the shared cross-family interaction contract, #349); the optional `drilldown` zoom is a SEPARATE, real-`<button>` affordance on each group's title band, so a static chart never gains a click handler beyond `onDatapointClick`."
+        "summary": "`TreemapChart` — a two-level squarified treemap. Area encodes value straight from the `d3-hierarchy` layout (no sqrt); the default `palette: \"mono\"` gives every leaf one shade, so groups are separated by their title band + paper gap alone, never by colour.\n\nToken-driven, theme-safe, keyboard-operable: leaves register as `ChartDatapointLayer` targets when `onDatapointClick`/`copyValueOnActivate` is set (the contract all chart families share); the optional `drilldown` zoom is a SEPARATE, real-`<button>` affordance on each group's title band, so a static chart never gains a click handler beyond `onDatapointClick`."
       },
       "specTypes": ["treemap"],
       "targets": [],
@@ -12248,7 +12248,7 @@
           "parts of a whole as discrete unit counts rather than a percentage, as layout=\"waffle\"",
           "one tally row per category, ticks summing to a total — ticket volume by weekday, for example, as layout=\"rows\""
         ],
-        "summary": "`UnitChart` — draws `layout=\"waffle\" | \"field\" | \"rows\"`. When `onDatapointClick`/`copyValueOnActivate` is set the body is wrapped in a `ChartDatapointProvider` so its series can register keyboard targets — the provider has to sit ABOVE the component that registers (#349)."
+        "summary": "`UnitChart` — draws `layout=\"waffle\" | \"field\" | \"rows\"`. When `onDatapointClick`/`copyValueOnActivate` is set the body is wrapped in a `ChartDatapointProvider` so its series can register keyboard targets — the provider has to sit ABOVE the component that registers."
       },
       "specTypes": ["unit"],
       "targets": [
