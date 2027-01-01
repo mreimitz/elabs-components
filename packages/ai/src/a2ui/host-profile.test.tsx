@@ -96,6 +96,28 @@ describe("what a host may add", () => {
     expect(withBlock({ guidance: { ...guidance, example: "X" } })).toThrow(/"guidance.example"/);
   });
 
+  it("a block with a heading counts in the outline of the page (#645)", () => {
+    const { components } = define({
+      "atlas:Intro": {
+        ...block,
+        props: {
+          title: { type: "text", maxLength: 80 },
+          rank: { type: "number", enum: [1, 2], default: 1 },
+        },
+        headings: [{ from: "title", level: "rank" }],
+      },
+    });
+    const intro = (props: object) => ({ type: "atlas:Intro", props });
+    const found = (...blocks: object[]) =>
+      validateA2uiSurface(page(...blocks), components)
+        .warnings!.filter((w) => w.code === "second-h1")
+        .map((w) => w.path);
+    expect(found(intro({ title: "a" }), intro({ title: "b" }))).toEqual([
+      "root.children[1].props.title",
+    ]);
+    expect(found(intro({ title: "a" }), intro({ title: "b", rank: 2 }))).toEqual([]);
+  });
+
   it("the shipped profile is not touched, even when it is frozen", () => {
     const freeze = (v: unknown): unknown => {
       if (typeof v === "object" && v !== null) Object.values(Object.freeze(v)).forEach(freeze);

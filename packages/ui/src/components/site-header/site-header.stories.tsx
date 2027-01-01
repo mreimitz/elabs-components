@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { Section } from "../section";
 import { SiteFooter } from "../site-footer";
 import { SiteShell, SiteShellMain } from "../site-shell";
@@ -86,6 +86,50 @@ export const AnchorTarget: Story = {
     await expect(plans.getBoundingClientRect().top).toBeGreaterThan(
       header.getBoundingClientRect().bottom,
     );
+    window.scrollTo(0, 0);
+  },
+};
+
+/** Tabbing back up: a link that the sticky header covers moves out from under it. */
+export const FocusBelowHeader: Story = {
+  render: (args) => (
+    <SiteShell>
+      <SiteHeader {...args} />
+      <SiteShellMain>
+        <div className="h-[150vh]" />
+        <a href="#covered" className="mx-4 w-fit focus-ring">
+          Under the header
+        </a>
+        <div className="h-[150vh]" />
+        <a href="#last" className="mx-4 w-fit focus-ring">
+          Last
+        </a>
+      </SiteShellMain>
+    </SiteShell>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const header = canvasElement.querySelector("header")!;
+    const covered = canvas.getByRole("link", { name: "Under the header" });
+    canvas.getByRole("link", { name: "Last" }).focus();
+    window.scrollTo({
+      top: window.scrollY + covered.getBoundingClientRect().top - 10,
+      behavior: "instant",
+    });
+    await expect(covered.getBoundingClientRect().top).toBeLessThan(
+      header.getBoundingClientRect().bottom,
+    );
+    await userEvent.tab({ shift: true });
+    await expect(covered).toHaveFocus();
+    await waitFor(() =>
+      expect(covered.getBoundingClientRect().top).toBeGreaterThan(
+        header.getBoundingClientRect().bottom,
+      ),
+    );
+    // Reaching the header itself does not move the page.
+    const at = window.scrollY;
+    within(header).getAllByRole("link")[0]!.focus();
+    await expect(Math.abs(window.scrollY - at)).toBeLessThanOrEqual(1);
     window.scrollTo(0, 0);
   },
 };

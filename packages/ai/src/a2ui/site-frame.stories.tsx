@@ -76,6 +76,7 @@ const frame = (header: object = {}): A2uiSurfaceSpec =>
 
 const PAGE = surface({
   type: "Page",
+  props: { lang: "en", description: "What tracking a container costs." },
   children: [
     {
       type: "Section",
@@ -155,7 +156,13 @@ const site = (args: Partial<A2uiSurfaceProps> = {}) => (
     catalog={catalog}
     resolveLink={resolveLink}
     currentPage="plans"
-    page={<A2uiSurface surface={PAGE} catalog={catalog} resolveLink={resolveLink} />}
+    page={
+      <A2uiSurface
+        surface={{ ...PAGE, title: "Plans and prices" }}
+        catalog={catalog}
+        resolveLink={resolveLink}
+      />
+    }
     {...args}
   />
 );
@@ -217,6 +224,68 @@ export const TwoPages: Story = {
   },
 };
 
+/** What the keyboard can reach, in the order of the page. */
+const stops = (root: HTMLElement) =>
+  [...root.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, [tabindex]")]
+    .filter((el) => el.tabIndex >= 0 && !el.hasAttribute("disabled"))
+    .filter((el) => el.checkVisibility({ visibilityProperty: true }));
+const ring = (el: Element) => {
+  const { outlineStyle, outlineWidth, outlineColor, boxShadow } = getComputedStyle(el);
+  return [outlineStyle, outlineWidth, outlineColor, boxShadow].join();
+};
+const middle = ({ left, top, width, height }: DOMRect) => [left + width / 2, top + height / 2];
+/** WCAG 2.5.8: 24 by 24 px, in running text, or a 24 px circle that touches no other target. */
+const isLargeEnough = (el: HTMLElement, others: HTMLElement[]) => {
+  const box = el.getBoundingClientRect();
+  if ((box.width >= 24 && box.height >= 24) || el.closest("p")) return true;
+  const [x, y] = middle(box) as [number, number];
+  return others.every((other) => {
+    if (other === el) return true;
+    const o = other.getBoundingClientRect();
+    const dx = Math.max(o.left - x, 0, x - o.right);
+    const dy = Math.max(o.top - y, 0, y - o.bottom);
+    const [ox, oy] = middle(o) as [number, number];
+    const small = o.width < 24 || o.height < 24;
+    return Math.hypot(dx, dy) >= 12 && (!small || Math.hypot(ox - x, oy - y) >= 24);
+  });
+};
+
+/**
+ * Tab and Shift+Tab reach every link and control, in order. Each shows its focus, lies clear of
+ * the sticky header, and is large enough to hit.
+ */
+export const Keyboard: Story = {
+  render: () => site(),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(stops(canvasElement).length).toBeGreaterThan(15));
+    const all = stops(canvasElement);
+    const header = canvasElement.querySelector("header")!;
+    const plain = new Map(all.map((el) => [el, ring(el)]));
+    const check = async (el: HTMLElement) => {
+      const name = el.textContent || el.getAttribute("aria-label") || el.tagName;
+      await expect(document.activeElement, name).toBe(el);
+      await waitFor(() => expect(ring(el), name).not.toBe(plain.get(el)));
+      const box = el.getBoundingClientRect();
+      await expect(box.bottom, name).toBeLessThanOrEqual(window.innerHeight + 1);
+      // The skip link lies over the header on purpose.
+      if (!header.contains(el) && el.dataset.slot !== "skip-link")
+        await expect(box.top, name).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom);
+      if (el.dataset.slot !== "skip-link")
+        await expect(isLargeEnough(el, all.slice(1)), `${name}: size`).toBe(true);
+    };
+    for (const el of all) {
+      await userEvent.tab();
+      await check(el);
+    }
+    for (const el of all.slice(0, -1).reverse()) {
+      await userEvent.tab({ shift: true });
+      await check(el);
+    }
+    (document.activeElement as HTMLElement).blur();
+    window.scrollTo(0, 0);
+  },
+};
+
 const onError = fn();
 
 /** A page was deleted: its entry is plain text, and the app gets the path of the target. */
@@ -257,6 +326,10 @@ export const PhoneMenu: Story = {
     const current = within(menu).getByRole("link", { name: "Plans" });
     await waitFor(() => expect(current).toBeVisible());
     await expect(current).toHaveAttribute("aria-current", "page");
+    for (const el of stops(menu)) {
+      const { width, height } = el.getBoundingClientRect();
+      await expect(Math.min(width, height), el.textContent ?? "").toBeGreaterThanOrEqual(24);
+    }
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(within(document.body).queryByRole("dialog")).toBeNull(), {
       timeout: 5000, // The sheet slides out first.

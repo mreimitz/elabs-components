@@ -5567,7 +5567,7 @@
     "summary": "The SAFE generative-UI path: renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
     "question": "",
     "block": null,
-    "stories": 4,
+    "stories": 5,
     "first": "ai-site-frame--default",
     "featured": 0
   },
@@ -5623,7 +5623,7 @@
     "summary": "The header of a website: brand, navigation and up to two actions, in the banner of a SiteShell.",
     "question": "",
     "block": null,
-    "stories": 4,
+    "stories": 5,
     "first": "layout-siteheader--default",
     "featured": 0
   },

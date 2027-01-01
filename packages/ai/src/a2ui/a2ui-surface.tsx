@@ -240,7 +240,13 @@ function renderNode(node: A2uiNode, path: string, ctx: RenderCtx): ReactNode {
   if (entry.schema.builtin) {
     return createElement(
       "div",
-      { key, className: builtinClass(node.type, props), ...dataAttrs },
+      {
+        key,
+        className: builtinClass(node.type, props),
+        // The language of the page, which may differ from that of the app around it.
+        ...(node.type === "Page" ? { lang: props.lang } : {}),
+        ...dataAttrs,
+      },
       ...(children ?? []),
     );
   }
