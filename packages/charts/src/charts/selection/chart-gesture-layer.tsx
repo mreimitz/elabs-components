@@ -32,6 +32,7 @@
  * renders after its aria-hidden `<svg>`.
  */
 
+import { areaPlottedValue } from "../area-stacked";
 import {
   createContext,
   type ReactNode,
@@ -252,6 +253,7 @@ type MarkContext = Pick<
   | "xScale"
   | "yScale"
   | "yScales"
+  | "areaBandOf"
   | "xAccessor"
   | "xScaleType"
   | "dateLabels"
@@ -344,7 +346,7 @@ export function seriesPointMarksFromContext(
       const value = row[line.dataKey];
       if (typeof value !== "number" || !Number.isFinite(value)) continue;
       const scale = chart.yScales[normalizeYAxisId(line.yAxisId)] ?? chart.yScale;
-      const y = scale(value);
+      const y = scale(areaPlottedValue(chart.areaBandOf, row, line.dataKey, value));
       if (y === undefined || !Number.isFinite(y)) continue;
       out.push({
         id: `point:${line.dataKey}:${index}`,

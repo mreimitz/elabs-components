@@ -530,3 +530,34 @@ describe("SankeyChart renamed props (RM-195)", () => {
     ]);
   });
 });
+
+// #690 — below the wide tier a label is shortened. (This file measures 560 px.)
+describe("SankeyChart below the wide tier (#690)", () => {
+  const long = "Left without signing up, or closed the tab";
+  const data = {
+    nodes: [{ name: "Search" }, { name: long }],
+    links: [{ source: 0, target: 1, value: 5 }],
+  };
+
+  it("shortens the drawn name and keeps it whole as text", () => {
+    const { container } = render(
+      <SankeyChart data={data}>
+        <SankeyNode />
+      </SankeyChart>,
+    );
+    const drawn = [...container.querySelectorAll('[data-slot="sankey-node-name"]')].map(
+      (label) => label.textContent,
+    );
+    expect(drawn).toEqual(["Search", expect.stringMatching(/^Left w.*…$/)]);
+    expect(screen.getByRole("list")).toHaveTextContent(long);
+  });
+
+  it("lets an explicit margin win", () => {
+    const { container } = render(
+      <SankeyChart data={data} margin={{ left: 30, right: 200 }}>
+        <SankeyNode />
+      </SankeyChart>,
+    );
+    expect(container.querySelector("svg > g")).toHaveAttribute("transform", "translate(30,40)");
+  });
+});

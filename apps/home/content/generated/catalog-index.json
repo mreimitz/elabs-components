@@ -1955,7 +1955,7 @@
     "summary": "Cumulative or part-of-whole trend over time — a filled line.",
     "question": "",
     "block": null,
-    "stories": 15,
+    "stories": 17,
     "first": "charts-areachart--default",
     "featured": 0
   },
@@ -2078,10 +2078,10 @@
     "group": "Containers and Specs",
     "package": "charts",
     "component": "AutoChart",
-    "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart.",
+    "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
     "question": "",
     "block": null,
-    "stories": 47,
+    "stories": 54,
     "first": "charts-autochart--line-inferred",
     "featured": 0
   },
@@ -2557,7 +2557,7 @@
     "summary": "Small multiples: one chart per facet value in a responsive grid, with shared or range-rounded scales, sort, a muted baseline and synced hover.",
     "question": "",
     "block": null,
-    "stories": 8,
+    "stories": 10,
     "first": "charts-chartmultiples--memory-prices-multiples",
     "featured": 0
   },
@@ -2963,7 +2963,7 @@
     "summary": "TanStack-backed data grid with sorting, filtering, pagination and a render-prop toolbar.",
     "question": "",
     "block": null,
-    "stories": 43,
+    "stories": 45,
     "first": "data-datatable--default",
     "featured": 1
   },
@@ -4125,7 +4125,7 @@
     "summary": "Trend over a continuous (usually time) axis.",
     "question": "",
     "block": null,
-    "stories": 32,
+    "stories": 33,
     "first": "charts-linechart--default",
     "featured": 2
   },
@@ -5357,7 +5357,7 @@
     "summary": "Flow diagram — how quantity moves between stages or nodes.",
     "question": "",
     "block": null,
-    "stories": 9,
+    "stories": 10,
     "first": "charts-sankeychart--default",
     "featured": 5
   },

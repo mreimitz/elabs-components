@@ -16,7 +16,7 @@
  * Pure: types only at the top level; nothing is imported at runtime.
  */
 
-import type { ChartType } from "../auto-chart/chart-spec";
+import type { AnyChartType } from "../auto-chart/chart-spec";
 import type {
   AliasInput,
   AnyComponentDefinition,
@@ -98,7 +98,7 @@ export type DefinedChart<
   P,
   Ctx,
   Id extends string,
-  S extends readonly ChartType[],
+  S extends readonly AnyChartType[],
   T extends readonly ChartTargetDescriptor[],
   G extends readonly AnyPropGroup[],
   F extends FieldMap<P>,
@@ -148,7 +148,7 @@ export type DefinedSurface<
 export interface AnyChartDefinition extends AnyComponentDefinition {
   readonly kind: "chart";
   readonly defaults: object;
-  readonly specTypes: readonly ChartType[];
+  readonly specTypes: readonly AnyChartType[];
   readonly targets: readonly ChartTargetDescriptor[];
   readonly contract: ChartContractSpec;
 }
@@ -186,7 +186,7 @@ export interface AnySurfaceDefinition extends AnyComponentDefinition {
 export function defineChart<P, Ctx = unknown>() {
   return <
     const Id extends string,
-    const S extends readonly ChartType[],
+    const S extends readonly AnyChartType[],
     const T extends readonly ChartTargetDescriptor[],
     const G extends readonly AnyPropGroup[],
     F extends FieldMap<P>,

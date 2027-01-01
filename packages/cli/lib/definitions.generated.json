@@ -8829,7 +8829,7 @@
         "dataShapes": ["arbitrary node and edge relationships with no hierarchy"],
         "summary": "`NetworkChart` — a node-link graph in three layouts (RM-036).\n\nToken-driven, theme-safe, deterministic and keyboard-operable. See the module header for the three decisions that shape it: the force layout is SOLVED, not animated; the keyboard path lives outside the `aria-hidden` SVG; adjacency emphasis is a CSS class driven by one piece of state.\n\nThe container follows the package's `role=\"figure\"` a11y convention (`chart-a11y.tsx`) rather than a bare `role=\"img\"`, so a reader can still reach the datapoint targets inside it; the summary string RM-036 asks for (`\"Network, 60 nodes, 140 links, 5 groups\"`) is the default accessible name."
       },
-      "specTypes": [],
+      "specTypes": ["network"],
       "targets": [],
       "version": 1
     },
@@ -9041,8 +9041,29 @@
         ],
         "dataShapes": ["many numeric dimensions compared across entities at once"]
       },
-      "specTypes": [],
-      "targets": [],
+      "specTypes": ["parallel"],
+      "targets": [
+        {
+          "from": {
+            "prop": "entity"
+          },
+          "id": "entity",
+          "label": "Entity",
+          "max": 1,
+          "min": 1,
+          "role": "dimension"
+        },
+        {
+          "from": {
+            "prop": "dimensions"
+          },
+          "id": "axes",
+          "label": "Axes",
+          "max": 6,
+          "min": 3,
+          "role": "measure"
+        }
+      ],
       "version": 1
     },
     "PieChart": {
@@ -10497,7 +10518,7 @@
         "avoidWhens": ["the nodes have no real flow between them — use a network chart"],
         "dataShapes": ["a weighted flow between named nodes, source to target"]
       },
-      "specTypes": [],
+      "specTypes": ["sankey"],
       "targets": [],
       "version": 1
     },
@@ -11630,7 +11651,7 @@
         ],
         "summary": "`TreeChart`: a fixed-spacing hierarchy diagram, left to right or top to bottom. Every node carries the same visual weight (no `value`, no area), so it answers \"who belongs to whom\", never \"how big is each part\" (that is `TreemapChart`'s question). Branches open and close with an animated transition, by pointer or keyboard; nodes can be your own components (`renderNode`). Token-driven and theme-safe."
       },
-      "specTypes": [],
+      "specTypes": ["tree"],
       "targets": [],
       "version": 1
     },

@@ -110,6 +110,34 @@ test("a stored chart may name an annotation; a misspelled key is still refused (
   }
 });
 
+test("a spec made of connections is checked against its own shape, a flat one against the flat shape (#681)", () => {
+  const nodes = [{ id: "a" }, { id: "b" }];
+  const links = [{ source: "a", target: "b", value: 1 }];
+  const sound = [
+    { type: "sankey", nodes, links, valueFormat: "number" },
+    { type: "network", nodes, links, layout: "arc" },
+    { type: "tree", data: [{ id: 1, boss: null }], idKey: "id", parentKey: "boss" },
+    { type: "parallel", data: [], x: "t", series: ["a", "b", "c"] },
+    { type: "bar", data: [], x: "t", series: ["v"] },
+    { data: [], x: "t", series: ["v"] },
+  ];
+  for (const spec of sound)
+    assert.deepEqual(check("AutoChart", { spec }), [], JSON.stringify(spec));
+
+  const wrong = [
+    [{ type: "sankey", nodes, links: [{ source: "a", target: "b" }] }, "spec.links[0].value"],
+    [{ type: "sankey", nodes: [{ label: "x" }], links }, "spec.nodes[0].id"],
+    [{ type: "sankey", nodes, links, layout: "arc" }, "spec.layout"],
+    [{ type: "network", nodes: [{ id: "a", color: "#f00" }], links }, "spec.nodes[0].color"],
+    [{ type: "network", nodes, links, layout: "spiral" }, "spec.layout"],
+    [{ type: "tree", data: [{ id: { a: 1 } }], idKey: "id", parentKey: "p" }, "spec.data[0].id"],
+    [{ type: "chord", data: [], x: "t", series: ["v"] }, "spec.type"],
+    [{ type: "bar", data: [], x: "t", series: ["v"], nodes }, "spec.nodes"],
+  ];
+  for (const [spec, path] of wrong)
+    assert.deepEqual(check("AutoChart", { spec }), [`root.props.${path}`], path);
+});
+
 test("a listed entry that names nothing real, or something unsafe, stops the build", () => {
   const listed = (props, extra) => () =>
     build({ Slider: { propsMode: "listed", props, ...extra } });

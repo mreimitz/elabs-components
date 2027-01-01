@@ -50,6 +50,19 @@ describe("AutoChart editing callbacks", () => {
     expect(onPartSelect).toHaveBeenLastCalledWith({ kind: "axis", key: "x" });
   });
 
+  it("a spec made of connections reports its title", () => {
+    const onPartSelect = vi.fn();
+    const spec = {
+      type: "sankey" as const,
+      title: "Flow",
+      nodes: [{ id: "a" }, { id: "b" }],
+      links: [{ source: "a", target: "b", value: 1 }],
+    };
+    render(<AutoChart onPartSelect={onPartSelect} spec={spec} />);
+    fireEvent.click(screen.getByRole("button", { name: /select chart title/i }));
+    expect(onPartSelect).toHaveBeenCalledWith({ kind: "title" });
+  });
+
   it.each([
     ["stacked area", { type: "area", stacked: true }],
     ["stream", { type: "stream" }],
