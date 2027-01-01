@@ -8,7 +8,8 @@ and becomes plain HTML that needs no JavaScript. `AppShell` keeps its navigation
 
 ## What to do
 
-- If you draw the whole website profile, add the new marketing bindings when you upgrade.
+- If your app draws every block of the `site-safe` profile, add `MARKETING_A2UI_BINDINGS` to its
+  catalog, or the new marketing blocks have nothing to draw them.
 - If your top bar already opens a plain navigation on phones, pass `mobileNav={null}` to `AppShell`,
   or it shows two buttons.
 - Chart specs: a series `color` that is not one of the chart tokens is now reported as an error. Use
