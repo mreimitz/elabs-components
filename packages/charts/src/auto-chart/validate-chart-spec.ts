@@ -44,16 +44,28 @@
 
 import type { SpecIssue, ValidationResult } from "@elabs-ai/components-ui/definition";
 
-import type { ChartSeriesSpec, ChartSpec, ChartSpecHighlight, ChartType } from "./chart-spec";
+import type {
+  AnyChartSpec,
+  AnyChartType,
+  ChartSeriesSpec,
+  ChartSpec,
+  ChartSpecHighlight,
+  ChartType,
+  StructuredChartSpec,
+} from "./chart-spec";
 import {
   CHART_SPEC_PALETTES,
   CHART_TYPES,
   explainChartType,
   isChartSpecPalette,
   isChartType,
+  isStructuredChartType,
   secondCategoricalField,
+  STRUCTURED_CHART_TYPES,
   WATERFALL_ROW_KINDS,
 } from "./infer-chart-type";
+import { parallelSpecIssue, parallelSpecWarnings } from "./parallel-spec";
+import { structuredSpecIssue } from "./structured-spec";
 import {
   drawnMarks,
   drawnSteps,
@@ -80,7 +92,7 @@ const CHART_DEFINITION_LIST: readonly AnyChartDefinition[] = Object.values(CHART
 /** The one `CHART_DEFINITIONS` entry whose `specTypes` names `type`, or `undefined`. */
 function definitionForSpecType(type: ChartType): AnyChartDefinition | undefined {
   return CHART_DEFINITION_LIST.find((def) =>
-    (def.specTypes as readonly ChartType[]).includes(type),
+    (def.specTypes as readonly AnyChartType[]).includes(type),
   );
 }
 
@@ -89,7 +101,7 @@ function definitionForSpecType(type: ChartType): AnyChartDefinition | undefined 
  * `data` — `TreemapChart`'s `contract.dataKind === "hierarchy"` today; a
  * future hierarchy-shaped family joins this set with no edit here.
  */
-const HIERARCHY_SPEC_TYPES: ReadonlySet<ChartType> = new Set(
+const HIERARCHY_SPEC_TYPES: ReadonlySet<AnyChartType> = new Set(
   CHART_DEFINITION_LIST.filter((def) => def.contract.dataKind === "hierarchy").flatMap(
     (def) => def.specTypes,
   ),
@@ -108,7 +120,7 @@ const TWO_DIMENSION_DEFINITIONS: readonly AnyChartDefinition[] = CHART_DEFINITIO
   (def) => def.targets.filter((t) => t.role === "dimension" && t.min > 0).length >= 2,
 );
 
-const SECOND_DIMENSION_SPEC_TYPES: ReadonlySet<ChartType> = new Set(
+const SECOND_DIMENSION_SPEC_TYPES: ReadonlySet<AnyChartType> = new Set(
   TWO_DIMENSION_DEFINITIONS.flatMap((def) => def.specTypes.filter((type) => type !== "calendar")),
 );
 
@@ -125,7 +137,7 @@ const SECOND_DIMENSION_SPEC_TYPES: ReadonlySet<ChartType> = new Set(
  * Used only by the field-applicability warning below — never by the
  * REQUIRED-column check above, which stays keyed on the narrower set.
  */
-const Y2_APPLICABLE_SPEC_TYPES: ReadonlySet<ChartType> = new Set([
+const Y2_APPLICABLE_SPEC_TYPES: ReadonlySet<AnyChartType> = new Set<AnyChartType>([
   ...TWO_DIMENSION_DEFINITIONS.flatMap((def) => def.specTypes),
   "dumbbell",
 ]);
@@ -146,7 +158,7 @@ const CANDLESTICK_MEASURE_FIELDS: readonly string[] = (
  * Spec types sharing `"histogram"`'s own definition (`DistributionChart`) —
  * `histogram`/`box`/`strip` today. `spec.group` is only ever read for these.
  */
-const DISTRIBUTION_SPEC_TYPES: ReadonlySet<ChartType> = new Set(
+const DISTRIBUTION_SPEC_TYPES: ReadonlySet<AnyChartType> = new Set(
   definitionForSpecType("histogram")?.specTypes ?? [],
 );
 
@@ -599,6 +611,16 @@ function toneWarnings(s: ChartSpec, type: ChartType): SpecIssue[] {
   );
 }
 
+/** The warning for a `highlight` on a type that has no mark to set apart (#674). */
+function highlightNotApplicable(type: AnyChartType): SpecIssue {
+  return issue(
+    "highlight",
+    "not-applicable",
+    `"highlight" is honoured by a ${[...HIGHLIGHT_TYPES].join("/")} spec only — a "${type}" ignores it`,
+    "warning",
+  );
+}
+
 /** Warnings for a well-formed `highlight` (#674, #679) that is ignored, or that names no mark. */
 function highlightWarnings(
   s: ChartSpec,
@@ -619,14 +641,7 @@ function highlightWarnings(
   );
   const facet = isFacetApplied(s.facet, type) ? s.facet : null;
   if (!HIGHLIGHT_TYPES.has(type) && !(facet && highlight.panels)) {
-    out.push(
-      issue(
-        "highlight",
-        "not-applicable",
-        `"highlight" is honoured by a ${[...HIGHLIGHT_TYPES].join("/")} spec only — a "${type}" ignores it`,
-        "warning",
-      ),
-    );
+    out.push(highlightNotApplicable(type));
     return out;
   }
   const rowKey = HIGHLIGHT_ROW_TYPES.has(type) ? secondCategoricalField(s) : null;
@@ -701,6 +716,19 @@ function highlightWarnings(
   return out;
 }
 
+/** The options of a flat spec (#482, #679) that a sankey, a network or a tree never reads. */
+const FLAT_OPTION_KEYS = [
+  "facet",
+  "kindKey",
+  "stepTones",
+  "connectors",
+  "start",
+  "end",
+  "callouts",
+  "xOrder",
+  "yOrder",
+] as const satisfies readonly (keyof ChartSpec)[];
+
 /** Warnings for a well-formed mark field (#674) that `type` ignores, or that names no mark. */
 function markFieldWarnings(
   s: ChartSpec,
@@ -754,6 +782,30 @@ function refusedSeriesColor(series: readonly unknown[]): SpecIssue | null {
 }
 
 /**
+ * The first node or link that brings a colour of its own, or `null`. Neither has a colour
+ * field: the theme colours them, and a network's colours follow `group`. `AutoChart` ignores
+ * such a field and still draws; here is where the author hears about it. A tree has no
+ * such check, because its rows are the host's own data.
+ */
+function refusedConnectionColor(spec: StructuredChartSpec): SpecIssue | null {
+  if (spec.type === "tree") return null;
+  const instead =
+    spec.type === "network" ? `use "group" on the nodes, or leave it out` : "leave it out";
+  for (const list of ["nodes", "links"] as const) {
+    for (const [i, entry] of (spec[list] as unknown as Record<string, unknown>[]).entries()) {
+      const field = ["color", "tone"].find((name) => entry[name] !== undefined);
+      if (!field) continue;
+      return issue(
+        `${list}[${i}].${field}`,
+        "invalid-value",
+        `"${field}" is refused: the theme colours the ${list} of a "${spec.type}" — ${instead}`,
+      );
+    }
+  }
+  return null;
+}
+
+/**
  * Validates an untrusted `ChartSpec` (an agent's tool-call JSON, a saved
  * dashboard tile). Never throws — even a garbage `data` array (bare values
  * instead of rows, a row whose getter throws) becomes an issue, never a
@@ -767,8 +819,15 @@ function refusedSeriesColor(series: readonly unknown[]): SpecIssue | null {
  * to more than one error plus the version warning. This is deliberate: the
  * caller fixes one problem, re-validates, and only ever sees a spec's NEXT
  * defect, never a wall of derived ones.
+ *
+ * A sankey, network or tree spec is checked against its own shape (#681): a
+ * link to a missing node, two nodes with one id, or a loop is an issue here,
+ * and the reason `AutoChart` would draw its fallback.
  */
-export function validateChartSpec(spec: unknown): ValidationResult<ChartSpec> {
+export function validateChartSpec(spec: ChartSpec): ValidationResult<ChartSpec>;
+export function validateChartSpec(spec: StructuredChartSpec): ValidationResult<StructuredChartSpec>;
+export function validateChartSpec(spec: unknown): ValidationResult<AnyChartSpec>;
+export function validateChartSpec(spec: unknown): ValidationResult<AnyChartSpec> {
   try {
     return validateChartSpecInner(spec);
   } catch {
@@ -782,7 +841,7 @@ export function validateChartSpec(spec: unknown): ValidationResult<ChartSpec> {
   }
 }
 
-function validateChartSpecInner(spec: unknown): ValidationResult<ChartSpec> {
+function validateChartSpecInner(spec: unknown): ValidationResult<AnyChartSpec> {
   const issues: SpecIssue[] = [];
 
   if (typeof spec !== "object" || spec === null) {
@@ -807,13 +866,34 @@ function validateChartSpecInner(spec: unknown): ValidationResult<ChartSpec> {
     );
   }
 
+  // Structured specs — #681
+  if (isStructuredChartType(s.type)) {
+    const structured = spec as StructuredChartSpec;
+    const problem = structuredSpecIssue(structured);
+    const refused = problem ?? refusedConnectionColor(structured);
+    if (refused) return { ok: false, issues: [...issues, refused] };
+    if (s.highlight !== undefined) issues.push(highlightNotApplicable(structured.type));
+    for (const key of FLAT_OPTION_KEYS) {
+      if (s[key] === undefined || s[key] === null) continue;
+      issues.push(
+        issue(
+          key,
+          "not-applicable",
+          `"${key}" is not read by a "${structured.type}" spec, which ignores it`,
+          "warning",
+        ),
+      );
+    }
+    return { ok: true, value: structured, issues };
+  }
+
   // A type the union does not have renders the unsupported fallback — never a chart.
   if (s.type !== undefined && !isChartType(s.type)) {
     issues.push(
       issue(
         "type",
         "invalid-type",
-        `"type" must be one of ${CHART_TYPES.join(" | ")} (an unlisted type renders ChartFallback)`,
+        `"type" must be one of ${[...CHART_TYPES, ...STRUCTURED_CHART_TYPES].join(" | ")} (an unlisted type renders ChartFallback)`,
       ),
     );
     return { ok: false, issues };
@@ -987,7 +1067,8 @@ function validateChartSpecInner(spec: unknown): ValidationResult<ChartSpec> {
   // `{ series: ["2024"], y2: "2025" }` form — see `y2`'s TSDoc in
   // `chart-spec.ts`), so it counts toward the total here the same way a
   // second `series` entry would; nowhere else does `y2` name a measure.
-  if (type !== undefined && type !== "candlestick") {
+  // Parallel has its own check below, shared with `AutoChart`.
+  if (type !== undefined && type !== "candlestick" && type !== "parallel") {
     const needed = minSeriesFor(type);
     const effectiveSeriesCount =
       type === "dumbbell" && s.y2 !== undefined ? seriesKeys.length + 1 : seriesKeys.length;
@@ -1003,6 +1084,13 @@ function validateChartSpecInner(spec: unknown): ValidationResult<ChartSpec> {
       );
       if (!warningOnly) return { ok: false, issues };
     }
+  }
+
+  // Parallel coordinates — #681
+  if (type === "parallel") {
+    const problem = parallelSpecIssue(s);
+    if (problem) return { ok: false, issues: [...issues, problem] };
+    issues.push(...parallelSpecWarnings(s));
   }
 
   // Field applicability — an optional field AutoChart's own render switch

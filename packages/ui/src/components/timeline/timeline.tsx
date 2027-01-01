@@ -1,3 +1,4 @@
+"use client";
 /**
  * Timeline — THE rail/node/connector spine (#190, research 10 §B.2): an
  * ordered list of steps with a vertical connector and a status-colored node

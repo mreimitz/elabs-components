@@ -320,7 +320,7 @@ export function SankeyLink({
             index={index}
             isFaded={isFaded}
             isHighlighted={isHighlighted}
-            key={`link-${sourceIdx}-${targetIdx}-${link.width ?? link.value ?? ""}`}
+            key={`link-${index}-${sourceIdx}-${targetIdx}-${link.width ?? link.value ?? ""}`}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
             path={path}

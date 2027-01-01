@@ -57,7 +57,7 @@ export const shellCopy = {
     gettingStartedDocId: "docs-getting-started--docs",
     mcpServerDocId: "docs-brand-ui-mcp-server--docs",
     hostedMcp: "Hosted MCP",
-    changelog: "Changelog",
+    changelog: "Release notes",
     github: "GitHub",
     npm: "npm",
     license: "MIT · by elabs-ai",
@@ -67,7 +67,9 @@ export const shellCopy = {
   links: {
     github: "https://github.com/mreimitz/elabs-components",
     npm: "https://www.npmjs.com/package/@elabs-ai/components-ui",
-    changelog: "https://github.com/mreimitz/elabs-components/releases",
+    /** The release notes page: the version label, the footer and the home page line lead here. */
+    changelog: "/releases",
+    githubReleases: "https://github.com/mreimitz/elabs-components/releases",
   },
 } as const;
 
@@ -1095,6 +1097,8 @@ export const siteShellCopy = {
     github: "GitHub",
     npm: "npm",
     attributions: "Attributions",
+    releases: "Release notes",
+    releasesNew: "New",
     resources: "Resources",
   },
   resourcesLead:
@@ -1112,4 +1116,32 @@ export const siteShellCopy = {
     appearance: "Appearance",
     more: "How agents use brand-ui",
   },
+} as const;
+
+// The release notes page (`/releases`). The notes themselves come from the generated data.
+export const releasesCopy = {
+  title: "Release notes",
+  description: "What changed in each version, and what comes next. All packages share one version.",
+  listLabel: "Releases, newest first",
+  releaseTitle: (version: string) => `Version ${version}`,
+  latest: "Latest",
+  comingNext: "Coming next",
+  notReleased: "Not released yet",
+  waiting: (count: number, version: string) =>
+    `${count} ${count === 1 ? "change is" : "changes are"} finished for version ${version}.`,
+  nothingWaiting: "Nothing is waiting. Finished work for the next version will be listed here.",
+  asOf: (day: string) => `As of ${day}.`,
+  later: "Later, without a date",
+  issue: (issue: number) => `Issue #${issue}`,
+  count: (count: number) => `${count} ${count === 1 ? "change" : "changes"}`,
+  includes: (versions: string[]) =>
+    versions.length === 1
+      ? `Includes ${versions[0]}, which was never published.`
+      : `Includes ${versions.join(", ")}, which were never published.`,
+  todo: "What to do when you upgrade",
+  kinds: { breaking: "Breaking", new: "New", improved: "Improved", fixed: "Fixed" },
+  more: (count: number) => `Show ${count} more`,
+  fewer: "Show fewer",
+  components: "Components:",
+  older: "Releases before 6.0.0 are on GitHub",
 } as const;

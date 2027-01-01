@@ -3,6 +3,7 @@
 import { localPoint } from "@visx/event";
 import type { scaleLinear, scaleTime } from "@visx/scale";
 import { useCallback, useEffect, useRef } from "react";
+import { type AreaBandOf, areaPlottedValue } from "./area-stacked";
 import type { LineConfig, Margin, TooltipData } from "./chart-context";
 import { useScheduledTooltip } from "./use-scheduled-tooltip";
 import { normalizeYAxisId } from "./y-axis-scales";
@@ -29,6 +30,8 @@ interface UseChartInteractionParams {
   xScale: ScaleTime;
   yScale: ScaleLinear;
   yScales: Record<string, ScaleLinear>;
+  /** A stacked area's bands: its dots sit on the band's edge (#664). */
+  areaBandOf?: AreaBandOf;
   data: Record<string, unknown>[];
   lines: LineConfig[];
   margin: Margin;
@@ -65,6 +68,7 @@ export function useChartInteraction({
   xScale,
   yScale,
   yScales,
+  areaBandOf,
   data,
   lines,
   margin,
@@ -111,7 +115,8 @@ export function useChartInteraction({
         const value = d[line.dataKey];
         if (typeof value === "number") {
           const axisScale = yScales[normalizeYAxisId(line.yAxisId)] ?? yScale;
-          yPositions[line.dataKey] = axisScale(value) ?? 0;
+          yPositions[line.dataKey] =
+            axisScale(areaPlottedValue(areaBandOf, d, line.dataKey, value)) ?? 0;
         }
       }
 
@@ -122,7 +127,7 @@ export function useChartInteraction({
         yPositions,
       };
     },
-    [xScale, yScale, yScales, data, lines, xAccessor, bisectDate],
+    [xScale, yScale, yScales, areaBandOf, data, lines, xAccessor, bisectDate],
   );
 
   const getChartPoint = useCallback(

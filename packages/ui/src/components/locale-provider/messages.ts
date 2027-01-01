@@ -356,6 +356,9 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // override renders locale-appropriate digits/grouping instead of a raw
   // Latin-digit JS number).
   "data.table.resizeColumnValue": { one: "{size} pixel", other: "{size} pixels" },
+  // Read out after a bullet cell's value, whose target is only a tick on screen.
+  "data.table.bulletTarget": "target {target}",
+  "data.table.bulletNoTarget": "no target",
   // `showRanks` (RM-123). The printed number is the row's position in the DATA
   // AS SUPPLIED, not its position on screen: it travels with its row through
   // sorting, filtering and paging, so beside a sorted column it legitimately
@@ -534,6 +537,10 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // dev-only console warning, never into this string.
   "charts.chart.empty": "No data to display",
   "charts.chart.unsupported": "This chart can’t be displayed.",
+  // A spec past the size AutoChart can lay out without freezing the page (#681).
+  "charts.chart.tooLarge": "Too many items to draw as a chart.",
+  // In place of a number, where a row has none (a parallel-coordinates axis).
+  "charts.chart.noValue": "no value",
   "charts.metricGrid.loading": "Loading metrics…",
   // Chart drill-down (#349). The chart SVG is aria-hidden, so these names are
   // the ONLY thing AT reads for an interactive datapoint — there is no
@@ -1795,6 +1802,10 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   "process.compare.legendTitle": "Comparison",
   "process.compare.diffSuffixCommon": "common",
   "process.compare.diffSuffixOnly": "{label} only",
+  // `{change}` is a formatted signed percentage ("+180%"); `{label}` is side A.
+  "process.compare.changeName": "{change} compared with {label}",
+  "process.compare.columnChange": "Change from {label}",
+  "process.compare.changeNote": "Percentages show the change from {aLabel} to {bLabel}.",
   "process.compare.cases": "{label} — cases",
   "process.compare.medianThroughput": "{label} — median throughput",
 };

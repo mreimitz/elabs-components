@@ -1190,9 +1190,17 @@ export const ChartMultiples = forwardRef<HTMLDivElement, ChartMultiplesProps>(
       const rule = entry.input.showAt ?? showAt?.({ ...entry, index, annotations: [] }) ?? true;
       return typeof rule === "object" ? rule.base : rule;
     });
+    const drawn = visible.map(({ key, title, data: rows, stats }, index) => ({
+      key,
+      title,
+      data: rows,
+      stats,
+      index,
+      annotations: [],
+    }));
     return (
       <div className="grid" data-columns={1} data-slot="chart-multiples" ref={ref} {...props}>
-        {visible.map((entry, index) => (
+        {drawn.map((entry) => (
           <div
             data-panel-key={entry.key}
             data-slot="chart-multiples-panel"
@@ -1200,14 +1208,7 @@ export const ChartMultiples = forwardRef<HTMLDivElement, ChartMultiplesProps>(
             role="group"
             aria-label={entry.title}
           >
-            {children({
-              key: entry.key,
-              title: entry.title,
-              data: entry.data,
-              stats: entry.stats,
-              index,
-              annotations: [],
-            })}
+            {children(entry, drawn)}
           </div>
         ))}
       </div>

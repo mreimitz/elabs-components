@@ -48,6 +48,7 @@
  * context — the DOM stays byte-identical to a chart that never heard of it.
  */
 
+import { areaPlottedValue } from "./area-stacked";
 import {
   cloneElement,
   createContext,
@@ -409,7 +410,7 @@ export function ChartSelectionSeriesLayer() {
         chart.yScale;
       const ring = createElement("circle", {
         cx: x,
-        cy: scale(raw) ?? 0,
+        cy: scale(areaPlottedValue(chart.areaBandOf, row, line.dataKey, raw)) ?? 0,
         key: line.dataKey,
         r: SERIES_POINT_RADIUS,
       });
