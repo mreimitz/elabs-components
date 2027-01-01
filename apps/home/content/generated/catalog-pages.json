@@ -8521,6 +8521,16 @@
         "description": "`type: \"parallel\"`: each series is an axis and each row a line across them. Use it to compare entities over three to six measures in different units. The rows alone would read as grouped bars, so the type has to be named."
       },
       {
+        "id": "charts-autochart--parallel-spec-with-gaps",
+        "name": "Parallel Spec With Gaps",
+        "description": "A row with no number on an axis keeps its line, broken at the gap; a number between two gaps is a dot. Its name and hover box say “no value”."
+      },
+      {
+        "id": "charts-autochart--network-spec-too-large",
+        "name": "Network Spec Too Large",
+        "description": "Past `STRUCTURED_SPEC_LIMITS` the chart says so instead of freezing the page."
+      },
+      {
         "id": "charts-autochart--sankey-spec-with-loop",
         "name": "Sankey Spec With Loop",
         "description": "A flow that loops back has no left and right: `ChartFallback`, and `validateChartSpec` names the loop."
@@ -23929,7 +23939,7 @@
             "name": "margin",
             "optional": true,
             "type": "Partial<Margin>",
-            "description": "Chart margins"
+            "description": "Chart margins. Default: 180 px left and right for the labels; below 768 px only what the names need, at most a quarter of the width per side."
           },
           {
             "name": "animationDuration",
@@ -24282,6 +24292,11 @@
         "id": "charts-sankeychart--pipeline",
         "name": "Pipeline",
         "description": ""
+      },
+      {
+        "id": "charts-sankeychart--phone-width",
+        "name": "Phone Width",
+        "description": "In a phone-sized box the labels take at most a quarter of the width per side. A long name is shortened; the hover box and the text a screen reader gets keep it in full. An explicit `margin` still wins."
       },
       {
         "id": "charts-sankeychart--threads",
@@ -34450,6 +34465,11 @@
         "id": "data-datatable--bullet-cells",
         "name": "Bullet Cells",
         "description": "A bullet per row: the bar is the value, the tick its target. Every row shares one scale, so bars and ticks compare down the column. The second column adds bands; the last row has no target and draws no tick."
+      },
+      {
+        "id": "data-datatable--bullet-cells-past-the-range",
+        "name": "Bullet Cells Past The Range",
+        "description": "A fixed `range`, with numbers past it: an arrow outside the track instead of a full bar with the tick on its end, which would read as “target met”. The larger of two numbers past the same end stands further out."
       }
     ],
     "block": null,

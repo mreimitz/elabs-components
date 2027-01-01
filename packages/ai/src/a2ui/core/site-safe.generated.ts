@@ -5,7 +5,7 @@ import type { A2uiProfile } from "./spec";
 
 export const SITE_SAFE_PROFILE: A2uiProfile = {
   profile: "site-safe",
-  profileVersion: "1.0.0",
+  profileVersion: "1.1.0",
   components: {
     AssetFrame: {
       status: "approved",
@@ -195,6 +195,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                 "heatmap",
                 "histogram",
                 "line",
+                "parallel",
                 "pie",
                 "radar",
                 "scatter",
@@ -3556,7 +3557,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       titleMaxLength: 200,
       stamp: {
         profile: "site-safe",
-        profileVersion: "1.0.0",
+        profileVersion: "1.1.0",
       },
       events: {},
       guidance: {
