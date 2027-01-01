@@ -108,7 +108,7 @@ export function MapPopup({
           type="button"
           onClick={handleClose}
           aria-label={t("maps.popup.close")}
-          className="absolute top-1 right-1 z-10 inline-flex size-5 items-center justify-center rounded-sm text-foreground transition-colors duration-fast hover:bg-muted focus-ring-inset"
+          className="absolute top-1 right-1 z-10 inline-flex size-5 items-center justify-center rounded-sm text-foreground transition-colors duration-fast after:absolute after:-inset-0.5 hover:bg-muted focus-ring-inset"
         >
           <X className="size-3.5" aria-hidden="true" />
         </button>
