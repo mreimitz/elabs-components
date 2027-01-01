@@ -1200,3 +1200,250 @@ export const ChoroplethSpecWithoutMap: Story = {
     await expect(canvasElement.querySelector('[data-kind="unsupported"]')).not.toBeNull();
   },
 };
+
+// Series tones — #675
+
+const DASHED_KEY = '[data-slot="chart-legend-dashed-marker"]';
+
+/**
+ * A series names a theme role, never a colour. `positive` and `negative` share one lightness,
+ * so the negative series is hatched as well, and its legend swatch is hollow.
+ */
+export const SeriesTones: Story = {
+  args: {
+    spec: {
+      type: "bar",
+      title: "Seats gained and lost",
+      description: "Seats won and lost per region.",
+      x: "region",
+      series: [
+        { key: "won", label: "Won", tone: "positive" },
+        { key: "lost", label: "Lost", tone: "negative" },
+        { key: "held", label: "Unchanged", tone: "neutral" },
+      ],
+      data: [
+        { region: "North", won: 14, lost: 6, held: 21 },
+        { region: "East", won: 9, lost: 11, held: 17 },
+        { region: "South", won: 17, lost: 4, held: 12 },
+        { region: "West", won: 7, lost: 8, held: 24 },
+      ],
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('pattern[id^="bp-hatch-"]')).toHaveLength(1),
+    );
+    await expect(canvasElement.querySelectorAll('[data-marker="hollow"]')).toHaveLength(1);
+  },
+};
+
+/** On a line, `negative` is dashed: hue is never the only cue. */
+export const SeriesTonesLine: Story = {
+  args: {
+    spec: {
+      type: "line",
+      title: "Joined and left",
+      description: "Members who joined and who left per month.",
+      x: "date",
+      series: [
+        { key: "revenue", label: "Joined", tone: "positive" },
+        { key: "expenses", label: "Left", tone: "negative" },
+      ],
+      data: temporalData,
+      // Two lines name themselves at their ends; the key shows here because the spec asks.
+      legend: true,
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('path[stroke-dasharray="6,4"]')).toHaveLength(1),
+    );
+    await expect(canvasElement.querySelectorAll(DASHED_KEY)).toHaveLength(1);
+  },
+};
+
+/** An area takes the same dashed edge, and the same dashed key. */
+export const SeriesTonesArea: Story = {
+  args: {
+    spec: { ...(SeriesTonesLine.args?.spec as ChartSpec), type: "area" },
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelectorAll(DASHED_KEY)).toHaveLength(1));
+  },
+};
+
+/** On two axes each key matches its mark: hollow for the hatched columns, dashed for the line. */
+export const SeriesTonesDualAxis: Story = {
+  args: {
+    spec: {
+      type: "dual-axis",
+      title: "Joined, left and refunds",
+      description: "Members who joined and left per month, with the refund rate.",
+      x: "date",
+      series: [
+        { key: "revenue", label: "Joined", tone: "positive", mark: "column" },
+        { key: "expenses", label: "Left", tone: "negative", mark: "column" },
+        { key: "refunds", label: "Refund rate", tone: "negative", mark: "line", axis: "right" },
+      ],
+      data: temporalData.map((row, i) => ({ ...row, refunds: 2 + ((i * 3) % 5) })),
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelectorAll(DASHED_KEY)).toHaveLength(1));
+    await expect(canvasElement.querySelectorAll('[data-marker="hollow"]')).toHaveLength(1);
+  },
+};
+
+/** Points have no line to dash: `negative` is a diamond, in the plot and in the key. */
+export const SeriesTonesScatter: Story = {
+  args: {
+    spec: {
+      type: "scatter",
+      title: "Gains and losses by deal size",
+      description: "Change in margin against deal size, gains and losses apart.",
+      x: "size",
+      xType: "number",
+      series: [
+        { key: "gain", label: "Gain", tone: "positive" },
+        { key: "loss", label: "Loss", tone: "negative" },
+      ],
+      data: [
+        { size: 10, gain: 12, loss: 5 },
+        { size: 18, gain: 19, loss: 9 },
+        { size: 27, gain: 15, loss: 14 },
+        { size: 35, gain: 26, loss: 8 },
+        { size: 44, gain: 31, loss: 17 },
+        { size: 52, gain: 24, loss: 11 },
+      ],
+      legend: true,
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-slot="scatter-point"] polygon')).toHaveLength(6),
+    );
+  },
+};
+
+/** A radar outline is dashed for `negative`. */
+export const SeriesTonesRadar: Story = {
+  args: {
+    spec: {
+      type: "radar",
+      title: "Praise and complaints",
+      description: "Share of praise and of complaints per topic.",
+      x: "topic",
+      series: [
+        { key: "praise", label: "Praise", tone: "positive" },
+        { key: "complaints", label: "Complaints", tone: "negative" },
+      ],
+      data: [
+        { topic: "Price", praise: 42, complaints: 71 },
+        { topic: "Speed", praise: 78, complaints: 35 },
+        { topic: "Support", praise: 64, complaints: 48 },
+        { topic: "Design", praise: 83, complaints: 22 },
+        { topic: "Docs", praise: 51, complaints: 60 },
+      ],
+      legend: true,
+    } satisfies ChartSpec,
+    plotHeight: 320,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('path[stroke-dasharray="4 3"]')).toHaveLength(1),
+    );
+    await expect(canvasElement.querySelectorAll(DASHED_KEY)).toHaveLength(1);
+  },
+};
+
+// Marks — #674
+
+const quarterlyPlan = [
+  { quarter: "Q1", actual: 42, plan: 38 },
+  { quarter: "Q2", actual: 48, plan: 45 },
+  { quarter: "Q3", actual: 67, plan: 52 },
+  { quarter: "Q4", actual: 55, plan: 58 },
+];
+
+/** `highlight.categories` sets one bar apart; `labels.values` prints the number it is about. */
+export const BarHighlight: Story = {
+  args: {
+    spec: {
+      type: "bar",
+      title: "Q3 was the best quarter",
+      description: "Revenue per quarter in million euros. Q3 is highest at 67.",
+      x: "quarter",
+      series: [{ key: "actual", label: "Revenue" }],
+      data: quarterlyPlan,
+      highlight: { categories: ["Q3"] },
+      labels: { values: { placement: "all" } },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    // The labels appear once the bars have finished growing (1.1 s).
+    await waitFor(
+      () => {
+        const labels = [...canvasElement.querySelectorAll('[class^="bar-series-"] text')];
+        expect(labels.map((label) => label.textContent)).toEqual(["42", "48", "67", "55"]);
+      },
+      { timeout: 5000 },
+    );
+    await expect(
+      canvasElement.querySelectorAll('[class^="bar-series-"] rect[opacity="0.35"]'),
+    ).toHaveLength(3);
+  },
+};
+
+/** `highlight.series` sets one line apart: the others stay readable as context. */
+export const LineHighlight: Story = {
+  args: {
+    spec: {
+      type: "line",
+      title: "Expenses barely moved",
+      description: "Revenue and expenses per month. Expenses rise from 8,500 to 10,900.",
+      x: "date",
+      series: [
+        { key: "revenue", label: "Revenue" },
+        { key: "expenses", label: "Expenses" },
+      ],
+      data: temporalData,
+      highlight: { series: ["expenses"] },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-dimmed="true"]')).toHaveLength(1),
+    );
+  },
+};
+
+/** `fillStyle: "hatch"` marks numbers of another kind — here a plan beside the actuals. */
+export const BarHatchedPlan: Story = {
+  args: {
+    spec: {
+      type: "bar",
+      title: "Actual against plan",
+      description: "Actual and planned revenue per quarter in million euros.",
+      x: "quarter",
+      series: [
+        { key: "actual", label: "Actual" },
+        { key: "plan", label: "Plan", fillStyle: "hatch" },
+      ],
+      data: quarterlyPlan,
+      labels: { values: { placement: "peaks" } },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('pattern[id^="bp-hatch-"]')).toHaveLength(1),
+    );
+  },
+};

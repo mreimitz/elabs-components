@@ -8216,6 +8216,13 @@
             "kind": "object"
           },
           {
+            "name": "dimmed",
+            "optional": true,
+            "type": "boolean",
+            "description": "Draw this series as context around another one: it rests at a low opacity until the reader points at it or at its legend row. Its name label keeps full contrast. Default: `false`.",
+            "kind": "boolean"
+          },
+          {
             "name": "dashFromIndex",
             "optional": true,
             "type": "number",
@@ -9216,6 +9223,51 @@
         "id": "charts-autochart--choropleth-spec-without-map",
         "name": "Choropleth Spec Without Map",
         "description": "A choropleth spec with no map cannot be drawn: `ChartFallback` says so."
+      },
+      {
+        "id": "charts-autochart--series-tones",
+        "name": "Series Tones",
+        "description": "A series names a theme role, never a colour. `positive` and `negative` share one lightness, so the negative series is hatched as well, and its legend swatch is hollow."
+      },
+      {
+        "id": "charts-autochart--series-tones-line",
+        "name": "Series Tones Line",
+        "description": "On a line, `negative` is dashed: hue is never the only cue."
+      },
+      {
+        "id": "charts-autochart--series-tones-area",
+        "name": "Series Tones Area",
+        "description": "An area takes the same dashed edge, and the same dashed key."
+      },
+      {
+        "id": "charts-autochart--series-tones-dual-axis",
+        "name": "Series Tones Dual Axis",
+        "description": "On two axes each key matches its mark: hollow for the hatched columns, dashed for the line."
+      },
+      {
+        "id": "charts-autochart--series-tones-scatter",
+        "name": "Series Tones Scatter",
+        "description": "Points have no line to dash: `negative` is a diamond, in the plot and in the key."
+      },
+      {
+        "id": "charts-autochart--series-tones-radar",
+        "name": "Series Tones Radar",
+        "description": "A radar outline is dashed for `negative`."
+      },
+      {
+        "id": "charts-autochart--bar-highlight",
+        "name": "Bar Highlight",
+        "description": "`highlight.categories` sets one bar apart; `labels.values` prints the number it is about."
+      },
+      {
+        "id": "charts-autochart--line-highlight",
+        "name": "Line Highlight",
+        "description": "`highlight.series` sets one line apart: the others stay readable as context."
+      },
+      {
+        "id": "charts-autochart--bar-hatched-plan",
+        "name": "Bar Hatched Plan",
+        "description": "`fillStyle: \"hatch\"` marks numbers of another kind — here a plan beside the actuals."
       }
     ],
     "block": null,
@@ -10141,6 +10193,14 @@
             "kind": "union"
           },
           {
+            "name": "highlightMode",
+            "optional": true,
+            "type": "\"ink\" | \"dim\"",
+            "description": "How `highlightKey` sets the hero apart. `\"ink\"` (default): the hero draws in `--chart-foreground` and the others from `palette`. `\"dim\"`: every bar keeps its own fill (and `fillStyle`), and the others step back to a low opacity — use it when the colour carries the series, as in a grouped or stacked chart. A function `highlightKey` that matches nothing dims the whole series.",
+            "defaultValue": "\"ink\"",
+            "kind": "enum"
+          },
+          {
             "name": "palette",
             "optional": true,
             "type": "ChartPalette",
@@ -10703,6 +10763,11 @@
         "id": "charts-barchart--diverging-decorated",
         "name": "Diverging — high decoration",
         "description": "#254: `Diverging` pinned to high decoration — the render path `Diverging`'s own lock cannot see. At `--decoration` 8-10 `bar.tsx` swaps the palette fill for a `url(#bp-series-…)` pattern (ADR 0011); this story proves that swap actually fires (not merely that a selector tolerates it) so the broadened `data-slot` selector above is verified on both render paths, not just one."
+      },
+      {
+        "id": "charts-barchart--highlight-dim",
+        "name": "Highlight Dim",
+        "description": "`highlightMode=\"dim\"` keeps every bar's own colour and lets the others step back, so a grouped chart can set one bar apart without losing which series is which."
       },
       {
         "id": "charts-barchart--highlight",
@@ -19530,6 +19595,13 @@
             "kind": "object"
           },
           {
+            "name": "dimmed",
+            "optional": true,
+            "type": "boolean",
+            "description": "Draw this series as context around another one: it rests at a low opacity until the reader points at it or at its legend row. Its name label keeps full contrast. Default: `false`.",
+            "kind": "boolean"
+          },
+          {
             "name": "dashFromIndex",
             "optional": true,
             "type": "number",
@@ -21690,6 +21762,14 @@
             "type": "BarHighlightKey",
             "description": "Mark ONE bar as this series' \"hero\": it draws in `--chart-foreground` ink while every OTHER bar draws from `palette` instead of `fill` — lieflat's one-hero-bar-in-ink convention. A string/number is matched against the bar's category value; a function receives `(datum, index)`. Default: off (every bar draws `fill`).",
             "kind": "union"
+          },
+          {
+            "name": "highlightMode",
+            "optional": true,
+            "type": "\"ink\" | \"dim\"",
+            "description": "How `highlightKey` sets the hero apart. `\"ink\"` (default): the hero draws in `--chart-foreground` and the others from `palette`. `\"dim\"`: every bar keeps its own fill (and `fillStyle`), and the others step back to a low opacity — use it when the colour carries the series, as in a grouped or stacked chart. A function `highlightKey` that matches nothing dims the whole series.",
+            "defaultValue": "\"ink\"",
+            "kind": "enum"
           },
           {
             "name": "palette",
@@ -27059,6 +27139,14 @@
             "type": "BarHighlightKey",
             "description": "Mark ONE bar as this series' \"hero\": it draws in `--chart-foreground` ink while every OTHER bar draws from `palette` instead of `fill` — lieflat's one-hero-bar-in-ink convention. A string/number is matched against the bar's category value; a function receives `(datum, index)`. Default: off (every bar draws `fill`).",
             "kind": "union"
+          },
+          {
+            "name": "highlightMode",
+            "optional": true,
+            "type": "\"ink\" | \"dim\"",
+            "description": "How `highlightKey` sets the hero apart. `\"ink\"` (default): the hero draws in `--chart-foreground` and the others from `palette`. `\"dim\"`: every bar keeps its own fill (and `fillStyle`), and the others step back to a low opacity — use it when the colour carries the series, as in a grouped or stacked chart. A function `highlightKey` that matches nothing dims the whole series.",
+            "defaultValue": "\"ink\"",
+            "kind": "enum"
           },
           {
             "name": "palette",

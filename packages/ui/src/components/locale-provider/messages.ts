@@ -592,6 +592,10 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // ChartFrame's scrollable body (#432 round 3, WCAG 2.1.1): only set as
   // `aria-label`/`tabIndex` while the body actually overflows its box.
   "charts.chartFrame.scrollableRegion": "Scrollable chart: {title}",
+  // ChartSpec.highlight (#674), said at the end of the chart's description. `{marks}`,
+  // `{series}` and `{categories}` are lists in the reader's language.
+  "charts.highlight.marks": "Highlighted: {marks}.",
+  "charts.highlight.marksIn": "Highlighted: {series} in {categories}.",
   "charts.legend.label": "Chart legend",
   // ChartLegend `toggleControl="checkbox"`: the per-entry show/hide checkbox.
   "charts.legend.showItem": "Show {label}",

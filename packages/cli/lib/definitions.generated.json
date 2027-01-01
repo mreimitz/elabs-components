@@ -40,6 +40,12 @@
           "required": true,
           "tier": "essential"
         },
+        "dimmed": {
+          "description": "Draw the series as quiet context around another one.",
+          "group": null,
+          "kind": "boolean",
+          "tier": "advanced"
+        },
         "fadeEdges": {
           "default": false,
           "description": "Fade the series out at both edges, one edge, or neither.",
@@ -1065,6 +1071,14 @@
             }
           ],
           "tier": "advanced"
+        },
+        "highlightMode": {
+          "default": "ink",
+          "description": "Draw the hero bar in ink, or keep every fill and dim the other bars.",
+          "group": null,
+          "kind": "enum",
+          "tier": "advanced",
+          "values": ["ink", "dim"]
         },
         "labels": {
           "description": "Print each bar's value beside or inside it.",
@@ -7267,6 +7281,12 @@
           "kind": "string",
           "required": true,
           "tier": "essential"
+        },
+        "dimmed": {
+          "description": "Draw the series as quiet context around another one.",
+          "group": null,
+          "kind": "boolean",
+          "tier": "advanced"
         },
         "fadeEdges": {
           "default": true,
