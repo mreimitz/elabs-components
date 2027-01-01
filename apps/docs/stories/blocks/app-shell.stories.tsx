@@ -557,7 +557,7 @@ export const Search: Story = {
     await expect(trigger).toBeVisible();
     trigger.focus();
     await userEvent.keyboard("{Enter}");
-    await expect(await screen.findByRole("dialog", { name: "Search" })).toBeVisible();
+    await waitFor(() => expect(screen.getByRole("dialog", { name: "Search" })).toBeVisible());
     await userEvent.type(screen.getByRole("combobox"), "compl");
     await userEvent.click(screen.getByRole("option", { name: "Runs: Completed" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -566,7 +566,7 @@ export const Search: Story = {
       "true",
     );
     await userEvent.keyboard("{Control>}k{/Control}");
-    await expect(await screen.findByRole("dialog", { name: "Search" })).toBeVisible();
+    await waitFor(() => expect(screen.getByRole("dialog", { name: "Search" })).toBeVisible());
   },
 };
 
