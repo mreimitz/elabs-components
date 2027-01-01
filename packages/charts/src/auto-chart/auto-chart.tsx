@@ -1294,6 +1294,10 @@ function renderChart(
           onDatapointClick={
             links.onDatapointClick as unknown as ChartDatapointClickHandler<WaterfallStep>
           }
+          selectionStates={
+            links.selectionStates as unknown as ChartSelectionStatesResolver<WaterfallStep>
+          }
+          dimExcluded={links.dimExcluded}
         />
       );
     }

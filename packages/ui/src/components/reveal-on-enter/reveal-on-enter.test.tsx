@@ -1,4 +1,4 @@
-import type * as React from "react";
+import * as React from "react";
 import { act, render } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -83,5 +83,81 @@ describe("RevealOnEnter", () => {
       </RevealOnEnter>,
     );
     expect(reduced.firstElementChild).not.toHaveAttribute("data-reveal");
+  });
+
+  describe("onEnter", () => {
+    const reducedMotion = { "--motion-factor": "0.0001" } as React.CSSProperties;
+
+    it("fires once, when the content first enters the viewport", () => {
+      stubObserver();
+      belowTheFold(HTMLElement.prototype);
+      const onEnter = vi.fn();
+      const { rerender } = render(<RevealOnEnter onEnter={onEnter}>A</RevealOnEnter>);
+      act(() => fire([{ isIntersecting: false }]));
+      expect(onEnter).not.toHaveBeenCalled();
+      act(() => fire([{ isIntersecting: true }]));
+      expect(onEnter).toHaveBeenCalledTimes(1);
+      act(() => fire([{ isIntersecting: false }]));
+      act(() => fire([{ isIntersecting: true }]));
+      rerender(
+        <RevealOnEnter stagger onEnter={onEnter}>
+          A
+        </RevealOnEnter>,
+      );
+      act(() => fire([{ isIntersecting: true }]));
+      expect(onEnter).toHaveBeenCalledTimes(1);
+    });
+
+    it("waits for the viewport under reduced motion too, without hiding anything", () => {
+      stubObserver();
+      belowTheFold(HTMLElement.prototype);
+      const onEnter = vi.fn();
+      const { container } = render(
+        <RevealOnEnter style={reducedMotion} onEnter={onEnter}>
+          A
+        </RevealOnEnter>,
+      );
+      expect(onEnter).not.toHaveBeenCalled();
+      act(() => fire([{ isIntersecting: true }]));
+      expect(onEnter).toHaveBeenCalledTimes(1);
+      expect(container.firstElementChild).not.toHaveAttribute("data-reveal");
+    });
+
+    it("fires for content already in view at mount, without animating it", () => {
+      stubObserver();
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+        top: 10,
+        bottom: 110,
+      } as DOMRect);
+      const onEnter = vi.fn();
+      const { container } = render(<RevealOnEnter onEnter={onEnter}>A</RevealOnEnter>);
+      // A real observer reports the initial state right after `observe()`.
+      act(() => fire([{ isIntersecting: true }]));
+      expect(onEnter).toHaveBeenCalledTimes(1);
+      expect(container.firstElementChild).not.toHaveAttribute("data-reveal");
+    });
+
+    it("fires once on mount without IntersectionObserver, StrictMode included", () => {
+      vi.stubGlobal("IntersectionObserver", undefined);
+      const onEnter = vi.fn();
+      render(
+        <React.StrictMode>
+          <RevealOnEnter onEnter={onEnter}>A</RevealOnEnter>
+        </React.StrictMode>,
+      );
+      expect(onEnter).toHaveBeenCalledTimes(1);
+    });
+
+    it("calls the latest callback", () => {
+      stubObserver();
+      belowTheFold(HTMLElement.prototype);
+      const first = vi.fn();
+      const latest = vi.fn();
+      const { rerender } = render(<RevealOnEnter onEnter={first}>A</RevealOnEnter>);
+      rerender(<RevealOnEnter onEnter={latest}>A</RevealOnEnter>);
+      act(() => fire([{ isIntersecting: true }]));
+      expect(first).not.toHaveBeenCalled();
+      expect(latest).toHaveBeenCalledTimes(1);
+    });
   });
 });

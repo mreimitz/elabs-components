@@ -39,6 +39,12 @@ const meta = {
       control: "boolean",
       table: { category: "Behavior" },
     },
+    precision: {
+      description:
+        "Decimal places the value is rounded to on commit. Defaults to what `formatOptions` can show, and never fewer than `step` has. Counted on the value, so `12.5%` needs 3.",
+      control: "number",
+      table: { category: "Behavior" },
+    },
     disabled: {
       description: "Disables all interaction.",
       control: "boolean",
@@ -108,6 +114,26 @@ export const WithFormatOptions: Story = {
     defaultValue: 1234.5,
     formatOptions: { style: "currency", currency: "USD" },
     step: 100,
+  },
+};
+
+/** A percent field that keeps one decimal: `precision` counts on the value, so `12.5%` is `0.125`. */
+export const WithPrecision: Story = {
+  args: {
+    "aria-label": "Discount",
+    defaultValue: 0.125,
+    formatOptions: { style: "percent" },
+    precision: 3,
+    step: 0.005,
+  },
+  play: async ({ canvas, userEvent }) => {
+    const input = canvas.getByRole("spinbutton", { name: "Discount" });
+    await expect(input).toHaveValue("12.5%");
+    await userEvent.clear(input);
+    await userEvent.type(input, "7.25");
+    await userEvent.tab();
+    await expect(input).toHaveValue("7.3%");
+    await expect(input).toHaveAttribute("aria-valuenow", "0.073");
   },
 };
 

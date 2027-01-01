@@ -1,13 +1,9 @@
 /**
  * Shared heading-slug helpers.
  *
- * The same slug algorithm is used by:
- *  - `parseMarkdownOutline` (static markdown → outline items, slug as `id`)
- *  - `MarkdownEditorHandle.scrollToHeading` (ProseMirror doc walk, WYSIWYG)
- *
- * Keeping both on a single helper guarantees the slugs agree so
- * `scrollToHeading(slug)` finds the right node when called with an id produced
- * by `parseMarkdownOutline`. (#273)
+ * These make one slug. `heading-id.ts` turns a document's headings into ids with
+ * them, for the outline, the preview and the WYSIWYG scroll lookup alike, so
+ * `scrollToHeading(id)` finds the heading `parseMarkdownOutline` meant. (#273)
  */
 
 /** Strip the inline-markdown syntax that commonly decorates headings. */

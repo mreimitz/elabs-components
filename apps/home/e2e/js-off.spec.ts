@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { agentLoopCopy, galleryCopy, routeCardsCopy, worksWithCopy } from "../content/copy";
+import {
+  agentLoopCopy,
+  galleryCopy,
+  routeCardsCopy,
+  shellCopy,
+  worksWithCopy,
+} from "../content/copy";
+import { startCopy } from "../content/start-copy";
 import { INSTALL, REGIONS } from "./helpers";
 
 // Concept §5: the page reads perfectly with JavaScript off — the server HTML carries every
@@ -96,6 +103,10 @@ test("/resources lists the package docs and agent endpoints, JavaScript off", as
   const links = page.locator('[data-slot="site-resources"]').getByRole("link");
   expect(await links.count()).toBeGreaterThan(10);
   await expect(page.locator('[data-slot="site-resources"] a[href="/llms.txt"]')).toBeAttached();
+  // The link opens the setup steps, not the endpoint's empty 405 (#506).
+  await links.filter({ hasText: shellCopy.footer.hostedMcp }).click();
+  await expect(page).toHaveURL(/\/start#connect$/);
+  await expect(page.locator("#connect").getByText(startCopy.connect.mcpTitle)).toBeInViewport();
 });
 
 // The 2026-09 reorganisation moved pages; every address that existed before still answers.
