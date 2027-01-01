@@ -6947,6 +6947,11 @@
         "id": "charts-annotations--waterfall-notes",
         "name": "Waterfall Notes",
         "description": "A `WaterfallChart` hands its annotations to the inner bar chart: a row note, a note, a line."
+      },
+      {
+        "id": "charts-annotations--parent-sized-height",
+        "name": "Parent Sized Height",
+        "description": "A chart that takes its parent's height keeps taking it when annotations or analytics wrap it, and the narrow-tier key shares that height. A chart sized by its aspect ratio keeps that size."
       }
     ],
     "block": null,
@@ -49987,13 +49992,13 @@
             "name": "label",
             "optional": true,
             "type": "string",
-            "description": "The visible and announced label. Defaults to \"Search\"."
+            "description": "The visible and announced label. Defaults to the localized \"Search\"."
           },
           {
             "name": "shortcut",
             "optional": true,
             "type": "string",
-            "description": "The shortcut hint. Defaults to the platform-correct ⌘ K / Ctrl K."
+            "description": "The shortcut hint. Defaults to ⌘ K on Apple devices and Ctrl K elsewhere."
           }
         ],
         "variants": null,

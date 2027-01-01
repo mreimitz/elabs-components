@@ -291,7 +291,9 @@ test("brand-ui a2ui --profile site-safe: schema, catalog and validate", () => {
   assert.ok(files.includes("schemas"));
   assert.deepEqual(readJson(join("packages/ai", shipped)), printed);
 
-  assert.match(run("catalog", "--profile=site-safe").stdout, /site-safe profile 1\.0\.0/);
+  const list = run("catalog", "--profile=site-safe").stdout;
+  assert.ok(list.includes(`site-safe profile ${source.profileVersion} `), list);
+  assert.match(list, /SiteLink +ai +/);
   const one = run("catalog", "AssetFrame", "--profile", "site-safe").stdout;
   assert.match(one, /source\?: slot for text · at most 1/);
   assert.match(one, /sits in: Page/);
@@ -374,7 +376,10 @@ test("brand-ui a2ui diff: two profiles, exit 1 when a stored tree can break", ()
   const kept = join(REPO_ROOT, profileVersionPath(source));
   const equal = run(kept, "site-safe");
   assert.equal(equal.status, 0, equal.stderr);
-  assert.equal(equal.stdout, "site-safe 1.0.0 → 1.0.0: no changes\n");
+  const { profileVersion } = source;
+  assert.equal(equal.stdout, `site-safe ${profileVersion} → ${profileVersion}: no changes\n`);
+  const [major, minor] = profileVersion.split(".").map(Number);
+  const nextMinor = `${major}.${minor + 1}.0`;
 
   const dir = mkdtempSync(join(tmpdir(), "brand-ui-diff-"));
   try {
@@ -386,15 +391,17 @@ test("brand-ui a2ui diff: two profiles, exit 1 when a stored tree can break", ()
       edit(next.components);
       writeFileSync(file, JSON.stringify(next));
     };
-    write("1.1.0", (c) => {
+    write(nextMinor, (c) => {
       delete c.AssetFrame.props.asOf;
       c.AssetFrame.props.credit = { type: "text", maxLength: 80 };
     });
     const broken = run(kept, file);
     assert.equal(broken.status, 1);
-    assert.match(broken.stdout, /site-safe 1\.0\.0 → 1\.1\.0: 2 changes, 1 breaking/);
+    const head = `site-safe ${profileVersion} → ${nextMinor}: 2 changes, 1 breaking`;
+    assert.ok(broken.stdout.includes(head), broken.stdout);
     assert.match(broken.stdout, /AssetFrame\.asOf +prop-removed +no longer accepted/);
-    assert.match(broken.stdout, /needs a major version, but 1\.1\.0 is only a minor/);
+    const step = `needs a major version, but ${nextMinor} is only a minor`;
+    assert.ok(broken.stdout.includes(step), broken.stdout);
 
     const json = run("site-safe", file, "--json");
     assert.equal(json.status, 1);
@@ -409,7 +416,7 @@ test("brand-ui a2ui diff: two profiles, exit 1 when a stored tree can break", ()
     assert.equal(diff.requiredStep, "major");
     assert.equal(diff.versionOk, false);
 
-    write("1.1.0", (c) => (c.AssetFrame.props.caption.maxLength = 200));
+    write(nextMinor, (c) => (c.AssetFrame.props.caption.maxLength = 200));
     const wider = run(kept, file);
     assert.equal(wider.status, 0, wider.stdout);
     assert.match(wider.stdout, /needs a minor version$/m);

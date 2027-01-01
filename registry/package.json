@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },
   "description": "Not a shipped package — a workspace member that exists so the copy-own registry blocks can RESOLVE their own dependencies. Storybook renders these files straight from `registry/blocks/**` (see apps/docs/stories/blocks/), and a tree outside apps/docs cannot reach apps/docs/node_modules; making registry/ a workspace member gives it a real node_modules instead of a parallel list of tsconfig paths and Vite aliases. Every entry below must also appear in some item's derived `dependencies` in registry.json — asserted by scripts/gen-registry.test.mjs.",
@@ -29,10 +30,12 @@
     "topojson-client": "3.1.0"
   },
   "devDependencies": {
+    "@elabs-ai/components-eslint-config": "workspace:*",
     "@elabs-ai/components-typescript-config": "workspace:*",
     "@types/geojson": "^7946.0.16",
     "@types/node": "^22.10.5",
     "@types/react": "^19.0.2",
-    "@types/topojson-client": "^3.1.5"
+    "@types/topojson-client": "^3.1.5",
+    "eslint": "^9.17.0"
   }
 }

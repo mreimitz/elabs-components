@@ -1,6 +1,6 @@
 {
   "profile": "site-safe",
-  "profileVersion": "1.0.0",
+  "profileVersion": "1.1.0",
   "schema": "@elabs-ai/components-ai/a2ui/site-safe.schema.json",
   "blocks": {
     "AssetFrame": {
