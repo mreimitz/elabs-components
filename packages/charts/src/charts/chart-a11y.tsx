@@ -365,10 +365,26 @@ export interface ChartAutoSummaryInput {
 export const ChartFrameAltTextContext = createContext<string | undefined>(undefined);
 
 /**
+ * One sentence `AutoChart` adds to its chart's description: what `ChartSpec.highlight` sets
+ * apart (#674). A context, not `accessibleDescription`, because that prop replaces the frame's
+ * `altText` and the auto summary; this comes after whichever of them is used. Not exported
+ * from the package.
+ */
+export const ChartDescriptionNoteContext = createContext<string | undefined>(undefined);
+
+/** `note` as the last sentence of `text`. */
+function appendSentence(text: string | undefined, note: string): string {
+  const lead = text?.trim();
+  if (!lead) return note;
+  return `${lead}${/[.!?…。]$/.test(lead) ? "" : "."} ${note}`;
+}
+
+/**
  * The chart's description: the caller's `accessibleDescription`, else — on a
  * labelled chart (`role="figure"`) — the enclosing frame's `altText`, else the
  * auto summary from {@link describeSeries}. Author text always wins over the
  * generated summary. An unlabelled chart gets nothing, so its DOM is unchanged.
+ * A {@link ChartDescriptionNoteContext} sentence follows whichever text won.
  */
 export function useChartAutoSummary(
   kind: SummaryKind,
@@ -377,6 +393,7 @@ export function useChartAutoSummary(
   const { locale, dateOptions } = useChartLocale();
   const { accessibleLabel, accessibleDescription, data, children, xDataKey, graph } = input;
   const frameAltText = use(ChartFrameAltTextContext);
+  const note = use(ChartDescriptionNoteContext);
   const authored = accessibleDescription || (accessibleLabel ? frameAltText : undefined);
   const wanted = Boolean(accessibleLabel) && !authored;
   const summary = useMemo(() => {
@@ -407,5 +424,6 @@ export function useChartAutoSummary(
       formatShare: (v) => new Intl.NumberFormat(locale, { style: "percent" }).format(v),
     });
   }, [wanted, data, kind, children, xDataKey, locale, dateOptions, graph]);
-  return authored || summary;
+  const description = authored || summary;
+  return note && (accessibleLabel || description) ? appendSentence(description, note) : description;
 }

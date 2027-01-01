@@ -26,6 +26,7 @@ import { DEFAULT_MESSAGES } from "@elabs-ai/components-ui";
 import { useChartConfig } from "./chart-config-context";
 import { useChartLocale } from "./chart-locale";
 import type { ChartDateOptions } from "./chart-locale-tag";
+import { hasTimeOfDay } from "./chart-x-value-utils";
 import { getDateFormat, getNumberFormat } from "./intl-cache";
 import {
   type ChartValueFormat,
@@ -84,8 +85,7 @@ const EXACT_DATE_TIME_OPTS: Intl.DateTimeFormatOptions = {
 /** A date in full, with its time when it has one: accessible names and a frame's table. */
 export function formatExactDate(date: Date, locale?: string, shared?: ChartDateOptions): string {
   if (Number.isNaN(date.getTime())) return "";
-  const hasTime = date.getHours() !== 0 || date.getMinutes() !== 0 || date.getSeconds() !== 0;
-  const options = hasTime ? EXACT_DATE_TIME_OPTS : EXACT_DATE_OPTS;
+  const options = hasTimeOfDay(date) ? EXACT_DATE_TIME_OPTS : EXACT_DATE_OPTS;
   return getDateFormat(locale, options, shared).format(date);
 }
 

@@ -2,7 +2,7 @@
  * Object-centric mode — RM-066. The pure model plus the table twin; the canvas itself is
  * covered in a real browser by `process-map-object-centric.stories.tsx`.
  */
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fromOcel } from "../core/adapters/ocel";
 import {
@@ -21,6 +21,7 @@ import {
   type ProcessTransitionEdgeData,
 } from "./map-model";
 import { ProcessMap } from "./process-map";
+import { useProcessLayout } from "./use-process-layout";
 
 afterEach(cleanup);
 
@@ -100,6 +101,42 @@ describe("buildObjectCentricMapModel", () => {
       (edge) => (edge.data as ProcessTransitionEdgeData).selectionState === "selected",
     );
     expect(selected).toHaveLength(2);
+  });
+});
+
+describe("object-centric map laid out by ELK (#218)", () => {
+  it("has a route under every drawn edge's own id, starting from that edge's slot", async () => {
+    const model = build();
+    const { result } = renderHook(() =>
+      useProcessLayout({
+        nodes: model.nodes,
+        edges: model.edges,
+        structureKey: "object-centric",
+        direction: "TB",
+        layoutEngine: "elk",
+      }),
+    );
+    await waitFor(() => expect(result.current.layoutRuns).toBe(1), { timeout: 10_000 });
+    const routes = result.current.edgeRoutes;
+    expect(Object.keys(routes).sort()).toEqual(model.edges.map((edge) => edge.id).sort());
+    const startOf = (type: string) =>
+      routes[objectCentricEdgeId("Place Order", "Pack", type)]!.points[0]!.x;
+    expect(startOf("item") - startOf("order")).toBeCloseTo(40);
+  });
+
+  it("marks every type's edge as a back edge when the layout names one of them", () => {
+    const model = buildObjectCentricMapModel({
+      graph: flat,
+      metric,
+      objectCentric,
+      objectTypeScale: scale,
+      backEdgeIds: new Set([objectCentricEdgeId("Place Order", "Pack", "item")]),
+    });
+    expect(
+      model.edges
+        .filter((edge) => edge.data!.isBackEdge)
+        .map((edge) => edge.data!.objectType!.type),
+    ).toEqual(["order", "item"]);
   });
 });
 

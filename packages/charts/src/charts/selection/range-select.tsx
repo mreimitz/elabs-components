@@ -31,6 +31,7 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getDateFormat, getNumberFormat } from "../chart-formatters";
 import type { ChartDateOptions } from "../chart-locale-tag";
+import { shiftTime } from "../chart-x-value-utils";
 import type { GesturePoint, GestureState } from "./gesture-machine";
 import { bandCategoriesInRange, bandCategoryAt, type GestureAxis } from "./geometry";
 import { GestureOverlay } from "./gesture-overlay";
@@ -155,8 +156,9 @@ export function buildRangeAxisModel(
     const b = scale.invert(size).getTime();
     const min = Math.min(a, b);
     const max = Math.max(a, b);
-    const step = tickStep(scale, (max - min) / 10 || DAY_MS);
-    const withTime = step < DAY_MS;
+    const interval = tickStep(scale, (max - min) / 10 || DAY_MS);
+    const withTime = interval < DAY_MS && !gestureAxis.dateOnly;
+    const step = withTime ? interval : Math.max(1, Math.round(interval / DAY_MS)) * DAY_MS;
     const fmt = getDateFormat(
       locale,
       withTime
@@ -169,7 +171,7 @@ export function buildRangeAxisModel(
       // Whole local days: a bubble reads "Mar 1", not "Feb 29, 11:52 PM".
       const d = new Date(ms);
       const midnight = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-      return d.getHours() >= 12 ? midnight.getTime() + DAY_MS : midnight.getTime();
+      return d.getHours() >= 12 ? shiftTime(midnight.getTime(), DAY_MS) : midnight.getTime();
     };
     return {
       axis,

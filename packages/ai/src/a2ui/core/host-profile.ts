@@ -6,8 +6,10 @@
  */
 import type { A2uiBindingDeclaration } from "./binding";
 import {
+  checkConditions,
   checkDeclaration,
   closedBinding,
+  closedHeadings,
   closedProp,
   closedSlots,
   composeTypes,
@@ -20,6 +22,7 @@ import {
   A2UI_TEXT_CHILD,
   type A2uiCatalogSchema,
   type A2uiGuidance,
+  type A2uiHeadingRule,
   type A2uiProfile,
   type A2uiPropSchema,
   a2uiRootTypes,
@@ -43,6 +46,11 @@ export interface A2uiHostType {
   children?: boolean;
   /** The types it may sit in: at least one that takes children, shipped or the host's own. */
   parents: string[];
+  /**
+   * The headings the component draws, in reading order: `[{ from: "title", level: 2 }]`. The
+   * validator cannot see them, so without this it does not count them in the page's outline.
+   */
+  headings?: A2uiHeadingRule[];
   /** `"server"`: complete as static HTML. `"client"`: needs JavaScript to draw. */
   rendering: "server" | "client";
   guidance: A2uiGuidance;
@@ -62,7 +70,7 @@ export interface A2uiSiteProfileOptions {
 
 const HOST_NAMESPACE = /^[a-z][a-z0-9-]{0,31}:$/;
 const HOST_TYPE_KEYS = new Set(
-  "summary props slots binding children parents rendering guidance".split(" "),
+  "summary props slots binding children parents headings rendering guidance".split(" "),
 );
 
 const fail: Refuse = (path, why) => {
@@ -155,6 +163,7 @@ export function defineSiteProfile(
     const closed = Object.fromEntries(
       Object.entries(props).map(([name, prop]) => [name, closedProp(name, prop, refuse)]),
     );
+    checkConditions(closed, refuse);
     components[type] = {
       status: "approved",
       source: hostNamespace.slice(0, -1),
@@ -167,6 +176,9 @@ export function defineSiteProfile(
       slots: closedSlots(slots, props, refuse),
       children,
       parents: [...src.parents],
+      ...(src.headings !== undefined
+        ? { headings: closedHeadings(src.headings, closed, refuse) }
+        : {}),
       idMaxLength: components[root]!.idMaxLength,
       events: {},
       guidance: copyGuidance(src.guidance),

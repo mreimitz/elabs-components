@@ -52,6 +52,7 @@ import type {
 } from "./types";
 import { windowReduce } from "./window";
 import { CHART_DASH } from "../chart-stroke";
+import { hasTimeOfDay, parseDateValue, shiftTime } from "../chart-x-value-utils";
 
 /** The muted analytic ink (ADR 0040). */
 export const ANALYTIC_MUTED_INK = "var(--chart-foreground-muted)";
@@ -179,7 +180,7 @@ function detectXKind(rows: readonly AnalyticRow[], xKey: string): XKind {
 
 function xNumOf(x: unknown, kind: XKind, index: number): number | null {
   if (kind === "time") {
-    const t = x instanceof Date ? x.getTime() : typeof x === "string" ? Date.parse(x) : NaN;
+    const t = x instanceof Date || typeof x === "string" ? parseDateValue(x).getTime() : NaN;
     return Number.isFinite(t) ? t : null;
   }
   if (kind === "number") return isFiniteNumber(x) ? x : null;
@@ -414,7 +415,7 @@ export function horizonXValues(xs: readonly unknown[], kind: XKind, horizon: num
     return out;
   }
   const nums = xs.map((x) =>
-    x instanceof Date ? x.getTime() : typeof x === "string" ? Date.parse(x) : (x as number),
+    x instanceof Date || typeof x === "string" ? parseDateValue(x).getTime() : (x as number),
   );
   const last = nums.at(-1);
   if (last === undefined) return out;
@@ -436,7 +437,10 @@ export function horizonXValues(xs: readonly unknown[], kind: XKind, horizon: num
       }
       return out;
     }
-    for (let h = 1; h <= horizon; h += 1) out.push(new Date(last + h * step));
+    // Date-only data steps whole days: across a clock change a median gap is 23 or 25 hours.
+    const days = nums.some(hasTimeOfDay) ? 0 : Math.round(step / DAY);
+    const ahead = days > 0 ? days * DAY : step;
+    for (let h = 1; h <= horizon; h += 1) out.push(new Date(shiftTime(last, h * ahead)));
     return out;
   }
   for (let h = 1; h <= horizon; h += 1) out.push(last + h * step);

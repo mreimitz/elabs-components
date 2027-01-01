@@ -41,6 +41,7 @@ import {
   type RangeEdge,
   rangeBandToPixels,
 } from "./range-select";
+import { shiftTime } from "../chart-x-value-utils";
 
 /** A thumb's hit target — the WCAG 2.5.8 24 px minimum. */
 export const RANGE_THUMB_TARGET = 24;
@@ -82,19 +83,22 @@ export function rangeBandForKey(
   const step = model.step * (shiftKey ? 10 : 1);
   const [min, max] = rangeThumbBounds(edge, band, model);
   const categoryY = model.axis === "y" && model.kind === "band";
+  // A time axis steps whole days by the calendar.
+  const by = (delta: number) =>
+    model.kind === "time" ? shiftTime(current, delta) : current + delta;
   let next: number;
   switch (key) {
     case "ArrowRight":
-      next = current + step;
+      next = by(step);
       break;
     case "ArrowLeft":
-      next = current - step;
+      next = by(-step);
       break;
     case "ArrowUp":
-      next = categoryY ? current - step : current + step;
+      next = by(categoryY ? -step : step);
       break;
     case "ArrowDown":
-      next = categoryY ? current + step : current - step;
+      next = by(categoryY ? step : -step);
       break;
     case "Home":
       next = min;

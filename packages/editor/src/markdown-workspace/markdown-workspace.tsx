@@ -49,12 +49,8 @@ import {
 } from "../lib/editor-content-access";
 import { parseFrontmatter } from "../lib/markdown/frontmatter";
 import { mergeNormalizedEdit } from "../lib/markdown/merge";
-import {
-  MarkdownEditor,
-  type DirectiveViews,
-  type EmbedAssetFn,
-  type MarkdownEditorHandle,
-} from "../markdown-editor";
+import { MarkdownEditor, type DirectiveViews, type EmbedAssetFn } from "../markdown-editor";
+import type { MarkdownEditorSessionHandle } from "../markdown-editor/markdown-editor";
 import { parseMarkdownOutline } from "../markdown-outline";
 import { BRAND_SLASH_COMMANDS, type SlashCommand } from "../markdown-editor/slash";
 // MonacoSlashMenu + parseShortcut are imported from their files (NOT the slash
@@ -121,6 +117,11 @@ export interface MarkdownWorkspaceProps extends Omit<
   HTMLAttributes<HTMLDivElement>,
   "onChange" | "defaultValue"
 > {
+  /**
+   * The markdown, controlled. A value that is not an echo of `onChange` is loaded
+   * into the WYSIWYG editor. Text typed right before is sent to `onChange` first,
+   * so a host that stores every `onChange` ends up with the typed text.
+   */
   value?: string;
   defaultValue?: string;
   onChange?: (markdown: string) => void;
@@ -468,51 +469,47 @@ export const MarkdownWorkspace = forwardRef<MarkdownWorkspaceHandle, MarkdownWor
     /* ------------------ lossless WYSIWYG editing (WI-1) ------------------ */
     // Milkdown re-serializes the WHOLE document on every edit, normalizing
     // formatting the user never touched — a one-line edit became a whole-file
-    // diff. Capture the editor's pre-edit serialization as a BASELINE and
-    // merge each emission back onto the byte-exact original: unedited blocks
-    // keep their original bytes.
-    const wysiwygRef = useRef<MarkdownEditorHandle | null>(null);
-    const wysiwygBase = useRef<{ original: string; baseline: string | null } | null>(null);
-
-    useEffect(() => {
-      if (activeMode !== "wysiwyg") {
-        wysiwygBase.current = null;
-        return;
-      }
-      // Capture at mode entry; the editor is uncontrolled while in wysiwyg,
-      // so the workspace buffer is the only writer.
-      const original = markdown;
-      wysiwygBase.current = { original, baseline: null };
-      const poll = setInterval(() => {
-        const base = wysiwygBase.current;
-        if (!base || base.baseline !== null) {
-          clearInterval(poll);
-          return;
-        }
-        const s = wysiwygRef.current?.serialized();
-        if (s != null) {
-          base.baseline = s;
-          clearInterval(poll);
-        }
-      }, 50);
-      const stop = setTimeout(() => clearInterval(poll), 5000);
-      return () => {
-        clearInterval(poll);
-        clearTimeout(stop);
-      };
-      // eslint-disable-next-line react-hooks/exhaustive-deps -- capture markdown at ENTRY only
-    }, [activeMode]);
+    // diff. The editor records the document it loaded and its own spelling of it
+    // before it accepts edits; each emission is merged back onto the byte-exact
+    // original, so unedited blocks keep their original bytes.
+    const wysiwygRef = useRef<MarkdownEditorSessionHandle | null>(null);
+    /** Values sent out but not yet seen coming back as `value`. */
+    const unechoed = useRef<string[]>([]);
+    /** The value the host already has from us, or gave us. */
+    const lastKnown = useRef(markdown);
 
     const onWysiwygChange = (emitted: string) => {
-      const base = wysiwygBase.current;
-      // Baseline captured before the first keystroke → merge; otherwise fall
-      // back to the raw emission (rare boot race — old behavior, never worse).
-      const next =
-        base && base.baseline !== null
-          ? mergeNormalizedEdit(base.original, base.baseline, emitted)
-          : emitted;
+      const loaded = wysiwygRef.current?.loaded();
+      const next = loaded
+        ? mergeNormalizedEdit(loaded.source, loaded.serialized, emitted, loaded.unloaded)
+        : emitted;
+      if (next === lastKnown.current) return; // e.g. a replaced document coming back
+      lastKnown.current = next;
+      unechoed.current = [...unechoed.current, next].slice(-20);
       setMarkdown(next);
     };
+
+    // The editor is uncontrolled, so a document replaced from outside has to be
+    // loaded; otherwise the next edit would write the old one back.
+    const seenMarkdown = useRef(markdown);
+    useEffect(() => {
+      const changed = seenMarkdown.current !== markdown;
+      seenMarkdown.current = markdown;
+      if (activeMode !== "wysiwyg") {
+        unechoed.current = [];
+        lastKnown.current = markdown;
+        return;
+      }
+      if (!changed) return;
+      const echo = unechoed.current.indexOf(markdown);
+      unechoed.current = unechoed.current.slice(echo + 1);
+      if (echo >= 0) return;
+      // Reports an edit that is still pending first; if the host answers with it,
+      // that is a new value and gets loaded in turn.
+      wysiwygRef.current?.load(markdown);
+      unechoed.current = [];
+      lastKnown.current = markdown;
+    }, [activeMode, markdown]);
 
     /* ---------------- focus writing (Ulysses Phase A, wysiwyg) ---------------- */
     // Typewriter scrolling + paragraph focus, driven from OUTSIDE the engine:
@@ -770,7 +767,8 @@ export const MarkdownWorkspace = forwardRef<MarkdownWorkspaceHandle, MarkdownWor
               {/* UNCONTROLLED while in wysiwyg: feeding the merged buffer back
                   would replaceAll on every keystroke (cursor loss + echo
                   loops). The buffer receives merged text via onWysiwygChange;
-                  mode switches remount the editor from the buffer. */}
+                  mode switches remount the editor from the buffer, and only a
+                  document replaced from outside is loaded into it. */}
               <MarkdownEditor
                 ref={wysiwygRef}
                 defaultValue={markdown}

@@ -314,7 +314,7 @@ describe("ChartSpec.locale (#676)", () => {
   });
 
   it("draws the same as the hand-composed chart under ChartConfigProvider locale", () => {
-    const rows = months.map((r) => ({ ...r, month: new Date(r.month) }));
+    const rows = months.map((r) => ({ ...r, month: new Date(`${r.month}T00:00`) }));
     render(
       <>
         <AutoChart
@@ -498,7 +498,11 @@ describe("numbers for screen readers (#676)", () => {
   });
 });
 
-// `2024-10-01` is midnight UTC, so in New York it is still 30 September.
+// Midnight UTC, so in New York it is still 30 September. A date WITHOUT a time has no zone and
+// keeps its day (#694): see the last test here and `date-only.test.tsx`.
+const withTime = (rows: readonly Record<string, unknown>[] | undefined) =>
+  (rows ?? []).map((row) => ({ ...row, month: `${String(row.month)}T00:00:00Z` }));
+const timed = withTime(months);
 describe("one day in every date text (#676)", () => {
   const dateFormat = {
     day: "numeric",
@@ -515,7 +519,15 @@ describe("one day in every date text (#676)", () => {
         <AutoChart
           data-testid="chart"
           onDatapointClick={noop}
-          spec={{ title: "Chart", ...SPECS[type], locale: "en-US", dateFormat } as ChartSpec}
+          spec={
+            {
+              title: "Chart",
+              ...SPECS[type],
+              data: withTime(SPECS[type].data),
+              locale: "en-US",
+              dateFormat,
+            } as ChartSpec
+          }
         />,
       );
       const all = texts(chartOf("chart"));
@@ -526,7 +538,7 @@ describe("one day in every date text (#676)", () => {
 
   it("the hover title names that day too", async () => {
     const { container } = render(
-      <AutoChart spec={{ ...lineSpec, locale: "en-US", dateFormat } as ChartSpec} />,
+      <AutoChart spec={{ ...lineSpec, data: timed, locale: "en-US", dateFormat } as ChartSpec} />,
     );
     const plot = container.querySelector("svg > g") as SVGGElement;
     const box = await waitFor(
@@ -546,11 +558,11 @@ describe("one day in every date text (#676)", () => {
     render(
       <ChartFrame
         columns={[{ key: "month" }, { key: "sales" }]}
-        data={months}
+        data={timed}
         features={["table"]}
         title="Sales"
       >
-        <AutoChart spec={{ ...lineSpec, locale: "en-US", dateFormat } as ChartSpec} />
+        <AutoChart spec={{ ...lineSpec, data: timed, locale: "en-US", dateFormat } as ChartSpec} />
       </ChartFrame>,
     );
     act(() => void fireEvent.click(screen.getByRole("button", { name: /table/i })));
@@ -574,12 +586,14 @@ describe("one day in every date text (#676)", () => {
   });
 
   it("draws the same as the hand-composed chart under ChartConfigProvider dateOptions", () => {
-    const rows = months.map((r) => ({ ...r, month: new Date(r.month) }));
+    const rows = timed.map((r) => ({ ...r, month: new Date(r.month) }));
     render(
       <>
         <AutoChart
           data-testid="auto"
-          spec={{ ...lineSpec, title: undefined, locale: "en-US", dateFormat } as ChartSpec}
+          spec={
+            { ...lineSpec, data: timed, title: undefined, locale: "en-US", dateFormat } as ChartSpec
+          }
         />
         <ChartConfigProvider
           value={{ locale: "en-US", dateOptions: { timeZone: "America/New_York" } }}
@@ -598,6 +612,28 @@ describe("one day in every date text (#676)", () => {
     );
     expect(chartOf("auto").textContent).toContain("Sep 30, 2024");
     expect(chartOf("auto").textContent).toBe(chartOf("hand").textContent);
+  });
+
+  it("a date without a time keeps its day in the chart and in the frame's table (#694)", () => {
+    render(
+      <ChartFrame
+        columns={[{ key: "month" }, { key: "sales" }]}
+        data={months}
+        features={["table"]}
+        title="Sales"
+      >
+        <AutoChart
+          data-testid="chart"
+          onDatapointClick={noop}
+          spec={{ ...lineSpec, locale: "en-US", dateFormat } as ChartSpec}
+        />
+      </ChartFrame>,
+    );
+    const all = texts(chartOf("chart")).join(" | ");
+    expect(all).toContain("Oct 1, 2024");
+    expect(all).not.toMatch(/Sep 30|Feb 29|Apr 30|Nov 30/);
+    act(() => void fireEvent.click(screen.getByRole("button", { name: /table/i })));
+    expect(screen.getByRole("cell", { name: "2024-10-01" })).toBeInTheDocument();
   });
 });
 

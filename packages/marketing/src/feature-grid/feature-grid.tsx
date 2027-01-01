@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { forwardRef, type HTMLAttributes, type ReactNode } from "react";
 import { RevealGroup } from "@elabs-ai/components-ui";
 import { cn } from "@elabs-ai/components-ui/lib/cn";
 
@@ -8,7 +8,7 @@ export interface Feature {
   icon?: ReactNode;
 }
 
-export interface FeatureGridProps {
+export interface FeatureGridProps extends Omit<HTMLAttributes<HTMLDivElement>, "children"> {
   features: Feature[];
   columns?: 2 | 3 | 4;
   /**
@@ -21,7 +21,6 @@ export interface FeatureGridProps {
   ruled?: boolean;
   /** Stagger the cells in on mount. Motion-gated. Defaults to true. */
   animate?: boolean;
-  className?: string;
 }
 
 const colsMap = {
@@ -31,13 +30,10 @@ const colsMap = {
 } as const;
 
 /** Grid of product features with optional icons. */
-export function FeatureGrid({
-  features,
-  columns = 3,
-  ruled = false,
-  animate = true,
-  className,
-}: FeatureGridProps) {
+export const FeatureGrid = forwardRef<HTMLDivElement, FeatureGridProps>(function FeatureGrid(
+  { features, columns = 3, ruled = false, animate = true, className, ...props },
+  ref,
+) {
   const gridClassName = cn(
     "grid grid-cols-1",
     // Ruled: every cell draws a dashed rule on its block-start and inline-start
@@ -51,7 +47,7 @@ export function FeatureGrid({
     <div
       key={i}
       className={cn(
-        "space-y-2",
+        "min-w-0 space-y-2 break-words",
         ruled && "-ms-px -mt-px border-s border-t border-dashed border-rule-strong p-6",
       )}
     >
@@ -66,12 +62,25 @@ export function FeatureGrid({
   ));
 
   if (!animate) {
-    return <div className={gridClassName}>{cells}</div>;
+    return (
+      <div ref={ref} className={gridClassName} {...props}>
+        {cells}
+      </div>
+    );
   }
 
   return (
-    <RevealGroup appear="up" speed="base" staggerMs={60} className={gridClassName}>
+    <RevealGroup
+      ref={ref}
+      appear="up"
+      speed="base"
+      staggerMs={60}
+      className={gridClassName}
+      {...props}
+    >
       {cells}
     </RevealGroup>
   );
-}
+});
+
+FeatureGrid.displayName = "FeatureGrid";

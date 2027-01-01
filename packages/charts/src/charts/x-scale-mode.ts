@@ -39,7 +39,7 @@
 import { createContext } from "react";
 import { makeShortDateFmt } from "./chart-formatters";
 import type { ChartDateOptions } from "./chart-locale-tag";
-import { fallbackXLabel, isInvalidDate } from "./chart-x-value-utils";
+import { fallbackXLabel, isInvalidDate, parseDateValue } from "./chart-x-value-utils";
 
 /**
  * How a cartesian chart interprets its `xDataKey` values.
@@ -169,7 +169,7 @@ export function resolveXScaleType({
   let labellableCount = 0;
   for (const row of data) {
     const raw = row[xDataKey];
-    const date = raw instanceof Date ? raw : new Date(raw as string | number);
+    const date = parseDateValue(raw);
     if (isInvalidDate(date)) {
       invalidCount += 1;
       if (isLabellable(raw)) {
@@ -291,15 +291,15 @@ export function buildXValueEncoder({
   return {
     xAccessor: (d) => {
       const value = d[xDataKey];
-      return value instanceof Date ? value : new Date(value as string | number);
+      return parseDateValue(value);
     },
     labelOf: (d) => {
       const value = d[xDataKey];
-      const date = value instanceof Date ? value : new Date(value as string | number);
+      const date = parseDateValue(value);
       return isInvalidDate(date)
         ? fallbackXLabel(value, locale)
         : makeShortDateFmt(locale, dateOptions).format(date);
     },
-    xValueToPosition: (raw) => (raw instanceof Date ? raw : new Date(raw as string | number)),
+    xValueToPosition: parseDateValue,
   };
 }

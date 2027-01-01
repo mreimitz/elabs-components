@@ -140,6 +140,28 @@ describe("layoutFlowElk — edgeRoutes", () => {
     }
   });
 
+  it("attaches parallel edges at their own offset, each with its own label", async () => {
+    const offsets: Record<string, number> = { p: -20, q: 20 };
+    const nodes = ["a", "b"].map((id) => ({
+      id,
+      position: { x: 0, y: 0 },
+      data: {},
+      measured: { width: 160, height: 80 },
+    }));
+    const edges = ["p", "q"].map((id) => ({ id, source: "a", target: "b" }));
+    const { edgeRoutes, nodes: placed } = await layoutFlowElk(nodes, edges, {
+      edgeRouting: "orthogonal",
+      edgeLabelSize: { width: 60, height: 24 },
+      edgeEndOffset: (edge) => offsets[edge.id]!,
+    });
+    const at = (id: string) => placed.find((n) => n.id === id)!.position.x + 80;
+    for (const id of ["p", "q"]) {
+      expect(edgeRoutes[id]!.points[0]!.x).toBeCloseTo(at("a") + offsets[id]!);
+      expect(edgeRoutes[id]!.points.at(-1)!.x).toBeCloseTo(at("b") + offsets[id]!);
+    }
+    expect(Math.abs(edgeRoutes.p!.label!.x - edgeRoutes.q!.label!.x)).toBeGreaterThanOrEqual(60);
+  });
+
   it("gives routes inside a group in absolute coordinates", async () => {
     const nodes: Node[] = [
       { id: "g", type: "group", position: { x: 0, y: 0 }, data: {} },

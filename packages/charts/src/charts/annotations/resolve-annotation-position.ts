@@ -11,6 +11,7 @@
  */
 
 import type { AnnotationValue } from "./annotation-types";
+import { parseDateValue } from "../chart-x-value-utils";
 
 /** A continuous d3 scale (time, linear, log, sqrt). */
 type ContinuousScale = (value: never) => number | undefined;
@@ -39,8 +40,6 @@ export interface AnnotationScales {
   category?: "x" | "y";
 }
 
-const ISO_DATE = /^(\d{4})-(\d{2})(?:-(\d{2}))?(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?$/;
-
 /**
  * Coerce a value to a `Date` for a time axis. ISO date strings are read in
  * LOCAL time (d3 time intervals are local), numbers as epoch milliseconds.
@@ -48,19 +47,7 @@ const ISO_DATE = /^(\d{4})-(\d{2})(?:-(\d{2}))?(?:[T ](\d{2}):(\d{2})(?::(\d{2})
 export function annotationValueToDate(value: AnnotationValue): Date | undefined {
   if (value instanceof Date) return Number.isFinite(value.getTime()) ? value : undefined;
   if (typeof value === "number") return Number.isFinite(value) ? new Date(value) : undefined;
-  const match = ISO_DATE.exec(value.trim());
-  if (match) {
-    const [, y, m, d, hh, mm, ss] = match;
-    return new Date(
-      Number(y),
-      Number(m) - 1,
-      d ? Number(d) : 1,
-      hh ? Number(hh) : 0,
-      mm ? Number(mm) : 0,
-      ss ? Number(ss) : 0,
-    );
-  }
-  const parsed = new Date(value);
+  const parsed = parseDateValue(value.trim());
   return Number.isFinite(parsed.getTime()) ? parsed : undefined;
 }
 

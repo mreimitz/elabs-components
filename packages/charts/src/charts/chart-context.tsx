@@ -26,6 +26,7 @@ import type { ChartPhase, ChartStatus } from "./chart-phase";
 import type { ChartXScaleType } from "./x-scale-mode";
 import { ChartHtmlLayerScope } from "./chart-html-layer";
 import { DEFAULT_Y_AXIS_ID } from "./y-axis-scales";
+import type { SeriesMarkerShape } from "./series-pattern";
 import type { YDomain } from "./y-domain-utils";
 import type { Margin } from "./chart-margin";
 import { BarChartContext, type BarChartContextValue, useBarChartSlice } from "./bar-chart-context";
@@ -36,7 +37,11 @@ import {
   type ComposedChartContextValue,
   useComposedChartSlice,
 } from "./composed-chart-context";
-import type { LegendEntryMarker, LegendItemShape } from "./legend/chart-legend-item";
+import type {
+  LegendEntryMarker,
+  LegendItemShape,
+  LegendRowMarker,
+} from "./legend/chart-legend-item";
 
 // CSS variable references for theming
 export const chartCssVars = {
@@ -567,6 +572,10 @@ export interface LineConfig {
   strokeWidth: number;
   /** Scale group id (the React chart library `yAxisId`). Default: `"left"`. */
   yAxisId?: string | number;
+  /** The legend swatch of a series not drawn plain: `"hollow"` hatched bars, `"dashed"` a dashed line. */
+  legendMarker?: LegendRowMarker;
+  /** A point series' own marker shape: its legend swatch draws the same one. */
+  shape?: SeriesMarkerShape;
 }
 
 /**

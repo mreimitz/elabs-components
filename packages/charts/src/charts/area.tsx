@@ -1,5 +1,6 @@
 "use client";
 
+import { useDimmedUnlessSelected } from "./chart-selection";
 import { svgIdPart } from "./svg-id";
 import { scaleLinear } from "@visx/scale";
 import { Area as VisxArea, AreaClosed, LinePath } from "@visx/shape";
@@ -33,7 +34,7 @@ import { LINE_LOADING_LOOP_PAUSE_MS } from "./line-loading-timing";
 import { resolveDashTailBounds, usePathStrokeMetrics } from "./path-stroke-utils";
 import { SeriesDashTailOverlay } from "./series-dash-tail-overlay";
 import { SeriesHighlightLayer } from "./series-highlight-layer";
-import { SeriesHoverDim } from "./series-hover-dim";
+import { DimmedMarkers, SeriesHoverDim } from "./series-hover-dim";
 import { resolveSeriesSymbols, SeriesMarkers, type SeriesSymbolsSpec } from "./series-markers";
 import type { SeriesPointMarkerStyle } from "./series-point-marker";
 import {
@@ -220,6 +221,12 @@ export interface AreaProps {
    */
   symbols?: SeriesSymbolsSpec;
   /**
+   * Draw this series as context around another one: it rests at a low opacity until the
+   * reader points at it or at its legend row. Its name label keeps full contrast.
+   * Default: `false`.
+   */
+  dimmed?: boolean;
+  /**
    * Data index from which the line stroke becomes dashed (inclusive).
    * Useful for projecting incomplete periods, e.g. dashed from yesterday through today.
    */
@@ -320,6 +327,7 @@ export function Area(rawProps: AreaProps) {
     showMarkers,
     markers,
     symbols,
+    dimmed: dimmedProp,
     dashFromIndex,
     dashArray,
     nulls: nullsProp,
@@ -346,6 +354,7 @@ export function Area(rawProps: AreaProps) {
     chartPhase,
     notifyLoadingPulseComplete,
   } = useChartStable();
+  const dimmed = useDimmedUnlessSelected(dimmedProp);
   const yScale = useYScale(yAxisId);
   const { handleLoadingPulseComplete, pulseMode, pulseEpoch, showLoadingPulse, showSeriesContent } =
     useAreaLoadingPulseState(chartPhase, loading, loadingPulseMode, notifyLoadingPulseComplete);
@@ -507,7 +516,10 @@ export function Area(rawProps: AreaProps) {
     [dataKey, yScale],
   );
 
-  const hasDashTail = resolveDashTailBounds(dashFromIndex, data.length);
+  // Dashed from the first point: the whole path is one dashed stroke, so it needs no measured
+  // length and a still (server) render draws it too.
+  const fullyDashed = dashFromIndex === 0;
+  const hasDashTail = !fullyDashed && resolveDashTailBounds(dashFromIndex, data.length);
   // The stroke gradient is only emitted when at least one edge fades, so fall
   // back to the resolved solid color otherwise — avoids an invalid url(#...).
   const fadeSides = resolveFadeSides(fadeEdges);
@@ -573,7 +585,13 @@ export function Area(rawProps: AreaProps) {
             defined={!isStacked && resolvedNulls === "gap" ? isDefined : undefined}
             innerRef={pathRef}
             stroke={visibleStroke}
-            strokeDasharray={useDecorationPattern ? seriesDashArray(seriesIndex) : undefined}
+            strokeDasharray={
+              fullyDashed
+                ? dashArray
+                : useDecorationPattern
+                  ? seriesDashArray(seriesIndex)
+                  : undefined
+            }
             strokeLinecap="round"
             strokeWidth={crestStrokeWidth}
             x={(d) => xScale(xAccessor(d)) ?? 0}
@@ -582,7 +600,7 @@ export function Area(rawProps: AreaProps) {
           {showSeriesStroke && !seamOwnsEdge ? (
             <SeriesDashTailOverlay
               dashArray={dashArray}
-              dashFromIndex={dashFromIndex}
+              dashFromIndex={hasDashTail ? dashFromIndex : undefined}
               data={data}
               innerHeight={innerHeight}
               innerWidth={innerWidth}
@@ -657,6 +675,7 @@ export function Area(rawProps: AreaProps) {
 
       <SeriesHoverDim
         dataKey={dataKey}
+        dimmed={dimmed}
         dimOpacity={0.6}
         enabled={showHighlight}
         seriesIndex={seriesIndex}
@@ -674,20 +693,22 @@ export function Area(rawProps: AreaProps) {
       />
 
       {(showMarkers || resolvedSymbols !== null) && showSeriesContent ? (
-        <SeriesMarkers
-          animate={animate}
-          dataKey={dataKey}
-          {...markers}
-          fill={
-            resolvedSymbols?.style === "hollow"
-              ? chartCssVars.background
-              : (markers?.fill ?? resolvedStroke)
-          }
-          placement={resolvedSymbols?.placement}
-          radius={resolvedSymbols?.size ?? markers?.radius}
-          shape={resolvedSymbols?.shape ?? markers?.shape}
-          stroke={markers?.stroke ?? markers?.fill ?? resolvedStroke}
-        />
+        <DimmedMarkers dimmed={dimmed}>
+          <SeriesMarkers
+            animate={animate}
+            dataKey={dataKey}
+            {...markers}
+            fill={
+              resolvedSymbols?.style === "hollow"
+                ? chartCssVars.background
+                : (markers?.fill ?? resolvedStroke)
+            }
+            placement={resolvedSymbols?.placement}
+            radius={resolvedSymbols?.size ?? markers?.radius}
+            shape={resolvedSymbols?.shape ?? markers?.shape}
+            stroke={markers?.stroke ?? markers?.fill ?? resolvedStroke}
+          />
+        </DimmedMarkers>
       ) : null}
 
       {showLoadingPulse && pathD && innerWidth > 0 ? (

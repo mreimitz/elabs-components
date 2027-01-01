@@ -4,6 +4,8 @@
  * (from `gridUnitMs(viewMode)`) so this module has no dependency on gantt-bar.
  */
 
+import { shiftTime } from "../charts/chart-x-value-utils";
+
 /** Pixels the pointer must move before a press is treated as a drag (vs a click). */
 export const DRAG_THRESHOLD_PX = 4;
 
@@ -44,10 +46,16 @@ export function applyDragDelta(
 ): { start: number; end: number } {
   switch (mode) {
     case "move":
-      return { start: origStartMs + deltaMs, end: origEndMs + deltaMs };
+      return { start: shiftTime(origStartMs, deltaMs), end: shiftTime(origEndMs, deltaMs) };
     case "resize-start":
-      return { start: Math.min(origStartMs + deltaMs, origEndMs - unitMs), end: origEndMs };
+      return {
+        start: Math.min(shiftTime(origStartMs, deltaMs), shiftTime(origEndMs, -unitMs)),
+        end: origEndMs,
+      };
     case "resize-end":
-      return { start: origStartMs, end: Math.max(origEndMs + deltaMs, origStartMs + unitMs) };
+      return {
+        start: origStartMs,
+        end: Math.max(shiftTime(origEndMs, deltaMs), shiftTime(origStartMs, unitMs)),
+      };
   }
 }

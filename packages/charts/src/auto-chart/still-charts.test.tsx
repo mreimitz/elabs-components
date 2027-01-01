@@ -69,9 +69,9 @@ describe("still charts in react-dom/server", () => {
         spec={{
           type: "line",
           data: [
-            { date: "2024-10-01", sales: 1234.5 },
-            { date: "2024-11-01", sales: 4567.5 },
-            { date: "2024-12-01", sales: 2345.5 },
+            { date: "2024-10-01T00:00:00Z", sales: 1234.5 },
+            { date: "2024-11-01T00:00:00Z", sales: 4567.5 },
+            { date: "2024-12-01T00:00:00Z", sales: 2345.5 },
           ],
           x: "date",
           series: ["sales"],

@@ -294,6 +294,7 @@ export const VirtualSelect = forwardRef<HTMLButtonElement, VirtualSelectProps>(
         <PopoverContent
           className="w-[var(--radix-popover-trigger-width)] min-w-64 p-0"
           align="start"
+          aria-label={props["aria-label"] ?? resolvedPlaceholder}
           // Prevent Radix from stealing focus so it can go to the input
           onOpenAutoFocus={(e) => e.preventDefault()}
         >
