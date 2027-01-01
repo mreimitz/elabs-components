@@ -54,7 +54,10 @@ describe("charts A2UI catalog", () => {
 
   it("the closed spec schema takes an annotation id and lists no misspelling of it (#673)", () => {
     const spec = CHARTS_A2UI_CATALOG_SCHEMA.AutoChart!.props.spec!;
-    const item = spec.properties!.annotations!.items!;
+    // The spec is a union since #681: only the one drawn from rows takes annotations.
+    const annotated = spec.anyOf!.filter((shape) => shape.properties!.annotations);
+    expect(annotated).toHaveLength(1);
+    const item = annotated[0]!.properties!.annotations!.items!;
     // One entry per declared shape: a range and a line each have an x and a y form.
     const kinds = item.anyOf ?? [];
     expect(new Set(kinds.flatMap((kind) => kind.properties!.kind!.enum))).toEqual(
