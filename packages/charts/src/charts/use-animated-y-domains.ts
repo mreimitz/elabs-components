@@ -1,7 +1,7 @@
 "use client";
 
 import { animate } from "motion/react";
-import { useReducedMotion } from "@elabs-ai/components-tokens";
+import { useReducedMotion } from "./use-reduced-motion";
 import { useEffect, useRef, useState } from "react";
 import type { ChartPhase } from "./chart-phase";
 import { LINE_LOADING_PULSE_EASE } from "./line-loading-timing";

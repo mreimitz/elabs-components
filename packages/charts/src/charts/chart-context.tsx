@@ -25,6 +25,7 @@ import {
 import type { ChartRevealOn } from "./animation";
 import type { ChartPhase, ChartStatus } from "./chart-phase";
 import type { ChartXScaleType } from "./x-scale-mode";
+import { ChartHtmlLayerScope } from "./chart-html-layer";
 import { DEFAULT_Y_AXIS_ID } from "./y-axis-scales";
 import type { YDomain } from "./y-domain-utils";
 import type { Margin } from "./chart-margin";
@@ -903,7 +904,9 @@ export function ChartProvider({
     <ChartStableContext.Provider value={stable}>
       <ChartHoverContext.Provider value={hover}>
         <BarChartContext.Provider value={bar}>
-          <ComposedChartContext.Provider value={composed}>{children}</ComposedChartContext.Provider>
+          <ComposedChartContext.Provider value={composed}>
+            <ChartHtmlLayerScope>{children}</ChartHtmlLayerScope>
+          </ComposedChartContext.Provider>
         </BarChartContext.Provider>
       </ChartHoverContext.Provider>
     </ChartStableContext.Provider>

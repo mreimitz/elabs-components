@@ -2,6 +2,7 @@
 
 import type { Transition } from "motion/react";
 import { useEffect, useState } from "react";
+import { useStaticChartPreview } from "./static-chart-preview-context";
 
 /**
  * The one-frame-late "loaded" gate `PieChart` and `RingChart` use before
@@ -18,10 +19,12 @@ export function useArcChartLoaded(
   enterStaggerScale: number,
   geometryScrubbing: boolean,
 ): boolean {
+  const still = useStaticChartPreview();
+  const settled = geometryScrubbing || still;
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
-    if (geometryScrubbing) {
+    if (settled) {
       return;
     }
     setIsLoaded(false);
@@ -29,7 +32,7 @@ export function useArcChartLoaded(
       setIsLoaded(true);
     }, 100);
     return () => clearTimeout(timer);
-  }, [enterTransition, enterStaggerScale, geometryScrubbing]);
+  }, [enterTransition, enterStaggerScale, settled]);
 
-  return geometryScrubbing || isLoaded;
+  return settled || isLoaded;
 }

@@ -64,6 +64,10 @@ import {
   useLocale,
 } from "@elabs-ai/components-ui";
 import {
+  useStaticChartPreview,
+  useStaticFirstRender,
+} from "../charts/static-chart-preview-context";
+import {
   ChartFrameChromeTitleContext,
   ChartFrameProvider,
   useChartFrame,
@@ -118,6 +122,9 @@ import {
 
 /** The body box of a frame whose content does not size itself (pre-ADR 0039 default). */
 const BOUNDED_BODY_HEIGHT = 260;
+
+/** A view's entrance (first show, chart/table flip); left out in still mode (#647). */
+const VIEW_ENTER_CLASS = "animate-in fade-in-0 zoom-in-95 motion-reduce:animate-none";
 
 // ── Minimal local CSV serializer (RFC 4180 + injection guard) ─────────────────
 // The canonical reusable version lives in @elabs-ai/components-data (`toCsv`). This local
@@ -463,6 +470,7 @@ function ChartFrameModal({
   const { t } = useLocale();
   // The inline toolbar collapsed to Expand at a small density tier (#444): the
   // actions it dropped (table flip, CSV, exports) live here instead.
+  const still = useStaticChartPreview();
   const toolbarCollapsed = useToolbarCollapsed();
   const hasMovedActions = meta.features.some((f) => f !== "expand");
 
@@ -497,10 +505,7 @@ function ChartFrameModal({
               <ChartFrameToolbar placement="expanded" />
             </div>
           ) : null}
-          <div
-            key={state.view}
-            className="min-h-0 flex-1 animate-in fade-in-0 zoom-in-95 motion-reduce:animate-none"
-          >
+          <div key={state.view} className={cn("min-h-0 flex-1", !still && VIEW_ENTER_CLASS)}>
             {state.view === "table" ? (
               renderTable(rows, columns)
             ) : (
@@ -1153,6 +1158,9 @@ const ChartFrameInner = forwardRef<HTMLDivElement, ChartFrameInnerProps>(functio
   // children, a canvas plot such as the process DottedChart, the table flip —
   // keeps the bounded body box it always had: `plotHeight` (or the deprecated
   // `height`), else 260 px.
+  // A still server render cannot learn who registered, so it lets the content size the body.
+  const still = useStaticChartPreview();
+  const stillFirst = useStaticFirstRender();
   const [plotConsumers, setPlotConsumers] = useState(0);
   const registerPlotConsumer = useCallback(() => {
     setPlotConsumers((n) => n + 1);
@@ -1166,7 +1174,7 @@ const ChartFrameInner = forwardRef<HTMLDivElement, ChartFrameInnerProps>(functio
           { plotHeight, defaultPlotHeight: DEFAULT_CHART_PLOT_HEIGHT },
           breakpoint,
         )
-      : plotConsumers > 0
+      : plotConsumers > 0 || stillFirst
         ? undefined
         : resolvePlotBoxStyle({ plotHeight, defaultPlotHeight: BOUNDED_BODY_HEIGHT }, breakpoint);
 
@@ -1242,7 +1250,7 @@ const ChartFrameInner = forwardRef<HTMLDivElement, ChartFrameInnerProps>(functio
         <div
           key={state.view}
           ref={refs.chartBody}
-          className="size-full animate-in fade-in-0 zoom-in-95 motion-reduce:animate-none"
+          className={cn("size-full", !still && VIEW_ENTER_CLASS)}
           {...(altTarget === "frame"
             ? {
                 role: "figure" as const,

@@ -51,7 +51,7 @@ export function StatCardChoropleth() {
       <CardContent className="p-0">
         {isLoading || !worldData ? (
           <StatCardChart className="mx-0 mb-0 min-h-[420px]" size="lg">
-            <div className="flex h-full min-h-[420px] items-center justify-center text-muted-foreground text-xs">
+            <div className="flex h-full min-h-[420px] items-center justify-center text-muted-foreground text-meta">
               Loading map…
             </div>
           </StatCardChart>

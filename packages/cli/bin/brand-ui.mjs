@@ -9,7 +9,7 @@
  *   brand-ui search <query>         Find components / registry items / archetype playbooks
  *   brand-ui docs <Component...>    Locate a component + print its real props
  *   brand-ui chart-for "<shape>"    Rank chart containers for a data shape (RM-040)
- *   brand-ui a2ui <verb>            A2UI surface catalog / schema / validate / example (D2)
+ *   brand-ui a2ui <verb>            A2UI surface catalog / schema / validate / example / diff (D2)
  *   brand-ui audit <path> [--json] [--strict]  Static token/style + anti-slop lint (no LLM)
  *
  * The vibe-coder-plugin experience engine (scaffold is implemented — VP-02 #123;
@@ -549,39 +549,79 @@ function cmdChartFor() {
 }
 
 /**
- * `brand-ui a2ui catalog [<Type>] | schema | validate <file> | example` (D2 — the
+ * `brand-ui a2ui catalog [<Type>] | schema | validate <file> | example`
+ * `| diff <from> <to>` `[--profile site-safe]` `[--context <file>]` (D2 — the
  * generative-UI path) — agent tooling for A2UI surfaces v1. Thin renderer over
  * lib/a2ui.mjs, which runs the `pnpm gen` bundle of the ai package's engine-free
- * core. `validate` and a failed read/parse exit 1. Lazily imported, like `mcp`.
+ * core. `validate`, `diff` and a failed read/parse exit 1. Lazily imported, like `mcp`.
  */
 async function cmdA2ui() {
   const lib = await import("../lib/a2ui.mjs");
-  const [verb, arg] = args;
+  const [verb, arg, second] = positionals("--profile", "--context");
   const fail = (message) => {
     console.error(`a2ui: ${message}`);
     process.exit(1);
   };
-  if (verb === "schema") return console.log(JSON.stringify(lib.a2uiSchema(), null, 2));
+  // A mistyped flag must not fall back to the general catalog and pass.
+  const accepted = /^--(json|(profile|context)(=.*)?)$/s;
+  const unknown = argv.find((a) => a.startsWith("-") && !accepted.test(a));
+  if (unknown) fail(`unknown flag "${unknown}"\n${lib.A2UI_USAGE}`);
+  const profile = flagValue("--profile");
+  if (rest.some((a) => /^--profile(=|$)/.test(a))) {
+    const known = Object.keys(lib.A2UI_PROFILES).join(", ");
+    if (!profile || !Object.hasOwn(lib.A2UI_PROFILES, profile))
+      fail(`unknown profile "${profile ?? ""}". Profiles: ${known}`);
+    if (verb === "example" || verb === "diff") fail(`${verb} has no --profile`);
+  }
+  const hasContext = rest.some((a) => /^--context(=|$)/.test(a));
+  if (hasContext && !(verb === "validate" && profile))
+    fail("--context goes with validate and --profile");
+  if (verb === "schema") return console.log(JSON.stringify(lib.a2uiSchema(profile), null, 2));
   if (verb === "example") return console.log(JSON.stringify(lib.A2UI_EXAMPLE, null, 2));
   if (verb === "catalog") {
-    const catalog = lib.a2uiCatalog(arg);
-    if (arg && !catalog) fail(lib.renderCatalogText(lib.a2uiCatalog(), arg));
+    const catalog = lib.a2uiCatalog(arg, profile);
+    const all = lib.a2uiCatalog(undefined, profile);
+    if (arg && !catalog) fail(lib.renderCatalogText(all, arg));
     return out(
       arg ? { type: arg, ...catalog } : { types: catalog },
-      lib.renderCatalogText(lib.a2uiCatalog(), arg),
+      lib.renderCatalogText(all, arg, profile),
     );
+  }
+  const load = (file) => {
+    const abs = resolve(file);
+    if (!existsSync(abs)) fail(`not found: ${file}`);
+    try {
+      return JSON.parse(readFileSync(abs, "utf8"));
+    } catch (error) {
+      return fail(`${file} is not valid JSON (${error.message})`);
+    }
+  };
+  if (verb === "diff") {
+    if (!arg || !second) fail(`diff needs <from> and <to>\n${lib.A2UI_USAGE}`);
+    const [from, to] = [arg, second].map((side) => {
+      if (Object.hasOwn(lib.A2UI_PROFILES, side)) return lib.A2UI_PROFILES[side];
+      const profile = load(side);
+      const problem = lib.profileProblem(profile);
+      if (problem) fail(`${side} ${problem}`);
+      return profile;
+    });
+    const diff = lib.diffProfiles(from, to);
+    out(diff, lib.renderProfileDiffText(diff));
+    if (diff.breaking) process.exitCode = 1;
+    return;
   }
   if (verb === "validate") {
     if (!arg) fail(`validate needs a <file>\n${lib.A2UI_USAGE}`);
-    const abs = resolve(arg);
-    if (!existsSync(abs)) fail(`not found: ${arg}`);
-    let spec;
-    try {
-      spec = JSON.parse(readFileSync(abs, "utf8"));
-    } catch (error) {
-      return fail(`${arg} is not valid JSON (${error.message})`);
+    const spec = load(arg);
+    let context;
+    if (hasContext) {
+      const file = flagValue("--context");
+      if (!file) fail("--context needs a <file>");
+      context = load(file);
+      const problem = lib.contextProblem(context);
+      if (problem) fail(`${file} ${problem}`);
     }
-    const result = lib.validateSurface(spec);
+    const result = lib.validateSurface(spec, profile, context);
     out({ file: arg, ...result }, lib.renderValidationText(arg, result));
     if (!result.ok) process.exit(1);
     return;
@@ -1203,7 +1243,9 @@ const GENERAL_HELP = `brand-ui <command>
       catalog [<Type>]   rendered by <A2uiSurface> (@elabs-ai/components-ai): the types an
       schema             agent may emit (props, enums, events), the JSON Schema, a validator
       validate <file>    (path, code, message; exit 1 when invalid) and a starter example
-      example
+      example            [--profile site-safe] the blocks and rules of a stored website page
+      diff <from> <to>   what changed between two profile versions; exit 1 when a stored
+                         tree can break. Each side: a profile file, or site-safe
   audit <path> [--json]  Static token/style + content & visual anti-slop lint
                          [--strict] exit 1 on any blocking style finding or content
                          slop (the "blocks done" gate for generated output)
@@ -1258,7 +1300,7 @@ const SUBCOMMAND_HELP = {
   docs: "usage: brand-ui docs <Component...> [--json]\n  Locate a component and print its real props from source (or structured JSON with --json)",
   "chart-for":
     'usage: brand-ui chart-for "<data shape>" [--json]\n  Rank @elabs-ai/components-charts chart containers for a data shape — see skills/brand-ui/reference/chart-selection.md\n  Matching copy-own registry blocks are listed separately (`blocks` in --json).',
-  a2ui: "usage: brand-ui a2ui <catalog [<Type>]|schema|validate <file>|example> [--json]\n  Agent tooling for A2UI surfaces v1 — an agent-designed screen as data, rendered by <A2uiSurface>",
+  a2ui: "usage: brand-ui a2ui <catalog [<Type>]|schema|validate <file>|example|diff <from> <to>> [--profile site-safe] [--context <file>] [--json]\n  validate exits 1 when the surface is invalid, diff when a stored tree can break; <from>, <to>: a profile file or site-safe\n  Agent tooling for A2UI surfaces v1 — an agent-designed screen as data, rendered by <A2uiSurface>",
   audit:
     "usage: brand-ui audit <path> [--json] [--strict] [--register=product|brand]\n  Static token/style + content & visual anti-slop lint",
   create:

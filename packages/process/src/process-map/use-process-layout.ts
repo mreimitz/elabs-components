@@ -39,7 +39,12 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { XYPosition } from "@xyflow/react";
-import { layoutFlow, layoutFlowElk, type FlowLayoutDirection } from "@elabs-ai/components-flow";
+import {
+  layoutFlow,
+  layoutFlowElk,
+  type FlowEdgeRoute,
+  type FlowLayoutDirection,
+} from "@elabs-ai/components-flow";
 import type { ProcessMapEdge, ProcessMapNode } from "./map-model";
 
 /**
@@ -78,6 +83,32 @@ const NODE_SPACING = 72;
  * never needed it.
  */
 const RANK_SPACING: Record<FlowLayoutDirection, number> = { TB: 72, BT: 72, LR: 120, RL: 120 };
+
+/**
+ * ELK's spacing. ELK is told how big a pill is and gives it a layer of its own, so the rank
+ * gap is only the clearance on EACH side of the pill: two gaps plus the pill come to about
+ * the {@link RANK_SPACING} dagre needs in total.
+ */
+const ELK_RANK_SPACING = 40;
+
+/** A pill's box: `text-meta` digits plus its padding, never narrower than a short count. */
+const PILL_CHARACTER_WIDTH = 7;
+const PILL_PADDING = 24;
+const PILL_MIN_WIDTH = 56;
+const PILL_HEIGHT = 24;
+
+/** The room to keep for the widest pill among `edges`. */
+function pillSize(edges: readonly ProcessMapEdge[]): { width: number; height: number } {
+  let characters = 0;
+  for (const { data } of edges) {
+    const text = [data?.label, data?.secondaryLabel].filter(Boolean).join(" ");
+    characters = Math.max(characters, text.length);
+  }
+  return {
+    width: Math.max(PILL_MIN_WIDTH, characters * PILL_CHARACTER_WIDTH + PILL_PADDING),
+    height: PILL_HEIGHT,
+  };
+}
 
 /** How long a RE-layout waits for the structure to settle. */
 export const DEFAULT_LAYOUT_DEBOUNCE_MS = 80;
@@ -132,6 +163,8 @@ export interface ProcessLayoutSnapshot {
   backEdges: string[];
   /** Edge ids whose source equals their target (`layoutFlow`'s `selfLoops`). */
   selfLoops: string[];
+  /** Edge id → the route ELK computed. Absent or empty for dagre, which computes none. */
+  edgeRoutes?: Readonly<Record<string, FlowEdgeRoute>>;
   /** Wall-clock cost of the `layoutFlow` call that produced this, in milliseconds. */
   durationMs: number;
 }
@@ -161,6 +194,11 @@ export interface UseProcessLayoutResult {
   backEdgeIds: ReadonlySet<string>;
   /** Edge ids `layoutFlow` withheld as self-loops. */
   selfLoopIds: ReadonlySet<string>;
+  /**
+   * Edge id → the route ELK computed, from the same layout as `nodes`. Empty for dagre and
+   * while a new layout is pending.
+   */
+  edgeRoutes: Readonly<Record<string, FlowEdgeRoute>>;
   /** How many times `layoutFlow` has actually run for this hook instance. */
   layoutRuns: number;
   /** Cost of the most recent `layoutFlow` call, in milliseconds. `0` before the first. */
@@ -170,11 +208,13 @@ export interface UseProcessLayoutResult {
 }
 
 const EMPTY_SET: ReadonlySet<string> = new Set<string>();
+const NO_ROUTES: Readonly<Record<string, FlowEdgeRoute>> = {};
 
 /** Snapshot a `layoutFlow` result into the id-keyed shape the cache stores. */
 function toSnapshot(
   result: ReturnType<typeof layoutFlow<ProcessMapNode, ProcessMapEdge>>,
   durationMs: number,
+  edgeRoutes?: Readonly<Record<string, FlowEdgeRoute>>,
 ): ProcessLayoutSnapshot {
   const positions: Record<string, XYPosition> = {};
   const sourcePosition: ProcessLayoutSnapshot["sourcePosition"] = {};
@@ -190,6 +230,7 @@ function toSnapshot(
     targetPosition,
     backEdges: result.backEdges,
     selfLoops: result.selfLoops,
+    ...(edgeRoutes ? { edgeRoutes } : {}),
     durationMs,
   };
 }
@@ -244,8 +285,12 @@ export function useProcessLayout({
         nodeSpacing: NODE_SPACING,
         rankSpacing: RANK_SPACING[direction],
       };
-      const settle = (result: ReturnType<typeof layoutFlow<ProcessMapNode, ProcessMapEdge>>) => {
-        const snapshot = toSnapshot(result, performance.now() - started);
+      const settle = (
+        result: ReturnType<typeof layoutFlow<ProcessMapNode, ProcessMapEdge>> & {
+          edgeRoutes?: Readonly<Record<string, FlowEdgeRoute>>;
+        },
+      ) => {
+        const snapshot = toSnapshot(result, performance.now() - started, result.edgeRoutes);
         runs.current += 1;
         cache.current.set(key, snapshot);
         setApplied({ key, snapshot });
@@ -253,11 +298,12 @@ export function useProcessLayout({
       // elkjs adapter — RM-067: async, lazily loaded; `layoutFlowElk` never rejects (it
       // falls back to dagre itself), and a result for a key no longer current still caches.
       if (layoutEngine === "elk") {
-        void layoutFlowElk<ProcessMapNode, ProcessMapEdge>(
-          currentNodes,
-          currentEdges,
-          layoutOptions,
-        ).then(settle);
+        void layoutFlowElk<ProcessMapNode, ProcessMapEdge>(currentNodes, currentEdges, {
+          ...layoutOptions,
+          rankSpacing: ELK_RANK_SPACING,
+          edgeRouting: "orthogonal",
+          edgeLabelSize: pillSize(currentEdges),
+        }).then(settle);
         return;
       }
       settle(layoutFlow<ProcessMapNode, ProcessMapEdge>(currentNodes, currentEdges, layoutOptions));
@@ -329,6 +375,7 @@ export function useProcessLayout({
     nodes: positionedNodes,
     backEdgeIds,
     selfLoopIds,
+    edgeRoutes: snapshot?.edgeRoutes ?? NO_ROUTES,
     layoutRuns: runs.current,
     lastLayoutMs: snapshot?.durationMs ?? 0,
     pending: !hasLayout && nodes.length > 0,

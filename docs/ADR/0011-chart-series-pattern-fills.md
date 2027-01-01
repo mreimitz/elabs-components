@@ -153,3 +153,12 @@ wide or narrower, and a body no taller than its outline (an unchanged candle is 
 bar), has no room for a hole and reads as a bar in the rising colour; there colour is the
 only cue again. The gain/loss colour pairs stay as they are until 6.0.0, so nothing
 recolours to compensate; a dense chart keeps the shape only with fewer rows or more width.
+
+## Amendment — 2026-12-31: line markers only where they tell series apart (#505)
+
+`Line` used to add a marker to every point of every line at high decoration. Marker shape is
+a cue between series, so on a single line it carried nothing and buried the line. Decoration
+now adds markers only when the chart has two or more series, or when the caller sets
+`seriesIndex` (a line set against a sibling chart), and spaces them so at least one marker's
+width of bare line shows between two neighbours. The dash is unchanged. A caller's own
+`showMarkers` (`true` or `false`), `markerStyle`, resolved `symbols` and marker shape win.

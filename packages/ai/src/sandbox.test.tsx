@@ -15,6 +15,20 @@ describe("Sandbox", () => {
   });
 });
 
+describe("SandboxHeader in a narrow container (#494)", () => {
+  it("shortens the title and keeps the status badge whole", () => {
+    const { container } = render(
+      <Sandbox>
+        <SandboxHeader title="A long sandbox title" state="output-available" />
+      </Sandbox>,
+    );
+    const title = screen.getByText("A long sandbox title");
+    expect(title).toHaveClass("min-w-0", "truncate");
+    expect(title.parentElement).toHaveClass("min-w-0");
+    expect(container.querySelector('[data-slot="status-badge"]')).toHaveClass("shrink-0");
+  });
+});
+
 describe("Sandbox loading (#269, loading-states.md)", () => {
   it("renders a skeleton in SandboxContent while loading — header keeps rendering", () => {
     const { container } = render(
