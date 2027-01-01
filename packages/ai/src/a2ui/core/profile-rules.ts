@@ -14,7 +14,12 @@ import {
 } from "./spec";
 
 export { closedBinding } from "./binding";
-export { A2UI_LINK_TARGET_SCHEMA, A2UI_VISIBLE_TEXT_PATTERN } from "./link";
+export {
+  A2UI_IMAGE_SOURCE_SCHEMA,
+  A2UI_LINK_TARGET_SCHEMA,
+  A2UI_VISIBLE_TEXT_PATTERN,
+} from "./link";
+export { A2UI_RICH_TEXT_SCHEMA } from "./rich-text";
 
 /** Throws, naming the type and the `path` inside it (`""`: the type itself). */
 export type Refuse = (path: string, why: string) => never;
@@ -61,7 +66,7 @@ const REFERENCE_KINDS = ["page", "anchor", "asset", "table", "view"];
 const VALUE_TYPES = ["string", "text", "number", "boolean", "null", "array", "object"];
 const SCHEMA_KEYS = new Set(
   (
-    "type enum required default description deprecated anyOf properties requiredProperties " +
+    "type enum required requiredUnless default description deprecated anyOf properties requiredProperties " +
     "additionalProperties items minItems maxItems pattern format maxLength refersTo minimum maximum"
   ).split(" "),
 );
@@ -134,8 +139,9 @@ export function closedSchema(
   if (!isRecord(schema)) refuse(path, "needs a schema");
   checkKeywords(schema, path, refuse);
   const inner = (sub: A2uiPropSchema, at: string) => {
-    if (isRecord(sub) && "required" in sub)
-      refuse(at, 'has "required", which only a prop may — name it in "requiredProperties"');
+    for (const key of ["required", "requiredUnless"])
+      if (isRecord(sub) && key in sub)
+        refuse(at, `has "${key}", which only a prop may — name it in "requiredProperties"`);
     return closedSchema(sub, at, refuse, opts);
   };
   const out = { ...schema };
@@ -169,8 +175,15 @@ export function closedSchema(
     refuse(path, `is open (${schema.type}) — give it a type, or make it a slot`);
   if (schema.pattern !== undefined)
     checkPattern(schema.pattern, schema.type === "text", path, refuse);
-  if (schema.format !== undefined && (schema.format !== "https-url" || schema.type !== "string"))
-    refuse(path, 'has a "format", which is "https-url" on a "type": "string" or nothing');
+  if (
+    schema.format !== undefined &&
+    !(schema.format === "https-url" && schema.type === "string") &&
+    !(schema.format === "site-markdown-1" && schema.type === "text")
+  )
+    refuse(
+      path,
+      'has a "format", which is "https-url" on a "string", "site-markdown-1" on a "text", or nothing',
+    );
   if (schema.type === "string" && !schema.pattern)
     refuse(path, 'is a string without a "pattern" — text a reader sees has "type": "text"');
   if (schema.type === "text" && schema.maxLength === undefined && !opts.shape)
@@ -212,6 +225,16 @@ export function closedProp(
   if (REACT_NAME.test(name)) refuse(name, "is a prop React keeps for itself");
   if (isRecord(schema)) checkName(name, schema, name, refuse, opts);
   return closedSchema(schema, name, refuse, opts);
+}
+
+/** `requiredUnless` names a boolean prop beside it; anything else would never let a tree pass. */
+export function checkConditions(props: Record<string, A2uiPropSchema>, refuse: Refuse): void {
+  for (const [name, { requiredUnless: unless, required }] of Object.entries(props)) {
+    if (unless === undefined) continue;
+    if (required) refuse(name, 'has both "required" and "requiredUnless"');
+    if (!Object.hasOwn(props, unless) || props[unless]!.type !== "boolean")
+      refuse(name, `has a "requiredUnless" that names no boolean prop: "${unless}"`);
+  }
 }
 
 /** Copies of a type's slots, or a refusal. `props` are the type's other props. */

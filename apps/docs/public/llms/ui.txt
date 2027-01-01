@@ -376,7 +376,7 @@ Import from `@elabs-ai/components-ui`. Part of brand-ui — see the root `llms.t
 - ScrollBar
 - Section (tone=default*|surface|muted|brand · spacing=sm|md*|lg) — A band of a web page: a ground across the full row, an optional header, and content inside a width.
   - avoid: A Section inside a Section — use a Card or a SectionHeader.
-  - avoid: Grouping panels in an app screen with it — SectionHeader and Card do that; Section is for web pages.
+  - avoid: Grouping panels in an app screen — use SectionHeader and Card.
 - SectionHeader
 - SegmentedField
 - Select — Single-choice dropdown from a known set of options.
@@ -428,15 +428,15 @@ Import from `@elabs-ai/components-ui`. Part of brand-ui — see the root `llms.t
 - SidebarSeparator
 - SidebarTrigger
 - SideDock
-- SiteFooter — The end of every page of a website: name and tagline, columns of links, and a last row for legal links and a note. No state.
-  - avoid: A call to action in the footer — put it in a Section or CTASection above.
+- SiteFooter — The footer of a website: name and tagline, columns of links, legal links and a note.
+  - avoid: A call to action in the footer — use a Section or CTASection above.
   - avoid: A column with one link — merge it into another.
-- SiteHeader — The header of a website: brand, navigation and up to two actions, in the one banner of a SiteShell. On a phone the navigation is a menu.
+- SiteHeader — The header of a website: brand, navigation and up to two actions, in the banner of a SiteShell.
   - avoid: Using it for the top bar of an app — that is AppHeader in an AppShell.
   - avoid: A header per page — keep one and change only `current`.
-- SiteNav — A website's navigation bar: brand, links or groups one level deep, and actions; collapses into a menu by CSS, from its own width.
-  - avoid: More than about six entries without groups — they take a second row.
-  - avoid: Choosing between links and menu in JavaScript — the static HTML is then wrong at one width.
+- SiteNav — A website's navigation bar: brand, links or groups of links, and actions; CSS turns it into a menu where it is narrow.
+  - avoid: More than about six entries without groups.
+  - avoid: Choosing between links and menu in JavaScript — static HTML is then wrong at one width.
 - SiteShell
 - SiteShellFooter
 - SiteShellHeader

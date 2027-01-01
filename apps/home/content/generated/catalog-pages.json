@@ -74,7 +74,7 @@
             "name": "resolveLink",
             "optional": true,
             "type": "A2uiLinkResolver",
-            "description": "Where the pages and assets of a stored page are: `SiteLink` asks for the address of a `to` with a `page` or an `asset`. Keep the function stable between renders (`useCallback`)."
+            "description": "Where the pages and assets of a stored page are: a link asks for the address of a `page` or an `asset`, and an image for that of its file (second argument `\"image\"`). Keep the function stable between renders (`useCallback`)."
           },
           {
             "name": "page",
@@ -92,7 +92,7 @@
             "name": "onError",
             "optional": true,
             "type": "(errors: A2uiError[]) => void",
-            "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target."
+            "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target, and each image without an address as one `unresolved-image`."
           },
           {
             "name": "skeleton",
@@ -195,7 +195,7 @@
             "name": "resolveLink",
             "optional": true,
             "type": "A2uiLinkResolver",
-            "description": "Where the pages and assets of a stored page are: `SiteLink` asks for the address of a `to` with a `page` or an `asset`. Keep the function stable between renders (`useCallback`)."
+            "description": "Where the pages and assets of a stored page are: a link asks for the address of a `page` or an `asset`, and an image for that of its file (second argument `\"image\"`). Keep the function stable between renders (`useCallback`)."
           },
           {
             "name": "page",
@@ -213,7 +213,7 @@
             "name": "onError",
             "optional": true,
             "type": "(errors: A2uiError[]) => void",
-            "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target."
+            "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target, and each image without an address as one `unresolved-image`."
           },
           {
             "name": "skeleton",
@@ -341,7 +341,7 @@
             "name": "resolveLink",
             "optional": true,
             "type": "A2uiLinkResolver",
-            "description": "Where the pages and assets of a stored page are: `SiteLink` asks for the address of a `to` with a `page` or an `asset`. Keep the function stable between renders (`useCallback`)."
+            "description": "Where the pages and assets of a stored page are: a link asks for the address of a `page` or an `asset`, and an image for that of its file (second argument `\"image\"`). Keep the function stable between renders (`useCallback`)."
           },
           {
             "name": "page",
@@ -359,7 +359,7 @@
             "name": "onError",
             "optional": true,
             "type": "(errors: A2uiError[]) => void",
-            "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target."
+            "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target, and each image without an address as one `unresolved-image`."
           },
           {
             "name": "skeleton",
@@ -457,7 +457,7 @@
             "name": "resolveLink",
             "optional": true,
             "type": "A2uiLinkResolver",
-            "description": "Where the pages and assets of a stored page are: `SiteLink` asks for the address of a `to` with a `page` or an `asset`. Keep the function stable between renders (`useCallback`)."
+            "description": "Where the pages and assets of a stored page are: a link asks for the address of a `page` or an `asset`, and an image for that of its file (second argument `\"image\"`). Keep the function stable between renders (`useCallback`)."
           },
           {
             "name": "page",
@@ -475,7 +475,7 @@
             "name": "onError",
             "optional": true,
             "type": "(errors: A2uiError[]) => void",
-            "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target."
+            "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target, and each image without an address as one `unresolved-image`."
           },
           {
             "name": "skeleton",
@@ -5946,6 +5946,87 @@
     "block": null,
     "template": null
   },
+  "components/ai/rich-text": {
+    "section": "components",
+    "slug": "rich-text",
+    "name": "Rich Text",
+    "title": "AI/Rich Text",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "RichText",
+    "importFrom": "@elabs-ai/components-ai",
+    "docsId": "ai-rich-text--docs",
+    "file": "packages/ai/src/a2ui/rich-text.stories.tsx",
+    "summary": "The running text of a stored website page: paragraphs, emphasis, one-level lists and checked links in a small closed Markdown subset. HTML and any other markup come out as plain text.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "The running text of a stored website page: paragraphs, emphasis, one-level lists and checked links in a small closed Markdown subset. HTML and any other markup come out as plain text.",
+      "category": "ai",
+      "relationships": {
+        "usedInside": ["A2uiSurface"],
+        "pairsWith": ["SiteLink", "parseA2uiRichText"]
+      },
+      "stateTokens": {
+        "unresolved": "a link without an address is its text; A2uiSurface reports it to onError"
+      },
+      "antiPatterns": [
+        "Showing what a model wrote in a chat — use MarkdownView or MessageResponse; RichText is for stored page text.",
+        "A heading made of bold text — a page has blocks for its structure."
+      ]
+    },
+    "api": [
+      {
+        "name": "RichText",
+        "extends": ["Omit<HTMLAttributes<HTMLDivElement>, \"children\">"],
+        "props": [
+          {
+            "name": "subset",
+            "optional": false,
+            "type": "typeof A2UI_RICH_TEXT_SUBSET",
+            "description": "The rules `text` is written in."
+          },
+          {
+            "name": "text",
+            "optional": false,
+            "type": "string",
+            "description": "Paragraphs, `*emphasis*`, `**strong**`, lists of one level, and links such as `[pricing](page:pricing)`. Anything else, HTML included, is shown as the text it is."
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "ai-rich-text--default",
+        "name": "Default",
+        "description": ""
+      },
+      {
+        "id": "ai-rich-text--everything",
+        "name": "Everything",
+        "description": "All of it: what the subset has, and the four kinds of link."
+      },
+      {
+        "id": "ai-rich-text--hostile-text",
+        "name": "Hostile Text",
+        "description": "What an attacker would store, drawn without the validator in front. All of it is text: no element, no handler and no link comes out of it."
+      },
+      {
+        "id": "ai-rich-text--narrow",
+        "name": "Narrow",
+        "description": "A long word or address wraps instead of leaving a narrow screen."
+      },
+      {
+        "id": "ai-rich-text--unknown-target",
+        "name": "Unknown Target",
+        "description": "The app does not know the page: the reader sees the words, and the app gets a report."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
   "components/ai/selectiontoolbar": {
     "section": "components",
     "slug": "selectiontoolbar",
@@ -6372,7 +6453,7 @@
             "name": "resolveLink",
             "optional": true,
             "type": "A2uiLinkResolver",
-            "description": "Where the pages and assets of a stored page are: `SiteLink` asks for the address of a `to` with a `page` or an `asset`. Keep the function stable between renders (`useCallback`)."
+            "description": "Where the pages and assets of a stored page are: a link asks for the address of a `page` or an `asset`, and an image for that of its file (second argument `\"image\"`). Keep the function stable between renders (`useCallback`)."
           },
           {
             "name": "page",
@@ -6390,7 +6471,7 @@
             "name": "onError",
             "optional": true,
             "type": "(errors: A2uiError[]) => void",
-            "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target."
+            "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target, and each image without an address as one `unresolved-image`."
           },
           {
             "name": "skeleton",
@@ -6423,6 +6504,62 @@
         "id": "ai-site-frame--phone-menu",
         "name": "Phone Menu",
         "description": "In a narrow pane the navigation is in the menu. A link in it closes it."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/ai/site-image": {
+    "section": "components",
+    "slug": "site-image",
+    "name": "Site Image",
+    "title": "AI/Site Image",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "SiteImage",
+    "importFrom": null,
+    "docsId": "ai-site-image--docs",
+    "file": "packages/ai/src/a2ui/site-image.stories.tsx",
+    "summary": "The Image block of a stored website page.",
+    "question": "",
+    "about": "",
+    "intent": null,
+    "api": [],
+    "stories": [
+      {
+        "id": "ai-site-image--default",
+        "name": "Default",
+        "description": ""
+      },
+      {
+        "id": "ai-site-image--fit",
+        "name": "Fit",
+        "description": "`contain` shows the whole image, `cover` fills the box and may cut its edges off."
+      },
+      {
+        "id": "ai-site-image--with-caption",
+        "name": "With Caption",
+        "description": "In an `AssetFrame` the image has a caption and a credit."
+      },
+      {
+        "id": "ai-site-image--decorative",
+        "name": "Decorative",
+        "description": "Left out of what a screen reader says: the image adds nothing to the text."
+      },
+      {
+        "id": "ai-site-image--narrow",
+        "name": "Narrow",
+        "description": "Its box shrinks with the column and keeps its shape."
+      },
+      {
+        "id": "ai-site-image--not-there",
+        "name": "Not There",
+        "description": "An asset the app does not know, and a file that does not load. Both keep the box and the words. Only the first is an `unresolved-image`: the app gave the second its address."
+      },
+      {
+        "id": "ai-site-image--hostile-svg",
+        "name": "Hostile Svg",
+        "description": "An SVG that carries scripts, event handlers and references to another server. In an `<img>` the browser runs none of it and asks for none of it."
       }
     ],
     "block": null,
@@ -46457,7 +46594,7 @@
       },
       "antiPatterns": [
         "A Section inside a Section — use a Card or a SectionHeader.",
-        "Grouping panels in an app screen with it — SectionHeader and Card do that; Section is for web pages."
+        "Grouping panels in an app screen — use SectionHeader and Card."
       ]
     },
     "api": [
@@ -46863,11 +47000,11 @@
     "importFrom": "@elabs-ai/components-ui",
     "docsId": "layout-sitefooter--docs",
     "file": "packages/ui/src/components/site-footer/site-footer.stories.tsx",
-    "summary": "The end of every page of a website: name and tagline, columns of links, and a last row for legal links and a note.",
+    "summary": "The footer of a website: name and tagline, columns of links, legal links and a note.",
     "question": "",
     "about": "",
     "intent": {
-      "purpose": "The end of every page of a website: name and tagline, columns of links, and a last row for legal links and a note. No state.",
+      "purpose": "The footer of a website: name and tagline, columns of links, legal links and a note.",
       "category": "layout",
       "relationships": {
         "usedInside": ["SiteShell"],
@@ -46877,7 +47014,7 @@
         "unresolved": "a link without href is plain text, data-unresolved"
       },
       "antiPatterns": [
-        "A call to action in the footer — put it in a Section or CTASection above.",
+        "A call to action in the footer — use a Section or CTASection above.",
         "A column with one link — merge it into another."
       ]
     },
@@ -46946,11 +47083,11 @@
     "importFrom": "@elabs-ai/components-ui",
     "docsId": "layout-siteheader--docs",
     "file": "packages/ui/src/components/site-header/site-header.stories.tsx",
-    "summary": "The header of a website: brand, navigation and up to two actions, in the one banner of a SiteShell. On a phone the navigation is a menu.",
+    "summary": "The header of a website: brand, navigation and up to two actions, in the banner of a SiteShell.",
     "question": "",
     "about": "",
     "intent": {
-      "purpose": "The header of a website: brand, navigation and up to two actions, in the one banner of a SiteShell. On a phone the navigation is a menu.",
+      "purpose": "The header of a website: brand, navigation and up to two actions, in the banner of a SiteShell.",
       "category": "layout",
       "relationships": {
         "usedInside": ["SiteShell"],
@@ -47085,11 +47222,11 @@
     "importFrom": "@elabs-ai/components-ui",
     "docsId": "layout-sitenav--docs",
     "file": "packages/ui/src/components/site-nav/site-nav.stories.tsx",
-    "summary": "A website's navigation bar: brand, links or groups one level deep, and actions; collapses into a menu by CSS, from its own width.",
+    "summary": "A website's navigation bar: brand, links or groups of links, and actions; CSS turns it into a menu where it is narrow.",
     "question": "",
     "about": "",
     "intent": {
-      "purpose": "A website's navigation bar: brand, links or groups one level deep, and actions; collapses into a menu by CSS, from its own width.",
+      "purpose": "A website's navigation bar: brand, links or groups of links, and actions; CSS turns it into a menu where it is narrow.",
       "category": "layout",
       "relationships": {
         "usedInside": ["SiteHeader", "SiteShellHeader"],
@@ -47100,8 +47237,8 @@
         "unresolved": "a link without href is plain text, data-unresolved"
       },
       "antiPatterns": [
-        "More than about six entries without groups — they take a second row.",
-        "Choosing between links and menu in JavaScript — the static HTML is then wrong at one width."
+        "More than about six entries without groups.",
+        "Choosing between links and menu in JavaScript — static HTML is then wrong at one width."
       ]
     },
     "api": [

@@ -100,6 +100,13 @@ const PAGE = surface({
       props: { title: "Most customers track under 500 containers", tone: "muted" },
       children: [
         {
+          type: "RichText",
+          props: {
+            subset: "site-markdown-1",
+            text: "The **middle plan** covers them. See [what a container counts as](page:plans).",
+          },
+        },
+        {
           type: "AssetFrame",
           props: { caption: "Customers by containers a month", state: "ready" },
           children: [

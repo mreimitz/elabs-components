@@ -17,7 +17,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | `@elabs-ai/components-icons` | packages/icons | 32 | 0 | Brand/product-vocabulary icons + BrandLogo (generic glyphs use lucide-react). |
 | `@elabs-ai/components-ui` | packages/ui | 442 | 20 | Foundation + app UI (Button, Card, Dialog, Tabs, AppShell, …). |
 | `@elabs-ai/components-data` | packages/data | 27 | 1 | TanStack DataTable, FilterBar, SearchInput, FacetFilter, ColumnPicker. |
-| `@elabs-ai/components-ai` | packages/ai | 459 | 14 | ChatShell, Conversation, Message, PromptInput, Tool, Reasoning, citations. |
+| `@elabs-ai/components-ai` | packages/ai | 463 | 14 | ChatShell, Conversation, Message, PromptInput, Tool, Reasoning, citations. |
 | `@elabs-ai/components-flow` | packages/flow | 49 | 8 | Branded React Flow canvas, nodes, edges, controls, inspector. |
 | `@elabs-ai/components-maps` | packages/maps | 33 | 7 | MapLibre GL maps: MapCanvas, markers, popups, controls, routes, arcs, GeoJSON, clusters. |
 | `@elabs-ai/components-charts` | packages/charts | 272 | 59 | MetricCard, MetricGrid, ChartCard, ChartFrame (expand/flip/download). |
@@ -466,9 +466,9 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | SidebarSeparator | component |  | `@elabs-ai/components-ui` |  |
 | SidebarTrigger | component |  | `@elabs-ai/components-ui` |  |
 | SideDock | component |  | `@elabs-ai/components-ui` |  |
-| SiteFooter | component |  | `@elabs-ai/components-ui` | The end of every page of a website: name and tagline, columns of links, and a last row for legal links and a note. No state. |
-| SiteHeader | component |  | `@elabs-ai/components-ui` | The header of a website: brand, navigation and up to two actions, in the one banner of a SiteShell. On a phone the navigation is a menu. |
-| SiteNav | component |  | `@elabs-ai/components-ui` | A website's navigation bar: brand, links or groups one level deep, and actions; collapses into a menu by CSS, from its own width. |
+| SiteFooter | component |  | `@elabs-ai/components-ui` | The footer of a website: name and tagline, columns of links, legal links and a note. |
+| SiteHeader | component |  | `@elabs-ai/components-ui` | The header of a website: brand, navigation and up to two actions, in the banner of a SiteShell. |
+| SiteNav | component |  | `@elabs-ai/components-ui` | A website's navigation bar: brand, links or groups of links, and actions; CSS turns it into a menu where it is narrow. |
 | SiteShell | component |  | `@elabs-ai/components-ui` |  |
 | SiteShellFooter | component |  | `@elabs-ai/components-ui` |  |
 | SiteShellHeader | component |  | `@elabs-ai/components-ui` |  |
@@ -623,9 +623,12 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | A2UI_CATALOG_SCHEMA | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_CATALOG_VERSION | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_COMMON_PROPS | component |  | `@elabs-ai/components-ai` |  |
+| A2UI_IMAGE_SOURCE_SCHEMA | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_LINK_TARGET_SCHEMA | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_MAX_DEPTH | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_PROFILE_VERSION_PATTERN | component |  | `@elabs-ai/components-ai` |  |
+| A2UI_RICH_TEXT_SCHEMA | component |  | `@elabs-ai/components-ai` |  |
+| A2UI_RICH_TEXT_SUBSET | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_SURFACE_SCHEMA_ID | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_TEXT_CHILD | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_VERSION | component |  | `@elabs-ai/components-ai` |  |
@@ -954,6 +957,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | Reasoning | component |  | `@elabs-ai/components-ai` | Collapsible 'thinking' disclosure that auto-opens while the model streams and reports elapsed duration. |
 | ReasoningContent | component |  | `@elabs-ai/components-ai` |  |
 | ReasoningTrigger | component |  | `@elabs-ai/components-ai` |  |
+| RichText | component |  | `@elabs-ai/components-ai` | The running text of a stored website page: paragraphs, emphasis, one-level lists and checked links in a small closed Markdown subset. HTML and any other markup come out as plain text. |
 | Sandbox | component |  | `@elabs-ai/components-ai` | Collapsible, tabbed view of the files/commands a code-running tool worked on. |
 | SandboxContent | component |  | `@elabs-ai/components-ai` |  |
 | SandboxHeader | component |  | `@elabs-ai/components-ai` |  |
@@ -1096,9 +1100,12 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | A2UI_CATALOG_SCHEMA | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_CATALOG_VERSION | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_COMMON_PROPS | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
+| A2UI_IMAGE_SOURCE_SCHEMA | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_LINK_TARGET_SCHEMA | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_MAX_DEPTH | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_PROFILE_VERSION_PATTERN | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
+| A2UI_RICH_TEXT_SCHEMA | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
+| A2UI_RICH_TEXT_SUBSET | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_SURFACE_SCHEMA_ID | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_TEXT_CHILD | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_VERSION | component |  | `@elabs-ai/components-ai/a2ui/core` |  |

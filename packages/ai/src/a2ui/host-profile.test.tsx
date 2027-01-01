@@ -64,6 +64,8 @@ describe("what a host may add", () => {
       childTypes: [
         "AssetFrame",
         "AutoChart",
+        "Image",
+        "RichText",
         "Section",
         "SiteLink",
         "atlas:AtlasChart",
@@ -72,7 +74,7 @@ describe("what a host may add", () => {
     });
     expect(HOSTED.AssetFrame).toEqual({
       ...SHIPPED.AssetFrame,
-      childTypes: ["AutoChart", "atlas:AtlasChart"],
+      childTypes: ["AutoChart", "Image", "atlas:AtlasChart"],
     });
     expect(HOSTED.AutoChart).toEqual(SHIPPED.AutoChart);
     expect(Object.keys(HOSTED).sort()).toEqual(
@@ -353,6 +355,19 @@ describe("what a host may not do", () => {
       expect(withBlock({ props })).toThrow(message);
       expect(withBlock({ props })).toThrow(`"atlas:X.${path}"`);
     }
+  });
+
+  it("a condition that no tree could meet (#642)", () => {
+    const alt = { type: "text", maxLength: 9, requiredUnless: "plain" };
+    expect(withBlock({ props: { alt } })).toThrow(/"requiredUnless" that names no boolean prop/);
+    expect(withBlock({ props: { alt, plain: { type: "text", maxLength: 9 } } })).toThrow(
+      /names no boolean prop: "plain"/,
+    );
+    const plain = { type: "boolean" };
+    expect(withBlock({ props: { alt: { ...alt, required: true }, plain } })).toThrow(
+      /both "required" and "requiredUnless"/,
+    );
+    expect(withBlock({ props: { alt, plain } })).not.toThrow();
   });
 
   it("a prop React keeps, and `required` where it would be ignored", () => {

@@ -141,6 +141,8 @@
         "A2UI Agent Ops",
         "Site Link",
         "Site Frame",
+        "Site Image",
+        "Rich Text",
         "Canvas"
       ],
       "Session": ["ContextPanel", "SessionHeader", "SessionStatusBar", "ModelProviderLogo"],

@@ -3,12 +3,14 @@
 import { AssetFrame, Section } from "@elabs-ai/components-ui";
 import type { ComponentType } from "react";
 
+import { RichText } from "./rich-text";
+import { SiteImage } from "./site-image";
 import { SiteFooterBlock, SiteHeaderBlock } from "./site-frame";
 import { SiteLink } from "./site-link";
 
 /**
- * What the `site-safe` profile's `@elabs-ai/components-ui` and `SiteLink` types render as. A page
- * needs the bindings of the other packages it uses as well:
+ * What the `site-safe` profile's `@elabs-ai/components-ui` and `@elabs-ai/components-ai` types
+ * render as. A page needs the bindings of the other packages it uses as well:
  *
  * ```ts
  * import { CHARTS_A2UI_BINDINGS } from "@elabs-ai/components-charts";
@@ -26,6 +28,8 @@ export const SITE_SAFE_UI_BINDINGS: Record<
   ComponentType<any>
 > = {
   AssetFrame,
+  Image: SiteImage,
+  RichText,
   Section,
   SiteFooter: SiteFooterBlock,
   SiteHeader: SiteHeaderBlock,

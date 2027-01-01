@@ -766,6 +766,23 @@ export const INTENT = {
     ],
   },
 
+  RichText: {
+    purpose:
+      "The running text of a stored website page: paragraphs, emphasis, one-level lists and checked links in a small closed Markdown subset. HTML and any other markup come out as plain text.",
+    category: "ai",
+    relationships: {
+      usedInside: ["A2uiSurface"],
+      pairsWith: ["SiteLink", "parseA2uiRichText"],
+    },
+    stateTokens: {
+      unresolved: "a link without an address is its text; A2uiSurface reports it to onError",
+    },
+    antiPatterns: [
+      "Showing what a model wrote in a chat — use MarkdownView or MessageResponse; RichText is for stored page text.",
+      "A heading made of bold text — a page has blocks for its structure.",
+    ],
+  },
+
   A2uiSurface: {
     purpose:
       "The SAFE generative-UI path (D2): renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
@@ -2306,7 +2323,7 @@ export const INTENT = {
 
   SiteHeader: {
     purpose:
-      "The header of a website: brand, navigation and up to two actions, in the one banner of a SiteShell. On a phone the navigation is a menu.",
+      "The header of a website: brand, navigation and up to two actions, in the banner of a SiteShell.",
     category: "layout",
     relationships: {
       usedInside: ["SiteShell"],
@@ -2323,7 +2340,7 @@ export const INTENT = {
 
   SiteNav: {
     purpose:
-      "A website's navigation bar: brand, links or groups one level deep, and actions; collapses into a menu by CSS, from its own width.",
+      "A website's navigation bar: brand, links or groups of links, and actions; CSS turns it into a menu where it is narrow.",
     category: "layout",
     relationships: { usedInside: ["SiteHeader", "SiteShellHeader"], contains: ["Sheet"] },
     stateTokens: {
@@ -2331,19 +2348,18 @@ export const INTENT = {
       unresolved: "a link without href is plain text, data-unresolved",
     },
     antiPatterns: [
-      "More than about six entries without groups — they take a second row.",
-      "Choosing between links and menu in JavaScript — the static HTML is then wrong at one width.",
+      "More than about six entries without groups.",
+      "Choosing between links and menu in JavaScript — static HTML is then wrong at one width.",
     ],
   },
 
   SiteFooter: {
-    purpose:
-      "The end of every page of a website: name and tagline, columns of links, and a last row for legal links and a note. No state.",
+    purpose: "The footer of a website: name and tagline, columns of links, legal links and a note.",
     category: "layout",
     relationships: { usedInside: ["SiteShell"], pairsWith: ["SiteHeader"] },
     stateTokens: { unresolved: "a link without href is plain text, data-unresolved" },
     antiPatterns: [
-      "A call to action in the footer — put it in a Section or CTASection above.",
+      "A call to action in the footer — use a Section or CTASection above.",
       "A column with one link — merge it into another.",
     ],
   },
@@ -2362,7 +2378,7 @@ export const INTENT = {
     },
     antiPatterns: [
       "A Section inside a Section — use a Card or a SectionHeader.",
-      "Grouping panels in an app screen with it — SectionHeader and Card do that; Section is for web pages.",
+      "Grouping panels in an app screen — use SectionHeader and Card.",
     ],
   },
 

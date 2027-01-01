@@ -32,7 +32,9 @@
  *   "shape": "ChartSpec"    on a prop: its nested, closed schema comes from the TypeScript
  *                           type (chart-spec-schema.mjs), not from this file. "LinkTarget"
  *                           is where a link goes and "VisibleText" is text that is not blank
- *                           (packages/ai/src/a2ui/core/link.ts, #639).
+ *                           (packages/ai/src/a2ui/core/link.ts, #639). "ImageSource" is an
+ *                           image by its asset id and "RichText" is text in `site-markdown-1`
+ *                           (core/rich-text.ts, #642).
  *
  * PROFILES (#638). `packages/ai/src/a2ui/profiles/<name>.source.json` is a second, stricter
  * catalog over the same manifest: every entry is "listed", and also says where it may sit, what
@@ -57,8 +59,11 @@ import prettier from "prettier";
 
 import { chartSpecSchema } from "./chart-spec-schema.mjs";
 import {
+  A2UI_IMAGE_SOURCE_SCHEMA,
   A2UI_LINK_TARGET_SCHEMA,
+  A2UI_RICH_TEXT_SCHEMA,
   A2UI_VISIBLE_TEXT_PATTERN,
+  checkConditions,
   checkDeclaration,
   closedBinding,
   closedProp,
@@ -445,6 +450,10 @@ const SHAPES = {
   ChartSpec: () => chartSpecSchema(),
   /** Where a link goes (`core/link.ts`): the one schema for every prop that names a target. */
   LinkTarget: () => structuredClone(A2UI_LINK_TARGET_SCHEMA),
+  /** An image by its asset id, never an address. */
+  ImageSource: () => structuredClone(A2UI_IMAGE_SOURCE_SCHEMA),
+  /** Text in the `site-markdown-1` subset (`core/rich-text.ts`). */
+  RichText: () => structuredClone(A2UI_RICH_TEXT_SCHEMA),
   /** Text that may not be blank, such as the text of a link. */
   VisibleText: () => ({ type: "text", pattern: A2UI_VISIBLE_TEXT_PATTERN }),
   /** One entry of a list of links, as in a navigation: its text and where it goes. */
@@ -814,6 +823,8 @@ export function buildProfile(source, manifest, definitions) {
         shape: props[name].shape === "ChartSpec",
       });
     }
+
+    checkConditions(entryProps, refuse);
 
     const reactNodes = new Set(
       (manifest.packages[src.package ?? UI]?.props?.[type]?.props ?? [])

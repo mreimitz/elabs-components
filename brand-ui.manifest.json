@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T11:51:03.025Z",
+  "generatedAt": "2027-01-01T12:41:55.695Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -2293,6 +2293,45 @@
         },
         "schema": "#/$defs/AutoChart"
       },
+      "Image": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ui",
+        "summary": "One image of the site, in a box of a fixed shape that is there before the image loads.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Page",
+          "Section",
+          "AssetFrame"
+        ],
+        "guidance": {
+          "use": "Show a photo, a drawing or a screenshot that the site holds.",
+          "avoid": [
+            "An image of text",
+            "A picture of a chart where an AutoChart can show the data",
+            "An `alt` that starts with \"Image of\""
+          ],
+          "rules": [
+            "`src` names an asset of the site. The address of an image somewhere else is refused.",
+            "Say in `alt` what the image shows, or set `decorative` to true when it adds nothing.",
+            "Give `aspectRatio` the shape of the image itself, and the page does not move while it loads.",
+            "Put a caption or a credit on an `AssetFrame` around the image."
+          ],
+          "example": {
+            "type": "Image",
+            "props": {
+              "src": {
+                "asset": "ws/team-photo"
+              },
+              "alt": "The team at a whiteboard",
+              "aspectRatio": 1.5,
+              "fit": "cover"
+            }
+          }
+        },
+        "schema": "#/$defs/Image"
+      },
       "Page": {
         "status": "approved",
         "phase": "mvp",
@@ -2324,6 +2363,41 @@
           }
         },
         "schema": "#/$defs/Page"
+      },
+      "RichText": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ai",
+        "summary": "Paragraphs and lists with emphasis and links, written in a small closed subset of Markdown.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Page",
+          "Section"
+        ],
+        "guidance": {
+          "use": "Write the running text of a page.",
+          "avoid": [
+            "A heading made of bold text",
+            "A whole article in one block",
+            "HTML of any kind"
+          ],
+          "rules": [
+            "Leave a blank line between paragraphs. A single line break is a space.",
+            "A link names its target: [pricing](page:pricing), [the plans](page:pricing#plans), [price list](asset:ws/price-list), [the docs](https://example.com/docs) or [sales](mailto:sales@example.com).",
+            "The text of a link is plain: write **[pricing](page:pricing)**, with the emphasis outside.",
+            "A list has one level.",
+            "Put a backslash before a character that should not be markup: \\*, \\<."
+          ],
+          "example": {
+            "type": "RichText",
+            "props": {
+              "subset": "site-markdown-1",
+              "text": "Plans start **free**. See [pricing](page:pricing)."
+            }
+          }
+        },
+        "schema": "#/$defs/RichText"
       },
       "Section": {
         "status": "approved",
@@ -2851,6 +2925,11 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
+          "name": "A2UI_IMAGE_SOURCE_SCHEMA",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
           "name": "A2UI_LINK_TARGET_SCHEMA",
           "kind": "value",
           "module": "packages/ai/src/a2ui/core/link.ts"
@@ -2864,6 +2943,16 @@
           "name": "A2UI_PROFILE_VERSION_PATTERN",
           "kind": "value",
           "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2UI_RICH_TEXT_SCHEMA",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/rich-text.ts"
+        },
+        {
+          "name": "A2UI_RICH_TEXT_SUBSET",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/rich-text.ts"
         },
         {
           "name": "A2UI_SURFACE_SCHEMA_ID",
@@ -4506,6 +4595,11 @@
           "module": "packages/ai/src/reasoning.tsx"
         },
         {
+          "name": "RichText",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/rich-text.tsx"
+        },
+        {
           "name": "Sandbox",
           "kind": "value",
           "module": "packages/ai/src/sandbox.tsx"
@@ -5202,6 +5296,10 @@
           "module": "packages/ai/src/a2ui/a2ui-surface.tsx"
         },
         {
+          "name": "A2uiAddressUse",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
           "name": "A2uiBinding",
           "module": "packages/ai/src/a2ui/core/binding.ts"
         },
@@ -5278,6 +5376,10 @@
           "module": "packages/ai/src/a2ui/core/host-profile.ts"
         },
         {
+          "name": "A2uiImageSource",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
           "name": "A2uiJson",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
@@ -5338,12 +5440,28 @@
           "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
         },
         {
+          "name": "A2uiResolvedImage",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
           "name": "A2uiResolvedLink",
           "module": "packages/ai/src/a2ui/core/link.ts"
         },
         {
           "name": "A2uiResolveOptions",
           "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiRichText",
+          "module": "packages/ai/src/a2ui/core/rich-text.ts"
+        },
+        {
+          "name": "A2uiRichTextBlock",
+          "module": "packages/ai/src/a2ui/core/rich-text.ts"
+        },
+        {
+          "name": "A2uiRichTextInline",
+          "module": "packages/ai/src/a2ui/core/rich-text.ts"
         },
         {
           "name": "A2uiSchemaMeta",
@@ -6918,6 +7036,10 @@
           "module": "packages/ai/src/message-table.tsx"
         },
         {
+          "name": "RichTextProps",
+          "module": "packages/ai/src/a2ui/rich-text.tsx"
+        },
+        {
           "name": "SandboxContentProps",
           "module": "packages/ai/src/sandbox.tsx"
         },
@@ -7672,6 +7794,10 @@
           "module": "packages/ai/src/a2ui/core/binding.ts"
         },
         {
+          "name": "parseA2uiRichText",
+          "module": "packages/ai/src/a2ui/core/rich-text.ts"
+        },
+        {
           "name": "parseSurfaceJson",
           "module": "packages/ai/src/a2ui/core/complete-json.ts"
         },
@@ -7686,6 +7812,10 @@
         {
           "name": "readSelectionWithin",
           "module": "packages/ai/src/selection-toolbar.tsx"
+        },
+        {
+          "name": "resolveA2uiImage",
+          "module": "packages/ai/src/a2ui/core/link.ts"
         },
         {
           "name": "resolveA2uiLink",
@@ -7826,7 +7956,7 @@
               "name": "resolveLink",
               "optional": true,
               "type": "A2uiLinkResolver",
-              "description": "Where the pages and assets of a stored page are: `SiteLink` asks for the address of a `to` with a `page` or an `asset`. Keep the function stable between renders (`useCallback`)."
+              "description": "Where the pages and assets of a stored page are: a link asks for the address of a `page` or an `asset`, and an image for that of its file (second argument `\"image\"`). Keep the function stable between renders (`useCallback`)."
             },
             {
               "name": "page",
@@ -7844,7 +7974,7 @@
               "name": "onError",
               "optional": true,
               "type": "(errors: A2uiError[]) => void",
-              "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target."
+              "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target, and each image without an address as one `unresolved-image`."
             },
             {
               "name": "skeleton",
@@ -12333,6 +12463,25 @@
             }
           ]
         },
+        "RichText": {
+          "extends": [
+            "Omit<HTMLAttributes<HTMLDivElement>, \"children\">"
+          ],
+          "props": [
+            {
+              "name": "subset",
+              "optional": false,
+              "type": "typeof A2UI_RICH_TEXT_SUBSET",
+              "description": "The rules `text` is written in."
+            },
+            {
+              "name": "text",
+              "optional": false,
+              "type": "string",
+              "description": "Paragraphs, `*emphasis*`, `**strong**`, lists of one level, and links such as `[pricing](page:pricing)`. Anything else, HTML included, is shown as the text it is."
+            }
+          ]
+        },
         "Sandbox": {
           "extends": [
             "ComponentProps<typeof Collapsible>"
@@ -15249,6 +15398,26 @@
             "Surfacing a parse error on half-streamed reasoning — suppress transient errors while isStreaming."
           ]
         },
+        "RichText": {
+          "purpose": "The running text of a stored website page: paragraphs, emphasis, one-level lists and checked links in a small closed Markdown subset. HTML and any other markup come out as plain text.",
+          "category": "ai",
+          "relationships": {
+            "usedInside": [
+              "A2uiSurface"
+            ],
+            "pairsWith": [
+              "SiteLink",
+              "parseA2uiRichText"
+            ]
+          },
+          "stateTokens": {
+            "unresolved": "a link without an address is its text; A2uiSurface reports it to onError"
+          },
+          "antiPatterns": [
+            "Showing what a model wrote in a chat — use MarkdownView or MessageResponse; RichText is for stored page text.",
+            "A heading made of bold text — a page has blocks for its structure."
+          ]
+        },
         "Sandbox": {
           "purpose": "Collapsible, tabbed view of the files/commands a code-running tool worked on.",
           "category": "ai",
@@ -15787,6 +15956,7 @@
         "PromptInputEffort": "ai-composer-promptinputeffort--docs",
         "PromptInputMode": "ai-composer-promptinputmode--docs",
         "PromptInputSlash": "ai-composer-promptinputslash--docs",
+        "RichText": "ai-rich-text--docs",
         "SelectionToolbar": "ai-selectiontoolbar--docs",
         "SessionHeader": "ai-sessionheader--docs",
         "SessionStatusBar": "ai-sessionstatusbar--docs",
@@ -15830,6 +16000,11 @@
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
+              "name": "A2UI_IMAGE_SOURCE_SCHEMA",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
               "name": "A2UI_LINK_TARGET_SCHEMA",
               "kind": "value",
               "module": "packages/ai/src/a2ui/core/link.ts"
@@ -15843,6 +16018,16 @@
               "name": "A2UI_PROFILE_VERSION_PATTERN",
               "kind": "value",
               "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2UI_RICH_TEXT_SCHEMA",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/rich-text.ts"
+            },
+            {
+              "name": "A2UI_RICH_TEXT_SUBSET",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/rich-text.ts"
             },
             {
               "name": "A2UI_SURFACE_SCHEMA_ID",
@@ -15875,6 +16060,10 @@
             {
               "name": "A2uiAction",
               "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiAddressUse",
+              "module": "packages/ai/src/a2ui/core/link.ts"
             },
             {
               "name": "A2uiBinding",
@@ -15945,6 +16134,10 @@
               "module": "packages/ai/src/a2ui/core/host-profile.ts"
             },
             {
+              "name": "A2uiImageSource",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
               "name": "A2uiJson",
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
@@ -16005,12 +16198,28 @@
               "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
             },
             {
+              "name": "A2uiResolvedImage",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
               "name": "A2uiResolvedLink",
               "module": "packages/ai/src/a2ui/core/link.ts"
             },
             {
               "name": "A2uiResolveOptions",
               "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiRichText",
+              "module": "packages/ai/src/a2ui/core/rich-text.ts"
+            },
+            {
+              "name": "A2uiRichTextBlock",
+              "module": "packages/ai/src/a2ui/core/rich-text.ts"
+            },
+            {
+              "name": "A2uiRichTextInline",
+              "module": "packages/ai/src/a2ui/core/rich-text.ts"
             },
             {
               "name": "A2uiSchemaMeta",
@@ -16107,8 +16316,16 @@
               "module": "packages/ai/src/a2ui/core/binding.ts"
             },
             {
+              "name": "parseA2uiRichText",
+              "module": "packages/ai/src/a2ui/core/rich-text.ts"
+            },
+            {
               "name": "parseSurfaceJson",
               "module": "packages/ai/src/a2ui/core/complete-json.ts"
+            },
+            {
+              "name": "resolveA2uiImage",
+              "module": "packages/ai/src/a2ui/core/link.ts"
             },
             {
               "name": "resolveA2uiLink",
@@ -62995,7 +63212,7 @@
           },
           "antiPatterns": [
             "A Section inside a Section — use a Card or a SectionHeader.",
-            "Grouping panels in an app screen with it — SectionHeader and Card do that; Section is for web pages."
+            "Grouping panels in an app screen — use SectionHeader and Card."
           ]
         },
         "Select": {
@@ -63081,7 +63298,7 @@
           ]
         },
         "SiteFooter": {
-          "purpose": "The end of every page of a website: name and tagline, columns of links, and a last row for legal links and a note. No state.",
+          "purpose": "The footer of a website: name and tagline, columns of links, legal links and a note.",
           "category": "layout",
           "relationships": {
             "usedInside": [
@@ -63095,12 +63312,12 @@
             "unresolved": "a link without href is plain text, data-unresolved"
           },
           "antiPatterns": [
-            "A call to action in the footer — put it in a Section or CTASection above.",
+            "A call to action in the footer — use a Section or CTASection above.",
             "A column with one link — merge it into another."
           ]
         },
         "SiteHeader": {
-          "purpose": "The header of a website: brand, navigation and up to two actions, in the one banner of a SiteShell. On a phone the navigation is a menu.",
+          "purpose": "The header of a website: brand, navigation and up to two actions, in the banner of a SiteShell.",
           "category": "layout",
           "relationships": {
             "usedInside": [
@@ -63126,7 +63343,7 @@
           ]
         },
         "SiteNav": {
-          "purpose": "A website's navigation bar: brand, links or groups one level deep, and actions; collapses into a menu by CSS, from its own width.",
+          "purpose": "A website's navigation bar: brand, links or groups of links, and actions; CSS turns it into a menu where it is narrow.",
           "category": "layout",
           "relationships": {
             "usedInside": [
@@ -63142,8 +63359,8 @@
             "unresolved": "a link without href is plain text, data-unresolved"
           },
           "antiPatterns": [
-            "More than about six entries without groups — they take a second row.",
-            "Choosing between links and menu in JavaScript — the static HTML is then wrong at one width."
+            "More than about six entries without groups.",
+            "Choosing between links and menu in JavaScript — static HTML is then wrong at one width."
           ]
         },
         "StatusBadge": {

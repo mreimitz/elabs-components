@@ -112,6 +112,11 @@ export interface A2uiPropSchema {
   /** Closed set of allowed values (strings or numbers); `type` is then informational. */
   enum?: (string | number)[];
   required?: boolean;
+  /**
+   * On a prop of a type: required, unless the boolean prop of this name beside it is `true`.
+   * An image needs its `alt`, unless it is `decorative`.
+   */
+  requiredUnless?: string;
   default?: A2uiJson;
   description?: string;
   /**
@@ -151,10 +156,11 @@ export interface A2uiPropSchema {
   /** For `"string"` and `"text"`: a regular expression (JSON Schema `pattern`) to match. */
   pattern?: string;
   /**
-   * For `type: "string"`: the value is also parsed. `"https-url"`: an `https` address without
-   * credentials. Only the validator checks it; the `pattern` beside it is what JSON Schema sees.
+   * The value is also parsed. `"https-url"`, on a `"string"`: an `https` address without
+   * credentials. `"site-markdown-1"`, on a `"text"`: rich text (`A2UI_RICH_TEXT_SCHEMA`). Only
+   * the validator checks it; the `pattern` beside it is what JSON Schema sees.
    */
-  format?: "https-url";
+  format?: "https-url" | "site-markdown-1";
   /** For `type: "string"` and `"text"`: the most characters. */
   maxLength?: number;
   /**
@@ -399,6 +405,8 @@ export type A2uiErrorCode =
   | "binding-conflict"
   /** From `A2uiSurface`: a link is drawn as plain text, because its target has no address. */
   | "unresolved-link"
+  /** From `A2uiSurface`: an image is drawn as its placeholder, because it has no address. */
+  | "unresolved-image"
   /** From `resolveBindings`: the host's resolver threw or rejected. */
   | "resolver-failed"
   /** From `resolveBindings`: the data does not fit the binding or the block. */

@@ -236,4 +236,34 @@ describe("the drawn frame", () => {
     expect(menu.getByRole("link", { name: "Pricing" })).toHaveAttribute("aria-current", "page");
     expect(heading).toBeInTheDocument();
   });
+
+  it("a section holds running text and images (#642)", () => {
+    const text = "Every plan has the [hourly forecast](page:pricing).";
+    const tree = surface({
+      type: "Page",
+      children: [
+        {
+          type: "Section",
+          props: { title: "Plans", tone: "brand" },
+          children: [
+            { type: "RichText", props: { subset: "site-markdown-1", text } },
+            {
+              type: "Image",
+              props: { src: { asset: "quay" }, alt: "A quay", aspectRatio: 1.5 },
+            },
+          ],
+        },
+      ],
+    });
+    expect(validateA2uiSurface(tree, SITE).errors).toEqual([]);
+    expect(accepts(tree)).toBe(true);
+    const resolve: A2uiLinkResolver = (to) => ({ href: "page" in to ? "/pricing" : "/quay.png" });
+    render(<A2uiSurface surface={tree} catalog={catalog} resolveLink={resolve} />);
+    const section = within(screen.getByText("Plans").closest("section")!);
+    expect(section.getByRole("link", { name: "hourly forecast" })).toHaveAttribute(
+      "href",
+      "/pricing",
+    );
+    expect(section.getByRole("img", { name: "A quay" })).toHaveAttribute("src", "/quay.png");
+  });
 });

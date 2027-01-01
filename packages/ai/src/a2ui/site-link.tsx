@@ -31,8 +31,15 @@ import {
 /** What the surface around a link provides. Internal: a host passes `resolveLink` instead. */
 export interface SiteLinkContextValue {
   resolveLink?: A2uiLinkResolver;
-  /** Called with the `to` object of the tree itself. Absent while content still arrives. */
-  onUnresolved?: (to: unknown, reason: string) => void;
+  /**
+   * Called with the value of the tree itself: the `to` or `src` object, or the rich text a link
+   * is in. Absent while content still arrives.
+   */
+  onUnresolved?: (
+    value: unknown,
+    reason: string,
+    code?: "unresolved-link" | "unresolved-image",
+  ) => void;
   /** The id of the page the reader is on, for the navigation. */
   currentPage?: string;
 }

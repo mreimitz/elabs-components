@@ -76,6 +76,8 @@ test("a new entry: listed props only, slots kept apart, children derived from pa
     "AssetFrame",
     "AutoChart",
     "Hero",
+    "Image",
+    "RichText",
     "Section",
     "SiteLink",
   ]);
@@ -142,6 +144,20 @@ test("a shape works at any depth, and a list of links has one schema (#640)", ()
   assert.throws(
     () => build({ Hero: hero({ slots: {}, props: { rows } }) }),
     /"Hero\.rows\[\]" names unknown shape "Nope"/,
+  );
+});
+
+test("images, rich text and a condition come out of one place (#642)", () => {
+  const { Image, RichText } = build({});
+  assert.deepEqual(Object.keys(Image.props.src.properties), ["asset"]);
+  assert.equal(Image.props.alt.requiredUnless, "decorative");
+  assert.ok(!Image.props.alt.required);
+  assert.equal(RichText.props.text.format, "site-markdown-1");
+  assert.ok(RichText.props.text.pattern && RichText.props.text.maxLength);
+  const alt = { type: "text", maxLength: 9, requiredUnless: "title" };
+  assert.throws(
+    () => build({ Hero: hero({ slots: {}, props: { title: hero().props.title, alt } }) }),
+    /Hero.*names no boolean prop: "title"/s,
   );
 });
 

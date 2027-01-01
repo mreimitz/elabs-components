@@ -114,6 +114,14 @@ describe("diffA2uiProfiles", () => {
       ["prop-added Hero.lead"],
     ],
     [
+      "a new prop that is required on a condition",
+      (c) => {
+        hero(c).props.plain = { type: "boolean" };
+        hero(c).props.alt = { type: "text", requiredUnless: "plain" };
+      },
+      ["prop-added Hero.plain", "prop-added Hero.alt"],
+    ],
+    [
       "a prop made required",
       (c) => (prop(c, "tone").required = true),
       ["required-added Hero.tone"],
@@ -411,6 +419,8 @@ describe("diffA2uiProfiles", () => {
     const narrow = defineSiteProfile(ATLAS_PROFILE, { allow: ["AssetFrame", "atlas:AtlasChart"] });
     expect(lines(ATLAS_PROFILE, narrow)).toEqual([
       "type-removed AutoChart",
+      "type-removed Image",
+      "type-removed RichText",
       "type-removed Section",
       "type-removed SiteFooter",
       "type-removed SiteHeader",
