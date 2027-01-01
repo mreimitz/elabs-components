@@ -1,5 +1,17 @@
 # @elabs-ai/components-process
 
+## 6.4.0
+
+### Patch Changes
+
+- Updated dependencies [585b07f]
+- Updated dependencies [1aae895]
+  - @elabs-ai/components-charts@6.4.0
+  - @elabs-ai/components-data@6.4.0
+  - @elabs-ai/components-flow@6.4.0
+  - @elabs-ai/components-tokens@6.4.0
+  - @elabs-ai/components-ui@6.4.0
+
 ## 6.3.0
 
 ### Minor Changes
