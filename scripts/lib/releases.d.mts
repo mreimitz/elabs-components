@@ -55,4 +55,7 @@ interface Sources {
 }
 
 export declare function buildReleases(sources: Sources): { releases: Release[] };
+export declare function parsePlanned(source: string): Upcoming["planned"];
+/** Newest first. */
+export declare function compareVersions(a: string, b: string): number;
 export declare function readUpcoming(sources: Pick<Sources, "root">): Upcoming;

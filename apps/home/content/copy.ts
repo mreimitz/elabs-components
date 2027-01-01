@@ -1129,8 +1129,8 @@ export const releasesCopy = {
   notReleased: "Not released yet",
   waiting: (count: number, version: string) =>
     `${count} ${count === 1 ? "change is" : "changes are"} finished for version ${version}.`,
-  nothingWaiting: (version: string) =>
-    `Finished work for the version after ${version} will be listed here.`,
+  nothingWaiting: "Nothing is waiting. Finished work for the next version will be listed here.",
+  asOf: (day: string) => `As of ${day}.`,
   later: "Later, without a date",
   issue: (issue: number) => `Issue #${issue}`,
   count: (count: number) => `${count} ${count === 1 ? "change" : "changes"}`,
