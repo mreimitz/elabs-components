@@ -40,7 +40,11 @@ import { withAnnotationDescription } from "../charts/annotations/annotation-type
 import { ChartAnnotations } from "../charts/annotations/chart-annotations";
 import type { ChartDatapointClickHandler } from "../charts/chart-datapoint";
 import type { ChartHoverCategory } from "../charts/chart-hover-link";
-import type { ChartSelectionStatesResolver } from "../charts/chart-selection";
+import type {
+  ChartSelectionCategory,
+  ChartSelectionStatesResolver,
+} from "../charts/chart-selection";
+import { sourceRowOf, withSourceRow } from "../charts/source-row";
 import type { ChartSelectionIntentHandler } from "../charts/selection/types"; // Selection chrome — RM-145
 import { resolvePalette } from "../charts/chart-context";
 import { useChartValueFormatter } from "../charts/chart-formatters";
@@ -1092,7 +1096,7 @@ function renderChart(
           dimExcluded={links.dimExcluded}
           selectionStates={links.selectionStates}
           onDatapointClick={links.onDatapointClick}
-          data={pieData}
+          data={withSourceRows(spec, pieData, resolvedData)}
           innerRadius={innerRadius}
           legend={containerLegend}
           accessibleLabel={spec.title}
@@ -1225,7 +1229,7 @@ function renderChart(
 
       return (
         <FunnelChart
-          data={funnelData}
+          data={withSourceRows(spec, funnelData, resolvedData)}
           color={series[0]?.color ?? "var(--chart-1)"}
           orientation={(orientation as "horizontal" | "vertical" | undefined) ?? "horizontal"}
           plotHeight={plotHeight}
@@ -1336,7 +1340,7 @@ function renderChart(
       return (
         <WaterfallChart
           analytics={spec.analytics} // Analytics — RM-138 / RM-139
-          data={steps}
+          data={withSourceRows(spec, steps, resolvedData)}
           dataFormat={spec.dataFormat}
           plotHeight={plotHeight}
           orientation={orientation ?? "vertical"}
@@ -1423,7 +1427,7 @@ function renderChart(
           dimExcluded={links.dimExcluded}
           selectionStates={links.selectionStates}
           onDatapointClick={links.onDatapointClick}
-          data={unitData}
+          data={withSourceRows(spec, unitData, resolvedData)}
           layout="waffle"
           palette={isChartSpecPalette(spec.palette) ? spec.palette : undefined}
           // RM-183 review round 2 (F1): `UnitChart`'s own `plotHeight` prop
@@ -1455,7 +1459,7 @@ function renderChart(
           dimExcluded={links.dimExcluded}
           selectionStates={links.selectionStates}
           onDatapointClick={links.onDatapointClick}
-          data={hierarchy}
+          data={categoryFieldOf(spec) ? withSourceNodes(hierarchy) : hierarchy}
           // A spec is model output: an invented palette falls back to the
           // documented mono default rather than reaching the layout (#306).
           palette={isChartSpecPalette(spec.palette) ? spec.palette : "mono"}
@@ -1727,8 +1731,9 @@ export interface AutoChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "ti
   copyValueOnActivate?: boolean;
   /**
    * Selection input (RM-073), forwarded to the chosen container. The resolver's
-   * `category` is read from `spec.fields.category` (default `spec.x`), so a host
-   * maps selection without knowing the chart type.
+   * `category` is read from `spec.fields.category` (default `spec.x`; on a treemap
+   * that field of the hierarchy node, default its `name`), so a host maps selection
+   * without knowing the chart type.
    */
   selectionStates?: ChartSelectionStatesResolver;
   /** Dim `excluded` marks. Default `true`. Forwarded with `selectionStates`. */
@@ -1744,6 +1749,9 @@ export interface AutoChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "ti
    * Absent on scatter/radar/candlestick — those containers don't accept it yet.
    * Unset by default, so the default render stays byte-identical (#349's own rule:
    * "with it unset the chart renders exactly as before").
+   *
+   * `point.category` is the value `selectionStates` is asked for: the mark's
+   * `spec.fields.category` when that is set, else its `x`.
    */
   onDatapointClick?: ChartDatapointClickHandler;
   /**
@@ -1781,26 +1789,100 @@ function selectionSpecProps(spec: ChartSpec, links: AutoChartLinkProps) {
   };
 }
 
+/** `spec.fields.category` (RM-073) when it names another column than `x`. */
+function categoryFieldOf(spec: ChartSpec): string | undefined {
+  const field = spec.fields?.category;
+  return field && field !== spec.x ? field : undefined;
+}
+
+/** Families that build their own datums: only a marked one has a row, never read the datum itself. */
+const BUILT_DATUM_TYPES: ReadonlySet<ChartType> = new Set([
+  "pie",
+  "funnel",
+  "waterfall",
+  "unit",
+  "treemap",
+]);
+
+/** Marks each datum a family builds with its row, for `specCategoryReader` (#687). */
+function withSourceRows<T extends object>(
+  spec: ChartSpec,
+  data: T[],
+  rows: Record<string, unknown>[],
+): T[] {
+  return categoryFieldOf(spec) ? data.map((datum, i) => withSourceRow(datum, rows[i])) : data;
+}
+
+const MARKED_HIERARCHIES = new WeakMap<TreemapNode, TreemapNode>();
+
+/** A treemap's nodes, each marked with itself. One copy per tree: a new one resets the zoom. */
+function withSourceNodes(node: TreemapNode): TreemapNode {
+  const known = MARKED_HIERARCHIES.get(node);
+  if (known) return known;
+  const copy = withSourceRow(
+    node.children ? { ...node, children: node.children.map(withSourceNodes) } : node,
+    { ...node },
+  );
+  MARKED_HIERARCHIES.set(node, copy);
+  return copy;
+}
+
+/**
+ * Reads a mark's category from `spec.fields.category`, or `undefined` when the
+ * spec names no such column. A mark without a value there (a fold into "Other",
+ * an inserted subtotal) keeps its label.
+ */
+function specCategoryReader(spec: ChartSpec, type: ChartType) {
+  const field = categoryFieldOf(spec);
+  if (!field) return undefined;
+  // A heatmap cell without a row of its own takes the value of its column.
+  let rowByLabel: Map<string, Record<string, unknown>> | undefined;
+  const rowLabelled = (label: unknown) => {
+    if (!rowByLabel) {
+      rowByLabel = new Map();
+      for (const row of spec.data ?? []) {
+        const key = String(row[spec.x]);
+        if (!rowByLabel.has(key)) rowByLabel.set(key, row);
+      }
+    }
+    return rowByLabel.get(String(label));
+  };
+  return <T extends ChartSelectionCategory | undefined>(
+    category: T,
+    datum: Record<string, unknown> | undefined,
+  ): T | ChartSelectionCategory => {
+    const row = BUILT_DATUM_TYPES.has(type) ? sourceRowOf(datum) : (datum ?? rowLabelled(category));
+    const value = row?.[field];
+    return value instanceof Date || typeof value === "string" || typeof value === "number"
+      ? value
+      : category;
+  };
+}
+
 /**
  * Re-keys a selection resolver onto `spec.fields` (RM-073). With no `fields`
  * (or `fields.category === x`) the host's resolver passes through untouched.
  */
 function resolveSpecSelection(
   spec: ChartSpec,
+  type: ChartType,
   resolver: ChartSelectionStatesResolver | undefined,
 ): ChartSelectionStatesResolver | undefined {
-  const categoryField = spec.fields?.category;
-  if (!resolver || !categoryField || categoryField === spec.x) return resolver;
-  return (category, seriesKey, datum) => {
-    const mapped = datum?.[categoryField];
-    return resolver(
-      mapped instanceof Date || typeof mapped === "string" || typeof mapped === "number"
-        ? mapped
-        : category,
-      seriesKey,
-      datum,
-    );
-  };
+  const read = specCategoryReader(spec, type);
+  if (!resolver || !read) return resolver;
+  return (category, seriesKey, datum) => resolver(read(category, datum), seriesKey, datum);
+}
+
+/** Reports a click or key press with the category `selectionStates` is asked for (#687). */
+function resolveSpecDatapointClick(
+  spec: ChartSpec,
+  type: ChartType,
+  handler: ChartDatapointClickHandler | undefined,
+): ChartDatapointClickHandler | undefined {
+  const read = specCategoryReader(spec, type);
+  if (!handler || !read) return handler;
+  return (point, event) =>
+    handler({ ...point, category: read(point.category, point.datum) }, event);
 }
 
 /**
@@ -2119,8 +2201,8 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
     dimExcluded,
     hoverCategory,
     onHoverCategory,
-    selectionStates: resolveSpecSelection(spec, selectionStates),
-    onDatapointClick,
+    selectionStates: resolveSpecSelection(spec, type, selectionStates),
+    onDatapointClick: resolveSpecDatapointClick(spec, type, onDatapointClick),
     onSelectionIntent,
   };
 

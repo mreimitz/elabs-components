@@ -2,6 +2,7 @@
 
 import { type ReactNode, forwardRef, useId, useMemo } from "react";
 import { useSvgId } from "./svg-id";
+import { carrySourceRow } from "./source-row";
 import { scaleLinear } from "@visx/scale";
 import { cn } from "@elabs-ai/components-ui";
 import {
@@ -279,6 +280,7 @@ export function computeWaterfallRows(data: WaterfallDatum[]): WaterfallRow[] {
       top,
       value: d.value,
       __cumulative: top,
+      ...carrySourceRow(d),
     };
   });
 }
