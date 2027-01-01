@@ -1251,11 +1251,12 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       );
       const axisGroups = groupLinesByYAxisId(lines);
       const usesDefaultOnly = axisGroups.size === 1 && axisGroups.has(DEFAULT_Y_AXIS_ID);
-      const domainMax = usesDefaultOnly && yScaleDomainMax != null ? yScaleDomainMax : undefined;
-      // A percent stack draws in fractions: its raw values say nothing about the axis.
-      const barKeys = barStackExtents
-        ? []
-        : dataKeys.filter((key) => composedBarDataKeys?.includes(key));
+      const composedBarKeys = dataKeys.filter((key) => composedBarDataKeys?.includes(key));
+      // A percent stack draws in fractions: its raw values say nothing about the
+      // axis, which ends at the whole whatever the other axes hold.
+      const holdsPercentStack = barStackExtents != null && composedBarKeys.length > 0;
+      const barKeys = holdsPercentStack ? [] : composedBarKeys;
+      const domainMax = usesDefaultOnly || holdsPercentStack ? yScaleDomainMax : undefined;
       const otherKeys = dataKeys.filter((key) => !barKeys.includes(key));
       // Analytics — RM-138: `ifOverflow: "extend"` and derived series widen the domain.
       return widenDomainForAnalytics(
