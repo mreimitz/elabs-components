@@ -63,6 +63,7 @@ export {
   type SpringConfig,
   useChartConfig,
 } from "./chart-config-context";
+export type { ChartDateOptions } from "./chart-locale-tag";
 export { CHART_HAIRLINE_WIDTH } from "../chart-hairline";
 export {
   type ChartContextValue,

@@ -1,6 +1,7 @@
 "use client";
 
 import { scaleLinear, scaleTime } from "@visx/scale";
+import { useChartLocale } from "./chart-locale";
 import { getChartChildComponentName } from "./chart-defs";
 import { extent } from "d3-array";
 import type { Transition } from "motion/react";
@@ -20,7 +21,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useControllableState, useLocale } from "@elabs-ai/components-ui";
+import { useControllableState } from "@elabs-ai/components-ui";
 // Navigator — RM-140
 import { ChartNavigator, navigatorThickness } from "./navigator/chart-navigator";
 import {
@@ -532,7 +533,7 @@ export function TimeSeriesNavigatorHost({
   } = navigator;
   const facet = useChartFacetScope();
   const breakpoint = useChartBreakpoint();
-  const { locale, t } = useLocale();
+  const { locale, dateOptions, t } = useChartLocale();
 
   const explicit = scrollbar === "miniChart" || scrollbar === "bar";
   const windowGiven = windowProp !== undefined || defaultWindow !== undefined;
@@ -649,20 +650,24 @@ export function TimeSeriesNavigatorHost({
   const describeWindow = useCallback(
     (w: NumericWindow) => {
       const step = times ? medianStep(times) : 0;
-      const fmt = getDateFormat(locale, {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-        ...(step > 0 && step < 86_400_000 && times?.some(hasTimeOfDay)
-          ? { hour: "2-digit", minute: "2-digit" }
-          : {}),
-      });
+      const fmt = getDateFormat(
+        locale,
+        {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+          ...(step > 0 && step < 86_400_000 && times?.some(hasTimeOfDay)
+            ? { hour: "2-digit", minute: "2-digit" }
+            : {}),
+        },
+        dateOptions,
+      );
       return t("charts.navigator.announce", {
         start: fmt.format(new Date(w.start)),
         end: fmt.format(new Date(w.end)),
       });
     },
-    [locale, t, times],
+    [locale, dateOptions, t, times],
   );
   const handleZoomChange = useCallback(
     (next: NumericWindow, meta: NavigatorChangeMeta) => {
@@ -1091,7 +1096,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   // depends on label TEXT widths only, never on positions, so it is acyclic).
   const breakpoint = useChartBreakpoint();
   const unpaintedStore = useUnpaintedLabelsStore();
-  const { locale } = useLocale();
+  const { locale, dateOptions } = useChartLocale();
   const { currency: configCurrency } = useChartConfig();
   const { measure: measureLabel } = useTextMeasurerOf(containerRef);
   const areaStacked = useAreaStacked();
@@ -1217,8 +1222,9 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
         type: xScaleResolution.type,
         xDataKey,
         locale,
+        dateOptions,
       }),
-    [encoderSource, xScaleResolution.type, xDataKey, locale],
+    [encoderSource, xScaleResolution.type, xDataKey, locale, dateOptions],
   );
 
   const bisectDate = useDateBisector(xAccessor);

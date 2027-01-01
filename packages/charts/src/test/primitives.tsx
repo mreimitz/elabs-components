@@ -55,12 +55,13 @@
  */
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useContext } from "react";
 import type { AliasInput } from "@elabs-ai/components-ui/definition";
 // `src/test/**` is on the registry's own import allow-list (ADR 0042 §11) — the same
 // reason `./doubles`' container doubles read a family's `aliases` off `CHART_DEFINITIONS`,
 // never a `*.definition.ts` file directly (`charts-definition-isolation`).
 import { PART_DEFINITIONS } from "../definitions/registry";
+import { RegisteredGeoNamesContext } from "./geo-names-context";
 import { ChartContractError, resolveChartDoubleProps } from "./contract";
 
 interface InertPartProps {
@@ -114,7 +115,17 @@ function createPassThroughPart(name: string) {
 
 // ── Context providers — pass `children` THROUGH (a provider that swallowed its
 //    subtree would delete the consumer's tree, not stand in for it). ──────────
-export const ChartConfigProvider = createPassThroughPart("ChartConfigProvider");
+// …and hands the names of its region sets on (#682), so the `AutoChart` double accepts a
+// registered `geo` name and still refuses a typo.
+export function ChartConfigProvider({ children, value }: InertPartProps) {
+  const outer = useContext(RegisteredGeoNamesContext);
+  const geo = (value as { geo?: object } | undefined)?.geo;
+  return (
+    <RegisteredGeoNamesContext value={geo ? [...outer, ...Object.keys(geo)] : outer}>
+      {children}
+    </RegisteredGeoNamesContext>
+  );
+}
 export const ChartDatapointProvider = createPassThroughPart("ChartDatapointProvider");
 // Selection gesture engine — RM-142: the scope and the mark registry pass children through.
 export const ChartMarkGeometryProvider = createPassThroughPart("ChartMarkGeometryProvider");
