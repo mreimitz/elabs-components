@@ -8314,7 +8314,7 @@
             "name": "offset",
             "optional": true,
             "type": "AreaStackOffset",
-            "description": "Streamgraph baseline (RM-029) — maps to `d3-shape`'s `stackOffsetNone` / `Silhouette` / `Wiggle` / `Expand`. Unset (default): no stacking — every child `Area` renders independently, exactly as today. Set it to stack every child `Area` (in JSX order) using that baseline; `\"silhouette\"` is the F16 lieflat \"Stream Ribbon\" look.",
+            "description": "Streamgraph baseline (RM-029) — maps to `d3-shape`'s `stackOffsetNone` / `Silhouette` / `Wiggle` / `Expand`. Unset (default): no stacking — every child `Area` renders independently, exactly as today. Set it to stack every child `Area` (in JSX order) using that baseline; `\"silhouette\"` is the F16 lieflat \"Stream Ribbon\" look. The bands are drawn on the chart's own y-axis, each `yAxisId` stacked by itself, and the axis fits them (a `YAxis domain` still wins). A `Line` child is not stacked. What the axis reads: - `\"none\"`: the running total. A band's upper edge is the sum up to it. - `\"expand\"`: each band's share of its row, 0 to 1. A `YAxis` prints percent unless it sets its own format; the tooltip keeps the raw values. - `\"silhouette\"` / `\"wiggle\"`: distance from a baseline that is centred or moves. Only a band's thickness is its value, so consider leaving the `YAxis` out.",
             "kind": "enum"
           },
           {
@@ -9338,6 +9338,16 @@
         "id": "charts-areachart--categorical-x-scale",
         "name": "Categorical X Scale",
         "description": ""
+      },
+      {
+        "id": "charts-areachart--stacked",
+        "name": "Stacked",
+        "description": "`offset=\"none\"`: the axis reads the running total, and every band stands on it. The first two series always sum to 100, so their edge lies on the reference line. New data moves the axis with the stack."
+      },
+      {
+        "id": "charts-areachart--stacked-to-full",
+        "name": "Stacked To Full",
+        "description": "`offset=\"expand\"`: each band's share of its row. The axis runs 0 to 100%."
       },
       {
         "id": "charts-areachart--streamgraph",
@@ -13868,6 +13878,16 @@
         "id": "charts-chartmultiples--shared-scale-multiples",
         "name": "Shared Scale Multiples",
         "description": "One shared scale: value labels paint on the first column only."
+      },
+      {
+        "id": "charts-chartmultiples--stacked-area-multiples",
+        "name": "Stacked Area Multiples",
+        "description": "Stacked areas: the shared scale fits the tallest stack, not the largest single series."
+      },
+      {
+        "id": "charts-chartmultiples--stacked-to-full-multiples",
+        "name": "Stacked To Full Multiples",
+        "description": "`offset=\"expand\"` in panels: every panel reads each band's share, 0 to 100%."
       },
       {
         "id": "charts-chartmultiples--sorted-with-baseline-multiples",
@@ -20700,6 +20720,11 @@
         "id": "charts-linechart--default",
         "name": "Default",
         "description": ""
+      },
+      {
+        "id": "charts-linechart--zoom-keeps-the-value-axis",
+        "name": "Zoom Keeps The Value Axis",
+        "description": "Zooming (pinch, Ctrl + wheel, `+` and `0`) moves the x axis only. The value axis keeps the range of all rows, so no pan can push the line off the plot."
       },
       {
         "id": "charts-linechart--with-reference-line",

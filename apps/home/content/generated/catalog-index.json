@@ -1955,7 +1955,7 @@
     "summary": "Cumulative or part-of-whole trend over time — a filled line.",
     "question": "",
     "block": null,
-    "stories": 15,
+    "stories": 17,
     "first": "charts-areachart--default",
     "featured": 0
   },
@@ -2557,7 +2557,7 @@
     "summary": "Small multiples: one chart per facet value in a responsive grid, with shared or range-rounded scales, sort, a muted baseline and synced hover.",
     "question": "",
     "block": null,
-    "stories": 8,
+    "stories": 10,
     "first": "charts-chartmultiples--memory-prices-multiples",
     "featured": 0
   },
@@ -4111,7 +4111,7 @@
     "summary": "Trend over a continuous (usually time) axis.",
     "question": "",
     "block": null,
-    "stories": 32,
+    "stories": 33,
     "first": "charts-linechart--default",
     "featured": 2
   },
