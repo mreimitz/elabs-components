@@ -289,6 +289,7 @@ export function renderCatalogText(catalog, type, profile) {
     const { profileVersion } = A2UI_PROFILES[profile];
     return [
       `A2UI ${profile} profile ${profileVersion} — ${Object.keys(catalog).length} blocks a stored page may use. Nothing else is accepted.`,
+      `A page is { "a2ui": "${A2UI_VERSION}", "profile": "${profile}", "profileVersion": "${profileVersion}", "title"?, "root": <element> }. The stamp is required.`,
       "",
       `  ${"type".padEnd(width)}  ${"package".padEnd(8)}  ${"accepts".padEnd(28)}  props (first six)`,
       ...rows,

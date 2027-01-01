@@ -8,8 +8,11 @@
 import {
   A2UI_COMMON_PROPS,
   A2UI_MAX_DEPTH,
+  A2UI_PROFILE_VERSION_PATTERN,
   A2UI_TEXT_CHILD,
   A2UI_VERSION,
+  a2uiReadableVersionPattern,
+  a2uiRequiredStamp,
   a2uiRootTypes,
   a2uiTitleMaxLength,
   type A2uiAction,
@@ -18,6 +21,7 @@ import {
   type A2uiElement,
   type A2uiError,
   type A2uiNode,
+  type A2uiProfileStamp,
   type A2uiPropSchema,
   type A2uiSlotSchema,
   type A2uiSurfaceSpec,
@@ -101,7 +105,7 @@ function own<T>(table: Record<string, T>, key: string): T | undefined {
 }
 
 /** The keys of the surface document itself. */
-const ENVELOPE_KEYS = new Set(["a2ui", "title", "root"]);
+const ENVELOPE_KEYS = new Set(["a2ui", "profile", "profileVersion", "title", "root"]);
 
 /** `value` as a message shows it. `JSON.stringify` throws on a cyclic or very deep value. */
 function show(value: unknown): string {
@@ -614,6 +618,46 @@ function checkNode(
   }
 }
 
+/** Does the envelope carry the stamp of `wanted`, at a version these rules can judge? */
+function checkStamp(
+  input: Record<string, unknown>,
+  wanted: A2uiProfileStamp,
+  report: Report,
+): void {
+  for (const key of ["profile", "profileVersion"] as const) {
+    if (input[key] !== undefined) continue;
+    report({
+      path: key,
+      code: "missing-stamp",
+      message: `"${key}" is required: a stored tree names the rules it was written against ("profile": "${wanted.profile}", "profileVersion": "${wanted.profileVersion}"; \`stampProfileVersion\` adds both)`,
+    });
+  }
+  const { profile, profileVersion: version } = input;
+  if (profile !== undefined && profile !== wanted.profile) {
+    report({
+      path: "profile",
+      code: "wrong-profile",
+      message: `expected "profile": "${wanted.profile}"; got ${show(profile)}`,
+    });
+    // Another profile's version says nothing here.
+    return;
+  }
+  if (version === undefined) return;
+  if (typeof version !== "string" || !new RegExp(A2UI_PROFILE_VERSION_PATTERN).test(version)) {
+    report({
+      path: "profileVersion",
+      code: "invalid-value",
+      message: `expected a version such as "${wanted.profileVersion}" (MAJOR.MINOR.PATCH); got ${show(version)}`,
+    });
+  } else if (!new RegExp(a2uiReadableVersionPattern(wanted.profileVersion)).test(version)) {
+    report({
+      path: "profileVersion",
+      code: "unsupported-version",
+      message: `the tree was written against ${wanted.profile} ${version}, a newer major version than this library knows (${wanted.profileVersion}); update the library`,
+    });
+  }
+}
+
 /**
  * Validate an untrusted value (a parsed tool result, a streamed JSON prefix)
  * against `catalog`. `ok: false` carries every problem found, in document order.
@@ -649,9 +693,12 @@ export function validateA2uiSurface(input: unknown, catalog: A2uiCatalogSchema):
   } else if (input.title !== undefined) {
     checkLength(input.title, a2uiTitleMaxLength(catalog), "title", report);
   }
+  const stamp = a2uiRequiredStamp(catalog);
+  if (stamp) checkStamp(input, stamp, report);
   const roots = a2uiRootTypes(catalog);
   if (roots) {
-    // A catalog that declares its roots is closed at the envelope too.
+    // A catalog that declares its roots is closed at the envelope too. Any other catalog
+    // ignores keys it does not know, and its published schema says the same.
     for (const key of Object.keys(input)) {
       if (ENVELOPE_KEYS.has(key)) continue;
       report({
