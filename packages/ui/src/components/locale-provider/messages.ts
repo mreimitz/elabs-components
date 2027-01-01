@@ -159,6 +159,9 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   "ui.tableOfContents.title": "On this page",
   // Timeline (plain variant): sr-only suffix on the current step's title.
   "ui.timeline.current": "(current)",
+  // AppShell's narrow-width navigation drawer: its trigger and its dialog name.
+  "ui.appShell.openNavigation": "Open navigation",
+  "ui.appShell.navigation": "Navigation",
   // Sidebar's mobile Sheet title (sr-only header — the sheet itself has no
   // visible chrome, so this is only ever read by assistive tech).
   "ui.sidebar.title": "Sidebar",
@@ -353,6 +356,9 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // override renders locale-appropriate digits/grouping instead of a raw
   // Latin-digit JS number).
   "data.table.resizeColumnValue": { one: "{size} pixel", other: "{size} pixels" },
+  // Read out after a bullet cell's value, whose target is only a tick on screen.
+  "data.table.bulletTarget": "target {target}",
+  "data.table.bulletNoTarget": "no target",
   // `showRanks` (RM-123). The printed number is the row's position in the DATA
   // AS SUPPLIED, not its position on screen: it travels with its row through
   // sorting, filtering and paging, so beside a sorted column it legitimately
@@ -531,6 +537,10 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // dev-only console warning, never into this string.
   "charts.chart.empty": "No data to display",
   "charts.chart.unsupported": "This chart can’t be displayed.",
+  // A spec past the size AutoChart can lay out without freezing the page (#681).
+  "charts.chart.tooLarge": "Too many items to draw as a chart.",
+  // In place of a number, where a row has none (a parallel-coordinates axis).
+  "charts.chart.noValue": "no value",
   "charts.metricGrid.loading": "Loading metrics…",
   // Chart drill-down (#349). The chart SVG is aria-hidden, so these names are
   // the ONLY thing AT reads for an interactive datapoint — there is no
@@ -589,6 +599,10 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // ChartFrame's scrollable body (#432 round 3, WCAG 2.1.1): only set as
   // `aria-label`/`tabIndex` while the body actually overflows its box.
   "charts.chartFrame.scrollableRegion": "Scrollable chart: {title}",
+  // ChartSpec.highlight (#674), said at the end of the chart's description. `{marks}`,
+  // `{series}` and `{categories}` are lists in the reader's language.
+  "charts.highlight.marks": "Highlighted: {marks}.",
+  "charts.highlight.marksIn": "Highlighted: {series} in {categories}.",
   "charts.legend.label": "Chart legend",
   // ChartLegend `toggleControl="checkbox"`: the per-entry show/hide checkbox.
   "charts.legend.showItem": "Show {label}",

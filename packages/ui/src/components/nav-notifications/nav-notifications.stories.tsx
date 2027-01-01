@@ -108,3 +108,19 @@ export const CustomTriggerClass: Story = {
     await expect(radius).toBeLessThan(100);
   },
 };
+
+/** The open list. Ends open, so the axe run after the play checks the entries. */
+export const MenuOpen: Story = {
+  args: { notifications: NOTIFICATIONS, side: "bottom", align: "end" },
+  // The modal menu hides the page behind it from assistive tech but leaves its
+  // controls focusable, which axe reports although Radix keeps focus in the menu.
+  // Leave out that hidden page only; the open menu is checked in full.
+  parameters: { a11y: { context: { exclude: '[data-aria-hidden="true"]' } } },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", { name: "Open notifications" }),
+    );
+    const menu = await within(canvasElement.ownerDocument.body).findByRole("menu");
+    await waitFor(() => expect(within(menu).getByText(NOTIFICATIONS[0]!.text)).toBeVisible());
+  },
+};

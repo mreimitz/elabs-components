@@ -46,6 +46,7 @@ import { fitTrend, trendDirection, type TrendPoint } from "./trend-line";
 // Analytics — RM-138 / RM-139
 import { mergeScatterTrendAliases, scatterTrendAliases } from "./analytics/scatter-trend-alias";
 import type { ChartAnalytic } from "./analytics/types";
+import { parseDateValue } from "./chart-x-value-utils";
 import type { ChartAnnotation } from "./annotations/annotation-types";
 import { useAnnotatedChart } from "./annotations/with-chart-annotations";
 import { useDefaultChartTooltip } from "./tooltip/default-chart-tooltip";
@@ -193,6 +194,7 @@ function extractScatterConfigs(children: ReactNode): LineConfig[] {
         stroke: props.fill || props.stroke || seriesColor,
         strokeWidth: maxRadius,
         yAxisId: props.yAxisId,
+        ...(props.shape ? { shape: props.shape } : {}),
       });
       seriesIndex += 1;
     }
@@ -278,10 +280,7 @@ function describeScatterTrends(
           const yValue = row[dataKey];
           if (typeof yValue !== "number" || !Number.isFinite(yValue)) continue;
           const rawX = row[xDataKey];
-          const x =
-            xScaleType === "time"
-              ? new Date(rawX as string | number | Date).getTime()
-              : Number(rawX);
+          const x = xScaleType === "time" ? parseDateValue(rawX).getTime() : Number(rawX);
           if (!Number.isFinite(x)) continue;
           points.push({ x, y: yValue });
         }
@@ -437,6 +436,7 @@ const ScatterChartBase = forwardRef<HTMLDivElement, ScatterChartBaseProps>(funct
         label: line.name ?? line.dataKey,
         color: line.stroke || "var(--chart-line-primary)",
         kind: "series" as const,
+        ...(line.shape ? { shape: line.shape } : {}),
         ...(legendValues ? { value: countLegendValue(data, line.dataKey) } : {}),
       })),
     [scatterConfigsForLegend, legendValues, data],

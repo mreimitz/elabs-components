@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T15:00:36.830Z",
+  "generatedAt": "2027-01-01T18:25:11.144Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -2939,7 +2939,7 @@
         "phase": "mvp",
         "source": "builtin",
         "summary": "The frame of the site: the header and footer around every page. One tree per site, stored beside the pages.",
-        "rendering": "client",
+        "rendering": "server",
         "slots": {
           "header": {
             "accepts": [
@@ -3009,7 +3009,7 @@
         "phase": "mvp",
         "source": "@elabs-ai/components-ui",
         "summary": "The top of every page: the site's name and its navigation, which moves into a menu on a phone.",
-        "rendering": "client",
+        "rendering": "server",
         "slots": {},
         "parents": [
           "SiteFrame"
@@ -8390,6 +8390,10 @@
         {
           "name": "resolveA2uiLink",
           "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
+          "name": "resolveBindings",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
         },
         {
           "name": "rollupStatus",
@@ -16518,7 +16522,9 @@
         "MessageFeedback": "ai-messagefeedback--docs",
         "MessageForm": "ai-messageform--docs",
         "MessageTable": "ai-messagetable--docs",
+        "MicSelector": "ai-micselector--docs",
         "ModelProviderLogo": "ai-modelproviderlogo--docs",
+        "OpenIn": "ai-openin--docs",
         "PermissionModeSelect": "ai-permissionmodeselect--docs",
         "Persona": "ai-persona--docs",
         "Plan": "ai-plan--docs",
@@ -16534,7 +16540,8 @@
         "Suggestions": "ai-suggestion--docs",
         "TestResults": "ai-testresults--docs",
         "ToolResultCard": "ai-toolresultcard--docs",
-        "TurnStatus": "ai-turnstatus--docs"
+        "TurnStatus": "ai-turnstatus--docs",
+        "VoiceSelector": "ai-voiceselector--docs"
       },
       "subpaths": {
         "@elabs-ai/components-ai/a2ui/core": {
@@ -16923,12 +16930,40 @@
               "module": "packages/ai/src/a2ui/core/link.ts"
             },
             {
+              "name": "resolveBindings",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
               "name": "stampProfileVersion",
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
               "name": "validateA2uiSurface",
               "module": "packages/ai/src/a2ui/core/validate.ts"
+            }
+          ]
+        },
+        "@elabs-ai/components-ai/a2ui/static": {
+          "components": [],
+          "hooks": [],
+          "types": [
+            {
+              "name": "A2uiStaticFinding",
+              "module": "packages/ai/src/a2ui/static.tsx"
+            },
+            {
+              "name": "A2uiStaticPage",
+              "module": "packages/ai/src/a2ui/static.tsx"
+            },
+            {
+              "name": "RenderSurfaceOptions",
+              "module": "packages/ai/src/a2ui/static.tsx"
+            }
+          ],
+          "otherExports": [
+            {
+              "name": "renderSurfaceToHtml",
+              "module": "packages/ai/src/a2ui/static.tsx"
             }
           ]
         }
@@ -17124,6 +17159,11 @@
           "module": "packages/charts/src/marks/index.ts"
         },
         {
+          "name": "CHART_TONES",
+          "kind": "value",
+          "module": "packages/charts/src/charts/chart-tone.ts"
+        },
+        {
           "name": "CHART_TYPES",
           "kind": "value",
           "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
@@ -17237,6 +17277,11 @@
           "name": "CHARTS_A2UI_CATALOG_SCHEMA",
           "kind": "value",
           "module": "packages/charts/src/a2ui/catalog.generated.ts"
+        },
+        {
+          "name": "CHARTS_A2UI_STATIC_BINDINGS",
+          "kind": "value",
+          "module": "packages/charts/src/a2ui/charts-catalog.ts"
         },
         {
           "name": "ChartSelectionGestureHitArea",
@@ -18204,6 +18249,11 @@
           "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
         },
         {
+          "name": "STRUCTURED_CHART_TYPES",
+          "kind": "value",
+          "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
+        },
+        {
           "name": "TIME_MIN_SPAN_STEPS",
           "kind": "value",
           "module": "packages/charts/src/charts/navigator/navigator-window.ts"
@@ -18697,6 +18747,14 @@
         {
           "name": "AnnotationValue",
           "module": "packages/charts/src/charts/annotations/index.ts"
+        },
+        {
+          "name": "AnyChartSpec",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
+          "name": "AnyChartType",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
         {
           "name": "ArcLayoutOptions",
@@ -19287,6 +19345,10 @@
           "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
         {
+          "name": "ChartSpecHighlight",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
           "name": "ChartSpecKind",
           "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
@@ -19329,6 +19391,10 @@
         {
           "name": "ChartTextAnnotation",
           "module": "packages/charts/src/charts/annotations/index.ts"
+        },
+        {
+          "name": "ChartTone",
+          "module": "packages/charts/src/charts/chart-tone.ts"
         },
         {
           "name": "ChartTooltipBoxProps",
@@ -20327,6 +20393,10 @@
           "module": "packages/charts/src/charts/network/network-chart.tsx"
         },
         {
+          "name": "NetworkChartSpec",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
           "name": "NetworkDatapointDatum",
           "module": "packages/charts/src/charts/network/network-chart.tsx"
         },
@@ -20369,6 +20439,14 @@
         {
           "name": "NetworkSide",
           "module": "packages/charts/src/charts/network/index.ts"
+        },
+        {
+          "name": "NetworkSpecLink",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
+          "name": "NetworkSpecNode",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
         {
           "name": "NumericExtent",
@@ -20707,6 +20785,10 @@
           "module": "packages/charts/src/charts/sankey/index.ts"
         },
         {
+          "name": "SankeyChartSpec",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
           "name": "SankeyContextValue",
           "module": "packages/charts/src/charts/sankey/index.ts"
         },
@@ -20733,6 +20815,14 @@
         {
           "name": "SankeyNodeProps",
           "module": "packages/charts/src/charts/sankey/index.ts"
+        },
+        {
+          "name": "SankeySpecLink",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
+          "name": "SankeySpecNode",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
         {
           "name": "SankeyThreadLinksProps",
@@ -20875,6 +20965,18 @@
           "module": "packages/charts/src/charts/analytics/stats.ts"
         },
         {
+          "name": "StructuredChartSpec",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
+          "name": "StructuredChartSpecBase",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
+          "name": "StructuredChartType",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
           "name": "TimeScaleLike",
           "module": "packages/charts/src/charts/selection/geometry.ts"
         },
@@ -20905,6 +21007,10 @@
         {
           "name": "TreeChartProps",
           "module": "packages/charts/src/charts/tree-chart.tsx"
+        },
+        {
+          "name": "TreeChartSpec",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
         {
           "name": "TreeDatapointDatum",
@@ -21745,6 +21851,10 @@
           "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
         },
         {
+          "name": "isChartTone",
+          "module": "packages/charts/src/charts/chart-tone.ts"
+        },
+        {
           "name": "isChartType",
           "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
         },
@@ -21799,6 +21909,14 @@
         {
           "name": "isSelectionGestureEnabled",
           "module": "packages/charts/src/charts/selection/chart-gesture-layer.tsx"
+        },
+        {
+          "name": "isStructuredChartSpec",
+          "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
+        },
+        {
+          "name": "isStructuredChartType",
+          "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
         },
         {
           "name": "isTemporalField",
@@ -22013,6 +22131,10 @@
           "module": "packages/charts/src/charts/analytics/resolve-analytics.ts"
         },
         {
+          "name": "preloadStructuredCharts",
+          "module": "packages/charts/src/auto-chart/structured-chart-loader.tsx"
+        },
+        {
           "name": "profitLossColor",
           "module": "packages/charts/src/charts/profit-loss-line.tsx"
         },
@@ -22107,6 +22229,10 @@
         {
           "name": "resolveBulletDomain",
           "module": "packages/charts/src/charts/bullet-chart.tsx"
+        },
+        {
+          "name": "resolveChartTone",
+          "module": "packages/charts/src/charts/chart-tone.ts"
         },
         {
           "name": "resolveColorBy",
@@ -22636,6 +22762,13 @@
               "kind": "object"
             },
             {
+              "name": "dimmed",
+              "optional": true,
+              "type": "boolean",
+              "description": "Draw this series as context around another one: it rests at a low opacity until the reader points at it or at its legend row. Its name label keeps full contrast. Default: `false`.",
+              "kind": "boolean"
+            },
+            {
               "name": "dashFromIndex",
               "optional": true,
               "type": "number",
@@ -23002,7 +23135,7 @@
               "name": "offset",
               "optional": true,
               "type": "AreaStackOffset",
-              "description": "Streamgraph baseline (RM-029) — maps to `d3-shape`'s `stackOffsetNone` / `Silhouette` / `Wiggle` / `Expand`. Unset (default): no stacking — every child `Area` renders independently, exactly as today. Set it to stack every child `Area` (in JSX order) using that baseline; `\"silhouette\"` is the F16 lieflat \"Stream Ribbon\" look.",
+              "description": "Streamgraph baseline (RM-029) — maps to `d3-shape`'s `stackOffsetNone` / `Silhouette` / `Wiggle` / `Expand`. Unset (default): no stacking — every child `Area` renders independently, exactly as today. Set it to stack every child `Area` (in JSX order) using that baseline; `\"silhouette\"` is the F16 lieflat \"Stream Ribbon\" look. The bands are drawn on the chart's own y-axis, each `yAxisId` stacked by itself, and the axis fits them (a `YAxis domain` still wins). A `Line` child is not stacked. What the axis reads: - `\"none\"`: the running total. A band's upper edge is the sum up to it. - `\"expand\"`: each band's share of its row, 0 to 1. A `YAxis` prints percent unless it sets its own format; the tooltip keeps the raw values. - `\"silhouette\"` / `\"wiggle\"`: distance from a baseline that is centred or moves. Only a band's thickness is its value, so consider leaving the `YAxis` out.",
               "kind": "enum"
             },
             {
@@ -23333,8 +23466,8 @@
             {
               "name": "spec",
               "optional": false,
-              "type": "ChartSpec",
-              "description": "The serializable chart specification produced by an LLM tool-call. `spec.type` is optional; omit it and the data shape decides (see `explainChartType`). The full `ChartType` union AutoChart renders is: `line` | `area` | `bar` | `pie` | `scatter` | `radar` | `funnel` | `candlestick` | `heatmap` | `calendar` | `waterfall` | `dumbbell` | `unit` | `treemap` | `histogram` | `box` | `strip` | `bump` | `stream` | `diverging-bar` | `dual-axis` | `choropleth`. Anything else — including `network`, `parallel`, `tree` and `sankey`, which stay explicit-container-only — renders `ChartFallback` instead. That list is not hand-kept prose: `auto-chart.test.tsx` parses it back out of this comment and asserts it equals `CHART_TYPES`, so a type added to the union without being documented here fails the suite."
+              "type": "AnyChartSpec",
+              "description": "The serializable chart specification produced by an LLM tool-call. `spec.type` is optional; omit it and the data shape decides (see `explainChartType`). The full `ChartType` union AutoChart renders is: `line` | `area` | `bar` | `pie` | `scatter` | `radar` | `funnel` | `candlestick` | `heatmap` | `calendar` | `waterfall` | `dumbbell` | `unit` | `treemap` | `histogram` | `box` | `strip` | `bump` | `stream` | `diverging-bar` | `dual-axis` | `choropleth` | `parallel`. Three more types have a spec shape of their own, because connections do not fit rows and columns: `sankey` and `network` take `nodes` and `links`, `tree` takes rows with an `idKey` and a `parentKey`. Name the type; these three and `parallel` are never inferred. A link to a missing node, a duplicate id, or a loop where none is allowed renders `ChartFallback`; `validateChartSpec` says which. Any other type renders `ChartFallback` too. That list is not hand-kept prose: `auto-chart.test.tsx` parses it back out of this comment and asserts it equals `CHART_TYPES`, so a type added to the union without being documented here fails the suite."
             },
             {
               "name": "plotHeight",
@@ -23388,7 +23521,7 @@
               "name": "onDatapointClick",
               "optional": true,
               "type": "ChartDatapointClickHandler",
-              "description": "Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar, dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar). Absent on scatter/radar/candlestick — those containers don't accept it yet. Unset by default, so the default render stays byte-identical (#349's own rule: \"with it unset the chart renders exactly as before\")."
+              "description": "Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar, dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar, parallel, network, tree). A tree's `datum.data` is the row from the spec. Absent on scatter/radar/candlestick/sankey — those containers don't accept it yet. Unset by default, so the default render stays byte-identical (#349's own rule: \"with it unset the chart renders exactly as before\")."
             },
             {
               "name": "onSelectionIntent",
@@ -23536,6 +23669,14 @@
               "type": "BarHighlightKey",
               "description": "Mark ONE bar as this series' \"hero\": it draws in `--chart-foreground` ink while every OTHER bar draws from `palette` instead of `fill` — lieflat's one-hero-bar-in-ink convention. A string/number is matched against the bar's category value; a function receives `(datum, index)`. Default: off (every bar draws `fill`).",
               "kind": "union"
+            },
+            {
+              "name": "highlightMode",
+              "optional": true,
+              "type": "\"ink\" | \"dim\"",
+              "description": "How `highlightKey` sets the hero apart. `\"ink\"` (default): the hero draws in `--chart-foreground` and the others from `palette`. `\"dim\"`: every bar keeps its own fill (and `fillStyle`), and the others step back to a low opacity — use it when the colour carries the series, as in a grouped or stacked chart. A function `highlightKey` that matches nothing dims the whole series.",
+              "defaultValue": "\"ink\"",
+              "kind": "enum"
             },
             {
               "name": "palette",
@@ -30721,6 +30862,13 @@
               "kind": "object"
             },
             {
+              "name": "dimmed",
+              "optional": true,
+              "type": "boolean",
+              "description": "Draw this series as context around another one: it rests at a low opacity until the reader points at it or at its legend row. Its name label keeps full contrast. Default: `false`.",
+              "kind": "boolean"
+            },
+            {
               "name": "dashFromIndex",
               "optional": true,
               "type": "number",
@@ -33784,7 +33932,7 @@
               "name": "margin",
               "optional": true,
               "type": "Partial<Margin>",
-              "description": "Chart margins"
+              "description": "Chart margins. Default: 180 px left and right for the labels; below 768 px only what the names need, at most a quarter of the width per side."
             },
             {
               "name": "animationDuration",
@@ -36558,7 +36706,7 @@
           ]
         },
         "AutoChart": {
-          "purpose": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart.",
+          "purpose": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
           "category": "chart",
           "relationships": {
             "usedInside": [
@@ -37661,6 +37809,28 @@
           "avoidWhen": "more than about 2 entities need per-entity detail — use small-multiple radar",
           "avoidWhens": [
             "more than about 2 entities need per-entity detail — use small-multiple radar"
+          ],
+          "targets": [
+            {
+              "from": {
+                "prop": "entity"
+              },
+              "id": "entity",
+              "label": "Entity",
+              "max": 1,
+              "min": 1,
+              "role": "dimension"
+            },
+            {
+              "from": {
+                "prop": "dimensions"
+              },
+              "id": "axes",
+              "label": "Axes",
+              "max": 6,
+              "min": 3,
+              "role": "measure"
+            }
           ]
         },
         "PeakRing": {
@@ -38306,6 +38476,11 @@
           "module": "packages/data/src/data-table/grid/filter-model.ts"
         },
         {
+          "name": "BulletCell",
+          "kind": "value",
+          "module": "packages/data/src/data-table/cells/bullet-cell.tsx"
+        },
+        {
           "name": "CategoryLegend",
           "kind": "value",
           "module": "packages/data/src/data-table/cells/category-legend.tsx"
@@ -38443,6 +38618,10 @@
           "module": "packages/data/src/data-table/cells/bar-cell.tsx"
         },
         {
+          "name": "BulletCellProps",
+          "module": "packages/data/src/data-table/cells/bullet-cell.tsx"
+        },
+        {
           "name": "CategoryLegendProps",
           "module": "packages/data/src/data-table/cells/category-legend.tsx"
         },
@@ -38513,6 +38692,14 @@
         {
           "name": "DataTableBreakpoint",
           "module": "packages/data/src/data-table/use-table-breakpoint.ts"
+        },
+        {
+          "name": "DataTableBulletBand",
+          "module": "packages/data/src/data-table/column-meta.ts"
+        },
+        {
+          "name": "DataTableBulletVisual",
+          "module": "packages/data/src/data-table/column-meta.ts"
         },
         {
           "name": "DataTableCardField",
@@ -38965,6 +39152,55 @@
               "optional": true,
               "type": "number",
               "description": "Room reserved for the printed value, in `ch` (`labelBoxCh` over the whole column). Every bar in a column then shares one track length, so bar lengths compare down the column and a diverging column's zero rule keeps one x. Unset (or `\"slim\"`, where the bar sits under the value) leaves the value box to size itself."
+            }
+          ]
+        },
+        "BulletCell": {
+          "extends": [
+            "HTMLAttributes<HTMLDivElement>"
+          ],
+          "props": [
+            {
+              "name": "value",
+              "optional": false,
+              "type": "number | null",
+              "description": "The number the bar draws; `null` draws no bar."
+            },
+            {
+              "name": "label",
+              "optional": false,
+              "type": "string",
+              "description": "The printed (formatted) value."
+            },
+            {
+              "name": "target",
+              "optional": false,
+              "type": "number | null",
+              "description": "Where the target tick stands; `null` draws none."
+            },
+            {
+              "name": "targetLabel",
+              "optional": false,
+              "type": "string",
+              "description": "The target in words (\"target 120\"), read out after the value."
+            },
+            {
+              "name": "bands",
+              "optional": true,
+              "type": "readonly DataTableBulletBand[]",
+              "description": "Qualitative ranges; the value's own band is read out by name."
+            },
+            {
+              "name": "domain",
+              "optional": false,
+              "type": "readonly [number, number]",
+              "description": "`[lo, hi]` of the track, shared by the column; always contains zero."
+            },
+            {
+              "name": "labelWidth",
+              "optional": true,
+              "type": "number",
+              "description": "Room reserved for the printed value, in `ch` — see `BarCellProps.labelWidth`."
             }
           ]
         },
@@ -51230,6 +51466,11 @@
           "name": "useTheme",
           "kind": "value",
           "module": "packages/tokens/src/theme-provider.tsx"
+        },
+        {
+          "name": "useThemeScope",
+          "kind": "value",
+          "module": "packages/tokens/src/theme-provider.tsx"
         }
       ],
       "types": [
@@ -51304,6 +51545,10 @@
         {
           "name": "ThemeScheme",
           "module": "packages/tokens/src/theme-types.ts"
+        },
+        {
+          "name": "ThemeScope",
+          "module": "packages/tokens/src/theme-provider.tsx"
         },
         {
           "name": "ThemeTokenName",
@@ -51470,7 +51715,7 @@
               "name": "attributeTarget",
               "optional": true,
               "type": "HTMLElement | null",
-              "description": "Element that receives the `data-theme` and `data-motion-pref` attributes. Defaults to the document root (`<html>`). Pass a ref'd element for scoped theming. NOTE: the OS-reduce backstop in themes.css is keyed off `:root`, so a scoped target still honors per-instance theme/motion but the document-level backstop continues to track the document root."
+              "description": "Element that receives the `data-theme` and `data-motion-pref` attributes. Defaults to the document root (`<html>`). Pass a ref'd element for scoped theming. NOTE: the OS-reduce backstop in themes.css is keyed off `:root`, so a scoped target still honors per-instance theme/motion but the document-level backstop continues to track the document root. Overlays opened inside a scoped region (Dialog, Sheet, Popover, Select, …) still portal to `<body>`, so the region cannot clip them, and carry the region's theme, dials and `tokenOverrides` with them. Your own portalled content does the same by spreading `useThemeScope()`."
             },
             {
               "name": "transition",
@@ -56571,7 +56816,13 @@
               "name": "sidebar",
               "optional": true,
               "type": "ReactNode",
-              "description": "Persistent left navigation (often a <Sidebar />). Not rendered when `navigation=\"topbar\"` — put the primary navigation in `topBar`/`topNav` instead."
+              "description": "Persistent left navigation (often a <Sidebar />). Not rendered when `navigation=\"topbar\"` — put the primary navigation in `topBar`/`topNav` instead. Below `md` it moves into a drawer — see `mobileNav`."
+            },
+            {
+              "name": "mobileNav",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "The way to the navigation below `md`, where the `sidebar` column is hidden. It sits at the start of the top bar row. - Omitted (default): a menu button that opens `sidebar` in a drawer. Nothing is added when `sidebar` holds a `<Sidebar>` that already brings its own drawer; give that one a `<SidebarTrigger>`. - A node: rendered instead of that button, e.g. `<SidebarTrigger />`. - `null`: nothing. Use it when your own top bar already opens the navigation."
             },
             {
               "name": "topNav",

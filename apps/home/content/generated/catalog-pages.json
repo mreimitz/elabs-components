@@ -1222,7 +1222,7 @@
       {
         "id": "ai-attachments--preview",
         "name": "Preview",
-        "description": "Preview — an inline chip that opens a larger preview on hover."
+        "description": "Preview — an inline chip that opens a larger preview on hover. Ends open, so the axe run after the play checks the card."
       }
     ],
     "block": null,
@@ -3653,7 +3653,7 @@
       {
         "id": "ai-contextpanel--mobile",
         "name": "Mobile",
-        "description": "Below the mobile breakpoint the same state drives a Sheet (research 09 §B.4)."
+        "description": "Below the mobile breakpoint the same state drives a Sheet (research 09 §B.4). Ends open, so the axe run after the play checks the sheet."
       }
     ],
     "block": null,
@@ -5452,6 +5452,173 @@
     "block": null,
     "template": null
   },
+  "components/ai/micselector": {
+    "section": "components",
+    "slug": "micselector",
+    "name": "MicSelector",
+    "title": "AI/MicSelector",
+    "group": "Composer",
+    "package": "ai",
+    "component": "MicSelector",
+    "importFrom": "@elabs-ai/components-ai",
+    "docsId": "ai-micselector--docs",
+    "file": "packages/ai/src/mic-selector.stories.tsx",
+    "summary": "Input-device picker for voice capture — a searchable Command list in a Popover.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "Input-device picker for voice capture — a searchable Command list in a Popover.",
+      "category": "ai",
+      "relationships": {
+        "contains": [
+          "MicSelectorTrigger",
+          "MicSelectorContent",
+          "MicSelectorList",
+          "MicSelectorItem"
+        ],
+        "pairsWith": ["SpeechInput", "VoiceSelector"]
+      },
+      "antiPatterns": [
+        "Enumerating devices before the user asks — device labels need permission, so an unprompted list reads as empty/garbled.",
+        "Rendering the raw `deviceId` — show the human label; the id is machine detail.",
+        "Skipping MicSelectorEmpty — no devices (or no permission) is a real state, not a blank popover."
+      ]
+    },
+    "api": [
+      {
+        "name": "MicSelector",
+        "extends": ["ComponentProps<typeof Popover>"],
+        "props": [
+          {
+            "name": "defaultValue",
+            "optional": true,
+            "type": "string"
+          },
+          {
+            "name": "value",
+            "optional": true,
+            "type": "string | undefined"
+          },
+          {
+            "name": "onValueChange",
+            "optional": true,
+            "type": "(value: string | undefined) => void"
+          },
+          {
+            "name": "open",
+            "optional": true,
+            "type": "boolean"
+          },
+          {
+            "name": "onOpenChange",
+            "optional": true,
+            "type": "(open: boolean) => void"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "MicSelectorContent",
+        "extends": ["ComponentProps<typeof Command>"],
+        "props": [
+          {
+            "name": "popoverOptions",
+            "optional": true,
+            "type": "ComponentProps<typeof PopoverContent>"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "MicSelectorEmpty",
+        "extends": ["ComponentProps<typeof CommandEmpty>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "MicSelectorInput",
+        "extends": ["ComponentProps<typeof CommandInput>"],
+        "props": [
+          {
+            "name": "value",
+            "optional": true,
+            "type": "string"
+          },
+          {
+            "name": "defaultValue",
+            "optional": true,
+            "type": "string"
+          },
+          {
+            "name": "onValueChange",
+            "optional": true,
+            "type": "(value: string) => void"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "MicSelectorItem",
+        "extends": ["ComponentProps<typeof CommandItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "MicSelectorLabel",
+        "extends": ["ComponentProps<\"span\">"],
+        "props": [
+          {
+            "name": "device",
+            "optional": false,
+            "type": "MediaDeviceInfo"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "MicSelectorList",
+        "extends": ["Omit<ComponentProps<typeof CommandList>, \"children\">"],
+        "props": [
+          {
+            "name": "children",
+            "optional": false,
+            "type": "(devices: MediaDeviceInfo[]) => ReactNode"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "MicSelectorTrigger",
+        "extends": ["ComponentProps<typeof Button>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "MicSelectorValue",
+        "extends": ["ComponentProps<\"span\">"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "ai-micselector--default",
+        "name": "Default",
+        "description": "The microphone list. Ends open, so the axe run after the play checks the popover."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
   "components/ai/modelproviderlogo": {
     "section": "components",
     "slug": "modelproviderlogo",
@@ -5536,6 +5703,135 @@
         "id": "ai-modelproviderlogo--live-remote-logos",
         "name": "Live Remote Logos",
         "description": "Live logos from the default remote origin. ⚠️ The only story here that reaches the network (`models.dev`). Each falls back to the neutral glyph if blocked."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/ai/openin": {
+    "section": "components",
+    "slug": "openin",
+    "name": "OpenIn",
+    "title": "AI/OpenIn",
+    "group": "Conversation",
+    "package": "ai",
+    "component": "OpenIn",
+    "importFrom": "@elabs-ai/components-ai",
+    "docsId": "ai-openin--docs",
+    "file": "packages/ai/src/open-in-chat.stories.tsx",
+    "summary": "A menu that hands the current prompt off to an external chat product via a deep link.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "A menu that hands the current prompt off to an external chat product via a deep link.",
+      "category": "ai",
+      "relationships": {
+        "contains": ["OpenInTrigger", "OpenInContent", "OpenInItem", "OpenInLabel"],
+        "pairsWith": ["Composer", "PromptInput"]
+      },
+      "antiPatterns": [
+        "Adding a provider by pasting a new origin inline — every shipped https origin has to be allow-listed and documented (`pnpm check --rule remote-origins`).",
+        "Sending anything but the prompt — the deep link leaves your app, so it must not carry conversation or user data.",
+        "Presenting it as a primary action — it is an escape hatch beside the answer, not the way to continue the chat."
+      ]
+    },
+    "api": [
+      {
+        "name": "OpenIn",
+        "extends": ["ComponentProps<typeof DropdownMenu>"],
+        "props": [
+          {
+            "name": "query",
+            "optional": false,
+            "type": "string"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInChatGPT",
+        "extends": ["ComponentProps<typeof DropdownMenuItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInClaude",
+        "extends": ["ComponentProps<typeof DropdownMenuItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInContent",
+        "extends": ["ComponentProps<typeof DropdownMenuContent>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInCursor",
+        "extends": ["ComponentProps<typeof DropdownMenuItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInItem",
+        "extends": ["ComponentProps<typeof DropdownMenuItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInLabel",
+        "extends": ["ComponentProps<typeof DropdownMenuLabel>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInScira",
+        "extends": ["ComponentProps<typeof DropdownMenuItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInSeparator",
+        "extends": ["ComponentProps<typeof DropdownMenuSeparator>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInT3",
+        "extends": ["ComponentProps<typeof DropdownMenuItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInTrigger",
+        "extends": ["ComponentProps<typeof DropdownMenuTrigger>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInv0",
+        "extends": ["ComponentProps<typeof DropdownMenuItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "ai-openin--default",
+        "name": "Default",
+        "description": "The list of products. Ends open, so the axe run after the play checks the menu."
       }
     ],
     "block": null,
@@ -6098,7 +6394,7 @@
       {
         "id": "ai-selectiontoolbar--default",
         "name": "Default",
-        "description": "Default — select any text in the transcript to reveal the Quote toolbar."
+        "description": "Default — select any text in the transcript to reveal the Quote toolbar. Ends with a sentence selected, so the axe run after the play checks the toolbar."
       },
       {
         "id": "ai-selectiontoolbar--quote-into-composer",
@@ -6491,6 +6787,11 @@
         "description": "The frame and a page, both from stored data."
       },
       {
+        "id": "ai-site-frame--whole-page",
+        "name": "Whole Page",
+        "description": "A page with every kind of block. `renderSurfaceToHtml` writes this one as a document (#644)."
+      },
+      {
         "id": "ai-site-frame--two-pages",
         "name": "Two Pages",
         "description": "The same stored frame around two pages: a change of the navigation is a change of both."
@@ -6498,7 +6799,7 @@
       {
         "id": "ai-site-frame--keyboard",
         "name": "Keyboard",
-        "description": "Tab and Shift+Tab reach every link and control, in order. Each shows its focus, lies clear of the sticky header, and is large enough to hit."
+        "description": "Tab and Shift+Tab reach every link and control, in order. Each shows its focus, lies clear of the sticky header, and is large enough to hit. Without a group: a browser stops at a `<summary>` and skips what is closed, but the Tab key that `userEvent` plays knows neither."
       },
       {
         "id": "ai-site-frame--unknown-target",
@@ -6508,7 +6809,7 @@
       {
         "id": "ai-site-frame--phone-menu",
         "name": "Phone Menu",
-        "description": "In a narrow pane the navigation is in the menu. A link in it closes it."
+        "description": "In a narrow pane the navigation is in the menu."
       }
     ],
     "block": null,
@@ -7305,6 +7606,176 @@
     "block": null,
     "template": null
   },
+  "components/ai/voiceselector": {
+    "section": "components",
+    "slug": "voiceselector",
+    "name": "VoiceSelector",
+    "title": "AI/VoiceSelector",
+    "group": "Composer",
+    "package": "ai",
+    "component": "VoiceSelector",
+    "importFrom": "@elabs-ai/components-ai",
+    "docsId": "ai-voiceselector--docs",
+    "file": "packages/ai/src/voice-selector.stories.tsx",
+    "summary": "Voice picker for speech output — searchable list with per-voice attributes and preview.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "Voice picker for speech output — searchable list with per-voice attributes and preview.",
+      "category": "ai",
+      "relationships": {
+        "contains": [
+          "VoiceSelectorTrigger",
+          "VoiceSelectorContent",
+          "VoiceSelectorList",
+          "VoiceSelectorPreview"
+        ],
+        "pairsWith": ["AudioPlayer", "MicSelector"]
+      },
+      "antiPatterns": [
+        "Listing voices with no preview — a name tells the user nothing about how the voice sounds.",
+        "Auto-playing a preview on hover — playback is a click, not a pointer side effect.",
+        "Describing a voice by gender/age alone — the attributes are supplementary; the label is the identity."
+      ]
+    },
+    "api": [
+      {
+        "name": "VoiceSelector",
+        "extends": ["ComponentProps<typeof Dialog>"],
+        "props": [
+          {
+            "name": "value",
+            "optional": true,
+            "type": "string"
+          },
+          {
+            "name": "defaultValue",
+            "optional": true,
+            "type": "string"
+          },
+          {
+            "name": "onValueChange",
+            "optional": true,
+            "type": "(value: string | undefined) => void"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorAccent",
+        "extends": ["ComponentProps<\"span\">"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorAge",
+        "extends": ["ComponentProps<\"span\">"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorAttributes",
+        "extends": ["ComponentProps<\"div\">"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorBullet",
+        "extends": ["ComponentProps<\"span\">"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorContent",
+        "extends": ["ComponentProps<typeof DialogContent>"],
+        "props": [
+          {
+            "name": "title",
+            "optional": true,
+            "type": "ReactNode"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorDescription",
+        "extends": ["ComponentProps<\"span\">"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorDialog",
+        "extends": ["ComponentProps<typeof CommandDialog>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorEmpty",
+        "extends": ["ComponentProps<typeof CommandEmpty>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorGender",
+        "extends": ["ComponentProps<\"span\">"],
+        "props": [
+          {
+            "name": "value",
+            "optional": true,
+            "type": "\"male\" | \"female\" | \"transgender\" | \"androgyne\" | \"non-binary\" | \"intersex\""
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorGroup",
+        "extends": ["ComponentProps<typeof CommandGroup>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorInput",
+        "extends": ["ComponentProps<typeof CommandInput>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorItem",
+        "extends": ["ComponentProps<typeof CommandItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorList",
+        "extends": ["ComponentProps<typeof CommandList>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "ai-voiceselector--default",
+        "name": "Default",
+        "description": "The voice list. Ends open, so the axe run after the play checks the dialog."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
   "components/charts/analytics": {
     "section": "components",
     "slug": "analytics",
@@ -7843,7 +8314,7 @@
             "name": "offset",
             "optional": true,
             "type": "AreaStackOffset",
-            "description": "Streamgraph baseline (RM-029) — maps to `d3-shape`'s `stackOffsetNone` / `Silhouette` / `Wiggle` / `Expand`. Unset (default): no stacking — every child `Area` renders independently, exactly as today. Set it to stack every child `Area` (in JSX order) using that baseline; `\"silhouette\"` is the F16 lieflat \"Stream Ribbon\" look.",
+            "description": "Streamgraph baseline (RM-029) — maps to `d3-shape`'s `stackOffsetNone` / `Silhouette` / `Wiggle` / `Expand`. Unset (default): no stacking — every child `Area` renders independently, exactly as today. Set it to stack every child `Area` (in JSX order) using that baseline; `\"silhouette\"` is the F16 lieflat \"Stream Ribbon\" look. The bands are drawn on the chart's own y-axis, each `yAxisId` stacked by itself, and the axis fits them (a `YAxis domain` still wins). A `Line` child is not stacked. What the axis reads: - `\"none\"`: the running total. A band's upper edge is the sum up to it. - `\"expand\"`: each band's share of its row, 0 to 1. A `YAxis` prints percent unless it sets its own format; the tooltip keeps the raw values. - `\"silhouette\"` / `\"wiggle\"`: distance from a baseline that is centred or moves. Only a band's thickness is its value, so consider leaving the `YAxis` out.",
             "kind": "enum"
           },
           {
@@ -8209,6 +8680,13 @@
             "type": "SeriesSymbolsSpec",
             "description": "Placement/style wrapper over `showMarkers`/`markers` (RM-112) — same shape and resolution rule as `Line symbols` (shared helper, `resolveSeriesSymbols`): unset → no symbols; set without a `placement` on a series with more than 12 points → also no symbols (avoid symbols on a dense, regularly-sampled series); otherwise `placement` defaults `\"ends\"`, `style` defaults `\"hollow\"`. Setting this turns markers on regardless of `showMarkers`.",
             "kind": "object"
+          },
+          {
+            "name": "dimmed",
+            "optional": true,
+            "type": "boolean",
+            "description": "Draw this series as context around another one: it rests at a low opacity until the reader points at it or at its legend row. Its name label keeps full contrast. Default: `false`.",
+            "kind": "boolean"
           },
           {
             "name": "dashFromIndex",
@@ -8862,6 +9340,16 @@
         "description": ""
       },
       {
+        "id": "charts-areachart--stacked",
+        "name": "Stacked",
+        "description": "`offset=\"none\"`: the axis reads the running total, and every band stands on it. The first two series always sum to 100, so their edge lies on the reference line. New data moves the axis with the stack."
+      },
+      {
+        "id": "charts-areachart--stacked-to-full",
+        "name": "Stacked To Full",
+        "description": "`offset=\"expand\"`: each band's share of its row. The axis runs 0 to 100%."
+      },
+      {
         "id": "charts-areachart--streamgraph",
         "name": "Streamgraph",
         "description": "`AreaChart offset=\"silhouette\"` — three product lines composed into a streamgraph, centered around zero rather than a hard baseline. Band order (bottom → top) follows JSX order: desktop, tablet, mobile."
@@ -8926,11 +9414,11 @@
     "importFrom": "@elabs-ai/components-charts",
     "docsId": "charts-autochart--docs",
     "file": "packages/charts/src/auto-chart/auto-chart.stories.tsx",
-    "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart.",
+    "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
     "question": "",
     "about": "",
     "intent": {
-      "purpose": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart.",
+      "purpose": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
       "category": "chart",
       "relationships": {
         "usedInside": ["ChartFrame", "ChartCard"],
@@ -8953,8 +9441,8 @@
           {
             "name": "spec",
             "optional": false,
-            "type": "ChartSpec",
-            "description": "The serializable chart specification produced by an LLM tool-call. `spec.type` is optional; omit it and the data shape decides (see `explainChartType`). The full `ChartType` union AutoChart renders is: `line` | `area` | `bar` | `pie` | `scatter` | `radar` | `funnel` | `candlestick` | `heatmap` | `calendar` | `waterfall` | `dumbbell` | `unit` | `treemap` | `histogram` | `box` | `strip` | `bump` | `stream` | `diverging-bar` | `dual-axis` | `choropleth`. Anything else — including `network`, `parallel`, `tree` and `sankey`, which stay explicit-container-only — renders `ChartFallback` instead. That list is not hand-kept prose: `auto-chart.test.tsx` parses it back out of this comment and asserts it equals `CHART_TYPES`, so a type added to the union without being documented here fails the suite."
+            "type": "AnyChartSpec",
+            "description": "The serializable chart specification produced by an LLM tool-call. `spec.type` is optional; omit it and the data shape decides (see `explainChartType`). The full `ChartType` union AutoChart renders is: `line` | `area` | `bar` | `pie` | `scatter` | `radar` | `funnel` | `candlestick` | `heatmap` | `calendar` | `waterfall` | `dumbbell` | `unit` | `treemap` | `histogram` | `box` | `strip` | `bump` | `stream` | `diverging-bar` | `dual-axis` | `choropleth` | `parallel`. Three more types have a spec shape of their own, because connections do not fit rows and columns: `sankey` and `network` take `nodes` and `links`, `tree` takes rows with an `idKey` and a `parentKey`. Name the type; these three and `parallel` are never inferred. A link to a missing node, a duplicate id, or a loop where none is allowed renders `ChartFallback`; `validateChartSpec` says which. Any other type renders `ChartFallback` too. That list is not hand-kept prose: `auto-chart.test.tsx` parses it back out of this comment and asserts it equals `CHART_TYPES`, so a type added to the union without being documented here fails the suite."
           },
           {
             "name": "plotHeight",
@@ -9008,7 +9496,7 @@
             "name": "onDatapointClick",
             "optional": true,
             "type": "ChartDatapointClickHandler",
-            "description": "Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar, dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar). Absent on scatter/radar/candlestick — those containers don't accept it yet. Unset by default, so the default render stays byte-identical (#349's own rule: \"with it unset the chart renders exactly as before\")."
+            "description": "Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar, dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar, parallel, network, tree). A tree's `datum.data` is the row from the spec. Absent on scatter/radar/candlestick/sankey — those containers don't accept it yet. Unset by default, so the default render stays byte-identical (#349's own rule: \"with it unset the chart renders exactly as before\")."
           },
           {
             "name": "onSelectionIntent",
@@ -9211,6 +9699,86 @@
         "id": "charts-autochart--choropleth-spec-without-map",
         "name": "Choropleth Spec Without Map",
         "description": "A choropleth spec with no map cannot be drawn: `ChartFallback` says so."
+      },
+      {
+        "id": "charts-autochart--series-tones",
+        "name": "Series Tones",
+        "description": "A series names a theme role, never a colour. `positive` and `negative` share one lightness, so the negative series is hatched as well, and its legend swatch is hollow."
+      },
+      {
+        "id": "charts-autochart--series-tones-line",
+        "name": "Series Tones Line",
+        "description": "On a line, `negative` is dashed: hue is never the only cue."
+      },
+      {
+        "id": "charts-autochart--series-tones-area",
+        "name": "Series Tones Area",
+        "description": "An area takes the same dashed edge, and the same dashed key."
+      },
+      {
+        "id": "charts-autochart--series-tones-dual-axis",
+        "name": "Series Tones Dual Axis",
+        "description": "On two axes each key matches its mark: hollow for the hatched columns, dashed for the line."
+      },
+      {
+        "id": "charts-autochart--series-tones-scatter",
+        "name": "Series Tones Scatter",
+        "description": "Points have no line to dash: `negative` is a diamond, in the plot and in the key."
+      },
+      {
+        "id": "charts-autochart--series-tones-radar",
+        "name": "Series Tones Radar",
+        "description": "A radar outline is dashed for `negative`."
+      },
+      {
+        "id": "charts-autochart--bar-highlight",
+        "name": "Bar Highlight",
+        "description": "`highlight.categories` sets one bar apart; `labels.values` prints the number it is about."
+      },
+      {
+        "id": "charts-autochart--line-highlight",
+        "name": "Line Highlight",
+        "description": "`highlight.series` sets one line apart: the others stay readable as context."
+      },
+      {
+        "id": "charts-autochart--bar-hatched-plan",
+        "name": "Bar Hatched Plan",
+        "description": "`fillStyle: \"hatch\"` marks numbers of another kind — here a plan beside the actuals."
+      },
+      {
+        "id": "charts-autochart--sankey-spec",
+        "name": "Sankey Spec",
+        "description": "`type: \"sankey\"`: a quantity moving one way. The nodes have ids, the links refer to them. For plain relationships use a network; for one path through fixed stages a funnel."
+      },
+      {
+        "id": "charts-autochart--network-spec",
+        "name": "Network Spec",
+        "description": "`type: \"network\"`: who is connected to whom, loops allowed. `group` colours the nodes; a node with no `value` is sized by how many links it has."
+      },
+      {
+        "id": "charts-autochart--tree-spec",
+        "name": "Tree Spec",
+        "description": "`type: \"tree\"`: flat rows, one per node, each naming its parent. It shows membership only; when every branch has a size worth comparing use a treemap."
+      },
+      {
+        "id": "charts-autochart--parallel-spec",
+        "name": "Parallel Spec",
+        "description": "`type: \"parallel\"`: each series is an axis and each row a line across them. Use it to compare entities over three to six measures in different units. The rows alone would read as grouped bars, so the type has to be named."
+      },
+      {
+        "id": "charts-autochart--parallel-spec-with-gaps",
+        "name": "Parallel Spec With Gaps",
+        "description": "A row with no number on an axis keeps its line, broken at the gap; a number between two gaps is a dot. Its name and hover box say “no value”."
+      },
+      {
+        "id": "charts-autochart--network-spec-too-large",
+        "name": "Network Spec Too Large",
+        "description": "Past `STRUCTURED_SPEC_LIMITS` the chart says so instead of freezing the page."
+      },
+      {
+        "id": "charts-autochart--sankey-spec-with-loop",
+        "name": "Sankey Spec With Loop",
+        "description": "A flow that loops back has no left and right: `ChartFallback`, and `validateChartSpec` names the loop."
       }
     ],
     "block": null,
@@ -10136,6 +10704,14 @@
             "kind": "union"
           },
           {
+            "name": "highlightMode",
+            "optional": true,
+            "type": "\"ink\" | \"dim\"",
+            "description": "How `highlightKey` sets the hero apart. `\"ink\"` (default): the hero draws in `--chart-foreground` and the others from `palette`. `\"dim\"`: every bar keeps its own fill (and `fillStyle`), and the others step back to a low opacity — use it when the colour carries the series, as in a grouped or stacked chart. A function `highlightKey` that matches nothing dims the whole series.",
+            "defaultValue": "\"ink\"",
+            "kind": "enum"
+          },
+          {
             "name": "palette",
             "optional": true,
             "type": "ChartPalette",
@@ -10698,6 +11274,11 @@
         "id": "charts-barchart--diverging-decorated",
         "name": "Diverging — high decoration",
         "description": "#254: `Diverging` pinned to high decoration — the render path `Diverging`'s own lock cannot see. At `--decoration` 8-10 `bar.tsx` swaps the palette fill for a `url(#bp-series-…)` pattern (ADR 0011); this story proves that swap actually fires (not merely that a selector tolerates it) so the broadened `data-slot` selector above is verified on both render paths, not just one."
+      },
+      {
+        "id": "charts-barchart--highlight-dim",
+        "name": "Highlight Dim",
+        "description": "`highlightMode=\"dim\"` keeps every bar's own colour and lets the others step back, so a grouped chart can set one bar apart without losing which series is which."
       },
       {
         "id": "charts-barchart--highlight",
@@ -13297,6 +13878,16 @@
         "id": "charts-chartmultiples--shared-scale-multiples",
         "name": "Shared Scale Multiples",
         "description": "One shared scale: value labels paint on the first column only."
+      },
+      {
+        "id": "charts-chartmultiples--stacked-area-multiples",
+        "name": "Stacked Area Multiples",
+        "description": "Stacked areas: the shared scale fits the tallest stack, not the largest single series."
+      },
+      {
+        "id": "charts-chartmultiples--stacked-to-full-multiples",
+        "name": "Stacked To Full Multiples",
+        "description": "`offset=\"expand\"` in panels: every panel reads each band's share, 0 to 100%."
       },
       {
         "id": "charts-chartmultiples--sorted-with-baseline-multiples",
@@ -19525,6 +20116,13 @@
             "kind": "object"
           },
           {
+            "name": "dimmed",
+            "optional": true,
+            "type": "boolean",
+            "description": "Draw this series as context around another one: it rests at a low opacity until the reader points at it or at its legend row. Its name label keeps full contrast. Default: `false`.",
+            "kind": "boolean"
+          },
+          {
             "name": "dashFromIndex",
             "optional": true,
             "type": "number",
@@ -20122,6 +20720,11 @@
         "id": "charts-linechart--default",
         "name": "Default",
         "description": ""
+      },
+      {
+        "id": "charts-linechart--zoom-keeps-the-value-axis",
+        "name": "Zoom Keeps The Value Axis",
+        "description": "Zooming (pinch, Ctrl + wheel, `+` and `0`) moves the x axis only. The value axis keeps the range of all rows, so no pan can push the line off the plot."
       },
       {
         "id": "charts-linechart--with-reference-line",
@@ -21687,6 +22290,14 @@
             "kind": "union"
           },
           {
+            "name": "highlightMode",
+            "optional": true,
+            "type": "\"ink\" | \"dim\"",
+            "description": "How `highlightKey` sets the hero apart. `\"ink\"` (default): the hero draws in `--chart-foreground` and the others from `palette`. `\"dim\"`: every bar keeps its own fill (and `fillStyle`), and the others step back to a low opacity — use it when the colour carries the series, as in a grouped or stacked chart. A function `highlightKey` that matches nothing dims the whole series.",
+            "defaultValue": "\"ink\"",
+            "kind": "enum"
+          },
+          {
             "name": "palette",
             "optional": true,
             "type": "ChartPalette",
@@ -22504,7 +23115,31 @@
       ],
       "dataShapes": ["many numeric dimensions compared across entities at once"],
       "avoidWhen": "more than about 2 entities need per-entity detail — use small-multiple radar",
-      "avoidWhens": ["more than about 2 entities need per-entity detail — use small-multiple radar"]
+      "avoidWhens": [
+        "more than about 2 entities need per-entity detail — use small-multiple radar"
+      ],
+      "targets": [
+        {
+          "from": {
+            "prop": "entity"
+          },
+          "id": "entity",
+          "label": "Entity",
+          "max": 1,
+          "min": 1,
+          "role": "dimension"
+        },
+        {
+          "from": {
+            "prop": "dimensions"
+          },
+          "id": "axes",
+          "label": "Axes",
+          "max": 6,
+          "min": 3,
+          "role": "measure"
+        }
+      ]
     },
     "api": [
       {
@@ -24592,7 +25227,7 @@
             "name": "margin",
             "optional": true,
             "type": "Partial<Margin>",
-            "description": "Chart margins"
+            "description": "Chart margins. Default: 180 px left and right for the labels; below 768 px only what the names need, at most a quarter of the width per side."
           },
           {
             "name": "animationDuration",
@@ -24945,6 +25580,11 @@
         "id": "charts-sankeychart--pipeline",
         "name": "Pipeline",
         "description": ""
+      },
+      {
+        "id": "charts-sankeychart--phone-width",
+        "name": "Phone Width",
+        "description": "In a phone-sized box the labels take at most a quarter of the width per side. A long name is shortened; the hover box and the text a screen reader gets keep it in full. An explicit `margin` still wins."
       },
       {
         "id": "charts-sankeychart--threads",
@@ -27054,6 +27694,14 @@
             "type": "BarHighlightKey",
             "description": "Mark ONE bar as this series' \"hero\": it draws in `--chart-foreground` ink while every OTHER bar draws from `palette` instead of `fill` — lieflat's one-hero-bar-in-ink convention. A string/number is matched against the bar's category value; a function receives `(datum, index)`. Default: off (every bar draws `fill`).",
             "kind": "union"
+          },
+          {
+            "name": "highlightMode",
+            "optional": true,
+            "type": "\"ink\" | \"dim\"",
+            "description": "How `highlightKey` sets the hero apart. `\"ink\"` (default): the hero draws in `--chart-foreground` and the others from `palette`. `\"dim\"`: every bar keeps its own fill (and `fillStyle`), and the others step back to a low opacity — use it when the colour carries the series, as in a grouped or stacked chart. A function `highlightKey` that matches nothing dims the whole series.",
+            "defaultValue": "\"ink\"",
+            "kind": "enum"
           },
           {
             "name": "palette",
@@ -33524,7 +34172,7 @@
       {
         "id": "data-columnpicker--custom-label",
         "name": "Custom Label",
-        "description": "The trigger label is overridable when \"Columns\" is the wrong word for the domain."
+        "description": "The trigger label is overridable when \"Columns\" is the wrong word for the domain. Ends open, so the axe run after the play checks the menu."
       }
     ],
     "block": null,
@@ -34182,6 +34830,16 @@
         "description": "Tab into the grid, then use the arrow keys; Shift+arrows or a drag select a range."
       },
       {
+        "id": "data-datagrid--column-menu-open",
+        "name": "Column Menu Open",
+        "description": "The column menu (Alt+↓ on a header). Ends open, so the axe run checks the menu."
+      },
+      {
+        "id": "data-datagrid--cell-menu-open",
+        "name": "Cell Menu Open",
+        "description": "The right-click menu on a cell. Ends open, so the axe run checks the menu."
+      },
+      {
         "id": "data-datagrid--virtualized",
         "name": "Virtualized",
         "description": "20,000 rows, virtualized: arrow keys and Page Up / Down scroll the focused cell into view."
@@ -34199,7 +34857,7 @@
       {
         "id": "data-datagrid--filtering",
         "name": "Filtering",
-        "description": "Every header has a filter button: text conditions (Trade), a value checklist with counts (Desk, Side, Trader), number conditions (Quantity … P&L), dates with relative ranges (Trade date) and yes / no (Settled). The floating row under the headers filters as you type — try `>5000` in Quantity or `-1000..0` in P&L. Active filters show as chips above the grid."
+        "description": "Every header has a filter button: text conditions (Trade), a value checklist with counts (Desk, Side, Trader), number conditions (Quantity … P&L), dates with relative ranges (Trade date) and yes / no (Settled). The floating row under the headers filters as you type — try `>5000` in Quantity or `-1000..0` in P&L. Active filters show as chips above the grid. Ends with the Desk filter open, so the axe run after the play checks the panel."
       },
       {
         "id": "data-datagrid--filtering-large",
@@ -35108,6 +35766,16 @@
         "id": "data-datatable--exact-search",
         "name": "Exact Search",
         "description": "`searchMode=\"exact\"` matches a whole cell value (case-insensitive) instead of a substring: \"lyon\" finds Lyon, \"ly\" finds nothing."
+      },
+      {
+        "id": "data-datatable--bullet-cells",
+        "name": "Bullet Cells",
+        "description": "A bullet per row: the bar is the value, the tick its target. Every row shares one scale, so bars and ticks compare down the column. The second column adds bands; the last row has no target and draws no tick."
+      },
+      {
+        "id": "data-datatable--bullet-cells-past-the-range",
+        "name": "Bullet Cells Past The Range",
+        "description": "A fixed `range`, with numbers past it: an arrow outside the track instead of a full bar with the tick on its end, which would read as “target met”. The larger of two numbers past the same end stands further out."
       }
     ],
     "block": null,
@@ -35168,7 +35836,7 @@
       {
         "id": "data-facetfilter--with-selection",
         "name": "With Selection",
-        "description": "With a selection the trigger carries a count badge and the menu gains \"Clear filters\"."
+        "description": "With a selection the trigger carries a count badge and the menu gains \"Clear filters\". Ends open, so the axe run after the play checks the menu."
       },
       {
         "id": "data-facetfilter--toolbar-alignment",
@@ -44119,6 +44787,11 @@
         "description": ""
       },
       {
+        "id": "forms-select--open-list",
+        "name": "Open list with groups",
+        "description": "Every part of the list: group labels, a separator, a disabled option and the selected one. Ends open, so the axe run after the play checks the list."
+      },
+      {
         "id": "forms-select--clipped-value-gets-title",
         "name": "Clipped Value Gets Title",
         "description": "A long, composed value clipped by `line-clamp-1`, recovered on mouse hover by the automatic native `title` — the zero-extra-code path. The trigger measures its own content, so the `title` appears here and NOT on a short value (see `Default`, which has none). `aria-label` is on the trigger because the value is not a name: the `title` is a hover affordance, never the field's label."
@@ -45464,6 +46137,11 @@
         "id": "foundations-theming--dials",
         "name": "Orthogonal dials",
         "description": ""
+      },
+      {
+        "id": "foundations-theming--region-overlays",
+        "name": "Overlays in a themed region",
+        "description": "A dark region in a light page: what opens from the region keeps the region's look."
       }
     ],
     "block": null,
@@ -47581,7 +48259,7 @@
       {
         "id": "layout-sitenav--menu",
         "name": "Menu",
-        "description": "In a narrow bar the links move into the menu. Enter opens it, Escape closes it."
+        "description": "In a narrow bar the links move into the menu, a native `<details>`. Escape closes it."
       },
       {
         "id": "layout-sitenav--missing-target",
@@ -51403,6 +52081,11 @@
         "id": "navigation-navnotifications--custom-trigger-class",
         "name": "Custom Trigger Class",
         "description": "`className` styles the component ROOT — the bell trigger — and merges LAST, so a caller-supplied radius replaces the shipped `rounded-full`."
+      },
+      {
+        "id": "navigation-navnotifications--menu-open",
+        "name": "Menu Open",
+        "description": "The open list. Ends open, so the axe run after the play checks the entries."
       }
     ],
     "block": null,
@@ -52306,6 +52989,11 @@
         "id": "overlays-contextmenu--keyboard-focus-indicator",
         "name": "Keyboard focus",
         "description": "Locks WCAG 1.4.11 keyboard-focus contrast (#308): a menu item's `focus:bg-accent` fill alone is not a visible indicator (~1.17–1.40:1 against `--popover`). Moving focus with the keyboard must additionally paint a compound ring (`focus-ring-inset`): a real `boxShadow` layer, or a non-zero, non-`none` `outline`."
+      },
+      {
+        "id": "overlays-contextmenu--open-with-every-part",
+        "name": "Open, every part",
+        "description": "Every part in one menu, with the submenu open. Ends open, so the axe run after the play checks the contents."
       }
     ],
     "block": null,
@@ -52637,6 +53325,11 @@
         "id": "overlays-dropdownmenu--keyboard-focus-indicator",
         "name": "Keyboard focus",
         "description": "Locks WCAG 1.4.11 keyboard-focus contrast (#308): a menu item's `focus:bg-accent` fill alone measures ~1.17–1.40:1 against `--popover` in both themes — not a visible indicator. Moving focus with the keyboard must additionally paint a compound ring (`focus-ring-inset`): a real `boxShadow` layer, or a non-zero, non-`none` `outline`."
+      },
+      {
+        "id": "overlays-dropdownmenu--open-with-every-part",
+        "name": "Open, every part",
+        "description": "Every part in one menu, with the submenu open. Ends open, so the axe run after the play checks the contents."
       }
     ],
     "block": null,

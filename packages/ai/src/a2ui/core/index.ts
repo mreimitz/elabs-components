@@ -18,7 +18,16 @@ export {
   type A2uiColumnFormat,
   parseA2uiNamedFormat,
 } from "./binding";
-export * from "./resolve-bindings";
+export {
+  type A2uiBindingData,
+  type A2uiBindingError,
+  type A2uiBindingQuery,
+  type A2uiBindingResolver,
+  type A2uiCell,
+  type A2uiResolvedBindings,
+  type A2uiResolveOptions,
+  resolveBindings,
+} from "./resolve-bindings";
 export {
   A2UI_RICH_TEXT_SCHEMA,
   A2UI_RICH_TEXT_SUBSET,

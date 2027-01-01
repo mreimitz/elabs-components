@@ -395,6 +395,7 @@
                     "heatmap",
                     "histogram",
                     "line",
+                    "parallel",
                     "pie",
                     "radar",
                     "scatter",
@@ -448,6 +449,28 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "tone": {
+                            "enum": [
+                              "negative",
+                              "neutral",
+                              "positive",
+                              "series-1",
+                              "series-10",
+                              "series-11",
+                              "series-12",
+                              "series-2",
+                              "series-3",
+                              "series-4",
+                              "series-5",
+                              "series-6",
+                              "series-7",
+                              "series-8",
+                              "series-9"
+                            ]
+                          },
+                          "fillStyle": {
+                            "enum": ["hatch", "solid"]
                           },
                           "axis": {
                             "enum": ["left", "right"]
@@ -2142,6 +2165,31 @@
                     }
                   },
                   "required": ["gestures"],
+                  "additionalProperties": false
+                },
+                "highlight": {
+                  "type": "object",
+                  "properties": {
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          }
+                        ]
+                      }
+                    }
+                  },
                   "additionalProperties": false
                 },
                 "divergingCenter": {

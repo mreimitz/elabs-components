@@ -5,12 +5,10 @@
  *
  * Given a serializable `ChartSpec` (the shape an LLM tool-call emits),
  * AutoChart picks and renders the correct existing chart container.
- * Supports all twenty `ChartType` members (RM-038): the original Core-7
- * (line, area, bar, pie, scatter, radar, funnel) plus candlestick, heatmap,
- * calendar, waterfall, dumbbell, unit, treemap, histogram, box, strip, bump,
- * stream and diverging-bar. `network`/`parallel`/`tree`/`sankey` are
- * deliberately NOT in the union — see the `ChartType` docblock in
- * `./chart-spec` — and render `ChartFallback`.
+ * Supports every `ChartType` (`CHART_TYPES`) from a flat spec, and the specs
+ * made of connections — sankey, network, tree (#681) — which `StructuredChart`
+ * draws from their own shape, its code fetched on first use. Those three and
+ * `parallel` are never inferred: see the `ChartType` docblock in `./chart-spec`.
  *
  * Design constraints:
  * - Never throws — empty/malformed data and unsupported types → ChartFallback.
@@ -44,6 +42,7 @@ import type { ChartSelectionStatesResolver } from "../charts/chart-selection";
 import type { ChartSelectionIntentHandler } from "../charts/selection/types"; // Selection chrome — RM-145
 import { resolvePalette } from "../charts/chart-context";
 import { useChartValueFormatter } from "../charts/chart-formatters";
+import { parseDateValue } from "../charts/chart-x-value-utils";
 
 import {
   AreaChart,
@@ -73,6 +72,7 @@ import {
   type FunnelStage,
   Grid,
   HeatmapChart,
+  ParallelCoordinatesChart, // #681
   Line,
   LineChart,
   type OHLCDataPoint,
@@ -105,7 +105,7 @@ import {
   useChartFrameChrome,
   useChartFrameShowsChromeTitle,
 } from "../chart-frame/chart-frame-context";
-import type { BarSort } from "../charts/bar-stacking";
+import { type BarSort, orderBarRows } from "../charts/bar-stacking";
 import type { GridMode } from "../charts/grid";
 import type {
   ContainerLegendConfig,
@@ -127,6 +127,7 @@ import {
 } from "../charts/chart-breakpoint";
 
 import type {
+  AnyChartSpec,
   AxisSpec,
   ChartLabelsSpec,
   ChartSpec,
@@ -139,6 +140,24 @@ import type {
 // Choropleth — RM-124
 import type { FeatureCollection, Geometry } from "geojson";
 import type { SeriesSymbolsSpec } from "../charts/series-markers";
+import type { SeriesFillStyle } from "../charts/series-pattern";
+import type { BarProps } from "../charts/bar";
+import { arrangeBarGroups } from "../charts/bar-groups";
+import { spacedTopK } from "../charts/line";
+import { resolveChartValueFormatSpec } from "../charts/value-format";
+import { ChartDescriptionNoteContext } from "../charts/chart-a11y";
+import {
+  HIGHLIGHT_SERIES_TYPES,
+  highlightedMarkNames,
+  resolveSpecHighlight,
+  type SeriesHighlight,
+} from "./chart-spec-highlight";
+import {
+  isChartSeriesToken,
+  isChartTone,
+  isNegativeTone,
+  resolveChartTone,
+} from "../charts/chart-tone";
 import { ChartMultiples } from "../multiples/chart-multiples"; // ChartMultiples — RM-120
 import { ComposedChart } from "../charts/composed-chart"; // Dual-axis — RM-121
 import { SeriesBar } from "../charts/series-bar"; // Dual-axis — RM-121
@@ -150,14 +169,15 @@ import {
   readsAsBeforeAfterPair,
   readsAsTotalRow,
   secondCategoricalField,
+  isStructuredChartSpec,
 } from "./infer-chart-type";
+import { parallelSpecIssue } from "./parallel-spec";
+import { LoadedStructuredChart, preloadStructuredCharts } from "./structured-chart-loader";
+import { isStructuredSpecEmpty, structuredSpecIssue } from "./structured-spec";
 
 // ---------------------------------------------------------------------------
 // Palette cycling
 // ---------------------------------------------------------------------------
-
-/** Regex that matches only `var(--chart-N)` tokens (any positive integer N). */
-const CHART_TOKEN_RE = /^var\(--chart-[1-9]\d*\)$/;
 
 /** Series colour `index`: the categorical palette through `resolvePalette`, cycling all
  * twelve series colours (RM-186). */
@@ -167,13 +187,14 @@ function paletteColor(index: number): string {
 
 /**
  * Resolve a series color:
+ * - A named role (`tone`, #675) wins.
  * - Honor the spec color ONLY if it is a `var(--chart-N)` token.
- * - Anything else (raw hex, rgb, url, empty) → cycle palette by index.
+ * - Anything else (raw hex, rgb, url, empty) → cycle palette by index;
+ *   `validateChartSpec` is what reports it.
  */
-function resolveSeriesColor(specColor: string | undefined, index: number): string {
-  if (specColor && CHART_TOKEN_RE.test(specColor)) {
-    return specColor;
-  }
+function resolveSeriesColor(spec: ChartSeriesSpec, index: number): string {
+  if (isChartTone(spec.tone)) return resolveChartTone(spec.tone);
+  if (isChartSeriesToken(spec.color)) return spec.color;
   return paletteColor(index);
 }
 
@@ -185,15 +206,30 @@ interface NormalizedSeries {
   key: string;
   label: string;
   color: string;
+  /** `Bar fillStyle`; a negative tone is hatched unless the spec says otherwise (#675). */
+  fillStyle: SeriesFillStyle | undefined;
+  /** `Line` / `Area dashFromIndex`: a negative tone is dashed from its first point (#675). */
+  dashFromIndex: number | undefined;
+  /** The same cue where there is no bar and no line: a diamond point, a dashed radar outline. */
+  isNegative: boolean;
+  /** This series' part in `ChartSpec.highlight` (#674). Unset: nothing is highlighted. */
+  highlight: SeriesHighlight | undefined;
 }
 
-function normalizeSeries(series: Array<ChartSeriesSpec | string>): NormalizedSeries[] {
+function normalizeSeries(
+  series: Array<ChartSeriesSpec | string>,
+  highlightOf: ReturnType<typeof resolveSpecHighlight>,
+): NormalizedSeries[] {
   return series.map((s, i) => {
     const spec: ChartSeriesSpec = typeof s === "string" ? { key: s } : s;
     return {
       key: spec.key,
       label: spec.label ?? spec.key,
-      color: resolveSeriesColor(spec.color, i),
+      color: resolveSeriesColor(spec, i),
+      fillStyle: spec.fillStyle ?? (isNegativeTone(spec.tone) ? "hatch" : undefined),
+      dashFromIndex: isNegativeTone(spec.tone) ? 0 : undefined,
+      isNegative: isNegativeTone(spec.tone),
+      highlight: highlightOf?.(spec.key),
     };
   });
 }
@@ -214,7 +250,7 @@ function coerceDatesToDate(
   return data.map((row) => {
     const v = row[xKey];
     if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v)) {
-      const d = new Date(v);
+      const d = parseDateValue(v);
       if (!Number.isNaN(d.getTime())) {
         return { ...row, [xKey]: d };
       }
@@ -365,8 +401,12 @@ function usesLegendEngine(type: ChartType): boolean {
   return LEGEND_ENGINE_TYPES.has(type);
 }
 
+/** What a legend row needs of a series (or of a pie slice). */
+type AutoLegendItem = Pick<NormalizedSeries, "key" | "label" | "color"> &
+  Partial<Pick<NormalizedSeries, "fillStyle" | "dashFromIndex">>;
+
 interface AutoLegendProps {
-  series: NormalizedSeries[];
+  series: AutoLegendItem[];
   title?: ContainerLegendConfig["title"];
 }
 
@@ -450,7 +490,7 @@ function resolveAxisSpecProps(
     ticks?.filter((tick): tick is number => typeof tick === "number");
   const xTicks = x.ticks?.every((tick) => typeof tick === "number")
     ? numericTicks(x.ticks)
-    : x.ticks?.map((tick) => new Date(tick)).filter((date) => !Number.isNaN(date.getTime()));
+    : x.ticks?.map((tick) => parseDateValue(tick)).filter((date) => !Number.isNaN(date.getTime()));
   return {
     x: {
       domain: x.domain,
@@ -574,12 +614,20 @@ function renderDualAxisChart(
       {dual
         .filter((s) => s.mark === "column")
         .map((s) => (
-          <SeriesBar dataKey={s.key} fill={s.color} key={s.key} name={s.label} yAxisId={s.axis} />
+          <SeriesBar
+            dataKey={s.key}
+            fill={s.color}
+            fillStyle={s.fillStyle}
+            key={s.key}
+            name={s.label}
+            yAxisId={s.axis}
+          />
         ))}
       {dual
         .filter((s) => s.mark === "area")
         .map((s) => (
           <Area
+            dashFromIndex={s.dashFromIndex}
             dataKey={s.key}
             fill={s.color}
             key={s.key}
@@ -593,6 +641,7 @@ function renderDualAxisChart(
         .map((s) => (
           <Line
             curve={spec.curve}
+            dashFromIndex={s.dashFromIndex}
             dataKey={s.key}
             key={s.key}
             name={s.label}
@@ -893,6 +942,8 @@ function renderChart(
           {series.map((s) => (
             <Line
               curve={curve}
+              dashFromIndex={s.dashFromIndex}
+              dimmed={s.highlight?.dimmed}
               dataKey={s.key}
               key={s.key}
               stroke={s.color}
@@ -945,6 +996,8 @@ function renderChart(
           {series.map((s) => (
             <Area
               curve={curve}
+              dashFromIndex={s.dashFromIndex}
+              dimmed={s.highlight?.dimmed}
               dataKey={s.key}
               fill={s.color}
               key={s.key}
@@ -994,7 +1047,15 @@ function renderChart(
           {/* Gridlines run ACROSS the value axis, so they swap with orientation. */}
           <Grid horizontal={!isHorizontal} mode={axisProps.gridMode} vertical={isHorizontal} />
           {series.map((s) => (
-            <Bar key={s.key} dataKey={s.key} name={s.label} fill={s.color} lineCap="round" />
+            <Bar
+              key={s.key}
+              dataKey={s.key}
+              name={s.label}
+              fill={s.color}
+              fillStyle={s.fillStyle}
+              lineCap="round"
+              {...barMarkProps(spec, s, series, resolvedData)}
+            />
           ))}
           {isHorizontal ? <BarYAxis /> : <BarXAxis />}
           {/*
@@ -1084,7 +1145,10 @@ function renderChart(
               key={s.key}
               colorBy={spec.colorBy}
               dataKey={s.key}
+              name={s.label}
               fill={s.color}
+              // #675: no ring, so a small diamond does not read as a round dot.
+              {...(s.isNegative ? { shape: "diamond" as const, strokeWidth: 0 } : {})}
               // Labels — RM-110 (priority defaults to `spec.size.key` inside
               // `Scatter` itself when `size` is set and `points.priorityKey`
               // is not — see `scatter.tsx`'s `effectiveLabels`.)
@@ -1125,6 +1189,7 @@ function renderChart(
       const radarData: RadarData[] = series.map((s) => ({
         label: s.label,
         color: s.color,
+        ...(s.isNegative ? { outline: "dashed" as const } : {}),
         values: Object.fromEntries(
           resolvedData.map((row) => {
             const v = row[s.key];
@@ -1191,7 +1256,7 @@ function renderChart(
       const closeKey = named("close");
       const ohlc: OHLCDataPoint[] = timeCoercedData
         .map((row) => ({
-          date: row[x] instanceof Date ? (row[x] as Date) : new Date(String(row[x] ?? "")),
+          date: parseDateValue(row[x] instanceof Date ? row[x] : String(row[x] ?? "")),
           open: numberAt(row, openKey),
           high: numberAt(row, highKey),
           low: numberAt(row, lowKey),
@@ -1492,7 +1557,15 @@ function renderChart(
           >
             <Grid mode={axisProps.gridMode} vertical />
             {series.map((s) => (
-              <Bar key={s.key} dataKey={s.key} name={s.label} fill={s.color} lineCap="butt" />
+              <Bar
+                key={s.key}
+                dataKey={s.key}
+                name={s.label}
+                fill={s.color}
+                fillStyle={s.fillStyle}
+                lineCap="butt"
+                {...barMarkProps(spec, s, series, resolvedData)}
+              />
             ))}
             <BarYAxis />
             <ChartTooltip {...tooltipSpecProps(spec)} />
@@ -1520,7 +1593,16 @@ function renderChart(
           legend={containerLegend}
         >
           <Grid horizontal mode={axisProps.gridMode} />
-          <Bar dataKey={valueKey} name={valueLabel} fill={color} lineCap="round" labels zeroLine />
+          <Bar
+            dataKey={valueKey}
+            name={valueLabel}
+            fill={color}
+            fillStyle={series[0]?.fillStyle}
+            lineCap="round"
+            labels
+            zeroLine
+            {...(series[0] ? barMarkProps(spec, series[0], series, resolvedData) : {})}
+          />
           <BarXAxis />
           <YAxis formatValue={yFormat} {...axisProps.y} />
           <ChartTooltip {...tooltipSpecProps(spec)} />
@@ -1545,6 +1627,26 @@ function renderChart(
     // Choropleth — RM-124
     case "choropleth": {
       return renderChoroplethChart(spec, series, plotHeight, yFormat);
+    }
+
+    // Parallel coordinates — #681: `x` names the entity, each series is an axis.
+    case "parallel": {
+      return (
+        <ParallelCoordinatesChart
+          plotHeight={plotHeight}
+          data={resolvedData}
+          entity={x}
+          dimensions={series.map((s) => ({
+            key: s.key,
+            label: s.label,
+            format: spec.valueFormat,
+          }))}
+          accessibleLabel={spec.title}
+          accessibleDescription={spec.description ?? spec.altText}
+          copyValueOnActivate={copyValueOnActivate}
+          onDatapointClick={links.onDatapointClick}
+        />
+      );
     }
 
     // ── Unsupported / deferred ────────────────────────────────────────────────
@@ -1604,16 +1706,22 @@ export interface AutoChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "ti
    * `line` | `area` | `bar` | `pie` | `scatter` | `radar` | `funnel` |
    * `candlestick` | `heatmap` | `calendar` | `waterfall` | `dumbbell` |
    * `unit` | `treemap` | `histogram` | `box` | `strip` | `bump` | `stream` |
-   * `diverging-bar` | `dual-axis` | `choropleth`.
+   * `diverging-bar` | `dual-axis` | `choropleth` | `parallel`.
    *
-   * Anything else — including `network`, `parallel`, `tree` and `sankey`, which
-   * stay explicit-container-only — renders `ChartFallback` instead.
+   * Three more types have a spec shape of their own, because connections do not
+   * fit rows and columns: `sankey` and `network` take `nodes` and `links`,
+   * `tree` takes rows with an `idKey` and a `parentKey`. Name the type; these
+   * three and `parallel` are never inferred. A link to a missing node, a
+   * duplicate id, or a loop where none is allowed renders `ChartFallback`;
+   * `validateChartSpec` says which.
+   *
+   * Any other type renders `ChartFallback` too.
    *
    * That list is not hand-kept prose: `auto-chart.test.tsx` parses it back out
    * of this comment and asserts it equals `CHART_TYPES`, so a type added to the
    * union without being documented here fails the suite.
    */
-  spec: ChartSpec;
+  spec: AnyChartSpec;
   /**
    * Height of the drawing area only; the title and legend stack around it.
    * A number of pixels, `{ aspect }` (width / height), or a per-breakpoint
@@ -1662,8 +1770,9 @@ export interface AutoChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "ti
   /**
    * Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that
    * family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar,
-   * dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar).
-   * Absent on scatter/radar/candlestick — those containers don't accept it yet.
+   * dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar,
+   * parallel, network, tree). A tree's `datum.data` is the row from the spec.
+   * Absent on scatter/radar/candlestick/sankey — those containers don't accept it yet.
    * Unset by default, so the default render stays byte-identical (#349's own rule:
    * "with it unset the chart renders exactly as before").
    */
@@ -1725,6 +1834,9 @@ function resolveSpecSelection(
   };
 }
 
+/** What the flat-spec hooks read while a structured spec is on screen (#681). */
+const NO_FLAT_SPEC: ChartSpec = { data: [], x: "", series: [] };
+
 /**
  * AutoChart — smart, data-driven chart renderer.
  *
@@ -1736,7 +1848,7 @@ function resolveSpecSelection(
  */
 export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function AutoChart(
   {
-    spec,
+    spec: anySpec,
     plotHeight,
     height,
     loading = false,
@@ -1753,6 +1865,19 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
   ref,
 ) {
   const { t } = useLocale();
+  // Structured specs — #681: drawn by `StructuredChart` below. The hooks still
+  // run, over a flat spec with nothing in it.
+  const structured = isStructuredChartSpec(anySpec) ? anySpec : null;
+  const spec = isStructuredChartSpec(anySpec) ? NO_FLAT_SPEC : anySpec;
+  const structuredIssue = useMemo(
+    () => (structured ? structuredSpecIssue(structured) : null),
+    [structured],
+  );
+  // Fetch the code while the data is still loading, so the reader waits once.
+  const needsStructuredChart = structured !== null;
+  useEffect(() => {
+    if (needsStructuredChart) void preloadStructuredCharts();
+  }, [needsStructuredChart]);
   // RM-117: inside a ChartFrame, the spec's title, notes, byline and source
   // join the frame's own header/footer (the frame's own props win). No-op
   // outside a frame — see the standalone title paragraph below.
@@ -1762,10 +1887,10 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
   // goes missing, it only yields once something else is genuinely showing it.
   const showsChromeTitle = useChartFrameShowsChromeTitle();
   useChartFrameChrome({
-    title: spec.title,
-    notes: spec.notes,
-    byline: spec.byline,
-    source: spec.source,
+    title: anySpec.title,
+    notes: anySpec.notes,
+    byline: anySpec.byline,
+    source: anySpec.source,
   });
   // `height` is the deprecated alias; `plotHeight` wins when both are set.
   if (height !== undefined) {
@@ -1806,10 +1931,25 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
   // A spec that is still ARRIVING (an agent streaming an A2UI surface) has `data` before it has
   // `series`, or neither yet. These run above the guards below, so they must take a partial spec
   // without throwing; the guards then draw the empty box until the rest lands.
-  const series = useMemo(
-    () => normalizeSeries(Array.isArray(spec.series) ? spec.series : []),
-    [spec.series],
-  );
+  const highlightType = spec.highlight ? highlightChartType(spec) : null;
+  const series = useMemo(() => {
+    const specSeries = Array.isArray(spec.series) ? spec.series : [];
+    const keys = specSeries.map((s) => (typeof s === "string" ? s : s.key));
+    // Read against the WHOLE data, once: every panel of a facet then dims alike.
+    const highlightOf = highlightType
+      ? resolveSpecHighlight(spec.highlight, {
+          type: highlightType,
+          x: spec.x,
+          // A diverging bar that is not a stack draws its first series only.
+          seriesKeys:
+            highlightType === "diverging-bar" && spec.stacked !== "diverging"
+              ? keys.slice(0, 1)
+              : keys,
+          rows: Array.isArray(spec.data) ? spec.data : [],
+        })
+      : null;
+    return normalizeSeries(specSeries, highlightOf);
+  }, [spec.series, spec.highlight, spec.data, spec.x, spec.stacked, highlightType]);
   const timeCoercedData = useMemo(
     () => coerceDatesToDate(Array.isArray(spec.data) ? spec.data : [], spec.x),
     [spec.data, spec.x],
@@ -1830,6 +1970,56 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
       >
         <span className="sr-only">{t("charts.chart.loading")}</span>
         <Skeleton className="size-full" />
+      </div>
+    );
+  }
+
+  // Structured specs — #681
+  if (structured) {
+    const empty = isStructuredSpecEmpty(structured);
+    if (empty || structuredIssue) {
+      if (!empty && structuredIssue) {
+        const { path, message } = structuredIssue;
+        warnChartOnce(
+          `AutoChart.${structured.type}:${path}:${message}`,
+          `[AutoChart] "${structured.type}" spec, ${path}: ${message}.`,
+        );
+      }
+      return (
+        <ChartFallback
+          ref={ref}
+          kind={empty ? "empty" : "unsupported"}
+          message={
+            !empty && structuredIssue?.code === "too-large" ? t("charts.chart.tooLarge") : undefined
+          }
+          className={cn("w-full", className)}
+          style={fallbackStyle}
+          {...props}
+        />
+      );
+    }
+    const chart = (
+      <LoadedStructuredChart
+        spec={structured}
+        plotHeight={effectivePlotHeight}
+        copyValueOnActivate={copyValueOnActivate}
+        onDatapointClick={onDatapointClick}
+      />
+    );
+    return (
+      <div
+        ref={ref}
+        className={cn("flex w-full flex-col", fillsFrame && "h-full min-h-0", className)}
+        {...props}
+      >
+        {structured.title && !showsChromeTitle ? (
+          <p className="mb-1 text-subtitle text-foreground">{structured.title}</p>
+        ) : null}
+        <AutoChartErrorBoundary
+          fallback={<ChartFallback message="Unable to display this chart" style={fallbackStyle} />}
+        >
+          {fillsFrame ? <div className="min-h-0 flex-1">{chart}</div> : chart}
+        </AutoChartErrorBoundary>
       </div>
     );
   }
@@ -1927,6 +2117,22 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
     );
   }
 
+  // Parallel coordinates — #681
+  const parallelProblem = type === "parallel" ? parallelSpecIssue(spec) : null;
+  if (parallelProblem) {
+    const { message } = parallelProblem;
+    warnChartOnce(`AutoChart.parallel:${message}`, `[AutoChart] ${message}.`);
+    return (
+      <ChartFallback
+        ref={ref}
+        kind="unsupported"
+        className={cn("w-full", className)}
+        style={fallbackStyle}
+        {...props}
+      />
+    );
+  }
+
   // ── Legend items ───────────────────────────────────────────────────────────
   // Pie/donut slices are colored by DATA ROW (the `x` value), not by series, so
   // the legend must map each slice label to its palette color. Every other chart
@@ -1940,7 +2146,7 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
             row[spec.x] != null,
         )
       : spec.data;
-  const legendItems: NormalizedSeries[] =
+  const legendItems: AutoLegendItem[] =
     type === "pie"
       ? pieRows.map((row, i) => ({
           key: `${String(row[spec.x] ?? i)}-${i}`,
@@ -2003,6 +2209,12 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
           label: s.label,
           color: s.color,
           value: Number.NaN,
+          // The same swatches the containers' own legends draw: hollow for hatched bars,
+          // dashed for a dashed line or area.
+          ...(type === "bar" && s.fillStyle === "hatch" ? { marker: "hollow" as const } : {}),
+          ...((type === "line" || type === "area") && s.dashFromIndex === 0
+            ? { marker: "dashed" as const }
+            : {}),
         })),
         showValue: legendConfig?.values === true,
         title: legendConfig?.title as string | undefined,
@@ -2055,6 +2267,15 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
           usesLegendEngine(type) ? showLegend : undefined,
         )
       );
+    // Around every chart, not only a highlighted one: a wrapper that came and went with the
+    // field would remount the chart and replay its entrance.
+    if (chartNode !== null && !(spec.facet && FACETED_CHART_TYPES.has(type))) {
+      chartNode = (
+        <HighlightNote series={series} rows={spec.data} x={spec.x}>
+          {chartNode}
+        </HighlightNote>
+      );
+    }
   } catch {
     return (
       <ChartFallback
@@ -2123,6 +2344,45 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
     </div>
   );
 });
+
+// Highlight — #674
+/** The chart type `highlight` is read for; `null` while the spec is still arriving. */
+function highlightChartType(spec: ChartSpec): ChartType | null {
+  if (spec.type) return HIGHLIGHT_SERIES_TYPES.has(spec.type) ? spec.type : null;
+  if (!Array.isArray(spec.data) || spec.data.length === 0) return null;
+  if (!Array.isArray(spec.series) || spec.series.length === 0) return null;
+  return inferChartType(spec);
+}
+
+/**
+ * Says what `highlight` sets apart at the end of the description of the chart inside: the
+ * emphasis is ink only, so a screen reader would never hear of it.
+ */
+function HighlightNote({
+  series,
+  rows,
+  x,
+  children,
+}: {
+  series: readonly NormalizedSeries[];
+  rows: readonly Record<string, unknown>[];
+  x: string;
+  children: ReactNode;
+}) {
+  const { t, locale } = useLocale();
+  const names = highlightedMarkNames(series, rows, x);
+  const list = (items: string[]) =>
+    new Intl.ListFormat(locale, { type: "conjunction" }).format(items);
+  const note = !names
+    ? undefined
+    : names.series.length > 0 && names.categories.length > 0
+      ? t("charts.highlight.marksIn", {
+          series: list(names.series),
+          categories: list(names.categories),
+        })
+      : t("charts.highlight.marks", { marks: list([...names.series, ...names.categories]) });
+  return <ChartDescriptionNoteContext value={note}>{children}</ChartDescriptionNoteContext>;
+}
 
 // ChartMultiples — RM-120
 /** Spec types `ChartSpec.facet` applies to (the rest ignore it). */
@@ -2227,19 +2487,27 @@ function FacetedAutoChart({
       sort={facet.sort}
       xDataKey={spec.x}
     >
-      {(panel) =>
-        renderChart(
+      {(panel) => {
+        const panelSeries = bySeries
+          ? visibleSeries.filter((s) => s.key === panel.key)
+          : visibleSeries;
+        const chart = renderChart(
           type,
           { ...spec, data: panel.data, facet: undefined, title: panel.title },
-          bySeries ? visibleSeries.filter((s) => s.key === panel.key) : visibleSeries,
+          panelSeries,
           panel.data,
           panel.data,
           undefined,
           yFormat,
           copyValueOnActivate,
           links,
-        )
-      }
+        );
+        return (
+          <HighlightNote series={panelSeries} rows={panel.data} x={spec.x}>
+            {chart}
+          </HighlightNote>
+        );
+      }}
     </ChartMultiples>
   );
   if (!facetLegend) return grid;
@@ -2296,5 +2564,65 @@ function barRichnessProps(spec: ChartSpec) {
       ? { key: spec.comparison.key, label: spec.comparison.label }
       : undefined,
     comparisonLabel: spec.labels?.comparison,
+  };
+}
+
+// Marks — #674
+/** `Bar highlightKey` of a series that steps back as a whole. */
+const NO_BAR = () => false;
+
+/** `highlight` and `labels.values` as the props of one `Bar`. Neither set: no props. */
+function barMarkProps(
+  spec: ChartSpec,
+  own: NormalizedSeries,
+  series: readonly NormalizedSeries[],
+  rows: Record<string, unknown>[],
+): Pick<BarProps, "highlightKey" | "highlightMode" | "labels" | "valueFormat"> {
+  const { highlight } = own;
+  const highlightKey = highlight?.dimmed ? NO_BAR : highlight?.isHighlighted;
+  return {
+    ...(highlightKey ? { highlightKey, highlightMode: "dim" as const } : {}),
+    ...barValueLabelProps(spec, own.key, series, rows),
+  };
+}
+
+/** `ChartSpec.labels.values` → `Bar labels`: which bars print their value, and how. */
+function barValueLabelProps(
+  spec: ChartSpec,
+  key: string,
+  series: readonly NormalizedSeries[],
+  rows: Record<string, unknown>[],
+): Pick<BarProps, "labels" | "valueFormat"> {
+  const values = spec.labels?.values;
+  if (!values) return {};
+  let valueFormat = values.format ?? spec.valueFormat;
+  if (valueFormat !== undefined && spec.currency) {
+    const format = resolveChartValueFormatSpec(valueFormat);
+    if (format.style === "currency") valueFormat = { currency: spec.currency, ...format };
+  }
+  if (values.placement === "all") return { labels: "outside", valueFormat };
+
+  // "first" and "last" mean the bars as drawn, so order the rows as BarChart does.
+  const ordered = orderBarRows(rows, {
+    sort: spec.sort as BarSort | undefined,
+    keys: series.map((s) => s.key),
+    stacked: Boolean(spec.stacked),
+  });
+  const drawn = (
+    spec.groupBy ? arrangeBarGroups(ordered, spec.groupBy, spec.x, false) : [...ordered]
+  ).filter((row) => typeof row[key] === "number");
+  const picked =
+    values.placement === "peaks"
+      ? spacedTopK(
+          drawn.map((row) => row[key] as number),
+          values.count ?? 1,
+          // Bars stand apart already; a line needs the wider default gap.
+          values.minGap ?? 1,
+        )
+      : [values.placement === "first" ? 0 : drawn.length - 1];
+  const labelled = new Set(picked.map((i) => drawn[i]));
+  return {
+    labels: { placement: "outside", filter: (row) => labelled.has(row) },
+    valueFormat,
   };
 }

@@ -294,6 +294,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                 "heatmap",
                 "histogram",
                 "line",
+                "parallel",
                 "pie",
                 "radar",
                 "scatter",
@@ -350,6 +351,30 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                       },
                       label: {
                         type: "text",
+                      },
+                      tone: {
+                        type: "string",
+                        enum: [
+                          "negative",
+                          "neutral",
+                          "positive",
+                          "series-1",
+                          "series-10",
+                          "series-11",
+                          "series-12",
+                          "series-2",
+                          "series-3",
+                          "series-4",
+                          "series-5",
+                          "series-6",
+                          "series-7",
+                          "series-8",
+                          "series-9",
+                        ],
+                      },
+                      fillStyle: {
+                        type: "string",
+                        enum: ["hatch", "solid"],
                       },
                       axis: {
                         type: "string",
@@ -2131,6 +2156,31 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                 },
               },
               requiredProperties: ["gestures"],
+            },
+            highlight: {
+              type: "object",
+              properties: {
+                series: {
+                  type: "array",
+                  items: {
+                    type: "text",
+                  },
+                },
+                categories: {
+                  type: "array",
+                  items: {
+                    type: "any",
+                    anyOf: [
+                      {
+                        type: "text",
+                      },
+                      {
+                        type: "number",
+                      },
+                    ],
+                  },
+                },
+              },
             },
             divergingCenter: {
               type: "text",
@@ -4810,7 +4860,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       source: "builtin",
       summary:
         "The frame of the site: the header and footer around every page. One tree per site, stored beside the pages.",
-      rendering: "client",
+      rendering: "server",
       props: {},
       commonProps: false,
       slots: {
@@ -4883,7 +4933,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       source: "@elabs-ai/components-ui",
       summary:
         "The top of every page: the site's name and its navigation, which moves into a menu on a phone.",
-      rendering: "client",
+      rendering: "server",
       props: {
         actions: {
           type: "array",

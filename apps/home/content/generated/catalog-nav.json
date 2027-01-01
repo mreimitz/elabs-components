@@ -2697,6 +2697,14 @@
   },
   {
     "section": "components",
+    "slug": "micselector",
+    "name": "MicSelector",
+    "group": "Composer",
+    "package": "ai",
+    "component": "MicSelector"
+  },
+  {
+    "section": "components",
     "slug": "modelpicker",
     "name": "ModelPicker",
     "group": "Core",
@@ -2766,6 +2774,14 @@
     "group": "Forms",
     "package": "ui",
     "component": "NumberInput"
+  },
+  {
+    "section": "components",
+    "slug": "openin",
+    "name": "OpenIn",
+    "group": "Conversation",
+    "package": "ai",
+    "component": "OpenIn"
   },
   {
     "section": "components",
@@ -3766,6 +3782,14 @@
     "group": "Forms",
     "package": "ui",
     "component": "VirtualSelect"
+  },
+  {
+    "section": "components",
+    "slug": "voiceselector",
+    "name": "VoiceSelector",
+    "group": "Composer",
+    "package": "ai",
+    "component": "VoiceSelector"
   },
   {
     "section": "components",
