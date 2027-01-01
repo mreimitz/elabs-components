@@ -65,6 +65,7 @@ import { activityColorScale, type ActivityColorScale } from "../core/activity-co
 import { discoverGraph } from "../core/discover-graph";
 import type { FilterSpec } from "../core/filter-log";
 import type { EventLog, EventRow } from "../core/types";
+import { objectId } from "../object-id";
 import { formatDurationMs } from "../process-map/map-model";
 import { fillLabel } from "../variant-explorer/variant-explorer-model";
 import {
@@ -275,19 +276,6 @@ function buildTicks(
       label: model.x === "relative" ? formatDurationMs(value) : formatDate(value, dateOpts),
     };
   });
-}
-
-/** Stable per-object numbers, so a `drawSignature` can name "this data" cheaply. */
-const objectIds = new WeakMap<object, number>();
-let nextObjectId = 1;
-function objectId(value: object): number {
-  let id = objectIds.get(value);
-  if (id === undefined) {
-    id = nextObjectId;
-    nextObjectId += 1;
-    objectIds.set(value, id);
-  }
-  return id;
 }
 
 const EMPTY_IDS: readonly string[] = Object.freeze([]);

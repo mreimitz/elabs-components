@@ -333,7 +333,9 @@ export const MetricCard = forwardRef<HTMLDivElement, MetricCardProps>(function M
             <span className="shrink-0 text-muted-foreground [&_svg]:size-4">{icon}</span>
           ) : null}
         </div>
-        <div className="flex items-baseline gap-2">
+        {/* `flex-wrap`: in a narrow tile the delta moves under the value as one piece. Without it
+            the delta breaks at its space, or the card's own overflow cuts its last character. */}
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           {loading ? (
             <Skeleton className={emphasis === "headline" ? "h-9 w-28" : "h-8 w-24"} />
           ) : canCopyExact ? (

@@ -319,3 +319,27 @@ export const SizeLarge: Story = {
     sparkline: <TrendStub />,
   },
 };
+
+/** Tiles too narrow for value and delta side by side: the delta moves below, whole (#495). */
+export const NarrowTiles: Story = {
+  render: () => (
+    <div className="flex flex-wrap items-start gap-3">
+      {["w-36", "w-40", "w-52"].map((width) => (
+        <div key={width} className={`grid gap-3 ${width}`}>
+          <MetricCard
+            label="Annual recurring revenue"
+            value="$48.2M"
+            delta="+$3.2M"
+            deltaDirection="up"
+          />
+          <MetricCard
+            label="Net revenue retention"
+            value="118.4%"
+            delta="-0.9 pts"
+            deltaDirection="down"
+          />
+        </div>
+      ))}
+    </div>
+  ),
+};
