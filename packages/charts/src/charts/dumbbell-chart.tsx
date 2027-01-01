@@ -1978,7 +1978,6 @@ const DumbbellChartBase = forwardRef<HTMLDivElement, DumbbellChartResolvedProps>
     // nothing to add to: the headers take their room inside the given box.
     // Vertical `orientation` (dumbbell only) is unaffected — see
     // `hasHorizontalGroupHeaders` above.
-    const plotBox = { aspectRatio, plotHeight, defaultPlotHeight: DEFAULT_CHART_PLOT_HEIGHT };
     const hostPlotHeight = useChartHostPlotHeight();
     const framePlotHeight = useChartFramePlotHeight();
     let heightOverridePx: number | undefined;
