@@ -682,9 +682,18 @@ function withRanges(schema, ranges, used, key = "") {
   return out;
 }
 
+/** What a prop's `refersTo` may name (`A2uiReferenceKind` in spec.ts). */
+const REFERENCE_KINDS = ["page", "anchor", "asset"];
+
 /** A prop schema as a profile publishes it: closed at every depth, free strings are `text`. */
 function closedSchema(schema, path, refuse, opts) {
   const out = { ...schema };
+  if (schema.refersTo !== undefined) {
+    if (!REFERENCE_KINDS.includes(schema.refersTo))
+      refuse(path, `has an unknown "refersTo" — use ${REFERENCE_KINDS.join(", ")}`);
+    if (schema.type !== "string" || !schema.pattern)
+      refuse(path, 'has a "refersTo", so it needs "type": "string" and a "pattern"');
+  }
   if (schema.enum) return out;
   if (schema.anyOf) {
     out.anyOf = schema.anyOf.map((alt) => closedSchema(alt, path, refuse, opts));
@@ -735,6 +744,9 @@ export function buildProfile(source, manifest, definitions) {
   for (const [name, limit] of Object.entries({ id: idMaxLength, title: titleMaxLength }))
     if (!(Number.isInteger(limit) && limit > 0))
       throw new Error(`${where}: "limits.${name}" must be a whole number above 0`);
+  const stamp = { profile: source.profile, profileVersion: source.profileVersion };
+  if (!/^(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}$/.test(stamp.profileVersion))
+    throw new Error(`${where}: "profileVersion" must be MAJOR.MINOR.PATCH`);
   for (const [type, src] of Object.entries(source.components)) {
     const refuse = (path, why) => {
       throw new Error(`${where}: "${type}${path ? `.${path}` : ""}" ${why}`);
@@ -812,7 +824,7 @@ export function buildProfile(source, manifest, definitions) {
       children: src.children !== false,
       parents: src.parents,
       idMaxLength,
-      ...(src.parents.length ? {} : { titleMaxLength }),
+      ...(src.parents.length ? {} : { titleMaxLength, stamp }),
       events: {},
       guidance: { use: src.guidance.use, avoid: src.guidance.avoid },
     };
@@ -850,8 +862,7 @@ export function buildProfile(source, manifest, definitions) {
   if (!Object.values(components).some((entry) => entry.parents.length === 0))
     throw new Error(`${where}: no entry is a root ("parents": [])`);
   return {
-    profile: source.profile,
-    profileVersion: source.profileVersion,
+    ...stamp,
     components: sortKeys(components),
   };
 }

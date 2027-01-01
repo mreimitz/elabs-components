@@ -227,9 +227,73 @@ const catalog = createA2uiCatalog(
 <A2uiSurface surface={tree} catalog={catalog} />;
 ```
 
+Every stored tree carries a **stamp**, the rules it was written against:
+
+```json
+{ "a2ui": "1", "profile": "site-safe", "profileVersion": "1.0.0", "root": { "type": "Page" } }
+```
+
+A tree without it is refused as `missing-stamp`. `stampProfileVersion` returns a stamped copy, so
+a host stamps, validates, then writes:
+
+```tsx
+import { stampProfileVersion } from "@elabs-ai/components-ai/a2ui/core";
+
+const stamped = stampProfileVersion(tree, SITE_SAFE_PROFILE);
+const result = validateA2uiSurface(stamped, SITE_SAFE_PROFILE.components);
+if (result.ok) await save(stamped);
+```
+
+`profileVersion` is the version of the profile's rules, not of the package:
+
+| Part  | Goes up when                                                                        |
+| ----- | ----------------------------------------------------------------------------------- |
+| Major | Some tree that validated before no longer does.                                     |
+| Minor | Every tree that validated before still does, and some new ones do too.              |
+| Patch | The same trees validate. Only words changed, such as a description or the guidance. |
+
+A tree with an older stamp is checked against the current rules. A newer major version is refused
+as `unsupported-version`, another profile's name as `wrong-profile`. `stampProfileVersion` leaves
+such a stamp as it is, so it cannot hide the problem. In the general catalog both fields are
+optional and not checked.
+
 The same contract ships as JSON Schema, `@elabs-ai/components-ai/a2ui/site-safe.schema.json`.
 From a terminal, use `brand-ui a2ui catalog --profile site-safe`, and the same flag on `schema`
 and `validate`.
+
+### Links and assets that do not exist
+
+The tree alone cannot show that it points at a deleted page. Pass what exists as `context`, and
+the validator reports a missing target with its path: `unknown-page`, `unknown-anchor` or
+`unknown-asset`.
+
+```ts
+const result = validateA2uiSurface(tree, SITE_SAFE_PROFILE.components, {
+  context: {
+    currentPage: "pricing",
+    pages: [
+      { id: "home", route: "/", anchors: [] },
+      { id: "pricing", route: "/pricing", anchors: ["plans"] },
+    ],
+    assets: { "ws/pass-rate": { kind: "chart" } },
+  },
+});
+result.references; // "checked", or "not-run" without a context
+```
+
+- **List every page**, the one being checked too. Name that one in `currentPage`: its anchors are
+  the element `id`s in the tree, so a stale list cannot hide a broken link.
+- **Without a context** the result of a profile says `references: "not-run"`. `ok` then means well
+  formed, not that the links work.
+- **Two elements with the same `id`** are a `duplicate-id` error, with or without a context.
+- **Existing is not the same as allowed.** Whether a reader may see an asset is your app's call.
+- **Marking a prop.** A catalog prop says what it names with `refersTo: "page"`, `"anchor"` or
+  `"asset"`. An anchor belongs to the page prop beside it, in the same object, or else to the page
+  being checked. The blocks in the profile today name no page or asset, so the checks have nothing
+  to report until a block does.
+
+JSON Schema cannot express these rules; only the validator checks them. From a terminal, put the
+same object in a file: `brand-ui a2ui validate page.json --profile site-safe --context site.json`.
 
 ## Extend it with your own types
 
@@ -332,12 +396,12 @@ follow-up questions as `Button`s so the conversation keeps going.
 
 > **Generated** by `pnpm gen` from the CLI's a2ui module — edit there, not here.
 
-| Command                                                         | What it does                                                                                                                                                                                                                                                                                                |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `brand-ui a2ui catalog [<Type>] [--profile site-safe] [--json]` | Lists every type an agent may emit in a surface — props with enums and defaults, required props, events (`on.click` → the host action), whether it takes children — or the full entry for one type. `--profile site-safe` lists the blocks a stored website page may use, with slots, parents and guidance. |
-| `brand-ui a2ui schema [--profile site-safe]`                    | Prints the A2UI surface v1 JSON Schema (draft 2020-12; also published as `@elabs-ai/components-ai/a2ui/schema.json`) — feed it to a structured-output mode. With `--profile site-safe`, the page schema (`@elabs-ai/components-ai/a2ui/site-safe.schema.json`).                                             |
-| `brand-ui a2ui validate <file> [--profile site-safe] [--json]`  | Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface.                            |
-| `brand-ui a2ui example`                                         | Prints a small valid surface (Card → Grid of MetricCards → Button with an `on.click` action) to start from.                                                                                                                                                                                                 |
+| Command                                                                           | What it does                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `brand-ui a2ui catalog [<Type>] [--profile site-safe] [--json]`                   | Lists every type an agent may emit in a surface — props with enums and defaults, required props, events (`on.click` → the host action), whether it takes children — or the full entry for one type. `--profile site-safe` lists the blocks a stored website page may use, with slots, parents and guidance.                                                                                                                            |
+| `brand-ui a2ui schema [--profile site-safe]`                                      | Prints the A2UI surface v1 JSON Schema (draft 2020-12; also published as `@elabs-ai/components-ai/a2ui/schema.json`) — feed it to a structured-output mode. With `--profile site-safe`, the page schema (`@elabs-ai/components-ai/a2ui/site-safe.schema.json`).                                                                                                                                                                        |
+| `brand-ui a2ui validate <file> [--profile site-safe [--context <file>]] [--json]` | Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface. `--context` names a JSON file with the site's `pages` and `assets`; without it the output says that page links and asset references were not checked. |
+| `brand-ui a2ui example`                                                           | Prints a small valid surface (Card → Grid of MetricCards → Button with an `on.click` action) to start from.                                                                                                                                                                                                                                                                                                                            |
 
 {/* brand-ui:gen:a2ui:end */}
 

@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 
 import { build as bundle } from "esbuild";
 
+import { validateSurface } from "../lib/a2ui.mjs";
 import { loadDefinitionsSnapshot } from "../lib/core.mjs";
 import { buildProfile, SITE_SAFE_SOURCE_PATH } from "../scripts/gen-a2ui-catalog.mjs";
 
@@ -19,6 +20,7 @@ const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const BIN = fileURLToPath(new URL("../bin/brand-ui.mjs", import.meta.url));
 const readJson = (path) => JSON.parse(readFileSync(join(REPO_ROOT, path), "utf8"));
 const source = readJson(SITE_SAFE_SOURCE_PATH);
+const STAMP = { a2ui: "1", profile: source.profile, profileVersion: source.profileVersion };
 const manifest = readJson("brand-ui.manifest.json");
 const definitions = loadDefinitionsSnapshot(REPO_ROOT);
 
@@ -78,6 +80,13 @@ test("the published site-safe set has no open prop, no way to style and no free 
   assert.doesNotMatch(text, /"style":\{(?!"type":"string","enum")/);
 });
 
+test("a prop's `refersTo` reaches the built profile, nested too", () => {
+  const asset = { type: "string", pattern: "^ws/", refersTo: "asset" };
+  const src = { type: "object", properties: { asset } };
+  const built = build({ Hero: hero({ slots: {}, props: { src } }) });
+  assert.deepEqual(built.Hero.props.src.properties.asset, asset);
+});
+
 test("limits reach every entry, and ranges every number of a nested prop", () => {
   const built = build({});
   for (const [type, entry] of Object.entries(built)) assert.equal(entry.idMaxLength, 128, type);
@@ -90,6 +99,33 @@ test("limits reach every entry, and ranges every number of a nested prop", () =>
     () => buildProfile({ ...source, limits: { id: 128 } }, manifest, definitions),
     /"limits\.title" must be a whole number above 0/,
   );
+});
+
+test("the stamp a tree needs sits on the root type; the source version must be full semver", () => {
+  const { profile, profileVersion } = source;
+  const built = build({});
+  assert.deepEqual(built.Page.stamp, { profile, profileVersion });
+  assert.equal(built.AssetFrame.stamp, undefined);
+  for (const version of ["1.0", "v1.0.0", "01.0.0", undefined])
+    assert.throws(
+      () => buildProfile({ ...source, profileVersion: version }, manifest, definitions),
+      /"profileVersion" must be MAJOR\.MINOR\.PATCH/,
+    );
+});
+
+test("the CLI judges an envelope as the library does", () => {
+  // The library and both published schemas run these in `site-safe.test.tsx`.
+  const { ENVELOPES } = readJson("packages/ai/src/a2ui/surface-envelopes.fixtures.json");
+  const problems = (tree, profile) =>
+    validateSurface(tree, profile).errors.map((e) => `${e.code}@${e.path}`);
+  for (const { name, envelope, siteSafe, general } of ENVELOPES) {
+    assert.deepEqual(
+      problems({ ...envelope, root: { type: "Page" } }, "site-safe"),
+      siteSafe,
+      name,
+    );
+    assert.deepEqual(problems({ ...envelope, root: { type: "Stack" } }), general, name);
+  }
 });
 
 test("an entry that leaves something open or contradictory stops the build", () => {
@@ -134,6 +170,14 @@ test("an entry that leaves something open or contradictory stops the build", () 
       /"Hero\.ratio" has a range for "size", which is no number/,
     ],
     [{ children: true }, /takes children, but no entry names it as a parent/],
+    [
+      { props: { to: { type: "string", pattern: "^x$", refersTo: "pages" } } },
+      /"Hero\.to" has an unknown "refersTo" — use page, anchor, asset/,
+    ],
+    [
+      { props: { to: { type: "string", refersTo: "page" } } },
+      /"Hero\.to" has a "refersTo", so it needs "type": "string" and a "pattern"/,
+    ],
   ];
   for (const [extra, message] of refused)
     assert.throws(
@@ -177,13 +221,44 @@ test("brand-ui a2ui --profile site-safe: schema, catalog and validate", () => {
   try {
     const file = join(dir, "page.json");
     const validate = (root, ...args) => {
-      writeFileSync(file, JSON.stringify({ a2ui: "1", root }));
+      writeFileSync(file, JSON.stringify({ ...STAMP, root }));
       return run("validate", file, "--json", ...args);
     };
     const card = { type: "Card", children: ["Fine in the general catalog"] };
     assert.equal(validate(card).status, 0);
     assert.equal(validate(card, "--profile", "site-safe").status, 1);
     assert.equal(validate({ type: "Page" }, "--profile", "site-safe").status, 0);
+    writeFileSync(file, JSON.stringify({ a2ui: "1", root: { type: "Page" } }));
+    const unstamped = run("validate", file, "--profile", "site-safe");
+    assert.equal(unstamped.status, 1);
+    assert.match(unstamped.stdout, /profileVersion +missing-stamp +"profileVersion" is required/);
+
+    // --context: the site's pages and assets (#658).
+    const site = join(dir, "site.json");
+    const withContext = (context, ...args) => {
+      writeFileSync(site, JSON.stringify(context));
+      return run("validate", file, "--context", site, ...args);
+    };
+    const profile = ["--profile", "site-safe"];
+    const context = { pages: [{ id: "home", anchors: [] }], assets: {} };
+    const status = (result) => JSON.parse(result.stdout).references;
+    assert.equal(status(validate({ type: "Stack" })), undefined);
+    assert.equal(status(validate({ type: "Page" }, ...profile)), "not-run");
+    assert.equal(status(withContext(context, ...profile, "--json")), "checked");
+    assert.match(run("validate", file, ...profile).stdout, /were not checked: pass --context/);
+    assert.doesNotMatch(withContext(context, ...profile).stdout, /not checked/);
+    for (const [bad, message] of [
+      [{ assets: {} }, /needs "pages"/],
+      [{ pages: [{ id: "home" }], assets: {} }, /needs "pages"/],
+      [{ pages: [] }, /needs "assets"/],
+    ]) {
+      const result = withContext(bad, ...profile);
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, message);
+    }
+    assert.match(withContext(context).stderr, /--context goes with validate and --profile/);
+    assert.match(run("validate", file, ...profile, "--context").stderr, /needs a <file>/);
+    assert.match(run("validate", file, ...profile, "--context=nope.json").stderr, /not found/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -209,7 +284,7 @@ test("@elabs-ai/components-ai/a2ui/core runs in Node with nothing installed besi
   const code = result.outputFiles[0].text;
   const core = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
   const { components } = core.SITE_SAFE_PROFILE;
-  const check = (root) => core.validateA2uiSurface({ a2ui: "1", root }, components);
+  const check = (root) => core.validateA2uiSurface({ ...STAMP, root }, components);
   assert.equal(check({ type: "Page" }).ok, true);
   assert.equal(check({ type: "Page", props: { className: "x" } }).ok, false);
 });

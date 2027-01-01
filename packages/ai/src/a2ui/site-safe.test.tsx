@@ -4,6 +4,8 @@ import Ajv2020 from "ajv/dist/2020";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 
+import siteSafeSchema from "../../schemas/a2ui-surface.site-safe.v1.schema.json";
+import generalSchema from "../../schemas/a2ui-surface.v1.schema.json";
 import { A2uiSurface } from "./a2ui-surface";
 import {
   A2UI_MAX_DEPTH,
@@ -11,10 +13,12 @@ import {
   type A2uiPropSchema,
   buildA2uiSurfaceSchema,
   SITE_SAFE_PROFILE,
+  stampProfileVersion,
   validateA2uiSurface,
 } from "./core-entry";
 import { A2UI_CATALOG_SCHEMA, type A2uiSurfaceSpec } from "./core";
 import { SITE_SAFE_UI_BINDINGS } from "./site-safe-bindings";
+import { ENVELOPES } from "./surface-envelopes.fixtures.json";
 import { createA2uiCatalog, defineA2uiType } from "./ui-catalog";
 
 /**
@@ -63,7 +67,8 @@ const PROFILES: [string, A2uiCatalogSchema][] = [
   ["a profile with slots", SLOTS],
 ];
 
-const page = (...children: unknown[]) => ({ a2ui: "1", root: { type: "Page", children } });
+const ENVELOPE = { a2ui: "1", profile: "site-safe", profileVersion: "1.0.0" };
+const page = (...children: unknown[]) => ({ ...ENVELOPE, root: { type: "Page", children } });
 const problems = (tree: unknown, catalog = SITE) =>
   validateA2uiSurface(tree, catalog).errors.map((e) => `${e.code}@${e.path}`);
 const compile = (catalog: A2uiCatalogSchema) =>
@@ -231,7 +236,7 @@ describe.each(PROFILES)("random trees: %s", (_name, catalog) => {
   const draw = (seed: number) => {
     const r = random(seed);
     const places: Places = { closed: [], strict: [] };
-    const tree: Obj = { a2ui: "1", title: "T", root: element("Page", catalog, r, places) };
+    const tree: Obj = { ...ENVELOPE, title: "T", root: element("Page", catalog, r, places) };
     places.closed.push(tree);
     return { r, places, tree };
   };
@@ -314,8 +319,8 @@ describe("the known custom-colour routes (#637)", () => {
 
 describe("composition", () => {
   it("the root is a Page, alone, in a closed envelope", () => {
-    expect(problems({ a2ui: "1", root: chart({}) })).toEqual(["invalid-root@root"]);
-    expect(problems({ a2ui: "1", root: "text" })).toEqual(["invalid-root@root"]);
+    expect(problems({ ...ENVELOPE, root: chart({}) })).toEqual(["invalid-root@root"]);
+    expect(problems({ ...ENVELOPE, root: "text" })).toEqual(["invalid-root@root"]);
     expect(problems({ ...page(), className: "x" })).toEqual(["invalid-root@className"]);
     expect(problems(page({ type: "Page" }))).toEqual(["parent-violation@root.children[0]"]);
     expect(problems(page("text"))).toEqual(["parent-violation@root.children[0]"]);
@@ -347,6 +352,84 @@ describe("composition", () => {
     expect(problems(hero("a".repeat(41)), SLOTS)).toEqual([
       "invalid-value@root.children[0].props.title",
     ]);
+  });
+});
+
+/** The same fixtures run through the CLI in `packages/cli/test/a2ui-site-safe.test.mjs`. */
+describe("the envelope: the validator and the published schema agree", () => {
+  const ajv = new Ajv2020({ strict: false });
+  const site = ajv.compile(siteSafeSchema);
+  const general = ajv.compile(generalSchema);
+
+  it.each(ENVELOPES)("site-safe: $name", ({ envelope, siteSafe }) => {
+    const tree = { ...envelope, root: { type: "Page" } };
+    expect(problems(tree)).toEqual(siteSafe);
+    expect(site(tree)).toBe(!siteSafe.length);
+  });
+
+  it.each(ENVELOPES)("general: $name", ({ envelope, general: expected }) => {
+    const tree = { ...envelope, root: { type: "Stack" } };
+    expect(problems(tree, A2UI_CATALOG_SCHEMA)).toEqual(expected);
+    expect(general(tree)).toBe(!expected.length);
+  });
+
+  it("names both versions when the stamp is too new", () => {
+    const { errors } = validateA2uiSurface({ ...page(), profileVersion: "2.1.0" }, SITE);
+    expect(errors[0]!.message).toBe(
+      "the tree was written against site-safe 2.1.0, a newer major version than this library knows (1.0.0); update the library",
+    );
+  });
+
+  it("an older major version is checked against the current rules", () => {
+    const stamp = { profile: "site-safe", profileVersion: "12.0.0" };
+    const v12 = { ...SITE, Page: { ...SITE.Page!, stamp } };
+    const accepts = compile(v12);
+    for (const [profileVersion, ok] of [
+      ["1.0.0", true],
+      ["9.9.9", true],
+      ["12.3.0", true],
+      ["13.0.0", false],
+      ["120.0.0", false],
+    ] as const) {
+      const tree = { ...page(), profileVersion };
+      expect(validateA2uiSurface(tree, v12).ok, profileVersion).toBe(ok);
+      expect(accepts(tree), profileVersion).toBe(ok);
+      const broken = { ...page({ type: "Slider" }), profileVersion };
+      expect(problems(broken, v12)).toContain("unknown-type@root.children[0].type");
+    }
+  });
+});
+
+describe("stampProfileVersion", () => {
+  const stamp = (tree: unknown, profile = SITE_SAFE_PROFILE) => stampProfileVersion(tree, profile);
+
+  it("turns an unstamped tree into a valid one and leaves the input alone", () => {
+    const tree = Object.freeze({ a2ui: "1", title: "T", root: { type: "Page" } });
+    const stamped = stamp(tree);
+    expect(stamped).toEqual({ ...ENVELOPE, title: "T", root: { type: "Page" } });
+    expect(problems(stamped)).toEqual([]);
+    expect(tree).toEqual({ a2ui: "1", title: "T", root: { type: "Page" } });
+  });
+
+  it("brings an older stamp up to date", () => {
+    const next = { ...SITE_SAFE_PROFILE, profileVersion: "2.1.0" };
+    expect(stamp(page(), next)).toEqual({ ...page(), profileVersion: "2.1.0" });
+  });
+
+  it.each([
+    { profile: "other" },
+    { profile: null },
+    { profileVersion: "2.0.0" },
+    { profileVersion: "v1" },
+    { profileVersion: 1 },
+  ])("keeps a stamp the profile refuses: %j", (wrong) => {
+    const tree = { ...page(), ...wrong };
+    expect(stamp(tree)).toEqual(tree);
+    expect(validateA2uiSurface(stamp(tree), SITE).ok).toBe(false);
+  });
+
+  it.each([null, "text", 1, [[]]])("returns %j, which is no tree, as it is", (value) => {
+    expect(stamp(value)).toBe(value);
   });
 });
 
