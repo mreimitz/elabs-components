@@ -324,6 +324,22 @@ jobs:
           echo "deploying $tag ($(git rev-parse --short HEAD))"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
+      # Vercel builds from the uploaded files, without git, so what changed since the release
+      # before is worked out here and uploaded with them (apps/docs/.storybook/main.ts reads it).
+      # It only feeds the New / Modified / Related marks in the sidebar: if it fails, the
+      # deploy goes on and the marks are absent. It runs from a folder of its own, so
+      # nothing but the result is added to what is deployed.
+      - name: What changed since the release before
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          dir="$RUNNER_TEMP/release-changes"
+          mkdir -p "$dir"
+          cp scripts/release-changes.mjs "$dir/"
+          npm install --prefix "$dir" --no-audit --no-fund typescript@5
+          node "$dir/release-changes.mjs" "$GITHUB_WORKSPACE" > "$dir/changes.json"
+          mv "$dir/changes.json" apps/docs/.storybook/release-changes.json
+
       - name: Deploy to production
         id: deploy
         run: |
