@@ -410,7 +410,10 @@ export function Line(rawProps: LineProps) {
     [dataKey, yScale],
   );
 
-  const hasDashTail = resolveDashTailBounds(dashFromIndex, data.length);
+  // Dashed from the first point: the whole path is one dashed stroke, so it needs no measured
+  // length and a still (server) render draws it too.
+  const fullyDashed = dashFromIndex === 0;
+  const hasDashTail = !fullyDashed && resolveDashTailBounds(dashFromIndex, data.length);
   const fadeSides = resolveFadeSides(fadeEdges);
   const lineStroke = fadeSides.any ? `url(#${gradientId})` : stroke;
   const fadeStops = fadeSides.any ? fadeGradientStops(fadeSides) : null;
@@ -418,7 +421,7 @@ export function Line(rawProps: LineProps) {
     chartPhase === "revealing" || chartPhase === "ready" || chartPhase === "exitingReady";
   let visibleStroke = "transparent";
   if (showSeriesStroke && !hasDashTail) {
-    visibleStroke = lineStroke;
+    visibleStroke = fullyDashed ? (dashStroke ?? lineStroke) : lineStroke;
   }
   // `outline` halo (RM-112): `true` → 2px on each side, a number → that many px.
   const outlineWidth = outline === true ? 2 : outline === false ? 0 : outline;
@@ -485,7 +488,7 @@ export function Line(rawProps: LineProps) {
           defined={resolvedNulls === "gap" ? isDefined : undefined}
           innerRef={pathRef}
           stroke={visibleStroke}
-          strokeDasharray={bpDashArray}
+          strokeDasharray={fullyDashed ? dashArray : bpDashArray}
           strokeLinecap="round"
           strokeWidth={strokeWidth}
           x={(d) => xScale(xAccessor(d)) ?? 0}
@@ -494,7 +497,7 @@ export function Line(rawProps: LineProps) {
 
         <SeriesDashTailOverlay
           dashArray={dashArray}
-          dashFromIndex={dashFromIndex}
+          dashFromIndex={hasDashTail ? dashFromIndex : undefined}
           dashStroke={dashStroke ?? lineStroke}
           data={data}
           innerHeight={innerHeight}
