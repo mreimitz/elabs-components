@@ -4,6 +4,7 @@ import { Area as VisxArea } from "@visx/shape";
 import { type ReactNode, useEffect } from "react";
 import { warnChartOnce } from "./chart-breakpoint";
 import { useChartStable, useYScale } from "./chart-context";
+import { useDimmedUnlessSelected } from "./chart-selection";
 import { type CurveAlias, type CurveFactory, resolveCurve } from "./curve-types";
 import { SeriesHoverDim } from "./series-hover-dim";
 import {
@@ -26,7 +27,8 @@ export interface AreaBandProps {
   /**
    * Bracket the band between `highKey` and one fixed value instead of a second series: a
    * number (a target, a threshold), or `"zero"` for the value-axis zero line. The value axis
-   * grows to include it. `lowKey` is ignored when set.
+   * grows to include it, except in a `ComposedChart` with `yAxes`, which sets its own axes.
+   * `lowKey` is ignored when set.
    */
   from?: "zero" | number;
   /**
@@ -141,7 +143,7 @@ export function AreaBand({
   negativeFill,
   negativeFillStyle = "hatch",
   nulls: nullsProp,
-  dimmed,
+  dimmed: dimmedProp,
   curve = "monotone",
   yAxisId,
   className,
@@ -149,6 +151,7 @@ export function AreaBand({
   const { renderData, xScale, xAccessor, innerWidth, innerHeight, lines, chartPhase } =
     useChartStable();
   const yScale = useYScale(yAxisId);
+  const dimmed = useDimmedUnlessSelected(dimmedProp);
   const seriesMode = useChartSeriesMode();
   const nulls = nullsProp ?? seriesMode.nulls ?? "gap";
   const id = useSvgId();

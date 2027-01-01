@@ -656,7 +656,8 @@ export interface ChartSpec {
    * (cost, waiting time), swap the tones: `above: "negative", below: "positive"`. One shading
    * per chart reads best; for a plain threshold without shading use `annotations`. In an `area`
    * chart the shading replaces the wash under that series. A stacked area draws totals, not
-   * single series, and ignores it.
+   * single series, and ignores it; so does a series that a `window` analytic with `replace`
+   * stands in for.
    */
   fillBetween?: ChartSpecFillBetween[];
 

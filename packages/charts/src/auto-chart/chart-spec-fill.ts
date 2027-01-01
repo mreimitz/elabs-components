@@ -28,14 +28,57 @@ export interface SpecFill {
   target: { value: number; label?: string } | { seriesKey: string; label: string };
   above: { color: string; style: SeriesFillStyle };
   below: { color: string; style: SeriesFillStyle };
+  /** `false` when the samples leave nothing to shade: one point, or all of them on the target. */
+  hasArea: boolean;
 }
 
 const toneOf = (value: unknown, fallback: ChartTone): ChartTone =>
   isChartTone(value) ? value : fallback;
 
 /**
+ * The series a moving average stands in for (`analytics: [{ kind: "window", replace: true }]`).
+ * They are not drawn, so there is nothing to shade. Without `of` the average reads the first
+ * series of its chart, which in a panel per series is every one.
+ */
+export function replacedSeriesKeys(spec: ChartSpec, seriesKeys: readonly string[]): Set<string> {
+  const analytics: unknown = spec.analytics;
+  const replaced = new Set<string>();
+  if (!Array.isArray(analytics)) return replaced;
+  const isPanelPerSeries = typeof spec.facet?.by === "object";
+  for (const analytic of analytics) {
+    if (analytic?.kind !== "window" || analytic.replace !== true) continue;
+    const isNamed = Boolean(analytic.of) && analytic.of !== "all";
+    const keys = isNamed ? [analytic.of] : isPanelPerSeries ? seriesKeys : seriesKeys.slice(0, 1);
+    for (const key of keys) replaced.add(key);
+  }
+  return replaced;
+}
+
+/** Do the samples of the two edges enclose anything? */
+function enclosesArea(
+  rows: readonly Record<string, unknown>[],
+  seriesKey: string,
+  target: SpecFill["target"],
+  nulls: ChartSpec["nulls"],
+): boolean {
+  const offsets = rows.map((row) => {
+    const high = row?.[seriesKey];
+    const low = "value" in target ? target.value : row?.[target.seriesKey];
+    return typeof high === "number" && typeof low === "number" ? high - low : undefined;
+  });
+  // Only a gap keeps two samples apart; the other modes draw across a missing one.
+  const isGap = (nulls ?? "gap") === "gap";
+  const samples = isGap ? offsets : offsets.filter((offset) => offset !== undefined);
+  if (!isGap && samples.length < offsets.length) return offsets.length > 1;
+  return samples.some((offset, i) => {
+    const next = samples[i + 1];
+    return offset !== undefined && next !== undefined && (offset !== 0 || next !== 0);
+  });
+}
+
+/**
  * The entries of `fillBetween` this chart draws. An entry that is malformed, that names a
- * series the chart does not draw, or whose target the axis cannot show draws nothing — the
+ * series the chart does not draw (or that a moving average replaces), or whose target the axis cannot show draws nothing — the
  * validator says so.
  */
 export function resolveSpecFills(
@@ -49,14 +92,19 @@ export function resolveSpecFills(
   if (!Array.isArray(entries) || !FILL_BETWEEN_TYPES.has(type)) return [];
   if (type === "area" && spec.stacked) return [];
   const labelOf = new Map(series.map(({ key, label }) => [key, label]));
-  const hasValues = (key: string) =>
+  const replaced = replacedSeriesKeys(
+    spec,
+    series.map(({ key }) => key),
+  );
+  const isDrawn = (key: string) =>
+    !replaced.has(key) &&
     rows.some((row) => typeof row?.[key] === "number" && Number.isFinite(row[key]));
 
   const drawn = new Set<string>();
   return entries.flatMap((entry): SpecFill[] => {
     if (typeof entry !== "object" || entry === null) return [];
     const { series: seriesKey, to, above, below, label } = entry as Record<string, unknown>;
-    if (typeof seriesKey !== "string" || !hasValues(seriesKey)) return [];
+    if (typeof seriesKey !== "string" || !isDrawn(seriesKey)) return [];
     const seriesLabel = labelOf.get(seriesKey);
     if (seriesLabel === undefined) return [];
 
@@ -67,7 +115,7 @@ export function resolveSpecFills(
       target = { value: to, label: ownLabel };
     } else {
       const otherKey = (to as { series?: unknown } | null | undefined)?.series;
-      if (typeof otherKey !== "string" || otherKey === seriesKey || !hasValues(otherKey)) return [];
+      if (typeof otherKey !== "string" || otherKey === seriesKey || !isDrawn(otherKey)) return [];
       const otherLabel = labelOf.get(otherKey);
       if (otherLabel === undefined) return [];
       target = { seriesKey: otherKey, label: ownLabel ?? otherLabel };
@@ -90,6 +138,7 @@ export function resolveSpecFills(
         target,
         above: { color: resolveChartTone(aboveTone), style: hatchAbove ? "hatch" : "solid" },
         below: { color: resolveChartTone(belowTone), style: hatchAbove ? "solid" : "hatch" },
+        hasArea: enclosesArea(rows, seriesKey, target, spec.nulls),
       },
     ];
   });

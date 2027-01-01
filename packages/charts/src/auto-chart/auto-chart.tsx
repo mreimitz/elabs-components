@@ -1004,7 +1004,9 @@ function renderChart(
               dataKey={s.key}
               fill={s.color}
               // The shading to the target takes the place of the wash down to the axis.
-              fillOpacity={fills.some((fill) => fill.seriesKey === s.key) ? 0 : undefined}
+              fillOpacity={
+                fills.some((fill) => fill.hasArea && fill.seriesKey === s.key) ? 0 : undefined
+              }
               key={s.key}
               stroke={s.color}
               symbols={symbols}
@@ -2260,6 +2262,9 @@ function highlightChartType(spec: ChartSpec): ChartType | null {
 /** Opacity of the solid side: a wash that keeps the lines and the grid readable. */
 const FILL_BETWEEN_OPACITY = 0.3;
 
+/** Words `ReferenceLine label` reads as an instruction; SVG drops the space that makes them text. */
+const LABEL_KEYWORDS = new Set(["none", "value", "computation"]);
+
 /** The shadings of `fillBetween`, and a dashed line for each named fixed target. */
 function fillBands(
   fills: readonly SpecFill[],
@@ -2291,7 +2296,11 @@ function fillBands(
     named.add(rule);
     return [
       band,
-      <ReferenceLine key={`fill-target-${rule}`} label={target.label} value={target.value} />,
+      <ReferenceLine
+        key={`fill-target-${rule}`}
+        label={LABEL_KEYWORDS.has(target.label) ? `${target.label} ` : target.label}
+        value={target.value}
+      />,
     ];
   });
 }
@@ -2327,7 +2336,8 @@ function MarksNote({
           categories: list(names.categories),
         })
       : t("charts.highlight.marks", { marks: list([...names.series, ...names.categories]) });
-  const fillNotes = fills.map(({ seriesLabel, target, above }) => {
+  const shaded = fills.filter((fill) => fill.hasArea);
+  const fillNotes = shaded.map(({ seriesLabel, target, above }) => {
     const value = "value" in target ? valueFormat(target.value) : undefined;
     const name =
       value === undefined || target.label === undefined

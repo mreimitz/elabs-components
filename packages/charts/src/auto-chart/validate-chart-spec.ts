@@ -53,7 +53,7 @@ import {
   isChartType,
   secondCategoricalField,
 } from "./infer-chart-type";
-import { FILL_BETWEEN_TYPES } from "./chart-spec-fill";
+import { FILL_BETWEEN_TYPES, replacedSeriesKeys } from "./chart-spec-fill";
 import { HIGHLIGHT_CATEGORY_TYPES, HIGHLIGHT_SERIES_TYPES } from "./chart-spec-highlight";
 import { CHART_TONES, isChartSeriesToken, isChartTone } from "../charts/chart-tone";
 import { CHART_DEFINITIONS } from "../definitions/registry";
@@ -369,14 +369,26 @@ function fillBetweenWarnings(
   const { scale, domain } = s.axes?.y ?? {};
   const [lo, hi] = Array.isArray(domain) ? domain : [];
   const isPanelPerSeries = typeof s.facet?.by === "object";
+  const replaced = replacedSeriesKeys(
+    s,
+    seriesKeys.filter((key) => typeof key === "string"),
+  );
   return s.fillBetween.flatMap(({ series, to }, i): SpecIssue[] => {
     const warn = (field: string, code: string, message: string) =>
       issue(`fillBetween[${i}].${field}`, code, message, "warning");
     const unknown = (field: string, key: string) =>
       warn(field, "unknown-series", `"${key}" is not a series of this chart: nothing is shaded`);
+    const notDrawn = (field: string, key: string) =>
+      warn(
+        field,
+        "not-applicable",
+        `a moving average with "replace" stands in for "${key}": nothing is shaded`,
+      );
     if (!seriesKeys.includes(series)) return [unknown("series", series)];
+    if (replaced.has(series)) return [notDrawn("series", series)];
     if (typeof to !== "number") {
       if (!seriesKeys.includes(to.series)) return [unknown("to", to.series)];
+      if (replaced.has(to.series)) return [notDrawn("to", to.series)];
       return isPanelPerSeries
         ? [warn("to", "not-applicable", "each panel draws one series, so there is no second one")]
         : [];
