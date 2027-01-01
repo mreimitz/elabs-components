@@ -16,6 +16,15 @@ vi.mock("../charts/chart-parent-size", async () => {
   };
 });
 
+// ScatterChart measures its own box instead: without a size it draws no plot at all.
+vi.mock("../charts/layout-size", async (importOriginal) => {
+  const measured = [() => undefined, { width: 560, height: 288 }];
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    useLayoutMeasure: () => measured,
+  };
+});
+
 import { chartCssVars, defaultScatterColors } from "../charts/chart-context";
 import { CHART_TONES, isChartSeriesToken, resolveChartTone } from "../charts/chart-tone";
 import { AutoChart } from "./auto-chart";
