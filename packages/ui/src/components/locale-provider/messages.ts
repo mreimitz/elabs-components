@@ -985,8 +985,8 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // The three attachment errors are the only @elabs-ai/components-ai strings a user reads as a
   // SYSTEM MESSAGE rather than a control label — they are the reason this bundle
   // grew beyond the generic set.
-  "ai.promptInput.errorAccept": "No files match the accepted types.",
-  "ai.promptInput.errorMaxFileSize": "All files exceed the maximum size.",
+  "ai.promptInput.errorAccept": "Files of an unsupported type were not added.",
+  "ai.promptInput.errorMaxFileSize": "Files over the maximum size were not added.",
   "ai.promptInput.errorMaxFiles": "Too many files. Some were not added.",
   "ai.promptInput.placeholder": "What would you like to know?",
   "ai.promptInput.uploadFiles": "Upload files",

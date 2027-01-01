@@ -354,7 +354,6 @@ function registryKey(themes: readonly ThemeDefinition[] | undefined): string | n
  */
 declare const process: { env: { NODE_ENV?: string } };
 
-/** Dev-only diagnostic; compiled out of production bundles. */
 /**
  * Every read and write of a persisted choice goes through this pair. Storage can
  * be missing (the server) or refuse access (a sandboxed frame, blocked site
@@ -380,6 +379,7 @@ const safeStorage = {
   },
 };
 
+/** Dev-only diagnostic; compiled out of production bundles. */
 function warnDev(message: string) {
   if (process.env.NODE_ENV !== "production") console.warn(`[brand-ui] ${message}`);
 }
