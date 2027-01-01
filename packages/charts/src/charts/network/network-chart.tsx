@@ -640,7 +640,7 @@ const NetworkChartUnscoped = forwardRef<HTMLDivElement, NetworkChartProps>(
  * emphasis is a CSS class driven by one piece of state.
  *
  * The container follows the package's `role="figure"` a11y convention
- * (`chart-a11y.tsx`) rather than a bare `role="img"`, so a reader can still
+ * rather than a bare `role="img"`, so a reader can still
  * reach the datapoint targets inside it; the summary string
  * (`"Network, 60 nodes, 140 links, 5 groups"`) is the default accessible name.
  *

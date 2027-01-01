@@ -201,7 +201,7 @@
           "enum": ["connect", "gap", "zero"]
         },
         "curve": {
-          "description": "Curve interpolation for every series of a `\"line\"`/`\"area\"`/`\"stream\"` chart — a named `@visx/curve` alias. Default: `\"monotone\"` — unlike `\"natural\"`, it never overshoots past a flat run of equal values.\n\nWHEN TO USE. Almost never — the default is the honest one. `\"linear\"` when the samples ARE the data and smoothing would be a claim (a poll, a step count). Never `\"natural\"`/`\"cardinal\"`: they bulge past the real maximum, so the picture shows a peak the data does not have.",
+          "description": "Curve interpolation for every series of a `\"line\"`/`\"area\"`/`\"stream\"` chart — one of the curves below, by name. Default: `\"monotone\"` — unlike `\"natural\"`, it never overshoots past a flat run of equal values.\n\nWHEN TO USE. Almost never — the default is the honest one. `\"linear\"` when the samples ARE the data and smoothing would be a claim (a poll, a step count). Never `\"natural\"`/`\"cardinal\"`: they bulge past the real maximum, so the picture shows a peak the data does not have.",
           "type": "string",
           "enum": ["linear", "monotone", "natural", "step", "step-after", "step-before"]
         },
@@ -313,7 +313,7 @@
               "type": "object",
               "properties": {
                 "position": {
-                  "description": "Where the legend mounts, relative to the plot. Never `left`/`right` at `narrow`.\n\nOne value for every tier, or per-tier values. `T` must never be an object type with its own `base` key (that key marks the per-tier form). Read a `Responsive` prop only through `resolveResponsive` / `useResponsiveValue` (`chart-breakpoint.ts`) — `pnpm check --rule charts-responsive`.",
+                  "description": "Where the legend mounts, relative to the plot. Never `left`/`right` at `narrow`.\n\nOne value for every tier, or per-tier values.",
                   "anyOf": [
                     { "type": "string", "enum": ["bottom", "left", "none", "right", "top"] },
                     {
@@ -342,7 +342,7 @@
                   ]
                 },
                 "layout": {
-                  "description": "`row`: one line, wraps. `stack`: one item per line.\n\nOne value for every tier, or per-tier values. `T` must never be an object type with its own `base` key (that key marks the per-tier form). Read a `Responsive` prop only through `resolveResponsive` / `useResponsiveValue` (`chart-breakpoint.ts`) — `pnpm check --rule charts-responsive`.",
+                  "description": "`row`: one line, wraps. `stack`: one item per line.\n\nOne value for every tier, or per-tier values.",
                   "anyOf": [
                     { "type": "string", "enum": ["row", "split", "stack"] },
                     {
@@ -381,7 +381,7 @@
                   "enum": ["checkbox", "item"]
                 },
                 "values": {
-                  "description": "Show a value column beside each entry. Default `false`. What the number means depends on the family (F09):\n\n- **Categorical** (`BarChart`, `RadarChart`, `DumbbellChart`): the series total over every category. That is each `Bar`'s column plus the `comparison` column, each polygon's values over the chart's metrics, and each end's (or `variant=\"dots\"` key's) column.\n- **Time series** (`LineChart`, `AreaChart`, `ComposedChart`): the series' last finite value inside the visible x window. The navigator window, a pinch zoom or `xDomain` narrow that window.\n- **Part-to-whole**: each slice's value, after `groupSmall` (`PieChart`); each top-level group's total (`TreemapChart`); the first stage, which every stage's share is measured against (`FunnelChart`).\n- **Scatter** (`ScatterChart`, `DensityScatterChart`): how many points the entry keys.\n\nAn entry with no single number of its own leaves its column empty. These are `BarChart` overlays, derived analytics series and a `replace: true` window. The value never falls back to 0.\n\nNumbers use the chart's own value format: `valueFormat` on `TreemapChart`/`DumbbellChart`, `formatValue` on `FunnelChart`, and on cartesian charts the `valueFormat` of the `YAxis` (or `BarValueAxis`) on each series' `yAxisId`. One format covers every entry, so series on two value axes that format differently print plain grouped numbers, never one axis' unit on the other's series. Everything else, point counts included, prints plain grouped numbers.",
+                  "description": "Show a value column beside each entry. Default `false`. What the number means depends on the family:\n\n- **Categorical** (`BarChart`, `RadarChart`, `DumbbellChart`): the series total over every category. That is each `Bar`'s column plus the `comparison` column, each polygon's values over the chart's metrics, and each end's (or `variant=\"dots\"` key's) column.\n- **Time series** (`LineChart`, `AreaChart`, `ComposedChart`): the series' last finite value inside the visible x window. The navigator window, a pinch zoom or `xDomain` narrow that window.\n- **Part-to-whole**: each slice's value, after `groupSmall` (`PieChart`); each top-level group's total (`TreemapChart`); the first stage, which every stage's share is measured against (`FunnelChart`).\n- **Scatter** (`ScatterChart`, `DensityScatterChart`): how many points the entry keys.\n\nAn entry with no single number of its own leaves its column empty. These are `BarChart` overlays, derived analytics series and a `replace: true` window. The value never falls back to 0.\n\nNumbers use the chart's own value format: `valueFormat` on `TreemapChart`/`DumbbellChart`, `formatValue` on `FunnelChart`, and on cartesian charts the `valueFormat` of the `YAxis` (or `BarValueAxis`) on each series' `yAxisId`. One format covers every entry, so series on two value axes that format differently print plain grouped numbers, never one axis' unit on the other's series. Everything else, point counts included, prints plain grouped numbers.",
                   "type": "boolean"
                 },
                 "title": { "type": "string" }
@@ -391,7 +391,7 @@
           ]
         },
         "valueFormat": {
-          "description": "How to format numeric values in labels/tooltips. Default: `\"compact\"` — a chart in a chat bubble or a dashboard tile has no room for `50012102.632741`, and the exact value stays one click away. Pass `\"number\"` to keep every digit in place.\n\nHow to format numeric values in labels and tooltips.\n\nThe union now lives in `charts/value-format.ts` alongside the rule that reads it, so the spec and the axis cannot drift apart; `ValueFormat` stays the public name a spec author writes. This is a type-only re-export — the module stays free of runtime code, as its header promises.",
+          "description": "How to format numeric values in labels/tooltips. Default: `\"compact\"` — a chart in a chat bubble or a dashboard tile has no room for `50012102.632741`, and the exact value stays one click away. Pass `\"number\"` to keep every digit in place.\n\nHow to format numeric values in labels and tooltips.",
           "anyOf": [
             { "type": "string", "enum": ["compact", "currency", "number", "percent"] },
             {
@@ -574,7 +574,7 @@
           "additionalProperties": false
         },
         "dateFormat": {
-          "description": "How to format an x-axis Date tick — one rung of the `date-format.ts` ladder (`\"year\"|\"yearShort\"|\"month\"|\"day\"|\"weekday\"| \"hour\"|\"minute\"`). Default: the ladder picks a rung from the series' own span and tick count (`dateFormatForSpan`) — a 36-hour series reads hours, a decade-long one reads years. Ignored on a non-time x-scale (category/linear), same as every other Date-shaped axis input.\n\nOr an `Intl.DateTimeFormat` options object, for a shape no preset has: `{ day: \"2-digit\", month: \"2-digit\", year: \"2-digit\" }` reads `31.12.26` in `de-DE` and `12/31/26` in `en-US`. The locale decides the order, so there is no pattern syntax. The options shape the axis ticks; tooltip, target names, summary and a `ChartFrame`'s table keep their fuller date, in the same `timeZone`, `calendar`, `numberingSystem` and hour clock, so they always name the day the axis names. `timeZone` is ignored when any x value is a date without a time (`\"2026-07-01\"`): that day is the same in every zone.\n\nWHEN TO USE. Leave it out first: the ladder already fits the span. Name a preset to hold the granularity still, and pass options only for a house style.",
+          "description": "How to format an x-axis Date tick: one rung of a ladder (`\"year\"|\"yearShort\"|\"month\"|\"day\"|\"weekday\"| \"hour\"|\"minute\"`). Default: the ladder picks a rung from the series' own span and tick count (`dateFormatForSpan`) — a 36-hour series reads hours, a decade-long one reads years. Ignored on a non-time x-scale (category/linear), same as every other Date-shaped axis input.\n\nOr an `Intl.DateTimeFormat` options object, for a shape no preset has: `{ day: \"2-digit\", month: \"2-digit\", year: \"2-digit\" }` reads `31.12.26` in `de-DE` and `12/31/26` in `en-US`. The locale decides the order, so there is no pattern syntax. The options shape the axis ticks; tooltip, target names, summary and a `ChartFrame`'s table keep their fuller date, in the same `timeZone`, `calendar`, `numberingSystem` and hour clock, so they always name the day the axis names. `timeZone` is ignored when any x value is a date without a time (`\"2026-07-01\"`): that day is the same in every zone.\n\nWHEN TO USE. Leave it out first: the ladder already fits the span. Name a preset to hold the granularity still, and pass options only for a house style.",
           "anyOf": [
             {
               "type": "string",
@@ -799,7 +799,7 @@
           "additionalProperties": false
         },
         "groupSmall": {
-          "description": "Fold small `type: \"pie\"` slices into an \"Other\" slice. See `ChartSpecPieGroupSmall`. Ignored elsewhere.\n\nWHEN TO USE. Whenever a share table has a long tail. A pie stops reading as a comparison past ~5 wedges, so `{ max: 4 }` (four real slices plus \"Other\") is the usual setting — and it is what lets INFERENCE choose a pie at all for more than five rows: without a fold, a long tail falls through to a bar chart.\n\nFold small `type: \"pie\"` slices into one \"Other\" slice — the serialisable subset of `PieGroupSmallOptions` (`../charts/pie-grouping.ts`).",
+          "description": "Fold small `type: \"pie\"` slices into an \"Other\" slice. See `ChartSpecPieGroupSmall`. Ignored elsewhere.\n\nWHEN TO USE. Whenever a share table has a long tail. A pie stops reading as a comparison past ~5 wedges, so `{ max: 4 }` (four real slices plus \"Other\") is the usual setting — and it is what lets INFERENCE choose a pie at all for more than five rows: without a fold, a long tail falls through to a bar chart.\n\nFold small `type: \"pie\"` slices into one \"Other\" slice — the serialisable subset of `PieGroupSmallOptions`.",
           "type": "object",
           "properties": {
             "threshold": {
@@ -827,7 +827,7 @@
           "type": "object",
           "properties": {
             "series": {
-              "description": "line / area: where each series names itself — `\"end\"` | `\"key\"` | `\"none\"`, or `{ base, medium?, narrow? }`.\n\nOne value for every tier, or per-tier values. `T` must never be an object type with its own `base` key (that key marks the per-tier form). Read a `Responsive` prop only through `resolveResponsive` / `useResponsiveValue` (`chart-breakpoint.ts`) — `pnpm check --rule charts-responsive`.",
+              "description": "line / area: where each series names itself — `\"end\"` | `\"key\"` | `\"none\"`, or `{ base, medium?, narrow? }`.\n\nOne value for every tier, or per-tier values.",
               "anyOf": [
                 { "type": "string", "enum": ["end", "key", "none"] },
                 {
@@ -920,7 +920,7 @@
               "additionalProperties": false
             },
             "slices": {
-              "description": "pie/donut: slice labels — see `ChartSpecPieLabels`. Ignored elsewhere.\n\nSlice labels for `type: \"pie\"` — the serialisable subset of `PieChartLabelsConfig` (`../charts/pie-chart.tsx`). Reached via `ChartLabelsSpec.slices` below.",
+              "description": "pie/donut: slice labels — see `ChartSpecPieLabels`. Ignored elsewhere.\n\nSlice labels for `type: \"pie\"`. The serialisable subset of `PieChartLabelsConfig`, read from `labels.slices`.",
               "type": "object",
               "properties": {
                 "placement": {
@@ -1076,7 +1076,7 @@
                     "type": "number"
                   },
                   "showAt": {
-                    "description": "Whether the note shows at a tier. `false` hides the note AND its narrow marker (nothing is keyed); the figure description keeps it. Default `true`.\n\nOne value for every tier, or per-tier values. `T` must never be an object type with its own `base` key (that key marks the per-tier form). Read a `Responsive` prop only through `resolveResponsive` / `useResponsiveValue` (`chart-breakpoint.ts`) — `pnpm check --rule charts-responsive`.",
+                    "description": "Whether the note shows at a tier. `false` hides the note AND its narrow marker (nothing is keyed); the figure description keeps it. Default `true`.\n\nOne value for every tier, or per-tier values.",
                     "anyOf": [
                       { "type": "boolean" },
                       {
@@ -2073,7 +2073,7 @@
               ]
             },
             "columns": {
-              "description": "Panels per row, per breakpoint. Default `{ base: \"auto\", narrow: 1 }`.\n\nOne value for every tier, or per-tier values. `T` must never be an object type with its own `base` key (that key marks the per-tier form). Read a `Responsive` prop only through `resolveResponsive` / `useResponsiveValue` (`chart-breakpoint.ts`) — `pnpm check --rule charts-responsive`.",
+              "description": "Panels per row, per breakpoint. Default `{ base: \"auto\", narrow: 1 }`.\n\nOne value for every tier, or per-tier values.",
               "anyOf": [
                 { "type": "string", "enum": ["auto"] },
                 { "type": "number" },
@@ -2131,7 +2131,7 @@
               ]
             },
             "panelHeight": {
-              "description": "Each panel's plot height (px or `{ aspect }`), per breakpoint. Default 200.\n\nOne value for every tier, or per-tier values. `T` must never be an object type with its own `base` key (that key marks the per-tier form). Read a `Responsive` prop only through `resolveResponsive` / `useResponsiveValue` (`chart-breakpoint.ts`) — `pnpm check --rule charts-responsive`.",
+              "description": "Each panel's plot height (px or `{ aspect }`), per breakpoint. Default 200.\n\nOne value for every tier, or per-tier values.",
               "anyOf": [
                 { "type": "number" },
                 {
@@ -2234,7 +2234,7 @@
                   "default": "hovered"
                 },
                 "format": {
-                  "description": "How to format numeric values in labels and tooltips.\n\nThe union now lives in `charts/value-format.ts` alongside the rule that reads it, so the spec and the axis cannot drift apart; `ValueFormat` stays the public name a spec author writes. This is a type-only re-export — the module stays free of runtime code, as its header promises.",
+                  "description": "How to format numeric values in labels and tooltips.",
                   "anyOf": [
                     { "type": "string", "enum": ["compact", "currency", "number", "percent"] },
                     {
@@ -3049,7 +3049,7 @@
           "maxItems": 400
         },
         "valueFormat": {
-          "description": "How the node and tooltip values are written. Default `\"compact\"`.\n\nWHEN TO USE. When the flow is money (`\"currency\"`), or every digit matters (`\"number\"`).\n\nHow to format numeric values in labels and tooltips.\n\nThe union now lives in `charts/value-format.ts` alongside the rule that reads it, so the spec and the axis cannot drift apart; `ValueFormat` stays the public name a spec author writes. This is a type-only re-export — the module stays free of runtime code, as its header promises.",
+          "description": "How the node and tooltip values are written. Default `\"compact\"`.\n\nWHEN TO USE. When the flow is money (`\"currency\"`), or every digit matters (`\"number\"`).\n\nHow to format numeric values in labels and tooltips.",
           "anyOf": [
             { "type": "string", "enum": ["compact", "currency", "number", "percent"] },
             {
@@ -3189,7 +3189,7 @@
           "default": "force"
         },
         "valueFormat": {
-          "description": "How node values are written in the tooltip. Default `\"compact\"`. WHEN TO USE: as on `ChartSpec`.\n\nHow to format numeric values in labels and tooltips.\n\nThe union now lives in `charts/value-format.ts` alongside the rule that reads it, so the spec and the axis cannot drift apart; `ValueFormat` stays the public name a spec author writes. This is a type-only re-export — the module stays free of runtime code, as its header promises.",
+          "description": "How node values are written in the tooltip. Default `\"compact\"`. WHEN TO USE: as on `ChartSpec`.\n\nHow to format numeric values in labels and tooltips.",
           "anyOf": [
             { "type": "string", "enum": ["compact", "currency", "number", "percent"] },
             {
