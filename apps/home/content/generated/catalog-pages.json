@@ -45479,7 +45479,7 @@
       {
         "id": "layout-app-shell-dashboard--frame",
         "name": "Frame",
-        "description": "Chrome only: the frame with an empty content slot. The lock is the shell’s standards — a skip link, one `<main id=\"main-content\">` focus target, the named primary nav and the command trigger — so a later refactor that quietly drops one fails here rather than in review."
+        "description": "Chrome only: the frame with an empty content slot. The lock is the shell’s standards — a skip link, one `<main id=\"main-content\">` focus target, the named primary nav and no search control without a handler — so a later refactor that quietly drops one fails here rather than in review."
       },
       {
         "id": "layout-app-shell-dashboard--collapsed",
@@ -45693,6 +45693,11 @@
         "id": "layout-app-shell-flagship--just-above-the-breakpoint",
         "name": "Just Above The Breakpoint",
         "description": "Just above the `md` boundary. Every other story in this file sits at 320px or 1200px — both far from 768px, and on opposite sides of it — so a breakpoint slid by one step would fold a zone away for every reader between 768px and 1023px with nothing here noticing. 800px is also the width the OLD four-zone flagship could not serve: nav rail (256px) + list column (280px) + rail strip (48px) left the content pane about 230px, and KPI labels clipped mid-word. Two zones is the repair; this story is what proves the pane keeps its room."
+      },
+      {
+        "id": "layout-app-shell-flagship--search",
+        "name": "Search",
+        "description": "Search works: the top bar's control and ⌘K / Ctrl+K open the same palette over the navigation routes, and picking one moves the app there."
       },
       {
         "id": "layout-app-shell-flagship--top-bar-help-wired",
