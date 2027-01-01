@@ -72,7 +72,7 @@ test("a new entry: listed props only, slots kept apart, children derived from pa
   assert.deepEqual(Object.keys(built.Hero.props), ["title"]);
   assert.deepEqual(built.Hero.props.title, { required: true, type: "text", maxLength: 120 });
   assert.deepEqual(built.Hero.slots, { media: { accepts: ["AssetFrame"], max: 1 } });
-  assert.deepEqual(built.Page.childTypes, ["AssetFrame", "AutoChart", "Hero"]);
+  assert.deepEqual(built.Page.childTypes, ["AssetFrame", "AutoChart", "Hero", "SiteLink"]);
 });
 
 test("the published site-safe set has no open prop, no way to style and no free link", () => {
@@ -104,6 +104,21 @@ test("a `binding` adds its prop and takes over a required data prop (#651)", () 
   assert.deepEqual(built.props.binding.requiredProperties, ["table", "columns"]);
   assert.throws(() => bound({ rows: "row" }), /"Hero\.binding" names "row", which is no list/);
   assert.deepEqual(build({}).AutoChart.binding, { rows: "spec.data" });
+});
+
+test("a link target has one schema, wherever a block names it (#639)", () => {
+  const to = { type: "object", shape: "LinkTarget" };
+  const items = { type: "array", maxItems: 9, items: { type: "text", maxLength: 9 } };
+  const built = build({ Hero: hero({ slots: {}, props: { to, items } }) });
+  const { required, ...target } = built.SiteLink.props.to;
+  assert.equal(required, true);
+  assert.deepEqual(built.Hero.props.to, target);
+  assert.deepEqual(
+    target.anyOf.map((alt) => Object.keys(alt.properties).join()),
+    ["page,anchor", "asset", "external", "mailto"],
+  );
+  assert.equal(built.SiteLink.props.label.type, "text");
+  assert.ok(built.SiteLink.props.label.pattern);
 });
 
 test("limits reach every entry, and ranges every number of a nested prop", () => {
@@ -278,6 +293,7 @@ test("brand-ui a2ui --profile site-safe: schema, catalog and validate", () => {
 
   const list = run("catalog", "--profile=site-safe").stdout;
   assert.ok(list.includes(`site-safe profile ${source.profileVersion} `), list);
+  assert.match(list, /SiteLink +ai +/);
   const one = run("catalog", "AssetFrame", "--profile", "site-safe").stdout;
   assert.match(one, /source\?: slot for text · at most 1/);
   assert.match(one, /sits in: Page/);
@@ -362,6 +378,8 @@ test("brand-ui a2ui diff: two profiles, exit 1 when a stored tree can break", ()
   assert.equal(equal.status, 0, equal.stderr);
   const { profileVersion } = source;
   assert.equal(equal.stdout, `site-safe ${profileVersion} → ${profileVersion}: no changes\n`);
+  const [major, minor] = profileVersion.split(".").map(Number);
+  const nextMinor = `${major}.${minor + 1}.0`;
 
   const dir = mkdtempSync(join(tmpdir(), "brand-ui-diff-"));
   try {
@@ -373,8 +391,6 @@ test("brand-ui a2ui diff: two profiles, exit 1 when a stored tree can break", ()
       edit(next.components);
       writeFileSync(file, JSON.stringify(next));
     };
-    const [major, minor] = profileVersion.split(".").map(Number);
-    const nextMinor = `${major}.${minor + 1}.0`;
     write(nextMinor, (c) => {
       delete c.AssetFrame.props.asOf;
       c.AssetFrame.props.credit = { type: "text", maxLength: 80 };
@@ -384,10 +400,8 @@ test("brand-ui a2ui diff: two profiles, exit 1 when a stored tree can break", ()
     const head = `site-safe ${profileVersion} → ${nextMinor}: 2 changes, 1 breaking`;
     assert.ok(broken.stdout.includes(head), broken.stdout);
     assert.match(broken.stdout, /AssetFrame\.asOf +prop-removed +no longer accepted/);
-    assert.ok(
-      broken.stdout.includes(`needs a major version, but ${nextMinor} is only a minor`),
-      broken.stdout,
-    );
+    const step = `needs a major version, but ${nextMinor} is only a minor`;
+    assert.ok(broken.stdout.includes(step), broken.stdout);
 
     const json = run("site-safe", file, "--json");
     assert.equal(json.status, 1);

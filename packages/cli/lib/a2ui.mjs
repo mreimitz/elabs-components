@@ -46,6 +46,7 @@ const PKG_SHORT = {
   builtin: "builtin",
   "@elabs-ai/components-ui": "ui",
   "@elabs-ai/components-charts": "charts",
+  "@elabs-ai/components-ai": "ai",
 };
 const short = (source) => PKG_SHORT[source] ?? source;
 

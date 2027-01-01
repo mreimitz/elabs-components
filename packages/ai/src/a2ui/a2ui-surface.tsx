@@ -17,9 +17,19 @@ import { Skeleton, StatePanel, useLocale } from "@elabs-ai/components-ui";
 import { cn } from "@elabs-ai/components-ui/lib/cn";
 import { AlertCircle } from "lucide-react";
 import type { ComponentProps, ReactNode, SyntheticEvent } from "react";
-import { createElement, forwardRef, memo, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createElement,
+  forwardRef,
+  memo,
+  useEffect,
+  useInsertionEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { completeJson, parseSurfaceJson } from "./core/complete-json";
+import { a2uiElementId, type A2uiLinkResolver } from "./core/link";
 import type {
   A2uiAction,
   A2uiElement,
@@ -34,6 +44,7 @@ import {
   isA2uiElement,
   validateA2uiSurface,
 } from "./core/validate";
+import { SiteLinkContext, type SiteLinkContextValue } from "./site-link";
 import { catalogSchema, uiCatalog, type A2uiCatalog } from "./ui-catalog";
 
 export type A2uiSurfaceStatus = "idle" | "pending" | "ready" | "error";
@@ -62,7 +73,15 @@ export type A2uiSurfaceProps = Omit<ComponentProps<"div">, "children" | "onError
   isStreaming?: boolean;
   /** No surface yet (fetch-then-show) — forces the skeleton. */
   loading?: boolean;
-  /** Fires once per settled, invalid surface with the validation errors. */
+  /**
+   * Where the pages and assets of a stored page are: `SiteLink` asks for the address of a `to`
+   * with a `page` or an `asset`. Keep the function stable between renders (`useCallback`).
+   */
+  resolveLink?: A2uiLinkResolver;
+  /**
+   * Fires once per settled, invalid surface with the validation errors. A valid one reports each
+   * link it had to draw as plain text, as one `unresolved-link` with the path of its target.
+   */
   onError?: (errors: A2uiError[]) => void;
   /** Replace the default skeleton (shown before the first paint while pending). */
   skeleton?: ReactNode;
@@ -167,6 +186,8 @@ function renderNode(node: A2uiNode, path: string, ctx: RenderCtx): ReactNode {
   if (!entry) return null;
   const key = path;
   const dataAttrs = {
+    // On a stored page an `id` is what an anchor of a link points at, and it is unique there.
+    ...(node.id && entry.schema.parents ? { id: a2uiElementId(node.id) } : {}),
     "data-a2ui-type": node.type,
     ...(node.id ? { "data-a2ui-id": node.id } : {}),
   };
@@ -250,6 +271,27 @@ function toFrame(validation: A2uiValidation, catalog: A2uiCatalog, pending: bool
   return invalid.has("root") ? null : { spec: validation.spec, invalid, catalog };
 }
 
+/**
+ * The path of `target` in `value`, by identity: a link hands back the very `to` object of the
+ * tree, whatever list or prop it sits in. `node` is the element around it.
+ */
+function pathOf(
+  value: unknown,
+  target: unknown,
+  path: string,
+  node = path,
+): { path: string; node: string } | null {
+  if (value === target) return { path, node };
+  if (typeof value !== "object" || value === null) return null;
+  const inside = isA2uiElement(value) ? path : node;
+  for (const [key, item] of Object.entries(value)) {
+    const at = Array.isArray(value) ? `${path}[${key}]` : `${path}.${key}`;
+    const found = pathOf(item, target, at, inside);
+    if (found) return found;
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------------------
 // The surface
 // ---------------------------------------------------------------------------
@@ -258,6 +300,7 @@ export const A2uiSurface = forwardRef<HTMLDivElement, A2uiSurfaceProps>(function
     surface,
     catalog = uiCatalog,
     onAction,
+    resolveLink,
     isStreaming = false,
     loading = false,
     onError,
@@ -336,6 +379,34 @@ export const A2uiSurface = forwardRef<HTMLDivElement, A2uiSurfaceProps>(function
     onError?.(validation.errors);
   }, [status, validation, onError]);
 
+  const shownRoot = shown?.spec.root;
+  const onErrorRef = useRef(onError);
+  const reportedLinksRef = useRef(new Set<string>());
+  // Before the links' own effects, which report through it.
+  useInsertionEffect(() => {
+    onErrorRef.current = onError;
+  }, [onError]);
+  const links = useMemo<SiteLinkContextValue>(
+    () => ({
+      resolveLink,
+      ...(pending
+        ? {}
+        : {
+            onUnresolved: (to, reason) => {
+              const { path, node } = pathOf(shownRoot, to, "root") ?? {
+                path: "root",
+                node: "root",
+              };
+              const key = JSON.stringify([path, reason]);
+              if (reportedLinksRef.current.has(key)) return;
+              reportedLinksRef.current.add(key);
+              onErrorRef.current?.([{ path, node, code: "unresolved-link", message: reason }]);
+            },
+          }),
+    }),
+    [resolveLink, pending, shownRoot],
+  );
+
   const showSkeleton = status === "pending" && !shown;
   const title = shown?.spec.title;
 
@@ -370,13 +441,15 @@ export const A2uiSurface = forwardRef<HTMLDivElement, A2uiSurfaceProps>(function
         </div>
       ) : null}
       {shown ? (
-        <SurfaceTree
-          spec={shown.spec}
-          catalog={shown.catalog}
-          invalid={shown.invalid}
-          onAction={onAction}
-          pending={pending}
-        />
+        <SiteLinkContext.Provider value={links}>
+          <SurfaceTree
+            spec={shown.spec}
+            catalog={shown.catalog}
+            invalid={shown.invalid}
+            onAction={onAction}
+            pending={pending}
+          />
+        </SiteLinkContext.Provider>
       ) : null}
       {status === "error" && validation && !validation.ok ? (
         <div

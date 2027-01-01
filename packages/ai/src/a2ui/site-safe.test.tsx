@@ -113,6 +113,8 @@ const PATTERN_WORDS = [
   "7d",
   "ws/a-1",
   "currency:EUR",
+  "https://example.com/a?b=1#c",
+  "sales@example.com",
 ];
 
 /** Every place a mutation can break a tree, collected while the tree is drawn. */
@@ -131,7 +133,9 @@ function value(s: A2uiPropSchema, r: Random, places: Places, depth: number): unk
   if (s.anyOf) return value(r.pick(s.anyOf), r, places, depth);
   switch (s.type) {
     case "text":
-      return r.pick(WORDS).slice(0, s.maxLength ?? Infinity);
+      return r
+        .pick(WORDS.filter((w) => !s.pattern || new RegExp(s.pattern, "u").test(w)))
+        .slice(0, s.maxLength ?? Infinity);
     case "string":
       return PATTERN_WORDS.find((w) => new RegExp(s.pattern!, "u").test(w));
     case "number":
@@ -722,7 +726,7 @@ describe("rendering", () => {
   it("every block of the profile has a component", () => {
     const catalog = createA2uiCatalog({ ...SITE_SAFE_UI_BINDINGS, ...CHARTS_A2UI_BINDINGS }, SITE);
     expect(Object.keys(catalog)).toEqual(Object.keys(SITE));
-    const uiTypes = Object.keys(SITE).filter((t) => SITE[t]!.source.endsWith("components-ui"));
+    const uiTypes = Object.keys(SITE).filter((t) => /components-(ui|ai)$/.test(SITE[t]!.source));
     expect(Object.keys(SITE_SAFE_UI_BINDINGS).sort()).toEqual(uiTypes.sort());
   });
 

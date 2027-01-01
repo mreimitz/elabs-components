@@ -57,8 +57,8 @@ connected they answer the same without a shell. Examples below say `brand-ui`.
 - `@elabs-ai/components-tokens` (2): Semantic CSS-variable themes + ThemeProvider/useTheme.
 - `@elabs-ai/components-icons` (32): Brand/product-vocabulary icons + BrandLogo (generic glyphs use lucide-react).
 - `@elabs-ai/components-ui` (142): Foundation + app UI (Button, Card, Dialog, Tabs, AppShell, …).
-- `@elabs-ai/components-data` (17): TanStack DataTable, FilterBar, SearchInput, FacetFilter, ColumnPicker.
-- `@elabs-ai/components-ai` (75): ChatShell, Conversation, Message, PromptInput, Tool, Reasoning, citations.
+- `@elabs-ai/components-data` (16): TanStack DataTable, FilterBar, SearchInput, FacetFilter, ColumnPicker.
+- `@elabs-ai/components-ai` (76): ChatShell, Conversation, Message, PromptInput, Tool, Reasoning, citations.
 - `@elabs-ai/components-flow` (23): Branded React Flow canvas, nodes, edges, controls, inspector.
 - `@elabs-ai/components-maps` (18): MapLibre GL maps: MapCanvas, markers, popups, controls, routes, arcs, GeoJSON, clusters.
 - `@elabs-ai/components-charts` (105): MetricCard, MetricGrid, ChartCard, ChartFrame (expand/flip/download).

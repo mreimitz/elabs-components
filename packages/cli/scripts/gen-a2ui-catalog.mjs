@@ -30,7 +30,9 @@
  *                           and a nested field that is deprecated is dropped. A named prop
  *                           still inherits its type, default and description.
  *   "shape": "AnyChartSpec" on a prop: its nested, closed schema comes from the TypeScript
- *                           type (chart-spec-schema.mjs), not from this file.
+ *                           type (chart-spec-schema.mjs), not from this file. "LinkTarget"
+ *                           is where a link goes and "VisibleText" is text that is not blank
+ *                           (packages/ai/src/a2ui/core/link.ts, #639).
  *
  * PROFILES (#638). `packages/ai/src/a2ui/profiles/<name>.source.json` is a second, stricter
  * catalog over the same manifest: every entry is "listed", and also says where it may sit, what
@@ -55,6 +57,8 @@ import prettier from "prettier";
 
 import { chartSpecSchema } from "./chart-spec-schema.mjs";
 import {
+  A2UI_LINK_TARGET_SCHEMA,
+  A2UI_VISIBLE_TEXT_PATTERN,
   checkDeclaration,
   closedBinding,
   closedProp,
@@ -366,7 +370,7 @@ function manifestDefault(p) {
 
 /**
  * Every `specTypes` entry across the charts definitions snapshot, unioned — exactly
- * `AnyChartType` (`chart-spec.ts`), locked both ways by `registry.test-d.ts` under charts' own
+ * `ChartType` (`chart-spec.ts`), locked both ways by `registry.test-d.ts` under charts' own
  * `typecheck` (a lockstep type test; this script does not re-verify it). Reading the
  * snapshot the rest of this file already reads means gen never opens `chart-spec.ts`.
  */
@@ -379,7 +383,7 @@ function specTypeUnionMembers(definitions) {
 }
 
 /** The `type?: …` pipe-list inside AutoChart's `spec` prop prose (`catalog.source.json`) —
- *  the agent-facing mirror of `AnyChartType`. */
+ *  the agent-facing mirror of `ChartType`. */
 function proseChartTypes(source) {
   const desc = source.types.AutoChart?.props?.spec?.description || "";
   const m = /\btype\?:\s*([a-z0-9|-]+)/i.exec(desc);
@@ -403,7 +407,7 @@ export function assertChartTypeCoverage(source, definitions) {
     throw new Error(
       `gen-a2ui-catalog: AutoChart's "spec" prose is missing type(s) ${missing.join(", ")} — ` +
         `add them to the "type?:" list in catalog.source.json (the charts definitions ` +
-        `snapshot's "specTypes", unioned, is the source of truth — exactly AnyChartType).`,
+        `snapshot's "specTypes", unioned, is the source of truth — exactly ChartType).`,
     );
   }
 }
@@ -442,6 +446,10 @@ const SHAPES = {
   // Without the specs made of connections (#681): what a profile with a `binding` to
   // `spec.data` takes, since those have no flat rows to bind.
   ChartSpec: () => chartSpecSchema({ typeName: "ChartSpec" }),
+  /** Where a link goes (`core/link.ts`): the one schema for every prop that names a target. */
+  LinkTarget: () => structuredClone(A2UI_LINK_TARGET_SCHEMA),
+  /** Text that may not be blank, such as the text of a link. */
+  VisibleText: () => ({ type: "text", pattern: A2UI_VISIBLE_TEXT_PATTERN }),
 };
 
 /** `schema` without its deprecated fields, at every depth (never the schema itself). */
@@ -779,7 +787,8 @@ export function buildProfile(source, manifest, definitions) {
           if (!used.has(key)) refuse(name, `has a range for "${key}", which is no number`);
       }
       entryProps[name] = closedProp(name, freeStringsAsText(schema), refuse, {
-        shape: Boolean(props[name].shape),
+        // Only ChartSpec has a policy of its own; a link target obeys the rules like any prop.
+        shape: props[name].shape === "ChartSpec",
       });
     }
 

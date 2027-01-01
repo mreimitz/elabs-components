@@ -148,8 +148,13 @@ export interface A2uiPropSchema {
   minItems?: number;
   /** For `type: "array"`: the most items. */
   maxItems?: number;
-  /** For `type: "string"`: a regular expression (JSON Schema `pattern`) the value must match. */
+  /** For `"string"` and `"text"`: a regular expression (JSON Schema `pattern`) to match. */
   pattern?: string;
+  /**
+   * For `type: "string"`: the value is also parsed. `"https-url"`: an `https` address without
+   * credentials. Only the validator checks it; the `pattern` beside it is what JSON Schema sees.
+   */
+  format?: "https-url";
   /** For `type: "string"` and `"text"`: the most characters. */
   maxLength?: number;
   /**
@@ -392,6 +397,8 @@ export type A2uiErrorCode =
   | "unknown-view"
   /** Inline data and a `binding` on one node. */
   | "binding-conflict"
+  /** From `A2uiSurface`: a link is drawn as plain text, because its target has no address. */
+  | "unresolved-link"
   /** From `resolveBindings`: the host's resolver threw or rejected. */
   | "resolver-failed"
   /** From `resolveBindings`: the data does not fit the binding or the block. */

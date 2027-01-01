@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T11:19:47.095Z",
+  "generatedAt": "2027-01-01T11:03:16.436Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -2322,6 +2322,42 @@
           }
         },
         "schema": "#/$defs/Page"
+      },
+      "SiteLink": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ai",
+        "summary": "A link to a page or an asset of this site, an outside address or an e-mail address, as text or as a button.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Page"
+        ],
+        "guidance": {
+          "use": "Lead a reader to another page, an asset, an outside address or an e-mail address.",
+          "avoid": [
+            "Text such as \"click here\", which does not say where the link goes",
+            "More than one \"default\" button in a section",
+            "A link on a button that changes something"
+          ],
+          "rules": [
+            "Give `to` exactly one of `page`, `asset`, `external` or `mailto`; only `page` takes an `anchor`.",
+            "`anchor` is the `id` of an element on the page that `page` names.",
+            "An `external` address starts with https:// and opens in a new tab: the block says so itself, so leave it out of the label.",
+            "A target the site cannot find shows its label as plain text, so the label must make sense without a link."
+          ],
+          "example": {
+            "type": "SiteLink",
+            "props": {
+              "to": {
+                "page": "pricing"
+              },
+              "label": "See pricing",
+              "variant": "default"
+            }
+          }
+        },
+        "schema": "#/$defs/SiteLink"
       }
     }
   },
@@ -2549,6 +2585,11 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
+          "name": "A2UI_LINK_TARGET_SCHEMA",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
           "name": "A2UI_MAX_DEPTH",
           "kind": "value",
           "module": "packages/ai/src/a2ui/core/spec.ts"
@@ -2572,6 +2613,11 @@
           "name": "A2UI_VERSION",
           "kind": "value",
           "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2UI_VISIBLE_TEXT_PATTERN",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/link.ts"
         },
         {
           "name": "A2uiSurface",
@@ -4324,6 +4370,11 @@
           "module": "packages/ai/src/a2ui/site-safe-bindings.ts"
         },
         {
+          "name": "SiteLink",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/site-link.tsx"
+        },
+        {
           "name": "Snippet",
           "kind": "value",
           "module": "packages/ai/src/snippet.tsx"
@@ -4965,6 +5016,14 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
+          "name": "A2uiLinkResolver",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
+          "name": "A2uiLinkTarget",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
           "name": "A2uiNode",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
@@ -5013,6 +5072,10 @@
           "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
         },
         {
+          "name": "A2uiResolvedLink",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
           "name": "A2uiResolveOptions",
           "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
         },
@@ -5027,6 +5090,10 @@
         {
           "name": "A2uiSiteProfileOptions",
           "module": "packages/ai/src/a2ui/core/host-profile.ts"
+        },
+        {
+          "name": "A2uiSiteTarget",
+          "module": "packages/ai/src/a2ui/core/link.ts"
         },
         {
           "name": "A2uiSlotSchema",
@@ -6693,6 +6760,10 @@
           "module": "packages/ai/src/session-status-bar.tsx"
         },
         {
+          "name": "SiteLinkProps",
+          "module": "packages/ai/src/a2ui/site-link.tsx"
+        },
+        {
           "name": "SnippetAddonProps",
           "module": "packages/ai/src/snippet.tsx"
         },
@@ -7119,6 +7190,10 @@
       ],
       "otherExports": [
         {
+          "name": "a2uiElementId",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
           "name": "a2uiReadableVersionPattern",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
@@ -7347,6 +7422,10 @@
           "module": "packages/ai/src/selection-toolbar.tsx"
         },
         {
+          "name": "resolveA2uiLink",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
           "name": "rollupStatus",
           "module": "packages/ai/src/part-groups.ts"
         },
@@ -7478,10 +7557,16 @@
               "description": "No surface yet (fetch-then-show) — forces the skeleton."
             },
             {
+              "name": "resolveLink",
+              "optional": true,
+              "type": "A2uiLinkResolver",
+              "description": "Where the pages and assets of a stored page are: `SiteLink` asks for the address of a `to` with a `page` or an `asset`. Keep the function stable between renders (`useCallback`)."
+            },
+            {
               "name": "onError",
               "optional": true,
               "type": "(errors: A2uiError[]) => void",
-              "description": "Fires once per settled, invalid surface with the validation errors."
+              "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target."
             },
             {
               "name": "skeleton",
@@ -12352,6 +12437,31 @@
             }
           ]
         },
+        "SiteLink": {
+          "extends": [
+            "Omit<\n  AnchorHTMLAttributes<HTMLAnchorElement>,\n  \"href\" | \"target\" | \"rel\" | \"children\"\n>"
+          ],
+          "props": [
+            {
+              "name": "to",
+              "optional": false,
+              "type": "A2uiLinkTarget",
+              "description": "Where the link goes: one of a page, an asset, an https address or an e-mail address."
+            },
+            {
+              "name": "label",
+              "optional": false,
+              "type": "string",
+              "description": "The link text. Say where the link goes, not \"click here\"."
+            },
+            {
+              "name": "variant",
+              "optional": true,
+              "type": "\"default\" | \"secondary\" | \"outline\" | \"ghost\" | \"link\"",
+              "description": "`link` is a text link; the others look like a button."
+            }
+          ]
+        },
         "Snippet": {
           "extends": [
             "ComponentProps<typeof InputGroup>"
@@ -14994,6 +15104,26 @@
             "Adding your own animation on top — the sweep already gates on `useReducedMotion`; a second one will not."
           ]
         },
+        "SiteLink": {
+          "purpose": "A link of a stored website page: names a page, an asset, an outside address or an e-mail address, checks it before it is drawn, and shows plain text when the target is unknown.",
+          "category": "ai",
+          "relationships": {
+            "usedInside": [
+              "A2uiSurface"
+            ],
+            "pairsWith": [
+              "resolveA2uiLink"
+            ]
+          },
+          "stateTokens": {
+            "unresolved": "the label as plain text, data-unresolved; A2uiSurface reports it to onError",
+            "external": "ExternalLink icon + sr-only text from the locale seam; opens a new tab"
+          },
+          "antiPatterns": [
+            "Using it in code you write yourself — use Button asChild or ProseLink with your router's link; SiteLink is for stored data.",
+            "A label such as 'click here' — say where the link goes."
+          ]
+        },
         "Snippet": {
           "purpose": "One-line copyable command or value, built on the ui InputGroup.",
           "category": "ai",
@@ -15382,6 +15512,7 @@
         "SelectionToolbar": "ai-selectiontoolbar--docs",
         "SessionHeader": "ai-sessionheader--docs",
         "SessionStatusBar": "ai-sessionstatusbar--docs",
+        "SiteLink": "ai-site-link--docs",
         "Suggestions": "ai-suggestion--docs",
         "TestResults": "ai-testresults--docs",
         "ToolResultCard": "ai-toolresultcard--docs",
@@ -15421,6 +15552,11 @@
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
+              "name": "A2UI_LINK_TARGET_SCHEMA",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
               "name": "A2UI_MAX_DEPTH",
               "kind": "value",
               "module": "packages/ai/src/a2ui/core/spec.ts"
@@ -15444,6 +15580,11 @@
               "name": "A2UI_VERSION",
               "kind": "value",
               "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2UI_VISIBLE_TEXT_PATTERN",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/link.ts"
             },
             {
               "name": "SITE_SAFE_PROFILE",
@@ -15530,6 +15671,14 @@
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
+              "name": "A2uiLinkResolver",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
+              "name": "A2uiLinkTarget",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
               "name": "A2uiNode",
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
@@ -15578,6 +15727,10 @@
               "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
             },
             {
+              "name": "A2uiResolvedLink",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
               "name": "A2uiResolveOptions",
               "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
             },
@@ -15592,6 +15745,10 @@
             {
               "name": "A2uiSiteProfileOptions",
               "module": "packages/ai/src/a2ui/core/host-profile.ts"
+            },
+            {
+              "name": "A2uiSiteTarget",
+              "module": "packages/ai/src/a2ui/core/link.ts"
             },
             {
               "name": "A2uiSlotSchema",
@@ -15615,6 +15772,10 @@
             }
           ],
           "otherExports": [
+            {
+              "name": "a2uiElementId",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
             {
               "name": "a2uiReadableVersionPattern",
               "module": "packages/ai/src/a2ui/core/spec.ts"
@@ -15670,6 +15831,10 @@
             {
               "name": "parseSurfaceJson",
               "module": "packages/ai/src/a2ui/core/complete-json.ts"
+            },
+            {
+              "name": "resolveA2uiLink",
+              "module": "packages/ai/src/a2ui/core/link.ts"
             },
             {
               "name": "stampProfileVersion",
@@ -16953,11 +17118,6 @@
           "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
         },
         {
-          "name": "STRUCTURED_CHART_TYPES",
-          "kind": "value",
-          "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
-        },
-        {
           "name": "TIME_MIN_SPAN_STEPS",
           "kind": "value",
           "module": "packages/charts/src/charts/navigator/navigator-window.ts"
@@ -17451,14 +17611,6 @@
         {
           "name": "AnnotationValue",
           "module": "packages/charts/src/charts/annotations/index.ts"
-        },
-        {
-          "name": "AnyChartSpec",
-          "module": "packages/charts/src/auto-chart/chart-spec.ts"
-        },
-        {
-          "name": "AnyChartType",
-          "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
         {
           "name": "ArcLayoutOptions",
@@ -19089,10 +19241,6 @@
           "module": "packages/charts/src/charts/network/network-chart.tsx"
         },
         {
-          "name": "NetworkChartSpec",
-          "module": "packages/charts/src/auto-chart/chart-spec.ts"
-        },
-        {
           "name": "NetworkDatapointDatum",
           "module": "packages/charts/src/charts/network/network-chart.tsx"
         },
@@ -19135,14 +19283,6 @@
         {
           "name": "NetworkSide",
           "module": "packages/charts/src/charts/network/index.ts"
-        },
-        {
-          "name": "NetworkSpecLink",
-          "module": "packages/charts/src/auto-chart/chart-spec.ts"
-        },
-        {
-          "name": "NetworkSpecNode",
-          "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
         {
           "name": "NumericExtent",
@@ -19481,10 +19621,6 @@
           "module": "packages/charts/src/charts/sankey/index.ts"
         },
         {
-          "name": "SankeyChartSpec",
-          "module": "packages/charts/src/auto-chart/chart-spec.ts"
-        },
-        {
           "name": "SankeyContextValue",
           "module": "packages/charts/src/charts/sankey/index.ts"
         },
@@ -19511,14 +19647,6 @@
         {
           "name": "SankeyNodeProps",
           "module": "packages/charts/src/charts/sankey/index.ts"
-        },
-        {
-          "name": "SankeySpecLink",
-          "module": "packages/charts/src/auto-chart/chart-spec.ts"
-        },
-        {
-          "name": "SankeySpecNode",
-          "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
         {
           "name": "SankeyThreadLinksProps",
@@ -19661,18 +19789,6 @@
           "module": "packages/charts/src/charts/analytics/stats.ts"
         },
         {
-          "name": "StructuredChartSpec",
-          "module": "packages/charts/src/auto-chart/chart-spec.ts"
-        },
-        {
-          "name": "StructuredChartSpecBase",
-          "module": "packages/charts/src/auto-chart/chart-spec.ts"
-        },
-        {
-          "name": "StructuredChartType",
-          "module": "packages/charts/src/auto-chart/chart-spec.ts"
-        },
-        {
           "name": "TimeScaleLike",
           "module": "packages/charts/src/charts/selection/geometry.ts"
         },
@@ -19703,10 +19819,6 @@
         {
           "name": "TreeChartProps",
           "module": "packages/charts/src/charts/tree-chart.tsx"
-        },
-        {
-          "name": "TreeChartSpec",
-          "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
         {
           "name": "TreeDatapointDatum",
@@ -20603,14 +20715,6 @@
           "module": "packages/charts/src/charts/selection/chart-gesture-layer.tsx"
         },
         {
-          "name": "isStructuredChartSpec",
-          "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
-        },
-        {
-          "name": "isStructuredChartType",
-          "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
-        },
-        {
           "name": "isTemporalField",
           "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
         },
@@ -20821,10 +20925,6 @@
         {
           "name": "pooledRows",
           "module": "packages/charts/src/charts/analytics/resolve-analytics.ts"
-        },
-        {
-          "name": "preloadStructuredCharts",
-          "module": "packages/charts/src/auto-chart/structured-chart-loader.tsx"
         },
         {
           "name": "profitLossColor",
@@ -22147,8 +22247,8 @@
             {
               "name": "spec",
               "optional": false,
-              "type": "AnyChartSpec",
-              "description": "The serializable chart specification produced by an LLM tool-call. `spec.type` is optional; omit it and the data shape decides (see `explainChartType`). The full `ChartType` union AutoChart renders is: `line` | `area` | `bar` | `pie` | `scatter` | `radar` | `funnel` | `candlestick` | `heatmap` | `calendar` | `waterfall` | `dumbbell` | `unit` | `treemap` | `histogram` | `box` | `strip` | `bump` | `stream` | `diverging-bar` | `dual-axis` | `choropleth` | `parallel`. Three more types have a spec shape of their own, because connections do not fit rows and columns: `sankey` and `network` take `nodes` and `links`, `tree` takes rows with an `idKey` and a `parentKey`. Name the type; these three and `parallel` are never inferred. A link to a missing node, a duplicate id, or a loop where none is allowed renders `ChartFallback`; `validateChartSpec` says which. Any other type renders `ChartFallback` too. That list is not hand-kept prose: `auto-chart.test.tsx` parses it back out of this comment and asserts it equals `CHART_TYPES`, so a type added to the union without being documented here fails the suite."
+              "type": "ChartSpec",
+              "description": "The serializable chart specification produced by an LLM tool-call. `spec.type` is optional; omit it and the data shape decides (see `explainChartType`). The full `ChartType` union AutoChart renders is: `line` | `area` | `bar` | `pie` | `scatter` | `radar` | `funnel` | `candlestick` | `heatmap` | `calendar` | `waterfall` | `dumbbell` | `unit` | `treemap` | `histogram` | `box` | `strip` | `bump` | `stream` | `diverging-bar` | `dual-axis` | `choropleth`. Anything else — including `network`, `parallel`, `tree` and `sankey`, which stay explicit-container-only — renders `ChartFallback` instead. That list is not hand-kept prose: `auto-chart.test.tsx` parses it back out of this comment and asserts it equals `CHART_TYPES`, so a type added to the union without being documented here fails the suite."
             },
             {
               "name": "plotHeight",
@@ -22202,7 +22302,7 @@
               "name": "onDatapointClick",
               "optional": true,
               "type": "ChartDatapointClickHandler",
-              "description": "Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar, dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar, parallel, network, tree). A tree's `datum.data` is the row from the spec. Absent on scatter/radar/candlestick/sankey — those containers don't accept it yet. Unset by default, so the default render stays byte-identical (#349's own rule: \"with it unset the chart renders exactly as before\")."
+              "description": "Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar, dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar). Absent on scatter/radar/candlestick — those containers don't accept it yet. Unset by default, so the default render stays byte-identical (#349's own rule: \"with it unset the chart renders exactly as before\")."
             },
             {
               "name": "onSelectionIntent",
@@ -32598,7 +32698,7 @@
               "name": "margin",
               "optional": true,
               "type": "Partial<Margin>",
-              "description": "Chart margins. Default: 180 px left and right for the labels; below 768 px only what the names need, at most a quarter of the width per side."
+              "description": "Chart margins"
             },
             {
               "name": "animationDuration",
@@ -35372,7 +35472,7 @@
           ]
         },
         "AutoChart": {
-          "purpose": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
+          "purpose": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart.",
           "category": "chart",
           "relationships": {
             "usedInside": [
@@ -36475,28 +36575,6 @@
           "avoidWhen": "more than about 2 entities need per-entity detail — use small-multiple radar",
           "avoidWhens": [
             "more than about 2 entities need per-entity detail — use small-multiple radar"
-          ],
-          "targets": [
-            {
-              "from": {
-                "prop": "entity"
-              },
-              "id": "entity",
-              "label": "Entity",
-              "max": 1,
-              "min": 1,
-              "role": "dimension"
-            },
-            {
-              "from": {
-                "prop": "dimensions"
-              },
-              "id": "axes",
-              "label": "Axes",
-              "max": 6,
-              "min": 3,
-              "role": "measure"
-            }
           ]
         },
         "PeakRing": {
@@ -37142,11 +37220,6 @@
           "module": "packages/data/src/data-table/grid/filter-model.ts"
         },
         {
-          "name": "BulletCell",
-          "kind": "value",
-          "module": "packages/data/src/data-table/cells/bullet-cell.tsx"
-        },
-        {
           "name": "CategoryLegend",
           "kind": "value",
           "module": "packages/data/src/data-table/cells/category-legend.tsx"
@@ -37284,10 +37357,6 @@
           "module": "packages/data/src/data-table/cells/bar-cell.tsx"
         },
         {
-          "name": "BulletCellProps",
-          "module": "packages/data/src/data-table/cells/bullet-cell.tsx"
-        },
-        {
           "name": "CategoryLegendProps",
           "module": "packages/data/src/data-table/cells/category-legend.tsx"
         },
@@ -37358,14 +37427,6 @@
         {
           "name": "DataTableBreakpoint",
           "module": "packages/data/src/data-table/use-table-breakpoint.ts"
-        },
-        {
-          "name": "DataTableBulletBand",
-          "module": "packages/data/src/data-table/column-meta.ts"
-        },
-        {
-          "name": "DataTableBulletVisual",
-          "module": "packages/data/src/data-table/column-meta.ts"
         },
         {
           "name": "DataTableCardField",
@@ -37818,55 +37879,6 @@
               "optional": true,
               "type": "number",
               "description": "Room reserved for the printed value, in `ch` (`labelBoxCh` over the whole column). Every bar in a column then shares one track length, so bar lengths compare down the column and a diverging column's zero rule keeps one x. Unset (or `\"slim\"`, where the bar sits under the value) leaves the value box to size itself."
-            }
-          ]
-        },
-        "BulletCell": {
-          "extends": [
-            "HTMLAttributes<HTMLDivElement>"
-          ],
-          "props": [
-            {
-              "name": "value",
-              "optional": false,
-              "type": "number | null",
-              "description": "The number the bar draws; `null` draws no bar."
-            },
-            {
-              "name": "label",
-              "optional": false,
-              "type": "string",
-              "description": "The printed (formatted) value."
-            },
-            {
-              "name": "target",
-              "optional": false,
-              "type": "number | null",
-              "description": "Where the target tick stands; `null` draws none."
-            },
-            {
-              "name": "targetLabel",
-              "optional": false,
-              "type": "string",
-              "description": "The target in words (\"target 120\"), read out after the value."
-            },
-            {
-              "name": "bands",
-              "optional": true,
-              "type": "readonly DataTableBulletBand[]",
-              "description": "Qualitative ranges; the value's own band is read out by name."
-            },
-            {
-              "name": "domain",
-              "optional": false,
-              "type": "readonly [number, number]",
-              "description": "`[lo, hi]` of the track, shared by the column; always contains zero."
-            },
-            {
-              "name": "labelWidth",
-              "optional": true,
-              "type": "number",
-              "description": "Room reserved for the printed value, in `ch` — see `BarCellProps.labelWidth`."
             }
           ]
         },
