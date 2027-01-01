@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T05:30:45.040Z",
+  "generatedAt": "2027-01-01T05:51:04.040Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -2180,8 +2180,8 @@
     {
       "group": "a2ui",
       "verb": "validate",
-      "usage": "brand-ui a2ui validate <file> [--profile site-safe] [--json]",
-      "does": "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface."
+      "usage": "brand-ui a2ui validate <file> [--profile site-safe [--context <file>]] [--json]",
+      "does": "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface. `--context` names a JSON file with the site's `pages` and `assets`; without it the output says that page links and asset references were not checked."
     },
     {
       "group": "a2ui",
@@ -2368,6 +2368,11 @@
         },
         {
           "name": "A2UI_MAX_DEPTH",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2UI_PROFILE_VERSION_PATTERN",
           "kind": "value",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
@@ -4742,6 +4747,10 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
+          "name": "A2uiProfileStamp",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
           "name": "A2uiPropSchema",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
@@ -4754,8 +4763,20 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
+          "name": "A2uiReferenceKind",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2uiReferenceStatus",
+          "module": "packages/ai/src/a2ui/core/validate.ts"
+        },
+        {
           "name": "A2uiSchemaMeta",
           "module": "packages/ai/src/a2ui/core/schema.ts"
+        },
+        {
+          "name": "A2uiSiteContext",
+          "module": "packages/ai/src/a2ui/core/validate.ts"
         },
         {
           "name": "A2uiSlotSchema",
@@ -4772,6 +4793,10 @@
         {
           "name": "A2uiSurfaceStatus",
           "module": "packages/ai/src/a2ui/a2ui-surface.tsx"
+        },
+        {
+          "name": "A2uiValidateOptions",
+          "module": "packages/ai/src/a2ui/core/validate.ts"
         },
         {
           "name": "A2uiValidation",
@@ -6840,6 +6865,14 @@
       ],
       "otherExports": [
         {
+          "name": "a2uiReadableVersionPattern",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "a2uiRequiredStamp",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
           "name": "a2uiRootTypes",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
@@ -7046,6 +7079,10 @@
         {
           "name": "rollupStatus",
           "module": "packages/ai/src/part-groups.ts"
+        },
+        {
+          "name": "stampProfileVersion",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
           "name": "statusFromToolState",
@@ -15104,6 +15141,11 @@
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
+              "name": "A2UI_PROFILE_VERSION_PATTERN",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
               "name": "A2UI_SURFACE_SCHEMA_ID",
               "kind": "value",
               "module": "packages/ai/src/a2ui/core/schema.ts"
@@ -15167,6 +15209,10 @@
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
+              "name": "A2uiProfileStamp",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
               "name": "A2uiPropSchema",
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
@@ -15179,8 +15225,20 @@
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
+              "name": "A2uiReferenceKind",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiReferenceStatus",
+              "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
               "name": "A2uiSchemaMeta",
               "module": "packages/ai/src/a2ui/core/schema.ts"
+            },
+            {
+              "name": "A2uiSiteContext",
+              "module": "packages/ai/src/a2ui/core/validate.ts"
             },
             {
               "name": "A2uiSlotSchema",
@@ -15191,11 +15249,23 @@
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
+              "name": "A2uiValidateOptions",
+              "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
               "name": "A2uiValidation",
               "module": "packages/ai/src/a2ui/core/validate.ts"
             }
           ],
           "otherExports": [
+            {
+              "name": "a2uiReadableVersionPattern",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "a2uiRequiredStamp",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
             {
               "name": "a2uiRootTypes",
               "module": "packages/ai/src/a2ui/core/spec.ts"
@@ -15227,6 +15297,10 @@
             {
               "name": "parseSurfaceJson",
               "module": "packages/ai/src/a2ui/core/complete-json.ts"
+            },
+            {
+              "name": "stampProfileVersion",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
               "name": "validateA2uiSurface",
@@ -54546,7 +54620,7 @@
               "name": "delay",
               "optional": true,
               "type": "number",
-              "description": "ms after mount before the hint appears; skipped entirely when the motion gate is closed. Default 800."
+              "description": "ms the hint's corner must stay on screen before the hint appears; 0 when motion is reduced. Default 800."
             }
           ]
         },

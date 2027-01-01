@@ -5,7 +5,7 @@
     "description": "Chat: ChatShell, Conversation, Message, PromptInput, Tool, Reasoning, Sources, CodeBlock, Artifact.",
     "path": "packages/ai",
     "layer": 2,
-    "exportCount": 460,
+    "exportCount": 462,
     "engines": ["React Flow"]
   },
   {
