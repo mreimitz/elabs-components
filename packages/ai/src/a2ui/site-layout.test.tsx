@@ -177,7 +177,8 @@ describe("what is drawn", () => {
   it("columns start as one, and a row wraps; a row of the general catalog stays as it was", () => {
     draw(inSection(node("Grid", { columns: 4 }, text("A")), node("Stack", { direction: "row" })));
     const grid = document.querySelector("[data-a2ui-type=Grid]")!;
-    expect(grid).toHaveClass("grid-cols-1", "sm:grid-cols-2", "lg:grid-cols-4");
+    expect(grid).toHaveClass("grid-cols-1", "@xl:grid-cols-2", "@4xl:grid-cols-4");
+    expect(grid.className).not.toMatch(/(^| )(sm|lg):/);
     expect(document.querySelector("[data-a2ui-type=Stack]")).toHaveClass("flex-row", "flex-wrap");
     const { container } = render(
       <A2uiSurface surface={{ a2ui: "1", root: { type: "Stack", props: { direction: "row" } } }} />,
