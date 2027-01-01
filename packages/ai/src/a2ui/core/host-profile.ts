@@ -9,6 +9,7 @@ import {
   closedProp,
   closedSlots,
   composeTypes,
+  copyGuidance,
   isRecord,
   type Refuse,
   TYPE_NAME,
@@ -161,7 +162,7 @@ export function defineSiteProfile(
       parents: [...src.parents],
       idMaxLength: components[root]!.idMaxLength,
       events: {},
-      guidance: { use: src.guidance.use, avoid: [...src.guidance.avoid] },
+      guidance: copyGuidance(src.guidance),
     };
   }
   composeTypes(components, Object.keys(hostTypes), refuseFor);

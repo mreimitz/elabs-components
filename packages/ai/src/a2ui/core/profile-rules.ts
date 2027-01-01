@@ -8,6 +8,7 @@ import {
   A2UI_TEXT_CHILD,
   type A2uiCatalogSchema,
   type A2uiCatalogTypeSchema,
+  type A2uiGuidance,
   type A2uiPropSchema,
   type A2uiSlotSchema,
 } from "./spec";
@@ -247,6 +248,21 @@ export function checkDeclaration(
   const { use, avoid } = guidance ?? {};
   if (!said(use) || !Array.isArray(avoid) || !avoid.length || !avoid.every(said))
     refuse("", 'needs "guidance": { "use", "avoid": [at least one] }');
+  const { rules, example } = guidance ?? {};
+  if (rules !== undefined && !(Array.isArray(rules) && rules.every(said)))
+    refuse("", 'has "guidance.rules" that are not a list of sentences');
+  if (example !== undefined && !(isRecord(example) && typeof example.type === "string"))
+    refuse("", 'has a "guidance.example" that is no element');
+}
+
+/** A copy of a checked `guidance`. */
+export function copyGuidance({ use, avoid, rules, example }: A2uiGuidance): A2uiGuidance {
+  return {
+    use,
+    avoid: [...avoid],
+    ...(rules ? { rules: [...rules] } : {}),
+    ...(example ? { example: structuredClone(example) } : {}),
+  };
 }
 
 /**

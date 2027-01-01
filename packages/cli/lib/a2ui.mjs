@@ -287,6 +287,9 @@ export function renderCatalogText(catalog, type, profile) {
     if (entry.guidance) {
       lines.push(`  use: ${entry.guidance.use}`);
       lines.push(`  avoid: ${entry.guidance.avoid.join("; ")}`);
+      for (const rule of entry.guidance.rules ?? []) lines.push(`  rule: ${rule}`);
+      if (entry.guidance.example)
+        lines.push(`  example: ${JSON.stringify(entry.guidance.example)}`);
     }
     if (!entry.builtin && entry.commonProps !== false) {
       lines.push(`  also: ${Object.keys(A2UI_COMMON_PROPS).join(", ")}`);

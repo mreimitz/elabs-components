@@ -265,6 +265,8 @@ test("brand-ui a2ui --profile site-safe: schema, catalog and validate", () => {
   const one = run("catalog", "AssetFrame", "--profile", "site-safe").stdout;
   assert.match(one, /source\?: slot for text · at most 1/);
   assert.match(one, /sits in: Page/);
+  assert.match(one, /rule: Put one asset in a frame/);
+  assert.match(one, /example: \{"type":"AssetFrame"/);
   assert.doesNotMatch(one, /also: id/);
   assert.equal(run("catalog", "Slider", "--profile", "site-safe").status, 1);
   assert.match(run("schema", "--profile", "nope").stderr, /unknown profile "nope"/);

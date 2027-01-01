@@ -80,6 +80,13 @@ describe("what a host may add", () => {
     });
   });
 
+  it("guidance with rules and an example, which must have the right shape", () => {
+    const guidance = { ...block.guidance, rules: ["One a page."], example: { type: "atlas:X" } };
+    expect(withBlock({ guidance })().components["atlas:X"]!.guidance).toEqual(guidance);
+    expect(withBlock({ guidance: { ...guidance, rules: "One" } })).toThrow(/"guidance.rules"/);
+    expect(withBlock({ guidance: { ...guidance, example: "X" } })).toThrow(/"guidance.example"/);
+  });
+
   it("the shipped profile is not touched, even when it is frozen", () => {
     const freeze = (v: unknown): unknown => {
       if (typeof v === "object" && v !== null) Object.values(Object.freeze(v)).forEach(freeze);
