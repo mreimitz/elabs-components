@@ -7,16 +7,12 @@ import { act, cleanup, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../charts/chart-parent-size", async () => {
-  const React = await import("react");
-  return {
-    ChartParentSize: ({
-      children,
-    }: {
-      children: (size: { width: number; height: number }) => React.ReactNode;
-    }) => React.createElement("div", null, children({ width: 560, height: 288 })),
-  };
-});
+// jsdom lays nothing out: every chart measures this box, one object as the real hook returns.
+const MEASURED_BOX = { width: 560, height: 288 };
+vi.mock("../charts/layout-size", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useLayoutMeasure: () => [() => undefined, MEASURED_BOX],
+}));
 
 import { DumbbellChart, HeatmapChart, WaterfallChart, type WaterfallChartProps } from "../charts";
 import { SELECTION_EXCLUDED_OPACITY } from "../charts/chart-opacity";
@@ -25,6 +21,12 @@ import type { ChartSpec } from "./chart-spec";
 import { explainChartType } from "./infer-chart-type";
 
 beforeAll(() => {
+  // Nothing waits for the viewport here; a heatmap only needs the global to exist.
+  globalThis.IntersectionObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof IntersectionObserver;
   if (!("getTotalLength" in Element.prototype)) {
     // @ts-expect-error jsdom has no SVG geometry
     Element.prototype.getTotalLength = () => 0;
@@ -458,7 +460,7 @@ describe("ChartSpec heatmap options", () => {
 });
 
 describe("a selection and the highlight together", () => {
-  const pick = (selected: string) => (category: string) =>
+  const pick = (selected: string) => (category: unknown) =>
     category === selected ? ("selected" as const) : ("excluded" as const);
   const pies: ChartSpec = {
     type: "pie",

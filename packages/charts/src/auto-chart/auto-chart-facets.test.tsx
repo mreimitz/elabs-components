@@ -6,16 +6,12 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../charts/chart-parent-size", async () => {
-  const React = await import("react");
-  return {
-    ChartParentSize: ({
-      children,
-    }: {
-      children: (size: { width: number; height: number }) => React.ReactNode;
-    }) => React.createElement("div", null, children({ width: 300, height: 200 })),
-  };
-});
+// jsdom lays nothing out: every chart measures this box, one object as the real hook returns.
+const MEASURED_BOX = { width: 300, height: 200 };
+vi.mock("../charts/layout-size", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useLayoutMeasure: () => [() => undefined, MEASURED_BOX],
+}));
 
 import { DumbbellChart, Grid, Line, LineChart, XAxis, YAxis, ChartTooltip } from "../charts";
 import { ChartConfigProvider } from "../charts/chart-config-context";
@@ -25,6 +21,12 @@ import { AutoChart } from "./auto-chart";
 import type { ChartSpec, FacetSpec } from "./chart-spec";
 
 beforeAll(() => {
+  // Nothing waits for the viewport here; a heatmap only needs the global to exist.
+  globalThis.IntersectionObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof IntersectionObserver;
   if (!("getTotalLength" in Element.prototype)) {
     // @ts-expect-error jsdom has no SVG geometry
     Element.prototype.getTotalLength = () => 0;
@@ -109,9 +111,12 @@ describe("ChartSpec.facet", () => {
   });
 
   it("packs columns to minPanelWidth like ChartMultiples", () => {
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
-      new DOMRect(0, 0, 900, 400),
-    );
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      width: 900,
+      height: 400,
+      top: 0,
+      left: 0,
+    } as DOMRect);
     const columns = (root: HTMLElement) =>
       root.querySelector("[data-slot='chart-multiples']")?.getAttribute("data-columns");
     expect(columns(draw(<AutoChart spec={lines()} />))).toBe("3");
