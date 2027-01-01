@@ -172,7 +172,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
           type: "object",
           required: true,
           description:
-            "The chart: rows in `data`, the category field in `x`, the value fields in `series`; the mark is picked from the data when `type` is left out.",
+            "The chart: rows in `data` (or a `binding` beside `spec`), the category field in `x`, the value fields in `series`; the mark is picked from the data when `type` is left out.",
           properties: {
             version: {
               type: "number",
@@ -3476,6 +3476,58 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
             },
           },
         },
+        binding: {
+          type: "object",
+          description: "A table of the host application, in place of inline data.",
+          properties: {
+            table: {
+              type: "string",
+              pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+              refersTo: "table",
+            },
+            view: {
+              type: "string",
+              pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+              refersTo: "view",
+            },
+            columns: {
+              type: "array",
+              minItems: 1,
+              maxItems: 50,
+              items: {
+                type: "string",
+                pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+              },
+            },
+            sort: {
+              type: "array",
+              maxItems: 5,
+              items: {
+                type: "object",
+                properties: {
+                  column: {
+                    type: "string",
+                    pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+                  },
+                  dir: {
+                    type: "string",
+                    enum: ["asc", "desc"],
+                  },
+                },
+                requiredProperties: ["column", "dir"],
+              },
+            },
+            limit: {
+              type: "number",
+              minimum: 1,
+              maximum: 1000,
+            },
+          },
+          requiredProperties: ["table", "columns"],
+        },
+      },
+      binding: {
+        rows: "spec.data",
       },
       commonProps: false,
       slots: {},
@@ -3484,7 +3536,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       idMaxLength: 128,
       events: {},
       guidance: {
-        use: "Show a comparison or a trend with inline data.",
+        use: "Show a comparison or a trend, with inline data or a `binding` to a table.",
         avoid: ["A single figure", "A chart without `altText` or a title"],
       },
     },

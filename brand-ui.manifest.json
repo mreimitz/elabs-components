@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T09:35:54.067Z",
+  "generatedAt": "2027-01-01T09:42:38.346Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -2358,6 +2358,21 @@
       },
       "components": [
         {
+          "name": "A2UI_BINDING_LIMITS",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
+          "name": "A2UI_BOUND_CELLS_SCHEMA",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
+          "name": "A2UI_BOUND_COLUMNS_SCHEMA",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
           "name": "A2UI_CATALOG_SCHEMA",
           "kind": "value",
           "module": "packages/ai/src/a2ui/core/catalog.generated.ts"
@@ -4709,6 +4724,38 @@
           "module": "packages/ai/src/a2ui/a2ui-surface.tsx"
         },
         {
+          "name": "A2uiBinding",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
+          "name": "A2uiBindingData",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiBindingDeclaration",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
+          "name": "A2uiBindingError",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiBindingQuery",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiBindingResolver",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiBindingRule",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2uiBoundColumn",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
           "name": "A2uiCatalog",
           "module": "packages/ai/src/a2ui/ui-catalog.tsx"
         },
@@ -4723,6 +4770,14 @@
         {
           "name": "A2uiCatalogTypeSchema",
           "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2uiCell",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiColumnFormat",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
         },
         {
           "name": "A2uiElement",
@@ -4791,6 +4846,14 @@
         {
           "name": "A2uiReferenceStatus",
           "module": "packages/ai/src/a2ui/core/validate.ts"
+        },
+        {
+          "name": "A2uiResolvedBindings",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiResolveOptions",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
         },
         {
           "name": "A2uiSchemaMeta",
@@ -7101,6 +7164,10 @@
         {
           "name": "optionValue",
           "module": "packages/ai/src/message-form-spec.ts"
+        },
+        {
+          "name": "parseA2uiNamedFormat",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
         },
         {
           "name": "parseSurfaceJson",
@@ -15163,6 +15230,21 @@
         "@elabs-ai/components-ai/a2ui/core": {
           "components": [
             {
+              "name": "A2UI_BINDING_LIMITS",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
+              "name": "A2UI_BOUND_CELLS_SCHEMA",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
+              "name": "A2UI_BOUND_COLUMNS_SCHEMA",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
               "name": "A2UI_CATALOG_SCHEMA",
               "kind": "value",
               "module": "packages/ai/src/a2ui/core/catalog.generated.ts"
@@ -15215,12 +15297,52 @@
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
+              "name": "A2uiBinding",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
+              "name": "A2uiBindingData",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiBindingDeclaration",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
+              "name": "A2uiBindingError",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiBindingQuery",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiBindingResolver",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiBindingRule",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiBoundColumn",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
               "name": "A2uiCatalogSchema",
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
               "name": "A2uiCatalogTypeSchema",
               "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiCell",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiColumnFormat",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
             },
             {
               "name": "A2uiElement",
@@ -15289,6 +15411,14 @@
             {
               "name": "A2uiReferenceStatus",
               "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
+              "name": "A2uiResolvedBindings",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiResolveOptions",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
             },
             {
               "name": "A2uiSchemaMeta",
@@ -15371,6 +15501,10 @@
             {
               "name": "isProfileVersionStepEnough",
               "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+            },
+            {
+              "name": "parseA2uiNamedFormat",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
             },
             {
               "name": "parseSurfaceJson",

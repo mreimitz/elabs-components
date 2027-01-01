@@ -453,6 +453,16 @@
         "description": "An app-extended catalog: `Sparkline` is unknown to the shipped catalog but valid in this app's."
       },
       {
+        "id": "ai-a2ui-surface--bound-data",
+        "name": "Bound Data",
+        "description": "Data by reference: `resolveBindings` puts the rows in before the page settles. A table that cannot be read leaves only its own block unavailable."
+      },
+      {
+        "id": "ai-a2ui-surface--bound-data-pending",
+        "name": "Bound Data Pending",
+        "description": "Before the data is there: each bound block is loading in its place."
+      },
+      {
         "id": "ai-a2ui-surface--live-edit",
         "name": "Live Edit",
         "description": "Live editing: the surface re-validates on every keystroke; incomplete JSON keeps the last frame."

@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import siteSafeSchema from "../../schemas/a2ui-surface.site-safe.v1.schema.json";
 import generalSchema from "../../schemas/a2ui-surface.v1.schema.json";
 import { A2uiSurface } from "./a2ui-surface";
+import { DATA_PROFILE } from "./binding.fixtures";
 import {
   A2UI_MAX_DEPTH,
   type A2uiCatalogSchema,
@@ -67,6 +68,7 @@ const PROFILES: [string, A2uiCatalogSchema][] = [
   ["site-safe", SITE],
   ["a profile with slots", SLOTS],
   ["site-safe with host types", ATLAS_PROFILE.components],
+  ["blocks that take a binding", DATA_PROFILE.components],
 ];
 
 const ENVELOPE = { a2ui: "1", profile: "site-safe", profileVersion: "1.0.0" };
@@ -101,7 +103,16 @@ type Random = ReturnType<typeof random>;
 const COLOURS = ["#ff0000", "#f00", "red", "rgb(255,0,0)", "oklch(0.7 0.2 20)", "var(--chart-2)"];
 /** Text may read like a colour: it is shown, never drawn with. */
 const WORDS = ["Pass rate", "team", "v", "", "#ff0000", "<b>x</b>", "Ünïcode 🙂"];
-const PATTERN_WORDS = ["muted", "series:v", "page:pricing", "1:2", "50%", "7d", "ws/a-1"];
+const PATTERN_WORDS = [
+  "muted",
+  "series:v",
+  "page:pricing",
+  "1:2",
+  "50%",
+  "7d",
+  "ws/a-1",
+  "currency:EUR",
+];
 
 /** Every place a mutation can break a tree, collected while the tree is drawn. */
 interface Places {
@@ -160,7 +171,9 @@ function fields(
     const v = value(s, r, places, depth + 1);
     if (v === undefined) continue;
     out[key] = v;
-    if (!takesText(s) && (typeof v !== "object" || v === null))
+    // The id of a host's column may be the word "red": it names data and paints nothing.
+    const takesWord = s.pattern !== undefined && new RegExp(s.pattern, "u").test("red");
+    if (!takesText(s) && !takesWord && (typeof v !== "object" || v === null))
       places.strict.push({ owner: out, key });
   }
   return out;
@@ -172,8 +185,31 @@ function element(type: string, catalog: A2uiCatalogSchema, r: Random, places: Pl
     const t = r.pick(accepts);
     return t === "text" ? r.pick(WORDS) : element(t, catalog, r, places);
   };
-  const required = Object.keys(entry.props).filter((name) => entry.props[name]!.required);
-  const props = fields(entry.props, new Set(required), r, places, 0);
+  // A binding stands in for the inline data: one of the two, never both (#651).
+  const bound = entry.binding !== undefined && r.chance(0.5);
+  const needed = bound ? ["binding"] : (entry.binding?.required ?? []);
+  const schemas = Object.fromEntries(
+    Object.entries(entry.props).flatMap(([name, s]) => {
+      const inline = [entry.binding?.rows, entry.binding?.columns].flatMap((p) => p ?? []);
+      if (name === "binding" ? !bound : bound && inline.includes(name)) return [];
+      const field = inline.find((p) => p.startsWith(`${name}.`))?.split(".")[1];
+      if (field === undefined) return [[name, s]];
+      const { [field]: data, ...rest } = s.properties!;
+      const must = [...(s.requiredProperties ?? []), ...(needed.length ? [field] : [])];
+      return [
+        [
+          name,
+          bound
+            ? { ...s, properties: rest }
+            : { ...s, properties: { ...rest, [field]: data! }, requiredProperties: must },
+        ],
+      ];
+    }),
+  );
+  const required = Object.keys(schemas).filter(
+    (name) => schemas[name]!.required || needed.includes(name),
+  );
+  const props = fields(schemas, new Set(required), r, places, 0);
   for (const [name, slot] of Object.entries(entry.slots ?? {})) {
     if (!slot.required && r.chance(0.5)) continue;
     props[name] = r.chance(0.5)
