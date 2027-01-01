@@ -105,7 +105,7 @@ describe("AreaBand against a target (#680)", () => {
   const side = (root: HTMLElement, name: "above" | "below") =>
     root.querySelector(`[data-slot="area-band-${name}"]`);
   const fillD = (root: HTMLElement, name: "above" | "below") =>
-    side(root, name)?.querySelector(":scope > path")?.getAttribute("d") ?? "";
+    side(root, name)?.querySelector("path")?.getAttribute("d") ?? "";
   const lineD = (root: HTMLElement) =>
     root.querySelector("path.visx-linepath")?.getAttribute("d") ?? "";
   /** The shape a side is cut to: the element its `clip-path` names. */
@@ -148,7 +148,8 @@ describe("AreaBand against a target (#680)", () => {
     expect(num(above, "y") + num(above, "height")).toBeCloseTo(y, 6);
     expect(num(below, "y")).toBeCloseTo(y, 6);
     const crossing = from[0] + ((from[1] - y) / (from[1] - to[1])) * (to[0] - from[0]);
-    expect(crossing).toBeCloseTo((from[0] + to[0]) / 2, 6);
+    // Path data is rounded to 3 decimals, the scale is not.
+    expect(crossing).toBeCloseTo((from[0] + to[0]) / 2, 2);
   });
 
   it.each(["linear", "monotone", "natural", "step"] as const)(
@@ -234,7 +235,7 @@ describe("AreaBand against a target (#680)", () => {
   it("hatches the lower side, so the two read apart without colour", () => {
     const root = draw(rowsOf([5, 15]), parts(10, "linear"));
     const paint = (name: "above" | "below") =>
-      side(root, name)?.querySelector(":scope > path")?.getAttribute("fill");
+      side(root, name)?.querySelector("path")?.getAttribute("fill");
     expect(paint("above")).toBe("var(--chart-2)");
     expect(paint("below")).toMatch(/^url\(#bp-hatch-/);
   });

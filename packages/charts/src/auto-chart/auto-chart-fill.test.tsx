@@ -64,7 +64,7 @@ const spec = (extra: Partial<ChartSpec> = {}): ChartSpec => ({
 
 const sides = (root: HTMLElement) =>
   [...root.querySelectorAll('[data-slot^="area-band-"]')].map((g) => {
-    const path = g.querySelector(":scope > path");
+    const path = g.querySelector("path");
     return {
       side: g.getAttribute("data-slot"),
       d: path?.getAttribute("d"),
@@ -73,7 +73,7 @@ const sides = (root: HTMLElement) =>
   });
 const inks = (root: HTMLElement) =>
   [...root.querySelectorAll('[data-slot^="area-band-"]')].map((g) => {
-    const fill = g.querySelector(":scope > path")?.getAttribute("fill") ?? "";
+    const fill = g.querySelector("path")?.getAttribute("fill") ?? "";
     const id = fill.match(/url\(#(.+)\)/)?.[1];
     return id ? root.querySelector(`pattern[id="${id}"] path`)?.getAttribute("stroke") : fill;
   });
@@ -118,6 +118,7 @@ describe("ChartSpec.fillBetween", () => {
       ),
     );
     expect(stored).toHaveLength(2);
+    for (const { d } of stored) expect(d).toMatch(/^M/);
     expect(stored).toEqual(byHand);
   });
 
@@ -184,7 +185,7 @@ describe("ChartSpec.fillBetween", () => {
       (path) => !path.closest('[data-slot="area-band"]'),
     );
     const plain = draw(<AutoChart spec={spec({ type: "area", fillBetween: undefined })} />);
-    expect(washes.length).toBeLessThanOrEqual(plain.querySelectorAll("path.visx-area").length);
+    expect(washes).toHaveLength(plain.querySelectorAll("path.visx-area").length - 1);
   });
 
   it("works on a time axis", () => {
