@@ -242,7 +242,12 @@ export function contextProblem(context) {
   const isPage = (p) => isRecord(p) && typeof p.id === "string" && isStrings(p.anchors);
   if (!isRecord(context) || !Array.isArray(context.pages) || !context.pages.every(isPage))
     return 'needs "pages": [{ "id": "…", "anchors": ["…"] }]';
-  return isRecord(context.assets) ? null : 'needs "assets": { "<asset id>": {} }';
+  if (!isRecord(context.assets)) return 'needs "assets": { "<asset id>": {} }';
+  const { tables = {} } = context;
+  const isTable = (t) => isRecord(t) && (t.views === undefined || isStrings(t.views));
+  return isRecord(tables) && Object.values(tables).every(isTable)
+    ? null
+    : 'needs "tables": { "<table id>": { "views": ["…"] } }';
 }
 
 const propLine = (name, p) => {

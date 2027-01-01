@@ -27,6 +27,7 @@ import {
   type A2uiSlotSchema,
   type A2uiSurfaceSpec,
 } from "./spec";
+import { checkBinding } from "./binding";
 
 /**
  * What exists around the tree, as plain data: what a stored page may refer to. It says what
@@ -43,6 +44,8 @@ export interface A2uiSiteContext {
   }[];
   /** Every asset the tree may refer to, by id. `kind` is for the host's own use; not checked. */
   assets: Readonly<Record<string, { kind?: string }>>;
+  /** Every table a `binding` may name, by id, with the ids of its views. Absent: there is none. */
+  tables?: Readonly<Record<string, { views?: readonly string[] }>>;
   /**
    * The `id` of the page being checked. Its anchors are read from the tree, not from `pages`,
    * so a link from a page to itself sees the ids it has now.
@@ -185,10 +188,22 @@ function tooDeep(value: unknown, up: Trail | undefined, path: string, report: Re
   return Boolean(message);
 }
 
+/** The references an anchor and a view belong to, out of the same object. */
+interface Beside {
+  page?: unknown;
+  table?: unknown;
+}
+
 /** What the walk collects, to check once the whole tree is known. */
 interface Found {
   ids: { id: string; path: string; node: string }[];
-  refs: { kind: A2uiReferenceKind; value: string; page: unknown; path: string; node: string }[];
+  refs: {
+    kind: A2uiReferenceKind;
+    value: string;
+    beside: Beside;
+    path: string;
+    node: string;
+  }[];
 }
 
 /** Where a value's findings go, plus what a nested node needs. */
@@ -196,8 +211,7 @@ interface Sink {
   /** The path of the node that owns the value. */
   node: string;
   found: Found;
-  /** The value of the page reference beside this one. */
-  page?: unknown;
+  beside: Beside;
   report: Report;
   warn: Report;
   errors: A2uiError[];
@@ -303,13 +317,16 @@ function noMatchErrors(
   );
 }
 
-/** The value of the prop in `schemas` that names a page: the page an anchor beside it is on. */
-function namedPage(
+/** The values of the props in `schemas` that name a page and a table. */
+function namedBeside(
   schemas: Record<string, A2uiPropSchema>,
   values: Record<string, unknown>,
-): unknown {
-  const name = Object.keys(schemas).find((key) => schemas[key]?.refersTo === "page");
-  return name === undefined ? undefined : own(values, name);
+): Beside {
+  const named = (kind: A2uiReferenceKind) => {
+    const name = Object.keys(schemas).find((key) => schemas[key]?.refersTo === kind);
+    return name === undefined ? undefined : own(values, name);
+  };
+  return { page: named("page"), table: named("table") };
 }
 
 function checkValue(
@@ -322,7 +339,7 @@ function checkValue(
   const { report, warn, errors, warnings, catalog, found } = sink;
   if (tooDeep(value, up, path, report)) return;
   if (schema.refersTo && typeof value === "string") {
-    found.refs.push({ kind: schema.refersTo, value, page: sink.page, path, node: sink.node });
+    found.refs.push({ kind: schema.refersTo, value, beside: sink.beside, path, node: sink.node });
   }
   if (schema.enum) {
     if (!schema.enum.includes(value as string | number)) {
@@ -422,7 +439,7 @@ function checkValue(
       }
       const { properties, additionalProperties } = schema;
       if (!properties && !additionalProperties) break;
-      const fields: Sink = { ...sink, page: namedPage(properties ?? {}, value) };
+      const fields: Sink = { ...sink, beside: namedBeside(properties ?? {}, value) };
       // A closed set of named sub-fields (e.g. `{ aspect }` / `{ base, medium?, narrow? }`)
       // — an unlisted key is refused, same as the surface's own
       // `additionalProperties: false` — unless the schema types its open keys.
@@ -620,9 +637,10 @@ function checkNode(
         });
       }
     }
+    if (entry.binding) checkBinding(node.type, entry.binding, props ?? {}, path, report);
     if (props) {
-      const page = namedPage(entry.props, props);
-      const sink: Sink = { report, warn, errors, warnings, catalog, node: path, found, page };
+      const beside = namedBeside(entry.props, props);
+      const sink: Sink = { report, warn, errors, warnings, catalog, node: path, found, beside };
       for (const [name, value] of Object.entries(props)) {
         const slot = own(slots, name);
         if (slot) {
@@ -715,7 +733,8 @@ function checkReferences(
   const refused = new Set(errors.map((e) => e.path));
   const pages = new Map(context.pages.map((page) => [page.id, page]));
   const here = new Set(ids.map(({ id }) => id));
-  for (const { kind, value, page, path, node } of refs) {
+  for (const { kind, value, beside, path, node } of refs) {
+    const { page, table } = beside;
     if (refused.has(path)) continue;
     const name = show(value);
     const missing = (message: string) =>
@@ -724,6 +743,17 @@ function checkReferences(
       if (!pages.has(value)) missing(`the site has no page ${name}`);
     } else if (kind === "asset") {
       if (!own(context.assets, value)) missing(`there is no asset ${name}`);
+    } else if (kind === "table") {
+      if (!own(context.tables ?? {}, value)) missing(`there is no table ${name}`);
+    } else if (kind === "view") {
+      // Like an anchor: a table that does not exist is reported itself.
+      const target = typeof table === "string" ? own(context.tables ?? {}, table) : undefined;
+      if (table === undefined || (target && !target.views?.includes(value)))
+        missing(
+          table === undefined
+            ? `the view ${name} needs a table beside it`
+            : `table ${show(table)} has no view ${name}`,
+        );
     } else if (page === undefined || page === context.currentPage) {
       if (!here.has(value)) missing(`no element on this page has the id ${name}`);
     } else {

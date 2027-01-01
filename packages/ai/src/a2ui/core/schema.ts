@@ -4,6 +4,7 @@
  * SAME contract `validateA2uiSurface` enforces. Published as
  * `@elabs-ai/components-ai/a2ui/schema.json` and printed by `brand-ui a2ui schema`.
  */
+import { bindingKeywords } from "./binding";
 import {
   A2UI_COMMON_PROPS,
   A2UI_VERSION,
@@ -163,6 +164,9 @@ function elementSchema(
   const required = [...Object.entries(entry.props), ...Object.entries(slots)]
     .filter(([, p]) => p.required)
     .map(([name]) => name);
+  // A nested data field is missed only when the prop around it is there.
+  const needsProps =
+    required.length > 0 || entry.binding?.required?.some((path) => !path.includes("."));
   const properties: JsonSchema = {
     type: { const: type },
     id: {
@@ -176,6 +180,7 @@ function elementSchema(
         ...Object.entries(slots).map(([n, s]) => [n, slotSchema(s, type, catalog)]),
       ]),
       ...(required.length ? { required } : {}),
+      ...bindingKeywords(entry.binding),
       additionalProperties: false,
     },
     on: {
@@ -196,7 +201,7 @@ function elementSchema(
     type: "object",
     ...(entry.summary ? { description: entry.summary } : {}),
     properties,
-    required: required.length ? ["type", "props"] : ["type"],
+    required: needsProps ? ["type", "props"] : ["type"],
     additionalProperties: false,
   };
 }
@@ -231,7 +236,7 @@ export function buildA2uiProfileSchema(
  * Only `validateA2uiSurface` enforces what JSON Schema cannot express. It cannot limit how
  * deep a recursive structure nests (`A2UI_MAX_DEPTH`): a host that checks untrusted trees
  * with the published schema alone needs its own depth limit first. Nor can it see a repeated
- * element `id`, or whether a page, an anchor or an asset exists (`refersTo`).
+ * element `id`, or whether a page, an anchor, an asset, a table or a view exists (`refersTo`).
  */
 export function buildA2uiSurfaceSchema(
   catalog: A2uiCatalogSchema,

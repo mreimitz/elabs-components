@@ -37,6 +37,111 @@ var A2UI_COMMON_PROPS = {
   "aria-hidden": { type: "boolean" },
 };
 
+// packages/ai/src/a2ui/core/binding.ts
+var A2UI_BINDING_LIMITS = {
+  columns: 50,
+  sort: 5,
+  rows: 1e3,
+  /** Characters of a column's label. */
+  label: 200,
+  /** Characters of one text cell. */
+  cell: 2e3,
+};
+var ID = "[A-Za-z0-9][\\w.\\-]{0,63}";
+var COLUMN = { type: "string", pattern: `^${ID}$` };
+var A2UI_BOUND_COLUMNS_SCHEMA = {
+  type: "array",
+  maxItems: A2UI_BINDING_LIMITS.columns,
+  items: {
+    type: "object",
+    properties: {
+      key: COLUMN,
+      label: { type: "text", maxLength: A2UI_BINDING_LIMITS.label },
+      format: {
+        type: "object",
+        properties: {
+          style: { type: "string", enum: ["number", "percent", "currency"] },
+          decimals: { type: "number", minimum: 0, maximum: 6 },
+          currency: { type: "string", pattern: "^[A-Z]{3}$" },
+          abbreviate: { type: "boolean" },
+        },
+        requiredProperties: ["style"],
+      },
+    },
+    requiredProperties: ["key", "label"],
+  },
+};
+var A2UI_BOUND_CELLS_SCHEMA = {
+  type: "array",
+  maxItems: A2UI_BINDING_LIMITS.rows,
+  items: {
+    type: "array",
+    maxItems: A2UI_BINDING_LIMITS.columns,
+    items: {
+      type: "text",
+      anyOf: [
+        { type: "text", maxLength: A2UI_BINDING_LIMITS.cell },
+        { type: "number" },
+        { type: "boolean" },
+        { type: "null" },
+      ],
+    },
+  },
+};
+var inlineTargets = ({ rows, columns }) => [rows, ...(columns !== void 0 ? [columns] : [])];
+var isRecord = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var parentAbsent = (props, path) => path.includes(".") && !isRecord(props[path.split(".")[0]]);
+function isSet(props, path) {
+  const [name, field] = path.split(".");
+  const value = props[name];
+  if (field === void 0) return value !== void 0;
+  return isRecord(value) && value[field] !== void 0;
+}
+function checkBinding(type, rule, props, path, report) {
+  if (props.binding !== void 0) {
+    for (const inline of inlineTargets(rule))
+      if (isSet(props, inline))
+        report({
+          path: `${path}.props.binding`,
+          code: "binding-conflict",
+          message: `"${type}" takes "${inline}" or "binding", not both`,
+        });
+    return;
+  }
+  for (const needed of rule.required ?? [])
+    if (!isSet(props, needed) && !parentAbsent(props, needed))
+      report({
+        path: `${path}.props.${needed}`,
+        code: "missing-prop",
+        message: `"${type}" requires "${needed}" or "binding"`,
+      });
+}
+function bindingKeywords(rule) {
+  if (!rule) return {};
+  const has = (path) => {
+    const [name, field] = path.split(".");
+    return {
+      required: [name],
+      ...(field === void 0
+        ? {}
+        : { properties: { [name]: { type: "object", required: [field] } } }),
+    };
+  };
+  const bound = has("binding");
+  return {
+    allOf: [
+      { not: { allOf: [bound, { anyOf: inlineTargets(rule).map(has) }] } },
+      ...(rule.required ?? []).map((path) => ({
+        anyOf: [
+          bound,
+          has(path),
+          ...(path.includes(".") ? [{ not: { required: [path.split(".")[0]] } }] : []),
+        ],
+      })),
+    ],
+  };
+}
+
 // packages/ai/src/a2ui/core/validate.ts
 function rangeText({ minimum, maximum }) {
   if (minimum !== void 0 && maximum !== void 0) return ` from ${minimum} to ${maximum}`;
@@ -76,8 +181,8 @@ function describeShapes(alts) {
   if (shapes.length === 2) return shapes.join(" or ");
   return `${shapes.slice(0, -1).join(", ")}, or ${shapes[shapes.length - 1]}`;
 }
-var isRecord = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-var isA2uiElement = (v) => isRecord(v) && typeof v.type === "string";
+var isRecord2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var isA2uiElement = (v) => isRecord2(v) && typeof v.type === "string";
 var ELEMENT_KEYS = /* @__PURE__ */ new Set(["type", "id", "props", "children", "on"]);
 function own(table, key) {
   return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : void 0;
@@ -130,14 +235,14 @@ function tryAlternative(value, alt, path, outer, up) {
   return { alt, found, errors, warnings };
 }
 function tagMismatch(value, alt) {
-  if (!isRecord(value) || !alt.properties) return false;
+  if (!isRecord2(value) || !alt.properties) return false;
   return (alt.requiredProperties ?? []).some((name) => {
     const tag = alt.properties?.[name]?.enum;
     return tag?.length === 1 && value[name] !== tag[0];
   });
 }
 var sameContainer = (value, alt) =>
-  (Array.isArray(value) && alt.type === "array") || (isRecord(value) && alt.type === "object");
+  (Array.isArray(value) && alt.type === "array") || (isRecord2(value) && alt.type === "object");
 function noMatchErrors(value, alternatives, trials, path) {
   const expected = `expected ${describeShapes(alternatives)}`;
   const generic = [
@@ -171,15 +276,18 @@ function noMatchErrors(value, alternatives, trials, path) {
       : { ...e, message: `not accepted here \u2014 ${expected}` },
   );
 }
-function namedPage(schemas, values) {
-  const name = Object.keys(schemas).find((key) => schemas[key]?.refersTo === "page");
-  return name === void 0 ? void 0 : own(values, name);
+function namedBeside(schemas, values) {
+  const named = (kind) => {
+    const name = Object.keys(schemas).find((key) => schemas[key]?.refersTo === kind);
+    return name === void 0 ? void 0 : own(values, name);
+  };
+  return { page: named("page"), table: named("table") };
 }
 function checkValue(value, schema, path, sink, up) {
   const { report, warn, errors, warnings, catalog, found } = sink;
   if (tooDeep(value, up, path, report)) return;
   if (schema.refersTo && typeof value === "string") {
-    found.refs.push({ kind: schema.refersTo, value, page: sink.page, path, node: sink.node });
+    found.refs.push({ kind: schema.refersTo, value, beside: sink.beside, path, node: sink.node });
   }
   if (schema.enum) {
     if (!schema.enum.includes(value)) {
@@ -269,13 +377,13 @@ function checkValue(value, schema, path, sink, up) {
       break;
     }
     case "object": {
-      if (!isRecord(value)) {
+      if (!isRecord2(value)) {
         bad("an object");
         break;
       }
       const { properties, additionalProperties } = schema;
       if (!properties && !additionalProperties) break;
-      const fields = { ...sink, page: namedPage(properties ?? {}, value) };
+      const fields = { ...sink, beside: namedBeside(properties ?? {}, value) };
       for (const [key, item] of Object.entries(value)) {
         if (item === void 0) continue;
         const sub = own(properties ?? {}, key);
@@ -325,7 +433,7 @@ function checkValue(value, schema, path, sink, up) {
   }
 }
 function checkAction(value, path, report) {
-  if (!isRecord(value) || typeof value.name !== "string" || !value.name.trim()) {
+  if (!isRecord2(value) || typeof value.name !== "string" || !value.name.trim()) {
     report({
       path,
       code: "invalid-action",
@@ -415,7 +523,7 @@ function checkNode(node, path, errors, warnings, catalog, found, up, place) {
     report({ path: `${path}.id`, code: "invalid-value", message: "id must be a string" });
   } else if (node.id !== void 0) checkLength(node.id, entry.idMaxLength, `${path}.id`, report);
   const props = node.props;
-  if (props !== void 0 && !isRecord(props)) {
+  if (props !== void 0 && !isRecord2(props)) {
     report({ path: `${path}.props`, code: "invalid-value", message: "props must be an object" });
   } else {
     const allowed =
@@ -432,9 +540,10 @@ function checkNode(node, path, errors, warnings, catalog, found, up, place) {
         });
       }
     }
+    if (entry.binding) checkBinding(node.type, entry.binding, props ?? {}, path, report);
     if (props) {
-      const page = namedPage(entry.props, props);
-      const sink = { report, warn, errors, warnings, catalog, node: path, found, page };
+      const beside = namedBeside(entry.props, props);
+      const sink = { report, warn, errors, warnings, catalog, node: path, found, beside };
       for (const [name, value] of Object.entries(props)) {
         const slot = own(slots, name);
         if (slot) {
@@ -486,7 +595,7 @@ function checkNode(node, path, errors, warnings, catalog, found, up, place) {
     }
   }
   if (node.on !== void 0) {
-    if (!isRecord(node.on)) {
+    if (!isRecord2(node.on)) {
       report({ path: `${path}.on`, code: "invalid-value", message: "on must be an object" });
     } else {
       for (const [event, action] of Object.entries(node.on)) {
@@ -519,7 +628,8 @@ function checkReferences({ ids, refs }, context, errors) {
   const refused = new Set(errors.map((e) => e.path));
   const pages = new Map(context.pages.map((page) => [page.id, page]));
   const here = new Set(ids.map(({ id }) => id));
-  for (const { kind, value, page, path, node } of refs) {
+  for (const { kind, value, beside, path, node } of refs) {
+    const { page, table } = beside;
     if (refused.has(path)) continue;
     const name = show(value);
     const missing = (message) => errors.push({ path, node, code: `unknown-${kind}`, message });
@@ -527,6 +637,16 @@ function checkReferences({ ids, refs }, context, errors) {
       if (!pages.has(value)) missing(`the site has no page ${name}`);
     } else if (kind === "asset") {
       if (!own(context.assets, value)) missing(`there is no asset ${name}`);
+    } else if (kind === "table") {
+      if (!own(context.tables ?? {}, value)) missing(`there is no table ${name}`);
+    } else if (kind === "view") {
+      const target = typeof table === "string" ? own(context.tables ?? {}, table) : void 0;
+      if (table === void 0 || (target && !target.views?.includes(value)))
+        missing(
+          table === void 0
+            ? `the view ${name} needs a table beside it`
+            : `table ${show(table)} has no view ${name}`,
+        );
     } else if (page === void 0 || page === context.currentPage) {
       if (!here.has(value)) missing(`no element on this page has the id ${name}`);
     } else {
@@ -576,7 +696,7 @@ function validateA2uiSurface(input, catalog, { context } = {}) {
   const errors = [];
   const warnings = [];
   const report = (e) => errors.push({ ...e, node: "root" });
-  if (!isRecord(input)) {
+  if (!isRecord2(input)) {
     return {
       ok: false,
       spec: null,
@@ -770,16 +890,26 @@ function propSchema(p) {
       return base;
   }
 }
-function nodeOf(accepts, catalog, maxLength) {
+var refusesParent = (type, parent, catalog) => catalog[type]?.parents?.includes(parent) === false;
+function nodeOf(accepts, catalog, parent, maxLength) {
   const alternatives = accepts.flatMap((t) => {
     if (t === A2UI_TEXT_CHILD)
       return [{ type: "string", ...(maxLength !== void 0 ? { maxLength } : {}) }];
-    return Object.hasOwn(catalog, t) ? [{ $ref: `#/$defs/${t}` }] : [];
+    if (!Object.hasOwn(catalog, t)) return [];
+    if (parent !== void 0 && refusesParent(t, parent, catalog)) return [];
+    return [{ $ref: `#/$defs/${t}` }];
   });
   return alternatives.length ? { anyOf: alternatives } : { not: {} };
 }
-function slotSchema(slot, catalog) {
-  const one = nodeOf(slot.accepts, catalog, slot.maxLength);
+function childSchema(parent, { childTypes }, catalog) {
+  if (childTypes) return nodeOf(childTypes, catalog, parent);
+  const types = Object.keys(catalog).sort();
+  return types.some((t) => refusesParent(t, parent, catalog))
+    ? nodeOf([A2UI_TEXT_CHILD, ...types], catalog, parent)
+    : { $ref: "#/$defs/node" };
+}
+function slotSchema(slot, parent, catalog) {
+  const one = nodeOf(slot.accepts, catalog, parent, slot.maxLength);
   return {
     ...(slot.description ? { description: slot.description } : {}),
     anyOf: [
@@ -797,6 +927,8 @@ function elementSchema(type, entry, catalog) {
   const required = [...Object.entries(entry.props), ...Object.entries(slots)]
     .filter(([, p]) => p.required)
     .map(([name]) => name);
+  const needsProps =
+    required.length > 0 || entry.binding?.required?.some((path) => !path.includes("."));
   const properties = {
     type: { const: type },
     id: {
@@ -807,9 +939,10 @@ function elementSchema(type, entry, catalog) {
       type: "object",
       properties: Object.fromEntries([
         ...Object.entries(props).map(([n, p]) => [n, propSchema(p)]),
-        ...Object.entries(slots).map(([n, s]) => [n, slotSchema(s, catalog)]),
+        ...Object.entries(slots).map(([n, s]) => [n, slotSchema(s, type, catalog)]),
       ]),
       ...(required.length ? { required } : {}),
+      ...bindingKeywords(entry.binding),
       additionalProperties: false,
     },
     on: {
@@ -823,22 +956,23 @@ function elementSchema(type, entry, catalog) {
   if (entry.children) {
     properties.children = {
       type: "array",
-      items: entry.childTypes ? nodeOf(entry.childTypes, catalog) : { $ref: "#/$defs/node" },
+      items: childSchema(type, entry, catalog),
     };
   }
   return {
     type: "object",
     ...(entry.summary ? { description: entry.summary } : {}),
     properties,
-    required: required.length ? ["type", "props"] : ["type"],
+    required: needsProps ? ["type", "props"] : ["type"],
     additionalProperties: false,
   };
 }
-function buildA2uiProfileSchema({ profile, profileVersion, components }) {
+function buildA2uiProfileSchema({ profile, profileVersion, components }, meta = {}) {
   return buildA2uiSurfaceSchema(components, {
     id: A2UI_SURFACE_SCHEMA_ID.replace("a2ui-surface.v1", `a2ui-surface.${profile}.v1`),
     title: `A2UI surface v1, ${profile} profile ${profileVersion} (brand-ui)`,
     description: `A stored page as data, under the ${profile} profile: every type, prop, slot and parent is listed, and nothing else is accepted.`,
+    ...meta,
   });
 }
 function buildA2uiSurfaceSchema(catalog, meta = {}) {
@@ -1066,7 +1200,7 @@ var SITE_SAFE_PROFILE = {
           type: "object",
           required: true,
           description:
-            "The chart: rows in `data`, the category field in `x`, the value fields in `series`; the mark is picked from the data when `type` is left out.",
+            "The chart: rows in `data` (or a `binding` beside `spec`), the category field in `x`, the value fields in `series`; the mark is picked from the data when `type` is left out.",
           properties: {
             version: {
               type: "number",
@@ -4370,6 +4504,58 @@ var SITE_SAFE_PROFILE = {
             },
           },
         },
+        binding: {
+          type: "object",
+          description: "A table of the host application, in place of inline data.",
+          properties: {
+            table: {
+              type: "string",
+              pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+              refersTo: "table",
+            },
+            view: {
+              type: "string",
+              pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+              refersTo: "view",
+            },
+            columns: {
+              type: "array",
+              minItems: 1,
+              maxItems: 50,
+              items: {
+                type: "string",
+                pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+              },
+            },
+            sort: {
+              type: "array",
+              maxItems: 5,
+              items: {
+                type: "object",
+                properties: {
+                  column: {
+                    type: "string",
+                    pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+                  },
+                  dir: {
+                    type: "string",
+                    enum: ["asc", "desc"],
+                  },
+                },
+                requiredProperties: ["column", "dir"],
+              },
+            },
+            limit: {
+              type: "number",
+              minimum: 1,
+              maximum: 1e3,
+            },
+          },
+          requiredProperties: ["table", "columns"],
+        },
+      },
+      binding: {
+        rows: "spec.data",
       },
       commonProps: false,
       slots: {},
@@ -4378,7 +4564,7 @@ var SITE_SAFE_PROFILE = {
       idMaxLength: 128,
       events: {},
       guidance: {
-        use: "Show a comparison or a trend with inline data.",
+        use: "Show a comparison or a trend, with inline data or a `binding` to a table.",
         avoid: ["A single figure", "A chart without `altText` or a title"],
       },
     },

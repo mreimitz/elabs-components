@@ -87,6 +87,21 @@ test("a prop's `refersTo` reaches the built profile, nested too", () => {
   assert.deepEqual(built.Hero.props.src.properties.asset, asset);
 });
 
+test("a `binding` adds its prop and takes over a required data prop (#651)", () => {
+  const rows = {
+    type: "array",
+    required: true,
+    items: { type: "array", items: { type: "number" } },
+  };
+  const bound = (binding) => build({ Hero: hero({ slots: {}, props: { rows }, binding }) }).Hero;
+  const built = bound({ rows: "rows" });
+  assert.deepEqual(built.binding, { rows: "rows", required: ["rows"] });
+  assert.equal(built.props.rows.required, undefined);
+  assert.deepEqual(built.props.binding.requiredProperties, ["table", "columns"]);
+  assert.throws(() => bound({ rows: "row" }), /"Hero\.binding" names "row", which is no list/);
+  assert.deepEqual(build({}).AutoChart.binding, { rows: "spec.data" });
+});
+
 test("limits reach every entry, and ranges every number of a nested prop", () => {
   const built = build({});
   for (const [type, entry] of Object.entries(built)) assert.equal(entry.idMaxLength, 128, type);
@@ -305,6 +320,8 @@ test("brand-ui a2ui --profile site-safe: schema, catalog and validate", () => {
       [{ assets: {} }, /needs "pages"/],
       [{ pages: [{ id: "home" }], assets: {} }, /needs "pages"/],
       [{ pages: [] }, /needs "assets"/],
+      [{ ...context, tables: [] }, /needs "tables"/],
+      [{ ...context, tables: { "ws/plans": { views: "public" } } }, /needs "tables"/],
     ]) {
       const result = withContext(bad, ...profile);
       assert.equal(result.status, 1);

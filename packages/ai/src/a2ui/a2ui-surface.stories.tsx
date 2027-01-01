@@ -1,11 +1,15 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 import { useEffect, useState } from "react";
+import { CHARTS_A2UI_BINDINGS } from "@elabs-ai/components-charts";
 import { Badge, Button, Textarea } from "@elabs-ai/components-ui";
 
 import { A2uiSurface, type A2uiAction, type A2uiActionContext } from "./a2ui-surface";
 import { A2UI_CATALOG_SCHEMA } from "./core/catalog.generated";
+import { type A2uiBindingResolver, resolveBindings } from "./core/resolve-bindings";
+import { SITE_SAFE_PROFILE } from "./core/site-safe.generated";
 import type { A2uiSurfaceSpec } from "./core/spec";
+import { SITE_SAFE_UI_BINDINGS } from "./site-safe-bindings";
 import { UI_CATALOG_BINDINGS, createA2uiCatalog, defineA2uiType } from "./ui-catalog";
 
 /**
@@ -636,6 +640,93 @@ export const ExtendedCatalog: Story = {
       },
     },
   },
+};
+
+const siteCatalog = createA2uiCatalog(
+  { ...SITE_SAFE_UI_BINDINGS, ...CHARTS_A2UI_BINDINGS },
+  SITE_SAFE_PROFILE.components,
+);
+
+const boundChart = (title: string, table: string) => ({
+  type: "AssetFrame",
+  props: { caption: title, state: "ready" },
+  children: [
+    {
+      type: "AutoChart",
+      props: {
+        spec: { type: "bar", x: "plan", series: ["seats"], altText: title },
+        binding: { table, columns: ["plan", "seats"], limit: 12 },
+      },
+    },
+  ],
+});
+
+/** A stored page whose charts name a table of the host instead of holding rows. */
+const BOUND_PAGE: A2uiSurfaceSpec = {
+  a2ui: "1",
+  profile: SITE_SAFE_PROFILE.profile,
+  profileVersion: SITE_SAFE_PROFILE.profileVersion,
+  root: {
+    type: "Page",
+    children: [
+      boundChart("Seats by plan", "ws/plans"),
+      boundChart("Seats by region", "ws/regions"),
+    ],
+  },
+};
+
+/** What an app implements: here one table, and a refusal for any other. */
+const demoResolver: A2uiBindingResolver = {
+  resolve: async ({ table }) => {
+    if (table !== "ws/plans") throw new Error(`no access to ${table}`);
+    return {
+      columns: [
+        { key: "plan", label: "Plan" },
+        { key: "seats", label: "Seats" },
+      ],
+      rows: [
+        { plan: "Team", seats: 120 },
+        { plan: "Business", seats: 340 },
+        { plan: "Enterprise", seats: 910 },
+      ],
+    };
+  },
+};
+
+function BoundDataDemo() {
+  const [resolved, setResolved] = useState<A2uiSurfaceSpec | null>(null);
+  useEffect(() => {
+    let live = true;
+    void resolveBindings(BOUND_PAGE, SITE_SAFE_PROFILE.components, demoResolver).then(
+      ({ tree }) => live && setResolved(tree),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  return (
+    <A2uiSurface surface={resolved ?? BOUND_PAGE} catalog={siteCatalog} isStreaming={!resolved} />
+  );
+}
+
+/**
+ * Data by reference: `resolveBindings` puts the rows in before the page settles. A table that
+ * cannot be read leaves only its own block unavailable.
+ */
+export const BoundData: Story = {
+  args: { surface: null },
+  render: () => <BoundDataDemo />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("alert")).toHaveTextContent("isn’t available");
+    await expect(canvas.queryByText(/ws\/regions/)).not.toBeInTheDocument();
+    await expect(await canvas.findByRole("img", { name: /Seats by plan/ })).toBeInTheDocument();
+  },
+};
+
+/** Before the data is there: each bound block is loading in its place. */
+export const BoundDataPending: Story = {
+  args: { surface: BOUND_PAGE, catalog: siteCatalog, isStreaming: true },
 };
 
 /** Edit the JSON, see the surface — the loop an agent runs against `brand-ui a2ui validate`. */

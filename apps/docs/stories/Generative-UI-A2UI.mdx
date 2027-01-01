@@ -328,8 +328,8 @@ it your own address: `buildA2uiProfileSchema(profile, { id: "https://…/page.sc
 ### Links and assets that do not exist
 
 The tree alone cannot show that it points at a deleted page. Pass what exists as `context`, and
-the validator reports a missing target with its path: `unknown-page`, `unknown-anchor` or
-`unknown-asset`.
+the validator reports a missing target with its path: `unknown-page`, `unknown-anchor`,
+`unknown-asset`, `unknown-table` or `unknown-view`.
 
 ```ts
 const result = validateA2uiSurface(tree, SITE_SAFE_PROFILE.components, {
@@ -340,6 +340,7 @@ const result = validateA2uiSurface(tree, SITE_SAFE_PROFILE.components, {
       { id: "pricing", route: "/pricing", anchors: ["plans"] },
     ],
     assets: { "ws/pass-rate": { kind: "chart" } },
+    tables: { "ws/plans": { views: ["public"] } },
   },
 });
 result.references; // "checked", or "not-run" without a context
@@ -351,13 +352,95 @@ result.references; // "checked", or "not-run" without a context
   formed, not that the links work.
 - **Two elements with the same `id`** are a `duplicate-id` error, with or without a context.
 - **Existing is not the same as allowed.** Whether a reader may see an asset is your app's call.
-- **Marking a prop.** A catalog prop says what it names with `refersTo: "page"`, `"anchor"` or
-  `"asset"`. An anchor belongs to the page prop beside it, in the same object, or else to the page
-  being checked. The blocks in the profile today name no page or asset, so the checks have nothing
-  to report until a block does.
+- **List every table** when a page has bindings. Without `tables`, no table exists.
+- **Marking a prop.** A catalog prop says what it names with `refersTo: "page"`, `"anchor"`,
+  `"asset"`, `"table"` or `"view"`. An anchor belongs to the page prop beside it, in the same
+  object, or else to the page being checked. The blocks in the profile today name no page or asset,
+  only tables and views.
 
 JSON Schema cannot express these rules; only the validator checks them. From a terminal, put the
 same object in a file: `brand-ui a2ui validate page.json --profile site-safe --context site.json`.
+
+### Data from your own tables
+
+A block with inline data can take a `binding` instead: a reference to a table your app owns. In the
+profile today that is `AutoChart`. Inline data and a `binding` exclude each other, and one of them
+satisfies a required data prop.
+
+```json
+{
+  "type": "AutoChart",
+  "props": {
+    "spec": { "x": "plan", "series": ["seats"] },
+    "binding": {
+      "table": "ws/plans",
+      "view": "public",
+      "columns": ["plan", "seats"],
+      "sort": [{ "column": "seats", "dir": "desc" }],
+      "limit": 12
+    }
+  }
+}
+```
+
+No component fetches. Your app implements a resolver, and `resolveBindings` puts the rows into a
+copy of the tree before it renders, on the server or in the browser:
+
+```tsx
+import { SITE_SAFE_PROFILE, resolveBindings } from "@elabs-ai/components-ai/a2ui/core";
+
+const result = await resolveBindings(
+  tree,
+  SITE_SAFE_PROFILE.components,
+  {
+    resolve: ({ table, view, columns, sort, limit }) =>
+      readTable(table, { view, columns, sort, limit }),
+  },
+  { context }, // optional: a table that is not listed is not asked for
+);
+// readTable returns { columns: [{ key, label }], rows: [{ plan: "Team", seats: 120 }] }
+
+<A2uiSurface surface={result.tree ?? tree} catalog={catalog} />;
+```
+
+- **Equal bindings are asked for once** per call.
+- **The answer is checked.** Only the columns asked for are copied. A cell is a text, a number, a
+  boolean or `null`, and text stays text. Permissions are your resolver's job.
+- **A block that fails keeps its `binding`.** `errors` names it with a path: `unknown-table`,
+  `unknown-view`, `resolver-failed` or `invalid-result`. The other blocks have their rows. A message
+  may quote a cell, so log it and do not show it.
+- **`tree` is `null`** when the input does not validate. Nothing is asked then.
+- **Not ready.** `A2uiSurface` draws a block that still has its `binding` as loading while
+  `isStreaming` is set, and as unavailable after that. So pass the unresolved tree with
+  `isStreaming` while you wait.
+- **No silent cut.** With a `limit`, further rows are dropped. Without one, more rows than the block
+  takes, or more than 1000, are an `invalid-result`.
+
+<Canvas of={A2uiStories.BoundData} />
+
+Your own block type declares a `binding` with the props the data goes to. `rows` names the list, or
+a list inside an object (`"spec.data"`). How a row looks follows from the schema of its items:
+
+| Items of the list                  | A row becomes                                                              |
+| ---------------------------------- | -------------------------------------------------------------------------- |
+| An object with fixed keys          | That object. `fields` says which key each column of the binding fills.     |
+| A list (`A2UI_BOUND_CELLS_SCHEMA`) | One cell per column. Add `columns` to get `{ key, label, format? }[]` too. |
+
+```ts
+"atlas:Table": {
+  props: {
+    columns: { ...A2UI_BOUND_COLUMNS_SCHEMA, required: true },
+    rows: { ...A2UI_BOUND_CELLS_SCHEMA, required: true },
+  },
+  binding: { rows: "rows", columns: "columns" },
+  // parents, rendering and guidance as usual
+},
+```
+
+A block that takes `columns` with a `format` also accepts named formats in its binding:
+`"format": [{ "column": "price", "format": "currency:EUR" }]`. The names are `number`, `percent` and
+`currency:<ISO code>`, each with an optional `:<decimals>` from 0 to 6. They arrive as the column
+format of the data grid, `{ style, currency, decimals, abbreviate: false }`.
 
 ## Extend it with your own types
 
