@@ -647,9 +647,17 @@ function comparePlace(
  * the lists of who sits where, which also differ when another type came or went.
  */
 function wordsOf(entry: A2uiCatalogTypeSchema): Record<string, unknown> {
-  const { stamp: _, titleMaxLength: __, childTypes: ___, parents: ____, slots, ...rest } = entry;
-  const open = Object.entries(slots ?? {}).map(([n, slot]) => [n, { ...slot, accepts: undefined }]);
-  return { ...rest, slots: Object.fromEntries(open) as unknown };
+  const elsewhere = { stamp: undefined, titleMaxLength: undefined, childTypes: undefined };
+  const slots = Object.entries(entry.slots ?? {}).map(([name, slot]) => [
+    name,
+    { ...slot, accepts: undefined },
+  ]);
+  return {
+    ...entry,
+    ...elsewhere,
+    parents: undefined,
+    slots: Object.fromEntries(slots) as unknown,
+  };
 }
 
 function compareType(type: string, catalogs: Pair<A2uiCatalogSchema>, out: Found): void {

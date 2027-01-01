@@ -1346,9 +1346,12 @@ function comparePlace(catalogs, parent, accepted, slot, out) {
       });
 }
 function wordsOf(entry) {
-  const { stamp: _, titleMaxLength: __, childTypes: ___, parents: ____, slots, ...rest } = entry;
-  const open = Object.entries(slots ?? {}).map(([n, slot]) => [n, { ...slot, accepts: void 0 }]);
-  return { ...rest, slots: Object.fromEntries(open) };
+  const elsewhere = { stamp: void 0, titleMaxLength: void 0, childTypes: void 0 };
+  const slots = Object.entries(entry.slots ?? {}).map(([name, slot]) => [
+    name,
+    { ...slot, accepts: void 0 },
+  ]);
+  return { ...entry, ...elsewhere, parents: void 0, slots: Object.fromEntries(slots) };
 }
 function compareType(type, catalogs, out) {
   const a = catalogs.from[type];
