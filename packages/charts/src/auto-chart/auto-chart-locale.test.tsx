@@ -60,8 +60,16 @@ import {
 import { ChartMessagesScope, useChartTranslate } from "../charts/chart-messages";
 import { makeValueFmt } from "../charts/chart-formatters";
 import { AutoChart } from "./auto-chart";
-import { CHART_TYPES } from "./infer-chart-type";
-import type { ChartSpec, ChartType } from "./chart-spec";
+import { CHART_TYPES, STRUCTURED_CHART_TYPES } from "./infer-chart-type";
+import type {
+  AnyChartSpec,
+  AnyChartType,
+  ChartSpec,
+  ChartType,
+  StructuredChartSpec,
+  StructuredChartType,
+} from "./chart-spec";
+import { preloadStructuredCharts } from "./structured-chart-loader";
 import { validateChartSpec } from "./validate-chart-spec";
 
 beforeEach(() => resetWarnOnce());
@@ -236,7 +244,51 @@ const SPECS: Record<ChartType, ChartSpec> = {
     series: ["hours"],
     scale: { type: "stepped", steps: 2 },
   },
+  parallel: {
+    type: "parallel",
+    data: category.map((r, i) => ({ ...r, load: 9876.5 + i * 1111.25 })),
+    x: "team",
+    series: ["before", "after", "load"],
+    valueFormat: "number",
+  },
 };
+
+/** The specs made of connections (#681); they have no x column, so only a `locale`. */
+const STRUCTURED_SPECS: Record<StructuredChartType, StructuredChartSpec> = {
+  sankey: {
+    type: "sankey",
+    nodes: [{ id: "visit", label: "Visit" }, { id: "cart", label: "Cart" }, { id: "paid" }],
+    links: [
+      { source: "visit", target: "cart", value: 2345.5 },
+      { source: "cart", target: "paid", value: 1234.5 },
+    ],
+    valueFormat: "number",
+  },
+  network: {
+    type: "network",
+    nodes: [
+      { id: "api", label: "API", value: 1234.5 },
+      { id: "db", value: 2345.5 },
+    ],
+    links: [{ source: "api", target: "db", value: 12.5 }],
+    layout: "circular",
+    valueFormat: "number",
+  },
+  tree: {
+    type: "tree",
+    data: [
+      { id: 1, parent: null, name: "Releases" },
+      { id: 2, parent: 1, name: 2.5 },
+      { id: 3, parent: 1, name: "2024-10-15" },
+    ],
+    idKey: "id",
+    parentKey: "parent",
+    labelKey: "name",
+  },
+};
+const ALL_SPECS: Record<AnyChartType, AnyChartSpec> = { ...SPECS, ...STRUCTURED_SPECS };
+const ALL_TYPES = [...CHART_TYPES, ...STRUCTURED_CHART_TYPES];
+beforeAll(preloadStructuredCharts);
 
 /** Everything a reader or a screen reader gets, with React's generated ids levelled. */
 function markup(node: Element | null | undefined): string {
@@ -246,15 +298,15 @@ const chartOf = (id: string) => screen.getByTestId(id);
 const noop = () => undefined;
 
 describe("ChartSpec.locale (#676)", () => {
-  it.each(CHART_TYPES)(
+  it.each(ALL_TYPES)(
     '"%s": a spec locale prints exactly what a LocaleProvider of that locale prints',
     (type) => {
-      const spec = SPECS[type];
+      const spec = ALL_SPECS[type];
       const own = render(
         <AutoChart
           data-testid="own"
           onDatapointClick={noop}
-          spec={{ ...spec, locale: "de-DE" } as ChartSpec}
+          spec={{ ...spec, locale: "de-DE" } as AnyChartSpec}
         />,
       );
       const ownMarkup = markup(chartOf("own"));
@@ -446,15 +498,32 @@ describe("numbers for screen readers (#676)", () => {
   // exactly three digits.
   const RAW = /\d\.\d{1,2}(?!\d)|\d\.\d{4,}|\d{4,}\.\d/;
 
-  it.each(CHART_TYPES)('"%s": no text has a raw decimal point under de-DE', (type) => {
+  it.each(ALL_TYPES)('"%s": no text has a raw decimal point under de-DE', (type) => {
     render(
       <AutoChart
         data-testid="chart"
         onDatapointClick={noop}
-        spec={{ title: "Chart", ...SPECS[type], locale: "de-DE" } as ChartSpec}
+        spec={{ title: "Chart", ...ALL_SPECS[type], locale: "de-DE" } as AnyChartSpec}
       />,
     );
     expect(texts(chartOf("chart")).filter((text) => RAW.test(text))).toEqual([]);
+  });
+
+  it.each([
+    ["parallel", "North, before 1.234,5, after 2.345,75, load 9.876,5"],
+    ["sankey", "2.345,5"],
+    ["network", "1.234,5"],
+    ["tree", "2,5"],
+    ["tree", "15. Okt. 2024"],
+  ] as const)('"%s" prints %j', (type, expected) => {
+    render(
+      <AutoChart
+        data-testid="chart"
+        onDatapointClick={noop}
+        spec={{ ...ALL_SPECS[type], locale: "de-DE" } as AnyChartSpec}
+      />,
+    );
+    expect(texts(chartOf("chart")).join(" | ")).toContain(expected);
   });
 
   it("choropleth: a region is named with its value in German", () => {
@@ -535,6 +604,31 @@ describe("one day in every date text (#676)", () => {
       expect(all.some((text) => text.includes("Sep 30"))).toBe(true);
     },
   );
+
+  it("parallel: a line named by a date names the day in that zone", () => {
+    const names = (data: { at: string }[]) => {
+      const rows = data.map((row, i) => ({ ...row, a: 1 + i, b: 2 + i, c: 3 - i }));
+      const spec = { type: "parallel", data: rows, x: "at", series: ["a", "b", "c"], dateFormat };
+      const view = render(
+        <AutoChart
+          data-testid="chart"
+          onDatapointClick={noop}
+          spec={{ ...spec, locale: "en-US" } as ChartSpec}
+        />,
+      );
+      const all = texts(chartOf("chart")).join(" | ");
+      view.unmount();
+      return all;
+    };
+    const timedNames = names([{ at: "2024-10-01T00:00:00Z" }, { at: "2024-12-01T00:00:00Z" }]);
+    expect(timedNames).toContain("Sep 30, 2024, a 1");
+    expect(timedNames).not.toMatch(/Oct 1|2024-10/);
+    // Two moments of one day stay apart; a date without a time keeps its day (#694).
+    expect(names([{ at: "2024-10-01T00:00:00Z" }, { at: "2024-10-01T01:00:00Z" }])).toMatch(
+      /Sep 30, 2024, 8:00\sPM, a 1.*Sep 30, 2024, 9:00\sPM, a 2/,
+    );
+    expect(names([{ at: "2024-10-01" }, { at: "2024-12-01" }])).toContain("Oct 1, 2024, a 1");
+  });
 
   it("the hover title names that day too", async () => {
     const { container } = render(
@@ -787,6 +881,19 @@ describe("validateChartSpec: locale and dateFormat (#676)", () => {
     const result = check({ locale });
     expect(result.ok).toBe(false);
     expect(result.issues[0]).toMatchObject({ path: "locale", code: "invalid-value" });
+  });
+
+  it.each(STRUCTURED_CHART_TYPES)("checks the locale of a %s spec too", (type) => {
+    const spec = STRUCTURED_SPECS[type];
+    expect(validateChartSpec({ ...spec, locale: "de-AT" })).toMatchObject({ ok: true, issues: [] });
+    expect(validateChartSpec({ ...spec, locale: "de_DE" })).toMatchObject({
+      ok: false,
+      issues: [{ path: "locale", code: "invalid-value" }],
+    });
+    expect(validateChartSpec({ ...spec, locale: "xx-XX" })).toMatchObject({
+      ok: true,
+      issues: [{ path: "locale", severity: "warning" }],
+    });
   });
 
   it("warns about a well-formed tag this runtime has no data for", () => {

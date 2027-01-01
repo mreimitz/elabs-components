@@ -61,7 +61,8 @@
 import { curveLinear, curveMonotoneX } from "@visx/curve";
 import { line as d3Line } from "d3-shape";
 import { forwardRef, useCallback, useMemo, useRef, useState, type MutableRefObject } from "react";
-import { useChartLocale } from "../chart-locale";
+import { useChartLocale, withoutTimeZone } from "../chart-locale";
+import { dateOnlyX, itemLabels } from "../chart-x-value-utils";
 import { useLayoutMeasure } from "../layout-size";
 import { cn, mergeRefs, Skeleton, StatePanel } from "@elabs-ai/components-ui";
 import { CHART_STAGGER_BAR_MS, DrawPath, HaloText, seededRnd, stagger } from "../../marks";
@@ -103,6 +104,11 @@ import { CHART_TOUCH_ACTION } from "../gestures/touch-action";
 import { HOVER_DIM_OPACITY } from "../chart-opacity";
 import { AxisRule } from "../../marks/reference-rule";
 import { ChartMessagesScope, useChartTranslate } from "../chart-messages";
+import {
+  dimensionValue,
+  PARALLEL_COORDINATES_MAX_DIMENSIONS,
+  PARALLEL_COORDINATES_MIN_DIMENSIONS,
+} from "./dimension-value";
 import type { ChartMessages } from "../props/messages";
 
 // ─── Public types ───────────────────────────────────────────────────────────
@@ -180,10 +186,7 @@ export interface ParallelCoordinatesChartProps extends ChartInteractionProps {
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
-/** Below this many axes a parallel-coordinates plot is not worth reading over a simpler chart. */
-export const PARALLEL_COORDINATES_MIN_DIMENSIONS = 3;
-/** Past this many axes the plot stops being readable (lieflat L20's own ceiling). */
-export const PARALLEL_COORDINATES_MAX_DIMENSIONS = 6;
+export { PARALLEL_COORDINATES_MAX_DIMENSIONS, PARALLEL_COORDINATES_MIN_DIMENSIONS };
 
 const DEFAULT_MARGIN: Margin = { top: 28, right: 40, bottom: 56, left: 40 };
 const HERO_STROKE_WIDTH = 2;
@@ -194,6 +197,8 @@ const LINE_OPACITY_RANGE = 0.3;
 const AXIS_TICK_LENGTH = 6;
 const HIT_STROKE_WIDTH = 16;
 const HERO_LABEL_OFFSET = 8;
+/** A value between two gaps has no line through it, so it is drawn as a dot of this radius (px). */
+const LONE_POINT_RADIUS = 2.5;
 
 // ─── Row shaping ────────────────────────────────────────────────────────────
 
@@ -201,14 +206,14 @@ export interface ParallelCoordinatesRow {
   index: number;
   datum: Record<string, unknown>;
   entity: string;
+  /** Dimension key → value. A dimension the datum has no number for is ABSENT, never `0`. */
   values: Record<string, number>;
 }
 
 /**
- * Coerces `data` into rows, dropping any row missing a finite value on ANY
- * resolved dimension. (The `@elabs-ai/components-charts/test` double enforces this contract
- * as a hard failure; the real component is deliberately more forgiving so a
- * dirty row does not blank the whole plot.)
+ * Coerces `data` into rows. A row with no number on SOME dimension stays: its
+ * line breaks there and its name says so. Only a row with no number on ANY
+ * dimension is left out — there is no point to draw — with a dev warning.
  */
 export function buildParallelRows(
   data: Record<string, unknown>[],
@@ -221,20 +226,21 @@ export function buildParallelRows(
   const rows: ParallelCoordinatesRow[] = [];
   data.forEach((datum, index) => {
     const values: Record<string, number> = {};
-    let valid = true;
     for (const dim of dimensions) {
-      const raw = Number(datum[dim.key]);
-      if (!Number.isFinite(raw)) {
-        valid = false;
-        break;
+      const value = dimensionValue(datum[dim.key]);
+      if (value !== undefined) {
+        values[dim.key] = value;
       }
-      values[dim.key] = raw;
     }
-    if (!valid) {
-      return;
+    if (Object.keys(values).length > 0) {
+      rows.push({ index, datum, entity: String(datum[entity] ?? ""), values });
     }
-    rows.push({ index, datum, entity: String(datum[entity] ?? ""), values });
   });
+  const left = data.length - rows.length;
+  if (left > 0) {
+    const message = `${left} of ${data.length} rows have no number on any axis and are not drawn.`;
+    warnChartOnce(message, `[ParallelCoordinatesChart] ${message}`);
+  }
   return rows;
 }
 
@@ -344,21 +350,32 @@ export function buildParallelAxes(
   });
 }
 
-/** One `[x, y]` per axis, in the plot's own inner (margin-stripped) coordinate space. */
+/**
+ * One `[x, y]` per axis, in the plot's own inner (margin-stripped) coordinate
+ * space — `null` where the row has no value, which is where its line breaks.
+ */
 export function computeRowPoints(
   values: Record<string, number>,
   axes: ParallelCoordinatesAxis[],
   innerWidth: number,
   innerHeight: number,
-): [number, number][] {
+): ([number, number] | null)[] {
   const step = axes.length > 1 ? innerWidth / (axes.length - 1) : 0;
   return axes.map((axis, i) => {
     const x = axes.length > 1 ? i * step : innerWidth / 2;
     const raw = values[axis.key];
-    const t = Number.isFinite(raw) ? axis.normalize(raw as number) : 0.5;
-    const y = innerHeight * (1 - t);
-    return [x, y];
+    if (raw === undefined) {
+      return null;
+    }
+    return [x, innerHeight * (1 - axis.normalize(raw))];
   });
+}
+
+/** The points with a gap on both sides: no line reaches them, so each needs a mark of its own. */
+function lonePoints(points: readonly ([number, number] | null)[]): [number, number][] {
+  return points.filter(
+    (point, i): point is [number, number] => point !== null && !points[i - 1] && !points[i + 1],
+  );
 }
 
 // ─── Hero promotion ─────────────────────────────────────────────────────────
@@ -454,7 +471,8 @@ export function resolveParallelEntityColors(
 
 /**
  * The stroke width + opacity for one row, given whether it is the hero and
- * whether ANY entity (hero or not) is currently hovered/focused.
+ * whether ANY row (hero or not) is currently hovered/focused. A row is known by
+ * its `index`: two rows may share a name.
  *
  * - Hero, nothing hovered elsewhere → full ink (2px, opacity 1).
  * - Hovered (hero or not) → promoted to full ink for the duration of the hover.
@@ -465,10 +483,10 @@ export function resolveParallelEntityColors(
 export function resolveEntityLineStyle(
   row: ParallelCoordinatesRow,
   isHero: boolean,
-  hoveredEntity: string | null,
+  hoveredIndex: number | null,
 ): ParallelCoordinatesLineStyle {
-  const isHovered = hoveredEntity === row.entity;
-  if (hoveredEntity != null && !isHovered) {
+  const isHovered = hoveredIndex === row.index;
+  if (hoveredIndex != null && !isHovered) {
     return {
       strokeWidth: isHero ? HERO_STROKE_WIDTH : LINE_STROKE_WIDTH,
       opacity: HOVER_DIM_OPACITY,
@@ -487,6 +505,8 @@ interface PlotProps {
   height: number;
   margin: Margin;
   rows: ParallelCoordinatesRow[];
+  /** The column with each row's name. */
+  entity: string;
   axes: ParallelCoordinatesAxis[];
   heroEntity?: string;
   curve: ParallelCoordinatesCurve;
@@ -500,12 +520,24 @@ function buildTooltipRows(
   axes: ParallelCoordinatesAxis[],
   color: string,
   formatters: ((value: number) => string)[],
+  noValue: string,
 ): TooltipRow[] {
   return axes.map((axis, i) => ({
     color,
     label: axis.label,
-    value: (formatters[i] ?? String)(row.values[axis.key] as number),
+    value: axisValueText(row, axis, formatters[i], noValue),
   }));
+}
+
+/** One axis's value in words — shared by the hover box and the accessible name. */
+function axisValueText(
+  row: ParallelCoordinatesRow,
+  axis: ParallelCoordinatesAxis,
+  format: ((value: number) => string) | undefined,
+  noValue: string,
+): string {
+  const value = row.values[axis.key];
+  return value === undefined ? noValue : (format ?? String)(value);
 }
 
 function ParallelCoordinatesPlot({
@@ -513,6 +545,7 @@ function ParallelCoordinatesPlot({
   height,
   margin,
   rows,
+  entity,
   axes,
   heroEntity,
   curve,
@@ -522,10 +555,12 @@ function ParallelCoordinatesPlot({
 }: PlotProps) {
   const innerWidth = Math.max(width - margin.left - margin.right, 0);
   const innerHeight = Math.max(height - margin.top - margin.bottom, 0);
-  const [hoveredEntity, setHoveredEntity] = useState<string | null>(null);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const tChart = useChartTranslate();
   const datapointsEnabled = useChartDatapointsEnabled();
   const activateDatapoint = useActivateDatapoint();
   const { locale } = useChartLocale();
+  const labels = useEntityLabels(rows, entity);
 
   const entityColors = useMemo(
     () => resolveParallelEntityColors(rows, heroEntity, palette),
@@ -543,9 +578,10 @@ function ParallelCoordinatesPlot({
   );
 
   const lineGenerator = useMemo(() => {
-    const generator = d3Line<[number, number]>()
-      .x((point) => point[0])
-      .y((point) => point[1])
+    const generator = d3Line<[number, number] | null>()
+      .defined((point) => point !== null)
+      .x((point) => point?.[0] ?? 0)
+      .y((point) => point?.[1] ?? 0)
       .curve(curve === "monotone" ? curveMonotoneX : curveLinear);
     return generator;
   }, [curve]);
@@ -553,7 +589,7 @@ function ParallelCoordinatesPlot({
   const orderedRows = useMemo(() => orderRowsForRender(rows, heroEntity), [rows, heroEntity]);
 
   const rowPoints = useMemo(() => {
-    const map = new Map<number, [number, number][]>();
+    const map = new Map<number, ([number, number] | null)[]>();
     for (const row of rows) {
       map.set(row.index, computeRowPoints(row.values, axes, innerWidth, innerHeight));
     }
@@ -565,7 +601,7 @@ function ParallelCoordinatesPlot({
       return [];
     }
     return rows.map((row) => {
-      const points = rowPoints.get(row.index) ?? [];
+      const points = (rowPoints.get(row.index) ?? []).filter((p) => p !== null);
       const xs = points.map((p) => p[0]);
       const ys = points.map((p) => p[1]);
       const minX = xs.length ? Math.min(...xs) : 0;
@@ -590,8 +626,11 @@ function ParallelCoordinatesPlot({
   }, [datapointsEnabled, margin.left, margin.top, rowPoints, rows]);
   useRegisterDatapointTargets("parallel-coordinates", targets);
 
-  const hoveredRow = hoveredEntity ? rows.find((row) => row.entity === hoveredEntity) : undefined;
-  const hoveredPoints = hoveredRow ? (rowPoints.get(hoveredRow.index) ?? []) : [];
+  const hoveredRow =
+    hoveredIndex === null ? undefined : rows.find((row) => row.index === hoveredIndex);
+  const hoveredPoints = (hoveredRow ? (rowPoints.get(hoveredRow.index) ?? []) : []).filter(
+    (p) => p !== null,
+  );
   const tooltipX =
     hoveredPoints.length > 0
       ? margin.left + hoveredPoints.reduce((sum, p) => sum + p[0], 0) / hoveredPoints.length
@@ -670,11 +709,12 @@ function ParallelCoordinatesPlot({
           {/* Entity lines — hairlines first, hero last (drawn on top). */}
           {orderedRows.map((row) => {
             const isHero = heroEntity != null && row.entity === heroEntity;
-            const style = resolveEntityLineStyle(row, isHero, hoveredEntity);
+            const style = resolveEntityLineStyle(row, isHero, hoveredIndex);
             const points = rowPoints.get(row.index) ?? [];
             const d = lineGenerator(points) ?? undefined;
             const color = entityColors.get(row.entity) ?? "var(--chart-foreground)";
-            const lastPoint = points.at(-1);
+            const lastPoint = points.filter((point) => point !== null).at(-1);
+            const dots = lonePoints(points);
             return (
               <g data-slot="parallel-coordinates-line" key={row.index}>
                 <DrawPath
@@ -688,6 +728,17 @@ function ParallelCoordinatesPlot({
                   strokeLinejoin="round"
                   strokeWidth={style.strokeWidth}
                 />
+                {dots.map(([cx, cy]) => (
+                  <circle
+                    cx={cx}
+                    cy={cy}
+                    data-slot="parallel-coordinates-point"
+                    fill={color}
+                    key={cx}
+                    opacity={style.opacity}
+                    r={LONE_POINT_RADIUS}
+                  />
+                ))}
                 {/* Invisible wide hit path — hover/click target, independent of the visible stroke width. */}
                 <path
                   d={d}
@@ -703,11 +754,12 @@ function ParallelCoordinatesPlot({
                         }
                       : undefined
                   }
-                  onMouseEnter={() => setHoveredEntity(row.entity)}
+                  onMouseEnter={() => setHoveredIndex(row.index)}
                   onMouseLeave={() =>
-                    setHoveredEntity((current) => (current === row.entity ? null : current))
+                    setHoveredIndex((current) => (current === row.index ? null : current))
                   }
                   stroke="transparent"
+                  strokeLinecap="round"
                   strokeWidth={HIT_STROKE_WIDTH}
                   style={{ cursor: activateDatapoint ? "pointer" : "default" }}
                 />
@@ -720,7 +772,7 @@ function ParallelCoordinatesPlot({
                     x={lastPoint[0] + HERO_LABEL_OFFSET}
                     y={lastPoint[1]}
                   >
-                    {row.entity}
+                    {labels.get(row.index)}
                   </HaloText>
                 ) : null}
               </g>
@@ -740,8 +792,14 @@ function ParallelCoordinatesPlot({
       >
         {hoveredRow ? (
           <ChartTooltipContent
-            rows={buildTooltipRows(hoveredRow, axes, hoveredColor, dimFormatters)}
-            title={hoveredRow.entity}
+            rows={buildTooltipRows(
+              hoveredRow,
+              axes,
+              hoveredColor,
+              dimFormatters,
+              tChart("charts.chart.noValue"),
+            )}
+            title={labels.get(hoveredRow.index)}
           />
         ) : null}
       </ChartTooltipBox>
@@ -754,6 +812,21 @@ interface BodyProps extends PlotProps {
   copyValueOnActivate?: boolean;
   datapointLabel?: ChartDatapointLabel;
   maxInteractiveDatapoints?: number;
+}
+
+/** Each row's name as it is shown, by row index; `row.entity` stays the raw key (#676). */
+function useEntityLabels(
+  rows: ParallelCoordinatesRow[],
+  entity: string,
+): ReadonlyMap<number, string> {
+  const { locale, dateOptions } = useChartLocale();
+  return useMemo(() => {
+    const data = rows.map((row) => row.datum);
+    const options = dateOnlyX(data, entity) === "none" ? dateOptions : withoutTimeZone(dateOptions);
+    const values = data.map((datum) => datum[entity]);
+    const names = itemLabels(values, locale, options);
+    return new Map(rows.map((row, i) => [row.index, names[i] as string]));
+  }, [rows, entity, locale, dateOptions]);
 }
 
 /**
@@ -774,27 +847,31 @@ interface BodyProps extends PlotProps {
 function useDefaultParallelDatapointLabel(
   rows: ParallelCoordinatesRow[],
   axes: ParallelCoordinatesAxis[],
+  entity: string,
 ): ChartDatapointLabel {
   const { locale } = useChartLocale();
   const dimFormatters = useMemo(
     () => axes.map((axis) => makeValueFmt(locale, axis.format)),
     [axes, locale],
   );
-  const rowByEntity = useMemo(() => new Map(rows.map((row) => [row.entity, row])), [rows]);
+  const tChart = useChartTranslate();
+  const labels = useEntityLabels(rows, entity);
+  // By index, never by name: two rows may share one.
+  const rowByIndex = useMemo(() => new Map(rows.map((row) => [row.index, row])), [rows]);
   return useCallback(
     (point: Omit<ChartDatapoint, "source">) => {
-      const head = point.category == null ? "" : String(point.category);
-      const row = rowByEntity.get(head);
+      const head = labels.get(point.index) ?? String(point.category ?? "");
+      const row = rowByIndex.get(point.index);
       if (!row) {
         return head;
       }
-      const dimParts = axes.map((axis, i) => {
-        const formatted = (dimFormatters[i] ?? String)(row.values[axis.key] as number);
-        return `${axis.label} ${formatted}`;
-      });
+      const noValue = tChart("charts.chart.noValue");
+      const dimParts = axes.map(
+        (axis, i) => `${axis.label} ${axisValueText(row, axis, dimFormatters[i], noValue)}`,
+      );
       return [head, ...dimParts].join(", ");
     },
-    [axes, dimFormatters, rowByEntity],
+    [axes, dimFormatters, labels, rowByIndex, tChart],
   );
 }
 
@@ -805,7 +882,11 @@ function ParallelCoordinatesBody({
   maxInteractiveDatapoints,
   ...plotProps
 }: BodyProps) {
-  const defaultDatapointLabel = useDefaultParallelDatapointLabel(plotProps.rows, plotProps.axes);
+  const defaultDatapointLabel = useDefaultParallelDatapointLabel(
+    plotProps.rows,
+    plotProps.axes,
+    plotProps.entity,
+  );
   const core = <ParallelCoordinatesPlot {...plotProps} />;
   return (
     <AutoChartDatapointProvider
@@ -876,7 +957,7 @@ const ParallelCoordinatesChartUnscoped = forwardRef<HTMLDivElement, ParallelCoor
     const height = bounds.height ?? 0;
     // Empty is a STATE of the chart region (ADR 0042 §4 chart-state): read from
     // the built rows, so it is true before the first measured frame too, and
-    // catches every row dropped for a missing/non-finite dimension value too.
+    // when no row has a number on any axis.
     // `status: "loading"` wins over an empty result.
     const isEmpty = status !== "loading" && rows.length === 0;
     // Read as locals, never inline in the JSX below: a literal default inside
@@ -927,6 +1008,7 @@ const ParallelCoordinatesChartUnscoped = forwardRef<HTMLDivElement, ParallelCoor
               copyValueOnActivate={copyValueOnActivate}
               curve={curve}
               datapointLabel={datapointLabel}
+              entity={entity}
               height={height}
               heroEntity={heroEntity}
               margin={margin}

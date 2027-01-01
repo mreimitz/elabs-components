@@ -84,7 +84,10 @@ export interface ChartLocaleValue extends LocaleContextValue {
   dateOptions?: ChartDateOptions;
 }
 
-function withoutTimeZone(options: ChartDateOptions | undefined): ChartDateOptions | undefined {
+/** Internal: the options for a chart whose dates name no time (#694). */
+export function withoutTimeZone(
+  options: ChartDateOptions | undefined,
+): ChartDateOptions | undefined {
   if (!options?.timeZone) return options;
   const { timeZone: _timeZone, ...rest } = options;
   return Object.keys(rest).length > 0 ? rest : undefined;

@@ -47,6 +47,7 @@ import type { CurveAlias } from "../charts/curve-types";
 import type { ChartSelectionConfirm, ChartSelectionGesture } from "../charts/selection/types";
 import type { DateFormatPreset } from "../charts/date-format";
 import type { SeriesSymbolsSpec } from "../charts/series-markers";
+import type { NetworkLayout } from "../charts/network/network-types"; // #681
 import type { NullsMode } from "../charts/time-series-chart-shell";
 import type { TreemapNode } from "../charts/treemap/treemap-layout";
 import type { SeriesMarkerShape } from "../charts/series-pattern";
@@ -78,13 +79,15 @@ import type { ChoroplethSymbolsConfig } from "../charts/choropleth/symbol-layer"
  * `BumpChart`, plus the streamgraph and diverging-bar readings of `AreaChart`
  * and `BarChart`).
  *
- * DELIBERATELY ABSENT — `network`, `parallel`, `tree`, `sankey`. Those four
- * read a data shape that a flat `{ x, series[] }` spec cannot express without
- * ambiguity (a node/link pair, a per-row dimension list, a nested hierarchy
- * whose edges carry the meaning), so a wrong guess would render a confidently
- * wrong picture rather than fall back. They stay explicit-only: reach for
- * `NetworkChart` / `ParallelCoordinatesChart` / `TreeChart` / `SankeyChart`
- * directly. `AutoChart` renders `ChartFallback` for them.
+ * These are the types a FLAT `{ data, x, series[] }` spec can describe. A
+ * sankey, a network and a tree are made of connections, which that shape
+ * cannot state without a guess, so each has a spec shape of its own (#681):
+ * see {@link StructuredChartType} and {@link AnyChartSpec}. They are a separate
+ * union on purpose — a `ChartType` always fits `ChartSpec.type`.
+ *
+ * `parallel` does fit the flat shape (`x` names the entity, each series is one
+ * axis), but nothing in the rows tells it apart from a grouped bar chart, so
+ * it is explicit only: inference never picks it.
  *
  * The runtime companion list is `CHART_TYPES` in `./infer-chart-type`; the two
  * are locked together by `chartTypeUnionMembers` in `auto-chart.test.tsx`, so
@@ -114,7 +117,9 @@ export type ChartType =
   // Dual-axis — RM-121: explicit only, never inferred.
   | "dual-axis"
   // Choropleth — RM-124: explicit only, never inferred.
-  | "choropleth";
+  | "choropleth"
+  // Parallel coordinates — #681: explicit only, never inferred.
+  | "parallel";
 
 /**
  * A declared hint about what the rows MEAN, for the shapes structure alone
@@ -1021,3 +1026,163 @@ export interface FacetSpec {
   /** Each panel's plot height (px or `{ aspect }`), per breakpoint. Default 200. */
   panelHeight?: Responsive<ChartPlotHeight>;
 }
+
+// Structured specs — #681
+
+/**
+ * The chart shapes made of connections rather than columns. Each has its own
+ * member of {@link AnyChartSpec}, and always has to be named: `AutoChart` never
+ * infers one, because a wrong guess would draw relationships nobody stated.
+ */
+export type StructuredChartType = "sankey" | "network" | "tree";
+
+/** Every `type` an {@link AnyChartSpec} can name. */
+export type AnyChartType = ChartType | StructuredChartType;
+
+/** The title, text, attribution and `locale` fields every structured spec shares with {@link ChartSpec}. */
+export type StructuredChartSpecBase = Pick<
+  ChartSpec,
+  "version" | "title" | "description" | "altText" | "notes" | "byline" | "source" | "locale"
+>;
+
+/** One node of a {@link SankeyChartSpec}. */
+export interface SankeySpecNode {
+  /** Unique in `nodes`; `links` refer to it. */
+  id: string;
+  /** The name drawn beside the node. Default: `id`. */
+  label?: string;
+}
+
+/** One flow of a {@link SankeyChartSpec}. */
+export interface SankeySpecLink {
+  /** The `id` of the node the flow leaves. */
+  source: string;
+  /** The `id` of the node the flow enters. */
+  target: string;
+  /** How much flows, zero or more. Required: it is the width of the ribbon. */
+  value: number;
+}
+
+/**
+ * A weighted flow from stage to stage, drawn by `SankeyChart` (#681).
+ *
+ * WHEN TO USE. When the question is where a quantity goes and how much of it:
+ * visits to checkout, budget to teams, energy to losses. The flow must run one
+ * way — a loop has no left and right, and is reported as a problem. For plain
+ * relationships use `"network"`; for one path through fixed stages `"funnel"`.
+ * At most 200 nodes and 400 links; group or filter a larger flow first.
+ */
+export interface SankeyChartSpec extends StructuredChartSpecBase {
+  type: "sankey";
+  /** The stages. WHEN TO USE a `label`: whenever the id is not what a reader should see. */
+  nodes: SankeySpecNode[];
+  /** The flows. A flow that names a missing node is reported, never dropped quietly. */
+  links: SankeySpecLink[];
+  /**
+   * How the node and tooltip values are written. Default `"compact"`.
+   *
+   * WHEN TO USE. When the flow is money (`"currency"`), or every digit matters
+   * (`"number"`).
+   */
+  valueFormat?: ValueFormat;
+  /** ISO 4217 code. WHEN TO USE: with `valueFormat: "currency"`. */
+  currency?: string;
+}
+
+/** One node of a {@link NetworkChartSpec}. */
+export interface NetworkSpecNode {
+  /** Unique in `nodes`; `links` refer to it. */
+  id: string;
+  /** The name drawn beside the node. Default: `id`. */
+  label?: string;
+  /**
+   * The node's weight, drawn as its area. Default: its number of links.
+   *
+   * WHEN TO USE. When size should say something other than "well connected".
+   */
+  value?: number;
+  /**
+   * The category the node belongs to.
+   *
+   * WHEN TO USE. When the nodes fall into a few kinds (at most six get their
+   * own colour). With `layout: "arc"` exactly two groups become the two columns.
+   */
+  group?: string;
+}
+
+/** One connection of a {@link NetworkChartSpec}. */
+export interface NetworkSpecLink {
+  /** The `id` of one end. */
+  source: string;
+  /** The `id` of the other end. */
+  target: string;
+  /** The connection's weight, drawn as line width. WHEN TO USE: when ties differ in strength. */
+  value?: number;
+}
+
+/**
+ * Arbitrary relationships between named things, drawn by `NetworkChart` (#681).
+ *
+ * WHEN TO USE. When who is connected to whom is the question, and loops are
+ * fine: services calling services, people sharing projects. For a reporting
+ * line use `"tree"`; for quantities moving one way use `"sankey"`.
+ */
+export interface NetworkChartSpec extends StructuredChartSpecBase {
+  type: "network";
+  /**
+   * The things: at most 100 with `layout: "force"`, 500 with `"circular"` or
+   * `"arc"`. Past about 200 the names stop being readable in any layout.
+   */
+  nodes: NetworkSpecNode[];
+  /**
+   * The connections: at most 300 with `layout: "force"`, 1,000 with the others.
+   * One that names a missing node is reported, never dropped quietly.
+   */
+  links: NetworkSpecLink[];
+  /**
+   * How the nodes are arranged. Default `"force"`.
+   *
+   * WHEN TO USE. `"force"` to find clusters, `"circular"` for a small dense
+   * group where every pair matters, `"arc"` for two sides (owners and what
+   * they own).
+   */
+  layout?: NetworkLayout;
+  /** How node values are written in the tooltip. Default `"compact"`. WHEN TO USE: as on {@link ChartSpec}. */
+  valueFormat?: ValueFormat;
+}
+
+/**
+ * A hierarchy written as flat rows, one per node, drawn by `TreeChart` (#681).
+ *
+ * WHEN TO USE. When membership is the point — an org chart, a folder tree, a
+ * breakdown of parts. A tree draws no sizes: when each branch has a value
+ * worth comparing, use `"treemap"`.
+ */
+export interface TreeChartSpec extends StructuredChartSpecBase {
+  type: "tree";
+  /** One row per node, in the order siblings should appear. At most 1,000 rows, 200 levels deep. */
+  data: Record<string, unknown>[];
+  /** The column with each node's unique id (text or a number). */
+  idKey: string;
+  /**
+   * The column naming each node's parent id. Exactly one row, the root, leaves
+   * it empty.
+   */
+  parentKey: string;
+  /**
+   * The column with the name to draw. Default: `idKey`.
+   *
+   * WHEN TO USE. Whenever the ids are codes rather than names.
+   */
+  labelKey?: string;
+}
+
+/** A spec made of connections. See {@link StructuredChartType}. */
+export type StructuredChartSpec = SankeyChartSpec | NetworkChartSpec | TreeChartSpec;
+
+/**
+ * Every spec `AutoChart` renders, told apart by `type`: the flat
+ * {@link ChartSpec} (unchanged, `type` optional) or one of the structured
+ * shapes, whose `type` is required.
+ */
+export type AnyChartSpec = ChartSpec | StructuredChartSpec;

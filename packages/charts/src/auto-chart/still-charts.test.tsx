@@ -7,10 +7,11 @@
 import type { ReactElement } from "react";
 import { LocaleProvider } from "@elabs-ai/components-ui";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { StaticChartPreviewProvider } from "../charts";
 import { STILL_ELEMENTS, STILL_SPECS } from "./still-charts.fixtures";
 import { AutoChart } from "./auto-chart";
+import { preloadStructuredCharts } from "./structured-chart-loader";
 import { CHART_TYPES } from "./infer-chart-type";
 
 const CASES: Record<string, () => ReactElement> = {
@@ -34,6 +35,8 @@ const UNFINISHED =
   /animate-in|animate-pulse|class="[^"]*\bopacity-0\b|[^-]opacity(:|=")0[;"]|scale[XY]?\(0\)|<rect[^>]* width="0"|NaN/;
 
 describe("still charts in react-dom/server", () => {
+  beforeAll(preloadStructuredCharts);
+
   it("has a fixture for every chart type", () => {
     expect(Object.keys(STILL_SPECS).sort()).toEqual([...CHART_TYPES].sort());
   });
@@ -99,6 +102,11 @@ describe("still charts in react-dom/server", () => {
     const bar = <AutoChart spec={STILL_SPECS.bar} />;
     expect(still(bar, 420)).toMatch(/<svg[^>]* width="420"/);
     expect(still(bar)).toMatch(/<svg[^>]* width="640"/);
+  });
+
+  it("keeps the loading box for a spec drawn by code the hydrating browser may not have yet", () => {
+    const sankey = (CASES["sankey spec"] as () => ReactElement)();
+    expect(still(sankey)).toContain('data-slot="structured-chart-loading"');
   });
 
   it("leaves a chart outside the provider unmeasured, as before", () => {

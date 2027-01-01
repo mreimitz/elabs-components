@@ -12,7 +12,8 @@
  * this fixes was an un-synced copy of the LineChart/AreaChart guard).
  */
 
-import { getNumberFormat } from "./intl-cache";
+import type { ChartDateOptions } from "./chart-locale-tag";
+import { getDateFormat, getNumberFormat } from "./intl-cache";
 
 const CATEGORY_NUMBER_OPTS: Intl.NumberFormatOptions = {
   useGrouping: false,
@@ -41,6 +42,42 @@ export function fallbackXLabel(rawValue: unknown, locale?: string): string {
     return getNumberFormat(locale, CATEGORY_NUMBER_OPTS).format(rawValue);
   }
   return rawValue == null ? "" : String(rawValue);
+}
+
+/** A whole string that is an ISO day, with or without a time. */
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}\S*)?$/;
+
+/**
+ * Names for the items of a chart without a date axis (the lines of a parallel plot, the nodes
+ * of a tree), in row order. A name that is a date prints as that day in the chart's locale and
+ * zone, with the time as well when two moments fall on one day; anything else prints as
+ * {@link fallbackXLabel} does.
+ */
+export function itemLabels(
+  values: readonly unknown[],
+  locale?: string,
+  dateOptions?: ChartDateOptions,
+): string[] {
+  const dates = values.map((value) =>
+    typeof value === "string" && !ISO_DATE.test(value) ? undefined : chartRowDate(value),
+  );
+  if (!dates.some(Boolean)) return values.map((value) => fallbackXLabel(value, locale));
+  const print = (options: Intl.DateTimeFormatOptions) => {
+    const format = getDateFormat(locale, options, dateOptions);
+    return dates.map((date) => date && format.format(date));
+  };
+  const day = { year: "numeric", month: "short", day: "numeric" } as const;
+  let labels = print(day);
+  const moments = new Map<string, number>();
+  const sharesDay = labels.some((label, i) => {
+    if (label === undefined) return false;
+    const time = Number(dates[i]);
+    const seen = moments.get(label);
+    moments.set(label, time);
+    return seen !== undefined && seen !== time;
+  });
+  if (sharesDay) labels = print({ ...day, hour: "numeric", minute: "2-digit" });
+  return values.map((value, i) => labels[i] ?? fallbackXLabel(value, locale));
 }
 
 /** `2026`, `2026-07` or `2026-07-01`: a date string that names no time. */

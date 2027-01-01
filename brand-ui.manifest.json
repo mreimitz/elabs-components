@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T17:29:18.896Z",
+  "generatedAt": "2027-01-01T17:25:42.669Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -18249,6 +18249,11 @@
           "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
         },
         {
+          "name": "STRUCTURED_CHART_TYPES",
+          "kind": "value",
+          "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
+        },
+        {
           "name": "TIME_MIN_SPAN_STEPS",
           "kind": "value",
           "module": "packages/charts/src/charts/navigator/navigator-window.ts"
@@ -18744,6 +18749,14 @@
           "module": "packages/charts/src/charts/annotations/index.ts"
         },
         {
+          "name": "AnyChartSpec",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
+          "name": "AnyChartType",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
           "name": "ArcLayoutOptions",
           "module": "packages/charts/src/charts/network/index.ts"
         },
@@ -19038,10 +19051,6 @@
         {
           "name": "ChartDatapointTarget",
           "module": "packages/charts/src/charts/chart-datapoint-layer.tsx"
-        },
-        {
-          "name": "ChartDateOptions",
-          "module": "packages/charts/src/charts/chart-locale-tag.ts"
         },
         {
           "name": "ChartDensity",
@@ -20384,6 +20393,10 @@
           "module": "packages/charts/src/charts/network/network-chart.tsx"
         },
         {
+          "name": "NetworkChartSpec",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
           "name": "NetworkDatapointDatum",
           "module": "packages/charts/src/charts/network/network-chart.tsx"
         },
@@ -20426,6 +20439,14 @@
         {
           "name": "NetworkSide",
           "module": "packages/charts/src/charts/network/index.ts"
+        },
+        {
+          "name": "NetworkSpecLink",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
+          "name": "NetworkSpecNode",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
         {
           "name": "NumericExtent",
@@ -20764,6 +20785,10 @@
           "module": "packages/charts/src/charts/sankey/index.ts"
         },
         {
+          "name": "SankeyChartSpec",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
           "name": "SankeyContextValue",
           "module": "packages/charts/src/charts/sankey/index.ts"
         },
@@ -20790,6 +20815,14 @@
         {
           "name": "SankeyNodeProps",
           "module": "packages/charts/src/charts/sankey/index.ts"
+        },
+        {
+          "name": "SankeySpecLink",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
+          "name": "SankeySpecNode",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
         {
           "name": "SankeyThreadLinksProps",
@@ -20932,6 +20965,18 @@
           "module": "packages/charts/src/charts/analytics/stats.ts"
         },
         {
+          "name": "StructuredChartSpec",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
+          "name": "StructuredChartSpecBase",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
+          "name": "StructuredChartType",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
           "name": "TimeScaleLike",
           "module": "packages/charts/src/charts/selection/geometry.ts"
         },
@@ -20962,6 +21007,10 @@
         {
           "name": "TreeChartProps",
           "module": "packages/charts/src/charts/tree-chart.tsx"
+        },
+        {
+          "name": "TreeChartSpec",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
         {
           "name": "TreeDatapointDatum",
@@ -21110,10 +21159,6 @@
         {
           "name": "UseTooltipPinOptions",
           "module": "packages/charts/src/charts/tooltip/index.ts"
-        },
-        {
-          "name": "ValidateChartSpecOptions",
-          "module": "packages/charts/src/auto-chart/validate-chart-spec.ts"
         },
         {
           "name": "ValueFormat",
@@ -21866,6 +21911,14 @@
           "module": "packages/charts/src/charts/selection/chart-gesture-layer.tsx"
         },
         {
+          "name": "isStructuredChartSpec",
+          "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
+        },
+        {
+          "name": "isStructuredChartType",
+          "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
+        },
+        {
           "name": "isTemporalField",
           "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
         },
@@ -22076,6 +22129,10 @@
         {
           "name": "pooledRows",
           "module": "packages/charts/src/charts/analytics/resolve-analytics.ts"
+        },
+        {
+          "name": "preloadStructuredCharts",
+          "module": "packages/charts/src/auto-chart/structured-chart-loader.tsx"
         },
         {
           "name": "profitLossColor",
@@ -23409,8 +23466,8 @@
             {
               "name": "spec",
               "optional": false,
-              "type": "ChartSpec",
-              "description": "The serializable chart specification produced by an LLM tool-call. `spec.type` is optional; omit it and the data shape decides (see `explainChartType`). The full `ChartType` union AutoChart renders is: `line` | `area` | `bar` | `pie` | `scatter` | `radar` | `funnel` | `candlestick` | `heatmap` | `calendar` | `waterfall` | `dumbbell` | `unit` | `treemap` | `histogram` | `box` | `strip` | `bump` | `stream` | `diverging-bar` | `dual-axis` | `choropleth`. Anything else — including `network`, `parallel`, `tree` and `sankey`, which stay explicit-container-only — renders `ChartFallback` instead. That list is not hand-kept prose: `auto-chart.test.tsx` parses it back out of this comment and asserts it equals `CHART_TYPES`, so a type added to the union without being documented here fails the suite."
+              "type": "AnyChartSpec",
+              "description": "The serializable chart specification produced by an LLM tool-call. `spec.type` is optional; omit it and the data shape decides (see `explainChartType`). The full `ChartType` union AutoChart renders is: `line` | `area` | `bar` | `pie` | `scatter` | `radar` | `funnel` | `candlestick` | `heatmap` | `calendar` | `waterfall` | `dumbbell` | `unit` | `treemap` | `histogram` | `box` | `strip` | `bump` | `stream` | `diverging-bar` | `dual-axis` | `choropleth` | `parallel`. Three more types have a spec shape of their own, because connections do not fit rows and columns: `sankey` and `network` take `nodes` and `links`, `tree` takes rows with an `idKey` and a `parentKey`. Name the type; these three and `parallel` are never inferred. A link to a missing node, a duplicate id, or a loop where none is allowed renders `ChartFallback`; `validateChartSpec` says which. Any other type renders `ChartFallback` too. That list is not hand-kept prose: `auto-chart.test.tsx` parses it back out of this comment and asserts it equals `CHART_TYPES`, so a type added to the union without being documented here fails the suite."
             },
             {
               "name": "plotHeight",
@@ -23464,25 +23521,13 @@
               "name": "onDatapointClick",
               "optional": true,
               "type": "ChartDatapointClickHandler",
-              "description": "Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar, dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar). Absent on scatter/radar/candlestick — those containers don't accept it yet. Unset by default, so the default render stays byte-identical (#349's own rule: \"with it unset the chart renders exactly as before\")."
+              "description": "Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar, dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar, parallel, network, tree). A tree's `datum.data` is the row from the spec. Absent on scatter/radar/candlestick/sankey — those containers don't accept it yet. Unset by default, so the default render stays byte-identical (#349's own rule: \"with it unset the chart renders exactly as before\")."
             },
             {
               "name": "onSelectionIntent",
               "optional": true,
               "type": "ChartSelectionIntentHandler",
               "description": "Selection intents from the gestures `spec.selection.gestures` enables (RM-145, ADR 0040 §3) — on bar, line, area, scatter, heatmap and the distribution families. With `spec.selection` unset nothing mounts."
-            },
-            {
-              "name": "onUnmatchedRows",
-              "optional": true,
-              "type": "(report: ChartUnmatchedRows) => void",
-              "description": "`type: \"choropleth\"` only: the data rows that matched no region (#682). The map can only leave them out, so this is where a host learns that numbers are missing from it. Called after the map loaded, again whenever the outcome changes, and with empty `rows` once a report no longer holds. Never called for a map that matched from the start. WHEN TO USE. In an editor or an import check, to show which keys to fix. In development the same facts are a console warning without it."
-            },
-            {
-              "name": "onDuplicateRows",
-              "optional": true,
-              "type": "(report: ChartDuplicateRows) => void",
-              "description": "`type: \"choropleth\"` only: rows left out because a later row names the same region, for example a country listed once per year. Called like `onUnmatchedRows`. WHEN TO USE. With `onUnmatchedRows`, wherever a host checks a chart's data."
             }
           ]
         },
@@ -33887,7 +33932,7 @@
               "name": "margin",
               "optional": true,
               "type": "Partial<Margin>",
-              "description": "Chart margins"
+              "description": "Chart margins. Default: 180 px left and right for the labels; below 768 px only what the names need, at most a quarter of the width per side."
             },
             {
               "name": "animationDuration",
@@ -36441,8 +36486,8 @@
             {
               "name": "dateFormat",
               "optional": true,
-              "type": "DateFormatPreset | Intl.DateTimeFormatOptions | ((value: Date) => string)",
-              "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), an `Intl.DateTimeFormat` options object (`{ month: \"long\" }`: plain JSON, follows the locale's own order), or a formatter function for full control. It shapes this axis' ticks; the tooltip keeps its fuller date. A `timeZone` here therefore moves the ticks alone: for the whole chart set `ChartConfigProvider`'s `dateOptions` (a `ChartSpec` does that for you). It is ignored when any x value is a date without a time (`\"2026-07-01\"`). Options `Intl` refuses are ignored with a development warning: the automatic rung stays. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
+              "type": "DateFormatPreset | ((value: Date) => string)",
+              "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), or a formatter function for full control. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
               "kind": "enum"
             },
             {
@@ -36661,7 +36706,7 @@
           ]
         },
         "AutoChart": {
-          "purpose": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart.",
+          "purpose": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
           "category": "chart",
           "relationships": {
             "usedInside": [
@@ -37764,6 +37809,28 @@
           "avoidWhen": "more than about 2 entities need per-entity detail — use small-multiple radar",
           "avoidWhens": [
             "more than about 2 entities need per-entity detail — use small-multiple radar"
+          ],
+          "targets": [
+            {
+              "from": {
+                "prop": "entity"
+              },
+              "id": "entity",
+              "label": "Entity",
+              "max": 1,
+              "min": 1,
+              "role": "dimension"
+            },
+            {
+              "from": {
+                "prop": "dimensions"
+              },
+              "id": "axes",
+              "label": "Axes",
+              "max": 6,
+              "min": 3,
+              "role": "measure"
+            }
           ]
         },
         "PeakRing": {
@@ -38409,6 +38476,11 @@
           "module": "packages/data/src/data-table/grid/filter-model.ts"
         },
         {
+          "name": "BulletCell",
+          "kind": "value",
+          "module": "packages/data/src/data-table/cells/bullet-cell.tsx"
+        },
+        {
           "name": "CategoryLegend",
           "kind": "value",
           "module": "packages/data/src/data-table/cells/category-legend.tsx"
@@ -38546,6 +38618,10 @@
           "module": "packages/data/src/data-table/cells/bar-cell.tsx"
         },
         {
+          "name": "BulletCellProps",
+          "module": "packages/data/src/data-table/cells/bullet-cell.tsx"
+        },
+        {
           "name": "CategoryLegendProps",
           "module": "packages/data/src/data-table/cells/category-legend.tsx"
         },
@@ -38616,6 +38692,14 @@
         {
           "name": "DataTableBreakpoint",
           "module": "packages/data/src/data-table/use-table-breakpoint.ts"
+        },
+        {
+          "name": "DataTableBulletBand",
+          "module": "packages/data/src/data-table/column-meta.ts"
+        },
+        {
+          "name": "DataTableBulletVisual",
+          "module": "packages/data/src/data-table/column-meta.ts"
         },
         {
           "name": "DataTableCardField",
@@ -39068,6 +39152,55 @@
               "optional": true,
               "type": "number",
               "description": "Room reserved for the printed value, in `ch` (`labelBoxCh` over the whole column). Every bar in a column then shares one track length, so bar lengths compare down the column and a diverging column's zero rule keeps one x. Unset (or `\"slim\"`, where the bar sits under the value) leaves the value box to size itself."
+            }
+          ]
+        },
+        "BulletCell": {
+          "extends": [
+            "HTMLAttributes<HTMLDivElement>"
+          ],
+          "props": [
+            {
+              "name": "value",
+              "optional": false,
+              "type": "number | null",
+              "description": "The number the bar draws; `null` draws no bar."
+            },
+            {
+              "name": "label",
+              "optional": false,
+              "type": "string",
+              "description": "The printed (formatted) value."
+            },
+            {
+              "name": "target",
+              "optional": false,
+              "type": "number | null",
+              "description": "Where the target tick stands; `null` draws none."
+            },
+            {
+              "name": "targetLabel",
+              "optional": false,
+              "type": "string",
+              "description": "The target in words (\"target 120\"), read out after the value."
+            },
+            {
+              "name": "bands",
+              "optional": true,
+              "type": "readonly DataTableBulletBand[]",
+              "description": "Qualitative ranges; the value's own band is read out by name."
+            },
+            {
+              "name": "domain",
+              "optional": false,
+              "type": "readonly [number, number]",
+              "description": "`[lo, hi]` of the track, shared by the column; always contains zero."
+            },
+            {
+              "name": "labelWidth",
+              "optional": true,
+              "type": "number",
+              "description": "Room reserved for the printed value, in `ch` — see `BarCellProps.labelWidth`."
             }
           ]
         },
