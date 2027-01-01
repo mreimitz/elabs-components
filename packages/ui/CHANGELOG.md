@@ -1,5 +1,26 @@
 # @elabs-ai/components-ui
 
+## 6.2.0
+
+### Minor Changes
+
+- 4961fbc: Added `AssetFrame`: a captioned, presentational frame for an embedded asset, with a source and revision note, an optional reserved aspect ratio, and `ready`, `loading`, `unavailable` and `not-permitted` states. Content is mounted for `ready` only.
+- ec22f12: `LinkPreviewCard` (and its alias `LinkPreview`) takes an `actions` slot for buttons such as Preview
+  and Open. The actions sit in their own row above the stretched link, so they can be clicked and
+  reached by keyboard, and the row is kept while `loading`. The card now shows its focus ring only
+  while the title link has keyboard focus. A click on the thumbnail now opens the link.
+- bebde07: Add `onEnter` to `RevealOnEnter`: called once, the first time the content is on screen, so an app can start a preload without its own `IntersectionObserver`. It fires under reduced motion too, and shortly after mount for content already in view.
+
+### Patch Changes
+
+- d079283: Currency values in charts and `MetricCard`: a whole amount no longer shows a trailing `.0`, so a tooltip reads `$1,102,900` instead of `$1,102,900.0`. Amounts with a fraction keep it, and `optionalDecimals: false` still prints a fixed number of decimals. The same holds for a `DataTable` currency column that sets no `decimals`; a column with `decimals: 2` still shows `$12.00`.
+- 86fa956: `LinkPreviewCard`: an `actions` value with nothing to show (an empty list, `false`, `null`) no longer
+  leaves an empty row, and a click in the gap between two actions now opens the link.
+- 19687da: `SurfaceTour` with a `hashKey` now follows `#<hashKey>=<id>` after the page has loaded, so in-page links and the browser's Back and Forward buttons switch the tab. An empty hash returns to the first-shown tab; an unknown id or an unrelated hash is ignored, and a malformed one no longer throws.
+- d438592: `SurfaceTour`'s tab strip no longer paints a solid band over a decorated ground: it is transparent at rest and turns opaque only while it is stuck (marked with `data-stuck`), in a page or a scrolling container. On narrow screens its end edge now fades only while tabs are cut off there, on any ground.
+- Updated dependencies [b02e1c5]
+  - @elabs-ai/components-tokens@6.2.0
+
 ## 6.1.0
 
 ### Patch Changes
