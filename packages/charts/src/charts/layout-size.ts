@@ -308,9 +308,10 @@ export function useLayoutMeasure(
     (next: LayoutSize) => {
       const prev = sizeRef.current;
       if (prev.width === next.width && prev.height === next.height) return;
-      // A still chart is already drawn: a box with no layout yet does not blank it, and a
-      // full-page screenshot's 1 × 1 window does not redraw it.
-      if (still && ((next.width === 0 && next.height === 0) || isCaptureWindow())) return;
+      // A full-page screenshot's 1 × 1 window redraws no chart.
+      if (isCaptureWindow()) return;
+      // A still chart is already drawn: a box with no layout yet does not blank it.
+      if (still && next.width === 0 && next.height === 0) return;
       sizeRef.current = { width: next.width, height: next.height };
       setSize(sizeRef.current);
     },

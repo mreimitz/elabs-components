@@ -92,8 +92,9 @@ export function useStaticChartWidth(): StaticChartWidth | null {
 
 /**
  * Internal: the browser is taking a full-page screenshot. Chromium shrinks the window to
- * 1 x 1 and back for it, so a size read now is no size to draw at. A still chart skips the
- * read: redrawing twice (width, then the tier's height) can land after the picture is taken.
+ * 1 x 1 and back for it, so a size read now is no size to draw at. Every chart, still or
+ * not, skips the read: below 10 px it would drop its marks, and the redraw at the real size
+ * can land after the picture is taken.
  */
 export function isCaptureWindow(): boolean {
   return typeof window !== "undefined" && window.innerWidth <= 1 && window.innerHeight <= 1;

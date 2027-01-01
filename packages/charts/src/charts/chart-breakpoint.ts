@@ -162,7 +162,6 @@ export function useMeasuredChartBreakpoint<E extends Element = HTMLDivElement>(
   const [node, setNode] = useState<E | null>(null);
   // Still mode (#647): the tier of the width the chart draws at, until (or instead of) measuring.
   const still = useStaticChartWidth();
-  const isStill = still !== null;
   const [measured, setMeasured] = useState<ChartBreakpoint>(() =>
     breakpointForWidth(still?.width ?? 0),
   );
@@ -189,7 +188,7 @@ export function useMeasuredChartBreakpoint<E extends Element = HTMLDivElement>(
   useLayoutEffect(() => {
     if (!node) return undefined;
     const update = (width: number) => {
-      if (isStill && isCaptureWindow()) return;
+      if (isCaptureWindow()) return;
       const next = breakpointForWidth(width);
       setMeasured((prev) => (prev === next ? prev : next));
     };
@@ -201,7 +200,7 @@ export function useMeasuredChartBreakpoint<E extends Element = HTMLDivElement>(
     });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [node, isStill]);
+  }, [node]);
 
   const fixed = still?.fixed ? breakpointForWidth(still.width) : undefined;
   return { ref, breakpoint: forced ?? fixed ?? measured };
