@@ -5,7 +5,7 @@
     "description": "Chat: ChatShell, Conversation, Message, PromptInput, Tool, Reasoning, Sources, CodeBlock, Artifact.",
     "path": "packages/ai",
     "layer": 2,
-    "exportCount": 449,
+    "exportCount": 482,
     "engines": ["React Flow"]
   },
   {
@@ -14,7 +14,7 @@
     "description": "MetricCard, MetricGrid, ChartCard, ChartFrame, AutoChart (spec-driven via a serializable ChartSpec).",
     "path": "packages/charts",
     "layer": 2,
-    "exportCount": 273,
+    "exportCount": 274,
     "engines": []
   },
   {
@@ -68,7 +68,7 @@
     "description": "Hero, FeatureGrid, UseCaseCard, StatsBand, CTASection, LogoStrip.",
     "path": "packages/marketing",
     "layer": 2,
-    "exportCount": 9,
+    "exportCount": 10,
     "engines": []
   },
   {
@@ -104,7 +104,7 @@
     "description": "Foundation + app UI (Button, Card, Dialog, Tabs, AppShell, …).",
     "path": "packages/ui",
     "layer": 1,
-    "exportCount": 446,
+    "exportCount": 450,
     "engines": []
   },
   {

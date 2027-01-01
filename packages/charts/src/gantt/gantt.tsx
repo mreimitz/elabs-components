@@ -53,7 +53,9 @@ import {
   type ReactNode,
 } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { useReducedMotion } from "@elabs-ai/components-tokens";
+import { useStaticRootWidth } from "../charts/chart-breakpoint";
+import { useStaticChartWidth } from "../charts/static-chart-preview-context";
+import { useReducedMotion } from "../charts/use-reduced-motion";
 import { Calendar, CalendarCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import {
   cn,
@@ -72,6 +74,7 @@ import {
   type GanttZoom,
   type ResolvedTask,
 } from "./gantt-context";
+import { parseDateValue } from "../charts/chart-x-value-utils";
 import { useChartInteractionPolicy } from "../charts/chart-config-context";
 import { useResolvedChartProps } from "../charts/use-resolved-chart-props";
 import { GANTT } from "../definitions/gantt.definition";
@@ -531,8 +534,7 @@ export function viewModeToScales(mode: GanttTimeUnit): GanttScale[] {
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function toDate(v: Date | string | number): Date {
-  if (v instanceof Date) return v;
-  return new Date(v);
+  return parseDateValue(v);
 }
 
 function computeDomain(tasks: GanttTask[]): { start: Date; end: Date } {
@@ -1919,7 +1921,10 @@ const GanttUnscoped = forwardRef<HTMLDivElement, GanttProps>(function Gantt(rawP
   // The root's content box, on the one chart measurement path. The root only
   // exists once the chart has tasks and is not loading; it is measured when it
   // attaches, so the mount commit already has the pane's width.
-  const [measureRoot, rootBox] = useLayoutMeasure(ROOT_MEASURE);
+  const still = useStaticChartWidth();
+  const staticSize = still ? { ...still, height: 0 } : null;
+  const [measureRoot, rootBox] = useLayoutMeasure({ ...ROOT_MEASURE, staticSize });
+  const staticRootWidth = useStaticRootWidth();
   const mergedRef = useMemo(() => mergeRefs(ref, measureRoot), [ref, measureRoot]);
   const paneWidth = Math.max(0, rootBox.width - resolvedLabelColumnWidth);
   const presetPxPerDay = presetPixelsPerDay(
@@ -1963,8 +1968,8 @@ const GanttUnscoped = forwardRef<HTMLDivElement, GanttProps>(function Gantt(rawP
     () =>
       timeRanges?.map((r, i) => ({
         id: r.id ?? `${new Date(r.start).toISOString()}-${i}`,
-        start: r.start instanceof Date ? r.start : new Date(r.start),
-        end: r.end === undefined ? undefined : r.end instanceof Date ? r.end : new Date(r.end),
+        start: toDate(r.start),
+        end: r.end === undefined ? undefined : toDate(r.end),
         label: r.label,
         tone: r.tone ?? "neutral",
       })),
@@ -1973,7 +1978,7 @@ const GanttUnscoped = forwardRef<HTMLDivElement, GanttProps>(function Gantt(rawP
   const resolvedProgressLine = useMemo(() => {
     if (!progressLine) return undefined;
     if (progressLine === true) return new Date();
-    return progressLine instanceof Date ? progressLine : new Date(progressLine);
+    return toDate(progressLine);
   }, [progressLine]);
 
   // Switching the scale ALSO switches the density: Day / Week / Month / Quarter are the
@@ -2108,6 +2113,7 @@ const GanttUnscoped = forwardRef<HTMLDivElement, GanttProps>(function Gantt(rawP
             className,
           )}
           {...props}
+          style={staticRootWidth ? { ...props.style, ...staticRootWidth } : props.style}
         >
           {children ?? (
             <>

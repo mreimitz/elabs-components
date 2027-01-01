@@ -17,6 +17,7 @@ import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import { PanelLeftIcon } from "lucide-react";
 import { cn } from "../../lib/cn";
+import { NavDrawerOwner } from "../../lib/nav-drawer-context";
 import { useIsMobile } from "../../lib/use-mobile";
 import { Button } from "../button";
 import { useCollapsiblePanel, type CollapsiblePanelContainerPosition } from "../collapsible-panel";
@@ -258,6 +259,9 @@ export const Sidebar = forwardRef<
 ) {
   const { isMobile, openMobile, setOpenMobile, open, setOpen } = useSidebar();
   const { t } = useLocale();
+  // The mobile Sheet has no `SheetTrigger` (any `SidebarTrigger` may open it), so
+  // Radix cannot know where focus came from: remember it and give it back.
+  const openedFromRef = useRef<HTMLElement | null>(null);
 
   // The collapse mechanism (gap spacer + fixed slide) is the canonical
   // useCollapsiblePanel hook (#190, research 09 §B.2) — Sidebar passes its
@@ -294,22 +298,32 @@ export const Sidebar = forwardRef<
 
   if (isMobile) {
     return (
-      <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
-        <SheetContent
-          data-sidebar="sidebar"
-          data-slot="sidebar"
-          data-mobile="true"
-          side={side}
-          className="w-[var(--sidebar-width)] bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
-          style={{ "--sidebar-width": SIDEBAR_WIDTH_MOBILE } as CSSProperties}
-        >
-          <SheetHeader className="sr-only">
-            <SheetTitle>{t("ui.sidebar.title")}</SheetTitle>
-            <SheetDescription>{t("ui.sidebar.mobileDescription")}</SheetDescription>
-          </SheetHeader>
-          <div className="flex h-full w-full flex-col">{children}</div>
-        </SheetContent>
-      </Sheet>
+      <>
+        <NavDrawerOwner />
+        <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
+          <SheetContent
+            data-sidebar="sidebar"
+            data-slot="sidebar"
+            data-mobile="true"
+            side={side}
+            className="w-[var(--sidebar-width)] bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+            onOpenAutoFocus={() => {
+              openedFromRef.current = document.activeElement as HTMLElement | null;
+            }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              openedFromRef.current?.focus();
+            }}
+            style={{ "--sidebar-width": SIDEBAR_WIDTH_MOBILE } as CSSProperties}
+          >
+            <SheetHeader className="sr-only">
+              <SheetTitle>{t("ui.sidebar.title")}</SheetTitle>
+              <SheetDescription>{t("ui.sidebar.mobileDescription")}</SheetDescription>
+            </SheetHeader>
+            <div className="flex h-full w-full flex-col">{children}</div>
+          </SheetContent>
+        </Sheet>
+      </>
     );
   }
 
@@ -782,6 +796,7 @@ export const SidebarMenuButton = forwardRef<
 ) {
   const Comp = asChild ? Slot : "button";
   const { isMobile, state } = useSidebar();
+  const [tooltipOpen, setTooltipOpen] = useState(false);
 
   const button = (
     <Comp
@@ -796,17 +811,15 @@ export const SidebarMenuButton = forwardRef<
   );
 
   if (!tooltip) return button;
-  const tooltipProps = typeof tooltip === "string" ? { children: tooltip } : tooltip;
+  const { hidden = state !== "collapsed" || isMobile, ...tooltipProps } =
+    typeof tooltip === "string" ? { children: tooltip } : tooltip;
 
   return (
-    <Tooltip>
+    // Kept closed, not merely invisible: an open tooltip is the topmost dismissable layer, so
+    // a hidden one still swallowed the first Escape meant for the mobile menu's Sheet.
+    <Tooltip open={tooltipOpen && !hidden} onOpenChange={setTooltipOpen}>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent
-        side="right"
-        align="center"
-        hidden={state !== "collapsed" || isMobile}
-        {...tooltipProps}
-      />
+      <TooltipContent side="right" align="center" {...tooltipProps} />
     </Tooltip>
   );
 });

@@ -3,6 +3,7 @@ import "@xyflow/react/dist/style.css";
 import { useState } from "react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import {
+  edgePaths,
   endpointsOffHandles,
   framingMisses,
   handlesOffCard,
@@ -19,6 +20,7 @@ import type { ActivityStats, DurationStats, ProcessGraph, TransitionStats } from
 import { useProcessExplorer } from "../use-process-explorer";
 import { PROCESS_MAP_LEGIBLE_ZOOM, ProcessMap } from "./process-map";
 import type { ProcessSelection } from "./map-model";
+import { routeCrossings } from "./process-map.story-measure";
 
 const log = generateSyntheticLog({ cases: 240, seed: 42 });
 const graph = discoverGraph(log);
@@ -597,7 +599,8 @@ export const LeftToRight: Story = {
 // elkjs adapter — RM-067
 /**
  * The same graph laid out by ELK (`layoutEngine="elk"`) instead of dagre. elkjs is loaded
- * lazily on first layout; the map, its framing and its keyboard order behave exactly as
+ * lazily on first layout. Every transition follows ELK’s orthogonal route around the
+ * activities, with room kept for its count; framing and keyboard order behave exactly as
  * the dagre default does.
  */
 export const ElkLayout: Story = {
@@ -616,6 +619,16 @@ export const ElkLayout: Story = {
       { timeout: 10_000 },
     );
     await expectWellFramedCanvas(canvasElement);
+    const paths = [
+      ...edgePaths(canvasElement, "flow-weighted-edge"),
+      ...edgePaths(canvasElement, "flow-self-loop-edge"),
+    ];
+    await expect(paths).toHaveLength(graph.transitions.length);
+    for (const path of paths) {
+      const d = path.getAttribute("d") ?? "";
+      expect(d, "a curve instead of ELK’s route").not.toContain("C");
+      expect(routeCrossings(canvasElement, path)).toEqual([]);
+    }
   },
 };
 

@@ -748,6 +748,41 @@ export const INTENT = {
     ],
   },
 
+  SiteLink: {
+    purpose:
+      "A link of a stored website page: names a page, an asset, an outside address or an e-mail address, checks it before it is drawn, and shows plain text when the target is unknown.",
+    category: "ai",
+    relationships: {
+      usedInside: ["A2uiSurface"],
+      pairsWith: ["resolveA2uiLink"],
+    },
+    stateTokens: {
+      unresolved: "the label as plain text, data-unresolved; A2uiSurface reports it to onError",
+      external: "ExternalLink icon + sr-only text from the locale seam; opens a new tab",
+    },
+    antiPatterns: [
+      "Using it in code you write yourself — use Button asChild or ProseLink with your router's link; SiteLink is for stored data.",
+      "A label such as 'click here' — say where the link goes.",
+    ],
+  },
+
+  RichText: {
+    purpose:
+      "The running text of a stored website page: paragraphs, emphasis, one-level lists and checked links in a small closed Markdown subset. HTML and any other markup come out as plain text.",
+    category: "ai",
+    relationships: {
+      usedInside: ["A2uiSurface"],
+      pairsWith: ["SiteLink", "parseA2uiRichText"],
+    },
+    stateTokens: {
+      unresolved: "a link without an address is its text; A2uiSurface reports it to onError",
+    },
+    antiPatterns: [
+      "Showing what a model wrote in a chat — use MarkdownView or MessageResponse; RichText is for stored page text.",
+      "A heading made of bold text — a page has blocks for its structure.",
+    ],
+  },
+
   A2uiSurface: {
     purpose:
       "The SAFE generative-UI path (D2): renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
@@ -2286,6 +2321,67 @@ export const INTENT = {
     ],
   },
 
+  SiteHeader: {
+    purpose:
+      "The header of a website: brand, navigation and up to two actions, in the banner of a SiteShell.",
+    category: "layout",
+    relationships: {
+      usedInside: ["SiteShell"],
+      contains: ["SiteNav"],
+      pairsWith: ["SiteFooter", "Section"],
+      avoidNextTo: ["another SiteHeader"],
+    },
+    stateTokens: { current: "aria-current=page on the link whose href equals `current`" },
+    antiPatterns: [
+      "Using it for the top bar of an app — that is AppHeader in an AppShell.",
+      "A header per page — keep one and change only `current`.",
+    ],
+  },
+
+  SiteNav: {
+    purpose:
+      "A website's navigation bar: brand, links or groups of links, and actions; CSS turns it into a menu where it is narrow.",
+    category: "layout",
+    relationships: { usedInside: ["SiteHeader", "SiteShellHeader"], contains: ["Sheet"] },
+    stateTokens: {
+      current: "aria-current=page on the link whose href equals `current`",
+      unresolved: "a link without href is plain text, data-unresolved",
+    },
+    antiPatterns: [
+      "More than about six entries without groups.",
+      "Choosing between links and menu in JavaScript — static HTML is then wrong at one width.",
+    ],
+  },
+
+  SiteFooter: {
+    purpose: "The footer of a website: name and tagline, columns of links, legal links and a note.",
+    category: "layout",
+    relationships: { usedInside: ["SiteShell"], pairsWith: ["SiteHeader"] },
+    stateTokens: { unresolved: "a link without href is plain text, data-unresolved" },
+    antiPatterns: [
+      "A call to action in the footer — use a Section or CTASection above.",
+      "A column with one link — merge it into another.",
+    ],
+  },
+
+  Section: {
+    purpose:
+      "A band of a web page: a ground across the full row, an optional header, and content inside a width.",
+    category: "layout",
+    relationships: {
+      usedInside: ["SiteShellMain"],
+      contains: ["SectionHeader"],
+      avoidNextTo: ["another Section with tone=brand"],
+    },
+    stateTokens: {
+      tone: "default bg-background · surface bg-card · muted bg-surface-muted · brand bg-primary",
+    },
+    antiPatterns: [
+      "A Section inside a Section — use a Card or a SectionHeader.",
+      "Grouping panels in an app screen — use SectionHeader and Card.",
+    ],
+  },
+
   // ── @elabs-ai/components-icons ───────────────────────────────────
   // Sourced from .claude/rules/conventions.md (Icons: Lucide is the default; this package is
   // for brand/product vocabulary) + the AppIcon convention.
@@ -3465,6 +3561,60 @@ export const INTENT = {
       "Re-deriving the numbers for a table, an export or a tooltip — `tableView` and the canvas render from the SAME model, which is what stops the two from disagreeing.",
       "Passing a raw event log on every render — pass `graph` from `discoverGraph` (or memoize the log) so a metric switch never re-runs discovery or the dagre layout.",
     ],
+  },
+  VariantExplorer: {
+    purpose: "Ranks an event log's activity sequences (variants) by how many cases follow each.",
+    category: "data",
+    relationships: { pairsWith: ["ProcessMap", "ProcessFilterBar", "CaseTable"] },
+    antiPatterns: ["Expecting it to filter the log — the host applies the ids from `onSelect`."],
+  },
+  CaseTable: {
+    purpose: "The cases of an event log as a table, one row per case, with CSV export.",
+    category: "data",
+    relationships: { pairsWith: ["CaseTimeline", "VariantExplorer"] },
+    antiPatterns: [],
+  },
+  DottedChart: {
+    purpose: "Every event of an event log as a dot over time, one row per case.",
+    category: "chart",
+    relationships: { pairsWith: ["ProcessMap", "VariantExplorer"] },
+    antiPatterns: ["Giving it its own colours — pass the map's `ActivityColorScale`."],
+  },
+  PerformanceSpectrum: {
+    purpose: "How long each case took between activities, as lines over time per segment.",
+    category: "chart",
+    relationships: { pairsWith: ["ProcessMap"] },
+    antiPatterns: [],
+  },
+  ConformanceOverlay: {
+    purpose: "Conformance checking on the process map: where the log fits or breaks the model.",
+    category: "flow",
+    relationships: { pairsWith: ["ViolationList", "HappyPathEditor"] },
+    antiPatterns: ["Running `tokenReplay` on every render — memoize it per log and model."],
+  },
+  ViolationList: {
+    purpose: "Conformance deviations by type, with the cases each one affects.",
+    category: "data",
+    relationships: { pairsWith: ["ConformanceOverlay", "HappyPathEditor"] },
+    antiPatterns: [],
+  },
+  HappyPathEditor: {
+    purpose: "Edits the happy path that conformance checking compares the event log with.",
+    category: "flow",
+    relationships: { pairsWith: ["ConformanceOverlay", "ViolationList"] },
+    antiPatterns: [],
+  },
+  ProcessCompare: {
+    purpose: "Two process maps compared, side by side or superimposed, e.g. before and after.",
+    category: "flow",
+    relationships: { pairsWith: ["AbstractionControls"] },
+    antiPatterns: [],
+  },
+  ProcessReplay: {
+    purpose: "Token replay animation: cases move over the process map along a timeline.",
+    category: "flow",
+    relationships: { pairsWith: ["ProcessMap"] },
+    antiPatterns: [],
   },
   ProcessActivityNode: {
     purpose:

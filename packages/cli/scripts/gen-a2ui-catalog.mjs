@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * gen-a2ui-catalog.mjs (D2 — the generative-UI path) — the three derived artifacts of
+ * gen-a2ui-catalog.mjs (D2 — the generative-UI path) — the derived artifacts of
  * the A2UI catalog, emitted from TWO sources that must agree:
  *
  *   packages/ai/src/a2ui/catalog.source.json   (hand-authored: WHICH components an agent
@@ -21,7 +21,7 @@
  *   packages/ai/schemas/a2ui-surface.v1.schema.json
  *       the JSON Schema (draft 2020-12), published as `@elabs-ai/components-ai/a2ui/schema.json`.
  *
- *   node packages/cli/scripts/gen-a2ui-catalog.mjs          write all three
+ *   node packages/cli/scripts/gen-a2ui-catalog.mjs          write them all
  *   node packages/cli/scripts/gen-a2ui-catalog.mjs --check  exit 1 if any is stale
  *
  * Two source keys narrow an entry (#637):
@@ -30,7 +30,22 @@
  *                           and a nested field that is deprecated is dropped. A named prop
  *                           still inherits its type, default and description.
  *   "shape": "ChartSpec"    on a prop: its nested, closed schema comes from the TypeScript
- *                           type (chart-spec-schema.mjs), not from this file.
+ *                           type (chart-spec-schema.mjs), not from this file. "LinkTarget"
+ *                           is where a link goes and "VisibleText" is text that is not blank
+ *                           (packages/ai/src/a2ui/core/link.ts, #639). "ImageSource" is an
+ *                           image by its asset id and "RichText" is text in `site-markdown-1`
+ *                           (core/rich-text.ts, #642).
+ *
+ * PROFILES (#638). `packages/ai/src/a2ui/profiles/<name>.source.json` is a second, stricter
+ * catalog over the same manifest: every entry is "listed", and also says where it may sit, what
+ * it holds, how it renders and when to use it. `buildProfile` refuses an entry that leaves any
+ * of that open. A profile lands in core/<name>.generated.ts, in the CLI bundle and in
+ * packages/ai/schemas/a2ui-surface.<name>.v1.schema.json, and each version of it stays in
+ * packages/ai/schemas/profiles/<name>.<profileVersion>.json (#655).
+ *
+ * The manifest's `sites` section (#646) comes straight from the profile SOURCE (`loadSites` in
+ * lib/core.mjs), never from an output of this script: so there is no loop. This script only
+ * copies it to packages/ai/schemas/sites.json, `@elabs-ai/components-ai/a2ui/sites.json`.
  *
  * Runs AFTER the `manifest` step of `pnpm gen` (it reads the manifest). Prettier-formatted
  * so a rerun on unchanged sources is byte-identical.
@@ -43,6 +58,22 @@ import { build } from "esbuild";
 import prettier from "prettier";
 
 import { chartSpecSchema } from "./chart-spec-schema.mjs";
+import {
+  A2UI_IMAGE_SOURCE_SCHEMA,
+  A2UI_LANGUAGE_TAG_SCHEMA,
+  A2UI_LINK_TARGET_SCHEMA,
+  A2UI_RICH_TEXT_SCHEMA,
+  A2UI_VISIBLE_TEXT_PATTERN,
+  checkConditions,
+  checkDeclaration,
+  closedBinding,
+  closedHeadings,
+  closedProp,
+  closedSlots,
+  composeTypes,
+  copyGuidance,
+  TYPE_NAME,
+} from "./profile-rules.mjs";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const CORE_DIR = join(REPO_ROOT, "packages/ai/src/a2ui/core");
@@ -60,6 +91,19 @@ export const DATA_CATALOG_TS_PATH = "packages/data/src/a2ui/catalog.generated.ts
 export const BUNDLE_PATH = "packages/cli/lib/a2ui.generated.mjs";
 export const SCHEMA_PATH = "packages/ai/schemas/a2ui-surface.v1.schema.json";
 
+/** The site page profile (#638). */
+export const SITE_SAFE_SOURCE_PATH = "packages/ai/src/a2ui/profiles/site-safe.source.json";
+export const SITE_SAFE_TS_PATH = "packages/ai/src/a2ui/core/site-safe.generated.ts";
+export const SITE_SAFE_SCHEMA_PATH = "packages/ai/schemas/a2ui-surface.site-safe.v1.schema.json";
+/** The manifest's `sites` section on its own, so a host need not load the whole manifest (#646). */
+export const SITES_PATH = "packages/ai/schemas/sites.json";
+/**
+ * The profile of ONE version as JSON, for `brand-ui a2ui diff`. Gen writes the file of the
+ * current version and leaves the others alone, so the released ones stay when it goes up.
+ */
+export const profileVersionPath = ({ profile, profileVersion }) =>
+  `packages/ai/schemas/profiles/${profile}.${profileVersion}.json`;
+
 const UI = "@elabs-ai/components-ui";
 const CHARTS = "@elabs-ai/components-charts";
 const DATA = "@elabs-ai/components-data";
@@ -68,7 +112,9 @@ const ENTRY = [
   'export { A2UI_VERSION, A2UI_COMMON_PROPS } from "./spec";',
   'export { validateA2uiSurface, invalidNodePaths } from "./validate";',
   'export { completeJson, parseSurfaceJson } from "./complete-json";',
-  'export { buildA2uiSurfaceSchema, A2UI_SURFACE_SCHEMA_ID } from "./schema";',
+  'export { buildA2uiSurfaceSchema, buildA2uiProfileSchema, A2UI_SURFACE_SCHEMA_ID } from "./schema";',
+  'export { diffA2uiProfiles, isProfileVersionStepEnough } from "./profile-diff";',
+  'export { SITE_SAFE_PROFILE } from "./site-safe.generated";',
   'export { A2UI_CATALOG_SCHEMA, A2UI_CATALOG_VERSION } from "./catalog.generated";',
   'export { CHARTS_A2UI_CATALOG_SCHEMA } from "a2ui-charts-catalog";',
   'export { DATA_A2UI_CATALOG_SCHEMA } from "a2ui-data-catalog";',
@@ -84,6 +130,13 @@ const TS_HEADER = `// GENERATED by packages/cli/scripts/gen-a2ui-catalog.mjs fro
 // packages/ai/src/a2ui/catalog.source.json + brand-ui.manifest.json — do not edit;
 // edit the source file (or the component) and run \`pnpm gen\`.
 import type { A2uiCatalogSchema } from "./spec";
+
+`;
+
+const SITE_SAFE_TS_HEADER = `// GENERATED by packages/cli/scripts/gen-a2ui-catalog.mjs from
+// ${SITE_SAFE_SOURCE_PATH} + brand-ui.manifest.json — do not
+// edit; edit the source file and run \`pnpm gen\`.
+import type { A2uiProfile } from "./spec";
 
 `;
 
@@ -395,7 +448,45 @@ export function variantAxes(extendsList, variants) {
 }
 
 /** What a prop's `"shape"` may name. */
-const SHAPES = { ChartSpec: () => chartSpecSchema() };
+const SHAPES = {
+  ChartSpec: () => chartSpecSchema(),
+  /** Where a link goes (`core/link.ts`): the one schema for every prop that names a target. */
+  LinkTarget: () => structuredClone(A2UI_LINK_TARGET_SCHEMA),
+  /** An image by its asset id, never an address. */
+  ImageSource: () => structuredClone(A2UI_IMAGE_SOURCE_SCHEMA),
+  /** Text in the `site-markdown-1` subset (`core/rich-text.ts`). */
+  RichText: () => structuredClone(A2UI_RICH_TEXT_SCHEMA),
+  /** The language of a page, such as "en" (`core/page.ts`). */
+  LanguageTag: () => structuredClone(A2UI_LANGUAGE_TAG_SCHEMA),
+  /** Text that may not be blank, such as the text of a link. */
+  VisibleText: () => ({ type: "text", pattern: A2UI_VISIBLE_TEXT_PATTERN }),
+  /** One entry of a list of links, as in a navigation: its text and where it goes. */
+  LabelledLink: () => ({
+    type: "object",
+    properties: {
+      label: { ...SHAPES.VisibleText(), maxLength: 60 },
+      to: SHAPES.LinkTarget(),
+    },
+    requiredProperties: ["label", "to"],
+  }),
+};
+
+/** `schema` with every `"shape"` in it, at any depth, replaced by the schema it names. */
+function withShapes({ shape, ...schema }, at) {
+  if (shape !== undefined && !Object.hasOwn(SHAPES, shape))
+    throw new Error(`catalog.source.json: "${at}" names unknown shape "${shape}"`);
+  const out = { ...schema };
+  if (schema.items) out.items = withShapes(schema.items, `${at}[]`);
+  if (schema.anyOf) out.anyOf = schema.anyOf.map((alt) => withShapes(alt, at));
+  if (schema.properties)
+    out.properties = Object.fromEntries(
+      Object.entries(schema.properties).map(([name, sub]) => [
+        name,
+        withShapes(sub, `${at}.${name}`),
+      ]),
+    );
+  return shape === undefined ? out : { ...SHAPES[shape](), ...out };
+}
 
 /** `schema` without its deprecated fields, at every depth (never the schema itself). */
 export function withoutDeprecated(schema) {
@@ -469,110 +560,324 @@ export function assertProseCoverage(source) {
 }
 
 /**
+ * One source entry → its catalog entry, from the manifest and the definitions snapshot.
+ * Throws on a type the manifest lacks.
+ */
+function buildEntry(type, src, { manifest, definitions, responsiveFieldShapes }) {
+  if (src.propsMode !== undefined && src.propsMode !== "listed")
+    throw new Error(
+      `catalog.source.json: "${type}" has propsMode ${JSON.stringify(src.propsMode)} — the only value is "listed"`,
+    );
+  const listed = src.propsMode === "listed";
+  const pkgName = src.package || UI;
+  const pkg = manifest.packages?.[pkgName];
+  if (!pkg) throw new Error(`manifest has no ${pkgName} package — run \`pnpm gen\` first`);
+  const exported = new Set((pkg.components || []).map((c) => c.name));
+  const entry = {
+    ...(src.builtin ? { builtin: true } : {}),
+    children: Boolean(src.children),
+    props: {},
+    events: src.events || {},
+    source: src.builtin ? "builtin" : pkgName,
+  };
+  if (!src.builtin) {
+    if (!exported.has(type))
+      throw new Error(`catalog.source.json names "${type}", which ${pkgName} does not export`);
+    const ui = pkg;
+    const table = ui.props?.[type];
+    const props = {};
+    const omit = new Set(src.omit || []);
+    // This type's own row in the definitions snapshot, when it has one (a base chart/part/
+    // surface component does; a composite like AutoChart does not).
+    const ownFields = definitions[pkgName]?.[type]?.fields || {};
+    for (const p of table?.props || []) {
+      if (NEVER.test(p.name) || omit.has(p.name)) continue;
+      let schema = propSchemaFromType(p.type);
+      const field = ownFields[p.name];
+      // A snapshot `responsive` field — this type's own, or (AutoChart) the name-keyed
+      // fallback for a `Responsive<…>`-typed prop with no snapshot row of its own — always
+      // wins over the generic textual guess: it is the real breakpoint list and shape.
+      const responsiveField =
+        field?.kind === "responsive"
+          ? field
+          : /^Responsive</.test(String(p.type))
+            ? responsiveFieldShapes[p.name]
+            : undefined;
+      if (responsiveField) {
+        schema = responsiveSchemaFromField(responsiveField);
+      } else if (field?.kind === "enum" && Array.isArray(field.values)) {
+        // An enum whose manifest type is an unresolvable alias (`ChartPalette`,
+        // `ChartStatus`) has no literal-union text to read the values off — the snapshot
+        // does.
+        schema = {
+          type: typeof field.values[0] === "number" ? "number" : "string",
+          enum: field.values,
+        };
+      }
+      // A prop whose type the manifest cannot name (`any`) is unknowable to an agent too
+      // — it enters the catalog only through an explicit source override. A prop wrapped
+      // in `Responsive<…>` or resolved to a real enum above is never bare `any`, though.
+      if (
+        !schema ||
+        (schema.type === "any" && !schema.anyOf && !schema.enum && !src.props?.[p.name])
+      )
+        continue;
+      if (!p.optional) schema.required = true;
+      // Deprecated names STAY (never dropped) until 6.0.0, flagged and still valid
+      // (ADR 0042 §8) — never a hand list of names, always read off the data.
+      const deprecated = deprecationFromProp(p);
+      const desc = propDescription(p.description, deprecated);
+      if (desc) schema.description = desc;
+      if (deprecated) schema.deprecated = true;
+      // Default: the snapshot field's own (a real JS value), else the manifest's
+      // `defaultValue` (source text, safely parsed) — AutoChart, with no snapshot row,
+      // always falls to the manifest tier.
+      const defaultValue = field?.default !== undefined ? field.default : manifestDefault(p);
+      if (defaultValue !== undefined) schema.default = defaultValue;
+      props[p.name] = schema;
+    }
+    Object.assign(props, variantAxes(table?.extends, ui.variants));
+    entry.props = listed ? listedProps(type, src, props) : props;
+    const purpose = ui.intent?.[type]?.purpose;
+    if (purpose) entry.summary = purpose;
+  }
+  // Source overrides win per prop (they are the curated, agent-facing truth).
+  for (const [name, { shape, ...own }] of Object.entries(src.props || {})) {
+    const base = entry.props[name] || {};
+    const at = `${type}.${name}`;
+    const override = withShapes(own, at);
+    const nested = shape === undefined ? {} : withShapes({ shape }, at);
+    entry.props[name] = {
+      ...base,
+      ...(listed ? withoutDeprecated(nested) : nested),
+      ...override,
+      type: override.type || (override.enum ? typeof override.enum[0] : base.type) || "any",
+    };
+  }
+  if (src.summary) entry.summary = src.summary;
+  entry.props = sortKeys(entry.props);
+  return entry;
+}
+
+const buildContext = (manifest, definitions) => ({
+  manifest,
+  definitions,
+  responsiveFieldShapes: buildResponsiveFieldShapes(definitions),
+});
+
+/**
  * Build the catalog schema object from the three sources (source, manifest, the ADR 0042
  * definitions snapshot). Throws on a type the manifest lacks, or on prose coverage (above).
  */
 export function buildCatalog(source, manifest, definitions) {
-  const responsiveFieldShapes = buildResponsiveFieldShapes(definitions);
   assertChartTypeCoverage(source, definitions);
-  const catalog = {};
-  for (const [type, src] of Object.entries(source.types)) {
-    if (src.propsMode !== undefined && src.propsMode !== "listed")
-      throw new Error(
-        `catalog.source.json: "${type}" has propsMode ${JSON.stringify(src.propsMode)} — the only value is "listed"`,
-      );
-    const listed = src.propsMode === "listed";
-    const pkgName = src.package || UI;
-    const pkg = manifest.packages?.[pkgName];
-    if (!pkg) throw new Error(`manifest has no ${pkgName} package — run \`pnpm gen\` first`);
-    const exported = new Set((pkg.components || []).map((c) => c.name));
-    const entry = {
-      ...(src.builtin ? { builtin: true } : {}),
-      children: Boolean(src.children),
-      props: {},
-      events: src.events || {},
-      source: src.builtin ? "builtin" : pkgName,
-    };
-    if (!src.builtin) {
-      if (!exported.has(type))
-        throw new Error(`catalog.source.json names "${type}", which ${pkgName} does not export`);
-      const ui = pkg;
-      const table = ui.props?.[type];
-      const props = {};
-      const omit = new Set(src.omit || []);
-      // This type's own row in the definitions snapshot, when it has one (a base chart/part/
-      // surface component does; a composite like AutoChart does not).
-      const ownFields = definitions[pkgName]?.[type]?.fields || {};
-      for (const p of table?.props || []) {
-        if (NEVER.test(p.name) || omit.has(p.name)) continue;
-        let schema = propSchemaFromType(p.type);
-        const field = ownFields[p.name];
-        // A snapshot `responsive` field — this type's own, or (AutoChart) the name-keyed
-        // fallback for a `Responsive<…>`-typed prop with no snapshot row of its own — always
-        // wins over the generic textual guess: it is the real breakpoint list and shape.
-        const responsiveField =
-          field?.kind === "responsive"
-            ? field
-            : /^Responsive</.test(String(p.type))
-              ? responsiveFieldShapes[p.name]
-              : undefined;
-        if (responsiveField) {
-          schema = responsiveSchemaFromField(responsiveField);
-        } else if (field?.kind === "enum" && Array.isArray(field.values)) {
-          // An enum whose manifest type is an unresolvable alias (`ChartPalette`,
-          // `ChartStatus`) has no literal-union text to read the values off — the snapshot
-          // does.
-          schema = {
-            type: typeof field.values[0] === "number" ? "number" : "string",
-            enum: field.values,
-          };
-        }
-        // A prop whose type the manifest cannot name (`any`) is unknowable to an agent too
-        // — it enters the catalog only through an explicit source override. A prop wrapped
-        // in `Responsive<…>` or resolved to a real enum above is never bare `any`, though.
-        if (
-          !schema ||
-          (schema.type === "any" && !schema.anyOf && !schema.enum && !src.props?.[p.name])
-        )
-          continue;
-        if (!p.optional) schema.required = true;
-        // Deprecated names STAY (never dropped) until 6.0.0, flagged and still valid
-        // (ADR 0042 §8) — never a hand list of names, always read off the data.
-        const deprecated = deprecationFromProp(p);
-        const desc = propDescription(p.description, deprecated);
-        if (desc) schema.description = desc;
-        if (deprecated) schema.deprecated = true;
-        // Default: the snapshot field's own (a real JS value), else the manifest's
-        // `defaultValue` (source text, safely parsed) — AutoChart, with no snapshot row,
-        // always falls to the manifest tier.
-        const defaultValue = field?.default !== undefined ? field.default : manifestDefault(p);
-        if (defaultValue !== undefined) schema.default = defaultValue;
-        props[p.name] = schema;
-      }
-      Object.assign(props, variantAxes(table?.extends, ui.variants));
-      entry.props = listed ? listedProps(type, src, props) : props;
-      const purpose = ui.intent?.[type]?.purpose;
-      if (purpose) entry.summary = purpose;
-    }
-    // Source overrides win per prop (they are the curated, agent-facing truth).
-    for (const [name, { shape, ...override }] of Object.entries(src.props || {})) {
-      const base = entry.props[name] || {};
-      if (shape !== undefined && !Object.hasOwn(SHAPES, shape))
-        throw new Error(`catalog.source.json: "${type}.${name}" names unknown shape "${shape}"`);
-      const nested = shape === undefined ? {} : SHAPES[shape]();
-      entry.props[name] = {
-        ...base,
-        ...(listed ? withoutDeprecated(nested) : nested),
-        ...override,
-        type: override.type || (override.enum ? typeof override.enum[0] : base.type) || "any",
-      };
-    }
-    if (src.summary) entry.summary = src.summary;
-    entry.props = sortKeys(entry.props);
-    catalog[type] = entry;
-  }
+  const context = buildContext(manifest, definitions);
+  const catalog = Object.fromEntries(
+    Object.entries(source.types).map(([type, src]) => [type, buildEntry(type, src, context)]),
+  );
   assertProseCoverage(source);
   return sortKeys(catalog);
+}
+
+// ---------------------------------------------------------------------------
+// Profiles
+// ---------------------------------------------------------------------------
+
+/** Every key a profile entry may use. A typo must not silently drop a rule. */
+const PROFILE_ENTRY_KEYS = new Set(
+  "package builtin status replacedBy phase summary props slots binding children parents page headings rendering guidance".split(
+    " ",
+  ),
+);
+
+/** `schema` without the field at `path` (`"source.href"`, `"shapes[].style"`), or null if absent. */
+function withoutPath(schema, path) {
+  const [head, ...rest] = path;
+  let found = false;
+  const out = { ...schema };
+  if (schema.anyOf) {
+    out.anyOf = schema.anyOf.map((alt) => {
+      const next = withoutPath(alt, path);
+      if (next) found = true;
+      return next ?? alt;
+    });
+  } else if (head === "[]" && schema.items) {
+    out.items = withoutPath(schema.items, rest);
+    found = out.items !== null;
+  } else if (schema.properties && Object.hasOwn(schema.properties, head)) {
+    out.properties = { ...schema.properties };
+    if (!rest.length) {
+      delete out.properties[head];
+      found = true;
+    } else {
+      out.properties[head] = withoutPath(schema.properties[head], rest);
+      found = out.properties[head] !== null;
+    }
+  }
+  return found ? out : null;
+}
+
+/**
+ * `schema` with a minimum and maximum on every number. `ranges` is keyed by field name; a
+ * number takes the range of the nearest field that has one, `""` being the value itself.
+ */
+function withRanges(schema, ranges, used, key = "") {
+  if (schema.enum) return schema;
+  const into = (sub, name) => {
+    const next = Object.hasOwn(ranges, name) ? name : key;
+    return withRanges(sub, ranges, used, next);
+  };
+  const out = { ...schema };
+  if (schema.anyOf) out.anyOf = schema.anyOf.map((alt) => withRanges(alt, ranges, used, key));
+  else if (schema.type === "number" && ranges[key]) {
+    used.add(key);
+    [out.minimum, out.maximum] = ranges[key];
+  }
+  if (schema.items) out.items = withRanges(schema.items, ranges, used, key);
+  if (schema.properties)
+    out.properties = Object.fromEntries(
+      Object.entries(schema.properties).map(([name, sub]) => [name, into(sub, name)]),
+    );
+  return out;
+}
+
+/** `schema` with every free string as `text`: the manifest cannot say which ones are shown. */
+function freeStringsAsText(schema) {
+  const out = { ...schema };
+  const each = (subs) =>
+    Object.fromEntries(Object.entries(subs).map(([name, sub]) => [name, freeStringsAsText(sub)]));
+  if (schema.enum) return out;
+  if (schema.type === "string" && !schema.anyOf && !schema.pattern) out.type = "text";
+  if (schema.anyOf) out.anyOf = schema.anyOf.map(freeStringsAsText);
+  if (schema.items) out.items = freeStringsAsText(schema.items);
+  if (schema.properties) out.properties = each(schema.properties);
+  if (schema.additionalProperties)
+    out.additionalProperties = freeStringsAsText(schema.additionalProperties);
+  return out;
+}
+
+/**
+ * Build a profile (`A2uiProfile`) from its source. Every entry must declare its props, what
+ * it holds, its parents, its rendering mode and its guidance; anything missing, open or
+ * contradictory stops the build with the type and prop named.
+ *
+ * `childTypes` is derived, never authored: a type that names `Page` as a parent becomes a
+ * child type of `Page`, unless one of `Page`'s slots accepts it.
+ *
+ * What counts as open, and the composition, are the rules a host's own types obey too:
+ * `packages/ai/src/a2ui/core/profile-rules.ts`.
+ */
+export function buildProfile(source, manifest, definitions) {
+  const context = buildContext(manifest, definitions);
+  const where = `${source.profile}.source.json`;
+  const components = {};
+  const { id: idMaxLength, title: titleMaxLength } = source.limits ?? {};
+  for (const [name, limit] of Object.entries({ id: idMaxLength, title: titleMaxLength }))
+    if (!(Number.isInteger(limit) && limit > 0))
+      throw new Error(`${where}: "limits.${name}" must be a whole number above 0`);
+  const stamp = { profile: source.profile, profileVersion: source.profileVersion };
+  if (!/^(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}$/.test(stamp.profileVersion))
+    throw new Error(`${where}: "profileVersion" must be MAJOR.MINOR.PATCH`);
+  for (const [type, src] of Object.entries(source.components)) {
+    const refuse = (path, why) => {
+      throw new Error(`${where}: "${type}${path ? `.${path}` : ""}" ${why}`);
+    };
+    if (!TYPE_NAME.test(type))
+      refuse("", "must be PascalCase; a colon is reserved for a host's own types");
+    for (const key of Object.keys(src))
+      if (!PROFILE_ENTRY_KEYS.has(key)) refuse("", `has unknown key "${key}"`);
+    if (!["approved", "deprecated"].includes(src.status))
+      refuse("", 'needs "status": "approved" or "deprecated"');
+    if (src.status === "deprecated") {
+      if (source.components[src.replacedBy]?.status !== "approved")
+        refuse("", 'is deprecated, so it needs "replacedBy": an approved entry');
+    } else if (src.replacedBy !== undefined) refuse("", 'has "replacedBy" but is not deprecated');
+    if (!["mvp", "v1"].includes(src.phase)) refuse("", 'needs "phase": "mvp" or "v1"');
+    if (![false, true, "text"].includes(src.children))
+      refuse("", 'needs "children": false, true or "text"');
+    checkDeclaration(src, refuse);
+    if (src.page !== undefined && !(src.page === true && !src.parents.length))
+      refuse("", 'has "page", which is true on a root or left out');
+
+    const { slots = {}, ...rest } = src;
+    const without = {};
+    const ranges = {};
+    const props = {};
+    for (const [name, { without: paths = [], ranges: range, ...prop }] of Object.entries(
+      rest.props ?? {},
+    )) {
+      without[name] = paths;
+      ranges[name] = range;
+      props[name] = prop;
+    }
+    const built = buildEntry(type, { ...rest, props, propsMode: "listed" }, context);
+    const entryProps = {};
+    for (const [name, raw] of Object.entries(built.props)) {
+      let schema = raw;
+      for (const path of without[name] ?? []) {
+        schema = withoutPath(schema, path.replaceAll("[]", ".[]").split("."));
+        if (!schema) refuse(name, `has no field "${path}" to leave out`);
+      }
+      if (ranges[name]) {
+        const used = new Set();
+        schema = withRanges(schema, ranges[name], used);
+        for (const key of Object.keys(ranges[name]))
+          if (!used.has(key)) refuse(name, `has a range for "${key}", which is no number`);
+      }
+      entryProps[name] = closedProp(name, freeStringsAsText(schema), refuse, {
+        // Only ChartSpec has a policy of its own; a link target obeys the rules like any prop.
+        shape: props[name].shape === "ChartSpec",
+      });
+    }
+
+    checkConditions(entryProps, refuse);
+
+    const reactNodes = new Set(
+      (manifest.packages[src.package ?? UI]?.props?.[type]?.props ?? [])
+        .filter((p) => /^(React\.)?ReactNode$/.test(p.type))
+        .map((p) => p.name),
+    );
+    for (const name of Object.keys(slots))
+      if (!src.builtin && !props[name] && !reactNodes.has(name))
+        refuse(name, "is a slot, but the component takes no nodes there");
+
+    components[type] = {
+      status: src.status,
+      ...(src.replacedBy ? { replacedBy: src.replacedBy } : {}),
+      phase: src.phase,
+      ...(built.builtin ? { builtin: true } : {}),
+      source: built.source,
+      summary: built.summary,
+      rendering: src.rendering,
+      ...(src.binding !== undefined
+        ? closedBinding(src.binding, entryProps, slots, refuse)
+        : { props: entryProps }),
+      commonProps: false,
+      slots: closedSlots(slots, props, refuse),
+      children: src.children !== false,
+      ...(src.children === "text" ? { childTypes: ["text"] } : {}),
+      parents: src.parents,
+      ...(src.page ? { page: true } : {}),
+      ...(src.headings !== undefined
+        ? { headings: closedHeadings(src.headings, entryProps, refuse) }
+        : {}),
+      idMaxLength,
+      ...(src.parents.length ? {} : { titleMaxLength, stamp }),
+      events: {},
+      guidance: copyGuidance(src.guidance),
+    };
+  }
+
+  // The composition rules, over the finished set.
+  composeTypes(components, Object.keys(components), (type) => (_path, why) => {
+    throw new Error(`${where}: "${type}" ${why}`);
+  });
+  if (!Object.values(components).some((entry) => entry.parents.length === 0))
+    throw new Error(`${where}: no entry is a root ("parents": [])`);
+  return {
+    ...stamp,
+    components: sortKeys(components),
+  };
 }
 
 /** Split a built catalog by where it renders: the ai package (ui + builtins), charts, data. */
@@ -596,6 +901,12 @@ export async function renderA2uiArtifacts() {
     : {};
   const { ai: catalog, charts, data } = splitCatalog(buildCatalog(source, manifest, definitions));
 
+  const siteSafe = buildProfile(
+    JSON.parse(readFileSync(join(REPO_ROOT, SITE_SAFE_SOURCE_PATH), "utf8")),
+    manifest,
+    definitions,
+  );
+
   const ts = await format(
     `${TS_HEADER}export const A2UI_CATALOG_VERSION = ${JSON.stringify(source.version)};\n\n` +
       `export const A2UI_CATALOG_SCHEMA: A2uiCatalogSchema = ${JSON.stringify(catalog, null, 2)};\n`,
@@ -604,6 +915,11 @@ export async function renderA2uiArtifacts() {
   const chartsTs = await format(
     `${CHARTS_TS_HEADER}export const CHARTS_A2UI_CATALOG_SCHEMA: ChartsA2uiCatalogSchema = ${JSON.stringify(charts, null, 2)};\n`,
     CHARTS_CATALOG_TS_PATH,
+  );
+
+  const siteSafeTs = await format(
+    `${SITE_SAFE_TS_HEADER}export const SITE_SAFE_PROFILE: A2uiProfile = ${JSON.stringify(siteSafe, null, 2)};\n`,
+    SITE_SAFE_TS_PATH,
   );
 
   const dataTs = await format(
@@ -636,6 +952,16 @@ export async function renderA2uiArtifacts() {
           }));
           b.onLoad({ filter: /.*/, namespace: "fresh" }, () => ({
             contents: ts,
+            loader: "ts",
+            resolveDir: CORE_DIR,
+          }));
+          // The profile, likewise.
+          b.onResolve({ filter: /site-safe\.generated$/ }, () => ({
+            path: SITE_SAFE_TS_PATH,
+            namespace: "fresh-profile",
+          }));
+          b.onLoad({ filter: /.*/, namespace: "fresh-profile" }, () => ({
+            contents: siteSafeTs,
             loader: "ts",
             resolveDir: CORE_DIR,
           }));
@@ -683,8 +1009,19 @@ export async function renderA2uiArtifacts() {
     )}\n`,
     SCHEMA_PATH,
   );
+  const siteSafeSchema = await format(
+    `${JSON.stringify(mod.buildA2uiProfileSchema(siteSafe), null, 2)}\n`,
+    SITE_SAFE_SCHEMA_PATH,
+  );
   return {
     [CATALOG_TS_PATH]: ts,
+    [SITE_SAFE_TS_PATH]: siteSafeTs,
+    [SITE_SAFE_SCHEMA_PATH]: siteSafeSchema,
+    [SITES_PATH]: await format(`${JSON.stringify(manifest.sites, null, 2)}\n`, SITES_PATH),
+    [profileVersionPath(siteSafe)]: await format(
+      `${JSON.stringify(siteSafe, null, 2)}\n`,
+      profileVersionPath(siteSafe),
+    ),
     [CHARTS_CATALOG_TS_PATH]: chartsTs,
     [DATA_CATALOG_TS_PATH]: dataTs,
     [BUNDLE_PATH]: bundle,

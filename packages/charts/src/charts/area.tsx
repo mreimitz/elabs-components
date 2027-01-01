@@ -516,7 +516,10 @@ export function Area(rawProps: AreaProps) {
     [dataKey, yScale],
   );
 
-  const hasDashTail = resolveDashTailBounds(dashFromIndex, data.length);
+  // Dashed from the first point: the whole path is one dashed stroke, so it needs no measured
+  // length and a still (server) render draws it too.
+  const fullyDashed = dashFromIndex === 0;
+  const hasDashTail = !fullyDashed && resolveDashTailBounds(dashFromIndex, data.length);
   // The stroke gradient is only emitted when at least one edge fades, so fall
   // back to the resolved solid color otherwise — avoids an invalid url(#...).
   const fadeSides = resolveFadeSides(fadeEdges);
@@ -582,7 +585,13 @@ export function Area(rawProps: AreaProps) {
             defined={!isStacked && resolvedNulls === "gap" ? isDefined : undefined}
             innerRef={pathRef}
             stroke={visibleStroke}
-            strokeDasharray={useDecorationPattern ? seriesDashArray(seriesIndex) : undefined}
+            strokeDasharray={
+              fullyDashed
+                ? dashArray
+                : useDecorationPattern
+                  ? seriesDashArray(seriesIndex)
+                  : undefined
+            }
             strokeLinecap="round"
             strokeWidth={crestStrokeWidth}
             x={(d) => xScale(xAccessor(d)) ?? 0}
@@ -591,7 +600,7 @@ export function Area(rawProps: AreaProps) {
           {showSeriesStroke && !seamOwnsEdge ? (
             <SeriesDashTailOverlay
               dashArray={dashArray}
-              dashFromIndex={dashFromIndex}
+              dashFromIndex={hasDashTail ? dashFromIndex : undefined}
               data={data}
               innerHeight={innerHeight}
               innerWidth={innerWidth}

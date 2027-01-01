@@ -12,6 +12,9 @@
  * | `isBackEdge: true`    | `FlowWeightedEdge` `variant="back"`            | dashed, routed clear of the forward edge |
  * | otherwise             | `FlowWeightedEdge` `variant="forward"`         | the plain bezier |
  *
+ * With `data.route` (an ELK layout) all three follow the computed route instead of their own
+ * geometry; a back edge stays dashed.
+ *
  * There is no `BaseEdge` here and no authored `<path>`: an edge is a `flow` primitive, and
  * a layer-3 composite that draws its own would be a second component library
  * (`pnpm process:reuse:check`).
@@ -74,6 +77,7 @@ import {
   CONFORMANCE_STATE_ENCODING,
   type ConformanceState,
 } from "../conformance-overlay/conformance-state";
+import { parallelShift } from "./parallel-shift";
 import { useProcessReplayEdgeTokens } from "../process-replay/replay-tokens-context";
 
 /**
@@ -124,21 +128,6 @@ const UNRELATED_OPACITY = 0.25;
 /** The pill's own ghost treatment — a dashed frame + a reachable `data-selection`, never an
  * opacity (see this file's own docblock, and {@link GHOST_OPACITY}'s, for why). */
 const EXCLUDED_LABEL_PROPS = { className: "border-dashed", "data-selection": "excluded" } as const;
-
-/**
- * Object-centric — RM-066. Per-type edges joining the same two activities are drawn side
- * by side: each one's endpoints shift across the flow axis by its slot, so the strokes and
- * their label pills separate instead of stacking. The spread is capped so every endpoint
- * stays on the card's own face.
- */
-const PARALLEL_EDGE_GAP = 40;
-const PARALLEL_EDGE_MAX_SPREAD = 120;
-
-function parallelShift(index: number | undefined, count: number | undefined): number {
-  if (index === undefined || count === undefined || count < 2) return 0;
-  const gap = Math.min(PARALLEL_EDGE_GAP, PARALLEL_EDGE_MAX_SPREAD / (count - 1));
-  return (index - (count - 1) / 2) * gap;
-}
 
 /**
  * Branded process-map transition edge. Register it in
@@ -195,6 +184,8 @@ export function ProcessTransitionEdge(props: EdgeProps<ProcessMapEdge>) {
       }
     : undefined;
 
+  const route = data?.route;
+
   const weightedData = useMemo<FlowWeightedEdgeData>(
     () => ({
       weight: data?.weight,
@@ -206,6 +197,7 @@ export function ProcessTransitionEdge(props: EdgeProps<ProcessMapEdge>) {
       variant: data?.isBackEdge ? "back" : "forward",
       labelProps,
       ...(replayTokens ? { tokens: replayTokens } : undefined),
+      ...(route ? { route } : undefined),
     }),
     [
       isObjectTyped,
@@ -217,6 +209,7 @@ export function ProcessTransitionEdge(props: EdgeProps<ProcessMapEdge>) {
       data?.isBackEdge,
       labelProps,
       replayTokens,
+      route,
     ],
   );
 
@@ -228,8 +221,9 @@ export function ProcessTransitionEdge(props: EdgeProps<ProcessMapEdge>) {
       secondaryLabel: data?.secondaryLabel,
       labelProps,
       ...(replayTokens ? { tokens: replayTokens } : undefined),
+      ...(route ? { route } : undefined),
     }),
-    [data?.weight, data?.label, data?.secondaryLabel, labelProps, replayTokens],
+    [data?.weight, data?.label, data?.secondaryLabel, labelProps, replayTokens, route],
   );
 
   const opacity = isExcluded

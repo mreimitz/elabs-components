@@ -44,6 +44,7 @@ import type { ChartSelectionStatesResolver } from "../charts/chart-selection";
 import type { ChartSelectionIntentHandler } from "../charts/selection/types"; // Selection chrome — RM-145
 import { resolvePalette } from "../charts/chart-context";
 import { useChartValueFormatter } from "../charts/chart-formatters";
+import { parseDateValue } from "../charts/chart-x-value-utils";
 
 import {
   AreaChart,
@@ -249,7 +250,7 @@ function coerceDatesToDate(
   return data.map((row) => {
     const v = row[xKey];
     if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v)) {
-      const d = new Date(v);
+      const d = parseDateValue(v);
       if (!Number.isNaN(d.getTime())) {
         return { ...row, [xKey]: d };
       }
@@ -489,7 +490,7 @@ function resolveAxisSpecProps(
     ticks?.filter((tick): tick is number => typeof tick === "number");
   const xTicks = x.ticks?.every((tick) => typeof tick === "number")
     ? numericTicks(x.ticks)
-    : x.ticks?.map((tick) => new Date(tick)).filter((date) => !Number.isNaN(date.getTime()));
+    : x.ticks?.map((tick) => parseDateValue(tick)).filter((date) => !Number.isNaN(date.getTime()));
   return {
     x: {
       domain: x.domain,
@@ -1260,7 +1261,7 @@ function renderChart(
       const closeKey = named("close");
       const ohlc: OHLCDataPoint[] = timeCoercedData
         .map((row) => ({
-          date: row[x] instanceof Date ? (row[x] as Date) : new Date(String(row[x] ?? "")),
+          date: parseDateValue(row[x] instanceof Date ? row[x] : String(row[x] ?? "")),
           open: numberAt(row, openKey),
           high: numberAt(row, highKey),
           low: numberAt(row, lowKey),

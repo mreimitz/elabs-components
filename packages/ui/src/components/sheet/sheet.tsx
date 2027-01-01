@@ -10,6 +10,7 @@ import * as SheetPrimitive from "@radix-ui/react-dialog";
 import { cva, type VariantProps } from "class-variance-authority";
 import { X } from "lucide-react";
 import { cn } from "../../lib/cn";
+import { useThemeScopeProps } from "../../lib/use-theme-scope-props";
 import { useLocale } from "../locale-provider";
 
 export const Sheet = SheetPrimitive.Root;
@@ -21,6 +22,7 @@ const SheetOverlay = forwardRef<
   ElementRef<typeof SheetPrimitive.Overlay>,
   ComponentPropsWithoutRef<typeof SheetPrimitive.Overlay>
 >(function SheetOverlay({ className, ...props }, ref) {
+  const scopedProps = useThemeScopeProps(props);
   return (
     <SheetPrimitive.Overlay
       ref={ref}
@@ -29,7 +31,7 @@ const SheetOverlay = forwardRef<
         "fixed inset-0 z-50 bg-overlay backdrop-blur-overlay data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
         className,
       )}
-      {...props}
+      {...scopedProps}
     />
   );
 });
@@ -70,6 +72,7 @@ export const SheetContent = forwardRef<
   ElementRef<typeof SheetPrimitive.Content>,
   SheetContentProps
 >(function SheetContent({ side = "right", className, children, ...props }, ref) {
+  const scopedProps = useThemeScopeProps(props);
   const { t } = useLocale();
   return (
     <SheetPortal>
@@ -78,7 +81,7 @@ export const SheetContent = forwardRef<
         ref={ref}
         data-slot="sheet-content"
         className={cn(sheetVariants({ side }), className)}
-        {...props}
+        {...scopedProps}
       >
         {children}
         {/* Matches Dialog's close button exactly (radius, padding, ink,

@@ -134,7 +134,12 @@ export interface LineProps {
   fadeEdges?: FadeEdges;
   /** Whether to show highlight segment on hover. Default: true */
   showHighlight?: boolean;
-  /** Render scatter-style circle markers at each data point. Default: false */
+  /**
+   * Render scatter-style circle markers at each data point. Default: false.
+   * At high decoration (`--decoration` 8–10) an unset value lets a chart with
+   * two or more series add spaced-out markers, whose shapes tell the series
+   * apart without colour. `true` or `false` always wins.
+   */
   showMarkers?: boolean;
   /** Marker styling (same options as Scatter). */
   markers?: SeriesPointMarkerStyle;
@@ -350,8 +355,16 @@ export function Line(rawProps: LineProps) {
       ? (markers?.stroke ?? stroke)
       : (markers?.stroke ?? markers?.fill ?? stroke);
 
-  // At high decoration, force markers on (with shape differentiation)
-  const effectiveShowMarkers = showMarkers || useDecorationDash || resolvedSymbols !== null;
+  // At high decoration a marker shape is the non-colour cue that tells one line
+  // from another (ADR 0011), so decoration adds markers only where there is
+  // something to tell apart: two or more series, or a caller-set `seriesIndex`
+  // (a line set against a sibling chart). It never overrides a marker choice the
+  // caller made; `rawProps`, because the definition fills an unset `showMarkers`.
+  const hasOwnMarkers =
+    rawProps.showMarkers !== undefined || markerStyle !== undefined || resolvedSymbols !== null;
+  const addDecorationMarkers =
+    useDecorationDash && !hasOwnMarkers && (lines.length > 1 || seriesIndexProp !== undefined);
+  const effectiveShowMarkers = showMarkers || addDecorationMarkers || resolvedSymbols !== null;
 
   // `nulls="connect"` (RM-112) filters the missing samples out of the data
   // FED to `LinePath` — the path draws straight across the gap, exactly as
@@ -397,7 +410,10 @@ export function Line(rawProps: LineProps) {
     [dataKey, yScale],
   );
 
-  const hasDashTail = resolveDashTailBounds(dashFromIndex, data.length);
+  // Dashed from the first point: the whole path is one dashed stroke, so it needs no measured
+  // length and a still (server) render draws it too.
+  const fullyDashed = dashFromIndex === 0;
+  const hasDashTail = !fullyDashed && resolveDashTailBounds(dashFromIndex, data.length);
   const fadeSides = resolveFadeSides(fadeEdges);
   const lineStroke = fadeSides.any ? `url(#${gradientId})` : stroke;
   const fadeStops = fadeSides.any ? fadeGradientStops(fadeSides) : null;
@@ -405,7 +421,7 @@ export function Line(rawProps: LineProps) {
     chartPhase === "revealing" || chartPhase === "ready" || chartPhase === "exitingReady";
   let visibleStroke = "transparent";
   if (showSeriesStroke && !hasDashTail) {
-    visibleStroke = lineStroke;
+    visibleStroke = fullyDashed ? (dashStroke ?? lineStroke) : lineStroke;
   }
   // `outline` halo (RM-112): `true` → 2px on each side, a number → that many px.
   const outlineWidth = outline === true ? 2 : outline === false ? 0 : outline;
@@ -472,7 +488,7 @@ export function Line(rawProps: LineProps) {
           defined={resolvedNulls === "gap" ? isDefined : undefined}
           innerRef={pathRef}
           stroke={visibleStroke}
-          strokeDasharray={bpDashArray}
+          strokeDasharray={fullyDashed ? dashArray : bpDashArray}
           strokeLinecap="round"
           strokeWidth={strokeWidth}
           x={(d) => xScale(xAccessor(d)) ?? 0}
@@ -481,7 +497,7 @@ export function Line(rawProps: LineProps) {
 
         <SeriesDashTailOverlay
           dashArray={dashArray}
-          dashFromIndex={dashFromIndex}
+          dashFromIndex={hasDashTail ? dashFromIndex : undefined}
           dashStroke={dashStroke ?? lineStroke}
           data={data}
           innerHeight={innerHeight}
@@ -529,7 +545,8 @@ export function Line(rawProps: LineProps) {
             fill={resolvedSymbols ? symbolsFill : (markers?.fill ?? stroke)}
             placement={resolvedSymbols?.placement}
             radius={resolvedSymbols?.size ?? markers?.radius}
-            shape={bpMarkerShape ?? resolvedSymbols?.shape ?? markers?.shape}
+            shape={symbols?.shape ?? markers?.shape ?? bpMarkerShape}
+            spaced={addDecorationMarkers}
             stroke={resolvedSymbols ? symbolsStroke : (markers?.stroke ?? markers?.fill ?? stroke)}
           />
         </DimmedMarkers>

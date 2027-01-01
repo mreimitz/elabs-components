@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import {
@@ -97,6 +98,22 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
+
+/**
+ * What a region-scoped `ThemeProvider` (`attributeTarget`) writes on its element,
+ * as props to spread on content that renders outside that element.
+ */
+export interface ThemeScope {
+  "data-theme": ThemeName;
+  "data-register": TasteRegister;
+  "data-density"?: DensityMode;
+  "data-decoration"?: DecorationLevel;
+  "data-motion-pref"?: MotionPreference;
+  /** The region's applied `tokenOverrides`, as custom properties. */
+  style?: CSSProperties;
+}
+
+const ThemeScopeContext = createContext<ThemeScope | null>(null);
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
@@ -188,6 +205,11 @@ export interface ThemeProviderProps {
    * theming. NOTE: the OS-reduce backstop in themes.css is keyed off `:root`, so
    * a scoped target still honors per-instance theme/motion but the document-level
    * backstop continues to track the document root.
+   *
+   * Overlays opened inside a scoped region (Dialog, Sheet, Popover, Select, …)
+   * still portal to `<body>`, so the region cannot clip them, and carry the
+   * region's theme, dials and `tokenOverrides` with them. Your own portalled
+   * content does the same by spreading `useThemeScope()`.
    */
   attributeTarget?: HTMLElement | null;
   /**
@@ -529,6 +551,16 @@ interface AppliedTokenOverrideEntry {
   key: string;
   prevValue: string;
   prevPriority: string;
+}
+
+/** The `tokenOverrides` entries `applyTokenOverrides` accepts, as a React style. */
+function tokenOverridesStyle(
+  overrides: Partial<Record<ThemeTokenName, string>> | undefined,
+): CSSProperties | undefined {
+  const accepted = Object.entries(overrides ?? {}).filter(
+    ([key, value]) => value && KNOWN_THEME_TOKEN_NAMES.has(key) && isValidTokenValue(key, value),
+  );
+  return accepted.length > 0 ? (Object.fromEntries(accepted) as CSSProperties) : undefined;
 }
 
 /**
@@ -1066,7 +1098,58 @@ export function ThemeProvider({
     setRegister,
   ]);
 
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  // Only a provider pointed at a region describes a scope: portalled content on
+  // `<body>` already inherits whatever `<html>` or `<body>` carries. Otherwise an
+  // enclosing region's scope still holds, as it does in the DOM.
+  const outerScope = useContext(ThemeScopeContext);
+  const isRegion =
+    attributeTarget !== null &&
+    attributeTarget !== attributeTarget.ownerDocument.documentElement &&
+    attributeTarget !== attributeTarget.ownerDocument.body;
+  const scope = useMemo<ThemeScope | null>(() => {
+    if (!isRegion) return outerScope;
+    return {
+      // An omitted dial inherits from the enclosing region, like its attribute.
+      ...outerScope,
+      "data-theme": theme,
+      "data-register": register,
+      ...(density === "comfortable" ? null : { "data-density": density }),
+      ...(decoration === null ? null : { "data-decoration": decoration }),
+      ...(motionPreference === "system" ? null : { "data-motion-pref": motionPreference }),
+      // Never the outer region's: this region's theme block redeclares every token.
+      style: tokenOverridesStyle(tokenOverrides),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- overrides are keyed by content
+  }, [
+    isRegion,
+    outerScope,
+    theme,
+    register,
+    density,
+    decoration,
+    motionPreference,
+    tokenOverridesKeyValue,
+  ]);
+
+  return (
+    <ThemeContext.Provider value={value}>
+      <ThemeScopeContext.Provider value={scope}>{children}</ThemeScopeContext.Provider>
+    </ThemeContext.Provider>
+  );
+}
+
+/**
+ * The theme scope of the nearest region-scoped `ThemeProvider` (one with an
+ * `attributeTarget`), or `null` outside one. Spread it on content you portal out
+ * of the region yourself; the library's overlays already do:
+ *
+ * ```tsx
+ * const scope = useThemeScope();
+ * return createPortal(<div {...scope}>…</div>, document.body);
+ * ```
+ */
+export function useThemeScope(): ThemeScope | null {
+  return useContext(ThemeScopeContext);
 }
 
 /** Access the active theme and a setter. Must be used inside <ThemeProvider>. */

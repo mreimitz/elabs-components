@@ -23,15 +23,22 @@ import {
 } from "react";
 import { cn, mergeRefs, useLocale } from "@elabs-ai/components-ui";
 
+import {
+  StaticChartWidthScope,
+  isCaptureWindow,
+  useStaticChartWidth,
+} from "../charts/static-chart-preview-context";
 import type { ChartAnnotation } from "../charts/annotations/annotation-types";
 import {
   breakpointForWidth,
   type ChartPlotHeight,
   type Responsive,
   resolveResponsive,
+  useStaticRootWidth,
 } from "../charts/chart-breakpoint";
 import { type ChartFacetScopeValue, useChartConfig } from "../charts/chart-config-context";
 import { useChartValueFormatter } from "../charts/chart-formatters";
+import { parseDateValue } from "../charts/chart-x-value-utils";
 import type { ChartHoverCategory } from "../charts/chart-hover-link";
 import type { AxisDomain } from "../charts/y-axis-scales";
 import {
@@ -169,7 +176,7 @@ function categoryTime(value: unknown): unknown {
   if (typeof value === "string" && value.trim() !== "") {
     const numeric = Number(value);
     if (!Number.isNaN(numeric)) return numeric;
-    const time = Date.parse(value);
+    const time = parseDateValue(value).getTime();
     return Number.isNaN(time) ? value : time;
   }
   return value;
@@ -198,19 +205,20 @@ function timeExtent(
 
 function useElementWidth(): [(node: HTMLDivElement | null) => void, number] {
   const [node, setNode] = useState<HTMLDivElement | null>(null);
-  const [width, setWidth] = useState(0);
+  const still = useStaticChartWidth();
+  const [width, setWidth] = useState(still?.width ?? 0);
   useLayoutEffect(() => {
     if (!node) return undefined;
     setWidth(node.getBoundingClientRect().width);
     if (typeof ResizeObserver === "undefined") return undefined;
     const observer = new ResizeObserver((entries) => {
       const entry = entries[entries.length - 1];
-      if (entry) setWidth(entry.contentRect.width);
+      if (entry && !isCaptureWindow()) setWidth(entry.contentRect.width);
     });
     observer.observe(node);
     return () => observer.disconnect();
   }, [node]);
-  return [setNode, width];
+  return [setNode, still?.fixed ? still.width : width];
 }
 
 function DefaultPanelTitle({ title, value }: { title: string; value: number | null | undefined }) {
@@ -413,6 +421,9 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
     FACET_GAP,
   );
   const sharedY = yMode === "shared";
+  // Still mode (#647): the grid keeps the width its panels are drawn for.
+  const stillGrid = useStaticRootWidth();
+  const stillPanelWidth = (width - FACET_GAP * (columnCount - 1)) / columnCount;
 
   return (
     <div
@@ -421,7 +432,11 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
       data-chart-breakpoint={breakpoint}
       data-columns={columnCount}
       data-slot="chart-multiples"
-      style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))`, ...style }}
+      style={{
+        gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))`,
+        ...style,
+        ...stillGrid,
+      }}
       {...props}
     >
       {visible.map((panel, index) => {
@@ -465,7 +480,7 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
               )
             }
           >
-            {children(panel)}
+            <StaticChartWidthScope width={stillPanelWidth}>{children(panel)}</StaticChartWidthScope>
           </FacetPanel>
         );
       })}

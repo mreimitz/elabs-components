@@ -159,6 +159,9 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   "ui.tableOfContents.title": "On this page",
   // Timeline (plain variant): sr-only suffix on the current step's title.
   "ui.timeline.current": "(current)",
+  // AppShell's narrow-width navigation drawer: its trigger and its dialog name.
+  "ui.appShell.openNavigation": "Open navigation",
+  "ui.appShell.navigation": "Navigation",
   // Sidebar's mobile Sheet title (sr-only header — the sheet itself has no
   // visible chrome, so this is only ever read by assistive tech).
   "ui.sidebar.title": "Sidebar",
@@ -166,6 +169,12 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // e.g. "Sources 3 items") and its default empty-state copy.
   "ui.contextRail.sectionCount": { one: "{count} item", other: "{count} items" },
   "ui.contextRail.empty": "No sections",
+  "ui.contextRail.description": "Displays the context rail’s expanded content.",
+  "ui.commandTrigger.label": "Search",
+  "ui.skipLink.label": "Skip to main content",
+  // SiteNav: the name of the navigation landmark, and its menu button on a narrow screen.
+  "ui.siteNav.label": "Main",
+  "ui.siteNav.openMenu": "Open the menu",
   // SideDock's resize handle — its sr-only label and its live width readout.
   "ui.sideDock.resize": "Resize",
   "ui.sideDock.widthValue": { one: "{size} pixel", other: "{size} pixels" },
@@ -1068,8 +1077,8 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   "ai.audioVisualizer.silent": "No input detected",
   "ai.audioVisualizer.active": "Microphone active",
   "ai.selectionToolbar.label": "Selection actions",
-  "ai.webPreview.urlPlaceholder": "Enter URL...",
-  "ai.micSelector.searchPlaceholder": "Search microphones...",
+  "ai.webPreview.urlPlaceholder": "Enter URL…",
+  "ai.micSelector.searchPlaceholder": "Search microphones…",
   "ai.messageForm.selectPlaceholder": "Select…",
   "ai.messageForm.label": "Form",
   "ai.messageTable.label": "Data table",
@@ -1193,7 +1202,15 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // A2UI surface (D2 — an agent-designed screen rendered from data)
   "ai.a2ui.loading": "Loading surface…",
   "ai.a2ui.invalid": "This surface can’t be shown — it doesn’t match the catalog.",
+  "ai.a2ui.dataUnavailable": "This data isn’t available right now.",
   "ai.a2ui.moreErrors": { one: "…and {count} more problem", other: "…and {count} more problems" },
+  // SiteLink: read after the link text, in place of the external-link icon.
+  "ai.siteLink.external": "(external link, opens in a new tab)",
+  // A callout of a stored page (the `Alert` block): the name of its icon, read before its text.
+  "ai.siteAlert.info": "Note",
+  "ai.siteAlert.success": "Success",
+  "ai.siteAlert.warning": "Warning",
+  "ai.siteAlert.destructive": "Important",
   // FileTree's expand/collapse chevron control.
   "ai.fileTree.expandFolder": "Expand {name}",
   "ai.fileTree.collapseFolder": "Collapse {name}",

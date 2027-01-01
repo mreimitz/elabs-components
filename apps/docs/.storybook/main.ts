@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import type { StorybookConfig } from "@storybook/react-vite";
 import tailwindcss from "@tailwindcss/vite";
 import remarkGfm from "remark-gfm";
+import { hasUnreleasedChanges } from "./version-label.mjs";
 
 const require = createRequire(import.meta.url);
 
@@ -59,6 +60,15 @@ const config: StorybookConfig = {
   // Hide the "Become an expert" onboarding-checklist widget at the top of the
   // sidebar (official Storybook feature flag; default true).
   features: { sidebarOnboardingChecklist: false },
+  // The packages' shared version, read at start so it follows every release by itself. Both the
+  // sidebar and the pages see it (version-label.mjs words it).
+  env: (existing) => ({
+    ...existing,
+    STORYBOOK_LIBRARY_VERSION: JSON.parse(
+      readFileSync(join(REPO_ROOT, "packages/cli/package.json"), "utf8"),
+    ).version,
+    STORYBOOK_UNRELEASED: String(hasUnreleasedChanges(readdirSync(join(REPO_ROOT, ".changeset")))),
+  }),
   staticDirs: ["../public"],
   managerHead: (head) =>
     `${head}
@@ -82,6 +92,32 @@ const config: StorybookConfig = {
          run-story-tests tool drive Vitest directly, so this does not disable
          any testing — it only removes the in-manager button. */
       #storybook-testing-module { display: none !important; }
+
+      /* The brand and version stay on screen while the story list scrolls under them. */
+      .sidebar-container div:has(> .sidebar-header) {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        margin-top: -16px;
+        padding-top: 16px;
+      }
+      /* Hand the sidebar's own ground down to that band, or the list shows through it. */
+      .sidebar-container :has(.sidebar-header) { background: inherit; }
+      /* And scroll the selected entry clear of it. */
+      .sidebar-container [data-radix-scroll-area-viewport] { scroll-padding-top: 74px !important; }
+      .brand-ui-brand { display: flex; align-items: center; gap: 8px; }
+      .brand-ui-brand a { border-radius: 3px; color: inherit; text-decoration: none; }
+      .brand-ui-brand a:focus-visible { outline: 2px solid #D0E268; outline-offset: 2px; }
+      .brand-ui-brand img { display: block; }
+      .brand-ui-brand .brand-ui-version {
+        padding: 3px 8px;
+        border: 1px solid currentColor;
+        border-radius: 999px;
+        font-size: 12px;
+        line-height: 16px;
+        white-space: nowrap;
+      }
+      .brand-ui-brand .brand-ui-version:hover { text-decoration: underline; }
     </style>`,
   async viteFinal(viteConfig) {
     viteConfig.plugins = viteConfig.plugins ?? [];
