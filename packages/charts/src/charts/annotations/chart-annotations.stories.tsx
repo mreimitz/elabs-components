@@ -1,6 +1,7 @@
-import type { ComponentProps } from "react";
+import { type ComponentProps, useState } from "react";
+import { Button } from "@elabs-ai/components-ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor } from "storybook/test";
+import { expect, userEvent, waitFor } from "storybook/test";
 import { Area } from "../area";
 import { AreaChart } from "../area-chart";
 import { AutoChart } from "../../auto-chart";
@@ -560,5 +561,80 @@ export const ParentSizedHeight: Story = {
       expect(height(plotOf(box("half-height")))).toBe(240);
       expect(height(plotOf(box("percent-without-parent-height")))).toBe(bare);
     });
+  },
+};
+
+const SIGNUP_DAYS = Array.from({ length: 40 }, (_, i) => ({
+  date: new Date(2024, 0, i + 1),
+  signups: 40 + i * 2 + Math.round(12 * Math.sin(i / 2)),
+}));
+
+const ZOOM_WINDOW: [Date, Date] = [new Date(2024, 0, 10), new Date(2024, 0, 20)];
+
+const ZOOM_ANNOTATIONS: ChartAnnotation[] = [
+  { kind: "range", x1: "2024-01-18", x2: "2024-01-26", label: "Campaign" },
+  { kind: "line", x: "2024-01-09", label: "Press day", style: "dashed" },
+  { kind: "line", x: "2024-01-10", label: "Opens", style: "dashed" },
+  { kind: "line", x: "2024-01-15", label: "Launch", style: "dashed" },
+  { kind: "line", x: "2024-01-20", label: "Freeze", style: "dashed" },
+  { kind: "line", x: "2024-01-21", label: "Right after", style: "dashed" },
+  { kind: "text", x: "2024-01-07", y: 104, text: "Before the window", color: "var(--chart-1)" },
+  { kind: "text", x: "2024-01-12", y: 104, text: "Ads start", color: "var(--chart-1)" },
+  { kind: "text", x: "2024-01-19", y: 40, text: "Servers moved over the weekend" },
+  { kind: "text", x: "2024-01-23", y: 60, text: "After the window" },
+];
+
+function ZoomedChart({ annotations }: { annotations: ChartAnnotation[] }) {
+  const [zoomed, setZoomed] = useState(true);
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <Button onClick={() => setZoomed((on) => !on)} size="sm" variant="outline">
+        {zoomed ? "Show all days" : "Show 10 to 20 January"}
+      </Button>
+      <LineChart
+        accessibleLabel="Signups per day"
+        animationDuration={0}
+        annotations={annotations}
+        data={SIGNUP_DAYS}
+        xDomain={zoomed ? ZOOM_WINDOW : undefined}
+      >
+        <Grid horizontal />
+        <Line dataKey="signups" name="Signups" />
+        <XAxis />
+        <YAxis />
+      </LineChart>
+    </div>
+  );
+}
+
+/**
+ * A chart zoomed to ten days paints only the lines and notes of those days: a
+ * line on either edge stays, its label inside the plot, and a note near the
+ * edge keeps its text inside. Showing all days brings the others back.
+ */
+export const ZoomedWindow: Story = {
+  args: { annotations: ZOOM_ANNOTATIONS },
+  render: (args) => <ZoomedChart annotations={[...args.annotations]} />,
+  play: async ({ canvas, canvasElement }) => {
+    const all = (name: string) => [...canvasElement.querySelectorAll(`[data-slot="${name}"]`)];
+    const lines = () => all("chart-annotations-line").map((line) => line.textContent);
+    await waitFor(() => expect(lines()).toEqual(["Opens", "Launch", "Freeze"]));
+    // The band spans the plot's height and ends at its right edge.
+    const plotRight = all("chart-annotations-range")[0]?.getBoundingClientRect().right ?? 0;
+    // The first line stands on the left edge.
+    const plotLeft =
+      all("chart-annotations-line")[0]?.querySelector("line")?.getBoundingClientRect().left ?? 0;
+    for (const label of [
+      ...all("chart-annotations-line").flatMap((line) => [...line.querySelectorAll("text")]),
+      ...all("marginalia-note"),
+    ]) {
+      const box = label.getBoundingClientRect();
+      await expect(box.right).toBeLessThanOrEqual(plotRight + 2);
+      await expect(box.left).toBeGreaterThanOrEqual(plotLeft - 2);
+    }
+    await userEvent.click(canvas.getByRole("button", { name: "Show all days" }));
+    await waitFor(() => expect(lines()).toHaveLength(5));
+    await userEvent.click(canvas.getByRole("button", { name: "Show 10 to 20 January" }));
+    await waitFor(() => expect(lines()).toHaveLength(3));
   },
 };

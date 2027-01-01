@@ -8021,6 +8021,11 @@
         "id": "charts-annotations--parent-sized-height",
         "name": "Parent Sized Height",
         "description": "A chart that takes its parent's height keeps taking it when annotations or analytics wrap it, and the narrow-tier key shares that height. A chart sized by its aspect ratio keeps that size."
+      },
+      {
+        "id": "charts-annotations--zoomed-window",
+        "name": "Zoomed Window",
+        "description": "A chart zoomed to ten days paints only the lines and notes of those days: a line on either edge stays, its label inside the plot, and a note near the edge keeps its text inside. Showing all days brings the others back."
       }
     ],
     "block": null,
