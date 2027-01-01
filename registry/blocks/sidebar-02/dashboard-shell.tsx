@@ -181,6 +181,8 @@ export default function DashboardShell({
           skip link's target are the same element. `tabIndex={-1}` is what makes
           the skip actually move focus rather than only the scroll position. */}
       <SidebarInset id="main-content" tabIndex={-1} className="min-w-0 overflow-hidden">
+        {/* Pass `onSearch` to show the search control. `app-shell/app-shell-page.tsx`
+            shows the wiring: a `CommandDialog` over the routes. */}
         <DashboardTopBar activePath={activePath} />
 
         <div
