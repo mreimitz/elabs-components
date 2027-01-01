@@ -1720,7 +1720,7 @@ function diffA2uiProfiles(from, to) {
 // fresh-profile:packages/ai/src/a2ui/core/site-safe.generated.ts
 var SITE_SAFE_PROFILE = {
   profile: "site-safe",
-  profileVersion: "1.0.0",
+  profileVersion: "1.1.0",
   components: {
     AssetFrame: {
       status: "approved",
@@ -3015,6 +3015,9 @@ var SITE_SAFE_PROFILE = {
                           },
                         ],
                       },
+                      id: {
+                        type: "text",
+                      },
                     },
                     requiredProperties: ["kind", "x", "y", "text"],
                   },
@@ -3063,6 +3066,9 @@ var SITE_SAFE_PROFILE = {
                           },
                         },
                         requiredProperties: ["id", "value"],
+                      },
+                      id: {
+                        type: "text",
                       },
                       x1: {
                         type: "any",
@@ -3134,6 +3140,9 @@ var SITE_SAFE_PROFILE = {
                           },
                         },
                         requiredProperties: ["id", "value"],
+                      },
+                      id: {
+                        type: "text",
                       },
                       y1: {
                         type: "any",
@@ -3207,6 +3216,9 @@ var SITE_SAFE_PROFILE = {
                         },
                         requiredProperties: ["id", "value"],
                       },
+                      id: {
+                        type: "text",
+                      },
                       x: {
                         type: "any",
                         anyOf: [
@@ -3268,6 +3280,9 @@ var SITE_SAFE_PROFILE = {
                         },
                         requiredProperties: ["id", "value"],
                       },
+                      id: {
+                        type: "text",
+                      },
                       y: {
                         type: "any",
                         anyOf: [
@@ -3298,6 +3313,9 @@ var SITE_SAFE_PROFILE = {
                       color: {
                         type: "string",
                         pattern: "^(muted|series:.+)$",
+                      },
+                      id: {
+                        type: "text",
                       },
                     },
                     requiredProperties: ["kind", "category", "text"],
@@ -5271,7 +5289,7 @@ var SITE_SAFE_PROFILE = {
       titleMaxLength: 200,
       stamp: {
         profile: "site-safe",
-        profileVersion: "1.0.0",
+        profileVersion: "1.1.0",
       },
       events: {},
       guidance: {

@@ -7171,6 +7171,12 @@
             "kind": "union"
           },
           {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part was selected: an axis, a series, a legend entry or an annotation with an `id`. With `offset` a click anywhere in a band selects its series; without it the areas overlap, so the click has to be on the line. A click that selects a series does not also call `onDatapointClick`."
+          },
+          {
             "name": "annotations",
             "optional": true,
             "type": "readonly ChartAnnotation[]",
@@ -7375,13 +7381,6 @@
             "optional": true,
             "type": "AnnotationChangeHandler",
             "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole.",
-            "from": "ChartEditingProps"
-          },
-          {
-            "name": "onPartSelect",
-            "optional": true,
-            "type": "ChartPartSelectHandler",
-            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button.",
             "from": "ChartEditingProps"
           }
         ],
@@ -10953,6 +10952,12 @@
         ],
         "props": [
           {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part was selected: an axis or an annotation with an `id`. The candles are one price record, so a click on a candle reports no series."
+          },
+          {
             "name": "data",
             "optional": false,
             "type": "OHLCDataPoint[]",
@@ -11141,13 +11146,6 @@
             "optional": true,
             "type": "AnnotationChangeHandler",
             "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole.",
-            "from": "ChartEditingProps"
-          },
-          {
-            "name": "onPartSelect",
-            "optional": true,
-            "type": "ChartPartSelectHandler",
-            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button.",
             "from": "ChartEditingProps"
           },
           {
@@ -16190,6 +16188,11 @@
         "id": "charts-editing--select-series",
         "name": "Select Series",
         "description": "Bars and a line in one chart: a click selects the series of the mark under it."
+      },
+      {
+        "id": "charts-editing--stacked-areas",
+        "name": "Stacked Areas",
+        "description": "Stacked and stream areas: a click selects the band that is painted there."
       },
       {
         "id": "charts-editing--narrow-markers",

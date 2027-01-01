@@ -357,7 +357,15 @@ test("brand-ui a2ui diff: two profiles, exit 1 when a stored tree can break", ()
   const kept = join(REPO_ROOT, profileVersionPath(source));
   const equal = run(kept, "site-safe");
   assert.equal(equal.status, 0, equal.stderr);
-  assert.equal(equal.stdout, "site-safe 1.0.0 → 1.0.0: no changes\n");
+  assert.equal(equal.stdout, "site-safe 1.1.0 → 1.1.0: no changes\n");
+
+  // A released version's file stays as it was; 1.1.0 added the optional `id` of an annotation.
+  const first = run(
+    join(REPO_ROOT, profileVersionPath({ ...source, profileVersion: "1.0.0" })),
+    "site-safe",
+  );
+  assert.equal(first.status, 0, first.stdout);
+  assert.match(first.stdout, /site-safe 1\.0\.0 → 1\.1\.0: 6 changes, 0 breaking/);
 
   const dir = mkdtempSync(join(tmpdir(), "brand-ui-diff-"));
   try {
@@ -369,15 +377,15 @@ test("brand-ui a2ui diff: two profiles, exit 1 when a stored tree can break", ()
       edit(next.components);
       writeFileSync(file, JSON.stringify(next));
     };
-    write("1.1.0", (c) => {
+    write("1.2.0", (c) => {
       delete c.AssetFrame.props.asOf;
       c.AssetFrame.props.credit = { type: "text", maxLength: 80 };
     });
     const broken = run(kept, file);
     assert.equal(broken.status, 1);
-    assert.match(broken.stdout, /site-safe 1\.0\.0 → 1\.1\.0: 2 changes, 1 breaking/);
+    assert.match(broken.stdout, /site-safe 1\.1\.0 → 1\.2\.0: 2 changes, 1 breaking/);
     assert.match(broken.stdout, /AssetFrame\.asOf +prop-removed +no longer accepted/);
-    assert.match(broken.stdout, /needs a major version, but 1\.1\.0 is only a minor/);
+    assert.match(broken.stdout, /needs a major version, but 1\.2\.0 is only a minor/);
 
     const json = run("site-safe", file, "--json");
     assert.equal(json.status, 1);
@@ -392,7 +400,7 @@ test("brand-ui a2ui diff: two profiles, exit 1 when a stored tree can break", ()
     assert.equal(diff.requiredStep, "major");
     assert.equal(diff.versionOk, false);
 
-    write("1.1.0", (c) => (c.AssetFrame.props.caption.maxLength = 200));
+    write("1.2.0", (c) => (c.AssetFrame.props.caption.maxLength = 200));
     const wider = run(kept, file);
     assert.equal(wider.status, 0, wider.stdout);
     assert.match(wider.stdout, /needs a minor version$/m);

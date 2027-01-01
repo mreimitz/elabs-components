@@ -5,7 +5,7 @@ import type { A2uiProfile } from "./spec";
 
 export const SITE_SAFE_PROFILE: A2uiProfile = {
   profile: "site-safe",
-  profileVersion: "1.0.0",
+  profileVersion: "1.1.0",
   components: {
     AssetFrame: {
       status: "approved",
@@ -1300,6 +1300,9 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                           },
                         ],
                       },
+                      id: {
+                        type: "text",
+                      },
                     },
                     requiredProperties: ["kind", "x", "y", "text"],
                   },
@@ -1348,6 +1351,9 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                           },
                         },
                         requiredProperties: ["id", "value"],
+                      },
+                      id: {
+                        type: "text",
                       },
                       x1: {
                         type: "any",
@@ -1419,6 +1425,9 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                           },
                         },
                         requiredProperties: ["id", "value"],
+                      },
+                      id: {
+                        type: "text",
                       },
                       y1: {
                         type: "any",
@@ -1492,6 +1501,9 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                         },
                         requiredProperties: ["id", "value"],
                       },
+                      id: {
+                        type: "text",
+                      },
                       x: {
                         type: "any",
                         anyOf: [
@@ -1553,6 +1565,9 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                         },
                         requiredProperties: ["id", "value"],
                       },
+                      id: {
+                        type: "text",
+                      },
                       y: {
                         type: "any",
                         anyOf: [
@@ -1583,6 +1598,9 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                       color: {
                         type: "string",
                         pattern: "^(muted|series:.+)$",
+                      },
+                      id: {
+                        type: "text",
                       },
                     },
                     requiredProperties: ["kind", "category", "text"],
@@ -3556,7 +3574,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       titleMaxLength: 200,
       stamp: {
         profile: "site-safe",
-        profileVersion: "1.0.0",
+        profileVersion: "1.1.0",
       },
       events: {},
       guidance: {
