@@ -681,7 +681,7 @@
     "summary": "Sidebar + top nav + page layout scaffold for an internal app.",
     "question": "",
     "block": "app-shell",
-    "stories": 12,
+    "stories": 13,
     "first": "layout-app-shell-flagship--default",
     "featured": 0
   },
