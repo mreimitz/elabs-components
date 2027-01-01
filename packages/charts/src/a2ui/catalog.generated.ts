@@ -1174,6 +1174,27 @@ export const CHARTS_A2UI_CATALOG_SCHEMA: ChartsA2uiCatalogSchema = {
                 },
                 requiredProperties: ["show"],
               },
+              steps: {
+                type: "object",
+                properties: {
+                  totals: {
+                    type: "string",
+                    enum: ["all", "totalsOnly"],
+                  },
+                  differences: {
+                    type: "string",
+                    enum: ["absolute", "none", "percent"],
+                  },
+                  placement: {
+                    type: "string",
+                    enum: ["inside", "outside"],
+                  },
+                  matchColor: {
+                    type: "boolean",
+                  },
+                },
+                requiredProperties: ["totals"],
+              },
               comparison: {
                 type: "string",
                 enum: ["difference", "none", "value"],
@@ -2116,6 +2137,26 @@ export const CHARTS_A2UI_CATALOG_SCHEMA: ChartsA2uiCatalogSchema = {
                   ],
                 },
               },
+              rows: {
+                type: "array",
+                items: {
+                  type: "any",
+                  anyOf: [
+                    {
+                      type: "string",
+                    },
+                    {
+                      type: "number",
+                    },
+                  ],
+                },
+              },
+              panels: {
+                type: "array",
+                items: {
+                  type: "string",
+                },
+              },
             },
           },
           divergingCenter: {
@@ -2491,6 +2532,102 @@ export const CHARTS_A2UI_CATALOG_SCHEMA: ChartsA2uiCatalogSchema = {
                   },
                 ],
               },
+              minPanelWidth: {
+                type: "number",
+              },
+              reverse: {
+                type: "boolean",
+              },
+              syncHover: {
+                type: "boolean",
+              },
+              showAt: {
+                type: "object",
+                additionalProperties: {
+                  type: "any",
+                  anyOf: [
+                    {
+                      type: "boolean",
+                    },
+                    {
+                      type: "object",
+                      properties: {
+                        base: {
+                          type: "boolean",
+                        },
+                        medium: {
+                          type: "boolean",
+                        },
+                        narrow: {
+                          type: "boolean",
+                        },
+                      },
+                      requiredProperties: ["base"],
+                    },
+                  ],
+                },
+              },
+              panelTitle: {
+                type: "object",
+                properties: {
+                  value: {
+                    type: "string",
+                    enum: ["delta", "deltaPercent", "end", "hovered"],
+                  },
+                  format: {
+                    type: "any",
+                    anyOf: [
+                      {
+                        type: "string",
+                        enum: ["compact", "currency", "number", "percent"],
+                      },
+                      {
+                        type: "object",
+                        properties: {
+                          style: {
+                            type: "string",
+                            enum: ["currency", "number", "percent"],
+                          },
+                          decimals: {
+                            type: "number",
+                          },
+                          optionalDecimals: {
+                            type: "boolean",
+                          },
+                          abbreviate: {
+                            type: "any",
+                            anyOf: [
+                              {
+                                type: "string",
+                                enum: ["auto"],
+                              },
+                              {
+                                type: "boolean",
+                              },
+                            ],
+                          },
+                          sign: {
+                            type: "string",
+                            enum: ["always", "auto", "parens"],
+                          },
+                          prefix: {
+                            type: "string",
+                          },
+                          suffix: {
+                            type: "string",
+                          },
+                          grouping: {
+                            type: "boolean",
+                          },
+                          currency: {
+                            type: "string",
+                          },
+                        },
+                      },
+                    ],
+                  },
+                },
+              },
             },
             requiredProperties: ["by"],
           },
@@ -2500,6 +2637,135 @@ export const CHARTS_A2UI_CATALOG_SCHEMA: ChartsA2uiCatalogSchema = {
           },
           zoomToDifferences: {
             type: "boolean",
+          },
+          kindKey: {
+            type: "string",
+          },
+          stepTones: {
+            type: "object",
+            properties: {
+              increase: {
+                type: "string",
+                enum: [
+                  "negative",
+                  "neutral",
+                  "positive",
+                  "series-1",
+                  "series-10",
+                  "series-11",
+                  "series-12",
+                  "series-2",
+                  "series-3",
+                  "series-4",
+                  "series-5",
+                  "series-6",
+                  "series-7",
+                  "series-8",
+                  "series-9",
+                ],
+              },
+              decrease: {
+                type: "string",
+                enum: [
+                  "negative",
+                  "neutral",
+                  "positive",
+                  "series-1",
+                  "series-10",
+                  "series-11",
+                  "series-12",
+                  "series-2",
+                  "series-3",
+                  "series-4",
+                  "series-5",
+                  "series-6",
+                  "series-7",
+                  "series-8",
+                  "series-9",
+                ],
+              },
+              total: {
+                type: "string",
+                enum: [
+                  "negative",
+                  "neutral",
+                  "positive",
+                  "series-1",
+                  "series-10",
+                  "series-11",
+                  "series-12",
+                  "series-2",
+                  "series-3",
+                  "series-4",
+                  "series-5",
+                  "series-6",
+                  "series-7",
+                  "series-8",
+                  "series-9",
+                ],
+              },
+            },
+          },
+          connectors: {
+            type: "any",
+            anyOf: [
+              {
+                type: "string",
+                enum: ["thick", "thin"],
+              },
+              {
+                type: "boolean",
+              },
+            ],
+          },
+          start: {
+            type: "object",
+            properties: {
+              show: {
+                type: "boolean",
+              },
+              label: {
+                type: "string",
+              },
+            },
+          },
+          end: {
+            type: "object",
+            properties: {
+              show: {
+                type: "boolean",
+              },
+              label: {
+                type: "string",
+              },
+            },
+          },
+          callouts: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                label: {
+                  type: "string",
+                },
+                note: {
+                  type: "string",
+                },
+              },
+              requiredProperties: ["label", "note"],
+            },
+          },
+          xOrder: {
+            type: "array",
+            items: {
+              type: "string",
+            },
+          },
+          yOrder: {
+            type: "array",
+            items: {
+              type: "string",
+            },
           },
           scrollbar: {
             type: "string",

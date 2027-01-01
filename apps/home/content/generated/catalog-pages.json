@@ -9734,6 +9734,51 @@
         "id": "charts-autochart--bar-hatched-plan",
         "name": "Bar Hatched Plan",
         "description": "`fillStyle: \"hatch\"` marks numbers of another kind — here a plan beside the actuals."
+      },
+      {
+        "id": "charts-autochart--waterfall-totals-by-column",
+        "name": "Waterfall Totals By Column",
+        "description": "`kindKey` marks the totals, whatever they are called; `highlight` sets one step apart."
+      },
+      {
+        "id": "charts-autochart--dumbbell-highlight",
+        "name": "Dumbbell Highlight",
+        "description": "One dumbbell row set apart: the other rows dim, their names stay readable."
+      },
+      {
+        "id": "charts-autochart--heatmap-highlight",
+        "name": "Heatmap Highlight",
+        "description": "`rows` and `categories` together outline the cell where they cross."
+      },
+      {
+        "id": "charts-autochart--facet-panel-highlight",
+        "name": "Facet Panel Highlight",
+        "description": "`highlight.panels` sets one facet panel apart from the others."
+      },
+      {
+        "id": "charts-autochart--facet-title-and-visibility",
+        "name": "Facet Title And Visibility",
+        "description": "The change of each panel in its title, largest first; the SRAM panel is left out on a phone."
+      },
+      {
+        "id": "charts-autochart--facet-dumbbell",
+        "name": "Facet Dumbbell",
+        "description": "A dumbbell per year, on one shared scale and under one legend."
+      },
+      {
+        "id": "charts-autochart--waterfall-step-options",
+        "name": "Waterfall Step Options",
+        "description": "`stepTones` paints the steps in theme roles: a negative tone is hatched too, never hue alone."
+      },
+      {
+        "id": "charts-autochart--waterfall-callouts",
+        "name": "Waterfall Callouts",
+        "description": "`callouts` ties a short note to the step that explains the result, by its name in the data."
+      },
+      {
+        "id": "charts-autochart--heatmap-order-and-values",
+        "name": "Heatmap Order And Values",
+        "description": "`xOrder` / `yOrder` put the grid in its own order; `labels.values` prints every cell."
       }
     ],
     "block": null,
@@ -13815,8 +13860,8 @@
           {
             "name": "children",
             "optional": false,
-            "type": "(panel: ChartMultiplesPanel<T>) => ReactNode",
-            "description": "Renders one panel's chart."
+            "type": "(panel: ChartMultiplesPanel<T>, panels: readonly ChartMultiplesPanel<T>[]) => ReactNode",
+            "description": "Renders one panel's chart. `panels` are all the panels drawn at this width, in drawn order."
           }
         ],
         "variants": null,
@@ -16952,6 +16997,13 @@
             "description": "Per-row colour override — return a `var(--…)` token to recolour that row's connector/markers/labels, or `undefined` to keep the row on the resolved `palette`. The one seam an \"argument, not a chart\" infographic needs to emphasise a row or two (a status tone) while the rest stay on the shared palette — never a second palette, since most rows should read as unremarkable, not as a competing category. Unset (default) is byte-identical to today's per-row palette colouring."
           },
           {
+            "name": "highlightKey",
+            "optional": true,
+            "type": "ChartHighlightKey<DumbbellRow>",
+            "description": "The row this chart is about, by its `category` value, or a test for more than one: it keeps its paint and the marks of the other rows dim. Every label stays at full strength. Default: none.",
+            "kind": "union"
+          },
+          {
             "name": "valueFormat",
             "optional": true,
             "type": "ChartValueFormat",
@@ -18892,6 +18944,12 @@
             "optional": true,
             "type": "(rowLabel: string) => boolean",
             "description": "Every row this predicate matches (by its \\`y\\` label) gets a dashed rail around the whole row plus a bold row label -- emphasis for \"the finding is about this ROW\", not just one cell in it (#280). Shape + weight, never hue alone (WCAG 1.4.1). Default \\`undefined\\` -- no row emphasis."
+          },
+          {
+            "name": "columnHighlight",
+            "optional": true,
+            "type": "(columnLabel: string) => boolean",
+            "description": "The same rail for every column this predicate matches (by its `x` label), with a bold column label. Together with `rowHighlight`, only the cells where both match are outlined: \"the finding is about this CELL\". Ignored on `variant=\"calendar\"`. Default: none."
           },
           {
             "name": "showValueHalo",
@@ -23954,6 +24012,12 @@
             "optional": true,
             "type": "number",
             "description": "Paper-seam stroke (px) between this slice and its neighbors — RM-030's `seams`. Injected automatically by `PieChart` via `cloneElement` when its `seams` prop is > 0. Default: no stroke (today's behavior)."
+          },
+          {
+            "name": "dimmed",
+            "optional": true,
+            "type": "boolean",
+            "description": "This slice is context around a highlighted one, so it rests dimmed. Default: false"
           }
         ],
         "variants": null,
@@ -31168,6 +31232,13 @@
             "kind": "color"
           },
           {
+            "name": "stepFillStyle",
+            "optional": true,
+            "type": "WaterfallStepFillStyle",
+            "description": "Hatch one kind of step in its own fill: `{ decrease: \"hatch\" }` tells a loss from a gain without colour. Not applied to `unit` rungs. Default: every kind solid.",
+            "kind": "object"
+          },
+          {
             "name": "unit",
             "optional": true,
             "type": "number",
@@ -31179,6 +31250,13 @@
             "optional": true,
             "type": "ChartValueFormat",
             "description": "Value/label format. Default `\"compact\"`.",
+            "kind": "union"
+          },
+          {
+            "name": "highlightKey",
+            "optional": true,
+            "type": "ChartHighlightKey<WaterfallStep>",
+            "description": "The step this chart is about, by `label`, or a test for more than one: it keeps its fill and the other steps dim. Every value label stays at full strength. Default: none.",
             "kind": "union"
           },
           {
