@@ -1449,7 +1449,7 @@ export const FunnelChartBody = forwardRef<HTMLDivElement, FunnelChartProps>(
 /**
  * Token-driven funnel chart. When `onDatapointClick` is set the body is wrapped
  * in a `ChartDatapointProvider` so the stages can register keyboard targets —
- * the provider has to sit ABOVE the component that registers (#349).
+ * the provider has to sit ABOVE the component that registers.
  *
  * @dataShape a sequential process with drop-off between stages
  * @avoidWhen the stages are not sequential, or there is no drop-off story to tell

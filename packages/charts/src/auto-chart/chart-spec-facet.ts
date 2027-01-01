@@ -23,6 +23,9 @@ export const FACETED_CHART_TYPES: ReadonlySet<ChartType> = new Set([
 /** The figures `facet.panelTitle.value` can name. */
 export const FACET_TITLE_VALUES = ["end", "delta", "deltaPercent", "hovered"] as const;
 
+/** The figure a panel title prints when `facet.panelTitle.value` is left out. */
+export const DEFAULT_FACET_TITLE_VALUE = "hovered" satisfies (typeof FACET_TITLE_VALUES)[number];
+
 /** Whether `facet` splits a chart of this type: a dumbbell needs both its measures in one panel. */
 export function isFacetApplied(facet: FacetSpec | undefined, type: ChartType): facet is FacetSpec {
   if (!facet || !FACETED_CHART_TYPES.has(type)) return false;
@@ -69,7 +72,7 @@ export function facetTitleFigure(
   hovered: number | null | undefined,
   valueFormat: ChartValueFormat | undefined,
 ): { value: number | null | undefined; format: ChartValueFormat | undefined } {
-  const { value = "hovered", format } = panelTitle;
+  const { value = DEFAULT_FACET_TITLE_VALUE, format } = panelTitle;
   if (value === "deltaPercent") {
     const own = format ?? { style: "percent", decimals: 1, sign: "always" };
     // The stat counts in hundredths; a percent format multiplies by 100 itself.

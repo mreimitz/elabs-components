@@ -380,7 +380,7 @@ export function appendSentence(text: string | undefined, note: string): string {
 }
 
 /**
- * The description of a chart that writes its own summary (heatmap, dumbbell), with the
+ * The description of a chart that writes its own summary (heatmap, dumbbell, composed), with the
  * {@link ChartDescriptionNoteContext} sentence after it. No note: the description unchanged.
  */
 export function useDescriptionWithNote(
@@ -407,7 +407,6 @@ export function useChartAutoSummary(
   const { locale, dateOptions } = useChartLocale();
   const { accessibleLabel, accessibleDescription, data, children, xDataKey, graph } = input;
   const frameAltText = use(ChartFrameAltTextContext);
-  const note = use(ChartDescriptionNoteContext);
   const authored = accessibleDescription || (accessibleLabel ? frameAltText : undefined);
   const wanted = Boolean(accessibleLabel) && !authored;
   const summary = useMemo(() => {
@@ -439,5 +438,5 @@ export function useChartAutoSummary(
     });
   }, [wanted, data, kind, children, xDataKey, locale, dateOptions, graph]);
   const description = authored || summary;
-  return note && (accessibleLabel || description) ? appendSentence(description, note) : description;
+  return useDescriptionWithNote(accessibleLabel, description);
 }

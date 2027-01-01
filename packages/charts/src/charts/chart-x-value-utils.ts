@@ -45,7 +45,7 @@ export function fallbackXLabel(rawValue: unknown, locale?: string): string {
 }
 
 /** Whether a `YYYY-MM-DD` exists: `Date` rolls `2024-02-31` over to March 2. */
-function isCalendarDay(day: string): boolean {
+export function isCalendarDay(day: string): boolean {
   const date = new Date(day);
   return !isInvalidDate(date) && date.toISOString().startsWith(day);
 }
@@ -92,7 +92,7 @@ export function itemLabels(
 const DATE_ONLY = /^\d{4}(-\d{2}(-\d{2})?)?$/;
 
 /** Whether a raw date value names a day, a month or a year, and no time. */
-export function isDateOnly(value: unknown): boolean {
+export function isDateOnly(value: unknown): value is string {
   return typeof value === "string" && DATE_ONLY.test(value);
 }
 

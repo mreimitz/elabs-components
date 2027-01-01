@@ -112,7 +112,7 @@ describe("references", () => {
         path: `${TO}.page`,
         node: "root.children[0]",
         code: "unknown-page",
-        message: 'the site has no page "nope"',
+        message: 'the site has no page "nope"; use an id from "pages" in the context',
       },
     ]);
   });

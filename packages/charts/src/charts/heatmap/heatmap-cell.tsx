@@ -120,9 +120,10 @@ export const HeatmapCell = memo(function HeatmapCell({ cell }: HeatmapCellProps)
   // touching its neighbours.
   const missingSide = Math.max(0, Math.min(cell.width, cell.height) * emptyMarkScale);
   // Selection input (RM-073): keyed by the cell's column category; the row is
-  // handed over as the series key.
+  // handed over as the series key, and the data row when the cell has one.
   const selectionPaint = resolveMarkPaint(selection, {
     category: cell.x,
+    datum: cell.index >= 0 ? cell.datum : undefined,
     seriesKey: String(cell.y),
   });
 

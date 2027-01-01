@@ -36,7 +36,7 @@ export interface ContainerLegendConfig {
   toggleControl?: "item" | "checkbox";
   /**
    * Show a value column beside each entry. Default `false`. What the number
-   * means depends on the family (F09):
+   * means depends on the family:
    *
    * - **Categorical** (`BarChart`, `RadarChart`, `DumbbellChart`): the
    *   series total over every category. That is each `Bar`'s column plus the
