@@ -2041,6 +2041,63 @@ describe("AutoChart spec.tooltip.focus reaches the line family standalone (RM-11
   });
 });
 
+describe("AutoChart spec.tooltip.variant and .pin reach the tooltip (RM-119)", () => {
+  const renderLine = (tooltip: ChartSpec["tooltip"]) =>
+    render(
+      <AutoChart
+        spec={{
+          type: "line",
+          data: [
+            { month: "Jan", a: 10, b: 30 },
+            { month: "Feb", a: 20, b: 25 },
+          ],
+          x: "month",
+          series: ["a", "b"],
+          tooltip,
+        }}
+        height={280}
+      />,
+    ).container;
+  /** A chart answers only once its entrance (about 1.1 s) has settled. */
+  const LIVE = { timeout: 4000 };
+  const AT = { clientX: 500, clientY: 100 };
+  const hover = (container: HTMLElement) =>
+    fireEvent.mouseMove(container.querySelector("svg > g") as Element, AT);
+  const box = () => document.querySelector('[data-slot="chart-tooltip-box"]');
+
+  it('"table" draws a table with one cell per series', async () => {
+    const container = renderLine({ variant: "table" });
+    await waitFor(() => {
+      hover(container);
+      expect(box()?.querySelectorAll("td")).toHaveLength(2);
+    }, LIVE);
+  });
+
+  it('"inline" draws one value at the mark and no box', async () => {
+    const container = renderLine({ variant: "inline" });
+    await waitFor(() => {
+      hover(container);
+      expect(container.querySelectorAll('[data-slot="chart-tooltip-inline"]')).toHaveLength(1);
+    }, LIVE);
+    expect(box()).toBeNull();
+  });
+
+  it("pin keeps the tooltip after the finger lifts", async () => {
+    const container = renderLine({ pin: true });
+    await waitFor(() => {
+      hover(container);
+      expect(box()).not.toBeNull();
+    }, LIVE);
+    const plot = container.querySelector("svg > g") as Element;
+    fireEvent.touchStart(plot, { touches: [AT] });
+    fireEvent.touchEnd(plot, { touches: [] });
+    await waitFor(() =>
+      expect(container.querySelector('[data-slot="chart-tooltip-pin-status"]')).not.toBeNull(),
+    );
+    expect(box()).not.toBeNull();
+  });
+});
+
 // A dashboard chart tile is `ChartFrame chrome="tile"` with no plot height: the
 // frame hands its chart "fill", i.e. `height: 100%`. That only resolves when
 // EVERY box from the frame body down to the plot is definite — an auto-height
@@ -2717,6 +2774,21 @@ describe('AutoChart type "dual-axis" validation (RM-121)', () => {
     const legend = getByRole("group", { name: "Chart legend" });
     expect(legend.textContent).toContain("Orders");
     expect(legend.textContent).not.toContain("orders");
+  });
+
+  it("heads the tooltip's columns with their axis when the series carry labels (#483)", async () => {
+    const { container } = render(<AutoChart spec={rightColumnSpec} height={280} />);
+    await waitFor(
+      () => {
+        fireEvent.mouseMove(container.querySelector("svg > g") as Element, {
+          clientX: 300,
+          clientY: 100,
+        });
+        const heads = document.querySelectorAll('[data-slot="chart-tooltip-table-axis-header"]');
+        expect([...heads].map((th) => th.textContent)).toEqual(["Left scale", "Right scale"]);
+      },
+      { timeout: 4000 },
+    );
   });
 
   it("names an area series by its label in the legend, not its dataKey (#610)", () => {

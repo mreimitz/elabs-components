@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor } from "storybook/test";
 import { contrastRgb, paintedSrgb } from "./on-mark-ink.story-measure";
-import { measureTitleVsTopTick } from "./axis-title.story-measure";
+import { measureTickRows, measureTitleVsTopTick } from "./axis-title.story-measure";
 import { curveNatural } from "@visx/curve";
 import { Area } from "./area";
 import { ComposedChart } from "./composed-chart";
@@ -386,18 +386,6 @@ const dualAxisData = [
   { date: new Date(2024, 5, 1), orders: 468, conversion: 6.1 },
 ];
 
-/** Tick label rows (px from the chart top) of the value axis on `side`. */
-function tickRows(root: HTMLElement, side: "left" | "right"): number[] {
-  const axes = Array.from(root.querySelectorAll<HTMLElement>('[data-slot="y-axis"]'));
-  const axis = axes.find((el) => {
-    const column = el.firstElementChild as HTMLElement | null;
-    return side === "left" ? column?.style.left === "0px" : column?.style.right === "0px";
-  });
-  return Array.from(axis?.querySelectorAll<HTMLElement>(":scope > div > div") ?? []).map((tick) =>
-    Math.round(Number.parseFloat(tick.style.top)),
-  );
-}
-
 /**
  * Columns on the left scale, a line on the right (Datawrapper’s dual-axis
  * rules: different units, different mark types, both zero-based, colour-matched
@@ -427,9 +415,9 @@ export const DualAxis: Story = {
   ),
   play: async ({ canvasElement }) => {
     await waitFor(() => {
-      const left = tickRows(canvasElement, "left");
-      const right = tickRows(canvasElement, "right");
-      expect(left.length).toBeGreaterThanOrEqual(3);
+      const left = measureTickRows(canvasElement, "left");
+      const right = measureTickRows(canvasElement, "right");
+      expect(new Set(left).size).toBeGreaterThanOrEqual(3);
       expect(right).toEqual(left);
     });
     const rows = canvasElement.querySelectorAll('[data-slot="chart-legend-split-row"]');
@@ -472,9 +460,9 @@ export const DualAxisProportional: Story = {
   ),
   play: async ({ canvasElement }) => {
     await waitFor(() => {
-      const left = tickRows(canvasElement, "left");
-      expect(left.length).toBeGreaterThanOrEqual(3);
-      expect(tickRows(canvasElement, "right")).toEqual(left);
+      const left = measureTickRows(canvasElement, "left");
+      expect(new Set(left).size).toBeGreaterThanOrEqual(3);
+      expect(measureTickRows(canvasElement, "right")).toEqual(left);
     });
     // #515: both top ticks sit on the plot's top edge, right under the scale names.
     await waitFor(() =>
