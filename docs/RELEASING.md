@@ -25,11 +25,18 @@ changesets it opens or updates **"Release: version packages"**, produced by
 2. `node scripts/sync-version-extras.mjs` — stamps the same version on the sites Changesets
    does not know: root `package.json`, `.claude-plugin/plugin.json`,
    `.claude-plugin/marketplace.json` (the pointer `/plugin marketplace add` consumers follow)
-   and `SERVER_INFO.version` in `packages/cli/lib/mcp.mjs`;
+   and `SERVER_INFO.version` in `packages/cli/lib/mcp.mjs`. It also enters the version into the
+   release notes: date and new components in `docs/releases/history.json`, and
+   `docs/releases/next.md` becomes `docs/releases/<version>.md`;
 3. `pnpm install --lockfile-only`;
 4. `node scripts/gen.mjs --only home` — regenerates the website files that carry the version
    (`apps/home/content/generated/*.json`, `apps/home/public/.well-known/mcp.json`). Without it,
    every merged Version PR left them stale and turned the next CI run red.
+
+The release notes page (`/releases`) needs no step of its own. Its words are optional: a `title:`,
+a short summary and a `## What to do` list in `docs/releases/next.md`. Without them the page shows
+the version number and the notes. `docs/releases/planned.md` holds the hand-picked "Later, without
+a date" list.
 
 `pnpm check` (its version-sync rule) fails when those sites drift from the packages.
 

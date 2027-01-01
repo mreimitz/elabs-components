@@ -30,6 +30,7 @@ import {
   Component,
   FileText,
   GitBranch,
+  History,
   Home,
   LayoutTemplate,
   Link2,
@@ -263,7 +264,38 @@ function PlainItem({
   );
 }
 
-function SiteNavRail({ pathname, version }: { pathname: string; version: string }) {
+const SEEN_KEY = "brand-ui:release-seen";
+const NEW_FOR_DAYS = 14;
+
+/** "Release notes", marked "New" for two weeks or until this browser has opened the page. */
+function ReleasesItem({ pathname, release }: { pathname: string; release: SiteRelease }) {
+  const [unseen, setUnseen] = useState(false);
+  const href = shellCopy.links.changelog;
+  const here = pathname === href;
+  useEffect(() => {
+    try {
+      if (here) localStorage.setItem(SEEN_KEY, release.version);
+      const age = (Date.now() - Date.parse(release.date)) / 86_400_000;
+      setUnseen(localStorage.getItem(SEEN_KEY) !== release.version && age < NEW_FOR_DAYS);
+    } catch {
+      // No storage: the mark could never go away, so it does not show.
+      setUnseen(false);
+    }
+  }, [here, release.version, release.date]);
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton asChild isActive={here} tooltip={copy.nav.releases}>
+        <a href={href}>
+          <History />
+          <span>{copy.nav.releases}</span>
+        </a>
+      </SidebarMenuButton>
+      {unseen ? <SidebarMenuBadge>{copy.nav.releasesNew}</SidebarMenuBadge> : null}
+    </SidebarMenuItem>
+  );
+}
+
+function SiteNavRail({ pathname, release }: { pathname: string; release: SiteRelease }) {
   const [filter, setFilter] = useState("");
   const needle = filter.trim().toLowerCase();
   const branches = useNavFilter(NAV, filter);
@@ -298,7 +330,10 @@ function SiteNavRail({ pathname, version }: { pathname: string; version: string 
           >
             <AppIcon morph="auto" title={copy.product} height={22} className="shrink-0" />
           </a>
-          <VersionBadge version={version} className="group-data-[collapsible=icon]:hidden" />
+          <VersionBadge
+            version={release.version}
+            className="group-data-[collapsible=icon]:hidden"
+          />
         </div>
         <div className="p-2 group-data-[collapsible=icon]:hidden">
           <SearchInput
@@ -330,6 +365,7 @@ function SiteNavRail({ pathname, version }: { pathname: string; version: string 
                       icon={Rocket}
                       pathname={pathname}
                     />
+                    <ReleasesItem pathname={pathname} release={release} />
                   </>
                 )}
                 {sections.map((branch) => (
@@ -421,6 +457,7 @@ const STATIC_LABELS: Record<string, string> = {
   "/agents": copy.nav.agents,
   "/attributions": copy.nav.attributions,
   "/resources": copy.nav.resources,
+  [shellCopy.links.changelog]: copy.nav.releases,
 };
 const PAGE_LABELS = new Map(CATALOG_NAV.map((entry) => [hrefOf(entry), entry.name]));
 const FAMILY_LABELS = new Map(CATALOG_NAV.map((entry) => [familyHref(entry), entry.group]));
@@ -559,6 +596,7 @@ function NoScriptNav() {
   const links = [
     { href: "/", label: copy.nav.overview },
     { href: "/start", label: copy.nav.start },
+    { href: shellCopy.links.changelog, label: copy.nav.releases },
     ...NAV.map((branch) => ({ href: branch.href, label: branch.label })),
     { href: "/agents", label: copy.nav.agents },
     { href: "/resources", label: copy.nav.resources },
@@ -584,17 +622,23 @@ function NoScriptNav() {
   );
 }
 
+export interface SiteRelease {
+  /** The published version of the packages, read on the server from the CLI manifest. */
+  version: string;
+  /** The day it was released, `YYYY-MM-DD`. */
+  date: string;
+}
+
 export interface SiteShellProps {
   children: ReactNode;
   /** Per-host install commands for the dock, resolved on the server from install.json. */
   hosts: { id: string; label: string; command: string }[];
   /** The agent's routine (`info → search → docs → build → audit`), from cli.json. */
   routine: string;
-  /** The published version of the packages, read on the server from the CLI manifest. */
-  version: string;
+  release: SiteRelease;
 }
 
-export function SiteShell({ children, hosts, routine, version }: SiteShellProps) {
+export function SiteShell({ children, hosts, routine, release }: SiteShellProps) {
   const pathname = usePathname() ?? "/";
   const [navOpen, setNavOpen] = useState(true);
   const [dockOpen, setDockOpen] = useState(false);
@@ -634,11 +678,11 @@ export function SiteShell({ children, hosts, routine, version }: SiteShellProps)
       data-dock={dockOpen ? "open" : "closed"}
     >
       <SkipLink />
-      <SiteNavRail pathname={pathname} version={version} />
+      <SiteNavRail pathname={pathname} release={release} />
       <SidebarInset id="main-content" tabIndex={-1} className="min-w-0">
         <SiteTopBar
           pathname={pathname}
-          version={version}
+          version={release.version}
           dockOpen={dockOpen}
           onDockOpenChange={setDockOpen}
         />
