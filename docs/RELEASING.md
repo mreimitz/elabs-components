@@ -74,7 +74,9 @@ Merging the Version PR leaves no pending changesets, so the next run publishes:
    then checks that its `/mcp` reports that version and **crawls every story the
    deployed Storybook serves** (`node scripts/release-smoke.mjs --stories-only`),
    failing on a visible error overlay, an uncaught page error, or a chart that measured
-   to nothing.
+   to nothing. Before the deploy it works out what changed since the release before, for
+   the New / Modified / Related marks in the sidebar; if that step fails, the deploy goes
+   on without the marks.
 7. **`deploy-home`** — deploys the **website** to the project that owns the public
    addresses, then runs `node scripts/site-smoke.mjs` against **both**
    `https://elabs-components.vercel.app` and `https://elabs-ai.com`: every path a

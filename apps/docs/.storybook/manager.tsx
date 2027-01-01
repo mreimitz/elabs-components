@@ -6,6 +6,7 @@ import { addons, types, useChannel, useGlobals, useParameter } from "storybook/m
 import { create } from "storybook/theming";
 import { inject } from "@vercel/analytics";
 
+import { showReleaseChanges } from "./release-status";
 import {
   THEME_FAMILIES_EVENT,
   findFamily,
@@ -41,6 +42,7 @@ const managerTheme = create({
 });
 
 addons.setConfig({ theme: managerTheme });
+void showReleaseChanges().catch((error) => console.warn("No marks for recent changes:", error));
 
 // Storybook composes `document.title` as "<story> - <kind> ⋅ Storybook" and the
 // suffix is hard-coded (storybook/manager: getDescription), so the theme's
