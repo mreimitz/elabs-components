@@ -33,7 +33,8 @@ import { SITE_ICONS } from "./site-icons";
 /** A slot may hold an empty list, which the sections would take for content. */
 const filled = (slot: ReactNode) => (Array.isArray(slot) && slot.length === 0 ? undefined : slot);
 
-const HERO = "py-16 sm:py-16 @2xl:py-24 [&_h1]:text-4xl @2xl:[&_h1]:text-5xl";
+/** The title has the two sizes of a level 1 `Heading`. */
+const HERO = "py-16 sm:py-16 @2xl:py-24 [&_h1]:text-display @2xl:[&_h1]:text-display-lg";
 /** Text and media start and end where the content of a `Section` of the default width does. */
 const HERO_SPLIT =
   "[&>div]:max-w-[calc(var(--container-5xl)-var(--spacing)*8)] [&>div]:grid-cols-1 @4xl:[&>div]:grid-cols-2";

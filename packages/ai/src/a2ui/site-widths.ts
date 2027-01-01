@@ -17,16 +17,26 @@ export const SITE_WIDTHS = {
 export const LONG_WORD = "Donaudampfschifffahrtsgesellschaftskapitänsmütze";
 const LONG_RICH_TEXT = `${LONG_WORD} **${LONG_WORD}** [${LONG_WORD}](page:word)\n\n- ${LONG_WORD}`;
 
-function fill(value: unknown, schemas: A2uiPropSchema[]): unknown {
+/** The names of every field in `value`: a text that is one of them points at a column of data. */
+function fieldNames(value: unknown, names = new Set<string>()): Set<string> {
+  if (typeof value !== "object" || value === null) return names;
+  for (const [name, field] of Object.entries(value)) {
+    if (!Array.isArray(value)) names.add(name);
+    fieldNames(field, names);
+  }
+  return names;
+}
+
+function fill(value: unknown, schemas: A2uiPropSchema[], columns: Set<string>): unknown {
   const all = schemas.flatMap((schema) => [schema, ...(schema.anyOf ?? [])]);
   if (typeof value === "string") {
     const text = all.find(({ type, enum: closed }) => type === "text" && !closed);
-    if (!text) return value;
+    if (!text || columns.has(value)) return value;
     return text.format === "site-markdown-1" ? LONG_RICH_TEXT : LONG_WORD.slice(0, text.maxLength);
   }
   if (Array.isArray(value)) {
     const items = all.flatMap((schema) => schema.items ?? []);
-    return value.map((item) => fill(item, items));
+    return value.map((item) => fill(item, items, columns));
   }
   if (typeof value !== "object" || value === null) return value;
   return Object.fromEntries(
@@ -35,6 +45,7 @@ function fill(value: unknown, schemas: A2uiPropSchema[]): unknown {
       fill(
         field,
         all.flatMap((schema) => schema.properties?.[name] ?? []),
+        columns,
       ),
     ]),
   );
@@ -42,6 +53,7 @@ function fill(value: unknown, schemas: A2uiPropSchema[]): unknown {
 
 /** The same tree, with every visible text one long word. New blocks need nothing for it. */
 export function withLongWords(spec: A2uiSurfaceSpec, catalog: A2uiCatalogSchema): A2uiSurfaceSpec {
+  const columns = fieldNames(spec.root);
   const inNode = (node: unknown): unknown => {
     if (Array.isArray(node)) return node.map(inNode);
     if (!isA2uiElement(node)) return typeof node === "string" ? LONG_WORD : node;
@@ -49,7 +61,7 @@ export function withLongWords(spec: A2uiSurfaceSpec, catalog: A2uiCatalogSchema)
     const props = Object.entries(node.props ?? {}).map(([name, value]) => {
       const schema = entry?.props[name];
       const isNode = schema?.type === "node" || entry?.slots?.[name];
-      return [name, isNode ? inNode(value) : fill(value, schema ? [schema] : [])];
+      return [name, isNode ? inNode(value) : fill(value, schema ? [schema] : [], columns)];
     });
     return {
       ...node,
