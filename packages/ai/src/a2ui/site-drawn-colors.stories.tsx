@@ -6,6 +6,14 @@ import {
   type DrawnColorReport,
   THEME_COLORS,
 } from "@elabs-ai/components-tokens/drawn-colors";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+} from "@elabs-ai/components-ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
 
@@ -110,6 +118,15 @@ export const EveryBlockDark: Story = {
 };
 
 const RED = "rgb(255, 0, 0)";
+const INK = "var(--foreground)";
+const GROUND = "var(--background)";
+/** A field's name hides the property of the form with the same name. */
+const SHADOWS = [
+  ..."children childNodes parentElement id localName closest contains matches append".split(" "),
+  ..."getAttribute getBoundingClientRect getClientRects querySelector scrollTo".split(" "),
+].map((name) => `<input name="${name}" value="2">`);
+const textless = (inner: string) =>
+  `<button aria-label="Menu"><svg aria-hidden="true" width="16" height="16">${inner}</svg></button>`;
 /** HTML that is fine: every way a colour comes from a token. */
 const FINE: Record<string, string> = {
   "an opacity step": `<p class="bg-info/10 text-foreground">A</p>`,
@@ -124,6 +141,15 @@ const FINE: Record<string, string> = {
   "the label of a series": `<p style="color:color-mix(in oklab, var(--chart-1) 41%, var(--chart-label))" class="bg-card">A</p>`,
   "a control that is off": `<button disabled style="color:var(--border)">A</button>`,
   "a picture behind a ground of its own": `<div style="position:relative;width:200px;height:60px"><img src="${picture}" alt="" style="position:absolute;inset:0;width:200px;height:60px"><p class="bg-card" style="position:relative">A</p></div>`,
+  "a line under the text, in a ::after": `<style>.t648{position:relative}.t648::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:${INK}}</style><p class="t648">Tab</p>`,
+  "a badge in a ::after": `<style>.t648::after{content:"New";background:${INK};color:${GROUND}}</style><p class="t648">A</p>`,
+  "a placed badge in a ::after": `<style>.t648{position:relative;width:200px}.t648::after{content:"New";position:absolute;right:4px;top:2px;background:${INK};color:${GROUND}}</style><p class="t648">A</p>`,
+  "a dark part": `<section data-theme="dark" style="background:${GROUND};color:${INK}"><p class="text-muted-foreground">A</p></section>`,
+  "a light part": `<section data-theme="light" style="background:${GROUND};color:${INK}"><p class="text-muted-foreground">A</p></section>`,
+  "a form whose fields hide its properties": `<form>${SHADOWS.join("")}</form>`,
+  "the same in a closed group": `<details name="n"><summary>A</summary><form>${SHADOWS.join("")}</form></details>`,
+  "a select": `<select style="color:${INK};background:${GROUND}"><option>A</option></select>`,
+  "a line that is cut short": `<div style="display:flex;width:200px"><p class="truncate" style="width:80px">A line that is far too long for its box</p><p style="background:${INK};color:${GROUND};width:120px">B</p></div>`,
   "a faint icon beside its text": `<a href="#a"><svg aria-hidden="true" width="16" height="16"><rect width="16" height="16" fill="var(--border)"/></svg> A</a>`,
 };
 /** One paint outside the theme each, with the element and the property the report must name. */
@@ -187,6 +213,66 @@ const OFF_THEME: [name: string, html: string, selector: string, property: string
     "p",
     "color",
   ],
+  [
+    "a select",
+    `<select style="color:${RED};background:${GROUND}"><option>A</option></select>`,
+    "select",
+    "color",
+  ],
+  [
+    "a shadow on a shape in an SVG",
+    `<svg width="40" height="40"><rect width="20" height="20" fill="${INK}" style="filter:drop-shadow(0 0 9px ${RED})"/></svg>`,
+    "rect",
+    "filter",
+  ],
+  [
+    "an SVG filter",
+    `<svg width="40" height="40"><filter id="f648"><feFlood flood-color="#f00"/></filter><rect width="20" height="20" fill="${INK}" filter="url(#f648)"/></svg>`,
+    "feFlood",
+    "flood-color",
+  ],
+  [
+    "a border image",
+    `<p style="border:4px solid ${INK};border-image:linear-gradient(${RED}, ${RED}) 1">A</p>`,
+    "p",
+    "border-image",
+  ],
+  [
+    "a gradient from a hidden SVG",
+    `<svg style="display:none"><linearGradient id="h648"><stop stop-color="#f00"/></linearGradient></svg><svg width="40" height="40"><rect width="40" height="40" fill="url(#h648)"/></svg>`,
+    "stop",
+    "stop-color",
+  ],
+  [
+    "a dark or light part",
+    `<section data-theme="dark" style="background:${GROUND}"><p style="color:${RED}">A</p></section>`,
+    "p",
+    "color",
+  ],
+  [
+    "a form whose field hides its children",
+    `<form><p style="color:${RED}">A</p><input name="children" value="2"></form>`,
+    "p",
+    "color",
+  ],
+  [
+    "a first letter",
+    `<style>.t648::first-letter{color:${RED}}</style><p class="t648">Abc</p>`,
+    "p:nth-of-type(1)::first-letter",
+    "color",
+  ],
+  [
+    "a picture of a list",
+    `<ul><li style="list-style-image:linear-gradient(${RED}, ${RED})">A</li></ul>`,
+    "li",
+    "list-style-image",
+  ],
+  [
+    "a check box",
+    `<input type="checkbox" checked style="accent-color:${RED}">`,
+    "input",
+    "accent-color",
+  ],
   ["a link the stylesheet forgot", `<a href="#a" style="all:revert">A</a>`, "a", "color"],
 ];
 /** The pair must be reported, with the ground the eye sees. Colours are tokens in both themes. */
@@ -225,6 +311,51 @@ const TOO_FAINT: [name: string, html: string, kind: string][] = [
     "mark",
   ],
   [
+    "a select",
+    `<select style="color:var(--border);background:${GROUND}"><option>A</option></select>`,
+    "text",
+  ],
+  [
+    "an icon with a faint shape",
+    textless(`<rect width="16" height="16" fill="${INK}" opacity="0.05"/>`),
+    "mark",
+  ],
+  [
+    "an icon with a faint group",
+    textless(`<g opacity="0.05"><rect width="16" height="16" fill="${INK}"/></g>`),
+    "mark",
+  ],
+  [
+    "a faint ::before",
+    `<style>.t648::before{content:"Label";opacity:0.1}</style><p class="t648">A</p>`,
+    "text",
+  ],
+  [
+    "a ::before on a ground of its own",
+    `<style>.t648::before{content:"Label";background:${INK};color:${INK}}</style><p class="t648">A</p>`,
+    "text",
+  ],
+  [
+    "a faint hint in a field",
+    `<style>.t648::placeholder{color:${INK};opacity:0.1}</style><input class="t648" placeholder="Name">`,
+    "text",
+  ],
+  [
+    "the numbers of a list",
+    `<style>.t648::marker{color:var(--border)}</style><ol style="list-style:decimal;padding:0 40px"><li class="t648">A</li></ol>`,
+    "text",
+  ],
+  [
+    "letters that are an outline",
+    `<svg width="90" height="40"><text y="20" fill="none" stroke="var(--border)">Hi</text></svg>`,
+    "text",
+  ],
+  [
+    "a line across two grounds",
+    `<div style="position:relative;width:300px"><div style="position:absolute;inset:0 200px 0 0;background:${INK}"></div><p style="position:relative">A single line of text across both grounds</p></div>`,
+    "text",
+  ],
+  [
     "text far down a page",
     `<div style="height:5000px"></div><p style="color:var(--border)">A</p>`,
     "text",
@@ -247,6 +378,50 @@ const NOT_CHECKED: [name: string, html: string, reason: string][] = [
     "the pixels of a background image",
   ],
   ["a canvas", `<canvas width="20" height="20"></canvas>`, "the pixels of a canvas"],
+  [
+    "what fades in later",
+    `<section style="opacity:0;color:${RED}">A</section>`,
+    "hidden with opacity 0",
+  ],
+  [
+    "a link parked off the screen",
+    `<a href="#a" style="position:absolute;left:-9999px;color:var(--border)">Skip</a>`,
+    "text that is cut off, or off the screen",
+  ],
+  [
+    "an icon made with a mask",
+    `<button aria-label="Menu"><span style="display:block;width:16px;height:16px;background:var(--border);mask-image:linear-gradient(#000, #000)"></span></button>`,
+    "a control that shows no words and no picture",
+  ],
+  [
+    "an icon with a gradient",
+    textless(
+      `<defs><linearGradient id="i648"><stop stop-color="var(--border)"/></linearGradient></defs><rect width="16" height="16" fill="url(#i648)"/>`,
+    ),
+    "contrast with an icon with a gradient or a pattern",
+  ],
+  [
+    "text under an SVG",
+    `<div style="position:relative;width:200px"><p>Text here</p><svg style="position:absolute;inset:0" width="200" height="60"><rect width="200" height="60" fill="${INK}"/></svg></div>`,
+    "contrast with something drawn over it",
+  ],
+  [
+    "a ::after that is moved",
+    `<style>.t648{position:relative}.t648::after{content:"";position:absolute;inset:0;background:${INK};transform:translateY(90%)}</style><p class="t648">A</p>`,
+    "contrast with a ::after whose place is not known",
+  ],
+  [
+    "a shadow that fills the box",
+    `<p style="box-shadow:inset 0 0 0 99px ${INK}">A</p>`,
+    "contrast with an inner shadow",
+  ],
+  ["a check box", `<input type="checkbox">`, "a control the browser draws"],
+  ["a file input", `<input type="file">`, "the button of a file input"],
+  [
+    "an SVG filter",
+    `<svg width="40" height="40"><filter id="b648"><feGaussianBlur stdDeviation="2"/></filter><rect width="20" height="20" fill="${INK}" filter="url(#b648)"/></svg>`,
+    "an SVG filter",
+  ],
   ["a blend mode", `<p style="mix-blend-mode:multiply">A</p>`, "contrast with a blend mode"],
 ];
 
@@ -291,7 +466,7 @@ const cases: Story = {
           r.lowContrast[0]!.kind === kind,
       );
     for (const [name, html, reason] of NOT_CHECKED)
-      test(name, html, (r) => r.notChecked.some((n) => n.reason === reason));
+      test(name, html, (r) => r.ok && r.notChecked.some((n) => n.reason === reason));
     host.innerHTML = "";
     await expect(problems.join("\n")).toBe("");
   },
@@ -303,6 +478,71 @@ export const CasesLight: Story = {
 export const CasesDark: Story = {
   ...cases,
   parameters: { ...cases.parameters, themes: { themeOverride: "dark" } },
+};
+
+/** The open entry of a menu: its mark is a `::before` in one corner, not the ground of its words. */
+const activeEntry: Story = {
+  render: () => (
+    <SidebarProvider>
+      <div data-case className="bg-background text-foreground">
+        <Sidebar collapsible="none">
+          <SidebarContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton isActive>Overview</SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton>Plans</SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarContent>
+        </Sidebar>
+      </div>
+    </SidebarProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    const button = canvasElement.querySelector("[data-active=true]")!;
+    await expect(getComputedStyle(button, "::before").position).toBe("absolute");
+    await expect(look("[data-case]")).toMatchObject({
+      ok: true,
+      offTheme: [],
+      lowContrast: [],
+      notChecked: [],
+    });
+  },
+};
+export const ActiveEntryLight: Story = {
+  ...activeEntry,
+  parameters: { themes: { themeOverride: "light" } },
+};
+export const ActiveEntryDark: Story = {
+  ...activeEntry,
+  parameters: { themes: { themeOverride: "dark" } },
+};
+
+/** When something in the page makes the collector fail, the page is left as it was. */
+export const PutsThePageBack: Story = {
+  render: () => (
+    <div data-case>
+      <details name="group">
+        <summary>Question</summary>
+        <p>Answer</p>
+      </details>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const before = [canvasElement.innerHTML, document.adoptedStyleSheets.length];
+    const original = Range.prototype.getClientRects;
+    Range.prototype.getClientRects = () => {
+      throw new Error("broken on purpose");
+    };
+    try {
+      await expect(() => look("[data-case]")).toThrow("broken on purpose");
+    } finally {
+      Range.prototype.getClientRects = original;
+    }
+    await expect([canvasElement.innerHTML, document.adoptedStyleSheets.length]).toEqual(before);
+  },
 };
 
 /**

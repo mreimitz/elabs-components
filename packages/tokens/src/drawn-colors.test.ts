@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  type CheckDrawnColorsOptions,
   checkDrawnColors,
   collectDrawnColors,
   type DrawnColor,
@@ -179,6 +180,32 @@ describe("contrast", () => {
   });
 });
 
+describe("a part with a data-theme of its own", () => {
+  const night = { name: "dark", colors: { "--card": "rgb(1, 2, 3)" } };
+  const inPart = (value: string, theme?: number): DrawnColor => ({
+    selector: "p",
+    property: "background-color",
+    value,
+    ...(theme !== undefined && { theme }),
+  });
+  const off = (record: DrawnColor, options?: CheckDrawnColorsOptions) =>
+    checkDrawnColors(pageOf([record], { themes: [night] }), options).offTheme.length;
+
+  it("is held against its own theme, and nothing else is", () => {
+    expect(off(inPart("rgb(1, 2, 3)", 0))).toBe(0);
+    expect(off(inPart("rgb(1, 2, 3)"))).toBe(1);
+    expect(off(inPart("rgb(255, 0, 0)", 0))).toBe(1);
+    expect(off(inPart(INK, 0))).toBe(0); // taken over from the page around it
+  });
+
+  it("is held against trusted colours when they are given", () => {
+    const colors = THEME;
+    expect(off(inPart("rgb(1, 2, 3)", 0), { colors })).toBe(1);
+    expect(off(inPart("rgb(1, 2, 3)", 0), { colors, themes: { dark: night.colors } })).toBe(0);
+    expect(off(inPart("rgb(1, 2, 3)", 0), { themes: { dark: {} } })).toBe(1);
+  });
+});
+
 describe("what cannot be judged is said, not passed", () => {
   const photo: DrawnLayer = { unreadable: "the pixels of an image" };
 
@@ -204,6 +231,17 @@ describe("what cannot be judged is said, not passed", () => {
     const report = judge(drawn);
     expect(report.notChecked).toHaveLength(1);
     expect(report.lowContrast).toHaveLength(1);
+  });
+
+  it("an icon with one faint paint and one unknown paint", () => {
+    const part = (value: string, ...layers: DrawnLayer[]): DrawnColor => ({
+      ...text(value, ...layers),
+      kind: "mark",
+      icon: "svg",
+    });
+    const report = judge(part("rgb(240, 240, 240)"), part("transparent", photo));
+    expect(report.lowContrast).toEqual([]);
+    expect(report.notChecked).toHaveLength(1);
   });
 
   it("an empty page fails", () => {
