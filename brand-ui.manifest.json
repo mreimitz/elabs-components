@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T17:01:13.539Z",
+  "generatedAt": "2027-01-01T10:48:12.546Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -417,7 +417,7 @@
       "name": "code-workspace",
       "type": "registry:block",
       "title": "Code workspace",
-      "description": "Multi-file Monaco code editor with brand-ui tabs and token theming (wire @elabs-ai/components-editor/monaco-environment once at the app entry)."
+      "description": "Multi-file Monaco code editor with brand-ui tabs and token theming (wire Monaco's workers once: @elabs-ai/components-editor/monaco-environment in Vite, @elabs-ai/components-editor/monaco-environment-url in Next.js or webpack)."
     },
     {
       "name": "sidebar-02",
@@ -2168,26 +2168,32 @@
     {
       "group": "a2ui",
       "verb": "catalog",
-      "usage": "brand-ui a2ui catalog [<Type>] [--json]",
-      "does": "Lists every type an agent may emit in a surface — props with enums and defaults, required props, events (`on.click` → the host action), whether it takes children — or the full entry for one type."
+      "usage": "brand-ui a2ui catalog [<Type>] [--profile site-safe] [--json]",
+      "does": "Lists every type an agent may emit in a surface — props with enums and defaults, required props, events (`on.click` → the host action), whether it takes children — or the full entry for one type. `--profile site-safe` lists the blocks a stored website page may use, with slots, parents and guidance."
     },
     {
       "group": "a2ui",
       "verb": "schema",
-      "usage": "brand-ui a2ui schema",
-      "does": "Prints the A2UI surface v1 JSON Schema (draft 2020-12; also published as `@elabs-ai/components-ai/a2ui/schema.json`) — feed it to a structured-output mode."
+      "usage": "brand-ui a2ui schema [--profile site-safe]",
+      "does": "Prints the A2UI surface v1 JSON Schema (draft 2020-12; also published as `@elabs-ai/components-ai/a2ui/schema.json`) — feed it to a structured-output mode. With `--profile site-safe`, the page schema (`@elabs-ai/components-ai/a2ui/site-safe.schema.json`)."
     },
     {
       "group": "a2ui",
       "verb": "validate",
-      "usage": "brand-ui a2ui validate <file> [--json]",
-      "does": "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface."
+      "usage": "brand-ui a2ui validate <file> [--profile site-safe [--context <file>]] [--json]",
+      "does": "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface. `--context` names a JSON file with the site's `pages` and `assets`; without it the output says that page links and asset references were not checked."
     },
     {
       "group": "a2ui",
       "verb": "example",
       "usage": "brand-ui a2ui example",
       "does": "Prints a small valid surface (Card → Grid of MetricCards → Button with an `on.click` action) to start from."
+    },
+    {
+      "group": "a2ui",
+      "verb": "diff",
+      "usage": "brand-ui a2ui diff <from> <to> [--json]",
+      "does": "Compares two versions of a profile and lists every change, each marked breaking or not for the trees stored under `<from>`, with the version step it needs — exit 1 when any is breaking. Each side is a profile file (`node_modules/@elabs-ai/components-ai/schemas/profiles/site-safe.1.0.0.json`) or `site-safe`, the one in this CLI."
     }
   ],
   "agentOutput": {
@@ -2352,6 +2358,21 @@
       },
       "components": [
         {
+          "name": "A2UI_BINDING_LIMITS",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
+          "name": "A2UI_BOUND_CELLS_SCHEMA",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
+          "name": "A2UI_BOUND_COLUMNS_SCHEMA",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
           "name": "A2UI_CATALOG_SCHEMA",
           "kind": "value",
           "module": "packages/ai/src/a2ui/core/catalog.generated.ts"
@@ -2367,9 +2388,24 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
+          "name": "A2UI_MAX_DEPTH",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2UI_PROFILE_VERSION_PATTERN",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
           "name": "A2UI_SURFACE_SCHEMA_ID",
           "kind": "value",
           "module": "packages/ai/src/a2ui/core/schema.ts"
+        },
+        {
+          "name": "A2UI_TEXT_CHILD",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
           "name": "A2UI_VERSION",
@@ -4122,6 +4158,11 @@
           "module": "packages/ai/src/shimmer.tsx"
         },
         {
+          "name": "SITE_SAFE_UI_BINDINGS",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/site-safe-bindings.ts"
+        },
+        {
           "name": "Snippet",
           "kind": "value",
           "module": "packages/ai/src/snippet.tsx"
@@ -4683,6 +4724,38 @@
           "module": "packages/ai/src/a2ui/a2ui-surface.tsx"
         },
         {
+          "name": "A2uiBinding",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
+          "name": "A2uiBindingData",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiBindingDeclaration",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
+          "name": "A2uiBindingError",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiBindingQuery",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiBindingResolver",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiBindingRule",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2uiBoundColumn",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
           "name": "A2uiCatalog",
           "module": "packages/ai/src/a2ui/ui-catalog.tsx"
         },
@@ -4699,6 +4772,14 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
+          "name": "A2uiCell",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiColumnFormat",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
           "name": "A2uiElement",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
@@ -4711,11 +4792,39 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
+          "name": "A2uiGuidance",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2uiHostType",
+          "module": "packages/ai/src/a2ui/core/host-profile.ts"
+        },
+        {
           "name": "A2uiJson",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
           "name": "A2uiNode",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2uiProfile",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2uiProfileChange",
+          "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+        },
+        {
+          "name": "A2uiProfileChangeKind",
+          "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+        },
+        {
+          "name": "A2uiProfileDiff",
+          "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+        },
+        {
+          "name": "A2uiProfileStamp",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
@@ -4731,6 +4840,38 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
+          "name": "A2uiReferenceKind",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2uiReferenceStatus",
+          "module": "packages/ai/src/a2ui/core/validate.ts"
+        },
+        {
+          "name": "A2uiResolvedBindings",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiResolveOptions",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiSchemaMeta",
+          "module": "packages/ai/src/a2ui/core/schema.ts"
+        },
+        {
+          "name": "A2uiSiteContext",
+          "module": "packages/ai/src/a2ui/core/validate.ts"
+        },
+        {
+          "name": "A2uiSiteProfileOptions",
+          "module": "packages/ai/src/a2ui/core/host-profile.ts"
+        },
+        {
+          "name": "A2uiSlotSchema",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
           "name": "A2uiSurfaceProps",
           "module": "packages/ai/src/a2ui/a2ui-surface.tsx"
         },
@@ -4743,8 +4884,16 @@
           "module": "packages/ai/src/a2ui/a2ui-surface.tsx"
         },
         {
+          "name": "A2uiValidateOptions",
+          "module": "packages/ai/src/a2ui/core/validate.ts"
+        },
+        {
           "name": "A2uiValidation",
           "module": "packages/ai/src/a2ui/core/validate.ts"
+        },
+        {
+          "name": "A2uiVersionStep",
+          "module": "packages/ai/src/a2ui/core/profile-diff.ts"
         },
         {
           "name": "AgentContentProps",
@@ -6809,6 +6958,22 @@
       ],
       "otherExports": [
         {
+          "name": "a2uiReadableVersionPattern",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "a2uiRequiredStamp",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "a2uiRootTypes",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "a2uiTitleMaxLength",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
           "name": "agentMessageVariants",
           "module": "packages/ai/src/message.tsx"
         },
@@ -6819,6 +6984,10 @@
         {
           "name": "booleanFieldSchema",
           "module": "packages/ai/src/message-form-spec.ts"
+        },
+        {
+          "name": "buildA2uiProfileSchema",
+          "module": "packages/ai/src/a2ui/core/schema.ts"
         },
         {
           "name": "buildA2uiSurfaceSchema",
@@ -6863,6 +7032,14 @@
         {
           "name": "defineA2uiType",
           "module": "packages/ai/src/a2ui/ui-catalog.tsx"
+        },
+        {
+          "name": "defineSiteProfile",
+          "module": "packages/ai/src/a2ui/core/host-profile.ts"
+        },
+        {
+          "name": "diffA2uiProfiles",
+          "module": "packages/ai/src/a2ui/core/profile-diff.ts"
         },
         {
           "name": "diffRowVariants",
@@ -6945,6 +7122,10 @@
           "module": "packages/ai/src/message-table-spec.ts"
         },
         {
+          "name": "isProfileVersionStepEnough",
+          "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+        },
+        {
           "name": "lazyMermaid",
           "module": "packages/ai/src/_lazy-mermaid.ts"
         },
@@ -6985,6 +7166,10 @@
           "module": "packages/ai/src/message-form-spec.ts"
         },
         {
+          "name": "parseA2uiNamedFormat",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
           "name": "parseSurfaceJson",
           "module": "packages/ai/src/a2ui/core/complete-json.ts"
         },
@@ -7003,6 +7188,10 @@
         {
           "name": "rollupStatus",
           "module": "packages/ai/src/part-groups.ts"
+        },
+        {
+          "name": "stampProfileVersion",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
           "name": "statusFromToolState",
@@ -15036,6 +15225,301 @@
         "TestResults": "ai-testresults--docs",
         "ToolResultCard": "ai-toolresultcard--docs",
         "TurnStatus": "ai-turnstatus--docs"
+      },
+      "subpaths": {
+        "@elabs-ai/components-ai/a2ui/core": {
+          "components": [
+            {
+              "name": "A2UI_BINDING_LIMITS",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
+              "name": "A2UI_BOUND_CELLS_SCHEMA",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
+              "name": "A2UI_BOUND_COLUMNS_SCHEMA",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
+              "name": "A2UI_CATALOG_SCHEMA",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/catalog.generated.ts"
+            },
+            {
+              "name": "A2UI_CATALOG_VERSION",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/catalog.generated.ts"
+            },
+            {
+              "name": "A2UI_COMMON_PROPS",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2UI_MAX_DEPTH",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2UI_PROFILE_VERSION_PATTERN",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2UI_SURFACE_SCHEMA_ID",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/schema.ts"
+            },
+            {
+              "name": "A2UI_TEXT_CHILD",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2UI_VERSION",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "SITE_SAFE_PROFILE",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/site-safe.generated.ts"
+            }
+          ],
+          "hooks": [],
+          "types": [
+            {
+              "name": "A2uiAction",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiBinding",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
+              "name": "A2uiBindingData",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiBindingDeclaration",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
+              "name": "A2uiBindingError",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiBindingQuery",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiBindingResolver",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiBindingRule",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiBoundColumn",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
+              "name": "A2uiCatalogSchema",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiCatalogTypeSchema",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiCell",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiColumnFormat",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
+              "name": "A2uiElement",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiError",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiErrorCode",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiGuidance",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiHostType",
+              "module": "packages/ai/src/a2ui/core/host-profile.ts"
+            },
+            {
+              "name": "A2uiJson",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiNode",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiProfile",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiProfileChange",
+              "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+            },
+            {
+              "name": "A2uiProfileChangeKind",
+              "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+            },
+            {
+              "name": "A2uiProfileDiff",
+              "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+            },
+            {
+              "name": "A2uiProfileStamp",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiPropSchema",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiPropType",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiPropValue",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiReferenceKind",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiReferenceStatus",
+              "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
+              "name": "A2uiResolvedBindings",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiResolveOptions",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiSchemaMeta",
+              "module": "packages/ai/src/a2ui/core/schema.ts"
+            },
+            {
+              "name": "A2uiSiteContext",
+              "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
+              "name": "A2uiSiteProfileOptions",
+              "module": "packages/ai/src/a2ui/core/host-profile.ts"
+            },
+            {
+              "name": "A2uiSlotSchema",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiSurfaceSpec",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiValidateOptions",
+              "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
+              "name": "A2uiValidation",
+              "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
+              "name": "A2uiVersionStep",
+              "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+            }
+          ],
+          "otherExports": [
+            {
+              "name": "a2uiReadableVersionPattern",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "a2uiRequiredStamp",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "a2uiRootTypes",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "a2uiTitleMaxLength",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "buildA2uiProfileSchema",
+              "module": "packages/ai/src/a2ui/core/schema.ts"
+            },
+            {
+              "name": "buildA2uiSurfaceSchema",
+              "module": "packages/ai/src/a2ui/core/schema.ts"
+            },
+            {
+              "name": "completeJson",
+              "module": "packages/ai/src/a2ui/core/complete-json.ts"
+            },
+            {
+              "name": "defineSiteProfile",
+              "module": "packages/ai/src/a2ui/core/host-profile.ts"
+            },
+            {
+              "name": "diffA2uiProfiles",
+              "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+            },
+            {
+              "name": "invalidNodePaths",
+              "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
+              "name": "isA2uiElement",
+              "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
+              "name": "isProfileVersionStepEnough",
+              "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+            },
+            {
+              "name": "parseA2uiNamedFormat",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
+              "name": "parseSurfaceJson",
+              "module": "packages/ai/src/a2ui/core/complete-json.ts"
+            },
+            {
+              "name": "stampProfileVersion",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "validateA2uiSurface",
+              "module": "packages/ai/src/a2ui/core/validate.ts"
+            }
+          ]
+        }
       }
     },
     "@elabs-ai/components-charts": {
@@ -16300,7 +16784,7 @@
         {
           "name": "StaticChartPreviewProvider",
           "kind": "value",
-          "module": "packages/charts/src/charts/static-chart-preview-context.tsx"
+          "module": "packages/charts/src/charts/static-chart-preview-provider.tsx"
         },
         {
           "name": "STRIP_MAX_ROWS_PER_GROUP",
@@ -18967,6 +19451,10 @@
           "module": "packages/charts/src/charts/chart-config-context.tsx"
         },
         {
+          "name": "StaticChartPreviewProviderProps",
+          "module": "packages/charts/src/charts/static-chart-preview-provider.tsx"
+        },
+        {
           "name": "Status",
           "module": "packages/charts/src/gantt/gantt.tsx"
         },
@@ -21613,7 +22101,7 @@
               "name": "labels",
               "optional": true,
               "type": "BarShowValues",
-              "description": "Print each bar's value as a `HaloText` label (the `text-chart-value` role, 800-weight — lieflat G3 Chunky Bars). `true`/`\"outside\"` place it just past the bar's far end; `\"inside\"` places it just inside. A negative bar's label is signed with a \"−\" (U+2212, not a hyphen) glyph. A bar narrower than `MIN_LABEL_BAR_WIDTH` hides its label rather than shrinking below `text-meta`. Default: off. A {@link BarShowValuesSpec} (RM-110) adds `\"auto\"` placement, hover-only visibility and an explicit `show` on/off. The object form's `placement` defaults to `\"auto\"` (inside when the label fits, else outside) — so `{ show: true }` is NOT the same as `true`, which always places the label outside. In a stack drawn from a layout (percent, diverging, ordered or totalled — RM-113) each segment centres its label whatever the placement, a percent segment prints its share, and a segment shorter than 24 px along the value axis stays unlabelled.",
+              "description": "Print each bar's value as a `HaloText` label (the `text-chart-value` role, 800-weight — lieflat G3 Chunky Bars). `true`/`\"outside\"` place it just past the bar's far end; `\"inside\"` places it just inside. A negative bar's label is signed with a \"−\" (U+2212, not a hyphen) glyph. A bar narrower than `MIN_LABEL_BAR_WIDTH` hides its label rather than shrinking below `text-meta`. Default: off. A {@link BarShowValuesSpec} (RM-110) adds `\"auto\"` placement, hover-only visibility and an explicit `show` on/off. The object form's `placement` defaults to `\"auto\"` (inside when the label fits, else outside) — so `{ show: true }` is NOT the same as `true`, which always places the label outside. In a stack (every `stacked` mode) each segment centres its label whatever the placement, a percent segment prints its share, and a segment shorter than 24 px along the value axis stays unlabelled.",
               "kind": "union"
             },
             {
@@ -25357,7 +25845,7 @@
               "name": "insetBars",
               "optional": true,
               "type": "boolean",
-              "description": "Keep the first and last column inside the plot: the x range is inset by half a slot, so no column runs over an axis. Default `true` — a point scale centres the end columns ON the plot edges and hangs half of each one outside it (a-3). Pass `false` for that older, overhanging geometry.",
+              "description": "Keep the first and last column inside the plot: the x range is inset by half a slot, or by half the bar group when that is wider (at most a quarter of the plot), so no column runs over an axis. Default `true` — a point scale centres the end columns ON the plot edges and hangs half of each one outside it (a-3). Pass `false` for that older, overhanging geometry.",
               "defaultValue": "true",
               "kind": "boolean"
             },
@@ -28753,7 +29241,7 @@
               "name": "showMarkers",
               "optional": true,
               "type": "boolean",
-              "description": "Render scatter-style circle markers at each data point. Default: false",
+              "description": "Render scatter-style circle markers at each data point. Default: false. At high decoration (`--decoration` 8–10) an unset value lets a chart with two or more series add spaced-out markers, whose shapes tell the series apart without colour. `true` or `false` always wins.",
               "defaultValue": "false",
               "kind": "boolean"
             },
@@ -33236,6 +33724,22 @@
             }
           ]
         },
+        "StaticChartPreviewProvider": {
+          "extends": [],
+          "props": [
+            {
+              "name": "children",
+              "optional": false,
+              "type": "ReactNode"
+            },
+            {
+              "name": "width",
+              "optional": true,
+              "type": "number",
+              "description": "The width, in px, every chart inside draws its plot at, without measuring. Set it for output that never hydrates (`react-dom/server` HTML, email, a screenshot). Unset, a chart draws at 640 px until the browser measures its container. The height follows from the chart's own `plotHeight` or aspect ratio."
+            }
+          ]
+        },
         "TreeChart": {
           "extends": [
             "ChartInteractionProps"
@@ -34521,7 +35025,7 @@
               "name": "titlePlacement",
               "optional": true,
               "type": "AxisTitlePlacement",
-              "description": "`\"outside\"` (default) — above the top tick label in the margin; `\"inside\"` — `HaloText` at the top of the axis inside the plot.",
+              "description": "`\"outside\"` (default) — above the top tick label in the margin, or just inside the plot when a thin top margin leaves no room above that label; `\"inside\"` — `HaloText` at the top of the axis inside the plot.",
               "defaultValue": "\"outside\"",
               "kind": "enum"
             },
@@ -38709,6 +39213,14 @@
           "module": "packages/editor/src/diff-editor/index.ts"
         },
         {
+          "name": "DirectiveViewProps",
+          "module": "packages/editor/src/markdown-editor/index.ts"
+        },
+        {
+          "name": "DirectiveViews",
+          "module": "packages/editor/src/markdown-editor/index.ts"
+        },
+        {
           "name": "EditorAction",
           "module": "packages/editor/src/code-editor/index.ts"
         },
@@ -39124,6 +39636,12 @@
               "optional": true,
               "type": "EmbedAssetFn",
               "description": "Host-provided callback for image paste/drop embedding. When set, the editor intercepts paste and drop events that contain image files, shows an inline \"uploading…\" placeholder, calls this function with the `File`, and on resolve inserts `![filename](returnedPath)` in the document. On reject the placeholder is removed and an inline error chip (+ toast) is shown — the document never contains a broken image. If not set, the editor's default paste/drop behavior is unchanged. The library NEVER stores assets — all persistence is the host's responsibility."
+            },
+            {
+              "name": "directiveViews",
+              "optional": true,
+              "type": "DirectiveViews",
+              "description": "Your own React views for markdown directives, by name: `{ kpi: KpiView }` renders `::kpi{…}` and `:::kpi{…}` with `KpiView` instead of the \"unknown block\" alert. A built-in name (`card`, `metric`, …) replaces that view. The view gets {@link DirectiveViewProps} and changes its directive through `updateAttributes`; a directive nobody changes keeps its exact source text. Define view components outside render, or they remount every time. Keyboard: Enter on the selected directive focuses the view's first control, Escape returns to the editor. For the read-only render, register the same name in `MarkdownPreview`'s `extensions`."
             }
           ]
         }
@@ -39155,7 +39673,7 @@
           "antiPatterns": [
             "Passing Monaco a hardcoded theme — the bridge reads the active data-theme tokens; never override it.",
             "Using CodeEditor for read-only display — use CodeBlock (@elabs-ai/components-ai, Shiki) for non-editable code.",
-            "Forgetting the worker setup (import \"@elabs-ai/components-editor/monaco-environment\") — IntelliSense is off without it."
+            "Forgetting the worker setup (import \"@elabs-ai/components-editor/monaco-environment\" in Vite, \"@elabs-ai/components-editor/monaco-environment-url\" in Next.js or webpack) — IntelliSense is off without it."
           ]
         },
         "DecisionCard": {
@@ -39602,6 +40120,14 @@
             {
               "name": "DecisionStatus",
               "module": "packages/editor/src/ai-objects/index.ts"
+            },
+            {
+              "name": "DirectiveViewProps",
+              "module": "packages/editor/src/markdown-editor/index.ts"
+            },
+            {
+              "name": "DirectiveViews",
+              "module": "packages/editor/src/markdown-editor/index.ts"
             },
             {
               "name": "DocumentOutlineProps",
@@ -40559,6 +41085,10 @@
         {
           "name": "FlowEdgePathProps",
           "module": "packages/flow/src/flow-edge-path/flow-edge-path.tsx"
+        },
+        {
+          "name": "FlowEdgeRoute",
+          "module": "packages/flow/src/flow-edge-path/flow-edge-route.ts"
         },
         {
           "name": "FlowEdgeToken",
@@ -46222,7 +46752,7 @@
               "name": "layoutEngine",
               "optional": true,
               "type": "\"dagre\" | \"elk\"",
-              "description": "The layout engine. `\"elk\"` lays the map out with `@elabs-ai/components-flow`'s `layoutFlowElk` — elkjs, an optional peer, loaded lazily on first use; when it is not installed the map falls back to dagre with a development-only warning. @default \"dagre\""
+              "description": "The layout engine. `\"elk\"` lays the map out with `@elabs-ai/components-flow`'s `layoutFlowElk` and draws its orthogonal edge routes — elkjs, an optional peer, loaded lazily on first use; when it is not installed the map falls back to dagre with a development-only warning. An object-centric map takes the positions but keeps its curves. @default \"dagre\""
             }
           ]
         },
@@ -46523,9 +47053,67 @@
         }
       },
       "intent": {
+        "CaseTable": {
+          "purpose": "The cases of an event log as a table, one row per case, with CSV export.",
+          "category": "data",
+          "relationships": {
+            "pairsWith": [
+              "CaseTimeline",
+              "VariantExplorer"
+            ]
+          },
+          "antiPatterns": []
+        },
         "CaseTimeline": {
           "purpose": "One process case as a timeline: each activity as a bar with its duration and the waiting time between activities, for a case drill-down.",
           "category": "chart",
+          "antiPatterns": []
+        },
+        "ConformanceOverlay": {
+          "purpose": "Conformance checking on the process map: where the log fits or breaks the model.",
+          "category": "flow",
+          "relationships": {
+            "pairsWith": [
+              "ViolationList",
+              "HappyPathEditor"
+            ]
+          },
+          "antiPatterns": [
+            "Running `tokenReplay` on every render — memoize it per log and model."
+          ]
+        },
+        "DottedChart": {
+          "purpose": "Every event of an event log as a dot over time, one row per case.",
+          "category": "chart",
+          "relationships": {
+            "pairsWith": [
+              "ProcessMap",
+              "VariantExplorer"
+            ]
+          },
+          "antiPatterns": [
+            "Giving it its own colours — pass the map's `ActivityColorScale`."
+          ]
+        },
+        "HappyPathEditor": {
+          "purpose": "Edits the happy path that conformance checking compares the event log with.",
+          "category": "flow",
+          "relationships": {
+            "pairsWith": [
+              "ConformanceOverlay",
+              "ViolationList"
+            ]
+          },
+          "antiPatterns": []
+        },
+        "PerformanceSpectrum": {
+          "purpose": "How long each case took between activities, as lines over time per segment.",
+          "category": "chart",
+          "relationships": {
+            "pairsWith": [
+              "ProcessMap"
+            ]
+          },
           "antiPatterns": []
         },
         "ProcessActivityNode": {
@@ -46548,6 +47136,16 @@
             "Dropping the printed value and keeping only the fill saturation — saturation is the third channel, never the first.",
             "Hand-rolling a focus ring on it — it composes `FlowNode`, which already owns the compound indicator and the `ring-2 ring-ring` selection ring."
           ]
+        },
+        "ProcessCompare": {
+          "purpose": "Two process maps compared, side by side or superimposed, e.g. before and after.",
+          "category": "flow",
+          "relationships": {
+            "pairsWith": [
+              "AbstractionControls"
+            ]
+          },
+          "antiPatterns": []
         },
         "ProcessMap": {
           "purpose": "Directly-follows process map: activities as nodes, transitions as edges, both painted from one metric choice, with an accessible table twin.",
@@ -46575,6 +47173,16 @@
             "Passing a raw event log on every render — pass `graph` from `discoverGraph` (or memoize the log) so a metric switch never re-runs discovery or the dagre layout."
           ]
         },
+        "ProcessReplay": {
+          "purpose": "Token replay animation: cases move over the process map along a timeline.",
+          "category": "flow",
+          "relationships": {
+            "pairsWith": [
+              "ProcessMap"
+            ]
+          },
+          "antiPatterns": []
+        },
         "ProcessTransitionEdge": {
           "purpose": "One directly-follows relation on the process map: a weighted edge whose width, printed pill and SHAPE (dashed back-edge, closed self-loop) carry the metric.",
           "category": "flow",
@@ -46592,6 +47200,31 @@
             "Suppressing the label pill on a dense map — width alone is a colour-adjacent single channel, and the pill is what makes the reading recoverable.",
             "Distinguishing a back-edge or a self-loop by hue — the shape (dash pattern, closed arc) is the cue that survives greyscale."
           ]
+        },
+        "VariantExplorer": {
+          "purpose": "Ranks an event log's activity sequences (variants) by how many cases follow each.",
+          "category": "data",
+          "relationships": {
+            "pairsWith": [
+              "ProcessMap",
+              "ProcessFilterBar",
+              "CaseTable"
+            ]
+          },
+          "antiPatterns": [
+            "Expecting it to filter the log — the host applies the ids from `onSelect`."
+          ]
+        },
+        "ViolationList": {
+          "purpose": "Conformance deviations by type, with the cases each one affects.",
+          "category": "data",
+          "relationships": {
+            "pairsWith": [
+              "ConformanceOverlay",
+              "HappyPathEditor"
+            ]
+          },
+          "antiPatterns": []
         }
       },
       "stories": {
@@ -54326,7 +54959,7 @@
               "name": "delay",
               "optional": true,
               "type": "number",
-              "description": "ms after mount before the hint appears; skipped entirely when the motion gate is closed. Default 800."
+              "description": "ms the hint's corner must stay on screen before the hint appears; 0 when motion is reduced. Default 800."
             }
           ]
         },
@@ -54806,10 +55439,17 @@
               "from": "NumberInputProps"
             },
             {
+              "name": "precision",
+              "optional": true,
+              "type": "number",
+              "description": "Decimal places the value is rounded to when it is committed. Defaults to what `formatOptions` can show (3 for a plain number, 2 for USD, whole percents), and never fewer than `step` has. Counted on the value, so a percent field that accepts `12.5%` (0.125) needs `3`. Use `0` for whole numbers.",
+              "from": "NumberInputProps"
+            },
+            {
               "name": "formatOptions",
               "optional": true,
               "type": "Intl.NumberFormatOptions",
-              "description": "Intl.NumberFormat options used to format the displayed value.",
+              "description": "Intl.NumberFormat options used to format the displayed value. Typed text is read in the same format: a percent field takes `60` or `60%` as 0.6.",
               "from": "NumberInputProps"
             },
             {
@@ -55459,13 +56099,13 @@
               "name": "label",
               "optional": true,
               "type": "string",
-              "description": "The visible and announced label. Defaults to \"Search\"."
+              "description": "The visible and announced label. Defaults to the localized \"Search\"."
             },
             {
               "name": "shortcut",
               "optional": true,
               "type": "string",
-              "description": "The shortcut hint. Defaults to the platform-correct ⌘ K / Ctrl K."
+              "description": "The shortcut hint. Defaults to ⌘ K on Apple devices and Ctrl K elsewhere."
             }
           ]
         },
@@ -58117,10 +58757,16 @@
               "description": "When true (default), the value is clamped to [min, max] on blur. Clamping does NOT happen per-keystroke — only on blur."
             },
             {
+              "name": "precision",
+              "optional": true,
+              "type": "number",
+              "description": "Decimal places the value is rounded to when it is committed. Defaults to what `formatOptions` can show (3 for a plain number, 2 for USD, whole percents), and never fewer than `step` has. Counted on the value, so a percent field that accepts `12.5%` (0.125) needs `3`. Use `0` for whole numbers."
+            },
+            {
               "name": "formatOptions",
               "optional": true,
               "type": "Intl.NumberFormatOptions",
-              "description": "Intl.NumberFormat options used to format the displayed value."
+              "description": "Intl.NumberFormat options used to format the displayed value. Typed text is read in the same format: a percent field takes `60` or `60%` as 0.6."
             },
             {
               "name": "placeholder",
@@ -58506,6 +59152,12 @@
               "optional": true,
               "type": "boolean",
               "description": "Reveal each direct child in turn (60 ms × `--motion-factor` apart) instead of the whole."
+            },
+            {
+              "name": "onEnter",
+              "optional": true,
+              "type": "() => void",
+              "description": "Called once, the first time any part of the element is on screen — the seam for work that should wait until the content is seen (preload an engine, start a query). It does not depend on the animation: it also fires under reduced motion, and shortly after mount for content that is already on screen. Without `IntersectionObserver` it fires on mount."
             }
           ]
         },
@@ -60049,7 +60701,7 @@
               "name": "name",
               "optional": true,
               "type": "string",
-              "description": "Name forwarded to the underlying input."
+              "description": "Form field name. Each tag submits as its own entry under this name (`formData.getAll(name)`); text not yet added as a tag is not submitted."
             },
             {
               "name": "inputMode",

@@ -36,6 +36,12 @@ import {
   ChartConfigValueProvider,
   useChartConfig,
 } from "./chart-config-context";
+import type { LayoutSize, StaticLayoutSize } from "./layout-size";
+import {
+  isCaptureWindow,
+  useStaticChartWidth,
+  useStaticFirstRender,
+} from "./static-chart-preview-context";
 import {
   isResponsiveByBreakpoint,
   resolveResponsive,
@@ -154,7 +160,12 @@ export function useMeasuredChartBreakpoint<E extends Element = HTMLDivElement>(
 ): { ref: (node: E | null) => void; breakpoint: ChartBreakpoint } {
   const { breakpoint: forced } = useChartConfig();
   const [node, setNode] = useState<E | null>(null);
-  const [measured, setMeasured] = useState<ChartBreakpoint>("wide");
+  // Still mode (#647): the tier of the width the chart draws at, until (or instead of) measuring.
+  const still = useStaticChartWidth();
+  const isStill = still !== null;
+  const [measured, setMeasured] = useState<ChartBreakpoint>(() =>
+    breakpointForWidth(still?.width ?? 0),
+  );
 
   const ref = useCallback(
     (next: E | null) => {
@@ -178,6 +189,7 @@ export function useMeasuredChartBreakpoint<E extends Element = HTMLDivElement>(
   useLayoutEffect(() => {
     if (!node) return undefined;
     const update = (width: number) => {
+      if (isStill && isCaptureWindow()) return;
       const next = breakpointForWidth(width);
       setMeasured((prev) => (prev === next ? prev : next));
     };
@@ -189,9 +201,10 @@ export function useMeasuredChartBreakpoint<E extends Element = HTMLDivElement>(
     });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [node]);
+  }, [node, isStill]);
 
-  return { ref, breakpoint: forced ?? measured };
+  const fixed = still?.fixed ? breakpointForWidth(still.width) : undefined;
+  return { ref, breakpoint: forced ?? fixed ?? measured };
 }
 
 // ── Plot height ──────────────────────────────────────────────────────────────
@@ -467,6 +480,82 @@ export function resolvePlotBoxHeight(
   return aspect === undefined ? undefined : width / aspect;
 }
 
+// ── Still mode (#647) ────────────────────────────────────────────────────────
+
+/** Internal: the plot size a still chart draws at, published by its plot box to `ChartParentSize`. */
+export const StaticPlotSizeContext = createContext<StaticLayoutSize | null>(null);
+
+/** The px height a resolved plot box style gives a box `width` wide; no height of its own → 2:1. */
+function plotBoxHeightPx(style: CSSProperties, width: number): number {
+  if (typeof style.height === "number") return style.height;
+  const aspect = cssAspect(style.aspectRatio);
+  if (aspect !== undefined) return width / aspect;
+  return typeof style.minHeight === "number" ? style.minHeight : width / 2;
+}
+
+/** `box` less the px padding of `style` (one to four lengths, as `marginPaddingStyle` writes). */
+function insideStaticPadding(box: LayoutSize, style: CSSProperties): LayoutSize {
+  if (style.padding === undefined) return box;
+  const [top = 0, right = top, bottom = top, left = right] = String(style.padding)
+    .split(" ")
+    .map((part) => parseFloat(part) || 0);
+  return {
+    width: Math.max(0, box.width - left - right),
+    height: Math.max(0, box.height - top - bottom),
+  };
+}
+
+function useStaticSizeOfStyle(style: CSSProperties | undefined): StaticLayoutSize | null {
+  const still = useStaticChartWidth();
+  const outer = useContext(StaticPlotSizeContext);
+  const width =
+    typeof style?.width === "number" ? style.width : (outer?.width ?? still?.width ?? 0);
+  const size =
+    still && style
+      ? insideStaticPadding({ width, height: plotBoxHeightPx(style, width) }, style)
+      : null;
+  const fixed = still?.fixed ?? false;
+  const w = size?.width;
+  const h = size?.height;
+  return useMemo(
+    () => (w === undefined || h === undefined ? null : { width: w, height: h, fixed }),
+    [w, h, fixed],
+  );
+}
+
+/**
+ * Internal: the size a chart that measures its OWN plot box draws at in still mode, for
+ * `useLayoutMeasure({ staticSize })`. `null` outside still mode. Takes the same `plotBox`
+ * the chart hands `ChartPlotRoot`.
+ */
+export function useStaticPlotSize(plotBox: ChartPlotBoxInput): StaticLayoutSize | null {
+  const still = useStaticChartWidth();
+  const { breakpoint: forced } = useChartConfig();
+  const framePlotHeight = useContext(ChartFramePlotHeightContext);
+  const hostPlotHeight = useChartHostPlotHeight();
+  return useStaticSizeOfStyle(
+    still
+      ? resolvePlotBoxStyle(
+          { ...plotBox, framePlotHeight, hostPlotHeight },
+          forced ?? breakpointForWidth(still.width),
+        )
+      : undefined,
+  );
+}
+
+/**
+ * A plot root's own width style in still mode: the width its marks are drawn for, so the box
+ * and the drawing agree. Released on mount unless the provider fixed the width; from then on
+ * the drawing must not hold a shrink-to-fit parent (a grid track) at that first width.
+ */
+export function useStaticRootWidth(): CSSProperties | undefined {
+  const still = useStaticChartWidth();
+  const outer = useContext(StaticPlotSizeContext);
+  const first = useStaticFirstRender();
+  if (!still || outer) return undefined;
+  return still.fixed || first ? { width: still.width } : { contain: "inline-size" };
+}
+
 export interface ChartPlotRootProps extends HTMLAttributes<HTMLDivElement> {
   /** Omit when the plot box is a descendant (`ChartPlotBox`) or data-derived. */
   plotBox?: ChartPlotBoxInput;
@@ -495,6 +584,10 @@ export const ChartPlotRoot = forwardRef<HTMLDivElement, ChartPlotRootProps>(func
     : fillsFrame && (hostPlotHeight ?? framePlotHeight) === "fill"
       ? { height: "100%" }
       : undefined;
+  const staticWidth = useStaticRootWidth();
+  const staticSize = useStaticSizeOfStyle(
+    plotBox ? { ...boxStyle, ...definedStyle(style) } : undefined,
+  );
   return createElement(
     "div",
     {
@@ -507,9 +600,19 @@ export const ChartPlotRoot = forwardRef<HTMLDivElement, ChartPlotRootProps>(func
       // container that goes through this root gets the house ring instead.
       className: props.tabIndex === 0 ? cn("focus-ring", props.className) : props.className,
       "data-chart-breakpoint": breakpoint,
-      style: { ...boxStyle, ...definedStyle(style) },
+      style: {
+        ...boxStyle,
+        ...definedStyle(style),
+        ...(typeof style?.width === "number" ? undefined : staticWidth),
+      },
     },
-    createElement(ChartBreakpointScope, { breakpoint }, children),
+    createElement(
+      ChartBreakpointScope,
+      { breakpoint },
+      staticSize
+        ? createElement(StaticPlotSizeContext.Provider, { value: staticSize }, children)
+        : children,
+    ),
   );
 });
 
@@ -520,7 +623,7 @@ export const ChartPlotRoot = forwardRef<HTMLDivElement, ChartPlotRootProps>(func
 export const ChartPlotBox = forwardRef<
   HTMLDivElement,
   ChartPlotRootProps & { plotBox: ChartPlotBoxInput }
->(function ChartPlotBox({ plotBox, style, ...props }, ref) {
+>(function ChartPlotBox({ plotBox, style, children, ...props }, ref) {
   const breakpoint = useChartBreakpoint();
   const framePlotHeight = useContext(ChartFramePlotHeightContext);
   const hostPlotHeight = useChartHostPlotHeight();
@@ -533,9 +636,16 @@ export const ChartPlotBox = forwardRef<
     (hostPlotHeight ?? framePlotHeight) === "fill" && boxStyle.minHeight === undefined
       ? { minHeight: 0 }
       : undefined;
-  return createElement("div", {
-    ...props,
-    ref,
-    style: { ...boxStyle, ...fillShrink, ...definedStyle(style) },
-  });
+  const staticSize = useStaticSizeOfStyle({ ...boxStyle, ...definedStyle(style) });
+  return createElement(
+    "div",
+    {
+      ...props,
+      ref,
+      style: { ...boxStyle, ...fillShrink, ...definedStyle(style) },
+    },
+    staticSize
+      ? createElement(StaticPlotSizeContext.Provider, { value: staticSize }, children)
+      : children,
+  );
 });

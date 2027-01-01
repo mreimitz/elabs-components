@@ -25,7 +25,7 @@ const copy = startCopy;
 
 export const metadata: Metadata = {
   title: copy.pageTitle,
-  description: copy.pageDescription,
+  description: copy.metaDescription,
   alternates: { canonical: "/start" },
 };
 
@@ -92,7 +92,7 @@ export default function StartPage() {
               <h2 className="text-title text-foreground">{copy.connect.title}</h2>
               <p className="max-w-prose text-body text-muted-foreground">{copy.connect.lead}</p>
             </div>
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <Card className="lg:col-span-2">
                 <CardHeader>
                   <CardTitle>{copy.connect.mcpTitle}</CardTitle>

@@ -53,6 +53,8 @@ export interface ThemeSwatch {
   label: string;
   primary: string | null;
   background: string | null;
+  /** The family's own text colour: what the share image draws its words in (#502). */
+  foreground: string | null;
   /** The family's own `--chart-1` (RM-103 W5-B, #586): a second, more saturated colour
    * alongside `primary` so the nine swatch cards read apart even though `background` is
    * deliberately near-white/near-black in every family. */

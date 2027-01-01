@@ -62,30 +62,6 @@ function examplesFor(format: Format): SpecPlaygroundExample[] {
   }));
 }
 
-// ── The one enter-viewport gate: Monaco and the A2UI module both fetch behind it ────────────
-
-/** Fires once `target` enters the viewport and stays true for good — no IntersectionObserver
- *  (SSR, or a browser without one) falls straight to "entered" instead of never firing. */
-function useOnEnter(target: React.RefObject<HTMLElement | null>): boolean {
-  const [entered, setEntered] = useState(false);
-  useEffect(() => {
-    if (entered) return;
-    const el = target.current;
-    if (!el || typeof IntersectionObserver === "undefined") {
-      setEntered(true);
-      return;
-    }
-    const observer = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
-      observer.disconnect();
-      setEntered(true);
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [target, entered]);
-  return entered;
-}
-
 // ── A2UI: the catalog schema, `A2uiSurface` and `validateA2uiSurface`, loaded on enter ──────
 
 type A2uiModule = Pick<
@@ -129,11 +105,12 @@ const MonacoEditor = dynamic(
   { ssr: false },
 );
 
-/** Fetch the editor chunk AND Monaco itself; rejects if either request fails. */
+/** Fetch the editor chunk, Monaco itself and its worker setup; rejects if any request fails. */
 const preloadMonaco = () =>
   Promise.all([
     import("@elabs-ai/components-editor"),
     import("@elabs-ai/components-editor/monaco"),
+    import("@elabs-ai/components-editor/monaco-environment-url"),
   ]);
 
 type EditorState = "textarea" | "loading" | "monaco";
@@ -282,8 +259,8 @@ function FormatHeader({ format, group }: { format: Format; group: "a2ui" }) {
 }
 
 export function EmitUiSection() {
-  const sectionRef = useRef<HTMLElement>(null);
-  const entered = useOnEnter(sectionRef);
+  // The one enter-viewport gate: Monaco and the A2UI module both fetch behind it.
+  const [entered, setEntered] = useState(false);
   const editor = useMonacoOnEnter(entered);
   const monaco = editor === "monaco";
   const a2ui = useA2uiOnEnter(entered);
@@ -294,8 +271,8 @@ export function EmitUiSection() {
 
   return (
     <RevealOnEnter
-      ref={sectionRef}
       as="section"
+      onEnter={() => setEntered(true)}
       id="emit-ui"
       aria-labelledby="emit-ui-heading"
       data-editor={editor}

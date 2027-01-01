@@ -2,6 +2,8 @@
 
 import { getChartChildComponentName } from "./chart-defs";
 import { ChartParentSize } from "./chart-parent-size";
+import { StaticPlotSizeContext, useStaticRootWidth } from "./chart-breakpoint";
+import { useStaticChartWidth } from "./static-chart-preview-context";
 import { motion, type Transition } from "motion/react";
 import { REDUCED_MOTION_ENTER_TRANSITION } from "./animation";
 import { useStillEntrance } from "./use-still-entrance";
@@ -803,6 +805,17 @@ function GaugeInner({
   );
 }
 
+/** The plot box below, in px, for still mode (#647): `max-w-[560px]`, `aspect-[21/16]`. */
+function useStaticGaugeSize(minWidth: number) {
+  const still = useStaticChartWidth();
+  const width = still ? Math.min(560, Math.max(minWidth, still.width)) : 0;
+  const fixed = still?.fixed ?? false;
+  return useMemo(
+    () => (width > 0 ? { width, height: (width * 16) / 21, fixed } : null),
+    [width, fixed],
+  );
+}
+
 /** The gauge itself, under its `messages` scope; `Gauge` below maps the old names first. */
 function GaugeBody({
   width: widthProp,
@@ -843,6 +856,8 @@ function GaugeBody({
     tabIndex,
     descId,
   } = useChartA11yContainerProps(accessibleLabel, resolvedDescription);
+  const staticSize = useStaticGaugeSize(minWidth);
+  const staticRootWidth = useStaticRootWidth();
 
   if (widthProp != null && heightProp != null) {
     return (
@@ -872,25 +887,27 @@ function GaugeBody({
       aria-label={ariaLabel}
       className={cn("relative w-full max-w-full", className)}
       role={role}
-      style={{ minWidth }}
+      style={{ minWidth, ...staticRootWidth }}
       tabIndex={tabIndex}
     >
       <ChartA11yLabel descId={descId} description={resolvedDescription} />
       <div className="mx-auto aspect-[21/16] w-full max-w-[560px]">
-        <ChartParentSize>
-          {({ width, height }) =>
-            width > 0 && height > 0 ? (
-              <GaugeInner
-                height={height}
-                target={target}
-                thresholds={thresholds}
-                value={value}
-                width={width}
-                {...props}
-              />
-            ) : null
-          }
-        </ChartParentSize>
+        <StaticPlotSizeContext.Provider value={staticSize}>
+          <ChartParentSize>
+            {({ width, height }) =>
+              width > 0 && height > 0 ? (
+                <GaugeInner
+                  height={height}
+                  target={target}
+                  thresholds={thresholds}
+                  value={value}
+                  width={width}
+                  {...props}
+                />
+              ) : null
+            }
+          </ChartParentSize>
+        </StaticPlotSizeContext.Provider>
       </div>
     </div>
   );

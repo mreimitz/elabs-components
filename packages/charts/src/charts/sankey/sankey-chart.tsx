@@ -2,6 +2,7 @@
 
 import { localPoint } from "@visx/event";
 import { ChartParentSize } from "../chart-parent-size";
+import { useStaticChartPreview } from "../static-chart-preview-context";
 import { sankey, sankeyCenter, sankeyLinkHorizontal } from "@visx/sankey";
 import type { Transition } from "motion/react";
 import {
@@ -280,7 +281,8 @@ const SankeyChartCore = memo(function SankeyChartCore({
   mode,
 }: SankeyChartInnerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [isLoaded, setIsLoaded] = useState(false);
+  const still = useStaticChartPreview();
+  const [isLoaded, setIsLoaded] = useState(still);
   const [revealEpoch, setRevealEpoch] = useState(0);
   const [internalHoveredNodeIndex, setInternalHoveredNodeIndex] = useState<number | null>(null);
   const isNodeHoverControlled = hoveredNodeIndexProp !== undefined;
@@ -313,13 +315,17 @@ const SankeyChartCore = memo(function SankeyChartCore({
 
   // revealSignature replays enter.
   useEffect(() => {
+    if (still) {
+      setIsLoaded(true);
+      return;
+    }
     setRevealEpoch((n) => n + 1);
     setIsLoaded(false);
     const timeout = setTimeout(() => {
       setIsLoaded(true);
     }, animationDuration);
     return () => clearTimeout(timeout);
-  }, [animationDuration, revealSignature]);
+  }, [animationDuration, revealSignature, still]);
 
   // Threads mode (RM-037): the LAYOUT still runs on an aggregate hop-count of
   // every thread, so node x0/x1/y0/y1 are identical to what a plain aggregate

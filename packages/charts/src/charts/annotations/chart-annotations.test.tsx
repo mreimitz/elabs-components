@@ -1,5 +1,5 @@
 import { cleanup, render } from "@testing-library/react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("../chart-parent-size", () => {
@@ -290,6 +290,61 @@ describe("the annotations prop on LineChart", () => {
     );
     expect(slot(container, "chart-annotations-host")).toHaveLength(0);
     expect(slot(container, "annotation-key")).toHaveLength(0);
+  });
+});
+
+// jsdom has no layout: these pin the wrapper's style contract only. The measured
+// proof is the `ParentSizedHeight` story.
+describe("the annotations wrapper around a chart sized by its parent", () => {
+  const Chart = (props: Partial<ComponentProps<typeof LineChart>>) => (
+    <LineChart
+      accessibleLabel="Bikes"
+      annotations={BIKES_ANNOTATIONS}
+      data={BIKES_DATA}
+      xDataKey="date"
+      {...props}
+    >
+      <Line dataKey="paris" />
+    </LineChart>
+  );
+  const host = (root: HTMLElement) =>
+    root.querySelector('[data-slot="chart-annotations-host"]') as HTMLElement;
+
+  const inner = (root: HTMLElement) => host(root).firstElementChild as HTMLElement;
+  const plot = (root: HTMLElement) => inner(root).firstElementChild as HTMLElement;
+
+  it.each([
+    ["style.height", { style: { height: "100%" } }, "100%"],
+    ["a calc() of a percentage", { style: { height: "calc(100% - 8px)" } }, "calc(100% - 8px)"],
+    ["a fraction class", { className: "h-1/2" }, "50%"],
+    ["an arbitrary percentage", { className: "h-[80%]" }, "80%"],
+  ])("takes the parent's share for %s and hands the plot all of it", (_, props, height) => {
+    const { container } = render(<Chart {...props} />);
+    expect(host(container).style.height).toBe(height);
+    expect(inner(container).className).toContain("flex-1");
+    expect(plot(container).style.height).toBe("100%");
+  });
+
+  it.each(["h-full", "md:h-full", "size-full"])(
+    "restates %s on the wrapper, leaving its variant to CSS",
+    (className) => {
+      const { container } = render(<Chart className={className} />);
+      expect(host(container).className.split(" ")).toContain(className);
+      expect(inner(container).className).toContain("flex-1");
+    },
+  );
+
+  it.each([
+    ["no height", {}],
+    ["a px height", { style: { height: 320 } }],
+    ["min-h-full", { className: "min-h-full" }],
+    ["a fixed height class", { className: "h-64" }],
+    ["a px height over h-full", { className: "h-full", style: { height: 320 } }],
+  ])("leaves the wrapper content-sized for %s", (_, props) => {
+    const { container } = render(<Chart {...props} />);
+    expect(host(container).className).not.toContain("h-full");
+    expect(host(container).style.height).toBe("");
+    expect(host(container).firstElementChild?.hasAttribute("data-chart-breakpoint")).toBe(true);
   });
 });
 

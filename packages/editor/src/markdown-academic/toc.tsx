@@ -7,10 +7,17 @@
  * uses — no second parser) for slugs + levels, and renders a quiet nav list of
  * same-page anchor links. `MarkdownPreview` provides the outline through
  * `TocProvider`; it also stamps the matching `id` on each rendered heading
- * (`useHeadingId`) so the links resolve.
+ * (`HeadingIdProvider` + `useHeadingId`) so the links resolve.
  */
 import { cn } from "@elabs-ai/components-ui/lib/cn";
-import { createContext, forwardRef, useContext, type HTMLAttributes } from "react";
+import {
+  createContext,
+  forwardRef,
+  useContext,
+  useMemo,
+  type HTMLAttributes,
+  type ReactNode,
+} from "react";
 
 import type { MarkdownOutlineItem } from "../markdown-outline";
 
@@ -18,30 +25,42 @@ import type { MarkdownOutlineItem } from "../markdown-outline";
 // keeps the classes). Index = heading depth relative to the shallowest in view.
 const INDENT = ["ps-0", "ps-3", "ps-6", "ps-9", "ps-12", "ps-12"] as const;
 
-interface TocState {
-  items: MarkdownOutlineItem[];
-  /** Heading slug keyed by 1-based start line (frontmatter-stripped coords). */
-  idByLine: Map<number, string>;
-}
+/** Outline items for a `::toc` block; `null` when the preview's TOC is off. */
+const TocContext = createContext<MarkdownOutlineItem[] | null>(null);
 
-const TocContext = createContext<TocState | null>(null);
+const NO_IDS: ReadonlyMap<number, string> = new Map();
+
+/** Heading id keyed by 1-based start line (frontmatter-stripped coords). */
+const HeadingIdContext = createContext<ReadonlyMap<number, string>>(NO_IDS);
 
 export interface TocProviderProps {
   items: MarkdownOutlineItem[];
-  children: React.ReactNode;
+  children: ReactNode;
 }
 
 export function TocProvider({ items, children }: TocProviderProps) {
-  const idByLine = new Map<number, string>();
-  for (const it of items) idByLine.set(it.line, it.id);
-  return <TocContext.Provider value={{ items, idByLine }}>{children}</TocContext.Provider>;
+  return <TocContext.Provider value={items}>{children}</TocContext.Provider>;
+}
+
+export interface HeadingIdProviderProps {
+  /** Headings to stamp. Empty resets the ids for an embedded document. */
+  items: readonly MarkdownOutlineItem[];
+  children: ReactNode;
+}
+
+/**
+ * The heading ids of ONE document. Ids are looked up by line, so every nested
+ * document (an embed, an iteration cell) needs its own provider.
+ */
+export function HeadingIdProvider({ items, children }: HeadingIdProviderProps) {
+  const idByLine = useMemo(() => new Map(items.map((it) => [it.line, it.id])), [items]);
+  return <HeadingIdContext.Provider value={idByLine}>{children}</HeadingIdContext.Provider>;
 }
 
 /** The heading `id` for a 1-based source line, or `undefined`. */
 export function useHeadingId(line: number | undefined): string | undefined {
-  const ctx = useContext(TocContext);
-  if (line == null || !ctx) return undefined;
-  return ctx.idByLine.get(line);
+  const idByLine = useContext(HeadingIdContext);
+  return line == null ? undefined : idByLine.get(line);
 }
 
 export interface MarkdownTableOfContentsProps extends Omit<
@@ -68,7 +87,7 @@ export const MarkdownTableOfContents = forwardRef<HTMLElement, MarkdownTableOfCo
     ref,
   ) {
     const ctx = useContext(TocContext);
-    const source = items ?? ctx?.items ?? [];
+    const source = items ?? ctx ?? [];
     const list = source.filter((it) => it.level <= maxLevel);
     if (list.length === 0) return null;
 

@@ -185,7 +185,7 @@ export function MailReadingPane({
                 own, and `max-w-prose` caps the column without wrapping it. */}
             <div className="flex max-w-prose flex-col gap-4 break-words text-body text-foreground">
               {message.body.split("\n\n").map((paragraph, index) => (
-                // eslint-disable-next-line react/no-array-index-key -- paragraphs have no id; order IS their identity
+                // Paragraphs have no id; their order is their identity.
                 <p key={index}>{paragraph}</p>
               ))}
             </div>

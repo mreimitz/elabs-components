@@ -166,6 +166,9 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // e.g. "Sources 3 items") and its default empty-state copy.
   "ui.contextRail.sectionCount": { one: "{count} item", other: "{count} items" },
   "ui.contextRail.empty": "No sections",
+  "ui.contextRail.description": "Displays the context rail’s expanded content.",
+  "ui.commandTrigger.label": "Search",
+  "ui.skipLink.label": "Skip to main content",
   // SideDock's resize handle — its sr-only label and its live width readout.
   "ui.sideDock.resize": "Resize",
   "ui.sideDock.widthValue": { one: "{size} pixel", other: "{size} pixels" },
@@ -992,8 +995,8 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // The three attachment errors are the only @elabs-ai/components-ai strings a user reads as a
   // SYSTEM MESSAGE rather than a control label — they are the reason this bundle
   // grew beyond the generic set.
-  "ai.promptInput.errorAccept": "No files match the accepted types.",
-  "ai.promptInput.errorMaxFileSize": "All files exceed the maximum size.",
+  "ai.promptInput.errorAccept": "Files of an unsupported type were not added.",
+  "ai.promptInput.errorMaxFileSize": "Files over the maximum size were not added.",
   "ai.promptInput.errorMaxFiles": "Too many files. Some were not added.",
   "ai.promptInput.placeholder": "What would you like to know?",
   "ai.promptInput.uploadFiles": "Upload files",
@@ -1064,8 +1067,8 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   "ai.audioVisualizer.silent": "No input detected",
   "ai.audioVisualizer.active": "Microphone active",
   "ai.selectionToolbar.label": "Selection actions",
-  "ai.webPreview.urlPlaceholder": "Enter URL...",
-  "ai.micSelector.searchPlaceholder": "Search microphones...",
+  "ai.webPreview.urlPlaceholder": "Enter URL…",
+  "ai.micSelector.searchPlaceholder": "Search microphones…",
   "ai.messageForm.selectPlaceholder": "Select…",
   "ai.messageForm.label": "Form",
   "ai.messageTable.label": "Data table",
@@ -1189,6 +1192,7 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // A2UI surface (D2 — an agent-designed screen rendered from data)
   "ai.a2ui.loading": "Loading surface…",
   "ai.a2ui.invalid": "This surface can’t be shown — it doesn’t match the catalog.",
+  "ai.a2ui.dataUnavailable": "This data isn’t available right now.",
   "ai.a2ui.moreErrors": { one: "…and {count} more problem", other: "…and {count} more problems" },
   // FileTree's expand/collapse chevron control.
   "ai.fileTree.expandFolder": "Expand {name}",

@@ -46,4 +46,34 @@ describe("parseMarkdownOutline", () => {
   it("returns [] for heading-free documents", () => {
     expect(parseMarkdownOutline("just text\n\nmore text")).toEqual([]);
   });
+
+  it("#671 — `{#id}` is the heading's id, not its text", () => {
+    expect(parseMarkdownOutline("## Costs {#budget}\n\n## *Big* plan ## \n")).toEqual([
+      { id: "budget", text: "Costs", level: 2, line: 1 },
+      { id: "big-plan", text: "Big plan", level: 2, line: 3 },
+    ]);
+    expect(parseMarkdownOutline("## Costs {#my_id} ##")[0]).toMatchObject({
+      id: "my_id",
+      text: "Costs",
+    });
+  });
+
+  it("#671 — `{#id}` in a code span or fence is left alone", () => {
+    const doc = "## Use `{#x}`\n\n````md\n```\n## A {#real}\n```\n````\n\n## B {#real}\n";
+    expect(parseMarkdownOutline(doc).map((i) => [i.id, i.text])).toEqual([
+      ["use-x", "Use {#x}"],
+      ["real", "B"],
+    ]);
+  });
+
+  it("#671 — reads a file with Windows line endings the same way", () => {
+    const doc = "# A\n\n```sh\n# not a heading\n```\n\n## B {#b_id}\n\n## C ##\n";
+    const crlf = parseMarkdownOutline(doc.replaceAll("\n", "\r\n"));
+    expect(crlf.map((i) => [i.id, i.text])).toEqual([
+      ["a", "A"],
+      ["b_id", "B"],
+      ["c", "C"],
+    ]);
+    expect(crlf).toEqual(parseMarkdownOutline(doc));
+  });
 });

@@ -64,6 +64,10 @@ import {
   useLocale,
 } from "@elabs-ai/components-ui";
 import {
+  useStaticChartPreview,
+  useStaticFirstRender,
+} from "../charts/static-chart-preview-context";
+import {
   ChartFrameChromeTitleContext,
   ChartFrameProvider,
   useChartFrame,
@@ -118,6 +122,9 @@ import {
 
 /** The body box of a frame whose content does not size itself (pre-ADR 0039 default). */
 const BOUNDED_BODY_HEIGHT = 260;
+
+/** A view's entrance (first show, chart/table flip); left out in still mode (#647). */
+const VIEW_ENTER_CLASS = "animate-in fade-in-0 zoom-in-95 motion-reduce:animate-none";
 
 // ── Minimal local CSV serializer (RFC 4180 + injection guard) ─────────────────
 // The canonical reusable version lives in @elabs-ai/components-data (`toCsv`). This local
@@ -463,6 +470,7 @@ function ChartFrameModal({
   const { t } = useLocale();
   // The inline toolbar collapsed to Expand at a small density tier (#444): the
   // actions it dropped (table flip, CSV, exports) live here instead.
+  const still = useStaticChartPreview();
   const toolbarCollapsed = useToolbarCollapsed();
   const hasMovedActions = meta.features.some((f) => f !== "expand");
 
@@ -497,10 +505,7 @@ function ChartFrameModal({
               <ChartFrameToolbar placement="expanded" />
             </div>
           ) : null}
-          <div
-            key={state.view}
-            className="min-h-0 flex-1 animate-in fade-in-0 zoom-in-95 motion-reduce:animate-none"
-          >
+          <div key={state.view} className={cn("min-h-0 flex-1", !still && VIEW_ENTER_CLASS)}>
             {state.view === "table" ? (
               renderTable(rows, columns)
             ) : (
@@ -880,6 +885,34 @@ const OVERFLOW_CONTENT_BOXES = "svg:not(svg svg), canvas, table";
 const isContentBox = (node: Node) =>
   node instanceof HTMLElement || (node instanceof SVGSVGElement && !node.ownerSVGElement);
 
+/**
+ * Reports whether `el` scrolls, now and on every later size change.
+ *
+ * The body and its wrapper are both 100% boxes, so neither resizes when only the
+ * content does: a chart redraws its <svg> at the new width a beat after the body
+ * shrank, and the overflow that measured true a moment earlier is gone with no resize
+ * to report it. So the content boxes that set the scroll size are observed too: the
+ * children the caller handed in, drawings, canvases, tables. `refresh` picks up new
+ * ones as the content mounts.
+ */
+function watchOverflow(el: HTMLElement, report: (overflowing: boolean) => void) {
+  if (typeof ResizeObserver === "undefined") return { refresh: () => {}, disconnect: () => {} };
+  const measure = () =>
+    report(el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight);
+  const observer = new ResizeObserver(measure);
+  const refresh = () => {
+    observer.disconnect();
+    observer.observe(el);
+    const wrapper = el.firstElementChild;
+    if (wrapper) observer.observe(wrapper);
+    for (const box of wrapper?.children ?? []) observer.observe(box);
+    for (const box of el.querySelectorAll(OVERFLOW_CONTENT_BOXES)) observer.observe(box);
+    measure();
+  };
+  refresh();
+  return { refresh, disconnect: () => observer.disconnect() };
+}
+
 // Inner component that consumes the context (avoids provider/consumer in the
 // same render function).
 interface ChartFrameInnerProps extends Omit<HTMLAttributes<HTMLDivElement>, "title" | "children"> {
@@ -1040,27 +1073,22 @@ const ChartFrameInner = forwardRef<HTMLDivElement, ChartFrameInnerProps>(functio
 
   // Registers whether the chart body currently renders an <svg> — the
   // export-svg/export-png toolbar controls read this off `state.hasSvg`
-  // (RM-042). Re-checked on every commit that could change it (view flip,
-  // loading toggle, or the chart's own children re-rendering) and, since a
-  // chart family may mount its <svg> asynchronously, on any DOM mutation
-  // inside the body while chart view is active.
+  // (RM-042). Re-checked on a view flip or loading toggle and, since a chart
+  // family may mount its <svg> asynchronously, by the frame's body observer
+  // below whenever a box enters or leaves the body.
+  const syncHasSvgRef = useRef<(() => void) | null>(null);
   useEffect(() => {
-    const container = refs.chartBody.current;
-    if (!container) {
-      actions.setHasSvg(false);
-      return;
-    }
-    const update = () => actions.setHasSvg(hasChartSvg(container));
+    const update = () => actions.setHasSvg(hasChartSvg(refs.chartBody.current));
     update();
-    const observer = new MutationObserver(update);
-    observer.observe(container, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, [actions, refs.chartBody, state.view, loading, children]);
+    syncHasSvgRef.current = update;
+  }, [actions, refs.chartBody, state.view, loading, chrome]);
 
   // RM-117 altText: the chart figure's description when it has none; with no
   // chart figure at all, the chart body becomes the figure it describes.
   const altId = useId();
   const [altTarget, setAltTarget] = useState<"chart" | "frame" | "none">("none");
+  // The live re-check, for the frame's body observer below; null with no `altText` to place.
+  const syncAltTextRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     const container = refs.chartBody.current;
     if (!altText || !container || state.view !== "chart") {
@@ -1068,32 +1096,38 @@ const ChartFrameInner = forwardRef<HTMLDivElement, ChartFrameInnerProps>(functio
       return undefined;
     }
     let wired: Element | null = null;
+    // Only ever takes back the frame's own id: the chart may have set its own since.
+    const release = () => {
+      if (wired?.getAttribute("aria-describedby") === altId) {
+        wired.removeAttribute("aria-describedby");
+      }
+      wired = null;
+    };
     const update = () => {
       const figure = container.querySelector('[role="figure"]');
-      if (wired && wired !== figure) {
-        wired.removeAttribute("aria-describedby");
-        wired = null;
-      }
+      if (wired && wired !== figure) release();
       if (!figure) {
         setAltTarget("frame");
         return;
       }
-      if (figure === wired || !figure.hasAttribute("aria-describedby")) {
-        figure.setAttribute("aria-describedby", altId);
+      const describedBy = figure.getAttribute("aria-describedby");
+      if (describedBy === null || describedBy === altId) {
+        // Written only when missing: the write is itself a mutation the observer reports.
+        if (describedBy === null) figure.setAttribute("aria-describedby", altId);
         wired = figure;
         setAltTarget("chart");
         return;
       }
+      wired = null;
       setAltTarget("none");
     };
     update();
-    const observer = new MutationObserver(update);
-    observer.observe(container, { childList: true, subtree: true });
+    syncAltTextRef.current = update;
     return () => {
-      observer.disconnect();
-      wired?.removeAttribute("aria-describedby");
+      syncAltTextRef.current = null;
+      release();
     };
-  }, [altText, altId, refs.chartBody, state.view, loading, children]);
+  }, [altText, altId, refs.chartBody, state.view, loading, chrome]);
 
   // A tile without a plot height fills its host (#444). Every other frame is
   // as tall as its content: the chart sizes its own plot (ADR 0039 §3).
@@ -1124,6 +1158,9 @@ const ChartFrameInner = forwardRef<HTMLDivElement, ChartFrameInnerProps>(functio
   // children, a canvas plot such as the process DottedChart, the table flip —
   // keeps the bounded body box it always had: `plotHeight` (or the deprecated
   // `height`), else 260 px.
+  // A still server render cannot learn who registered, so it lets the content size the body.
+  const still = useStaticChartPreview();
+  const stillFirst = useStaticFirstRender();
   const [plotConsumers, setPlotConsumers] = useState(0);
   const registerPlotConsumer = useCallback(() => {
     setPlotConsumers((n) => n + 1);
@@ -1137,40 +1174,44 @@ const ChartFrameInner = forwardRef<HTMLDivElement, ChartFrameInnerProps>(functio
           { plotHeight, defaultPlotHeight: DEFAULT_CHART_PLOT_HEIGHT },
           breakpoint,
         )
-      : plotConsumers > 0
+      : plotConsumers > 0 || stillFirst
         ? undefined
         : resolvePlotBoxStyle({ plotHeight, defaultPlotHeight: BOUNDED_BODY_HEIGHT }, breakpoint);
 
+  // The frame's ONE body observer (RM-241). It watches the scroll box, which
+  // outlives a view flip, a loading toggle and every re-render of `children`, so
+  // it is built once per box (only a `chrome` change swaps the box) and serves
+  // the three things that depend on what the chart mounted: the export
+  // controls, the alt text and the overflow tab stop. It reaches the first two
+  // through refs: rebuilding it because a callback changed would drop the
+  // mutations of that same commit, which are still queued when effects run.
   useEffect(() => {
     const el = bodyScrollRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return undefined;
-    const measure = () => {
-      const next = el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight;
-      setOverflowing((prev) => (prev === next ? prev : next));
-    };
-    const observer = new ResizeObserver(measure);
-    // The body and its wrapper are both 100% boxes, so neither resizes when only the
-    // content does: a chart redraws its <svg> at the new width a beat after the body
-    // shrank, and the overflow that measured true a moment earlier is gone with no resize
-    // to report it. Observe the content boxes that set the scroll size too — drawings,
-    // canvases, tables — and pick up new ones as the content mounts.
-    const watch = () => {
-      observer.disconnect();
-      observer.observe(el);
-      if (el.firstElementChild) observer.observe(el.firstElementChild);
-      for (const box of el.querySelectorAll(OVERFLOW_CONTENT_BOXES)) observer.observe(box);
-      measure();
-    };
-    watch();
+    if (!el) return undefined;
+    const overflow = watchOverflow(el, setOverflowing);
     const mutations = new MutationObserver((records) => {
-      if (records.some((r) => [...r.addedNodes, ...r.removedNodes].some(isContentBox))) watch();
+      // Hovering or animating a chart churns nodes INSIDE its <svg>; none of them matter here.
+      const boxesChanged = records.some((r) =>
+        [...r.addedNodes, ...r.removedNodes].some(isContentBox),
+      );
+      if (boxesChanged) {
+        syncHasSvgRef.current?.();
+        overflow.refresh();
+      }
+      if (boxesChanged || records.some((r) => r.type === "attributes")) syncAltTextRef.current?.();
     });
-    mutations.observe(el, { childList: true, subtree: true });
+    mutations.observe(el, {
+      childList: true,
+      subtree: true,
+      // A re-render can turn an existing element into the chart figure, or (un)describe it.
+      attributes: true,
+      attributeFilter: ["role", "aria-describedby"],
+    });
     return () => {
-      observer.disconnect();
+      overflow.disconnect();
       mutations.disconnect();
     };
-  }, [state.view, loading, children]);
+  }, [chrome]);
 
   const body = (
     <div
@@ -1209,7 +1250,7 @@ const ChartFrameInner = forwardRef<HTMLDivElement, ChartFrameInnerProps>(functio
         <div
           key={state.view}
           ref={refs.chartBody}
-          className="size-full animate-in fade-in-0 zoom-in-95 motion-reduce:animate-none"
+          className={cn("size-full", !still && VIEW_ENTER_CLASS)}
           {...(altTarget === "frame"
             ? {
                 role: "figure" as const,

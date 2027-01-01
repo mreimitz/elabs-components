@@ -173,3 +173,27 @@ const { selectionStates, apply } = useSelectionDriver(driver, { field: "store" }
 
 All three together: the `analytics-dashboard-01` registry block
 (`npx shadcn add analytics-dashboard-01`).
+
+## Still charts (server HTML, screenshots, email)
+
+`StaticChartPreviewProvider` is the one switch for a chart that must be finished in its first
+render: no entrance, no reveal, no timer, and nothing that waits for the browser to measure.
+
+```tsx
+import { renderToStaticMarkup } from "react-dom/server";
+
+const html = renderToStaticMarkup(
+  <StaticChartPreviewProvider width={720}>
+    <AutoChart spec={spec} />
+  </StaticChartPreviewProvider>,
+);
+```
+
+- `width` is the drawing width in px and is never measured: set it for output that does not
+  hydrate. Without it, a chart draws at 640 px first and at its container's width once the
+  browser has measured it. The height follows from `plotHeight` or the chart's aspect ratio.
+- Outside the provider, a chart rendered on a server has its text alternative but no marks.
+- Two things need a browser: charts that paint on a `<canvas>` (`DensityScatterChart`,
+  `CanvasLayer`), and a choropleth `geo` given by name (`"us-states"`), which is loaded on
+  demand. Pass the GeoJSON itself instead.
+- Every Motion element inside is still too, not only the charts.

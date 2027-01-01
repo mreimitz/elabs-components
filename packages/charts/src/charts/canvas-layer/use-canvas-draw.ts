@@ -34,7 +34,8 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { resolveTokenColor, useReducedMotion } from "@elabs-ai/components-tokens";
+import { resolveTokenColor } from "@elabs-ai/components-tokens";
+import { useReducedMotion } from "../use-reduced-motion";
 import type { Margin } from "../chart-context";
 
 /**

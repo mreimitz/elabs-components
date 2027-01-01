@@ -1,5 +1,54 @@
 # @elabs-ai/components-editor
 
+## 6.3.0
+
+### Patch Changes
+
+- 3939ea5: The source editor's slash menu stays inside the window: it opens above the caret line when there is no room below, limits its height and scrolls when neither side fits, and no longer runs past the right edge.
+- 7150b0c: Keyboard and touch users can now see and hit the remove and queue action buttons. Small close,
+  menu, marker and inline text targets have a 24 px hit area, and completed, upcoming and internal
+  text is no longer alpha-dimmed. Past transcription words now use full text ink. The queue item action button is now 24px (was 20px), so a row holding it can be slightly taller, and transcription words and stack-trace file links show the focus ring.
+- Updated dependencies [481210a]
+- Updated dependencies [46d4da4]
+- Updated dependencies [2e243d4]
+- Updated dependencies [36528af]
+- Updated dependencies [98d3ba9]
+- Updated dependencies [3214045]
+- Updated dependencies [9ca43dc]
+- Updated dependencies [cc349cd]
+- Updated dependencies [8469dcd]
+- Updated dependencies [2ede10b]
+  - @elabs-ai/components-ui@6.3.0
+  - @elabs-ai/components-tokens@6.3.0
+
+## 6.2.0
+
+### Minor Changes
+
+- ec937c0: `MarkdownEditor` and `MarkdownWorkspace` take `directiveViews`: your own React views for markdown directives in the WYSIWYG editor, by name. A view gets the directive's `attributes`, `label` and editable `children`, and changes it with `updateAttributes`. Names without a view keep the built-in view or the "unknown block" alert.
+
+  The WYSIWYG editor now writes a `:::` or `::` directive that nobody edited back exactly as it was, including quoting and attribute order, and no longer drops the `[label]` of a leaf directive.
+
+- 878bd7d: Markdown headings can carry an explicit id: `## Costs {#budget}`. The id stays the same when the heading is renamed, so links to it keep working. The outline, `MarkdownPreview`, its table of contents and `scrollToHeading` all use it, and the `{#budget}` text is not shown. The WYSIWYG editor keeps the id while the heading text or level is edited. Headings without an id keep their slug.
+
+  To show a heading that literally ends in `{#word}`, escape it (`\{#word}`) or put it in a code span. The WYSIWYG editor does not keep that escape: after a save there, `\{#word}` is an id.
+
+- 3165ea6: `MarkdownWorkspace` takes `extensions`, `resolveWikilink` and `resolveTransclusion` and passes them to the preview in split mode, so custom directives, wikilinks and embeds render there as they do in `MarkdownPreview`.
+- 4a36dcc: Add the opt-in `@elabs-ai/components-editor/monaco-environment-url` import, which starts Monaco's web workers in Next.js and webpack apps (`./monaco-environment` stays the Vite one). An app that already sets `MonacoEnvironment.getWorker` or `getWorkerUrl` keeps its own.
+
+### Patch Changes
+
+- Updated dependencies [4961fbc]
+- Updated dependencies [d079283]
+- Updated dependencies [b02e1c5]
+- Updated dependencies [86fa956]
+- Updated dependencies [ec22f12]
+- Updated dependencies [bebde07]
+- Updated dependencies [19687da]
+- Updated dependencies [d438592]
+  - @elabs-ai/components-ui@6.2.0
+  - @elabs-ai/components-tokens@6.2.0
+
 ## 6.1.0
 
 ### Patch Changes

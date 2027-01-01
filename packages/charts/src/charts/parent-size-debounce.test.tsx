@@ -18,10 +18,13 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { Activity, StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AutoChart } from "../auto-chart";
+import { STILL_ELEMENTS, STILL_SPECS } from "../auto-chart/still-charts.fixtures";
 import { ChartParentSize } from "./chart-parent-size";
 import { FunnelChart } from "./funnel-chart";
 import { CHART_RESIZE_DEBOUNCE_MS, ChartResizeObserver, useLayoutMeasure } from "./layout-size";
 import { NetworkChart } from "./network/network-chart";
+import { StaticChartPreviewProvider } from "./static-chart-preview-provider";
 
 // ── The layout box every element reports (jsdom lays nothing out) ───────────
 const box = { width: 600, height: 300 };
@@ -338,6 +341,59 @@ describe("ChartParentSize hands its children the layout box (RM-189)", () => {
     const settled = seen.length;
     act(() => vi.advanceTimersByTime(CHART_RESIZE_DEBOUNCE_MS * 5));
     expect(seen.length).toBe(settled);
+  });
+});
+
+describe("in still mode no trigger waits (#647)", () => {
+  function renderStill() {
+    vi.useFakeTimers();
+    const view = render(
+      <StaticChartPreviewProvider>
+        <ChartParentSize>
+          {(size) => <svg data-testid="plot" height={size.height} width={size.width} />}
+        </ChartParentSize>
+      </StaticChartPreviewProvider>,
+    );
+    tick();
+    return () => view.getByTestId("plot").getAttribute("width");
+  }
+
+  it("two size changes in quick succession end at the last size, with no timer run", () => {
+    const width = renderStill();
+    resizeTo(85, 42);
+    expect(width()).toBe("85");
+    resizeTo(1248, 624);
+    expect(width()).toBe("1248");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([
+    ["bar", () => <AutoChart spec={STILL_SPECS.bar} />],
+    ["multiples", STILL_ELEMENTS.multiples!],
+  ])("%s: a full-page screenshot's 1 x 1 window redraws nothing", (_name, chart) => {
+    const view = render(<StaticChartPreviewProvider>{chart()}</StaticChartPreviewProvider>);
+    resizeTo(1248, 624);
+    const before = view.container.innerHTML;
+    expect(before).toContain("<svg");
+    vi.spyOn(window, "innerWidth", "get").mockReturnValue(1);
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(1);
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    resizeTo(85, 42);
+    expect(view.container.innerHTML).toBe(before);
+  });
+
+  it("two window resizes alone do too", () => {
+    const width = renderStill();
+    for (const next of [85, 1248]) {
+      box.width = next;
+      act(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+      expect(width()).toBe(String(next));
+    }
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

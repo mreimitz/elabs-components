@@ -53,7 +53,9 @@ import {
   type ReactNode,
 } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { useReducedMotion } from "@elabs-ai/components-tokens";
+import { useStaticRootWidth } from "../charts/chart-breakpoint";
+import { useStaticChartWidth } from "../charts/static-chart-preview-context";
+import { useReducedMotion } from "../charts/use-reduced-motion";
 import { Calendar, CalendarCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import {
   cn,
@@ -1919,7 +1921,10 @@ const GanttUnscoped = forwardRef<HTMLDivElement, GanttProps>(function Gantt(rawP
   // The root's content box, on the one chart measurement path. The root only
   // exists once the chart has tasks and is not loading; it is measured when it
   // attaches, so the mount commit already has the pane's width.
-  const [measureRoot, rootBox] = useLayoutMeasure(ROOT_MEASURE);
+  const still = useStaticChartWidth();
+  const staticSize = still ? { ...still, height: 0 } : null;
+  const [measureRoot, rootBox] = useLayoutMeasure({ ...ROOT_MEASURE, staticSize });
+  const staticRootWidth = useStaticRootWidth();
   const mergedRef = useMemo(() => mergeRefs(ref, measureRoot), [ref, measureRoot]);
   const paneWidth = Math.max(0, rootBox.width - resolvedLabelColumnWidth);
   const presetPxPerDay = presetPixelsPerDay(
@@ -2108,6 +2113,7 @@ const GanttUnscoped = forwardRef<HTMLDivElement, GanttProps>(function Gantt(rawP
             className,
           )}
           {...props}
+          style={staticRootWidth ? { ...props.style, ...staticRootWidth } : props.style}
         >
           {children ?? (
             <>

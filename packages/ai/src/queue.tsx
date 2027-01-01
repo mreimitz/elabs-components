@@ -72,7 +72,8 @@ export const QueueItemContent = ({
   <span
     className={cn(
       "line-clamp-1 grow break-words",
-      completed ? "text-muted-foreground/50 line-through" : "text-muted-foreground",
+      "text-muted-foreground",
+      completed && "line-through",
       className,
     )}
     {...props}
@@ -91,7 +92,8 @@ export const QueueItemDescription = ({
   <div
     className={cn(
       "ms-6 text-meta",
-      completed ? "text-muted-foreground/40 line-through" : "text-muted-foreground",
+      "text-muted-foreground",
+      completed && "line-through",
       className,
     )}
     {...props}
@@ -109,7 +111,9 @@ export type QueueItemActionProps = Omit<ComponentProps<typeof Button>, "variant"
 export const QueueItemAction = ({ className, ...props }: QueueItemActionProps) => (
   <Button
     className={cn(
-      "size-auto rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted-foreground/10 hover:text-foreground group-hover:opacity-100",
+      "size-auto rounded p-1 text-muted-foreground transition-opacity duration-fast ease-standard hover:bg-muted-foreground/10 hover:text-foreground motion-reduce:transition-none",
+      // At least 24 px (WCAG 2.5.8); hidden only where a hovering pointer exists.
+      "min-h-6 min-w-6 pointer-fine:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100",
       className,
     )}
     size="icon"

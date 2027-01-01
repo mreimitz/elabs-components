@@ -2,6 +2,7 @@
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
+import { measureTitleVsTopTick } from "../charts/axis-title.story-measure";
 import { AutoChart } from "./auto-chart";
 import type {
   ChartSpec,
@@ -1104,6 +1105,12 @@ export const DualAxisSpec: Story = {
       await expect(box.left).toBeGreaterThanOrEqual((plot?.left ?? 0) - 0.5);
       await expect(box.right).toBeLessThanOrEqual((plot?.right ?? 0) + 0.5);
     }
+    // #515: the right axis' top tick sits on the plot's top edge, under its title.
+    await waitFor(() =>
+      expect(measureTitleVsTopTick(canvasElement)).toEqual([
+        { side: "right", overlap: 0, aboveChart: 0 },
+      ]),
+    );
   },
 };
 

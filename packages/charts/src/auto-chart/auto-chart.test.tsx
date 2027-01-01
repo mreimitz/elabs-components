@@ -1770,6 +1770,25 @@ describe("AutoChart selection pass-through (RM-073)", () => {
     expect(painted).toEqual(["selected", "associated", "excluded"]);
   });
 
+  it("passes dimExcluded on to a waterfall", () => {
+    const opacities = [undefined, false].map((dimExcluded) => {
+      const { container, unmount } = render(
+        <AutoChart
+          copyValueOnActivate={false}
+          dimExcluded={dimExcluded}
+          selectionStates={() => "excluded"}
+          spec={{ ...spec, type: "waterfall" }}
+        />,
+      );
+      const marks = [...container.querySelectorAll('[data-selection="excluded"]')];
+      expect(marks).toHaveLength(3);
+      const dimmed = marks.filter((mark) => mark.outerHTML.includes('opacity="0.35"')).length;
+      unmount();
+      return dimmed;
+    });
+    expect(opacities).toEqual([3, 0]);
+  });
+
   it("re-keys the resolver onto spec.fields.category", () => {
     const byCode = { E: "excluded", A: "excluded", M: "selected" } as const;
     const { container } = render(
@@ -1789,6 +1808,7 @@ describe("AutoChart selection pass-through (RM-073)", () => {
     { type: "dumbbell", series: ["sales", "target"] },
     { type: "unit" },
     { type: "treemap" },
+    { type: "waterfall" },
   ] as const)("forwards selectionStates to the $type family", ({ type, ...rest }) => {
     const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
       bottom: 300,
