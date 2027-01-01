@@ -660,6 +660,64 @@ test("#684 text typed right before an outside value arrives goes to onChange fir
   expect(onChange).toHaveBeenCalledTimes(1);
 });
 
+// The usual host: one workspace without a `key` for every file.
+test.each([
+  ["on its own", false, "wysiwyg"],
+  ["in StrictMode", true, "wysiwyg"],
+  ["together with a mode switch", false, "source"],
+] as const)(
+  "#684 switching files right after typing saves the edit to its own file, %s",
+  async (_, strict, nextMode) => {
+    const ref = createRef<MarkdownWorkspaceHandle>();
+    const save = vi.fn();
+    const files = { a: PLAN, b: "Beta\n\nbody\n" };
+    function Host({ id, mode }: { id: "a" | "b"; mode: "wysiwyg" | "source" }) {
+      const [docs, setDocs] = useState(files);
+      return (
+        <MarkdownWorkspace
+          ref={ref}
+          mode={mode}
+          value={docs[id]}
+          onChange={(next) => {
+            save(id, next);
+            setDocs((all) => ({ ...all, [id]: next }));
+          }}
+        />
+      );
+    }
+    const { rerender } = render(<Host id="a" mode="wysiwyg" />, { reactStrictMode: strict });
+    await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+    act(() => ref.current!.insertAtCursor("TYPED"));
+    rerender(<Host id="b" mode={nextMode} />);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(save.mock.calls).toEqual([["a", `TYPED${PLAN}`]]);
+
+    rerender(<Host id="b" mode="wysiwyg" />);
+    await waitFor(() => expect(screen.getByText("Beta")).toBeInTheDocument());
+    expect(screen.queryByText("TYPEDPlan")).toBeNull();
+    act(() => ref.current!.insertAtCursor("MORE"));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect(save.mock.lastCall?.[0]).toBe("b");
+    expect(save.mock.lastCall?.[1]).toContain("MORE");
+  },
+);
+
+test.each(["waiting", "unmounting"])(
+  "#684 a new onChange without a new value gets the pending edit (%s)",
+  async (how) => {
+    const ref = createRef<MarkdownWorkspaceHandle>();
+    const [first, second] = [vi.fn(), vi.fn()];
+    const props = { ref, mode: "wysiwyg" as const, value: PLAN };
+    const { rerender, unmount } = render(<MarkdownWorkspace {...props} onChange={first} />);
+    await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+    act(() => ref.current!.insertAtCursor("TYPED"));
+    rerender(<MarkdownWorkspace {...props} onChange={second} />);
+    if (how === "unmounting") unmount();
+    await waitFor(() => expect(second.mock.calls).toEqual([[`TYPED${PLAN}`]]));
+    expect(first).not.toHaveBeenCalled();
+  },
+);
+
 test("#684 a host that trims or formats the value does not move the caret", async () => {
   const ref = createRef<MarkdownWorkspaceHandle>();
   const values: string[] = [];
