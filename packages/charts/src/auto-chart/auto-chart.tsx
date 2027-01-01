@@ -27,6 +27,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type HTMLAttributes,
   type ReactNode,
@@ -47,6 +48,7 @@ import { parseDateValue } from "../charts/chart-x-value-utils";
 import {
   AreaChart,
   Area,
+  AreaBand,
   BarChart,
   Bar,
   BarXAxis,
@@ -61,7 +63,6 @@ import {
   ChoroplethChart,
   type ChoroplethFeature,
   ChoroplethFeatureComponent,
-  type ChoroplethFeatureProperties,
   type ChoroplethScaleSpec,
   type ChoroplethSymbolsConfig,
   ChoroplethTooltip,
@@ -87,6 +88,7 @@ import {
   RadarLabels,
   type RadarData,
   type RadarMetric,
+  ReferenceLine,
   ScatterChart,
   Scatter,
   CustomShapes,
@@ -114,6 +116,15 @@ import type {
 } from "../charts/legend/use-container-legend";
 import { SharedLegendHoverProvider } from "../charts/legend/legend-hover";
 import type { XAxisProps } from "../charts/x-axis";
+import { useChartConfig } from "../charts/chart-config-context";
+import { FILL_BETWEEN_OPACITY } from "../charts/chart-opacity";
+import { chartRowDate } from "../charts/chart-x-value-utils";
+import {
+  ChartDateScope,
+  ChartLocaleScope,
+  useChartLocale,
+  useOwnChartLocale,
+} from "../charts/chart-locale";
 import type { YAxisProps } from "../charts/y-axis";
 import {
   ChartPlotRoot,
@@ -133,12 +144,24 @@ import type {
   ChartSpec,
   ChartSeriesSpec,
   // Choropleth — RM-124
-  ChartSpecGeo,
   ChartType,
   FacetSpec,
 } from "./chart-spec";
 // Choropleth — RM-124
-import type { FeatureCollection, Geometry } from "geojson";
+import {
+  BUNDLED_GEO_SETS,
+  type ChartGeoCollection,
+  type ChartGeoSets,
+  type ChartDuplicateRows,
+  type ChartUnmatchedRows,
+  duplicateRowsMessage,
+  findGeoSet,
+  joinGeoRows,
+  knownGeoNames,
+  readGeoCollection,
+  unknownGeoMessage,
+  unmatchedRowsMessage,
+} from "../charts/choropleth/geo-sets";
 import type { SeriesSymbolsSpec } from "../charts/series-markers";
 import type { SeriesFillStyle } from "../charts/series-pattern";
 import type { BarProps } from "../charts/bar";
@@ -161,6 +184,7 @@ import {
 } from "./chart-spec-highlight";
 import { facetTitleFigure, isFacetApplied } from "./chart-spec-facet";
 import { FacetPanelTitle } from "../multiples/facet-panel-title";
+import { fillTargetsBySeries, resolveSpecFills, type SpecFill } from "./chart-spec-fill";
 import {
   isChartSeriesToken,
   isChartTone,
@@ -169,6 +193,7 @@ import {
   type ChartTone,
 } from "../charts/chart-tone";
 import { ChartMultiples, type ChartMultiplesProps } from "../multiples/chart-multiples"; // ChartMultiples — RM-120
+import { useStableValue } from "../charts/use-stable-value";
 import { ComposedChart } from "../charts/composed-chart"; // Dual-axis — RM-121
 import { SeriesBar } from "../charts/series-bar"; // Dual-axis — RM-121
 import {
@@ -257,14 +282,8 @@ function coerceDatesToDate(
   xKey: string,
 ): Record<string, unknown>[] {
   return data.map((row) => {
-    const v = row[xKey];
-    if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v)) {
-      const d = parseDateValue(v);
-      if (!Number.isNaN(d.getTime())) {
-        return { ...row, [xKey]: d };
-      }
-    }
-    return row;
+    const d = typeof row[xKey] === "string" ? chartRowDate(row[xKey]) : undefined;
+    return d ? { ...row, [xKey]: d } : row;
   });
 }
 
@@ -707,70 +726,21 @@ function renderDualAxisChart(
 // by `scale` (the `colorScaleFor` ramps), with the ramp legend, place labels
 // and proportional symbols the container already owns.
 
-/** The bundled fixtures a spec can name instead of inlining a FeatureCollection. */
-type ChoroplethGeoName = Exclude<ChartSpecGeo, object>;
-
-type ChoroplethGeoCollection = FeatureCollection<Geometry, ChoroplethFeatureProperties>;
-
-/**
- * The bundled maps, loaded on demand. A static import would put the 135 kB
- * world outline in every bundle that reaches `AutoChart`, including the specs
- * that draw a bar chart — so naming a fixture costs a chunk, and an inline
- * `geo` costs nothing.
- */
-const CHOROPLETH_GEO_LOADERS: Record<ChoroplethGeoName, () => Promise<ChoroplethGeoCollection>> = {
-  world: () => import("../charts/choropleth/world-fixture").then((m) => m.worldFeatureCollection()),
-  "us-states": () => import("../charts/choropleth/us-states-fixture").then((m) => m.usStatesData),
-};
+type ChoroplethGeoCollection = ChartGeoCollection;
 
 /**
  * Why a `"choropleth"` spec cannot be drawn, or `null`. One thing is fatal:
  * no map. Everything else (no `match`, no `scale`) has a documented default.
  */
-function choroplethSpecProblem(spec: ChartSpec): string | null {
+function choroplethSpecProblem(spec: ChartSpec, sets: ChartGeoSets | undefined): string | null {
   const geo = spec.geo;
   if (typeof geo === "string") {
-    return geo in CHOROPLETH_GEO_LOADERS
-      ? null
-      : `a "choropleth" spec names no bundled map called ${JSON.stringify(geo)}`;
+    return findGeoSet(geo, sets) ? null : unknownGeoMessage(geo, Object.keys(sets ?? {}));
   }
   if (!geo || !Array.isArray((geo as ChoroplethGeoCollection).features)) {
-    return 'a "choropleth" spec needs `geo`: a GeoJSON FeatureCollection, "world" or "us-states"';
+    return `a "choropleth" spec needs \`geo\`: a GeoJSON FeatureCollection or the name of a region set (${knownGeoNames(Object.keys(sets ?? {})).join(", ")})`;
   }
   return null;
-}
-
-/**
- * The join (RM-124): `row[match.row] === feature.properties[match.feature]`,
- * compared as strings so a numeric ISO code and its `"276"` spelling meet.
- * `match.row` defaults to `spec.x`, `match.feature` to `"id"` (a feature with
- * no such property falls back to its GeoJSON `id`).
- *
- * A matched row's fields are merged ONTO the feature's properties (the row
- * wins), so `scale.key`, `labels.places.priority` and `symbols.sizeKey` all
- * read one flat record — the shape the container's own props document.
- */
-function joinChoroplethRows(
-  geo: ChoroplethGeoCollection,
-  rows: Record<string, unknown>[],
-  matchRow: string,
-  matchFeature: string,
-): ChoroplethGeoCollection {
-  const byMatch = new Map<string, Record<string, unknown>>();
-  for (const row of rows) {
-    const joinValue = row[matchRow];
-    if (joinValue === undefined || joinValue === null) continue;
-    byMatch.set(String(joinValue), row);
-  }
-  return {
-    ...geo,
-    features: geo.features.map((feature) => {
-      const raw =
-        feature.properties?.[matchFeature] ?? (matchFeature === "id" ? feature.id : undefined);
-      const row = raw === undefined || raw === null ? undefined : byMatch.get(String(raw));
-      return row ? { ...feature, properties: { ...feature.properties, ...row } } : feature;
-    }),
-  };
 }
 
 /** `spec.symbols` read as the choropleth's proportional-symbol layer, not line markers. */
@@ -784,18 +754,80 @@ function choroplethSymbolsSpec(spec: ChartSpec): ChoroplethSymbolsConfig | undef
   return { key, sizeKey, shape, colorBy, maxSize, points };
 }
 
+interface AutoChoroplethProps {
+  spec: ChartSpec;
+  series: NormalizedSeries[];
+  plotHeight: Responsive<ChartPlotHeight> | undefined;
+  yFormat: (value: number) => string;
+  onUnmatchedRows?: AutoChartProps["onUnmatchedRows"];
+  onDuplicateRows?: AutoChartProps["onDuplicateRows"];
+}
+
+/**
+ * Tells the host and the console about rows the map leaves out (#682): once per outcome, not
+ * per render, since a host building its spec inline hands over a new `data` array every time.
+ */
+function useLeftOutRows(
+  report: ChartUnmatchedRows,
+  message: string,
+  onReport: ((report: ChartUnmatchedRows) => void) | undefined,
+): void {
+  const onReportRef = useRef(onReport);
+  onReportRef.current = onReport;
+  const reportedRef = useRef("");
+  const outcome = report.rows.length > 0 ? `${message}|${report.values.join("|")}` : "";
+  useEffect(() => {
+    if (reportedRef.current === outcome) return;
+    reportedRef.current = outcome;
+    if (outcome) warnChartOnce(`AutoChart.rows:${message}`, `[AutoChart] ${message}.`);
+    onReportRef.current?.(report);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `outcome` IS the identity of `report` and `message`.
+  }, [outcome]);
+}
+
 /** `type: "choropleth"` with an inline — or already loaded — map. */
-function choroplethChartElement(
-  spec: ChartSpec,
-  geo: ChoroplethGeoCollection,
-  series: NormalizedSeries[],
-  plotHeight: Responsive<ChartPlotHeight> | undefined,
-  yFormat: (value: number) => string,
-): ReactNode {
+function AutoChoroplethMap({
+  spec,
+  geo,
+  setKey,
+  isNamedSet = false,
+  fitToData,
+  series,
+  plotHeight,
+  yFormat,
+  onUnmatchedRows,
+  onDuplicateRows,
+}: AutoChoroplethProps & {
+  geo: ChoroplethGeoCollection;
+  setKey?: string;
+  /** A registered or bundled set: its own properties are never the chart's data. */
+  isNamedSet?: boolean;
+  fitToData?: boolean;
+}): ReactNode {
   const valueKey = spec.scale?.key ?? series[0]?.key ?? "value";
   const matchRow = spec.match?.row ?? spec.x;
-  const matchFeature = spec.match?.feature ?? "id";
-  const data = joinChoroplethRows(geo, spec.data ?? [], matchRow, matchFeature);
+  const matchFeature = spec.match?.feature ?? setKey ?? "id";
+  const rows = spec.data;
+  const symbols = choroplethSymbolsSpec(spec);
+  const dataKeys = isNamedSet
+    ? [
+        valueKey,
+        ...series.map((item) => item.key),
+        symbols && (symbols.key ?? "value"),
+        symbols?.sizeKey,
+        symbols?.colorBy,
+      ]
+        .filter((key) => key !== undefined)
+        .join("\n")
+    : "";
+  const { data, unmatched, duplicates } = useMemo(
+    () =>
+      joinGeoRows(geo, rows ?? [], matchRow, matchFeature, dataKeys ? dataKeys.split("\n") : []),
+    [geo, rows, matchRow, matchFeature, dataKeys],
+  );
+  const total = rows?.length ?? 0;
+  useLeftOutRows(unmatched, unmatchedRowsMessage(unmatched, total), onUnmatchedRows);
+  useLeftOutRows(duplicates, duplicateRowsMessage(duplicates, total), onDuplicateRows);
   const scale: ChoroplethScaleSpec = { type: "continuous", ...spec.scale, key: valueKey };
   const valueLabel = series[0]?.label ?? valueKey;
   const readValue = (feature: ChoroplethFeature): number | undefined => {
@@ -806,6 +838,7 @@ function choroplethChartElement(
     <ChoroplethChart
       data={data}
       plotHeight={plotHeight}
+      fitToData={fitToData}
       scale={scale}
       legend={
         spec.legend === false
@@ -813,14 +846,21 @@ function choroplethChartElement(
           : { title: valueLabel, valueFormat: spec.valueFormat, currency: spec.currency }
       }
       labels={spec.labels?.places}
-      symbols={choroplethSymbolsSpec(spec)}
+      symbols={symbols}
       annotations={spec.annotations}
       accessibleLabel={spec.title}
       accessibleDescription={withAnnotationDescription(
         spec.description ?? spec.altText,
         spec.annotations,
       )}
-      keyboardNav={{ getFeatureValue: readValue, valueLabel }}
+      keyboardNav={{
+        getFeatureValue: (feature) => {
+          const value = readValue(feature);
+          // Without a `valueFormat` the tooltip compacts; a spoken name keeps every digit.
+          return value === undefined || spec.valueFormat === undefined ? value : yFormat(value);
+        },
+        valueLabel,
+      }}
     >
       <ChoroplethFeatureComponent />
       <ChoroplethTooltip
@@ -833,37 +873,65 @@ function choroplethChartElement(
 }
 
 /**
- * A named fixture is fetched on mount; until it lands the box is a skeleton of
+ * A named region set is fetched on mount; until it lands the box is a skeleton of
  * the same size, so the map does not shift the page when it arrives.
  */
-function AutoChoroplethFixture({
-  name,
-  plotHeight,
-  render,
-}: {
-  name: ChoroplethGeoName;
-  plotHeight: Responsive<ChartPlotHeight> | undefined;
-  render: (geo: ChoroplethGeoCollection) => ReactNode;
-}): ReactNode {
+function AutoChoroplethSet({ name, ...rest }: AutoChoroplethProps & { name: string }): ReactNode {
   const { t } = useLocale();
-  const [geo, setGeo] = useState<ChoroplethGeoCollection | null>(null);
+  const set = findGeoSet(name, useChartConfig().geo);
+  // A host may build its `geo` value inline, so the set's identity says nothing: a name
+  // loads once per chart, with the loader current at that moment.
+  const setRef = useRef(set);
+  setRef.current = set;
+  const [result, setResult] = useState<{
+    name: string;
+    geo: ChoroplethGeoCollection | null;
+  } | null>(null);
   useEffect(() => {
     let cancelled = false;
-    void CHOROPLETH_GEO_LOADERS[name]().then((loaded) => {
-      if (!cancelled) setGeo(loaded);
-    });
+    // `async`, so a loader that throws before it returns a promise lands in `catch` too.
+    const load = async () => readGeoCollection(name, await setRef.current?.load());
+    load().then(
+      (geo) => {
+        if (!cancelled) setResult({ name, geo });
+      },
+      (error: unknown) => {
+        if (cancelled) return;
+        warnChartOnce(
+          `AutoChart.geo:${name}`,
+          `[AutoChart] could not load the region set ${JSON.stringify(name)}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        setResult({ name, geo: null });
+      },
+    );
     return () => {
       cancelled = true;
     };
   }, [name]);
-  if (geo) return <>{render(geo)}</>;
+  const plotBox = { plotHeight: rest.plotHeight, defaultPlotHeight: "16 / 9" } as const;
+  if (result?.name === name) {
+    if (result.geo) {
+      // The bundled maps keep their fixed scale. An app's own set can be one city's
+      // districts, a dot at that scale, so it is framed on the regions with data.
+      const isRegistered = !Object.values(BUNDLED_GEO_SETS).some((bundled) => bundled === set);
+      return (
+        <AutoChoroplethMap
+          {...rest}
+          geo={result.geo}
+          isNamedSet
+          setKey={set?.key}
+          fitToData={isRegistered}
+        />
+      );
+    }
+    return (
+      <ChartPlotRoot className="w-full" plotBox={plotBox}>
+        <ChartFallback className="size-full" kind="unsupported" />
+      </ChartPlotRoot>
+    );
+  }
   return (
-    <ChartPlotRoot
-      className="w-full"
-      plotBox={{ plotHeight, defaultPlotHeight: "16 / 9" }}
-      role="status"
-      aria-live="polite"
-    >
+    <ChartPlotRoot className="w-full" plotBox={plotBox} role="status" aria-live="polite">
       <span className="sr-only">{t("charts.chart.loading")}</span>
       <Skeleton className="size-full" />
     </ChartPlotRoot>
@@ -871,23 +939,13 @@ function AutoChoroplethFixture({
 }
 
 /** `type: "choropleth"` (RM-124) — explicit only; never inferred. */
-function renderChoroplethChart(
-  spec: ChartSpec,
-  series: NormalizedSeries[],
-  plotHeight: Responsive<ChartPlotHeight> | undefined,
-  yFormat: (value: number) => string,
-): ReactNode {
-  const geo = spec.geo;
-  if (typeof geo === "string") {
-    return (
-      <AutoChoroplethFixture
-        name={geo}
-        plotHeight={plotHeight}
-        render={(loaded) => choroplethChartElement(spec, loaded, series, plotHeight, yFormat)}
-      />
-    );
-  }
-  return choroplethChartElement(spec, geo as ChoroplethGeoCollection, series, plotHeight, yFormat);
+function renderChoroplethChart(props: AutoChoroplethProps): ReactNode {
+  const geo = props.spec.geo;
+  return typeof geo === "string" ? (
+    <AutoChoroplethSet {...props} name={geo} />
+  ) : (
+    <AutoChoroplethMap {...props} geo={geo as ChoroplethGeoCollection} />
+  );
 }
 
 function renderChart(
@@ -975,6 +1033,7 @@ function renderChart(
           {...categoryScrollProps(spec)}
         >
           <Grid horizontal mode={axisProps.gridMode} />
+          {fillBands(resolveSpecFills(spec, type, series, timeData), series, curve)}
           {series.map((s) => (
             <Line
               curve={curve}
@@ -1005,6 +1064,7 @@ function renderChart(
     case "area":
     case "stream": {
       const timeData = timeCoercedData;
+      const fills = resolveSpecFills(spec, type, series, timeData);
       return (
         <AreaChart
           {...selectionSpecProps(spec, links)} // Selection chrome — RM-145
@@ -1029,6 +1089,7 @@ function renderChart(
           {...categoryScrollProps(spec)}
         >
           <Grid horizontal mode={axisProps.gridMode} />
+          {fillBands(fills, series, curve)}
           {series.map((s) => (
             <Area
               curve={curve}
@@ -1036,6 +1097,10 @@ function renderChart(
               dimmed={s.highlight?.dimmed}
               dataKey={s.key}
               fill={s.color}
+              // The shading to the target takes the place of the wash down to the axis.
+              fillOpacity={
+                fills.some((fill) => fill.hasArea && fill.seriesKey === s.key) ? 0 : undefined
+              }
               key={s.key}
               stroke={s.color}
               symbols={symbols}
@@ -1683,7 +1748,14 @@ function renderChart(
 
     // Choropleth — RM-124
     case "choropleth": {
-      return renderChoroplethChart(spec, series, plotHeight, yFormat);
+      return renderChoroplethChart({
+        spec,
+        series,
+        plotHeight,
+        yFormat,
+        onUnmatchedRows: links.onUnmatchedRows,
+        onDuplicateRows: links.onDuplicateRows,
+      });
     }
 
     // Parallel coordinates — #681: `x` names the entity, each series is an axis.
@@ -1840,6 +1912,23 @@ export interface AutoChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "ti
    * distribution families. With `spec.selection` unset nothing mounts.
    */
   onSelectionIntent?: ChartSelectionIntentHandler;
+  /**
+   * `type: "choropleth"` only: the data rows that matched no region (#682). The map can
+   * only leave them out, so this is where a host learns that numbers are missing from it.
+   * Called after the map loaded, again whenever the outcome changes, and with empty `rows`
+   * once a report no longer holds. Never called for a map that matched from the start.
+   *
+   * WHEN TO USE. In an editor or an import check, to show which keys to fix. In
+   * development the same facts are a console warning without it.
+   */
+  onUnmatchedRows?: (report: ChartUnmatchedRows) => void;
+  /**
+   * `type: "choropleth"` only: rows left out because a later row names the same region, for
+   * example a country listed once per year. Called like `onUnmatchedRows`.
+   *
+   * WHEN TO USE. With `onUnmatchedRows`, wherever a host checks a chart's data.
+   */
+  onDuplicateRows?: (report: ChartDuplicateRows) => void;
 }
 
 /** The link inputs `AutoChart` forwards to its container. */
@@ -1851,6 +1940,8 @@ type AutoChartLinkProps = Pick<
   | "selectionStates"
   | "onDatapointClick"
   | "onSelectionIntent"
+  | "onUnmatchedRows"
+  | "onDuplicateRows"
 >;
 
 /**
@@ -1903,7 +1994,21 @@ const NO_FLAT_SPEC: ChartSpec = { data: [], x: "", series: [] };
  * The component is intentionally bare: no built-in ChartFrame wrapper.
  * Consumers add expand / flip / download by wrapping with `<ChartFrame>`.
  */
-export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function AutoChart(
+export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function AutoChart(props, ref) {
+  // A sankey, network or tree spec has a `locale` but no x column and no dates.
+  const flat = isStructuredChartSpec(props.spec) ? NO_FLAT_SPEC : props.spec;
+  // #676: one scope at the root, so every hook below (this component's own included)
+  // formats in the spec's locale and no family needs a prop for it.
+  return (
+    <ChartLocaleScope dateFormat={flat.dateFormat} locale={props.spec.locale}>
+      <ChartDateScope data={flat.data} xDataKey={flat.x}>
+        <AutoChartBody {...props} ref={ref} />
+      </ChartDateScope>
+    </ChartLocaleScope>
+  );
+});
+
+const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoChartBody(
   {
     spec: anySpec,
     plotHeight,
@@ -1917,11 +2022,15 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
     selectionStates,
     onDatapointClick,
     onSelectionIntent,
+    onUnmatchedRows,
+    onDuplicateRows,
     ...props
   },
   ref,
 ) {
   const { t } = useLocale();
+  const { geo: geoSets } = useChartConfig();
+  const { dateOptions } = useChartLocale();
   // Structured specs — #681: drawn by `StructuredChart` below. The hooks still
   // run, over a flat spec with nothing in it.
   const structured = isStructuredChartSpec(anySpec) ? anySpec : null;
@@ -1948,6 +2057,9 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
     notes: anySpec.notes,
     byline: anySpec.byline,
     source: anySpec.source,
+    locale: useOwnChartLocale(),
+    dateOptions,
+    dateColumn: spec.x,
   });
   // `height` is the deprecated alias; `plotHeight` wins when both are set.
   if (height !== undefined) {
@@ -2166,7 +2278,7 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
   }
 
   // Choropleth — RM-124: explicit only; without a map there is nothing to draw.
-  const choroplethProblem = type === "choropleth" ? choroplethSpecProblem(spec) : null;
+  const choroplethProblem = type === "choropleth" ? choroplethSpecProblem(spec, geoSets) : null;
   if (choroplethProblem) {
     warnChartOnce(`AutoChart.choropleth:${choroplethProblem}`, `[AutoChart] ${choroplethProblem}.`);
     return (
@@ -2302,6 +2414,8 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
     selectionStates: resolveSpecSelection(spec, selectionStates),
     onDatapointClick,
     onSelectionIntent,
+    onUnmatchedRows,
+    onDuplicateRows,
   };
 
   // ── Render ────────────────────────────────────────────────────────────────
@@ -2337,14 +2451,16 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
     // field would remount the chart and replay its entrance.
     if (chartNode !== null && !isFacetApplied(spec.facet, type)) {
       chartNode = (
-        <HighlightNote
-          series={series}
+        <MarksNote
+          fills={resolveSpecFills(spec, type, series, spec.data)}
           rows={drawn?.rows ?? spec.data}
-          x={spec.x}
           renamed={drawn?.renamed}
+          series={series}
+          valueFormat={yFormat}
+          x={spec.x}
         >
           {chartNode}
-        </HighlightNote>
+        </MarksNote>
       );
     }
   } catch {
@@ -2425,12 +2541,58 @@ function highlightChartType(spec: ChartSpec): ChartType | null {
   return spec.type ?? inferChartType(spec);
 }
 
+// Fill to a target — #680
+/** Words `ReferenceLine label` reads as an instruction; SVG drops the space that makes them text. */
+const LABEL_KEYWORDS = new Set(["none", "value", "computation"]);
+
+/** The shadings of `fillBetween`, and a dashed line for each named fixed target. */
+function fillBands(
+  fills: readonly SpecFill[],
+  series: readonly NormalizedSeries[],
+  curve: ChartSpec["curve"],
+): ReactNode[] {
+  const named = new Set<string>();
+  return fills.flatMap(({ id, seriesKey, target, above, below }) => {
+    const isFixed = "value" in target;
+    const band = (
+      <AreaBand
+        curve={curve}
+        dimmed={series.find((s) => s.key === seriesKey)?.highlight?.dimmed}
+        fill={above.color}
+        fillOpacity={FILL_BETWEEN_OPACITY}
+        fillStyle={above.style}
+        from={isFixed ? target.value : undefined}
+        highKey={seriesKey}
+        key={`fill-${id}`}
+        lowKey={isFixed ? undefined : target.seriesKey}
+        negativeFill={below.color}
+        negativeFillStyle={below.style}
+      />
+    );
+    if (!isFixed || target.label === undefined) return [band];
+    // Two series against one budget: one line.
+    const rule = `${target.value}:${target.label}`;
+    if (named.has(rule)) return [band];
+    named.add(rule);
+    return [
+      band,
+      <ReferenceLine
+        key={`fill-target-${rule}`}
+        label={LABEL_KEYWORDS.has(target.label) ? `${target.label} ` : target.label}
+        value={target.value}
+      />,
+    ];
+  });
+}
+
 /**
- * Says what `highlight` sets apart at the end of the description of the chart inside: the
- * emphasis is ink only, so a screen reader would never hear of it.
+ * Says what `fillBetween` shades and then what `highlight` sets apart, at the end of the
+ * description of the chart inside: both are ink only, so a screen reader would never hear of them.
  */
-function HighlightNote({
+function MarksNote({
   series,
+  fills,
+  valueFormat,
   rows,
   x,
   panel,
@@ -2438,6 +2600,8 @@ function HighlightNote({
   children,
 }: {
   series: readonly NormalizedSeries[];
+  fills: readonly SpecFill[];
+  valueFormat: (value: number) => string;
   rows: readonly Record<string, unknown>[];
   x: string;
   /** The title of a highlighted facet panel, when the panel itself is all that is set apart. */
@@ -2453,7 +2617,7 @@ function HighlightNote({
       : { series: [panel], categories: [] };
   const list = (items: string[]) =>
     new Intl.ListFormat(locale, { type: "conjunction" }).format(items);
-  const note = !names
+  const highlightNote = !names
     ? undefined
     : names.series.length > 0 && names.categories.length > 0
       ? t("charts.highlight.marksIn", {
@@ -2461,6 +2625,21 @@ function HighlightNote({
           categories: list(names.categories),
         })
       : t("charts.highlight.marks", { marks: list([...names.series, ...names.categories]) });
+  const shaded = fills.filter((fill) => fill.hasArea);
+  const fillNotes = shaded.map(({ seriesLabel, target, above }) => {
+    const value = "value" in target ? valueFormat(target.value) : undefined;
+    const name =
+      value === undefined || target.label === undefined
+        ? (value ?? target.label ?? "")
+        : t("charts.fillBetween.labelledTarget", { label: target.label, value });
+    return t(
+      above.style === "hatch"
+        ? "charts.fillBetween.hatchedAbove"
+        : "charts.fillBetween.hatchedBelow",
+      { series: seriesLabel, target: name },
+    );
+  });
+  const note = [...fillNotes, highlightNote].filter(Boolean).join(" ") || undefined;
   return <ChartDescriptionNoteContext value={note}>{children}</ChartDescriptionNoteContext>;
 }
 
@@ -2562,6 +2741,10 @@ function FacetedAutoChart({
         />
       )
     : undefined;
+  // Fill to a target — #680: the axis the panels share holds every target.
+  const fillTargets = useStableValue(
+    fillTargetsBySeries(resolveSpecFills(spec, type, visibleSeries, data)),
+  );
   const grid = (
     <ChartMultiples
       baseline={facet.baseline}
@@ -2575,7 +2758,7 @@ function FacetedAutoChart({
       panelHeight={facet.panelHeight}
       panelTitle={panelTitle}
       reverse={facet.reverse}
-      scales={{ ...facet.scales, yDomain: spec.axes?.y?.domain }}
+      scales={{ ...facet.scales, yDomain: spec.axes?.y?.domain, include: fillTargets }}
       showAt={
         showAt
           ? (panel) => (Object.hasOwn(showAt, panel.key) ? showAt[panel.key] : undefined) ?? true
@@ -2610,14 +2793,16 @@ function FacetedAutoChart({
           links,
         );
         return (
-          <HighlightNote
+          <MarksNote
+            fills={resolveSpecFills(spec, type, panelSeries, panel.data)}
             panel={isNamed && ownSeries.every((s) => !s.highlight) ? panel.title : undefined}
-            series={panelSeries}
             rows={panel.data}
+            series={panelSeries}
+            valueFormat={yFormat}
             x={spec.x}
           >
             {chart}
-          </HighlightNote>
+          </MarksNote>
         );
       }}
     </ChartMultiples>

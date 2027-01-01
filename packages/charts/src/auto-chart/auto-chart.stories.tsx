@@ -1,7 +1,8 @@
 "use client";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, fn, waitFor, within } from "storybook/test";
+import { ChartConfigProvider } from "../charts/chart-config-context";
 import { measureTitleVsTopTick } from "../charts/axis-title.story-measure";
 import { AutoChart } from "./auto-chart";
 import type {
@@ -1134,8 +1135,69 @@ export const DualAxisSpecWithoutLine: Story = {
   },
 };
 
+// Locale — #676
+const localeSpec: ChartSpec = {
+  type: "line",
+  data: [
+    { date: "2024-01-01", revenue: 1234.5 },
+    { date: "2024-03-01", revenue: 1875.25 },
+    { date: "2024-05-01", revenue: 1650.75 },
+    { date: "2024-07-01", revenue: 2310.5 },
+    { date: "2024-10-01", revenue: 2788.25 },
+    { date: "2024-12-01", revenue: 3120.75 },
+  ],
+  x: "date",
+  series: [{ key: "revenue", label: "Revenue" }],
+  valueFormat: "number",
+  dateFormat: "month",
+};
+
 /**
- * `type: "choropleth"`: the rows join the bundled US-states map on their
+ * `spec.locale` sets the locale of ONE chart: the same rows read `Mai 24` and `2.000` on
+ * the left, `May 24` and `2,000` on the right, whatever the app around them uses. The third chart
+ * passes `Intl.DateTimeFormat` options as `dateFormat`, so the locale also decides the
+ * order of day, month and year.
+ */
+export const LocalePerChart: Story = {
+  args: { spec: localeSpec },
+  render: () => (
+    <div className="grid gap-8 lg:grid-cols-2">
+      <div data-testid="german">
+        <AutoChart
+          plotHeight={220}
+          spec={{ ...localeSpec, title: "Umsatz (de-DE)", locale: "de-DE" }}
+        />
+      </div>
+      <div data-testid="english">
+        <AutoChart
+          plotHeight={220}
+          spec={{ ...localeSpec, title: "Revenue (en-US)", locale: "en-US" }}
+        />
+      </div>
+      <div data-testid="options">
+        <AutoChart
+          plotHeight={220}
+          spec={{
+            ...localeSpec,
+            title: "Umsatz, volles Datum (de-DE)",
+            locale: "de-DE",
+            dateFormat: { day: "2-digit", month: "2-digit", year: "2-digit" },
+          }}
+        />
+      </div>
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    await waitFor(() => expect(canvas.getByTestId("german")).toHaveTextContent("2.000"));
+    await expect(canvas.getByTestId("german")).not.toHaveTextContent("2,000");
+    await expect(canvas.getByTestId("english")).toHaveTextContent("2,000");
+    await expect(canvas.getByTestId("options").textContent).toMatch(/\d\d\.\d\d\.24/);
+  },
+};
+
+/**
+ * `type: "choropleth"`: the rows join the bundled US-states map, a schematic one (a square
+ * per state, not its borders), on their
  * postal code, and a stepped quantile scale gives every class the same number
  * of states. The map is fetched only when a spec names one, so a bar-chart
  * spec never pays for it. At the narrow tier the colour key moves below the
@@ -1145,7 +1207,7 @@ export const ChoroplethSpec: Story = {
   args: {
     spec: {
       type: "choropleth",
-      geo: "us-states",
+      geo: "us-states-schematic",
       match: { row: "state", feature: "id" },
       data: choroplethSpecData,
       x: "state",
@@ -1186,6 +1248,72 @@ export const ChoroplethSpec: Story = {
         canvasElement.querySelectorAll('[data-slot="choropleth-place-label"]').length,
       ).toBeGreaterThan(0);
     }
+  },
+};
+
+// Region sets — #682: a real cut-out of the bundled world map, keyed by the two-letter
+// country code the way an app would key its own file.
+const ALPINE_CODES: Record<string, string> = {
+  "040": "AT",
+  "276": "DE",
+  "380": "IT",
+  "705": "SI",
+  "756": "CH",
+};
+const loadAlpineCountries = () =>
+  import("../charts/choropleth/world-fixture").then(({ worldFeatureCollection }) => ({
+    type: "FeatureCollection",
+    features: worldFeatureCollection()
+      .features.filter((feature) => String(feature.id) in ALPINE_CODES)
+      .map((feature) => ({
+        ...feature,
+        properties: { iso: ALPINE_CODES[String(feature.id)], name: feature.properties?.name },
+      })),
+  }));
+
+const registeredSetSpec: ChartSpec = {
+  type: "choropleth",
+  geo: "alpine-countries",
+  data: [
+    { country: "AT", nights: 114 },
+    { country: "CH", nights: 42 },
+    { country: "DE", nights: 436 },
+    { country: "IT", nights: 447 },
+    { country: "SLO", nights: 16 },
+  ],
+  x: "country",
+  series: [{ key: "nights", label: "Overnight stays (millions)" }],
+  scale: { type: "stepped", method: "quantile", steps: 2 },
+  title: "Overnight stays by country",
+  description: "Illustrative figures for four Alpine countries; Slovenia has no matching row.",
+};
+
+/**
+ * A region set the app registers by name: `ChartConfigProvider value={{ geo: { "alpine-countries":
+ * { load, key: "iso" } } }}`. The spec stays small, and its rows match on the set's own `key`.
+ * The map is framed on the countries that have data.
+ * One row says `SLO` where the map says `SI`, so `onUnmatchedRows` reports it and Slovenia
+ * keeps the no-data fill.
+ */
+export const ChoroplethRegisteredSet: Story = {
+  args: { spec: registeredSetSpec, plotHeight: 320, onUnmatchedRows: fn() },
+  render: (args) => (
+    <ChartConfigProvider
+      value={{ geo: { "alpine-countries": { load: loadAlpineCountries, key: "iso" } } }}
+    >
+      <AutoChart {...args} />
+    </ChartConfigProvider>
+  ),
+  play: async ({ args, canvasElement }) => {
+    await waitFor(
+      () => expect(canvasElement.querySelectorAll(".choropleth-features path")).toHaveLength(5),
+      { timeout: 10_000 },
+    );
+    await waitFor(() =>
+      expect(args.onUnmatchedRows).toHaveBeenCalledWith(
+        expect.objectContaining({ values: ["SLO"], row: "country", feature: "iso" }),
+      ),
+    );
   },
 };
 
@@ -1722,6 +1850,93 @@ export const HeatmapOrderAndValues: Story = {
       labels: { values: { placement: "all" } },
     } satisfies ChartSpec,
     plotHeight: 280,
+  },
+};
+
+const salesAgainstPlan = [
+  { month: "2026-01-01", sales: 82, plan: 90 },
+  { month: "2026-02-01", sales: 95, plan: 94 },
+  { month: "2026-03-01", sales: 121, plan: 98 },
+  { month: "2026-04-01", sales: 108, plan: 104 },
+  { month: "2026-05-01", sales: 91, plan: 108 },
+  { month: "2026-06-01", sales: 97, plan: 112 },
+  { month: "2026-07-01", sales: 126, plan: 116 },
+];
+
+/** `fillBetween` shades a line against a fixed value; `label` names it on the plot. */
+export const FillBetweenTarget: Story = {
+  args: {
+    spec: {
+      type: "line",
+      title: "Sales fell below budget in spring",
+      description: "Sales per month in thousand euros, January to July 2026.",
+      x: "month",
+      series: [{ key: "sales", label: "Sales" }],
+      data: salesAgainstPlan,
+      fillBetween: [{ series: "sales", to: 100, label: "Budget" }],
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot^="area-band-"] > path.visx-area'),
+      ).toHaveLength(2),
+    );
+    await expect(
+      canvasElement.querySelector('[data-slot="chart-reference-line"]')?.textContent,
+    ).toBe("Budget");
+  },
+};
+
+/** `to: { series }` shades between two lines, in tones that carry no judgement. */
+export const FillBetweenSeries: Story = {
+  args: {
+    spec: {
+      type: "line",
+      title: "Sales against plan",
+      description: "Sales and plan per month in thousand euros, January to July 2026.",
+      x: "month",
+      series: [
+        { key: "sales", label: "Sales" },
+        { key: "plan", label: "Plan" },
+      ],
+      data: salesAgainstPlan,
+      fillBetween: [
+        { series: "sales", to: { series: "plan" }, above: "series-6", below: "series-8" },
+      ],
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot^="area-band-"] > path.visx-area'),
+      ).toHaveLength(2),
+    );
+  },
+};
+
+/** On an area chart the shading takes the place of the wash; below zero is the loss. */
+export const FillBetweenArea: Story = {
+  args: {
+    spec: {
+      type: "area",
+      title: "Cash flow turned negative twice",
+      description: "Net cash flow per month in thousand euros, January to July 2026.",
+      x: "month",
+      series: [{ key: "net", label: "Net cash flow" }],
+      data: salesAgainstPlan.map(({ month, sales }) => ({ month, net: sales - 100 })),
+      fillBetween: [{ series: "net", to: 0, label: "Break-even" }],
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot^="area-band-"] > path.visx-area'),
+      ).toHaveLength(2),
+    );
   },
 };
 

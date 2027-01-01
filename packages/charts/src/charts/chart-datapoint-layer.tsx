@@ -50,14 +50,16 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { cn, mergeRefs, useCopyToClipboard, useLocale } from "@elabs-ai/components-ui";
+import { cn, mergeRefs, useCopyToClipboard } from "@elabs-ai/components-ui";
+import { useChartLocale } from "./chart-locale";
 import type {
   ChartDatapoint,
   ChartDatapointClickHandler,
   ChartDatapointLabel,
 } from "./chart-datapoint";
-import { getDateFormat, getNumberFormat } from "./chart-formatters";
-import { hasTimeOfDay } from "./chart-x-value-utils";
+import { formatExactDate, getNumberFormat } from "./chart-formatters";
+import type { ChartDateOptions } from "./chart-locale-tag";
+import { fallbackXLabel } from "./chart-x-value-utils";
 import { resolveMarkState, useChartSelection } from "./chart-selection";
 import { useChartSelectionSession } from "./selection/selection-session-context";
 import { markKeyboardReplay } from "./tooltip/placement/pointer-tracker";
@@ -201,12 +203,6 @@ function createTargetStore(): TargetStore {
 
 type Translate = (key: string, vars?: Record<string, string | number>) => string;
 
-const DATE_OPTS: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" };
-const DATE_TIME_OPTS: Intl.DateTimeFormatOptions = {
-  ...DATE_OPTS,
-  hour: "numeric",
-  minute: "2-digit",
-};
 /**
  * Grouped, never compacted: a spoken name has room for `12,000` and should not
  * round `1.2K` away. Six fraction digits keep real data exact while hiding
@@ -214,19 +210,16 @@ const DATE_TIME_OPTS: Intl.DateTimeFormatOptions = {
  */
 const VALUE_OPTS: Intl.NumberFormatOptions = { maximumFractionDigits: 6 };
 
-function formatCategory(category: ChartDatapoint["category"], locale: string): string {
-  if (category instanceof Date) {
-    if (Number.isNaN(category.getTime())) {
-      return "";
-    }
-    return getDateFormat(locale, hasTimeOfDay(category) ? DATE_TIME_OPTS : DATE_OPTS).format(
-      category,
-    );
-  }
+function formatCategory(
+  category: ChartDatapoint["category"],
+  locale: string,
+  dateOptions?: ChartDateOptions,
+): string {
+  if (category instanceof Date) return formatExactDate(category, locale, dateOptions);
   // A numeric category is usually an identifier-like label (a year, a bucket
   // number), so it is NOT grouped — `2024` must never read `2,024`.
   if (typeof category === "number") {
-    return Number.isFinite(category) ? String(category) : "";
+    return Number.isFinite(category) ? fallbackXLabel(category, locale) : "";
   }
   return String(category ?? "").trim();
 }
@@ -247,9 +240,10 @@ export function defaultDatapointLabel(
   point: Omit<ChartDatapoint, "source">,
   t: Translate,
   locale: string,
+  dateOptions?: ChartDateOptions,
 ): string {
   const category =
-    formatCategory(point.category, locale) ||
+    formatCategory(point.category, locale, dateOptions) ||
     t("charts.datapoint.position", { position: point.index + 1 });
   // A family that files each group as both its series and its category (a
   // distribution strip) must not announce the group twice.
@@ -316,7 +310,7 @@ export function ChartDatapointProvider({
   onDatapointClick,
   disabled = false,
 }: ChartDatapointProviderProps) {
-  const { locale } = useLocale();
+  const { locale, dateOptions } = useChartLocale();
   const t = useChartTranslate();
   const selection = useChartSelection();
   const { copied, copy } = useCopyToClipboard();
@@ -405,7 +399,7 @@ export function ChartDatapointProvider({
         // nameless button is the one outcome the shared default exists to rule
         // out, so a blank override falls through to it.
         const customName = custom ? custom(point).trim() : "";
-        const name = customName || defaultDatapointLabel(point, t, locale);
+        const name = customName || defaultDatapointLabel(point, t, locale, dateOptions);
         // Selection input (RM-073): a resolved `selected`/`excluded` state joins
         // the name, so it is announced, not only painted.
         const state = resolveMarkState(selection, point);
@@ -415,7 +409,7 @@ export function ChartDatapointProvider({
       },
       maxInteractiveDatapoints,
     };
-  }, [copy, locale, maxInteractiveDatapoints, selection, t]);
+  }, [copy, dateOptions, locale, maxInteractiveDatapoints, selection, t]);
 
   return (
     <ChartDatapointContext value={disabled ? null : value}>

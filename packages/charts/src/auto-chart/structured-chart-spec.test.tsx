@@ -486,6 +486,7 @@ describe("validation", () => {
     (spec) => {
       const ignored = {
         facet: { by: "name" },
+        fillBetween: [{ series: "A", to: 1 }],
         kindKey: "name",
         stepTones: { decrease: "negative" },
         connectors: false,

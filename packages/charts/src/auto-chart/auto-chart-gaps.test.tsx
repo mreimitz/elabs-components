@@ -316,6 +316,39 @@ describe("ChartSpec.highlight on facet panels", () => {
     expect(dimmed("East")).toBe(0);
   });
 
+  it("shades every panel, steps the context panels back, and says both (#680)", () => {
+    const data = ["North", "South"].flatMap((region, i) =>
+      [5, 15, 8].map((sales, month) => ({
+        region,
+        month: `2026-0${month + 1}-01`,
+        sales: sales + i,
+      })),
+    );
+    const spec: ChartSpec = {
+      type: "line",
+      data,
+      x: "month",
+      series: [{ key: "sales", label: "Sales" }],
+      facet: { by: "region" },
+      fillBetween: [{ series: "sales", to: 10, label: "Budget" }],
+      highlight: { panels: ["South"] },
+    };
+    const root = draw(<AutoChart spec={spec} />);
+    const bands = [...root.querySelectorAll('[data-slot="chart-multiples-panel"]')].map((panel) =>
+      [...panel.querySelectorAll('[data-slot^="area-band-"]')].map((el) =>
+        el.closest("[opacity]")?.getAttribute("opacity"),
+      ),
+    );
+    expect(bands.map((panel) => panel.length > 0)).toEqual([true, true]);
+    expect(bands[0]).not.toEqual(bands[1]);
+    const [north, south] = descriptions(root);
+    expect(north).toMatch(/The area between Sales and Budget \(10\) is shaded/);
+    expect(north).not.toContain("Highlighted");
+    expect(south).toMatch(
+      /The area between Sales and Budget \(10\) is shaded.* Highlighted: South\.$/,
+    );
+  });
+
   it("names the panel in the description of its own chart", () => {
     const root = draw(<AutoChart spec={spec("bar")} />);
     const said = descriptions(root).filter((text) => text.startsWith("By region."));

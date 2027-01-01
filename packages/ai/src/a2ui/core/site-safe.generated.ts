@@ -976,8 +976,104 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
               },
             },
             dateFormat: {
-              type: "string",
-              enum: ["day", "hour", "minute", "month", "weekday", "year", "yearShort"],
+              type: "any",
+              anyOf: [
+                {
+                  type: "string",
+                  enum: ["day", "hour", "minute", "month", "weekday", "year", "yearShort"],
+                },
+                {
+                  type: "object",
+                  properties: {
+                    localeMatcher: {
+                      type: "string",
+                      enum: ["best fit", "lookup"],
+                    },
+                    weekday: {
+                      type: "string",
+                      enum: ["long", "narrow", "short"],
+                    },
+                    era: {
+                      type: "string",
+                      enum: ["long", "narrow", "short"],
+                    },
+                    year: {
+                      type: "string",
+                      enum: ["2-digit", "numeric"],
+                    },
+                    month: {
+                      type: "string",
+                      enum: ["2-digit", "long", "narrow", "numeric", "short"],
+                    },
+                    day: {
+                      type: "string",
+                      enum: ["2-digit", "numeric"],
+                    },
+                    hour: {
+                      type: "string",
+                      enum: ["2-digit", "numeric"],
+                    },
+                    minute: {
+                      type: "string",
+                      enum: ["2-digit", "numeric"],
+                    },
+                    second: {
+                      type: "string",
+                      enum: ["2-digit", "numeric"],
+                    },
+                    timeZoneName: {
+                      type: "string",
+                      enum: [
+                        "long",
+                        "longGeneric",
+                        "longOffset",
+                        "short",
+                        "shortGeneric",
+                        "shortOffset",
+                      ],
+                    },
+                    formatMatcher: {
+                      type: "string",
+                      enum: ["basic", "best fit"],
+                    },
+                    hour12: {
+                      type: "boolean",
+                    },
+                    timeZone: {
+                      type: "text",
+                    },
+                    calendar: {
+                      type: "text",
+                    },
+                    dayPeriod: {
+                      type: "string",
+                      enum: ["long", "narrow", "short"],
+                    },
+                    numberingSystem: {
+                      type: "text",
+                    },
+                    dateStyle: {
+                      type: "string",
+                      enum: ["full", "long", "medium", "short"],
+                    },
+                    timeStyle: {
+                      type: "string",
+                      enum: ["full", "long", "medium", "short"],
+                    },
+                    hourCycle: {
+                      type: "string",
+                      enum: ["h11", "h12", "h23", "h24"],
+                    },
+                    fractionalSecondDigits: {
+                      type: "number",
+                      enum: [1, 2, 3],
+                    },
+                  },
+                },
+              ],
+            },
+            locale: {
+              type: "text",
             },
             fields: {
               type: "object",
@@ -2223,6 +2319,78 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                 },
               },
             },
+            fillBetween: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  series: {
+                    type: "text",
+                  },
+                  to: {
+                    type: "any",
+                    anyOf: [
+                      {
+                        type: "number",
+                      },
+                      {
+                        type: "object",
+                        properties: {
+                          series: {
+                            type: "text",
+                          },
+                        },
+                        requiredProperties: ["series"],
+                      },
+                    ],
+                  },
+                  above: {
+                    type: "string",
+                    enum: [
+                      "negative",
+                      "neutral",
+                      "positive",
+                      "series-1",
+                      "series-10",
+                      "series-11",
+                      "series-12",
+                      "series-2",
+                      "series-3",
+                      "series-4",
+                      "series-5",
+                      "series-6",
+                      "series-7",
+                      "series-8",
+                      "series-9",
+                    ],
+                  },
+                  below: {
+                    type: "string",
+                    enum: [
+                      "negative",
+                      "neutral",
+                      "positive",
+                      "series-1",
+                      "series-10",
+                      "series-11",
+                      "series-12",
+                      "series-2",
+                      "series-3",
+                      "series-4",
+                      "series-5",
+                      "series-6",
+                      "series-7",
+                      "series-8",
+                      "series-9",
+                    ],
+                  },
+                  label: {
+                    type: "text",
+                  },
+                },
+                requiredProperties: ["series", "to"],
+              },
+            },
             divergingCenter: {
               type: "text",
             },
@@ -2930,8 +3098,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
               type: "any",
               anyOf: [
                 {
-                  type: "string",
-                  enum: ["us-states", "world"],
+                  type: "text",
                 },
                 {
                   type: "object",
@@ -3887,7 +4054,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                   type: "text",
                 },
               },
-              requiredProperties: ["row", "feature"],
+              requiredProperties: ["row"],
             },
           },
         },

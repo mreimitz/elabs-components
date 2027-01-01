@@ -64,6 +64,21 @@ import {
   STRUCTURED_CHART_TYPES,
   WATERFALL_ROW_KINDS,
 } from "./infer-chart-type";
+import { FILL_BETWEEN_TYPES, replacedSeriesKeys } from "./chart-spec-fill";
+import {
+  chartDateFormatProblem,
+  chartLocaleStatus,
+  sharedDateOptions,
+} from "../charts/chart-locale-tag";
+import { dateOnlyX, mixedDatesMessage } from "../charts/chart-x-value-utils";
+import {
+  type ChartGeoCollection,
+  joinGeoRows,
+  knownGeoNames,
+  unknownGeoMessage,
+  duplicateRowsMessage,
+  unmatchedRowsMessage,
+} from "../charts/choropleth/geo-sets";
 import { parallelSpecIssue, parallelSpecWarnings } from "./parallel-spec";
 import { structuredSpecIssue } from "./structured-spec";
 import {
@@ -202,6 +217,15 @@ function issue(path: string, code: string, message: string, severity?: "warning"
 /** A real row: a non-null, non-array object — never a bare value like `1`/`"abc"`. */
 function isPlainRow(row: unknown): row is Record<string, unknown> {
   return typeof row === "object" && row !== null && !Array.isArray(row);
+}
+
+export interface ValidateChartSpecOptions {
+  /**
+   * The region sets the app registers through `ChartConfigProvider`'s `geo`
+   * (`Object.keys(geo)`). With it, a `geo` name that is neither bundled nor listed is an
+   * error. Without it the name can only be a warning: this function cannot see the app.
+   */
+  geoNames?: readonly string[];
 }
 
 /** Spec types that draw a series as bars, so `series[].fillStyle` can hatch it (#674). */
@@ -622,6 +646,121 @@ function toneWarnings(s: ChartSpec, type: ChartType): SpecIssue[] {
   );
 }
 
+// Fill to a target — #680
+/** The first defect in the SHAPE of `fillBetween`. */
+function malformedFillBetween(s: ChartSpec): SpecIssue | null {
+  const entries: unknown = s.fillBetween;
+  if (entries === undefined) return null;
+  if (!Array.isArray(entries)) {
+    return issue(
+      "fillBetween",
+      "wrong-type",
+      `"fillBetween" must be a list: [{ series, to: number | { series }, above?, below?, label? }]`,
+    );
+  }
+  for (const [i, entry] of entries.entries()) {
+    const path = `fillBetween[${i}]`;
+    if (!isPlainRow(entry)) {
+      return issue(path, "wrong-type", `"${path}" must be an object: { series, to }`);
+    }
+    if (typeof entry.series !== "string") {
+      return issue(`${path}.series`, "wrong-type", `"${path}.series" must be a series key`);
+    }
+    const other = isPlainRow(entry.to) ? entry.to.series : undefined;
+    if (!Number.isFinite(entry.to) && typeof other !== "string") {
+      return issue(
+        `${path}.to`,
+        "invalid-value",
+        `"${path}.to" must be a finite number or { series: string }`,
+      );
+    }
+    if (other === entry.series) {
+      return issue(
+        `${path}.to`,
+        "invalid-value",
+        `"${entry.series}" is filled to itself: "to" must name another series, or a value`,
+      );
+    }
+    for (const side of ["above", "below"] as const) {
+      if (entry[side] !== undefined && !isChartTone(entry[side])) {
+        return issue(
+          `${path}.${side}`,
+          "invalid-value",
+          `"${side}" must be one of ${CHART_TONES.join(" | ")} — got ${JSON.stringify(entry[side])}`,
+        );
+      }
+    }
+    if (entry.label !== undefined && typeof entry.label !== "string") {
+      return issue(`${path}.label`, "wrong-type", `"${path}.label" must be text`);
+    }
+  }
+  return null;
+}
+
+/** Warnings for a well-formed `fillBetween` that draws nothing, or not all of itself. */
+function fillBetweenWarnings(
+  s: ChartSpec,
+  type: ChartType,
+  seriesKeys: readonly unknown[],
+): SpecIssue[] {
+  if (!s.fillBetween?.length) return [];
+  const types = [...FILL_BETWEEN_TYPES].join("/");
+  if (!FILL_BETWEEN_TYPES.has(type) || (type === "area" && s.stacked)) {
+    const chart = FILL_BETWEEN_TYPES.has(type) ? `stacked "${type}"` : `"${type}"`;
+    return [
+      issue(
+        "fillBetween",
+        "not-applicable",
+        `"fillBetween" is honoured by a ${types} spec that is not stacked — a ${chart} ignores it`,
+        "warning",
+      ),
+    ];
+  }
+  const { scale, domain } = s.axes?.y ?? {};
+  const [lo, hi] = Array.isArray(domain) ? domain : [];
+  const isPanelPerSeries = typeof s.facet?.by === "object";
+  const replaced = replacedSeriesKeys(
+    s,
+    seriesKeys.filter((key) => typeof key === "string"),
+  );
+  return s.fillBetween.flatMap(({ series, to }, i): SpecIssue[] => {
+    const warn = (field: string, code: string, message: string) =>
+      issue(`fillBetween[${i}].${field}`, code, message, "warning");
+    const unknown = (field: string, key: string) =>
+      warn(field, "unknown-series", `"${key}" is not a series of this chart: nothing is shaded`);
+    const notDrawn = (field: string, key: string) =>
+      warn(
+        field,
+        "not-applicable",
+        `a moving average with "replace" stands in for "${key}": nothing is shaded`,
+      );
+    if (!seriesKeys.includes(series)) return [unknown("series", series)];
+    if (replaced.has(series)) return [notDrawn("series", series)];
+    if (typeof to !== "number") {
+      if (!seriesKeys.includes(to.series)) return [unknown("to", to.series)];
+      if (replaced.has(to.series)) return [notDrawn("to", to.series)];
+      return isPanelPerSeries
+        ? [warn("to", "not-applicable", "each panel draws one series, so there is no second one")]
+        : [];
+    }
+    if (scale === "log" && to <= 0) {
+      return [
+        warn("to", "not-applicable", `a log axis starts above 0: nothing is shaded to ${to}`),
+      ];
+    }
+    if ((typeof lo === "number" && to < lo) || (typeof hi === "number" && to > hi)) {
+      return [
+        warn(
+          "to",
+          "not-applicable",
+          `${to} is outside "axes.y.domain", so the target itself is not visible`,
+        ),
+      ];
+    }
+    return [];
+  });
+}
+
 /** The warning for a `highlight` on a type that has no mark to set apart (#674). */
 function highlightNotApplicable(type: AnyChartType): SpecIssue {
   return issue(
@@ -729,6 +868,7 @@ function highlightWarnings(
 
 /** The options of a flat spec (#482, #679) that a sankey, a network or a tree never reads. */
 const FLAT_OPTION_KEYS = [
+  "fillBetween",
   "facet",
   "kindKey",
   "stepTones",
@@ -835,12 +975,24 @@ function refusedConnectionColor(spec: StructuredChartSpec): SpecIssue | null {
  * link to a missing node, two nodes with one id, or a loop is an issue here,
  * and the reason `AutoChart` would draw its fallback.
  */
-export function validateChartSpec(spec: ChartSpec): ValidationResult<ChartSpec>;
-export function validateChartSpec(spec: StructuredChartSpec): ValidationResult<StructuredChartSpec>;
-export function validateChartSpec(spec: unknown): ValidationResult<AnyChartSpec>;
-export function validateChartSpec(spec: unknown): ValidationResult<AnyChartSpec> {
+export function validateChartSpec(
+  spec: ChartSpec,
+  options?: ValidateChartSpecOptions,
+): ValidationResult<ChartSpec>;
+export function validateChartSpec(
+  spec: StructuredChartSpec,
+  options?: ValidateChartSpecOptions,
+): ValidationResult<StructuredChartSpec>;
+export function validateChartSpec(
+  spec: unknown,
+  options?: ValidateChartSpecOptions,
+): ValidationResult<AnyChartSpec>;
+export function validateChartSpec(
+  spec: unknown,
+  options: ValidateChartSpecOptions = {},
+): ValidationResult<AnyChartSpec> {
   try {
-    return validateChartSpecInner(spec);
+    return validateChartSpecInner(spec, options);
   } catch {
     // An unexpected throw — e.g. a row whose getter itself throws, reached
     // through a helper this module does not fully control (`explainChartType`,
@@ -852,7 +1004,32 @@ export function validateChartSpec(spec: unknown): ValidationResult<AnyChartSpec>
   }
 }
 
-function validateChartSpecInner(spec: unknown): ValidationResult<AnyChartSpec> {
+/** What is wrong with a spec's `locale` (#676), flat or structured. */
+function localeIssue(locale: unknown): SpecIssue | null {
+  if (locale === undefined) return null;
+  const status = chartLocaleStatus(locale);
+  if (status === "malformed") {
+    return issue(
+      "locale",
+      "invalid-value",
+      `"locale" must be a BCP 47 language tag such as "de-AT" (a hyphen, not an underscore)`,
+    );
+  }
+  if (status === "unsupported") {
+    return issue(
+      "locale",
+      "unsupported-value",
+      `this runtime has no formatting data for locale ${JSON.stringify(locale)} — the surrounding locale is used`,
+      "warning",
+    );
+  }
+  return null;
+}
+
+function validateChartSpecInner(
+  spec: unknown,
+  { geoNames }: ValidateChartSpecOptions,
+): ValidationResult<AnyChartSpec> {
   const issues: SpecIssue[] = [];
 
   if (typeof spec !== "object" || spec === null) {
@@ -883,6 +1060,9 @@ function validateChartSpecInner(spec: unknown): ValidationResult<AnyChartSpec> {
     const problem = structuredSpecIssue(structured);
     const refused = problem ?? refusedConnectionColor(structured);
     if (refused) return { ok: false, issues: [...issues, refused] };
+    const locale = localeIssue(structured.locale);
+    if (locale) issues.push(locale);
+    if (locale && locale.severity !== "warning") return { ok: false, issues };
     if (s.highlight !== undefined) issues.push(highlightNotApplicable(structured.type));
     for (const key of FLAT_OPTION_KEYS) {
       if (s[key] === undefined || s[key] === null) continue;
@@ -910,6 +1090,19 @@ function validateChartSpecInner(spec: unknown): ValidationResult<AnyChartSpec> {
     return { ok: false, issues };
   }
 
+  // Locale — #676. `AutoChart` falls back to the surrounding locale / the automatic
+  // labels rather than throw, so nothing on screen says the field was dropped.
+  const locale = localeIssue(s.locale);
+  if (locale) issues.push(locale);
+  if (locale && locale.severity !== "warning") return { ok: false, issues };
+  if (s.dateFormat !== undefined) {
+    const problem = chartDateFormatProblem(s.dateFormat);
+    if (problem) {
+      issues.push(issue("dateFormat", "invalid-value", `"dateFormat" ${problem}`));
+      return { ok: false, issues };
+    }
+  }
+
   const hasHierarchy = Boolean(s.hierarchy);
 
   if (!hasHierarchy && !Array.isArray(s.data)) {
@@ -926,6 +1119,9 @@ function validateChartSpecInner(spec: unknown): ValidationResult<AnyChartSpec> {
   }
 
   const rows = Array.isArray(s.data) ? s.data : [];
+  if (sharedDateOptions(s.dateFormat)?.timeZone && dateOnlyX(rows, s.x) === "some") {
+    issues.push(issue("dateFormat", "time-zone-ignored", mixedDatesMessage(s.x), "warning"));
+  }
   const seriesKeys = (Array.isArray(s.series) ? s.series : []).map((entry) =>
     typeof entry === "string" ? entry : entry?.key,
   );
@@ -971,7 +1167,11 @@ function validateChartSpecInner(spec: unknown): ValidationResult<AnyChartSpec> {
   }
 
   // Mark fields (#674): a wrong shape is an error; a mark that is not there only warns, below.
-  const malformed = malformedMarkField(s) ?? malformedOption(s) ?? malformedFacet(s.facet);
+  const malformed =
+    malformedMarkField(s) ??
+    malformedFillBetween(s) ??
+    malformedOption(s) ??
+    malformedFacet(s.facet);
   if (malformed) {
     issues.push(malformed);
     return { ok: false, issues };
@@ -1097,6 +1297,63 @@ function validateChartSpecInner(spec: unknown): ValidationResult<AnyChartSpec> {
     }
   }
 
+  // Region sets — #682.
+  if (type === "choropleth" && typeof s.geo === "string") {
+    if (!knownGeoNames(geoNames).includes(s.geo)) {
+      const message = unknownGeoMessage(s.geo, geoNames);
+      if (geoNames) {
+        issues.push(issue("geo", "unknown-geo", message));
+        return { ok: false, issues };
+      }
+      issues.push(
+        issue(
+          "geo",
+          "unknown-geo",
+          `${message} unless the app registers it through ChartConfigProvider`,
+          "warning",
+        ),
+      );
+    }
+  } else if (type === "choropleth" && Array.isArray((s.geo as ChartGeoCollection)?.features)) {
+    // A named set loads on demand, so only an inline map can be joined here; `AutoChart`
+    // reports the same through `onUnmatchedRows` once a named one arrived.
+    const { unmatched, duplicates, bare } = joinGeoRows(
+      s.geo as ChartGeoCollection,
+      rows.filter(isPlainRow),
+      s.match?.row ?? s.x,
+      s.match?.feature ?? "id",
+    );
+    if (unmatched.rows.length > 0) {
+      issues.push(
+        issue("data", "unmatched-rows", unmatchedRowsMessage(unmatched, rows.length), "warning"),
+      );
+    }
+    if (duplicates.rows.length > 0) {
+      issues.push(
+        issue("data", "duplicate-rows", duplicateRowsMessage(duplicates, rows.length), "warning"),
+      );
+    }
+    // An inline map may carry its values on purpose, so it is drawn as given. With a `match`
+    // the rows are the data, and a number from the file beside them is worth a question.
+    const valueKey = s.scale?.key ?? seriesKeys[0];
+    const own =
+      s.match && valueKey !== undefined
+        ? bare.filter((region) => Number.isFinite(region.properties?.[valueKey]))
+        : [];
+    if (own.length > 0) {
+      issues.push(
+        issue(
+          "geo",
+          "region-own-values",
+          `${own.length} ${own.length === 1 ? "region has" : "regions have"} no data row and ` +
+            `${own.length === 1 ? "shows" : "show"} the number in the map's own ${JSON.stringify(valueKey)} ` +
+            "property as data. Remove that property from the map, or add the rows",
+          "warning",
+        ),
+      );
+    }
+  }
+
   // Parallel coordinates — #681
   if (type === "parallel") {
     const problem = parallelSpecIssue(s);
@@ -1138,6 +1395,7 @@ function validateChartSpecInner(spec: unknown): ValidationResult<AnyChartSpec> {
   if (type !== undefined) {
     issues.push(
       ...markFieldWarnings(s, type, seriesKeys, rows),
+      ...fillBetweenWarnings(s, type, seriesKeys),
       ...optionWarnings(s, type, rows),
       ...facetWarnings(s, type, seriesKeys, rows),
     );

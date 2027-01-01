@@ -98,7 +98,9 @@ import {
   ChartFrameSelectionSlot,
 } from "../charts/selection/selection-frame-slot";
 import type { ChartFrameSelectionOptions } from "../charts/selection/selection-session-context";
-import { useChartValueFormatter } from "../charts/chart-formatters";
+import { formatExactDate, useChartValueFormatter } from "../charts/chart-formatters";
+import { useChartLocale } from "../charts/chart-locale";
+import { chartRowDate } from "../charts/chart-x-value-utils";
 import { exactValueString } from "../charts/value-format";
 import { ChartSourceRow } from "../chart-card/chart-card";
 import {
@@ -216,9 +218,18 @@ function DefaultTable({
    * need a copy button on each one, which is 30+ tab stops to recover digits
    * that were already on screen a moment ago.
    */
-  const formatNumber = useChartValueFormatter("number");
-  const formatCell = (v: unknown): string =>
-    typeof v === "number" ? formatNumber(v) : localStringify(v);
+  // The chart in the body may print in its own locale (#676): its table must match it.
+  const { meta } = useChartFrame();
+  const formatNumber = useChartValueFormatter("number", undefined, undefined, meta.locale);
+  const { locale } = useChartLocale();
+  // A chart that prints its dates in a zone of its own must not name another day here.
+  const formatCell = (v: unknown, key: string): string => {
+    if (meta.dateOptions && key === meta.dateColumn) {
+      const date = chartRowDate(v);
+      if (date) return formatExactDate(date, meta.locale ?? locale, meta.dateOptions);
+    }
+    return typeof v === "number" ? formatNumber(v) : localStringify(v);
+  };
 
   return (
     <Table>
@@ -243,7 +254,7 @@ function DefaultTable({
                 key={c.key}
                 className={isNumericColumn(rows, c.key) ? "text-end tabular-nums" : undefined}
               >
-                {formatCell(row[c.key])}
+                {formatCell(row[c.key], c.key)}
               </TableCell>
             ))}
           </TableRow>
@@ -392,7 +403,7 @@ function DefaultDetail() {
   const stats = computeStats(rows, columns);
   // The summary is a glanceable panel in a narrow pane, so it compacts — and
   // each figure carries its own unrounded value to the clipboard.
-  const format = useChartValueFormatter();
+  const format = useChartValueFormatter(undefined, undefined, undefined, meta.locale);
   const { t } = useLocale();
 
   /*

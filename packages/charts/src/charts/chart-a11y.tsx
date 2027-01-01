@@ -35,7 +35,6 @@
  *   through the internal SVG (which has no keyboard affordances anyway).
  */
 
-import { useLocale } from "@elabs-ai/components-ui";
 import {
   Children,
   createContext,
@@ -45,6 +44,9 @@ import {
   useId,
   useMemo,
 } from "react";
+import { useChartLocale } from "./chart-locale";
+import type { ChartDateOptions } from "./chart-locale-tag";
+import { getDateFormat } from "./intl-cache";
 import { getChartChildComponentName } from "./chart-defs";
 import { makeValueSetFmt } from "./chart-formatters";
 import { pickNotableIndices } from "./labels/use-chart-labels";
@@ -217,6 +219,7 @@ export function formatSummaryX(
   x: unknown,
   locale: string | undefined,
   allX: readonly unknown[] = [],
+  shared?: ChartDateOptions,
 ): string {
   if (x instanceof Date) {
     const dates = allX.filter((v): v is Date => v instanceof Date);
@@ -227,7 +230,7 @@ export function formatSummaryX(
       : monthly
         ? { month: "short", year: "numeric" }
         : { month: "short", day: "numeric", year: "numeric" };
-    return new Intl.DateTimeFormat(locale, options).format(x);
+    return getDateFormat(locale, options, shared).format(x);
   }
   if (typeof x === "number") return new Intl.NumberFormat(locale).format(x);
   return x == null ? "" : String(x);
@@ -401,7 +404,7 @@ export function useChartAutoSummary(
   kind: SummaryKind,
   input: ChartAutoSummaryInput,
 ): string | undefined {
-  const { locale } = useLocale();
+  const { locale, dateOptions } = useChartLocale();
   const { accessibleLabel, accessibleDescription, data, children, xDataKey, graph } = input;
   const frameAltText = use(ChartFrameAltTextContext);
   const note = use(ChartDescriptionNoteContext);
@@ -431,10 +434,10 @@ export function useChartAutoSummary(
       kind,
       xKey,
       formatValue: makeValueSetFmt(locale, allValues, format),
-      formatX: (x) => formatSummaryX(x, locale, allX),
+      formatX: (x) => formatSummaryX(x, locale, allX, dateOptions),
       formatShare: (v) => new Intl.NumberFormat(locale, { style: "percent" }).format(v),
     });
-  }, [wanted, data, kind, children, xDataKey, locale, graph]);
+  }, [wanted, data, kind, children, xDataKey, locale, dateOptions, graph]);
   const description = authored || summary;
   return note && (accessibleLabel || description) ? appendSentence(description, note) : description;
 }
