@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { installCanvasContextStub } from "@elabs-ai/components-charts/test";
+
 import { discoverGraph } from "../core/discover-graph";
 import { extractVariants } from "../core/extract-variants";
 import { generateSyntheticLog } from "../core/fixtures/synthetic-log";
@@ -92,6 +94,35 @@ describe("PerformanceSpectrum — rendering", () => {
     );
     expect(screen.getByRole("group", { name: "B → C, selected" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "A → B" })).toBeInTheDocument();
+  });
+
+  it("repaints when only a case in the middle of a row changes", () => {
+    const canvas = installCanvasContextStub();
+    // jsdom lays nothing out, and a canvas without a size never paints.
+    const sizes = (["offsetWidth", "offsetHeight"] as const).map((side) =>
+      vi.spyOn(HTMLElement.prototype, side, "get").mockReturnValue(400),
+    );
+    try {
+      // c2 waits longer; the case count, the first start and the last end stay the same.
+      const changed: EventLog = {
+        events: LOG.events.map((event) =>
+          event.caseId === "c2" && event.activity === "B"
+            ? { ...event, timestamp: Number(event.timestamp) + H / 2 }
+            : event,
+        ),
+      };
+      const order = ORDER.slice(0, 1);
+      const { rerender } = render(<PerformanceSpectrum log={LOG} order={order} />);
+      expect(canvas.calls.length).toBeGreaterThan(0);
+      canvas.reset();
+      rerender(<PerformanceSpectrum log={LOG} order={order} />);
+      expect(canvas.calls).toHaveLength(0);
+      rerender(<PerformanceSpectrum log={changed} order={order} />);
+      expect(canvas.calls.length).toBeGreaterThan(0);
+    } finally {
+      canvas.restore();
+      for (const size of sizes) size.mockRestore();
+    }
   });
 
   it("renders the loading and empty panels", () => {

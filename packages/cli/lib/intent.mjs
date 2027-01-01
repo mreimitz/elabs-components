@@ -3466,6 +3466,60 @@ export const INTENT = {
       "Passing a raw event log on every render — pass `graph` from `discoverGraph` (or memoize the log) so a metric switch never re-runs discovery or the dagre layout.",
     ],
   },
+  VariantExplorer: {
+    purpose: "Ranks an event log's activity sequences (variants) by how many cases follow each.",
+    category: "data",
+    relationships: { pairsWith: ["ProcessMap", "ProcessFilterBar", "CaseTable"] },
+    antiPatterns: ["Expecting it to filter the log — the host applies the ids from `onSelect`."],
+  },
+  CaseTable: {
+    purpose: "The cases of an event log as a table, one row per case, with CSV export.",
+    category: "data",
+    relationships: { pairsWith: ["CaseTimeline", "VariantExplorer"] },
+    antiPatterns: [],
+  },
+  DottedChart: {
+    purpose: "Every event of an event log as a dot over time, one row per case.",
+    category: "chart",
+    relationships: { pairsWith: ["ProcessMap", "VariantExplorer"] },
+    antiPatterns: ["Giving it its own colours — pass the map's `ActivityColorScale`."],
+  },
+  PerformanceSpectrum: {
+    purpose: "How long each case took between activities, as lines over time per segment.",
+    category: "chart",
+    relationships: { pairsWith: ["ProcessMap"] },
+    antiPatterns: [],
+  },
+  ConformanceOverlay: {
+    purpose: "Conformance checking on the process map: where the log fits or breaks the model.",
+    category: "flow",
+    relationships: { pairsWith: ["ViolationList", "HappyPathEditor"] },
+    antiPatterns: ["Running `tokenReplay` on every render — memoize it per log and model."],
+  },
+  ViolationList: {
+    purpose: "Conformance deviations by type, with the cases each one affects.",
+    category: "data",
+    relationships: { pairsWith: ["ConformanceOverlay", "HappyPathEditor"] },
+    antiPatterns: [],
+  },
+  HappyPathEditor: {
+    purpose: "Edits the happy path that conformance checking compares the event log with.",
+    category: "flow",
+    relationships: { pairsWith: ["ConformanceOverlay", "ViolationList"] },
+    antiPatterns: [],
+  },
+  ProcessCompare: {
+    purpose: "Two process maps compared, side by side or superimposed, e.g. before and after.",
+    category: "flow",
+    relationships: { pairsWith: ["AbstractionControls"] },
+    antiPatterns: [],
+  },
+  ProcessReplay: {
+    purpose: "Token replay animation: cases move over the process map along a timeline.",
+    category: "flow",
+    relationships: { pairsWith: ["ProcessMap"] },
+    antiPatterns: [],
+  },
   ProcessActivityNode: {
     purpose:
       "One activity on the process map: a FlowNode carrying the metric value, a meter bar, start/end role and a rework tally.",

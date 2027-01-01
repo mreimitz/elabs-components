@@ -4,11 +4,19 @@
  * long time span. See `date-format.ts` and `value-format.ts` for the
  * underlying pure functions this wires into components. `GermanLocale`
  * (RM-187) shows charts following a de-DE `LocaleProvider`.
+ *
+ * A bare chart has no name and no Tab stop, so each story adds them (#517):
+ * `accessibleLabel` + `accessibleDescription` name the figure and its value
+ * range, `copyValueOnActivate` puts every datapoint in the keyboard path, and
+ * `datapointLabel` speaks the value in the format the axis prints. The daily
+ * ten-year series has too many points for that; a `ChartFrame` table holds them.
  */
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { curveNatural } from "@visx/curve";
 import { LocaleProvider, MetricCard, type Messages } from "@elabs-ai/components-ui";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
+import { ChartFrame } from "../chart-frame/chart-frame";
+import type { ChartDatapointLabel } from "./chart-datapoint";
 import { ChartTooltip } from "./tooltip";
 import { ChartLegend } from "./chart-legend";
 import { Grid } from "./grid";
@@ -30,13 +38,73 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** Presses Tab until `target` has focus: proof it is in the page's Tab order. */
+async function tabTo(target: HTMLElement) {
+  for (let i = 0; i < 20 && target.ownerDocument.activeElement !== target; i++) {
+    await userEvent.tab();
+  }
+  await expect(target).toHaveFocus();
+}
+
+/**
+ * Tab reaches the named chart, the next Tab its datapoints, and End the last
+ * one. `lastPoint` matches that datapoint's spoken name; `tooltip`, when given,
+ * the text a mouse user sees on the same point.
+ */
+async function expectKeyboardPath(
+  canvasElement: HTMLElement,
+  name: string,
+  lastPoint: RegExp,
+  tooltip?: string,
+) {
+  const figure = await within(canvasElement).findByRole("figure", { name });
+  await waitFor(() => expect(figure.querySelector("button")).not.toBeNull());
+  await tabTo(figure);
+  await userEvent.tab();
+  await expect(figure.querySelector("button")).toHaveFocus();
+  await userEvent.keyboard("{End}");
+  await waitFor(() => expect(figure.ownerDocument.activeElement).toHaveAccessibleName(lastPoint));
+  await expect(figure).toContainElement(figure.ownerDocument.activeElement as HTMLElement);
+  if (tooltip) {
+    const box = () => figure.ownerDocument.querySelector('[data-slot="chart-tooltip-box"]');
+    await waitFor(() => expect(box()).toHaveTextContent(tooltip), { timeout: 3000 });
+  }
+  (figure.ownerDocument.activeElement as HTMLElement).blur();
+}
+
+/** The "table" half of a framed chart: the toggle takes Tab and Enter, and the rows hold the values. */
+async function expectTablePath(canvasElement: HTMLElement, lastValue: string) {
+  const toggle = within(canvasElement).getByRole("button", { name: "Flip to table view" });
+  await tabTo(toggle);
+  await userEvent.keyboard("{Enter}");
+  await waitFor(() =>
+    expect(canvasElement.querySelector("tbody tr:last-child td:last-child")?.textContent).toBe(
+      lastValue,
+    ),
+  );
+  await userEvent.keyboard("{Enter}");
+  await waitFor(() => expect(canvasElement.querySelector("table")).toBeNull());
+  toggle.blur();
+}
+
+const monthYear = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" });
+const dollars = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 0,
+});
+
+/** "June 2024: $1,620,800" — the exact value, in the unit the axis prints. */
+const revenueLabel: ChartDatapointLabel = ({ category, value }) =>
+  `${monthYear.format(category as Date)}: ${dollars.format(value ?? 0)}`;
+
 const revenueData = [
-  { month: new Date("2024-01-01"), revenue: 812_000 },
-  { month: new Date("2024-02-01"), revenue: 940_500 },
-  { month: new Date("2024-03-01"), revenue: 1_284_200 },
-  { month: new Date("2024-04-01"), revenue: 1_102_900 },
-  { month: new Date("2024-05-01"), revenue: 1_450_300 },
-  { month: new Date("2024-06-01"), revenue: 1_620_800 },
+  { month: new Date(2024, 0, 1), revenue: 812_000 },
+  { month: new Date(2024, 1, 1), revenue: 940_500 },
+  { month: new Date(2024, 2, 1), revenue: 1_284_200 },
+  { month: new Date(2024, 3, 1), revenue: 1_102_900 },
+  { month: new Date(2024, 4, 1), revenue: 1_450_300 },
+  { month: new Date(2024, 5, 1), revenue: 1_620_800 },
 ];
 
 /**
@@ -47,7 +115,15 @@ const revenueData = [
 export const ValueFormatObjectSpec: Story = {
   render: () => (
     <div className="h-72 w-full max-w-[560px]">
-      <LineChart aspectRatio={undefined} data={revenueData} xDataKey="month">
+      <LineChart
+        accessibleLabel="Revenue by month, abbreviated dollar axis"
+        accessibleDescription="Six months, January to June 2024. Revenue runs from $812,000 to $1,620,800."
+        aspectRatio={undefined}
+        copyValueOnActivate
+        data={revenueData}
+        datapointLabel={revenueLabel}
+        xDataKey="month"
+      >
         <Grid horizontal />
         <Line curve={curveNatural} dataKey="revenue" stroke="var(--chart-1)" />
         <XAxis />
@@ -60,6 +136,12 @@ export const ValueFormatObjectSpec: Story = {
     const labels = (slot: "x-axis" | "y-axis") =>
       [...canvasElement.querySelectorAll(`[data-slot="${slot}"] span`)].map((n) => n.textContent);
     await waitFor(() => expect(labels("x-axis").length).toBeGreaterThan(0));
+    await expectKeyboardPath(
+      canvasElement,
+      "Revenue by month, abbreviated dollar axis",
+      /: \$1,620,800$/,
+      "$1,620,800",
+    );
     // A narrow chart hides its value axis and paints at most four x ticks.
     if (canvasElement.querySelector('[data-chart-breakpoint="narrow"]')) {
       expect(labels("x-axis").length).toBeLessThanOrEqual(4);
@@ -73,7 +155,15 @@ export const ValueFormatObjectSpec: Story = {
 export const WithPresetFormat: Story = {
   render: () => (
     <div className="h-72 w-full max-w-[560px]">
-      <LineChart aspectRatio={undefined} data={revenueData} xDataKey="month">
+      <LineChart
+        accessibleLabel="Revenue by month, currency axis"
+        accessibleDescription="Six months, January to June 2024. Revenue runs from $812,000 to $1,620,800."
+        aspectRatio={undefined}
+        copyValueOnActivate
+        data={revenueData}
+        datapointLabel={revenueLabel}
+        xDataKey="month"
+      >
         <Grid horizontal />
         <Line curve={curveNatural} dataKey="revenue" stroke="var(--chart-1)" />
         <XAxis />
@@ -82,22 +172,42 @@ export const WithPresetFormat: Story = {
       </LineChart>
     </div>
   ),
+  play: async ({ canvasElement }) => {
+    await expectKeyboardPath(
+      canvasElement,
+      "Revenue by month, currency axis",
+      /: \$1,620,800$/,
+      "$1,620,800",
+    );
+  },
 };
 
 const distanceData = [
-  { month: new Date("2024-01-01"), distance: 120 },
-  { month: new Date("2024-02-01"), distance: 340 },
-  { month: new Date("2024-03-01"), distance: 210 },
-  { month: new Date("2024-04-01"), distance: 480 },
-  { month: new Date("2024-05-01"), distance: 390 },
-  { month: new Date("2024-06-01"), distance: 610 },
+  { month: new Date(2024, 0, 1), distance: 120 },
+  { month: new Date(2024, 1, 1), distance: 340 },
+  { month: new Date(2024, 2, 1), distance: 210 },
+  { month: new Date(2024, 3, 1), distance: 480 },
+  { month: new Date(2024, 4, 1), distance: 390 },
+  { month: new Date(2024, 5, 1), distance: 610 },
 ];
+
+/** "June 2024: 610 km": the unit an axis paints once is in every spoken value. */
+const distanceLabel: ChartDatapointLabel = ({ category, value }) =>
+  `${monthYear.format(category as Date)}: ${value} km`;
 
 /** `YAxis unit="km"` paints the unit on the LAST tick only (the default). */
 export const AxisUnit: Story = {
   render: () => (
     <div className="h-72 w-full max-w-[560px]">
-      <LineChart aspectRatio={undefined} data={distanceData} xDataKey="month">
+      <LineChart
+        accessibleLabel="Distance by month, in kilometres"
+        accessibleDescription="Six months, January to June 2024. Distance runs from 120 km to 610 km."
+        aspectRatio={undefined}
+        copyValueOnActivate
+        data={distanceData}
+        datapointLabel={distanceLabel}
+        xDataKey="month"
+      >
         <Grid horizontal />
         <Line curve={curveNatural} dataKey="distance" stroke="var(--chart-2)" />
         <XAxis />
@@ -106,6 +216,14 @@ export const AxisUnit: Story = {
       </LineChart>
     </div>
   ),
+  play: async ({ canvasElement }) => {
+    await expectKeyboardPath(
+      canvasElement,
+      "Distance by month, in kilometres",
+      /: 610 km$/,
+      "610 km",
+    );
+  },
 };
 
 // 36 hourly points — the date ladder's "hour" rung.
@@ -113,6 +231,14 @@ const shortSpanData = Array.from({ length: 36 }, (_, i) => ({
   time: new Date(2024, 0, 1, i),
   temp: 12 + 6 * Math.sin(i / 4),
 }));
+
+const hourOfDay = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+});
+const temperatureLabel: ChartDatapointLabel = ({ category, value }) =>
+  `${hourOfDay.format(category as Date)}: ${(value ?? 0).toFixed(1)}`;
 
 /**
  * A 36-hour series: the date ladder resolves to the "hour" rung on its own
@@ -125,7 +251,15 @@ const shortSpanData = Array.from({ length: 36 }, (_, i) => ({
 export const DateLadderShortSpan: Story = {
   render: () => (
     <div className="h-72 w-full">
-      <LineChart aspectRatio={undefined} data={shortSpanData} xDataKey="time">
+      <LineChart
+        accessibleLabel="Temperature by hour"
+        accessibleDescription="36 hours from January 1, 2024. Temperature runs from 6.0 to 18.0."
+        aspectRatio={undefined}
+        copyValueOnActivate
+        data={shortSpanData}
+        datapointLabel={temperatureLabel}
+        xDataKey="time"
+      >
         <Grid horizontal />
         <Line curve={curveNatural} dataKey="temp" stroke="var(--chart-3)" />
         <XAxis />
@@ -142,6 +276,7 @@ export const DateLadderShortSpan: Story = {
       expect(labels).toEqual(expect.arrayContaining(["Jan 1", "12:00", "Jan 2"]));
       expect(labels).not.toContain("00:00");
     });
+    await expectKeyboardPath(canvasElement, "Temperature by hour", /^Jan 2.*: \d+\.\d$/);
   },
 };
 
@@ -155,6 +290,24 @@ const longSpanData = Array.from({ length: 3653 }, (_, i) => ({
   date: new Date(2016, 0, 1 + i),
   users: 40_000 + i * 15 + 8_000 * Math.sin(i / 91.31),
 }));
+
+const longSpanUsers = longSpanData.map((row) => Math.round(row.users));
+const longSpanSummary =
+  "Daily figures, January 2016 to December 2025. Users run from " +
+  `${Math.min(...longSpanUsers).toLocaleString("en-US")} to ` +
+  `${Math.max(...longSpanUsers).toLocaleString("en-US")}.`;
+
+/** The table view of the framed charts below: the same rows, readable on their own. */
+const fullDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
+const longSpanTable = longSpanData.map((row, i) => ({
+  day: fullDate.format(row.date),
+  users: longSpanUsers[i],
+}));
+const longSpanColumns = [
+  { key: "day", header: "Day" },
+  { key: "users", header: "Users" },
+];
+const lastLongSpanUsers = longSpanUsers.at(-1)?.toLocaleString("en-US") ?? "";
 
 /**
  * A ten-year DAILY series, fluid width like `Charts/Axes`' `WidthDerivedTicks`
@@ -171,16 +324,38 @@ const longSpanData = Array.from({ length: 3653 }, (_, i) => ({
  */
 export const DateLadderLongSpan: Story = {
   render: () => (
-    <div className="h-72 w-full">
-      <LineChart aspectRatio={undefined} data={longSpanData} xDataKey="date">
+    <ChartFrame
+      chrome="tile"
+      className="w-full"
+      columns={longSpanColumns}
+      data={longSpanTable}
+      features={["table"]}
+      plotHeight={{ base: { aspect: 2 }, narrow: { aspect: 1.25 } }}
+      title="Daily users over ten years"
+    >
+      <LineChart
+        accessibleDescription={longSpanSummary}
+        accessibleLabel="Daily users over ten years"
+        aspectRatio={undefined}
+        data={longSpanData}
+        xDataKey="date"
+      >
         <Grid horizontal />
         <Line curve={curveNatural} dataKey="users" stroke="var(--chart-4)" />
         <XAxis />
         <YAxis valueFormat="compact" />
         <ChartTooltip />
       </LineChart>
-    </div>
+    </ChartFrame>
   ),
+  play: async ({ canvasElement }) => {
+    const figure = await within(canvasElement).findByRole("figure", {
+      name: "Daily users over ten years",
+    });
+    await expect(figure).toHaveAccessibleDescription(longSpanSummary);
+    await tabTo(figure);
+    await expectTablePath(canvasElement, lastLongSpanUsers);
+  },
 };
 
 /**
@@ -190,16 +365,38 @@ export const DateLadderLongSpan: Story = {
  */
 export const DateFormatOverride: Story = {
   render: () => (
-    <div className="h-72 w-full max-w-[560px]">
-      <LineChart aspectRatio={undefined} data={longSpanData} xDataKey="date">
+    <ChartFrame
+      chrome="tile"
+      className="w-full max-w-[560px]"
+      columns={longSpanColumns}
+      data={longSpanTable}
+      features={["table"]}
+      plotHeight={{ base: { aspect: 2 }, narrow: { aspect: 1.25 } }}
+      title="Daily users over ten years"
+    >
+      <LineChart
+        accessibleDescription={longSpanSummary}
+        accessibleLabel="Daily users over ten years, month ticks"
+        aspectRatio={undefined}
+        data={longSpanData}
+        xDataKey="date"
+      >
         <Grid horizontal />
         <Line curve={curveNatural} dataKey="users" stroke="var(--chart-4)" />
         <XAxis dateFormat="month" />
         <YAxis valueFormat="compact" />
         <ChartTooltip />
       </LineChart>
-    </div>
+    </ChartFrame>
   ),
+  play: async ({ canvasElement }) => {
+    const figure = await within(canvasElement).findByRole("figure", {
+      name: "Daily users over ten years, month ticks",
+    });
+    await expect(figure).toHaveAccessibleDescription(longSpanSummary);
+    await tabTo(figure);
+    await expectTablePath(canvasElement, lastLongSpanUsers);
+  },
 };
 
 const legendItems = [
@@ -241,6 +438,8 @@ export const MetricCardObjectSpec: Story = {
 
 /** The German words an app hands its `LocaleProvider`, keyed by the ui `charts.*` keys. */
 const GERMAN_CHART_MESSAGES: Messages = {
+  "charts.datapointLayer.label": "Datenpunkte",
+  "charts.datapoint.copied": "Genauer Wert kopiert",
   "charts.heatmap.grid": "{rows} Zeilen × {columns} Spalten",
   "charts.heatmap.summary": "Heatmap, {grid}, Spitze {value} bei {where}.",
   "charts.heatmap.legendSteps": "Farbskala: {count} Stufen von {lo} bis {hi}.",
@@ -269,6 +468,7 @@ export const GermanLocale: Story = {
     <LocaleProvider locale="de-DE" messages={GERMAN_CHART_MESSAGES}>
       <div className="flex w-full max-w-[560px] flex-col gap-8">
         <HeatmapChart
+          copyValueOnActivate
           data={[
             { day: "Mo", hour: "09", count: 4 },
             { day: "Mo", hour: "10", count: 7.5 },
@@ -279,14 +479,21 @@ export const GermanLocale: Story = {
           yDataKey="day"
         />
         <div className="h-56 w-full">
-          <SankeyChart data={sessionThreads} mode="threads">
+          <SankeyChart
+            accessibleDescription="Ein Pfad führt von der Suche über die Produktseite zur Kasse, mit 1.234 Besuchen."
+            accessibleLabel="Sitzungen von der Suche bis zur Kasse"
+            data={sessionThreads}
+            mode="threads"
+          >
             <SankeyThreadLinks />
             <SankeyNode />
           </SankeyChart>
         </div>
         <div className="h-64 w-full">
           <WaterfallChart
+            accessibleDescription="Nach 120 an Erstattungen bleiben 880 netto."
             accessibleLabel="Vom Brutto- zum Nettoumsatz"
+            copyValueOnActivate
             data={[
               { label: "Brutto", value: 1000, kind: "total" },
               { label: "Erstattungen", value: -120 },
@@ -312,5 +519,13 @@ export const GermanLocale: Story = {
     await waitFor(() => expect(canvasElement.textContent).toContain("1.000"));
     expect(canvasElement.textContent).not.toContain("1,234");
     expect(canvasElement.querySelector('[aria-label="Pfade"]')).not.toBeNull();
+    // Each of the three charts is a named Tab stop with its values behind it.
+    await expectKeyboardPath(
+      canvasElement,
+      "Heatmap, 2 Zeilen × 2 Spalten, Spitze 7,5 bei Mo 10. 1 Zelle ohne Daten.",
+      /^Mo, 10: 7,5$/,
+    );
+    await expectKeyboardPath(canvasElement, "Sitzungen von der Suche bis zur Kasse", /1234$/);
+    await expectKeyboardPath(canvasElement, "Vom Brutto- zum Nettoumsatz", /^Netto: 880$/);
   },
 };
