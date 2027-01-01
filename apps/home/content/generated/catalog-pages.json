@@ -453,6 +453,16 @@
         "description": "An app-extended catalog: `Sparkline` is unknown to the shipped catalog but valid in this app's."
       },
       {
+        "id": "ai-a2ui-surface--bound-data",
+        "name": "Bound Data",
+        "description": "Data by reference: `resolveBindings` puts the rows in before the page settles. A table that cannot be read leaves only its own block unavailable."
+      },
+      {
+        "id": "ai-a2ui-surface--bound-data-pending",
+        "name": "Bound Data Pending",
+        "description": "Before the data is there: each bound block is loading in its place."
+      },
+      {
         "id": "ai-a2ui-surface--live-edit",
         "name": "Live Edit",
         "description": "Live editing: the surface re-validates on every keystroke; incomplete JSON keeps the last frame."
@@ -6823,6 +6833,11 @@
         "id": "charts-annotations--waterfall-notes",
         "name": "Waterfall Notes",
         "description": "A `WaterfallChart` hands its annotations to the inner bar chart: a row note, a note, a line."
+      },
+      {
+        "id": "charts-annotations--parent-sized-height",
+        "name": "Parent Sized Height",
+        "description": "A chart that takes its parent's height keeps taking it when annotations or analytics wrap it, and the narrow-tier key shares that height. A chart sized by its aspect ratio keeps that size."
       }
     ],
     "block": null,
@@ -39996,7 +40011,7 @@
     "importFrom": null,
     "docsId": "flow-flowlayoutelk--docs",
     "file": "packages/flow/src/flow-layout/layout-flow-elk.stories.tsx",
-    "summary": "layoutFlowElk lays a graph out with ELK’s layered algorithm — same result shape as layoutFlow, plus the engine that answered.",
+    "summary": "layoutFlowElk lays a graph out with ELK’s layered algorithm — same result shape as layoutFlow, plus the engine that answered and the route of every edge.",
     "question": "",
     "about": "",
     "intent": null,
@@ -40005,7 +40020,12 @@
       {
         "id": "flow-flowlayoutelk--elk-layout",
         "name": "Elk Layout",
-        "description": "ELK, left to right, with orthogonal routing requested."
+        "description": "ELK, left to right: every edge follows ELK’s orthogonal route."
+      },
+      {
+        "id": "flow-flowlayoutelk--splines",
+        "name": "Splines",
+        "description": "ELK’s splines: the same routes around the nodes, drawn as curves."
       },
       {
         "id": "flow-flowlayoutelk--backbone",
@@ -49894,13 +49914,13 @@
             "name": "label",
             "optional": true,
             "type": "string",
-            "description": "The visible and announced label. Defaults to \"Search\"."
+            "description": "The visible and announced label. Defaults to the localized \"Search\"."
           },
           {
             "name": "shortcut",
             "optional": true,
             "type": "string",
-            "description": "The shortcut hint. Defaults to the platform-correct ⌘ K / Ctrl K."
+            "description": "The shortcut hint. Defaults to ⌘ K on Apple devices and Ctrl K elsewhere."
           }
         ],
         "variants": null,
@@ -50105,6 +50125,11 @@
         "id": "navigation-navigationmenu--keyboard-focus-indicator",
         "name": "Keyboard focus",
         "description": "Locks WCAG 1.4.11 (#308): `NavigationMenuTrigger` painted `hover:` and `focus:` identically, with the fill alone (no ring/outline layer) as the only signal — not a visible indicator. Keyboard (Tab) focus must now paint a real compound ring (`focus-ring`: a `boxShadow` layer, or a non-zero, non-`none` `outline`), and the resting trigger must carry neither layer. NOTE: this does not additionally assert \"a mouse click shows no ring\" — confirmed BOTH before and after this fix (and independent of story order), a real click on this trigger still lands the browser in `:focus-visible` in this environment. `NavigationMenuTrigger` sits in Radix's roving- tabindex collection, which manages its focus imperatively rather than via the browser's native click-to-focus default action — the same class of \"script-triggered focus\" `CompoundFocusIndicator` (`button.stories.tsx`) already notes as unreliable against `:focus-visible`. Converting `focus:` to `focus-visible:` is still the correct, spec-aligned fix (mouse-click suppression is now possible, keyed on the browser's own determination); whether Radix's roving-focus internals let the browser actually make that determination for a plain click is a separate, deeper defect — flagged as a residual follow-up, not fixed here."
+      },
+      {
+        "id": "navigation-navigationmenu--states-on-surfaces",
+        "name": "States on page, card and bar",
+        "description": "Every state on the surfaces a menu sits on. At rest an item is bare, like the ghost `Button` beside it (#503); the current page carries a bar under its label. Hover and keyboard focus fill the item; an open item also turns its chevron."
       }
     ],
     "block": null,
@@ -63197,7 +63222,7 @@
             "name": "layoutEngine",
             "optional": true,
             "type": "\"dagre\" | \"elk\"",
-            "description": "The layout engine. `\"elk\"` lays the map out with `@elabs-ai/components-flow`'s `layoutFlowElk` — elkjs, an optional peer, loaded lazily on first use; when it is not installed the map falls back to dagre with a development-only warning. @default \"dagre\""
+            "description": "The layout engine. `\"elk\"` lays the map out with `@elabs-ai/components-flow`'s `layoutFlowElk` and draws its orthogonal edge routes — elkjs, an optional peer, loaded lazily on first use; when it is not installed the map falls back to dagre with a development-only warning. An object-centric map takes the positions but keeps its curves. @default \"dagre\""
           }
         ],
         "variants": null,
@@ -63268,7 +63293,7 @@
       {
         "id": "process-processmap--elk-layout",
         "name": "Elk Layout",
-        "description": "The same graph laid out by ELK (`layoutEngine=\"elk\"`) instead of dagre. elkjs is loaded lazily on first layout; the map, its framing and its keyboard order behave exactly as the dagre default does."
+        "description": "The same graph laid out by ELK (`layoutEngine=\"elk\"`) instead of dagre. elkjs is loaded lazily on first layout. Every transition follows ELK’s orthogonal route around the activities, with room kept for its count; framing and keyboard order behave exactly as the dagre default does."
       },
       {
         "id": "process-processmap--table-view",

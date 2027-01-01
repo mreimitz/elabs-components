@@ -8,5 +8,16 @@ export * from "./validate";
 export * from "./complete-json";
 export * from "./schema";
 export * from "./host-profile";
+export {
+  A2UI_BINDING_LIMITS,
+  A2UI_BOUND_CELLS_SCHEMA,
+  A2UI_BOUND_COLUMNS_SCHEMA,
+  type A2uiBinding,
+  type A2uiBindingDeclaration,
+  type A2uiBoundColumn,
+  type A2uiColumnFormat,
+  parseA2uiNamedFormat,
+} from "./binding";
+export * from "./resolve-bindings";
 export * from "./profile-diff";
 export { A2UI_CATALOG_SCHEMA, A2UI_CATALOG_VERSION } from "./catalog.generated";
