@@ -438,9 +438,7 @@ test.each([
   expect(onChange.mock.lastCall?.[0]).toBe(`Z${source}`);
 });
 
-test("an edit right beside a directive the editor fails to load keeps the directive (#688)", async () => {
-  // Milkdown logs the block it skips.
-  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+test("an edit right beside a directive with raw HTML keeps the directive (#688)", async () => {
   const ref = createRef<MarkdownWorkspaceHandle>();
   const onChange = vi.fn();
   const source = "Before\n\n:::panel\nkeep me\n<div>hi</div>\n:::\n\nAfter\n";
@@ -452,7 +450,6 @@ test("an edit right beside a directive the editor fails to load keeps the direct
   act(() => ref.current!.insertAtCursor("X"));
   await waitFor(() => expect(onChange).toHaveBeenCalled());
   expect(onChange.mock.lastCall?.[0]).toBe(`X${source}`);
-  error.mockRestore();
 });
 
 // ---------------------------------------------------------------------------
@@ -559,29 +556,20 @@ test("#689 unmounting before the editor is ready is silent", async () => {
 
 const PANEL = ":::panel\nkeep me\n<div>hi</div>\n:::\n";
 
+// Until #688 the editor could not load this panel, and an edit moved it out of the
+// block around it. Blocks that still do not load: markdown-editor.directive-html.test.tsx.
 test.each([
-  [
-    "a container",
-    `::::card\nbody\n\n${PANEL}::::\n\nend\n`,
-    `::::card\nXbody\n::::\n\n${PANEL}\nend\n`,
-  ],
-  ["a list", `- body\n\n${PANEL.replace(/^(?=.)/gm, "  ")}- two\n`, `* Xbody\n\n* two\n\n${PANEL}`],
+  ["a container", `::::card\nbody\n\n${PANEL}::::\n\nend\n`],
+  ["a list", `- body\n\n${PANEL.replace(/^(?=.)/gm, "  ")}- two\n`],
   [
     "a container with a <br>",
     `:::::card\nbody\n\n::::note\nkeep me\n\n<div>hi</div>\n::::\n\n::::note\na<br>b\n::::\n:::::\n`,
-    `:::::card\nXbody\n\n::::note\na<br>b\n::::\n:::::\n\n::::note\nkeep me\n\n<div>hi</div>\n::::\n`,
   ],
-  [
-    "a file with a byte order mark",
-    `\uFEFF:::::card\nbody\n\n${PANEL}:::::\n`,
-    `\uFEFF:::::card\nXbody\n:::::\n\n${PANEL}`,
-  ],
+  ["a file with a byte order mark", `\uFEFF:::::card\nbody\n\n${PANEL}:::::\n`],
   ["a file with a <br>", `body<br>two\n\n${PANEL}`, `Xbodytwo\n\n${PANEL}`],
 ])(
-  "#684 an edit in %s keeps the directive the editor fails to load",
-  async (_, source, expected) => {
-    // Milkdown logs the block it skips.
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  "#684 an edit in %s keeps the directive with raw HTML in place",
+  async (_, source, expected = source.replace("body", "Xbody")) => {
     const ref = createRef<MarkdownWorkspaceHandle>();
     const onChange = vi.fn();
     const { container } = render(
@@ -593,11 +581,10 @@ test.each([
       />,
     );
     await waitFor(() => expect(container.querySelector(".ProseMirror")).toHaveTextContent("body"));
-    expect(container.querySelector(".ProseMirror")).not.toHaveTextContent("keep me");
+    expect(container.querySelector(".ProseMirror")).toHaveTextContent("keep me");
     act(() => ref.current!.insertAtCursor("X"));
     await waitFor(() => expect(onChange).toHaveBeenCalled());
     expect(onChange.mock.lastCall?.[0]).toBe(expected);
-    error.mockRestore();
   },
 );
 

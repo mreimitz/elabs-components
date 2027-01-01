@@ -12,6 +12,7 @@ import { Fragment, type Node as ProseNode } from "@milkdown/kit/prose/model";
 import { canSplit, Transform } from "@milkdown/kit/prose/transform";
 import { commonmark } from "@milkdown/kit/preset/commonmark";
 import { gfm } from "@milkdown/kit/preset/gfm";
+import { $remark } from "@milkdown/kit/utils";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 
 import { parseMarkdown } from "../../markdown/parse";
@@ -22,6 +23,22 @@ import { mergeNormalizedEdit, splitBom } from "./merge";
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env;
 const RUNS = Number(env?.MERGE_FUZZ_RUNS ?? 400);
 const SEED = Number(env?.MERGE_FUZZ_SEED ?? 1);
+
+/**
+ * Makes `:::broken` a block the parser skips. No markdown does that since #688,
+ * but the merge has to put back whatever the editor fails to load.
+ */
+type Mdast = { type: string; name?: string; children?: Mdast[]; value?: string };
+const broken = $remark("broken", () => () => (tree) => {
+  const walk = (node: Mdast) => {
+    node.children = node.children?.map((child) => {
+      walk(child);
+      if (child.name !== "broken") return child;
+      return { ...child, type: "blockquote", children: [{ type: "text", value: "x" }] };
+    });
+  };
+  walk(tree as Mdast);
+});
 
 let editor: Editor;
 const load = (markdown: string): ProseNode =>
@@ -42,6 +59,7 @@ beforeAll(async () => {
     .use(unloadedSourcePlugins)
     .use(gfm)
     .use(directivePlugins)
+    .use(broken)
     .create();
 });
 
@@ -98,10 +116,10 @@ function generate(random: Random): Generated {
       const nested = random() < 0.25 ? `\n  ${pick(["*", "-"])} ${seq()}` : "";
       return `${bullet} ${seq()}${nested}`;
     }).join(pick(["\n", "\n", "\n\n"]));
-  /** The editor cannot load this one; its words are in the file but not on screen. */
+  /** The editor skips `broken`: its words are in the file, but not on screen unless a card is around it. */
   const panel = (): string => {
     editorOnly = true;
-    return `:::panel\n${seq()}\n<div>raw</div>\n:::`;
+    return `:::${pick(["broken", "panel"])}\n${seq()}\n<div>raw</div>\n:::`;
   };
   const block = (): string =>
     pick([

@@ -5,9 +5,13 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import type { DirectiveViewProps } from "./custom-directive-view";
 import type * as HeadingIds from "./heading-ids";
 import { MarkdownEditor, type MarkdownEditorHandle } from "./markdown-editor";
+import { MarkdownWorkspace, type MarkdownWorkspaceHandle } from "../markdown-workspace";
 
-// Two kinds of content the parser cannot build, which no markdown produces today:
-// "throws!" becomes a node nothing handles, "drops!" bare text where only blocks fit.
+vi.mock("monaco-editor", () => ({ editor: {} }));
+
+// Content the parser cannot build, which no markdown produces today: "throws!"
+// becomes a node nothing handles, "drops!" bare text where only blocks fit, and
+// "hides!" a quote that is skipped on its own.
 vi.mock("./heading-ids", async (importOriginal) => {
   const actual = await importOriginal<typeof HeadingIds>();
   const { $remark } = await import("@milkdown/kit/utils");
@@ -18,6 +22,9 @@ vi.mock("./heading-ids", async (importOriginal) => {
       const text = child.type === "paragraph" ? child.children?.[0]?.value : undefined;
       if (text === "throws!") return { type: "mystery" };
       if (text === "drops!") return { type: "text", value: text };
+      if (text === "hides!") {
+        return { ...child, type: "blockquote", children: [{ type: "text", value: text }] };
+      }
       walk(child);
       return child;
     });
@@ -94,7 +101,7 @@ describe("#688 — raw HTML in a container directive", () => {
 });
 
 describe("#688 — a directive that cannot be built keeps its text and shows the alert", () => {
-  test.each(["throws!", "drops!"])("content that %s", async (bad) => {
+  test.each(["throws!", "drops!", "hides!"])("content that %s", async (bad) => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const doc = `Before\n\n:::card[L]{title='T'}\n* keep me\n\n${bad}\n:::\n\nAfter\n`;
     const { ref, directive, markdown } = await mount(doc);
@@ -128,5 +135,52 @@ describe("#688 — a directive that cannot be built keeps its text and shows the
     expect(screen.getAllByRole("note")).toHaveLength(1);
     expect(screen.getByRole("note")).toHaveTextContent("throws!");
     expect(markdown()).toBe(doc);
+  });
+});
+
+describe("#688 — in a workspace, an edit beside the directive writes its text once", () => {
+  const edited = async (source: string, shown: string) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const ref = createRef<MarkdownWorkspaceHandle>();
+    const onChange = vi.fn();
+    const { container } = render(
+      <MarkdownWorkspace
+        ref={ref}
+        defaultMode="wysiwyg"
+        defaultValue={source}
+        onChange={onChange}
+      />,
+    );
+    await waitFor(() => expect(container.querySelector(".ProseMirror")).toHaveTextContent(shown));
+    act(() => ref.current!.insertAtCursor("X"));
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    return { saved: onChange.mock.lastCall?.[0] as string, container };
+  };
+
+  const HTML = ":::panel{a='1'}\nkeep me\n<div>hi</div>\n:::\n";
+  const BROKEN = ":::panel{a='1'}\n* keep me\n\nhides!\n:::\n";
+  test.each([
+    ["raw HTML, in the block above", `body\n\n${HTML}\nend\n`],
+    ["raw HTML, in the card around it", `::::card\nbody\n\n${HTML}::::\n\nend\n`],
+    ["a directive shown as source, in the block above", `body\n\n${BROKEN}\nend\n`],
+    ["a directive shown as source, in the card around it", `::::card\nbody\n\n${BROKEN}::::\n`],
+  ])("%s", async (_name, source) => {
+    const { saved, container } = await edited(source, "keep me");
+    expect(saved).toBe(source.replace("body", "Xbody"));
+    expect(container.querySelector(".ProseMirror")).toHaveTextContent("keep me");
+  });
+
+  test("a directive shown as source, in the list around it", async () => {
+    const source = `* body\n\n${BROKEN.replace(/^(?=.)/gm, "  ")}* two\n`;
+    const { saved } = await edited(source, "keep me");
+    for (const text of ["Xbody", "keep me", "hides!", "two"]) {
+      expect(saved.split(text)).toHaveLength(2);
+    }
+  });
+
+  test("a block that is skipped and not shown is still put back", async () => {
+    const { saved, container } = await edited("- body\n\n  hides!\n- two\n", "body");
+    expect(container.querySelector(".ProseMirror")).not.toHaveTextContent("hides!");
+    expect(saved).toBe("* Xbody\n\n* two\n\nhides!\n");
   });
 });
