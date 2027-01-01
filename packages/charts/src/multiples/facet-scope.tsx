@@ -93,6 +93,8 @@ export function applyFacetScope(
 export interface FacetScopeOptions {
   /** Prepend the muted baseline series. Default `true`; families without a time/series x pass `false`. */
   baseline?: boolean;
+  /** The scope to apply, when the container adjusted the enclosing one. */
+  scope?: ChartFacetScopeValue | null;
 }
 
 /** `applyFacetScope` against the enclosing panel scope; identity outside one. */
@@ -100,7 +102,8 @@ export function useFacetScopedChildren(
   children: ReactNode,
   options: FacetScopeOptions = {},
 ): ReactNode {
-  const scope = useChartFacetScope();
+  const enclosing = useChartFacetScope();
+  const scope = options.scope ?? enclosing;
   const baseline = options.baseline ?? true;
   return useMemo(
     () => (scope ? applyFacetScope(children, scope, { baseline }) : children),

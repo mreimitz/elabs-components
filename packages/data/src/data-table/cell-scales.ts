@@ -10,7 +10,13 @@
  * `data` and `maps` share — so colours are `var(--chart-…)` references.
  */
 import { colorScaleFor, type ColorScale, type ColorScaleSpec } from "@elabs-ai/components-ui";
-import type { DataTableBarVisual, DataTableColumnMeta, DataTableHeatmapScale } from "./column-meta";
+import type {
+  DataTableBarVisual,
+  DataTableBulletBand,
+  DataTableBulletVisual,
+  DataTableColumnMeta,
+  DataTableHeatmapScale,
+} from "./column-meta";
 
 /** `[min, max]` of the finite numbers in a set. */
 export interface NumericExtent {
@@ -76,6 +82,74 @@ export function barGeometry(
     zero,
     negative: value < 0,
   };
+}
+
+/** Where a number sits on the track, as a percentage from inline-start, clamped to 0…100. */
+export function positionOn(value: number, domain: readonly [number, number]): number {
+  const { start, size, negative } = barGeometry(value, domain);
+  return negative ? start : start + size;
+}
+
+/** Which end of the track a number falls outside of, or `null` when the track reaches it. */
+export function pastEnd(
+  value: number | null,
+  [lo, hi]: readonly [number, number],
+): "start" | "end" | null {
+  if (value === null) return null;
+  return value > hi ? "end" : value < lo ? "start" : null;
+}
+
+/**
+ * The bands to draw, in ascending order. Takes whatever the column meta holds:
+ * in an `AutoGrid` spec it is unchecked JSON, and one bad entry must not take
+ * the table down.
+ */
+export function bulletBands(bands: unknown): readonly DataTableBulletBand[] {
+  if (!Array.isArray(bands)) return [];
+  return (
+    (bands as (DataTableBulletBand | null)[])
+      .filter((band): band is DataTableBulletBand => Number.isFinite(band?.to))
+      .sort((a, b) => a.to - b.to)
+      // Of two that end at one number only the first has any width.
+      .filter((band, i, sorted) => band.to !== sorted[i - 1]?.to)
+  );
+}
+
+/** The finite number under `key` in a row, or `null`. */
+export function rowNumber(original: unknown, key: string): number | null {
+  return seriesValues(original, [key])[0] ?? null;
+}
+
+/** The band a value falls in, of bands in ascending order; past the last threshold, the last band. */
+export function bulletBandOf(
+  value: number | null,
+  bands: readonly DataTableBulletBand[] | undefined,
+): DataTableBulletBand | undefined {
+  if (value === null || !bands) return undefined;
+  return bands.find((band) => value <= band.to) ?? bands[bands.length - 1];
+}
+
+/** A bullet column's `[lo, hi]`: every value, target and band in it, and zero. */
+export function bulletDomain(
+  visual: DataTableBulletVisual,
+  rows: readonly ScaleRow[],
+  extent: NumericExtent | null,
+): readonly [number, number] {
+  if (Array.isArray(visual.range)) return barDomain(visual.range, null, null);
+  const { valueKey, targetKey } = visual;
+  const drawn = extentOf(
+    rows.flatMap((row) =>
+      seriesValues(row.original, valueKey ? [valueKey, targetKey] : [targetKey]),
+    ),
+  );
+  return barDomain(
+    "column",
+    unionExtent(
+      unionExtent(valueKey ? null : extent, drawn),
+      extentOf(bulletBands(visual.bands).map((band) => band.to)),
+    ),
+    null,
+  );
 }
 
 /**
@@ -148,6 +222,8 @@ export interface DataTableColumnScale {
   extent: NumericExtent | null;
   /** Bar visual: the resolved `[lo, hi]` (always contains zero). */
   barDomain?: readonly [number, number];
+  /** Bullet visual: the resolved `[lo, hi]` of values, targets and bands. */
+  bulletDomain?: readonly [number, number];
   /** Bar `colorBy`: the category → colour scale. */
   barCategory?: ColorScale;
   /** Sparkline / columns: extent of every row's series values. */
@@ -207,6 +283,9 @@ export function computeColumnScales(
     }
     if (visual?.kind === "bar" && visual.colorBy) {
       scale.barCategory = categoryScale(rows, visual.colorBy);
+    }
+    if (visual?.kind === "bullet") {
+      scale.bulletDomain = bulletDomain(visual, rows, scale.extent);
     }
     if (visual?.kind === "sparkline" || visual?.kind === "columns") {
       scale.seriesExtent = extentOf(rows.flatMap((row) => seriesValues(row.original, visual.keys)));

@@ -38,7 +38,7 @@ import { ThemeProvider } from "@elabs-ai/components-tokens";
 
 ## What's in it
 
-27 exported components — including `AutoGrid`, `BarCell`, `BLANK_KEY`, `CategoryLegend`, `ColumnPicker`.
+28 exported components — including `AutoGrid`, `BarCell`, `BLANK_KEY`, `BulletCell`, `CategoryLegend`.
 
 Don't guess the API — ask the CLI:
 

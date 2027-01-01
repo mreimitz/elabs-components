@@ -5,12 +5,10 @@
  *
  * Given a serializable `ChartSpec` (the shape an LLM tool-call emits),
  * AutoChart picks and renders the correct existing chart container.
- * Supports all twenty `ChartType` members (RM-038): the original Core-7
- * (line, area, bar, pie, scatter, radar, funnel) plus candlestick, heatmap,
- * calendar, waterfall, dumbbell, unit, treemap, histogram, box, strip, bump,
- * stream and diverging-bar. `network`/`parallel`/`tree`/`sankey` are
- * deliberately NOT in the union — see the `ChartType` docblock in
- * `./chart-spec` — and render `ChartFallback`.
+ * Supports every `ChartType` (`CHART_TYPES`) from a flat spec, and the specs
+ * made of connections — sankey, network, tree (#681) — which `StructuredChart`
+ * draws from their own shape, its code fetched on first use. Those three and
+ * `parallel` are never inferred: see the `ChartType` docblock in `./chart-spec`.
  *
  * Design constraints:
  * - Never throws — empty/malformed data and unsupported types → ChartFallback.
@@ -74,6 +72,7 @@ import {
   type FunnelStage,
   Grid,
   HeatmapChart,
+  ParallelCoordinatesChart, // #681
   Line,
   LineChart,
   type OHLCDataPoint,
@@ -128,6 +127,7 @@ import {
 } from "../charts/chart-breakpoint";
 
 import type {
+  AnyChartSpec,
   AxisSpec,
   ChartLabelsSpec,
   ChartSpec,
@@ -169,7 +169,11 @@ import {
   readsAsBeforeAfterPair,
   readsAsTotalRow,
   secondCategoricalField,
+  isStructuredChartSpec,
 } from "./infer-chart-type";
+import { parallelSpecIssue } from "./parallel-spec";
+import { LoadedStructuredChart, preloadStructuredCharts } from "./structured-chart-loader";
+import { isStructuredSpecEmpty, structuredSpecIssue } from "./structured-spec";
 
 // ---------------------------------------------------------------------------
 // Palette cycling
@@ -1625,6 +1629,26 @@ function renderChart(
       return renderChoroplethChart(spec, series, plotHeight, yFormat);
     }
 
+    // Parallel coordinates — #681: `x` names the entity, each series is an axis.
+    case "parallel": {
+      return (
+        <ParallelCoordinatesChart
+          plotHeight={plotHeight}
+          data={resolvedData}
+          entity={x}
+          dimensions={series.map((s) => ({
+            key: s.key,
+            label: s.label,
+            format: spec.valueFormat,
+          }))}
+          accessibleLabel={spec.title}
+          accessibleDescription={spec.description ?? spec.altText}
+          copyValueOnActivate={copyValueOnActivate}
+          onDatapointClick={links.onDatapointClick}
+        />
+      );
+    }
+
     // ── Unsupported / deferred ────────────────────────────────────────────────
     default: {
       return null;
@@ -1682,16 +1706,22 @@ export interface AutoChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "ti
    * `line` | `area` | `bar` | `pie` | `scatter` | `radar` | `funnel` |
    * `candlestick` | `heatmap` | `calendar` | `waterfall` | `dumbbell` |
    * `unit` | `treemap` | `histogram` | `box` | `strip` | `bump` | `stream` |
-   * `diverging-bar` | `dual-axis` | `choropleth`.
+   * `diverging-bar` | `dual-axis` | `choropleth` | `parallel`.
    *
-   * Anything else — including `network`, `parallel`, `tree` and `sankey`, which
-   * stay explicit-container-only — renders `ChartFallback` instead.
+   * Three more types have a spec shape of their own, because connections do not
+   * fit rows and columns: `sankey` and `network` take `nodes` and `links`,
+   * `tree` takes rows with an `idKey` and a `parentKey`. Name the type; these
+   * three and `parallel` are never inferred. A link to a missing node, a
+   * duplicate id, or a loop where none is allowed renders `ChartFallback`;
+   * `validateChartSpec` says which.
+   *
+   * Any other type renders `ChartFallback` too.
    *
    * That list is not hand-kept prose: `auto-chart.test.tsx` parses it back out
    * of this comment and asserts it equals `CHART_TYPES`, so a type added to the
    * union without being documented here fails the suite.
    */
-  spec: ChartSpec;
+  spec: AnyChartSpec;
   /**
    * Height of the drawing area only; the title and legend stack around it.
    * A number of pixels, `{ aspect }` (width / height), or a per-breakpoint
@@ -1740,8 +1770,9 @@ export interface AutoChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "ti
   /**
    * Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that
    * family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar,
-   * dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar).
-   * Absent on scatter/radar/candlestick — those containers don't accept it yet.
+   * dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar,
+   * parallel, network, tree). A tree's `datum.data` is the row from the spec.
+   * Absent on scatter/radar/candlestick/sankey — those containers don't accept it yet.
    * Unset by default, so the default render stays byte-identical (#349's own rule:
    * "with it unset the chart renders exactly as before").
    */
@@ -1803,6 +1834,9 @@ function resolveSpecSelection(
   };
 }
 
+/** What the flat-spec hooks read while a structured spec is on screen (#681). */
+const NO_FLAT_SPEC: ChartSpec = { data: [], x: "", series: [] };
+
 /**
  * AutoChart — smart, data-driven chart renderer.
  *
@@ -1814,7 +1848,7 @@ function resolveSpecSelection(
  */
 export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function AutoChart(
   {
-    spec,
+    spec: anySpec,
     plotHeight,
     height,
     loading = false,
@@ -1831,6 +1865,19 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
   ref,
 ) {
   const { t } = useLocale();
+  // Structured specs — #681: drawn by `StructuredChart` below. The hooks still
+  // run, over a flat spec with nothing in it.
+  const structured = isStructuredChartSpec(anySpec) ? anySpec : null;
+  const spec = isStructuredChartSpec(anySpec) ? NO_FLAT_SPEC : anySpec;
+  const structuredIssue = useMemo(
+    () => (structured ? structuredSpecIssue(structured) : null),
+    [structured],
+  );
+  // Fetch the code while the data is still loading, so the reader waits once.
+  const needsStructuredChart = structured !== null;
+  useEffect(() => {
+    if (needsStructuredChart) void preloadStructuredCharts();
+  }, [needsStructuredChart]);
   // RM-117: inside a ChartFrame, the spec's title, notes, byline and source
   // join the frame's own header/footer (the frame's own props win). No-op
   // outside a frame — see the standalone title paragraph below.
@@ -1840,10 +1887,10 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
   // goes missing, it only yields once something else is genuinely showing it.
   const showsChromeTitle = useChartFrameShowsChromeTitle();
   useChartFrameChrome({
-    title: spec.title,
-    notes: spec.notes,
-    byline: spec.byline,
-    source: spec.source,
+    title: anySpec.title,
+    notes: anySpec.notes,
+    byline: anySpec.byline,
+    source: anySpec.source,
   });
   // `height` is the deprecated alias; `plotHeight` wins when both are set.
   if (height !== undefined) {
@@ -1923,6 +1970,56 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
       >
         <span className="sr-only">{t("charts.chart.loading")}</span>
         <Skeleton className="size-full" />
+      </div>
+    );
+  }
+
+  // Structured specs — #681
+  if (structured) {
+    const empty = isStructuredSpecEmpty(structured);
+    if (empty || structuredIssue) {
+      if (!empty && structuredIssue) {
+        const { path, message } = structuredIssue;
+        warnChartOnce(
+          `AutoChart.${structured.type}:${path}:${message}`,
+          `[AutoChart] "${structured.type}" spec, ${path}: ${message}.`,
+        );
+      }
+      return (
+        <ChartFallback
+          ref={ref}
+          kind={empty ? "empty" : "unsupported"}
+          message={
+            !empty && structuredIssue?.code === "too-large" ? t("charts.chart.tooLarge") : undefined
+          }
+          className={cn("w-full", className)}
+          style={fallbackStyle}
+          {...props}
+        />
+      );
+    }
+    const chart = (
+      <LoadedStructuredChart
+        spec={structured}
+        plotHeight={effectivePlotHeight}
+        copyValueOnActivate={copyValueOnActivate}
+        onDatapointClick={onDatapointClick}
+      />
+    );
+    return (
+      <div
+        ref={ref}
+        className={cn("flex w-full flex-col", fillsFrame && "h-full min-h-0", className)}
+        {...props}
+      >
+        {structured.title && !showsChromeTitle ? (
+          <p className="mb-1 text-subtitle text-foreground">{structured.title}</p>
+        ) : null}
+        <AutoChartErrorBoundary
+          fallback={<ChartFallback message="Unable to display this chart" style={fallbackStyle} />}
+        >
+          {fillsFrame ? <div className="min-h-0 flex-1">{chart}</div> : chart}
+        </AutoChartErrorBoundary>
       </div>
     );
   }
@@ -2009,6 +2106,22 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
   const choroplethProblem = type === "choropleth" ? choroplethSpecProblem(spec) : null;
   if (choroplethProblem) {
     warnChartOnce(`AutoChart.choropleth:${choroplethProblem}`, `[AutoChart] ${choroplethProblem}.`);
+    return (
+      <ChartFallback
+        ref={ref}
+        kind="unsupported"
+        className={cn("w-full", className)}
+        style={fallbackStyle}
+        {...props}
+      />
+    );
+  }
+
+  // Parallel coordinates — #681
+  const parallelProblem = type === "parallel" ? parallelSpecIssue(spec) : null;
+  if (parallelProblem) {
+    const { message } = parallelProblem;
+    warnChartOnce(`AutoChart.parallel:${message}`, `[AutoChart] ${message}.`);
     return (
       <ChartFallback
         ref={ref}

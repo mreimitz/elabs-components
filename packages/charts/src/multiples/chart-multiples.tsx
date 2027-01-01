@@ -26,6 +26,7 @@ import { cn, mergeRefs, useLocale } from "@elabs-ai/components-ui";
 import {
   StaticChartWidthScope,
   isCaptureWindow,
+  useStaticFirstRender,
   useStaticChartWidth,
 } from "../charts/static-chart-preview-context";
 import type { ChartAnnotation } from "../charts/annotations/annotation-types";
@@ -353,10 +354,34 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
   const yMode = scales?.y ?? "shared";
   const rangeRounding = scales?.rangeRounding;
   const yDomain = scales?.yDomain;
+  // What each stacked panel's bands cover, as its chart reports it (#664). Read
+  // from the chart, not from its element: `children` may wrap it in anything. The
+  // report lands in a layout effect, so the first paint already has the right axis.
+  const [stackExtents, setStackExtents] = useState<ReadonlyMap<string, readonly [number, number]>>(
+    () => new Map(),
+  );
+  const reportStackExtent = useCallback(
+    (panelKey: string, extent: readonly [number, number] | null) =>
+      setStackExtents((prev) => {
+        const known = prev.get(panelKey);
+        if (extent ? known?.[0] === extent[0] && known[1] === extent[1] : !known) return prev;
+        const next = new Map(prev);
+        if (extent) next.set(panelKey, extent);
+        else next.delete(panelKey);
+        return next;
+      }),
+    [],
+  );
+  const scaleOptions = useMemo(
+    () => ({ y: yMode, rangeRounding, tickTarget: panelTickTarget, yDomain }),
+    [yMode, rangeRounding, panelTickTarget, yDomain],
+  );
   const panelScales = useMemo(
     () =>
       computeFacetScales(
         visible.map((panel) => {
+          const stackExtent = stackExtents.get(panel.key);
+          if (stackExtent) return [stackExtent[0], stackExtent[1]];
           const own = valueKeyOf(panel.key);
           const keys = bySeries && !panelsProp && own !== undefined ? [own] : scaleKeys;
           return facetValueExtent(
@@ -364,20 +389,27 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
             baselineKey && keys !== scaleKeys ? [...keys, baselineKey] : keys,
           );
         }),
-        { y: yMode, rangeRounding, tickTarget: panelTickTarget, yDomain },
+        scaleOptions,
       ),
-    [
-      panelTickTarget,
-      visible,
-      scaleKeys,
-      valueKeyOf,
-      bySeries,
-      panelsProp,
-      baselineKey,
-      yMode,
-      rangeRounding,
-      yDomain,
-    ],
+    [scaleOptions, visible, stackExtents, scaleKeys, valueKeyOf, bySeries, panelsProp, baselineKey],
+  );
+  // Still mode (#647): server HTML never gets a report, so each stacked chart works
+  // out the same scales while it renders, over every panel's rows. Not for
+  // `{ series: true }`, where a panel's chart does not draw the other panels' series.
+  const stillFirstRender = useStaticFirstRender();
+  const stackScaleResolvers = useMemo(
+    () =>
+      stillFirstRender && (panelsProp || !bySeries)
+        ? visible.map(
+            (_, index): ChartFacetScopeValue["resolveStackScale"] =>
+              (extentOf) =>
+                computeFacetScales(
+                  visible.map((panel) => extentOf(panel.data)),
+                  scaleOptions,
+                )[index],
+          )
+        : undefined,
+    [stillFirstRender, panelsProp, bySeries, visible, scaleOptions],
   );
   const sharedXDomain = useMemo<[Date, Date] | undefined>(() => {
     const extents = visible.map((panel) => timeExtent(panel.data, xDataKey));
@@ -446,6 +478,8 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
           baselineStyle: baseline?.style,
           hoverCategory: syncHover ? hoverCategory : undefined,
           onHoverCategory: syncHover ? reporters.get(panel.key) : undefined,
+          onStackExtent: reportStackExtent,
+          resolveStackScale: stackScaleResolvers?.[index],
         };
         let hovered: ChartMultiplesHover<T> | undefined;
         if (hoverCategory !== null) {
