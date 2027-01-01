@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T05:39:42.932Z",
+  "generatedAt": "2027-01-01T05:42:37.421Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -28951,7 +28951,7 @@
               "name": "showMarkers",
               "optional": true,
               "type": "boolean",
-              "description": "Render scatter-style circle markers at each data point. Default: false",
+              "description": "Render scatter-style circle markers at each data point. Default: false. At high decoration (`--decoration` 8–10) an unset value lets a chart with two or more series add spaced-out markers, whose shapes tell the series apart without colour. `true` or `false` always wins.",
               "defaultValue": "false",
               "kind": "boolean"
             },

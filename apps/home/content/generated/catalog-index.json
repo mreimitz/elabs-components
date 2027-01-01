@@ -5441,7 +5441,7 @@
     "summary": "Categorical comparison — composed from Bar + BarXAxis/BarYAxis inside its provider.",
     "question": "",
     "block": null,
-    "stories": 9,
+    "stories": 11,
     "first": "charts-seriespattern--multi-series-bar",
     "featured": 0
   },
