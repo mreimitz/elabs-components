@@ -9,6 +9,7 @@ import {
   type A2uiCatalogSchema,
   type A2uiCatalogTypeSchema,
   type A2uiGuidance,
+  type A2uiHeadingRule,
   type A2uiPropSchema,
   type A2uiSlotSchema,
 } from "./spec";
@@ -19,6 +20,7 @@ export {
   A2UI_LINK_TARGET_SCHEMA,
   A2UI_VISIBLE_TEXT_PATTERN,
 } from "./link";
+export { A2UI_LANGUAGE_TAG_SCHEMA } from "./page";
 export { A2UI_RICH_TEXT_SCHEMA } from "./rich-text";
 
 /** Throws, naming the type and the `path` inside it (`""`: the type itself). */
@@ -235,6 +237,40 @@ export function checkConditions(props: Record<string, A2uiPropSchema>, refuse: R
     if (!Object.hasOwn(props, unless) || props[unless]!.type !== "boolean")
       refuse(name, `has a "requiredUnless" that names no boolean prop: "${unless}"`);
   }
+}
+
+/**
+ * A copy of a type's `headings`, or a refusal when one names no text prop or no level: it would
+ * silently be missing from the outline of a page.
+ */
+export function closedHeadings(
+  headings: A2uiHeadingRule[],
+  props: Record<string, A2uiPropSchema>,
+  refuse: Refuse,
+): A2uiHeadingRule[] {
+  if (!Array.isArray(headings) || !headings.length)
+    return refuse("headings", 'needs a list of { "from", "level" }');
+  return headings.map((heading) => {
+    if (!isRecord(heading) || Object.keys(heading).some((key) => key !== "from" && key !== "level"))
+      refuse("headings", 'takes only { "from", "level" }');
+    const { from, level } = heading;
+    let at: A2uiPropSchema | undefined = { type: "object", properties: props };
+    for (const step of typeof from === "string" ? from.split(".") : [""]) {
+      const name = step.replace(/\[\]$/, "");
+      const next: A2uiPropSchema | undefined = Object.hasOwn(at?.properties ?? {}, name)
+        ? at!.properties![name]
+        : undefined;
+      at = name === step ? next : next?.items;
+    }
+    if (at?.type !== "text") refuse("headings", `names no text prop: ${JSON.stringify(from)}`);
+    const levels =
+      typeof level === "string" && Object.hasOwn(props, level)
+        ? (props[level]!.enum ?? [])
+        : [level];
+    if (!levels.length || !levels.every((n) => Number.isInteger(n) && +n >= 1 && +n <= 6))
+      refuse("headings", `needs a "level" from 1 to 6, or a prop that lists such numbers`);
+    return { from, level };
+  });
 }
 
 /** Copies of a type's slots, or a refusal. `props` are the type's other props. */

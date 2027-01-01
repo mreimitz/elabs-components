@@ -6496,6 +6496,11 @@
         "description": "The same stored frame around two pages: a change of the navigation is a change of both."
       },
       {
+        "id": "ai-site-frame--keyboard",
+        "name": "Keyboard",
+        "description": "Tab and Shift+Tab reach every link and control, in order. Each shows its focus, lies clear of the sticky header, and is large enough to hit."
+      },
+      {
         "id": "ai-site-frame--unknown-target",
         "name": "Unknown Target",
         "description": "A page was deleted: its entry is plain text, and the app gets the path of the target."
@@ -47196,6 +47201,11 @@
         "id": "layout-siteheader--anchor-target",
         "name": "Anchor Target",
         "description": "The target of an anchor stops below the sticky header."
+      },
+      {
+        "id": "layout-siteheader--focus-below-header",
+        "name": "Focus Below Header",
+        "description": "Tabbing back up: a link that the sticky header covers moves out from under it."
       },
       {
         "id": "layout-siteheader--list-inside-page",

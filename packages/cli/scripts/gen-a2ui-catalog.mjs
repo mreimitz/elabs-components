@@ -60,12 +60,14 @@ import prettier from "prettier";
 import { chartSpecSchema } from "./chart-spec-schema.mjs";
 import {
   A2UI_IMAGE_SOURCE_SCHEMA,
+  A2UI_LANGUAGE_TAG_SCHEMA,
   A2UI_LINK_TARGET_SCHEMA,
   A2UI_RICH_TEXT_SCHEMA,
   A2UI_VISIBLE_TEXT_PATTERN,
   checkConditions,
   checkDeclaration,
   closedBinding,
+  closedHeadings,
   closedProp,
   closedSlots,
   composeTypes,
@@ -454,6 +456,8 @@ const SHAPES = {
   ImageSource: () => structuredClone(A2UI_IMAGE_SOURCE_SCHEMA),
   /** Text in the `site-markdown-1` subset (`core/rich-text.ts`). */
   RichText: () => structuredClone(A2UI_RICH_TEXT_SCHEMA),
+  /** The language of a page, such as "en" (`core/page.ts`). */
+  LanguageTag: () => structuredClone(A2UI_LANGUAGE_TAG_SCHEMA),
   /** Text that may not be blank, such as the text of a link. */
   VisibleText: () => ({ type: "text", pattern: A2UI_VISIBLE_TEXT_PATTERN }),
   /** One entry of a list of links, as in a navigation: its text and where it goes. */
@@ -681,7 +685,7 @@ export function buildCatalog(source, manifest, definitions) {
 
 /** Every key a profile entry may use. A typo must not silently drop a rule. */
 const PROFILE_ENTRY_KEYS = new Set(
-  "package builtin status replacedBy phase summary props slots binding children parents rendering guidance".split(
+  "package builtin status replacedBy phase summary props slots binding children parents page headings rendering guidance".split(
     " ",
   ),
 );
@@ -792,6 +796,8 @@ export function buildProfile(source, manifest, definitions) {
     if (![false, true, "text"].includes(src.children))
       refuse("", 'needs "children": false, true or "text"');
     checkDeclaration(src, refuse);
+    if (src.page !== undefined && !(src.page === true && !src.parents.length))
+      refuse("", 'has "page", which is true on a root or left out');
 
     const { slots = {}, ...rest } = src;
     const without = {};
@@ -851,6 +857,10 @@ export function buildProfile(source, manifest, definitions) {
       children: src.children !== false,
       ...(src.children === "text" ? { childTypes: ["text"] } : {}),
       parents: src.parents,
+      ...(src.page ? { page: true } : {}),
+      ...(src.headings !== undefined
+        ? { headings: closedHeadings(src.headings, entryProps, refuse) }
+        : {}),
       idMaxLength,
       ...(src.parents.length ? {} : { titleMaxLength, stamp }),
       events: {},

@@ -162,11 +162,17 @@
         "use": "The root of every stored page.",
         "avoid": ["A page inside another page"],
         "rules": [
-          "Takes no props: the page's name is the `title` beside `root`.",
+          "Give every page a name in the `title` beside `root`, and its language in `lang`.",
+          "Use one level-1 heading, and go down one heading level at a time. The validator warns about a second one and about a skipped level.",
+          "No block takes a `role`, `hidden` or `aria-hidden`: the landmarks are in the frame, and a block the reader should not get is left out.",
           "Use an element `id` once on a page."
         ],
         "example": {
           "type": "Page",
+          "props": {
+            "lang": "en",
+            "description": "Plans and prices for every team size."
+          },
           "children": [
             {
               "type": "AssetFrame",
@@ -226,6 +232,12 @@
         }
       },
       "parents": ["Page"],
+      "headings": [
+        {
+          "from": "title",
+          "level": 2
+        }
+      ],
       "guidance": {
         "use": "Divide a page into parts, each with one subject.",
         "avoid": [
@@ -281,6 +293,12 @@
       "rendering": "server",
       "slots": {},
       "parents": ["SiteFrame"],
+      "headings": [
+        {
+          "from": "columns[].title",
+          "level": 2
+        }
+      ],
       "guidance": {
         "use": "List the pages a reader looks for at the end, and the legal ones.",
         "avoid": ["A column with one link", "A call to action, which belongs on the page"],
