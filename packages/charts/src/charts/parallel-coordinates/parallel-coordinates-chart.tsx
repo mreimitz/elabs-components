@@ -102,7 +102,11 @@ import { CHART_TOUCH_ACTION } from "../gestures/touch-action";
 import { HOVER_DIM_OPACITY } from "../chart-opacity";
 import { AxisRule } from "../../marks/reference-rule";
 import { ChartMessagesScope, useChartTranslate } from "../chart-messages";
-import { dimensionValue } from "./dimension-value";
+import {
+  dimensionValue,
+  PARALLEL_COORDINATES_MAX_DIMENSIONS,
+  PARALLEL_COORDINATES_MIN_DIMENSIONS,
+} from "./dimension-value";
 import type { ChartMessages } from "../props/messages";
 
 // ─── Public types ───────────────────────────────────────────────────────────
@@ -180,10 +184,7 @@ export interface ParallelCoordinatesChartProps extends ChartInteractionProps {
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
-/** Below this many axes a parallel-coordinates plot is not worth reading over a simpler chart. */
-export const PARALLEL_COORDINATES_MIN_DIMENSIONS = 3;
-/** Past this many axes the plot stops being readable (lieflat L20's own ceiling). */
-export const PARALLEL_COORDINATES_MAX_DIMENSIONS = 6;
+export { PARALLEL_COORDINATES_MAX_DIMENSIONS, PARALLEL_COORDINATES_MIN_DIMENSIONS };
 
 const DEFAULT_MARGIN: Margin = { top: 28, right: 40, bottom: 56, left: 40 };
 const HERO_STROKE_WIDTH = 2;

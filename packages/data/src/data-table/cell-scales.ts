@@ -106,9 +106,13 @@ export function pastEnd(
  */
 export function bulletBands(bands: unknown): readonly DataTableBulletBand[] {
   if (!Array.isArray(bands)) return [];
-  return (bands as (DataTableBulletBand | null)[])
-    .filter((band): band is DataTableBulletBand => Number.isFinite(band?.to))
-    .sort((a, b) => a.to - b.to);
+  return (
+    (bands as (DataTableBulletBand | null)[])
+      .filter((band): band is DataTableBulletBand => Number.isFinite(band?.to))
+      .sort((a, b) => a.to - b.to)
+      // Of two that end at one number only the first has any width.
+      .filter((band, i, sorted) => band.to !== sorted[i - 1]?.to)
+  );
 }
 
 /** The finite number under `key` in a row, or `null`. */

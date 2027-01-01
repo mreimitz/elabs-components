@@ -125,7 +125,7 @@ export const BulletCell = forwardRef<HTMLDivElement, BulletCellProps>(function B
           const end = i === bands.length - 1 ? 100 : positionOn(entry.to, domain);
           return (
             <span
-              key={i}
+              key={entry.to}
               data-slot="bullet-cell-band"
               className={cn("absolute inset-y-0", i > 0 && "border-s border-card")}
               style={{

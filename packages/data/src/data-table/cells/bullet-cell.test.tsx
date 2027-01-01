@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "@testing-library/react";
 import { bulletBandOf, bulletBands, bulletDomain, positionOn } from "../cell-scales";
 import { BulletCell } from "./bullet-cell";
@@ -128,6 +128,24 @@ describe("a number past a fixed range", () => {
 });
 
 describe("bands from an unchecked spec", () => {
+  it("draws one band for two that end at the same number", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { container } = render(
+      <BulletCell
+        bands={[...BANDS, { ...BANDS[0]!, label: "Twin" }]}
+        domain={[0, 100]}
+        label="20"
+        target={null}
+        targetLabel="no target"
+        value={20}
+      />,
+    );
+    expect(parts(container, "band")).toHaveLength(BANDS.length);
+    expect(container).toHaveTextContent("20, no target, Poor");
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
   it("sorts them, so the value is given its own band", () => {
     const { container } = render(
       <BulletCell

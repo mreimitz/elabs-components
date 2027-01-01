@@ -8,12 +8,12 @@
  */
 import type { SpecIssue } from "@elabs-ai/components-ui/definition";
 
-import { dimensionValue } from "../charts/parallel-coordinates/dimension-value";
-import { PARALLEL_COORDINATES_CHART } from "../definitions/parallel-coordinates-chart.definition";
+import {
+  dimensionValue,
+  PARALLEL_COORDINATES_MAX_DIMENSIONS as MAX_AXES,
+  PARALLEL_COORDINATES_MIN_DIMENSIONS as MIN_AXES,
+} from "../charts/parallel-coordinates/dimension-value";
 import type { ChartSpec } from "./chart-spec";
-
-/** Fewest and most axes, read off the chart's own definition. */
-const { min: MIN_AXES, max: MAX_AXES } = PARALLEL_COORDINATES_CHART.fields.dimensions;
 
 /** The problem that stops a parallel spec from being drawn, or `null`. */
 export function parallelSpecIssue(spec: ChartSpec): SpecIssue | null {
