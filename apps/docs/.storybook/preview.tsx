@@ -99,15 +99,18 @@ function DecorationBoundary({ decoration, children }: { decoration: string; chil
   return <>{children}</>;
 }
 
+/** How many stories are mounted in this document; `ThemeBoundary` counts them. */
+let storiesInThisDocument = 0;
+
 /**
  * Docs pages follow the Mode toolbar. Storybook's docs container carries its own
  * light theme, so before this a "Dark" selection changed `data-theme` on the
  * iframe root while the page and every embedded preview stayed white — the one
  * control that proves "themeable to any brand" did nothing visible on a docs
  * page (2026-09-17 review, P0). The container now mirrors the resolved theme's
- * `color-scheme`, which `withTheme` writes to the root for every family. A page without a
- * component (`storyById` throws) has no story to run `withTheme`, so there the container writes
- * the theme itself.
+ * `color-scheme`, which `withTheme` writes to the root for every family. That needs a
+ * story in this document; a text-only page has none, and `<Canvas story={{ inline: false }}>` runs
+ * its story in a frame of its own. There the container writes the theme itself.
  *
  * Links to another page (`./?path=…`) open as the sidebar opens a page: a full load would drop the
  * chosen theme. Opening one in a new tab still works.
@@ -119,19 +122,29 @@ function ThemedDocsContainer(props: DocsContainerProps) {
   const [dark, setDark] = useState(readDark);
   const { context } = props;
   useEffect(() => {
-    try {
-      context.storyById();
-      return;
-    } catch {
-      // No component on this page.
-    }
     const { channel } = context;
-    const write = ({ globals }: { globals: Record<string, unknown> }) =>
+    const write = ({ globals }: { globals: Record<string, unknown> }) => {
+      // A story here writes it, and may pin its own (`themeOverride`).
+      if (storiesInThisDocument > 0) return;
       document.documentElement.setAttribute("data-theme", themeOf(globals));
+    };
     const known = channel.last(GLOBALS_UPDATED) ?? channel.last(SET_GLOBALS);
     if (known) write(known[0]);
     channel.on(GLOBALS_UPDATED, write);
     return () => channel.off(GLOBALS_UPDATED, write);
+  }, [context]);
+  useEffect(() => {
+    // Storybook scrolls to the address's "#part" itself, but once a theme is chosen it writes
+    // `#part&globals=…` and then finds nothing.
+    let part = "";
+    try {
+      part = decodeURIComponent(window.parent.location.hash.slice(1)).split("&")[0] ?? "";
+    } catch {
+      // Embedded in another site, whose address is not readable.
+    }
+    if (!part) return;
+    const timer = setTimeout(() => document.getElementById(part)?.scrollIntoView(), 200);
+    return () => clearTimeout(timer);
   }, [context]);
   useEffect(() => {
     const open = (event: MouseEvent) => {
@@ -315,6 +328,12 @@ addons.getChannel().emit(THEME_FAMILIES_EVENT, TOOLBAR_FAMILIES);
  * the dev server and `vitest --project storybook`.
  */
 function ThemeBoundary({ theme, children }: { theme: string; children: ReactNode }) {
+  useEffect(() => {
+    storiesInThisDocument += 1;
+    return () => {
+      storiesInThisDocument -= 1;
+    };
+  }, []);
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
