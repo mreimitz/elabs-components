@@ -96,7 +96,10 @@ So the marginal cost approaches $v$ as $n \\to \\infty$.`,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole("heading", { name: "Cost model" }, { timeout: 8000 });
-    await expect(canvasElement.querySelectorAll('[role="math"]').length).toBeGreaterThan(0);
+    // KaTeX loads on demand (RM-239), so the formula arrives after the heading.
+    await expect(
+      (await canvas.findAllByRole("math", undefined, { timeout: 8000 })).length,
+    ).toBeGreaterThan(0);
   },
 };
 
