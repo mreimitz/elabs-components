@@ -14,6 +14,7 @@
  */
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useStaticChartPreview } from "./static-chart-preview-context";
 
 /**
  * The one resize wait every chart measurement uses, in ms (RM-189). The first
@@ -32,6 +33,7 @@ export const CHART_RESIZE_DEBOUNCE_MS = 100;
  * coming. A period with nothing new ends the burst without a call, so a single
  * observation is never answered twice and the final size is never repeated.
  * `useLayoutMeasure` owns one per measured node; its callback reads the node.
+ * A `wait` of 0 does not pace: every callback is handed on at once.
  */
 export class ChartResizeObserver implements ResizeObserver {
   private readonly callback: ResizeObserverCallback;
@@ -49,7 +51,9 @@ export class ChartResizeObserver implements ResizeObserver {
   }
 
   private notify(entries: ResizeObserverEntry[]): void {
-    if (this.timer === undefined) {
+    if (this.wait <= 0) {
+      this.callback(entries, this);
+    } else if (this.timer === undefined) {
       this.callback(entries, this); // leading: the first callback of a burst
       this.schedule();
     } else {
@@ -213,6 +217,16 @@ function subscribeWindowResize(read: () => void): () => void {
   };
 }
 
+/** Calls `read` on every window resize or orientation change, at once; returns the unsubscribe. */
+function subscribeWindowResizeNow(read: () => void): () => void {
+  window.addEventListener("resize", read);
+  window.addEventListener("orientationchange", read);
+  return () => {
+    window.removeEventListener("resize", read);
+    window.removeEventListener("orientationchange", read);
+  };
+}
+
 /** What re-reads one measured node: its paced observer and the window subscription. */
 class ResizeTriggers {
   private observer: ChartResizeObserver | null = null;
@@ -224,14 +238,14 @@ class ResizeTriggers {
     this.onResize = onResize;
   }
 
-  /** Watches `el` from now on; a no-op when it already does. */
-  watch(el: Element): void {
+  /** Watches `el` from now on, unpaced when `atOnce`; a no-op when it already does. */
+  watch(el: Element, atOnce: boolean): void {
     if (el === this.observed) return;
-    this.observer ??= new ChartResizeObserver(this.onResize);
+    this.observer ??= new ChartResizeObserver(this.onResize, atOnce ? 0 : undefined);
     if (this.observed) this.observer.unobserve(this.observed);
     this.observer.observe(el);
     this.observed = el;
-    this.unsubscribe ??= subscribeWindowResize(this.onResize);
+    this.unsubscribe ??= (atOnce ? subscribeWindowResizeNow : subscribeWindowResize)(this.onResize);
   }
 
   /** Stops watching: nothing calls back until the next `watch`, which starts a new observer. */
@@ -276,13 +290,17 @@ const NO_SIZE: LayoutSize = { width: 0, height: 0 };
  * orientation change, which trails by the same constant. Each trigger reads
  * the node itself and hands on only a changed size, so none re-renders a
  * chart at the size it already has; nothing walks the node's ancestors.
+ *
+ * In still mode (#647) no trigger waits: a full-page screenshot resizes the
+ * window to 1 × 1 and back within one period, and the picture must not show
+ * the size in between.
  */
 export function useLayoutMeasure(
   options?: LayoutMeasureOptions,
 ): [(el: HTMLElement | SVGElement | null) => void, LayoutSize] {
   const { measureOnAttach = true, box = "border-box", staticSize } = options ?? {};
   const [size, setSize] = useState<LayoutSize>(() => staticSize ?? NO_SIZE);
-  const still = staticSize != null;
+  const still = useStaticChartPreview();
   // The size last handed to `setSize`. An unchanged size is not handed on at
   // all: React may still run the component once for a same-value update, and
   // for a family that measures its own node that run is the whole chart.
@@ -318,7 +336,7 @@ export function useLayoutMeasure(
       elRef.current = el;
       readRef.current = read;
       if (el === null) return;
-      triggers.watch(el);
+      triggers.watch(el, still);
       // A node that mounts (at first, or later after a loading branch) is
       // measured now, so its first painted frame has its size: the observer
       // answers only after layout. With `measureOnAttach: false` the
@@ -332,7 +350,7 @@ export function useLayoutMeasure(
       if (next.width === 0 && next.height === 0) return;
       update(next);
     },
-    [triggers, read, box, update, measureOnAttach],
+    [triggers, read, box, update, measureOnAttach, still],
   );
   useLayoutEffect(() => {
     // In the commit a node attaches in, the ref callback above has handled it
@@ -342,11 +360,11 @@ export function useLayoutMeasure(
     // does not measure it, and the box may have changed while it was hidden.
     const el = elRef.current;
     if (el) {
-      triggers.watch(el);
+      triggers.watch(el, still);
       if (!attachedThisCommitRef.current) read();
     }
     return () => triggers.stop();
-  }, [triggers, read]);
+  }, [triggers, read, still]);
   useLayoutEffect(() => {
     attachedThisCommitRef.current = false;
     // The caller stopped handing the node this ref (it did not unmount the

@@ -27188,6 +27188,42 @@
     "block": null,
     "template": null
   },
+  "components/charts/still": {
+    "section": "components",
+    "slug": "still",
+    "name": "Still",
+    "title": "Charts/Still",
+    "group": "Containers and Specs",
+    "package": "charts",
+    "component": null,
+    "importFrom": null,
+    "docsId": "charts-still--docs",
+    "file": "packages/charts/src/charts/still-charts.stories.tsx",
+    "summary": "Inside StaticChartPreviewProvider every chart draws its final state in its first render: no entrance, no reveal, nothing that waits for a measurement.",
+    "question": "",
+    "about": "",
+    "intent": null,
+    "api": [],
+    "stories": [
+      {
+        "id": "charts-still--in-the-page",
+        "name": "In The Page",
+        "description": "In the page: finished from the first frame, and as wide as the container."
+      },
+      {
+        "id": "charts-still--narrow-container",
+        "name": "Narrow Container",
+        "description": "Narrower than the 640 px of the first render: once measured, a chart takes its container's width, also in a grid track that sizes to its content."
+      },
+      {
+        "id": "charts-still--server-html",
+        "name": "Server Html",
+        "description": "The HTML string `react-dom/server` returns, shown as it is: no React runs on it."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
   "components/charts/tooltip-presets": {
     "section": "components",
     "slug": "tooltip-presets",

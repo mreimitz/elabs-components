@@ -22,6 +22,7 @@ import { ChartParentSize } from "./chart-parent-size";
 import { FunnelChart } from "./funnel-chart";
 import { CHART_RESIZE_DEBOUNCE_MS, ChartResizeObserver, useLayoutMeasure } from "./layout-size";
 import { NetworkChart } from "./network/network-chart";
+import { StaticChartPreviewProvider } from "./static-chart-preview-context";
 
 // ── The layout box every element reports (jsdom lays nothing out) ───────────
 const box = { width: 600, height: 300 };
@@ -338,6 +339,43 @@ describe("ChartParentSize hands its children the layout box (RM-189)", () => {
     const settled = seen.length;
     act(() => vi.advanceTimersByTime(CHART_RESIZE_DEBOUNCE_MS * 5));
     expect(seen.length).toBe(settled);
+  });
+});
+
+describe("in still mode no trigger waits (#647)", () => {
+  // A full-page screenshot resizes the window to 1 x 1 and back within one period.
+  function renderStill() {
+    vi.useFakeTimers();
+    const view = render(
+      <StaticChartPreviewProvider>
+        <ChartParentSize>
+          {(size) => <svg data-testid="plot" height={size.height} width={size.width} />}
+        </ChartParentSize>
+      </StaticChartPreviewProvider>,
+    );
+    tick();
+    return () => view.getByTestId("plot").getAttribute("width");
+  }
+
+  it("two size changes in quick succession end at the last size, with no timer run", () => {
+    const width = renderStill();
+    resizeTo(85, 42);
+    expect(width()).toBe("85");
+    resizeTo(1248, 624);
+    expect(width()).toBe("1248");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("two window resizes alone do too", () => {
+    const width = renderStill();
+    for (const next of [85, 1248]) {
+      box.width = next;
+      act(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+      expect(width()).toBe(String(next));
+    }
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
