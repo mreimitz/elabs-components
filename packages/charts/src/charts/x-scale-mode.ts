@@ -38,6 +38,7 @@
 
 import { createContext } from "react";
 import { makeShortDateFmt } from "./chart-formatters";
+import type { ChartDateOptions } from "./chart-locale-tag";
 import { fallbackXLabel, isInvalidDate, parseDateValue } from "./chart-x-value-utils";
 
 /**
@@ -220,15 +221,18 @@ export function buildXValueEncoder({
   xDataKey,
   numericAxis,
   locale,
+  dateOptions,
 }: {
   data: Record<string, unknown>[];
   type: ChartXScaleType;
   xDataKey: string;
   /**
-   * `time` mode only (RM-187): the locale a row's date label prints in —
-   * the chart's `LocaleProvider` locale. Omitted, the host default.
+   * The locale a row's label prints in (RM-187): the chart's, for a date and for the
+   * decimal mark of a number. Omitted, the host default.
    */
   locale?: string;
+  /** `time` mode only: the chart's time zone and calendar for that label. */
+  dateOptions?: ChartDateOptions;
   /**
    * `linear` mode only (RM-108): project onto this raw-unit domain with this
    * spacing instead of the data's own min/max, linearly. Values outside the
@@ -246,7 +250,7 @@ export function buildXValueEncoder({
     }
     return {
       xAccessor: (d) => new Date(ordinals.get(categoryKey(d[xDataKey])) ?? 0),
-      labelOf: (d) => fallbackXLabel(d[xDataKey]),
+      labelOf: (d) => fallbackXLabel(d[xDataKey], locale),
       xValueToPosition: (raw) => new Date(ordinals.get(categoryKey(raw)) ?? 0),
     };
   }
@@ -279,7 +283,7 @@ export function buildXValueEncoder({
     };
     return {
       xAccessor: (d) => positionOf(toNumber(d[xDataKey])),
-      labelOf: (d) => fallbackXLabel(d[xDataKey]),
+      labelOf: (d) => fallbackXLabel(d[xDataKey], locale),
       xValueToPosition: (raw) => positionOf(toNumber(raw)),
     };
   }
@@ -292,7 +296,9 @@ export function buildXValueEncoder({
     labelOf: (d) => {
       const value = d[xDataKey];
       const date = parseDateValue(value);
-      return isInvalidDate(date) ? fallbackXLabel(value) : makeShortDateFmt(locale).format(date);
+      return isInvalidDate(date)
+        ? fallbackXLabel(value, locale)
+        : makeShortDateFmt(locale, dateOptions).format(date);
     },
     xValueToPosition: parseDateValue,
   };

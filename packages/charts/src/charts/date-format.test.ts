@@ -3,6 +3,7 @@
  * `@elabs-ai/components-charts` resolves through (RM-109).
  */
 import { describe, expect, it } from "vitest";
+import { makeDateFmtForPreset } from "./chart-formatters";
 import {
   DATE_FORMAT_LADDER,
   dateFormatForSpan,
@@ -151,5 +152,13 @@ describe("MS_PER_YEAR-scale sanity", () => {
     // very few ticks still resolves to the year tier.
     const justOverAYear: [Date, Date] = [new Date(0), new Date(YEAR * 1.05)];
     expect(dateFormatForSpan(justOverAYear, 1)).toBe("year");
+  });
+});
+
+describe("an hour axis in the chart's own time zone (#676)", () => {
+  it("names the day at that zone's midnight, not at another", () => {
+    const format = makeDateFmtForPreset("en-US", "hour", { timeZone: "America/New_York" });
+    expect(format(new Date("2024-10-01T04:00:00Z"))).toBe("Oct 1");
+    expect(format(new Date("2024-10-01T00:00:00Z"))).toBe("20:00");
   });
 });

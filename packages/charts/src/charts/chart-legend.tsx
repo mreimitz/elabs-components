@@ -1,9 +1,10 @@
 "use client";
 
 import { useId, useMemo, useRef, type ReactNode } from "react";
+import { useChartLocale } from "./chart-locale";
 import { useSvgId } from "./svg-id";
 import { type ChartDensity, useChartConfig } from "./chart-config-context";
-import { Checkbox, cn, useLocale } from "@elabs-ai/components-ui";
+import { Checkbox, cn } from "@elabs-ai/components-ui";
 import { useChartValueSetFormatter } from "./chart-formatters";
 import { useChartTranslate } from "./chart-messages";
 import { makeSeriesPattern, seriesDashArray, seriesPatternId } from "./series-pattern";
@@ -534,7 +535,7 @@ export function ChartLegend({
   // is a small, fixed set of category totals, not a scale that benefits from
   // compaction the way an axis does. Pass `valueFormat="compact"` explicitly
   // to opt in.
-  const { locale: contextLocale } = useLocale();
+  const { locale: contextLocale } = useChartLocale();
   const locale = localeProp ?? contextLocale;
   // The enclosing chart's `messages` overrides first (RM-187), then the LocaleProvider.
   const t = useChartTranslate();

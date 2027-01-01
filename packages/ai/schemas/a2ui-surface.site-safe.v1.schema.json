@@ -1033,7 +1033,87 @@
                   "additionalProperties": false
                 },
                 "dateFormat": {
-                  "enum": ["day", "hour", "minute", "month", "weekday", "year", "yearShort"]
+                  "anyOf": [
+                    {
+                      "enum": ["day", "hour", "minute", "month", "weekday", "year", "yearShort"]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "localeMatcher": {
+                          "enum": ["best fit", "lookup"]
+                        },
+                        "weekday": {
+                          "enum": ["long", "narrow", "short"]
+                        },
+                        "era": {
+                          "enum": ["long", "narrow", "short"]
+                        },
+                        "year": {
+                          "enum": ["2-digit", "numeric"]
+                        },
+                        "month": {
+                          "enum": ["2-digit", "long", "narrow", "numeric", "short"]
+                        },
+                        "day": {
+                          "enum": ["2-digit", "numeric"]
+                        },
+                        "hour": {
+                          "enum": ["2-digit", "numeric"]
+                        },
+                        "minute": {
+                          "enum": ["2-digit", "numeric"]
+                        },
+                        "second": {
+                          "enum": ["2-digit", "numeric"]
+                        },
+                        "timeZoneName": {
+                          "enum": [
+                            "long",
+                            "longGeneric",
+                            "longOffset",
+                            "short",
+                            "shortGeneric",
+                            "shortOffset"
+                          ]
+                        },
+                        "formatMatcher": {
+                          "enum": ["basic", "best fit"]
+                        },
+                        "hour12": {
+                          "type": "boolean"
+                        },
+                        "timeZone": {
+                          "type": "string"
+                        },
+                        "calendar": {
+                          "type": "string"
+                        },
+                        "dayPeriod": {
+                          "enum": ["long", "narrow", "short"]
+                        },
+                        "numberingSystem": {
+                          "type": "string"
+                        },
+                        "dateStyle": {
+                          "enum": ["full", "long", "medium", "short"]
+                        },
+                        "timeStyle": {
+                          "enum": ["full", "long", "medium", "short"]
+                        },
+                        "hourCycle": {
+                          "enum": ["h11", "h12", "h23", "h24"]
+                        },
+                        "fractionalSecondDigits": {
+                          "enum": [1, 2, 3]
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "locale": {
+                  "type": "string"
                 },
                 "fields": {
                   "type": "object",
@@ -2662,7 +2742,7 @@
                 "geo": {
                   "anyOf": [
                     {
-                      "enum": ["us-states", "world"]
+                      "type": "string"
                     },
                     {
                       "type": "object",
@@ -3590,7 +3670,7 @@
                       "type": "string"
                     }
                   },
-                  "required": ["row", "feature"],
+                  "required": ["row"],
                   "additionalProperties": false
                 }
               },

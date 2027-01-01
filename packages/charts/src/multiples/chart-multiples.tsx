@@ -21,8 +21,9 @@ import {
   useMemo,
   useState,
 } from "react";
-import { cn, mergeRefs, useLocale } from "@elabs-ai/components-ui";
+import { cn, mergeRefs } from "@elabs-ai/components-ui";
 
+import { useChartLocale } from "../charts/chart-locale";
 import {
   StaticChartWidthScope,
   isCaptureWindow,
@@ -259,7 +260,7 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
   }: ChartMultiplesProps<T>,
   ref: ForwardedRef<HTMLDivElement>,
 ) {
-  const { locale } = useLocale();
+  const { locale } = useChartLocale();
   const { breakpoint: forcedBreakpoint } = useChartConfig();
   const [measureRef, width] = useElementWidth();
   const setRef = useMemo(() => mergeRefs(measureRef, ref), [measureRef, ref]);

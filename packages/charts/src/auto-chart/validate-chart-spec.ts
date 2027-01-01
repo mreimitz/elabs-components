@@ -62,6 +62,20 @@ import {
   secondCategoricalField,
   STRUCTURED_CHART_TYPES,
 } from "./infer-chart-type";
+import {
+  chartDateFormatProblem,
+  chartLocaleStatus,
+  sharedDateOptions,
+} from "../charts/chart-locale-tag";
+import { dateOnlyX, mixedDatesMessage } from "../charts/chart-x-value-utils";
+import {
+  type ChartGeoCollection,
+  joinGeoRows,
+  knownGeoNames,
+  unknownGeoMessage,
+  duplicateRowsMessage,
+  unmatchedRowsMessage,
+} from "../charts/choropleth/geo-sets";
 import { parallelSpecIssue, parallelSpecWarnings } from "./parallel-spec";
 import { structuredSpecIssue } from "./structured-spec";
 import { HIGHLIGHT_CATEGORY_TYPES, HIGHLIGHT_SERIES_TYPES } from "./chart-spec-highlight";
@@ -186,6 +200,15 @@ function issue(path: string, code: string, message: string, severity?: "warning"
 /** A real row: a non-null, non-array object — never a bare value like `1`/`"abc"`. */
 function isPlainRow(row: unknown): row is Record<string, unknown> {
   return typeof row === "object" && row !== null && !Array.isArray(row);
+}
+
+export interface ValidateChartSpecOptions {
+  /**
+   * The region sets the app registers through `ChartConfigProvider`'s `geo`
+   * (`Object.keys(geo)`). With it, a `geo` name that is neither bundled nor listed is an
+   * error. Without it the name can only be a warning: this function cannot see the app.
+   */
+  geoNames?: readonly string[];
 }
 
 /** Spec types that draw a series as bars, so `series[].fillStyle` can hatch it (#674). */
@@ -463,12 +486,24 @@ function refusedConnectionColor(spec: StructuredChartSpec): SpecIssue | null {
  * link to a missing node, two nodes with one id, or a loop is an issue here,
  * and the reason `AutoChart` would draw its fallback.
  */
-export function validateChartSpec(spec: ChartSpec): ValidationResult<ChartSpec>;
-export function validateChartSpec(spec: StructuredChartSpec): ValidationResult<StructuredChartSpec>;
-export function validateChartSpec(spec: unknown): ValidationResult<AnyChartSpec>;
-export function validateChartSpec(spec: unknown): ValidationResult<AnyChartSpec> {
+export function validateChartSpec(
+  spec: ChartSpec,
+  options?: ValidateChartSpecOptions,
+): ValidationResult<ChartSpec>;
+export function validateChartSpec(
+  spec: StructuredChartSpec,
+  options?: ValidateChartSpecOptions,
+): ValidationResult<StructuredChartSpec>;
+export function validateChartSpec(
+  spec: unknown,
+  options?: ValidateChartSpecOptions,
+): ValidationResult<AnyChartSpec>;
+export function validateChartSpec(
+  spec: unknown,
+  options: ValidateChartSpecOptions = {},
+): ValidationResult<AnyChartSpec> {
   try {
-    return validateChartSpecInner(spec);
+    return validateChartSpecInner(spec, options);
   } catch {
     // An unexpected throw — e.g. a row whose getter itself throws, reached
     // through a helper this module does not fully control (`explainChartType`,
@@ -480,7 +515,32 @@ export function validateChartSpec(spec: unknown): ValidationResult<AnyChartSpec>
   }
 }
 
-function validateChartSpecInner(spec: unknown): ValidationResult<AnyChartSpec> {
+/** What is wrong with a spec's `locale` (#676), flat or structured. */
+function localeIssue(locale: unknown): SpecIssue | null {
+  if (locale === undefined) return null;
+  const status = chartLocaleStatus(locale);
+  if (status === "malformed") {
+    return issue(
+      "locale",
+      "invalid-value",
+      `"locale" must be a BCP 47 language tag such as "de-AT" (a hyphen, not an underscore)`,
+    );
+  }
+  if (status === "unsupported") {
+    return issue(
+      "locale",
+      "unsupported-value",
+      `this runtime has no formatting data for locale ${JSON.stringify(locale)} — the surrounding locale is used`,
+      "warning",
+    );
+  }
+  return null;
+}
+
+function validateChartSpecInner(
+  spec: unknown,
+  { geoNames }: ValidateChartSpecOptions,
+): ValidationResult<AnyChartSpec> {
   const issues: SpecIssue[] = [];
 
   if (typeof spec !== "object" || spec === null) {
@@ -511,6 +571,9 @@ function validateChartSpecInner(spec: unknown): ValidationResult<AnyChartSpec> {
     const problem = structuredSpecIssue(structured);
     const refused = problem ?? refusedConnectionColor(structured);
     if (refused) return { ok: false, issues: [...issues, refused] };
+    const locale = localeIssue(structured.locale);
+    if (locale) issues.push(locale);
+    if (locale && locale.severity !== "warning") return { ok: false, issues };
     if (s.highlight !== undefined) issues.push(highlightNotApplicable(structured.type));
     return { ok: true, value: structured, issues };
   }
@@ -525,6 +588,19 @@ function validateChartSpecInner(spec: unknown): ValidationResult<AnyChartSpec> {
       ),
     );
     return { ok: false, issues };
+  }
+
+  // Locale — #676. `AutoChart` falls back to the surrounding locale / the automatic
+  // labels rather than throw, so nothing on screen says the field was dropped.
+  const locale = localeIssue(s.locale);
+  if (locale) issues.push(locale);
+  if (locale && locale.severity !== "warning") return { ok: false, issues };
+  if (s.dateFormat !== undefined) {
+    const problem = chartDateFormatProblem(s.dateFormat);
+    if (problem) {
+      issues.push(issue("dateFormat", "invalid-value", `"dateFormat" ${problem}`));
+      return { ok: false, issues };
+    }
   }
 
   const hasHierarchy = Boolean(s.hierarchy);
@@ -543,6 +619,9 @@ function validateChartSpecInner(spec: unknown): ValidationResult<AnyChartSpec> {
   }
 
   const rows = Array.isArray(s.data) ? s.data : [];
+  if (sharedDateOptions(s.dateFormat)?.timeZone && dateOnlyX(rows, s.x) === "some") {
+    issues.push(issue("dateFormat", "time-zone-ignored", mixedDatesMessage(s.x), "warning"));
+  }
   const seriesKeys = (Array.isArray(s.series) ? s.series : []).map((entry) =>
     typeof entry === "string" ? entry : entry?.key,
   );
@@ -711,6 +790,63 @@ function validateChartSpecInner(spec: unknown): ValidationResult<AnyChartSpec> {
         ),
       );
       if (!warningOnly) return { ok: false, issues };
+    }
+  }
+
+  // Region sets — #682.
+  if (type === "choropleth" && typeof s.geo === "string") {
+    if (!knownGeoNames(geoNames).includes(s.geo)) {
+      const message = unknownGeoMessage(s.geo, geoNames);
+      if (geoNames) {
+        issues.push(issue("geo", "unknown-geo", message));
+        return { ok: false, issues };
+      }
+      issues.push(
+        issue(
+          "geo",
+          "unknown-geo",
+          `${message} unless the app registers it through ChartConfigProvider`,
+          "warning",
+        ),
+      );
+    }
+  } else if (type === "choropleth" && Array.isArray((s.geo as ChartGeoCollection)?.features)) {
+    // A named set loads on demand, so only an inline map can be joined here; `AutoChart`
+    // reports the same through `onUnmatchedRows` once a named one arrived.
+    const { unmatched, duplicates, bare } = joinGeoRows(
+      s.geo as ChartGeoCollection,
+      rows.filter(isPlainRow),
+      s.match?.row ?? s.x,
+      s.match?.feature ?? "id",
+    );
+    if (unmatched.rows.length > 0) {
+      issues.push(
+        issue("data", "unmatched-rows", unmatchedRowsMessage(unmatched, rows.length), "warning"),
+      );
+    }
+    if (duplicates.rows.length > 0) {
+      issues.push(
+        issue("data", "duplicate-rows", duplicateRowsMessage(duplicates, rows.length), "warning"),
+      );
+    }
+    // An inline map may carry its values on purpose, so it is drawn as given. With a `match`
+    // the rows are the data, and a number from the file beside them is worth a question.
+    const valueKey = s.scale?.key ?? seriesKeys[0];
+    const own =
+      s.match && valueKey !== undefined
+        ? bare.filter((region) => Number.isFinite(region.properties?.[valueKey]))
+        : [];
+    if (own.length > 0) {
+      issues.push(
+        issue(
+          "geo",
+          "region-own-values",
+          `${own.length} ${own.length === 1 ? "region has" : "regions have"} no data row and ` +
+            `${own.length === 1 ? "shows" : "show"} the number in the map's own ${JSON.stringify(valueKey)} ` +
+            "property as data. Remove that property from the map, or add the rows",
+          "warning",
+        ),
+      );
     }
   }
 
