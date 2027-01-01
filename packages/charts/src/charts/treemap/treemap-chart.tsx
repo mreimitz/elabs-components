@@ -22,6 +22,7 @@ import { DEFAULT_CHART_STATUS, type ChartStatus } from "../chart-phase";
 import type { ChartEmptyState } from "../props/chart-state";
 import { useResolvedChartProps } from "../use-resolved-chart-props";
 import { isDataLabelsOn, type ChartDataLabelsConfig } from "../props/data-labels";
+import { carrySourceRow } from "../source-row";
 import { TREEMAP_CHART } from "../../definitions/treemap-chart.definition";
 import {
   ChartDatapointLayer,
@@ -514,6 +515,7 @@ const TreemapChartBody = forwardRef<HTMLDivElement, TreemapChartProps>(function 
         path: leaf.path,
         isOther: leaf.isOther,
         mergedCount: leaf.mergedCount,
+        ...carrySourceRow(leaf),
       },
       value: leaf.value,
       category: leaf.name,
