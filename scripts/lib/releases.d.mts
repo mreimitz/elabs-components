@@ -55,4 +55,4 @@ interface Sources {
 }
 
 export declare function buildReleases(sources: Sources): { releases: Release[] };
-export declare function readUpcoming(sources: Sources): Upcoming;
+export declare function readUpcoming(sources: Pick<Sources, "root">): Upcoming;

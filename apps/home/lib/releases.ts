@@ -3,10 +3,7 @@
  * `readNext` reads the repository. What a client part needs (the newest version and its date) is
  * passed down from the layout.
  */
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import releasesJson from "../content/generated/releases.json";
-import storyIds from "../content/generated/story-ids.json";
 import {
   readUpcoming,
   type ComponentRef,
@@ -24,11 +21,8 @@ export const RELEASES = releasesJson.releases as Release[];
 export const LATEST_RELEASE = RELEASES[0]!;
 
 /** Finished work that no release holds yet, read while the page is built. */
-export function readNext(): Upcoming {
-  const root = join(/* turbopackIgnore: true */ process.cwd(), "../..");
-  const manifest: unknown = JSON.parse(readFileSync(join(root, "brand-ui.manifest.json"), "utf8"));
-  return readUpcoming({ root, manifest, storyIds });
-}
+export const readNext = (): Upcoming =>
+  readUpcoming({ root: `${/* turbopackIgnore: true */ process.cwd()}/../..` });
 
 const PAGE_OF = new Map(CATALOG_NAV.map((entry) => [entry.component, hrefOf(entry)]));
 

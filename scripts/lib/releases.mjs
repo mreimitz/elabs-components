@@ -287,9 +287,12 @@ export function buildReleases({ root, manifest, storyIds }) {
  * the number Changesets will give it, or null when nothing waits; the words only count when
  * something does.
  */
-export function readUpcoming({ root, manifest, storyIds }) {
+export function readUpcoming({ root }) {
+  const read = (path) => JSON.parse(readFileSync(join(root, path), "utf8"));
+  const manifest = read("brand-ui.manifest.json");
+  const storyIds = read("apps/home/content/generated/story-ids.json");
   const raw = pendingNotes(root);
-  const current = JSON.parse(readFileSync(join(root, "packages/cli/package.json"), "utf8")).version;
+  const current = read("packages/cli/package.json").version;
   const [major, minor, patch] = current.split(".").map(Number);
   const version = {
     major: `${major + 1}.0.0`,

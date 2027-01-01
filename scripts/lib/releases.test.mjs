@@ -160,9 +160,9 @@ test("what comes next carries the number the next release will get", (t) => {
     ".changeset/one.md": changeset("patch"),
     "docs/releases/next.md": "---\ntitle: Soon\n---\n",
   });
-  assert.equal(readUpcoming(sources(root)).version, "6.1.1");
+  assert.equal(readUpcoming({ root }).version, "6.1.1");
   writeFileSync(join(root, ".changeset/two.md"), changeset("minor"));
-  const next = readUpcoming(sources(root));
+  const next = readUpcoming({ root });
   assert.equal(next.version, "6.2.0");
   assert.equal(next.title, "Soon");
   assert.deepEqual(next.notes[0].packages, ["ui"]);
@@ -172,7 +172,7 @@ test("what comes next carries the number the next release will get", (t) => {
 
 test("with nothing waiting, next has no number and no words", (t) => {
   const root = repo(t, { "docs/releases/next.md": "---\ntitle: Soon\n---\n" });
-  const { version, title, notes, planned } = readUpcoming(sources(root));
+  const { version, title, notes, planned } = readUpcoming({ root });
   assert.deepEqual(
     { version, title, notes, planned },
     { version: null, title: null, notes: [], planned: [] },
