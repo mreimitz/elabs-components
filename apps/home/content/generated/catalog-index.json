@@ -2078,10 +2078,10 @@
     "group": "Containers and Specs",
     "package": "charts",
     "component": "AutoChart",
-    "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart.",
+    "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
     "question": "",
     "block": null,
-    "stories": 47,
+    "stories": 54,
     "first": "charts-autochart--line-inferred",
     "featured": 0
   },
@@ -2963,7 +2963,7 @@
     "summary": "TanStack-backed data grid with sorting, filtering, pagination and a render-prop toolbar.",
     "question": "",
     "block": null,
-    "stories": 43,
+    "stories": 45,
     "first": "data-datatable--default",
     "featured": 1
   },
@@ -5343,7 +5343,7 @@
     "summary": "Flow diagram — how quantity moves between stages or nodes.",
     "question": "",
     "block": null,
-    "stories": 9,
+    "stories": 10,
     "first": "charts-sankeychart--default",
     "featured": 5
   },
