@@ -332,11 +332,13 @@ jobs:
       - name: What changed since the release before
         continue-on-error: true
         timeout-minutes: 3
+        env:
+          VERCEL_TOKEN: "" # the job's deploy token is none of this step's business
         run: |
           dir="$RUNNER_TEMP/release-changes"
           mkdir -p "$dir"
           cp scripts/release-changes.mjs "$dir/"
-          npm install --prefix "$dir" --no-audit --no-fund typescript@5
+          npm install --prefix "$dir" --no-audit --no-fund --ignore-scripts typescript@5.9.3
           node "$dir/release-changes.mjs" "$GITHUB_WORKSPACE" > "$dir/changes.json"
           mv "$dir/changes.json" apps/docs/.storybook/release-changes.json
 
