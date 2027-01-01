@@ -4839,7 +4839,7 @@
     "summary": "NumberInput — a numeric stepper that composes InputGroup + two step buttons.",
     "question": "",
     "block": null,
-    "stories": 6,
+    "stories": 7,
     "first": "forms-numberinput--default",
     "featured": 0
   },

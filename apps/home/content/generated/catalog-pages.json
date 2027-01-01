@@ -40867,10 +40867,17 @@
             "from": "NumberInputProps"
           },
           {
+            "name": "precision",
+            "optional": true,
+            "type": "number",
+            "description": "Decimal places the value is rounded to when it is committed. Defaults to what `formatOptions` can show (3 for a plain number, 2 for USD, whole percents), and never fewer than `step` has. Counted on the value, so a percent field that accepts `12.5%` (0.125) needs `3`. Use `0` for whole numbers.",
+            "from": "NumberInputProps"
+          },
+          {
             "name": "formatOptions",
             "optional": true,
             "type": "Intl.NumberFormatOptions",
-            "description": "Intl.NumberFormat options used to format the displayed value.",
+            "description": "Intl.NumberFormat options used to format the displayed value. Typed text is read in the same format: a percent field takes `60` or `60%` as 0.6.",
             "from": "NumberInputProps"
           },
           {
@@ -42524,10 +42531,16 @@
             "description": "When true (default), the value is clamped to [min, max] on blur. Clamping does NOT happen per-keystroke — only on blur."
           },
           {
+            "name": "precision",
+            "optional": true,
+            "type": "number",
+            "description": "Decimal places the value is rounded to when it is committed. Defaults to what `formatOptions` can show (3 for a plain number, 2 for USD, whole percents), and never fewer than `step` has. Counted on the value, so a percent field that accepts `12.5%` (0.125) needs `3`. Use `0` for whole numbers."
+          },
+          {
             "name": "formatOptions",
             "optional": true,
             "type": "Intl.NumberFormatOptions",
-            "description": "Intl.NumberFormat options used to format the displayed value."
+            "description": "Intl.NumberFormat options used to format the displayed value. Typed text is read in the same format: a percent field takes `60` or `60%` as 0.6."
           },
           {
             "name": "placeholder",
@@ -42579,6 +42592,11 @@
         "id": "forms-numberinput--with-format-options",
         "name": "With Format Options",
         "description": ""
+      },
+      {
+        "id": "forms-numberinput--with-precision",
+        "name": "With Precision",
+        "description": "A percent field that keeps one decimal: `precision` counts on the value, so `12.5%` is `0.125`."
       },
       {
         "id": "forms-numberinput--no-clamp",
@@ -43636,7 +43654,7 @@
             "name": "name",
             "optional": true,
             "type": "string",
-            "description": "Name forwarded to the underlying input."
+            "description": "Form field name. Each tag submits as its own entry under this name (`formData.getAll(name)`); text not yet added as a tag is not submitted."
           },
           {
             "name": "inputMode",

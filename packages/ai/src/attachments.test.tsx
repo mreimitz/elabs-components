@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   Attachment,
@@ -100,5 +101,48 @@ describe("Attachments", () => {
     expect(getMediaCategory(IMAGE)).toBe("image");
     expect(getMediaCategory(VIDEO)).toBe("video");
     expect(getMediaCategory(DOC)).toBe("document");
+  });
+});
+
+describe("AttachmentRemove — reachable without a mouse (RM-223)", () => {
+  it.each<AttachmentVariant>(["grid", "inline", "list"])(
+    "takes a Tab stop, is named, and is revealed by focus in the %s variant",
+    async (variant) => {
+      const user = userEvent.setup();
+      render(
+        <Attachments variant={variant}>
+          <Attachment data={DOC} onRemove={() => {}}>
+            <AttachmentRemove />
+          </Attachment>
+        </Attachments>,
+      );
+      await user.tab();
+      const button = screen.getByRole("button");
+      expect(button).toHaveFocus();
+      expect(button).toHaveAccessibleName("Remove");
+      if (variant === "list") {
+        expect(button).not.toHaveClass("pointer-fine:opacity-0");
+        return;
+      }
+      // Hidden only where a hovering pointer exists; touch always sees it.
+      expect(button).not.toHaveClass("opacity-0");
+      expect(button).toHaveClass(
+        "pointer-fine:opacity-0",
+        "group-hover:opacity-100",
+        "group-focus-within:opacity-100",
+        "focus-visible:opacity-100",
+      );
+    },
+  );
+
+  it("gives the 20 px inline remove a 24 px hit area without growing it", () => {
+    render(
+      <Attachments variant="inline">
+        <Attachment data={DOC} onRemove={() => {}}>
+          <AttachmentRemove />
+        </Attachment>
+      </Attachments>,
+    );
+    expect(screen.getByRole("button")).toHaveClass("size-5", "relative", "after:-inset-0.5");
   });
 });
