@@ -665,6 +665,26 @@ style finding or any content slop ("John Doe", "99.99%", "Acme") and 0 when clea
 wire it as an npm script (`"audit:brand-ui": "brand-ui audit src --strict"`) so
 "looks generated" fails the build instead of being a paragraph in a review.
 
+**Stored website pages.** If your app stores pages as block trees (the `site-safe` profile of
+`@elabs-ai/components-ai/a2ui/core`), check one file with:
+
+```bash
+pnpm exec brand-ui audit --site page.json --context site.json --host-types blocks.json
+```
+
+It is `brand-ui a2ui validate page.json --profile site-safe` under another name, and it runs
+`validateA2uiSurface`, so the codes, paths and messages are the ones your server gets from the
+library. Each error says what to use instead. It exits **1** on any error and never on a warning.
+Both extra files are optional, and both are plain JSON:
+
+- `--context`: what links and images may point at, in the shape of `A2uiSiteContext`:
+  `{ "pages": [{ "id": "home", "anchors": ["plans"] }], "assets": { "ws/logo": {} } }`. Without it
+  the output says that links and assets were not checked.
+- `--host-types`: your own blocks, as the options of `defineSiteProfile`:
+  `{ "hostNamespace": "atlas:", "hostTypes": { … }, "allow": [ … ] }`. If you declare them in
+  TypeScript, write that object out with `JSON.stringify`. Without the file, a block of your own is
+  an `unknown-type` error.
+
 `info`, `search`, `scan`, `map`, `audit` and `docs` take `--json` for agent
 consumption. `docs`'s default is its markdown card — written to be read by a
 model as-is, and returning far more than a prop list:

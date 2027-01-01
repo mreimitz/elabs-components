@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T14:39:13.842Z",
+  "generatedAt": "2027-01-01T19:39:27.916Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -3266,8 +3266,8 @@
     {
       "group": "a2ui",
       "verb": "validate",
-      "usage": "brand-ui a2ui validate <file> [--profile site-safe [--context <file>]] [--json]",
-      "does": "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop; on a page, a missing title or language, a second level-1 heading, a skipped heading level) print separately as warnings and never fail the surface. `--context` names a JSON file with the site's `pages` and `assets`; without it the output says that page links and asset references were not checked."
+      "usage": "brand-ui a2ui validate <file> [--profile site-safe [--context <file>] [--host-types <file>]] [--json]",
+      "does": "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop; on a page, a missing title or language, a second level-1 heading, a skipped heading level) print separately as warnings and never fail the surface. `--context` names a JSON file with the site's `pages` and `assets`; without it the output says that page links and asset references were not checked. `--host-types` names a JSON file with the options an app passes to `defineSiteProfile` (`hostNamespace`, `hostTypes`, `allow`). `brand-ui audit --site <file>` is this command with `--profile site-safe`."
     },
     {
       "group": "a2ui",
