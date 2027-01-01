@@ -9414,11 +9414,11 @@
     "importFrom": "@elabs-ai/components-charts",
     "docsId": "charts-autochart--docs",
     "file": "packages/charts/src/auto-chart/auto-chart.stories.tsx",
-    "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart.",
+    "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
     "question": "",
     "about": "",
     "intent": {
-      "purpose": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart.",
+      "purpose": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
       "category": "chart",
       "relationships": {
         "usedInside": ["ChartFrame", "ChartCard"],
@@ -9441,8 +9441,8 @@
           {
             "name": "spec",
             "optional": false,
-            "type": "ChartSpec",
-            "description": "The serializable chart specification produced by an LLM tool-call. `spec.type` is optional; omit it and the data shape decides (see `explainChartType`). The full `ChartType` union AutoChart renders is: `line` | `area` | `bar` | `pie` | `scatter` | `radar` | `funnel` | `candlestick` | `heatmap` | `calendar` | `waterfall` | `dumbbell` | `unit` | `treemap` | `histogram` | `box` | `strip` | `bump` | `stream` | `diverging-bar` | `dual-axis` | `choropleth`. Anything else — including `network`, `parallel`, `tree` and `sankey`, which stay explicit-container-only — renders `ChartFallback` instead. That list is not hand-kept prose: `auto-chart.test.tsx` parses it back out of this comment and asserts it equals `CHART_TYPES`, so a type added to the union without being documented here fails the suite."
+            "type": "AnyChartSpec",
+            "description": "The serializable chart specification produced by an LLM tool-call. `spec.type` is optional; omit it and the data shape decides (see `explainChartType`). The full `ChartType` union AutoChart renders is: `line` | `area` | `bar` | `pie` | `scatter` | `radar` | `funnel` | `candlestick` | `heatmap` | `calendar` | `waterfall` | `dumbbell` | `unit` | `treemap` | `histogram` | `box` | `strip` | `bump` | `stream` | `diverging-bar` | `dual-axis` | `choropleth` | `parallel`. Three more types have a spec shape of their own, because connections do not fit rows and columns: `sankey` and `network` take `nodes` and `links`, `tree` takes rows with an `idKey` and a `parentKey`. Name the type; these three and `parallel` are never inferred. A link to a missing node, a duplicate id, or a loop where none is allowed renders `ChartFallback`; `validateChartSpec` says which. Any other type renders `ChartFallback` too. That list is not hand-kept prose: `auto-chart.test.tsx` parses it back out of this comment and asserts it equals `CHART_TYPES`, so a type added to the union without being documented here fails the suite."
           },
           {
             "name": "plotHeight",
@@ -9496,7 +9496,7 @@
             "name": "onDatapointClick",
             "optional": true,
             "type": "ChartDatapointClickHandler",
-            "description": "Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar, dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar). Absent on scatter/radar/candlestick — those containers don't accept it yet. Unset by default, so the default render stays byte-identical (#349's own rule: \"with it unset the chart renders exactly as before\")."
+            "description": "Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar, dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar, parallel, network, tree). A tree's `datum.data` is the row from the spec. Absent on scatter/radar/candlestick/sankey — those containers don't accept it yet. Unset by default, so the default render stays byte-identical (#349's own rule: \"with it unset the chart renders exactly as before\")."
           },
           {
             "name": "onSelectionIntent",
@@ -9755,6 +9755,41 @@
         "id": "charts-autochart--view-walkthrough",
         "name": "View Walkthrough",
         "description": "One chart told in three steps: a series, a time range, back to everything. Each step is a `spec.view`; the host keeps the view, so what you zoom to by hand (`+` and `-` on the focused chart, or a pinch) is stored the same way, as the JSON under the chart."
+      },
+      {
+        "id": "charts-autochart--sankey-spec",
+        "name": "Sankey Spec",
+        "description": "`type: \"sankey\"`: a quantity moving one way. The nodes have ids, the links refer to them. For plain relationships use a network; for one path through fixed stages a funnel."
+      },
+      {
+        "id": "charts-autochart--network-spec",
+        "name": "Network Spec",
+        "description": "`type: \"network\"`: who is connected to whom, loops allowed. `group` colours the nodes; a node with no `value` is sized by how many links it has."
+      },
+      {
+        "id": "charts-autochart--tree-spec",
+        "name": "Tree Spec",
+        "description": "`type: \"tree\"`: flat rows, one per node, each naming its parent. It shows membership only; when every branch has a size worth comparing use a treemap."
+      },
+      {
+        "id": "charts-autochart--parallel-spec",
+        "name": "Parallel Spec",
+        "description": "`type: \"parallel\"`: each series is an axis and each row a line across them. Use it to compare entities over three to six measures in different units. The rows alone would read as grouped bars, so the type has to be named."
+      },
+      {
+        "id": "charts-autochart--parallel-spec-with-gaps",
+        "name": "Parallel Spec With Gaps",
+        "description": "A row with no number on an axis keeps its line, broken at the gap; a number between two gaps is a dot. Its name and hover box say “no value”."
+      },
+      {
+        "id": "charts-autochart--network-spec-too-large",
+        "name": "Network Spec Too Large",
+        "description": "Past `STRUCTURED_SPEC_LIMITS` the chart says so instead of freezing the page."
+      },
+      {
+        "id": "charts-autochart--sankey-spec-with-loop",
+        "name": "Sankey Spec With Loop",
+        "description": "A flow that loops back has no left and right: `ChartFallback`, and `validateChartSpec` names the loop."
       }
     ],
     "block": null,
@@ -23091,7 +23126,31 @@
       ],
       "dataShapes": ["many numeric dimensions compared across entities at once"],
       "avoidWhen": "more than about 2 entities need per-entity detail — use small-multiple radar",
-      "avoidWhens": ["more than about 2 entities need per-entity detail — use small-multiple radar"]
+      "avoidWhens": [
+        "more than about 2 entities need per-entity detail — use small-multiple radar"
+      ],
+      "targets": [
+        {
+          "from": {
+            "prop": "entity"
+          },
+          "id": "entity",
+          "label": "Entity",
+          "max": 1,
+          "min": 1,
+          "role": "dimension"
+        },
+        {
+          "from": {
+            "prop": "dimensions"
+          },
+          "id": "axes",
+          "label": "Axes",
+          "max": 6,
+          "min": 3,
+          "role": "measure"
+        }
+      ]
     },
     "api": [
       {
@@ -25179,7 +25238,7 @@
             "name": "margin",
             "optional": true,
             "type": "Partial<Margin>",
-            "description": "Chart margins"
+            "description": "Chart margins. Default: 180 px left and right for the labels; below 768 px only what the names need, at most a quarter of the width per side."
           },
           {
             "name": "animationDuration",
@@ -25532,6 +25591,11 @@
         "id": "charts-sankeychart--pipeline",
         "name": "Pipeline",
         "description": ""
+      },
+      {
+        "id": "charts-sankeychart--phone-width",
+        "name": "Phone Width",
+        "description": "In a phone-sized box the labels take at most a quarter of the width per side. A long name is shortened; the hover box and the text a screen reader gets keep it in full. An explicit `margin` still wins."
       },
       {
         "id": "charts-sankeychart--threads",
@@ -35713,6 +35777,16 @@
         "id": "data-datatable--exact-search",
         "name": "Exact Search",
         "description": "`searchMode=\"exact\"` matches a whole cell value (case-insensitive) instead of a substring: \"lyon\" finds Lyon, \"ly\" finds nothing."
+      },
+      {
+        "id": "data-datatable--bullet-cells",
+        "name": "Bullet Cells",
+        "description": "A bullet per row: the bar is the value, the tick its target. Every row shares one scale, so bars and ticks compare down the column. The second column adds bands; the last row has no target and draws no tick."
+      },
+      {
+        "id": "data-datatable--bullet-cells-past-the-range",
+        "name": "Bullet Cells Past The Range",
+        "description": "A fixed `range`, with numbers past it: an arrow outside the track instead of a full bar with the tick on its end, which would read as “target met”. The larger of two numbers past the same end stands further out."
       }
     ],
     "block": null,

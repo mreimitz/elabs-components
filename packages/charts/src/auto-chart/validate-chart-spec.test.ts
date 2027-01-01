@@ -230,6 +230,16 @@ const CHART_TYPE_FIXTURES: Record<ChartType, ChartSpec> = {
     geo: "us-states",
     match: { row: "state", feature: "postal" },
   },
+  // Parallel coordinates — #681
+  parallel: {
+    type: "parallel",
+    data: [
+      { model: "A", price: 900, weight: 1.2, range: 14 },
+      { model: "B", price: 1400, weight: 1.6, range: 18 },
+    ],
+    x: "model",
+    series: ["price", "weight", "range"],
+  },
 };
 
 const CHART_TYPE_LIST: readonly ChartType[] = CHART_TYPES;
@@ -795,6 +805,15 @@ describe("validateChartSpec — view (#678)", () => {
   it("warns once on a chart type without a window, and on a highlight a type does not read", () => {
     const view = { ...rows(0, 2), highlight: { categories: ["Direct"] } };
     expect(found(CHART_TYPE_FIXTURES.pie, view)).toEqual([true, "view not-applicable"]);
+    const tree = {
+      type: "tree",
+      idKey: "id",
+      parentKey: "up",
+      data: [{ id: "a" }, { id: "b", up: "a" }],
+    };
+    const { ok, issues } = validateChartSpec(tree);
+    expect([ok, issues]).toEqual([true, []]);
+    expect(found(tree, view)).toEqual([true, "view not-applicable"]);
     const dual = { ...line, type: "dual-axis", series: [{ key: "v", mark: "line" }] };
     expect(found(dual, { highlight: { series: ["v"] } })).toContain(
       "view.highlight not-applicable",

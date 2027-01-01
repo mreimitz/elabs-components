@@ -1,5 +1,6 @@
 /** Fixtures for the still-mode tests (#647): one per `ChartType`, plus the explicit-only charts. */
 import type { ReactElement } from "react";
+import { AutoChart } from "./auto-chart";
 import type { ChartSpec, ChartType } from "./chart-spec";
 import {
   Bar,
@@ -220,10 +221,52 @@ export const STILL_SPECS: Record<ChartType, ChartSpec> = {
     x: "state",
     series: ["rate"],
   },
+  parallel: {
+    type: "parallel",
+    // Porto's latency is missing, so its two other values are drawn as dots.
+    data: [
+      { product: "Atlas", price: 10, latency: 120, rating: 4 },
+      { product: "Nimbus", price: 14, latency: 90, rating: 3 },
+      { product: "Porto", price: 12, latency: null, rating: 5 },
+    ],
+    x: "product",
+    series: ["price", "latency", "rating"],
+  },
 };
 
-/** Charts a flat spec cannot express; rendered directly. */
+/** Charts a flat spec cannot express; rendered directly, and from a spec of their own (#681). */
 export const STILL_ELEMENTS: Record<string, () => ReactElement> = {
+  "sankey spec": () => (
+    <AutoChart
+      spec={{
+        type: "sankey",
+        nodes: [{ id: "a", label: "Src" }, { id: "b" }],
+        links: [{ source: "a", target: "b", value: 10 }],
+      }}
+    />
+  ),
+  "network spec": () => (
+    <AutoChart
+      spec={{
+        type: "network",
+        nodes: [{ id: "a" }, { id: "b" }, { id: "c" }],
+        links: [
+          { source: "a", target: "b" },
+          { source: "b", target: "c" },
+        ],
+      }}
+    />
+  ),
+  "tree spec": () => (
+    <AutoChart
+      spec={{
+        type: "tree",
+        idKey: "id",
+        parentKey: "up",
+        data: [{ id: "top" }, { id: "left", up: "top" }, { id: "right", up: "top" }],
+      }}
+    />
+  ),
   sankey: () => (
     <SankeyChart
       data={{

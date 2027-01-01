@@ -44,7 +44,9 @@ import {
   SankeyProvider,
   type SankeyTooltipData,
 } from "./sankey-context";
+import { defaultSankeyMargin, isCompactSankey, NAME_WIDTH_SCALE } from "./sankey-label-room";
 import { deriveAggregateLinksForThreads } from "./sankey-threads";
+import { useTextMeasurerOf } from "../use-text-measurer";
 import {
   ChartPlotRoot,
   type ChartPlotHeight,
@@ -70,7 +72,10 @@ export interface SankeyChartProps {
   messages?: ChartMessages;
   /** Sankey data with nodes and links */
   data: SankeyData;
-  /** Chart margins */
+  /**
+   * Chart margins. Default: 180 px left and right for the labels; below 768 px
+   * only what the names need, at most a quarter of the width per side.
+   */
   margin?: Partial<Margin>;
   /** Animation duration in milliseconds. Default: 1100 */
   animationDuration?: number;
@@ -134,8 +139,6 @@ export interface SankeyChartProps {
   /** Title and message shown when there is nothing to plot. */
   empty?: ChartEmptyState;
 }
-
-const DEFAULT_MARGIN: Margin = { top: 40, right: 180, bottom: 40, left: 180 };
 
 /**
  * Floor on a node rect's body height (px) below which it stops reading as a
@@ -240,7 +243,7 @@ interface SankeyChartInnerProps {
   data: SankeyData;
   width: number;
   height: number;
-  margin: Margin;
+  marginProp: Partial<Margin> | undefined;
   animationDuration: number;
   enterTransition?: Transition;
   revealSignature?: string;
@@ -266,7 +269,7 @@ const SankeyChartCore = memo(function SankeyChartCore({
   data,
   width,
   height,
-  margin,
+  marginProp,
   animationDuration,
   enterTransition,
   revealSignature = "",
@@ -301,6 +304,12 @@ const SankeyChartCore = memo(function SankeyChartCore({
   // clearing it costs nothing, so it needs no mode-gating of its own.
   const [pinnedLinkIndex, setPinnedLinkIndex] = useState<number | null>(null);
 
+  const { measure } = useTextMeasurerOf(containerRef);
+  const margin = useMemo(() => {
+    const names = data.nodes.map((node) => node.name);
+    const measureName = (name: string) => measure(name) * NAME_WIDTH_SCALE;
+    return { ...defaultSankeyMargin(width, names, measureName), ...marginProp };
+  }, [data.nodes, marginProp, measure, width]);
   const innerWidth = Math.max(0, width - margin.left - margin.right);
   const innerHeight = Math.max(0, height - margin.top - margin.bottom);
 
@@ -491,13 +500,24 @@ const SankeyChartCore = memo(function SankeyChartCore({
     </svg>
   );
 
-  // Aggregate mode (default): byte-identical to pre-RM-037 output — no
-  // provider, no datapoint layer, no extra div, no keydown handler.
+  // Below the wide tier a label may be shortened or left out, so the names are
+  // also given in full, as text (#690).
+  const names = isCompactSankey(width) ? (
+    <ul className="sr-only" data-slot="sankey-node-names">
+      {graph.nodes.map((node) => (
+        <li key={node.index}>{node.name}</li>
+      ))}
+    </ul>
+  ) : null;
+
+  // Aggregate mode (default): no provider, no datapoint layer, no extra div,
+  // no keydown handler.
   if (mode !== "threads") {
     return (
       <SankeyProvider value={contextValue}>
         <div className="relative h-full w-full" ref={containerRef}>
           {svg}
+          {names}
         </div>
       </SankeyProvider>
     );
@@ -509,7 +529,12 @@ const SankeyChartCore = memo(function SankeyChartCore({
         datapointLabel={threadDatapointLabel}
         onDatapointClick={handleThreadActivate}
       >
-        <SankeyThreadsBody containerRef={containerRef} onKeyDown={handleKeyDown} svg={svg} />
+        <SankeyThreadsBody
+          containerRef={containerRef}
+          names={names}
+          onKeyDown={handleKeyDown}
+          svg={svg}
+        />
       </AutoChartDatapointProvider>
     </SankeyProvider>
   );
@@ -525,10 +550,12 @@ const SankeyChartCore = memo(function SankeyChartCore({
 function SankeyThreadsBody({
   containerRef,
   svg,
+  names,
   onKeyDown,
 }: {
   containerRef: React.RefObject<HTMLDivElement | null>;
   svg: ReactNode;
+  names: ReactNode;
   onKeyDown: (event: React.KeyboardEvent) => void;
 }) {
   const tChart = useChartTranslate();
@@ -536,6 +563,7 @@ function SankeyThreadsBody({
   return (
     <div className="relative h-full w-full" onKeyDown={onKeyDown} ref={containerRef}>
       {svg}
+      {names}
       {datapointsEnabled ? <ChartDatapointLayer label={tChart("charts.sankey.threads")} /> : null}
     </div>
   );
@@ -566,7 +594,6 @@ const SankeyChartUnscoped = forwardRef<HTMLDivElement, SankeyChartProps>(
       empty,
       palette,
     } = useResolvedChartProps(SANKEY_CHART, props);
-    const margin = { ...DEFAULT_MARGIN, ...marginProp };
     // Labels (RM-184): the shared seam — an author-set accessibleLabel with no
     // description gets a generated one, exactly as Line/Area/Bar/Scatter/Pie do.
     const description = useChartAutoSummary("sankey", {
@@ -633,7 +660,7 @@ const SankeyChartUnscoped = forwardRef<HTMLDivElement, SankeyChartProps>(
                   enterTransition={enterTransition}
                   height={height}
                   hoveredNodeIndexProp={hoveredIndex}
-                  margin={margin}
+                  marginProp={marginProp}
                   mode={mode}
                   nodePadding={nodePadding}
                   nodeWidth={nodeWidth}

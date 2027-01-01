@@ -1,8 +1,11 @@
 /**
- * chart-spec-schema.mjs (#637) — the CLOSED catalog schema of `ChartSpec`, read off the
+ * chart-spec-schema.mjs (#637) — the CLOSED catalog schema of `AnyChartSpec`, read off the
  * TypeScript type itself (`packages/charts/src/auto-chart/chart-spec.ts`), so the schema a
  * stored chart is checked against and the type `AutoChart` renders cannot drift: a new
  * field appears here on the next `pnpm gen`, and `pnpm gen --check` fails until it does.
+ *
+ * `AnyChartSpec` is a union (#681): the flat spec, plus one closed alternative per spec made
+ * of connections, told apart by its `type`.
  *
  * Closed at every depth: every object lists its keys, every array types its items. Only
  * keys that are DATA stay open (a row's columns, a map feature's properties), and their
@@ -78,7 +81,7 @@ const schemaCache = new Map();
  * The closed schema of `typeName` in `file`. Memoised: the type program costs seconds and
  * one gen asks more than once.
  */
-export function chartSpecSchema({ file = CHART_SPEC_PATH, typeName = "ChartSpec" } = {}) {
+export function chartSpecSchema({ file = CHART_SPEC_PATH, typeName = "AnyChartSpec" } = {}) {
   const cacheKey = `${file}#${typeName}`;
   if (!schemaCache.has(cacheKey)) schemaCache.set(cacheKey, readSchema(file, typeName));
   return structuredClone(schemaCache.get(cacheKey));
@@ -231,12 +234,17 @@ function readSchema(file, typeName) {
 
   const schema = toSchema(checker.getDeclaredTypeOfSymbol(symbol), "", []);
   const unused = Object.keys(PAINT_POLICY).filter((path) => !usedPolicies.has(path));
-  if (typeName === "ChartSpec" && unused.length)
+  if (typeName === "AnyChartSpec" && unused.length)
     throw new Error(
-      `chart-spec-schema: PAINT_POLICY names ${unused.join(", ")}, which ChartSpec no longer has`,
+      `chart-spec-schema: PAINT_POLICY names ${unused.join(", ")}, which AnyChartSpec no longer has`,
     );
   // A missing `data` / `x` / `series` is `validateChartSpec`'s question, not the shape's:
   // a treemap carries `hierarchy` instead, and AutoChart draws its own empty state.
-  delete schema.requiredProperties;
+  // The one thing kept is a one-value `type`: it is how the validator knows which
+  // alternative of the union a spec meant.
+  for (const alternative of schema.anyOf ?? [schema]) {
+    if (alternative.properties?.type?.enum?.length === 1) alternative.requiredProperties = ["type"];
+    else delete alternative.requiredProperties;
+  }
   return schema;
 }

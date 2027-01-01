@@ -8,7 +8,7 @@
 
 import type { SpecIssue } from "@elabs-ai/components-ui/definition";
 import { isInvalidDate, parseDateValue } from "../charts/chart-x-value-utils";
-import type { ChartSpec, ChartSpecWindow, ChartType } from "./chart-spec";
+import type { AnyChartType, ChartSpec, ChartSpecWindow, ChartType } from "./chart-spec";
 import { describeViewRange, toNavigatorWindow, VIEW_TYPES, xAxisIsTime } from "./chart-spec-view";
 
 const WINDOW_FIELDS = { time: ["from", "to"], index: ["start", "end"] } as const;
@@ -129,8 +129,8 @@ function windowMisfit(
 }
 
 /** Whether `type` has a view at all; otherwise the one warning to give. */
-export function viewNotApplicable(type: ChartType): SpecIssue | null {
-  return VIEW_TYPES.has(type)
+export function viewNotApplicable(type: AnyChartType): SpecIssue | null {
+  return (VIEW_TYPES as ReadonlySet<AnyChartType>).has(type)
     ? null
     : warning(
         "view",
