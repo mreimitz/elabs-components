@@ -173,7 +173,17 @@
           "Text such as \"click here\", which does not say where the link goes",
           "More than one \"default\" button in a section",
           "A link on a button that changes something"
-        ]
+        ],
+        "rules": [
+          "Give `to` exactly one of `page`, `asset`, `external` or `mailto`; only `page` takes an `anchor`.",
+          "`anchor` is the `id` of an element on the page that `page` names.",
+          "An `external` address starts with https:// and opens in a new tab: the block says so itself, so leave it out of the label.",
+          "A target the site cannot find shows its label as plain text, so the label must make sense without a link."
+        ],
+        "example": {
+          "type": "SiteLink",
+          "props": { "to": { "page": "pricing" }, "label": "See pricing", "variant": "default" }
+        }
       }
     }
   }

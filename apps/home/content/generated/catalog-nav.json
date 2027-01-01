@@ -3161,6 +3161,14 @@
   },
   {
     "section": "components",
+    "slug": "site-link",
+    "name": "Site Link",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "SiteLink"
+  },
+  {
+    "section": "components",
     "slug": "sizelegend",
     "name": "SizeLegend",
     "group": "Chart Parts",

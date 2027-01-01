@@ -68,6 +68,9 @@
         },
         {
           "$ref": "#/$defs/Page"
+        },
+        {
+          "$ref": "#/$defs/SiteLink"
         }
       ]
     },
@@ -3556,12 +3559,114 @@
               },
               {
                 "$ref": "#/$defs/AutoChart"
+              },
+              {
+                "$ref": "#/$defs/SiteLink"
               }
             ]
           }
         }
       },
       "required": ["type"],
+      "additionalProperties": false
+    },
+    "SiteLink": {
+      "type": "object",
+      "description": "A link to a page or an asset of this site, an outside address or an e-mail address, as text or as a button.",
+      "properties": {
+        "type": {
+          "const": "SiteLink"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "description": "The link text: where the link goes. It may not be blank.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 120
+            },
+            "to": {
+              "description": "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+              "anyOf": [
+                {
+                  "description": "A page of this site, optionally the element with this id on it.",
+                  "type": "object",
+                  "properties": {
+                    "page": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                    },
+                    "anchor": {
+                      "type": "string",
+                      "pattern": "^\\w[\\w.\\-]{0,127}$"
+                    }
+                  },
+                  "required": ["page"],
+                  "additionalProperties": false
+                },
+                {
+                  "description": "An asset of the host application.",
+                  "type": "object",
+                  "properties": {
+                    "asset": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                    }
+                  },
+                  "required": ["asset"],
+                  "additionalProperties": false
+                },
+                {
+                  "description": "An address outside the site. It opens in a new tab.",
+                  "type": "object",
+                  "properties": {
+                    "external": {
+                      "description": "A full https:// address.",
+                      "type": "string",
+                      "pattern": "^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\\"<>]*)?$",
+                      "maxLength": 2048
+                    }
+                  },
+                  "required": ["external"],
+                  "additionalProperties": false
+                },
+                {
+                  "description": "An e-mail address.",
+                  "type": "object",
+                  "properties": {
+                    "mailto": {
+                      "description": "One address, without mailto:.",
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                      "maxLength": 254
+                    }
+                  },
+                  "required": ["mailto"],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "variant": {
+              "description": "\"link\" is a text link. The others look like a button; \"default\" is the main action.",
+              "default": "link",
+              "enum": ["default", "secondary", "outline", "ghost", "link"]
+            }
+          },
+          "required": ["label", "to"],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
       "additionalProperties": false
     }
   }
