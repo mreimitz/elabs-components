@@ -6,7 +6,7 @@
  * holds the state.
  */
 
-import { arrangeBarGroups, isBarGroupHeaderRow } from "../charts/bar-groups";
+import { arrangeBarGroups, isBarGroupHeaderRow } from "../charts/bar-group-rows";
 import { type BarSort, orderBarRows } from "../charts/bar-stacking";
 import type { ChartDateOptions } from "../charts/chart-locale-tag";
 import {

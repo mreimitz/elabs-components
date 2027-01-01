@@ -23,6 +23,8 @@ import { LINE_LOADING_PULSE_EASE } from "../line-loading-timing";
 import { useReducedMotion } from "../use-reduced-motion";
 import { type NumericWindow, sameNumericWindow } from "./navigator-window";
 
+const MOVE_SECONDS = DEFAULT_Y_DOMAIN_TWEEN_MS / 1000;
+
 export interface NavigatorView {
   /** The host stores a view (or listens for one): the rules above apply. */
   held: boolean;
@@ -86,7 +88,7 @@ export function useMovedWindow(
         prev.from === from ? { ...prev, frame, from: frame ? prev.from : null } : prev,
       );
     const control = animate(0, 1, {
-      duration: DEFAULT_Y_DOMAIN_TWEEN_MS / 1000,
+      duration: MOVE_SECONDS,
       ease: [...LINE_LOADING_PULSE_EASE],
       onUpdate: (progress) => {
         const to = destination.current;
