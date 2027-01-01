@@ -301,6 +301,11 @@ export const AttachmentInfo = ({
 // AttachmentRemove - Remove button
 // ============================================================================
 
+// Hidden only where a hovering pointer exists (a touch screen has no hover, so
+// it keeps the control visible); keyboard focus always brings it back.
+const REMOVE_REVEAL =
+  "transition-opacity duration-fast ease-standard pointer-fine:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 motion-reduce:transition-none";
+
 export type AttachmentRemoveProps = ComponentProps<typeof Button> & {
   label?: string;
 };
@@ -332,13 +337,14 @@ export const AttachmentRemove = ({
         variant === "grid" && [
           "absolute top-2 end-2 size-6 rounded-full p-0",
           "bg-background/80 backdrop-blur-sm",
-          "opacity-0 transition-opacity group-hover:opacity-100",
+          REMOVE_REVEAL,
           "hover:bg-background",
           "[&>svg]:size-3",
         ],
         variant === "inline" && [
-          "size-5 rounded p-0",
-          "opacity-0 transition-opacity group-hover:opacity-100",
+          // 20 px box, 24 px hit area (WCAG 2.5.8).
+          "relative size-5 rounded p-0 after:absolute after:-inset-0.5",
+          REMOVE_REVEAL,
           "[&>svg]:size-2.5",
         ],
         variant === "list" && ["size-8 shrink-0 rounded p-0", "[&>svg]:size-4"],

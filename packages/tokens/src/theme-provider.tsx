@@ -354,6 +354,31 @@ function registryKey(themes: readonly ThemeDefinition[] | undefined): string | n
  */
 declare const process: { env: { NODE_ENV?: string } };
 
+/**
+ * Every read and write of a persisted choice goes through this pair. Storage can
+ * be missing (the server) or refuse access (a sandboxed frame, blocked site
+ * data, a full quota), where even reading `window.localStorage` throws. A choice
+ * then still applies to the page; it is just not remembered.
+ */
+const safeStorage = {
+  get(key: string): string | null {
+    try {
+      return window.localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  /** `null` removes the saved value. */
+  set(key: string, value: string | null): void {
+    try {
+      if (value === null) window.localStorage.removeItem(key);
+      else window.localStorage.setItem(key, value);
+    } catch {
+      // Not saved; the page already follows the choice.
+    }
+  },
+};
+
 /** Dev-only diagnostic; compiled out of production bundles. */
 function warnDev(message: string) {
   if (process.env.NODE_ENV !== "production") console.warn(`[brand-ui] ${message}`);
@@ -778,8 +803,8 @@ export function ThemeProvider({
       );
     }
     let initial = resolveDefaultTheme(requestedTheme, themes);
-    if (storageKey && typeof window !== "undefined") {
-      const stored = window.localStorage.getItem(storageKey);
+    if (storageKey) {
+      const stored = safeStorage.get(storageKey);
       // Registry membership IS the validation now — there is no closed union to
       // guard against (ADR 0029). A persisted name this provider doesn't offer
       // (a theme the app dropped, or one from a different app on the same
@@ -803,8 +828,8 @@ export function ThemeProvider({
   // Hydrate the decoration override from storage, then apply (null follows theme).
   useEffect(() => {
     let initial = defaultDecoration;
-    if (decorationStorageKey && typeof window !== "undefined") {
-      const stored = window.localStorage.getItem(decorationStorageKey);
+    if (decorationStorageKey) {
+      const stored = safeStorage.get(decorationStorageKey);
       const n = stored === null ? null : Number(stored);
       if (n !== null && isDecorationLevel(n)) initial = n;
     }
@@ -816,8 +841,8 @@ export function ThemeProvider({
   // Hydrate the density mode from storage, then apply ("comfortable" omits attr).
   useEffect(() => {
     let initial = defaultDensity;
-    if (densityStorageKey && typeof window !== "undefined") {
-      const stored = window.localStorage.getItem(densityStorageKey);
+    if (densityStorageKey) {
+      const stored = safeStorage.get(densityStorageKey);
       if (isDensity(stored)) initial = stored;
     }
     setDensityState(initial);
@@ -828,8 +853,8 @@ export function ThemeProvider({
   // Hydrate the taste register from storage, then apply (always writes the attr).
   useEffect(() => {
     let initial = defaultRegister;
-    if (registerStorageKey && typeof window !== "undefined") {
-      const stored = window.localStorage.getItem(registerStorageKey);
+    if (registerStorageKey) {
+      const stored = safeStorage.get(registerStorageKey);
       if (isTasteRegister(stored)) initial = stored;
     }
     setRegisterState(initial);
@@ -897,9 +922,7 @@ export function ThemeProvider({
       };
       if (transition) transition(apply);
       else apply();
-      if (storageKey && typeof window !== "undefined") {
-        window.localStorage.setItem(storageKey, next);
-      }
+      if (storageKey) safeStorage.set(storageKey, next);
     },
     [storageKey, attributeTarget, themes, themesByName, transition],
   );
@@ -949,14 +972,7 @@ export function ThemeProvider({
     (next: MotionPreference) => {
       motionOverrideRef.current = next;
       applyMotionPreference(next, attributeTarget);
-      // A blocked or full storage must not stop the page following the choice.
-      if (motionStorageKey && typeof window !== "undefined") {
-        try {
-          window.localStorage.setItem(motionStorageKey, next);
-        } catch {
-          // The choice holds for this page; it is just not saved.
-        }
-      }
+      if (motionStorageKey) safeStorage.set(motionStorageKey, next);
       for (const onChange of motionListenersRef.current) onChange();
     },
     [motionStorageKey, attributeTarget],
@@ -966,9 +982,8 @@ export function ThemeProvider({
     (next: DecorationLevel | null) => {
       setDecorationState(next);
       applyDecoration(next, attributeTarget);
-      if (decorationStorageKey && typeof window !== "undefined") {
-        if (next === null) window.localStorage.removeItem(decorationStorageKey);
-        else window.localStorage.setItem(decorationStorageKey, String(next));
+      if (decorationStorageKey) {
+        safeStorage.set(decorationStorageKey, next === null ? null : String(next));
       }
     },
     [decorationStorageKey, attributeTarget],
@@ -978,9 +993,8 @@ export function ThemeProvider({
     (next: DensityMode) => {
       setDensityState(next);
       applyDensity(next, attributeTarget);
-      if (densityStorageKey && typeof window !== "undefined") {
-        if (next === "comfortable") window.localStorage.removeItem(densityStorageKey);
-        else window.localStorage.setItem(densityStorageKey, next);
+      if (densityStorageKey) {
+        safeStorage.set(densityStorageKey, next === "comfortable" ? null : next);
       }
     },
     [densityStorageKey, attributeTarget],
@@ -990,9 +1004,7 @@ export function ThemeProvider({
     (next: TasteRegister) => {
       setRegisterState(next);
       applyRegister(next, attributeTarget);
-      if (registerStorageKey && typeof window !== "undefined") {
-        window.localStorage.setItem(registerStorageKey, next);
-      }
+      if (registerStorageKey) safeStorage.set(registerStorageKey, next);
     },
     [registerStorageKey, attributeTarget],
   );
@@ -1154,13 +1166,9 @@ function readOsReducedMotion(): boolean {
  * disabled, or storage cannot be read (a sandboxed frame, privacy mode).
  */
 function readStoredMotionPreference(storageKey: string | null): MotionPreference | null {
-  if (!storageKey || typeof window === "undefined") return null;
-  try {
-    const stored = window.localStorage.getItem(storageKey);
-    return isMotionPreference(stored) ? stored : null;
-  } catch {
-    return null;
-  }
+  if (!storageKey) return null;
+  const stored = safeStorage.get(storageKey);
+  return isMotionPreference(stored) ? stored : null;
 }
 
 /** The server never knows the OS setting: it renders full motion. */

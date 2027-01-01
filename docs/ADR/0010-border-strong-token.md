@@ -190,3 +190,15 @@ already passes**, only the light/dark themes are sub-threshold. Resolution stand
 - light: `--input: oklch(0.65 0 0)` → 3.10:1 (bg) / 3.23:1 (card)
 - dark: `--input: oklch(0.54 0.006 75)` → 3.50:1 / 3.16:1
 - blueprint: unchanged (already 5.71:1)
+
+## Amendment (2027-01-01) — the faint outline stays the default; high contrast is a setting
+
+- Status: Accepted (maintainer decision)
+- Scope: confirms the 2026-06-20 amendment. No token changes here.
+
+Form-control outlines stay on the subtle `--input` rung by default. The strong outline belongs to a
+high-contrast setting, which RM-221 (`roadmap/library-uplift/`) builds; until it ships, the escape
+hatch above is the way to get a ≥3:1 outline. The accepted cost is that the default stays below the
+3:1 of WCAG 1.4.11. Source:
+[`docs/review/2027-01-01-library-review.md`](../review/2027-01-01-library-review.md) §1 and §5. The
+foundation decision taken the same day is ADR [0043](./0043-mixed-primitive-foundation.md).
