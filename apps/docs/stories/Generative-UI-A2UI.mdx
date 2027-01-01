@@ -738,12 +738,14 @@ else log(result.errors); // [{ source: "page", path, code, message }]
 - **What you get.** `document` is the whole page, and `html` the content of its `<body>` for a shell of
   your own. `css` has your `tokens` and `head` the values of the head.
 - **What you do.** The library reads no file and fetches nothing. Resolve the bindings first, compile
-  the stylesheet, and store the result. Run it in Node, not in a React server component.
+  the stylesheet, and store the result. Run it in Node, not in a React server component;
+  bundle the script
+  first, as `docs/CONSUMING.md` §4 shows.
 - **The same input gives the same bytes**, so you can compare or cache a page by its hash.
 - **Publish only when `ok`.** An invalid page or frame gives no HTML. After any other error the HTML is
   there, with a gap: `unresolved-link` and `unresolved-image` (no address), `unresolved-binding` (no
   rows yet), and `not-static` (a block that only a browser can draw).
-- **Charts** need `CHARTS_A2UI_STATIC_BINDINGS`. Each is drawn at three widths and CSS shows the one
+- **Charts** need `CHARTS_A2UI_STATIC_BINDINGS`. Each is drawn at four widths and CSS shows the one
   that fits; there is no tooltip. A `choropleth` needs its shapes as GeoJSON in `geo`, because
   `"world"` is loaded in the browser.
 - **The navigation works without JavaScript.** Its groups and the phone menu are `<details>`.

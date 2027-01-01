@@ -11,10 +11,10 @@ const html = (type: keyof typeof STILL_SPECS) =>
 
 describe("charts of a page written once (#644)", () => {
   it.each(Object.keys(STILL_SPECS) as (keyof typeof STILL_SPECS)[])(
-    "%s is there without a browser, at three widths",
+    "%s is there without a browser, at four widths",
     (type) => {
       const out = html(type);
-      expect(out.split('<div class="overflow-x-auto').length - 1).toBe(3);
+      expect(out.split('<div class="overflow-x-auto').length - 1).toBe(4);
       for (const drawing of out.split('<div class="overflow-x-auto').slice(1))
         expect(drawing).toMatch(/<(svg|table)[\s>]/);
       expect(out).not.toContain("<canvas");

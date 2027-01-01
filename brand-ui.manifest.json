@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T14:07:31.793Z",
+  "generatedAt": "2027-01-01T14:28:59.895Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -8100,6 +8100,10 @@
         {
           "name": "resolveA2uiLink",
           "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
+          "name": "resolveBindings",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
         },
         {
           "name": "rollupStatus",
@@ -16633,12 +16637,40 @@
               "module": "packages/ai/src/a2ui/core/link.ts"
             },
             {
+              "name": "resolveBindings",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
               "name": "stampProfileVersion",
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
               "name": "validateA2uiSurface",
               "module": "packages/ai/src/a2ui/core/validate.ts"
+            }
+          ]
+        },
+        "@elabs-ai/components-ai/a2ui/static": {
+          "components": [],
+          "hooks": [],
+          "types": [
+            {
+              "name": "A2uiStaticFinding",
+              "module": "packages/ai/src/a2ui/static.tsx"
+            },
+            {
+              "name": "A2uiStaticPage",
+              "module": "packages/ai/src/a2ui/static.tsx"
+            },
+            {
+              "name": "RenderSurfaceOptions",
+              "module": "packages/ai/src/a2ui/static.tsx"
+            }
+          ],
+          "otherExports": [
+            {
+              "name": "renderSurfaceToHtml",
+              "module": "packages/ai/src/a2ui/static.tsx"
             }
           ]
         }
@@ -16947,6 +16979,11 @@
           "name": "CHARTS_A2UI_CATALOG_SCHEMA",
           "kind": "value",
           "module": "packages/charts/src/a2ui/catalog.generated.ts"
+        },
+        {
+          "name": "CHARTS_A2UI_STATIC_BINDINGS",
+          "kind": "value",
+          "module": "packages/charts/src/a2ui/charts-catalog.ts"
         },
         {
           "name": "ChartSelectionGestureHitArea",

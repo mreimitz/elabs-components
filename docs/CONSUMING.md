@@ -180,6 +180,13 @@ worker. Like the rest of `…-ai` it carries `"use client"`, so nothing in a ser
 call it, and that includes the route handlers of the Next.js App Router. In such an app, render
 `<A2uiSurface>` in a client file instead: it is in the server's HTML as well.
 
+- Bundle your script first. Some modules of `…-ui` import a `.css` file, and a dependency of
+  `…-charts` has imports that Node itself cannot resolve:
+
+  ```sh
+  esbuild build.ts --bundle --platform=node --loader:.css=empty --outfile=build.cjs && node build.cjs
+  ```
+
 - The stylesheet is yours: compile it as above, with an `@source` line for each package on the page,
   and pass its address in `stylesheets`.
 - Dates in charts use the time zone of the process. Set `TZ` if builds run on different machines.

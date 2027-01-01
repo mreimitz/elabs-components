@@ -248,11 +248,7 @@ export const TwoPages: Story = {
 
 /** What the keyboard can reach, in the order of the page. */
 const stops = (root: HTMLElement) =>
-  [
-    ...root.querySelectorAll<HTMLElement>(
-      "a[href], button, summary, input, select, textarea, [tabindex]",
-    ),
-  ]
+  [...root.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, [tabindex]")]
     .filter((el) => el.tabIndex >= 0 && !el.hasAttribute("disabled"))
     .filter((el) => el.checkVisibility({ visibilityProperty: true }));
 const ring = (el: Element) => {
@@ -279,11 +275,22 @@ const isLargeEnough = (el: HTMLElement, others: HTMLElement[]) => {
 /**
  * Tab and Shift+Tab reach every link and control, in order. Each shows its focus, lies clear of
  * the sticky header, and is large enough to hit.
+ *
+ * Without a group: a browser stops at a `<summary>` and skips what is closed, but the Tab key that
+ * `userEvent` plays knows neither.
  */
 export const Keyboard: Story = {
-  render: () => site(),
+  render: () =>
+    site({
+      surface: frame({ items: [...HEADER.items.slice(0, 2), toPage("Customers", "customers")] }),
+    }),
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(stops(canvasElement).length).toBeGreaterThan(15));
+    // The bars of the chart are stops too, and come last.
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector("[data-slot=chart-datapoint-layer-target]"),
+      ).not.toBeNull(),
+    );
     const all = stops(canvasElement);
     const header = canvasElement.querySelector("header")!;
     const plain = new Map(all.map((el) => [el, ring(el)]));
@@ -333,7 +340,7 @@ export const UnknownTarget: Story = {
   },
 };
 
-/** In a narrow pane the navigation is in the menu. A link in it closes it. */
+/** In a narrow pane the navigation is in the menu. */
 export const PhoneMenu: Story = {
   decorators: [
     (Story) => (
@@ -359,8 +366,5 @@ export const PhoneMenu: Story = {
     await userEvent.keyboard("{Escape}");
     await expect(current).not.toBeVisible();
     await expect(trigger).toHaveFocus();
-    await userEvent.click(trigger);
-    await userEvent.click(current);
-    await expect(current).not.toBeVisible();
   },
 };

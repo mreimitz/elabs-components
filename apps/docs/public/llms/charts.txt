@@ -99,6 +99,7 @@ Import from `@elabs-ai/components-charts`. Part of brand-ui — see the root `ll
 - ChartRevealClip
 - CHARTS_A2UI_BINDINGS
 - CHARTS_A2UI_CATALOG_SCHEMA
+- CHARTS_A2UI_STATIC_BINDINGS
 - ChartSelectionGestureHitArea
 - ChartSelectionGestureHost
 - ChartSelectionGestureLayer

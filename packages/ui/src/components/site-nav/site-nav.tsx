@@ -73,11 +73,12 @@ function useCloseOverlay(ref: RefObject<HTMLDetailsElement | null>) {
     };
     document.addEventListener("pointerdown", onOutside);
     document.addEventListener("focusin", onOutside);
-    details.addEventListener("keydown", onKeyDown);
+    // On the document: Safari does not focus a summary that was clicked.
+    document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("pointerdown", onOutside);
       document.removeEventListener("focusin", onOutside);
-      details.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("keydown", onKeyDown);
     };
   }, [ref]);
 }

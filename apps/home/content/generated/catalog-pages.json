@@ -6491,6 +6491,11 @@
         "description": "The frame and a page, both from stored data."
       },
       {
+        "id": "ai-site-frame--whole-page",
+        "name": "Whole Page",
+        "description": "A page with every kind of block. `renderSurfaceToHtml` writes this one as a document (#644)."
+      },
+      {
         "id": "ai-site-frame--two-pages",
         "name": "Two Pages",
         "description": "The same stored frame around two pages: a change of the navigation is a change of both."
@@ -6498,7 +6503,7 @@
       {
         "id": "ai-site-frame--keyboard",
         "name": "Keyboard",
-        "description": "Tab and Shift+Tab reach every link and control, in order. Each shows its focus, lies clear of the sticky header, and is large enough to hit."
+        "description": "Tab and Shift+Tab reach every link and control, in order. Each shows its focus, lies clear of the sticky header, and is large enough to hit. Without a group: a browser stops at a `<summary>` and skips what is closed, but the Tab key that `userEvent` plays knows neither."
       },
       {
         "id": "ai-site-frame--unknown-target",
@@ -6508,7 +6513,7 @@
       {
         "id": "ai-site-frame--phone-menu",
         "name": "Phone Menu",
-        "description": "In a narrow pane the navigation is in the menu. A link in it closes it."
+        "description": "In a narrow pane the navigation is in the menu."
       }
     ],
     "block": null,
@@ -47435,7 +47440,7 @@
       {
         "id": "layout-sitenav--menu",
         "name": "Menu",
-        "description": "In a narrow bar the links move into the menu. Enter opens it, Escape closes it."
+        "description": "In a narrow bar the links move into the menu, a native `<details>`. Escape closes it."
       },
       {
         "id": "layout-sitenav--missing-target",

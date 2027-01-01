@@ -288,7 +288,7 @@ export function renderSurfaceToHtml(page: unknown, options: RenderSurfaceOptions
       },
     ]);
   // React writes the tags, so it escapes every value.
-  const shell = renderToString(
+  const withoutBody = renderToString(
     <html lang={head.lang} data-theme={theme}>
       <head>
         <meta charSet="utf-8" />
@@ -302,16 +302,14 @@ export function renderSurfaceToHtml(page: unknown, options: RenderSurfaceOptions
         {stylesheets.map((href) => (
           <link key={href} rel="stylesheet" href={href} />
         ))}
-        {/* Checked above: nothing in it can end the element. */}
-        {css ? <style dangerouslySetInnerHTML={{ __html: css }} /> : null}
+        {css ? <style>{css}</style> : null}
       </head>
-      <body dangerouslySetInnerHTML={{ __html: html }} />
     </html>,
   );
   return {
     ok: errors.length === 0,
     html,
-    document: `<!DOCTYPE html>${shell}`,
+    document: `<!DOCTYPE html>${withoutBody.slice(0, -"</html>".length)}<body>${html}</body></html>`,
     css,
     head,
     errors,

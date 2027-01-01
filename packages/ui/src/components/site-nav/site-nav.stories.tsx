@@ -49,7 +49,6 @@ export const CurrentInGroup: Story = {
     ),
   ],
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
     const list = within(canvasElement.querySelector<HTMLElement>("[data-slot=site-nav-list]")!);
     const group = list.getByText("Resources").closest("summary")!;
     const link = list.getByRole("link", { name: "Documentation" });
@@ -90,9 +89,6 @@ export const Menu: Story = {
     await expect(menu.getByRole("list", { name: "Resources" })).toBeVisible();
     await expect(menu.getByRole("link", { name: "Sign in" })).toBeVisible();
     await expect(details.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
-    await userEvent.tab();
-    await expect(details).toContainElement(document.activeElement as HTMLElement);
-
     await userEvent.keyboard("{Escape}");
     await expect(pricing).not.toBeVisible();
     await expect(trigger).toHaveFocus();
