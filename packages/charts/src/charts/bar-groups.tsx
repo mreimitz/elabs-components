@@ -8,6 +8,7 @@ export {
   arrangeBarGroups,
   BAR_GROUP_HEADER_KEY,
   barGroupHeaderCategory,
+  isBarGroupHeaderCategory,
   isBarGroupHeaderRow,
 } from "./bar-group-rows";
 

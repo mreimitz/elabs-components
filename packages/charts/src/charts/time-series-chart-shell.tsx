@@ -77,6 +77,7 @@ import { ValueLabels } from "./labels/value-labels";
 import { useTextMeasurerOf } from "./use-text-measurer";
 import { resolveChartChildElement } from "./chart-child-passthrough";
 import { ChartProvider, type LineConfig, type Margin, type TooltipData } from "./chart-context";
+import { useChartPartSelect } from "./annotations/chart-editing-context";
 import {
   ChartDatapointLayer,
   type ChartDatapointTarget,
@@ -157,6 +158,28 @@ import { widenDomainForAnalytics } from "./analytics/resolve-analytics";
 import { collectAreaBandTargets, isAreaBandOn, withPositiveTargets } from "./area-band-targets";
 import { useStableValue } from "./use-stable-value";
 import type { ChartValueFormat } from "./value-format";
+
+/** How near a line a click must land to select its series, in px (a 24px target). */
+const SERIES_HIT_RADIUS = 12;
+/**
+ * How far from a stacked band a click still counts as on its edge line, in px: half the line
+ * (`Area`'s default `strokeWidth` is 2), plus the up to 1px a browser takes off a click's
+ * position when it rounds it down to a whole pixel.
+ */
+const STACK_EDGE_REACH = 2;
+
+function distanceToSegment(
+  x: number,
+  y: number,
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const length = dx * dx + dy * dy;
+  const t = length === 0 ? 0 : Math.min(Math.max(((x - a.x) * dx + (y - a.y) * dy) / length, 0), 1);
+  return Math.hypot(x - (a.x + t * dx), y - (a.y + t * dy));
+}
 
 /** Stable empty array so a non-interactive chart never re-registers targets. */
 const EMPTY_DATAPOINT_TARGETS: ChartDatapointTarget[] = [];
@@ -1262,7 +1285,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   // no data yet), never the decimated or brushed slice — otherwise a category's
   // slot would move as the visible window changes.
   const encoderSource = data.length > 0 ? data : skeletonData;
-  const { xAccessor, labelOf, xValueToPosition } = useMemo(
+  const { xAccessor, labelOf, xValueToPosition, xPositionToValue, xCategories } = useMemo(
     () =>
       buildXValueEncoder({
         data: encoderSource,
@@ -1692,9 +1715,70 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
 
   useRegisterDatapointTargets("series", datapointTargets);
 
+  // `onPartSelect`: the series drawn under the pointer, or `null` over empty plot.
+  const partSelect = useChartPartSelect();
+  const seriesAt = useCallback(
+    (x: number, y: number, rowIndex: number, target: EventTarget): string | null => {
+      const mark = target instanceof Element ? target.closest("[data-series-key]") : null;
+      const markKey = mark?.getAttribute("data-series-key") ?? null;
+      const isBand = areaStacked && (mark === null || mark.matches("path"));
+      if (markKey !== null && !isBand) return markKey;
+      if (isBand) {
+        // A stacked band is drawn at running totals: ask the painted shapes. The event
+        // target is not enough, because a band's edge line and its neighbour overlap.
+        const bands =
+          containerRef.current?.querySelectorAll<SVGPathElement>("path[data-series-key]");
+        if (!bands || typeof DOMPoint !== "function") return markKey;
+        // The edge line is centred on the band's boundary, so half of it lies outside the
+        // band: look just below the pointer first, then at it, then just above.
+        for (const dy of [STACK_EDGE_REACH, 0, -STACK_EDGE_REACH]) {
+          const point = new DOMPoint(x, y + dy);
+          const hit = [...bands].find((band) => band.isPointInFill?.(point));
+          if (hit) return hit.getAttribute("data-series-key");
+        }
+        return markKey;
+      }
+      let best: string | null = null;
+      let bestDistance = SERIES_HIT_RADIUS;
+      for (const line of lines) {
+        if (composedBarDataKeys?.includes(line.dataKey) || hiddenKeys?.has(line.dataKey)) continue;
+        const axisScale = yScales[normalizeYAxisId(line.yAxisId)] ?? yScale;
+        const pointAt = (index: number) => {
+          const row = visiblePlotData[index];
+          const value = row?.[line.dataKey];
+          return row && typeof value === "number"
+            ? { x: xScale(xAccessor(row)) ?? 0, y: axisScale(value) ?? 0 }
+            : null;
+        };
+        const at = pointAt(rowIndex);
+        if (!at) continue;
+        for (const end of [pointAt(rowIndex - 1), at, pointAt(rowIndex + 1)]) {
+          const distance = end ? distanceToSegment(x, y, at, end) : Number.POSITIVE_INFINITY;
+          if (distance <= bestDistance) {
+            bestDistance = distance;
+            best = line.dataKey;
+          }
+        }
+      }
+      return best;
+    },
+    [
+      areaStacked,
+      composedBarDataKeys,
+      containerRef,
+      hiddenKeys,
+      lines,
+      visiblePlotData,
+      xAccessor,
+      xScale,
+      yScale,
+      yScales,
+    ],
+  );
+
   const handlePlotClick = useCallback(
     (
-      { pointerY, tooltip }: { tooltip: TooltipData; pointerY: number },
+      { pointerX, pointerY, tooltip }: { tooltip: TooltipData; pointerX: number; pointerY: number },
       event: React.MouseEvent<SVGGElement>,
     ) => {
       if (!activateDatapoint) {
@@ -1715,12 +1799,20 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
           bestIndex = seriesIndex;
         }
       });
+      if (partSelect) {
+        const hit = seriesAt(pointerX, pointerY, tooltip.index, event.target);
+        if (hit !== null) {
+          partSelect({ kind: "series", key: hit });
+          return;
+        }
+      }
       const target = buildTarget(tooltip.index, bestIndex < 0 ? 0 : bestIndex);
       if (target) {
-        activateDatapoint(target, event);
+        // A click on the empty plot selects no series: it stays a datapoint click.
+        activateDatapoint(target, event, "pointer", true);
       }
     },
-    [activateDatapoint, buildTarget, lines],
+    [activateDatapoint, buildTarget, lines, partSelect, seriesAt],
   );
 
   const { tooltipData, setTooltipData, interactionHandlers, interactionStyle } =
@@ -1833,6 +1925,8 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       notifyLoadingPulseComplete,
       xAccessor,
       xValueToPosition,
+      xPositionToValue,
+      xCategories,
       xScaleType: xScaleResolution.type,
       dateLabels,
       xDomain,
@@ -1878,6 +1972,8 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       notifyLoadingPulseComplete,
       xAccessor,
       xValueToPosition,
+      xPositionToValue,
+      xCategories,
       xScaleResolution.type,
       dateLabels,
       xDomain,

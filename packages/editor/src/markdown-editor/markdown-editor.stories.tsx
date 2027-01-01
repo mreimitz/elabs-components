@@ -688,6 +688,39 @@ export const FocusIndicatorHighDecoration: Story = {
   play: FocusIndicator.play,
 };
 
+const DIRECTIVE_HTML_SAMPLE = `# Release notes
+
+:::callout{type="info" title="Before you update"}
+Back up the database first.
+
+<details>
+  <summary>Command</summary>
+</details>
+
+Then restart the service.
+:::
+
+:::card{title="Costs"}
+<table>
+  <tr><td>Hosting</td><td>120</td></tr>
+</table>
+:::
+`;
+
+/** Raw HTML inside a directive is shown as its source and kept when saving. */
+export const DirectiveWithRawHtml: Story = {
+  render: () => <MarkdownEditor className="p-4" defaultValue={DIRECTIVE_HTML_SAMPLE} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const editor = await canvas.findByRole("textbox", { name: "Markdown editor" });
+    await waitFor(() => expect(editor).toHaveTextContent("<summary>Command</summary>"), {
+      timeout: 8000,
+    });
+    await expect(editor).toHaveTextContent("Then restart the service.");
+    await expect(editor).toHaveTextContent("<td>Hosting</td>");
+  },
+};
+
 /** A leaf view (`::goal[Label]{done="3" total="8"}`): reads and writes its attributes. */
 function GoalView({ attributes, label, updateAttributes, readOnly }: DirectiveViewProps) {
   const done = Number(attributes.done ?? 0);

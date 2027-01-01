@@ -91,6 +91,11 @@ export function itemLabels(
 /** `2026`, `2026-07` or `2026-07-01`: a date string that names no time. */
 const DATE_ONLY = /^\d{4}(-\d{2}(-\d{2})?)?$/;
 
+/** Whether a raw date value names a day, a month or a year, and no time. */
+export function isDateOnly(value: unknown): value is string {
+  return typeof value === "string" && DATE_ONLY.test(value);
+}
+
 /**
  * The ONE way this package reads a raw date value (#694). A string without a time means
  * that calendar day in EVERY time zone, so it becomes LOCAL midnight (the first of the
@@ -109,11 +114,6 @@ export function parseDateValue(value: unknown): Date {
   local.setFullYear(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
   local.setHours(0, 0, 0, 0);
   return local;
-}
-
-/** Whether `value` is a date text that names a day, a month or a year and no time. */
-export function isDateOnly(value: unknown): value is string {
-  return typeof value === "string" && DATE_ONLY.test(value);
 }
 
 /**

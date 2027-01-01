@@ -1,6 +1,10 @@
 "use client";
 
 import type { Transition } from "motion/react";
+import type {
+  ChartEditingProps,
+  ChartPartSelectHandler,
+} from "./annotations/chart-editing-context";
 import { getChartChildComponentName } from "./chart-defs";
 import {
   Children,
@@ -78,11 +82,18 @@ import { useResolvedChartProps } from "./use-resolved-chart-props";
 
 export interface ScatterChartProps
   extends
+    ChartEditingProps,
     ChartSelectionProps,
     ChartSelectionGestureProps,
     FrameSizeGroupProps,
     Pick<LegendGroupProps, "legend">,
     Pick<ChartStateGroupProps, "status"> {
+  /**
+   * Reports which part was selected: an axis, a legend entry or an annotation
+   * with an `id`. A click on a point reports no series: this chart has no
+   * per-point targets, so a series is reachable through its legend entry only.
+   */
+  onPartSelect?: ChartPartSelectHandler;
   /** Data array — each item should have a date field and numeric values */
   data: Record<string, unknown>[];
   /** Key in data for the x-axis (date). Default: "date" */

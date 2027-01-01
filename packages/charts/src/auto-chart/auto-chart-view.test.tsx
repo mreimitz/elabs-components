@@ -104,6 +104,20 @@ beforeAll(() => {
     }
   } as unknown as typeof IntersectionObserver;
 });
+// jsdom has no PointerEvent: a MouseEvent with the fields a drag reads.
+beforeAll(() => {
+  globalThis.PointerEvent ??= class extends MouseEvent {
+    pointerId: number;
+    pointerType: string;
+    isPrimary: boolean;
+    constructor(type: string, init: PointerEventInit = {}) {
+      super(type, init);
+      this.pointerId = init.pointerId ?? 0;
+      this.pointerType = init.pointerType ?? "";
+      this.isPrimary = init.isPrimary ?? false;
+    }
+  } as unknown as typeof PointerEvent;
+});
 beforeEach(() => {
   painted.all = [];
   tweens.held = [];
@@ -802,5 +816,110 @@ describe("with the other spec options", () => {
       render(<AutoChart spec={{ ...ZONED, view }} />);
       expect(shown().x).toEqual(reported);
     });
+  });
+});
+
+// #673: what an editor does with the chart leaves the reader's view alone, and the other way round.
+describe("moving a note and selecting a part in a chart with a window", () => {
+  const spec: ChartSpec = {
+    ...LINE,
+    view: WINDOW,
+    annotations: [{ id: "launch", kind: "line", x: "2024-01-10", label: "Launch" }],
+  };
+  const setup = () => {
+    const calls = { onViewChange: vi.fn(), onAnnotationChange: vi.fn(), onPartSelect: vi.fn() };
+    const chart = (next: ChartSpec) => <AutoChart spec={next} {...calls} />;
+    const { container, rerender } = render(chart(spec));
+    const part = (selector: string) => container.querySelector(selector) as HTMLElement;
+    return {
+      ...calls,
+      container,
+      show: (view: ChartSpecView) => rerender(chart({ ...spec, view })),
+      note: () => part('[data-annotation-id="launch"]'),
+      xAxis: () =>
+        [...container.querySelectorAll<HTMLElement>("button")].find((button) =>
+          /select x axis/i.test(button.getAttribute("aria-label") ?? ""),
+        ) as HTMLElement,
+    };
+  };
+  const plotWidth = (note: HTMLElement) =>
+    Number.parseFloat((note.parentElement as HTMLElement).style.width);
+  const at = (x: number, pointerType: string) => ({
+    button: 0,
+    clientX: x,
+    clientY: 50,
+    pointerId: 1,
+    pointerType,
+    isPrimary: true,
+  });
+
+  it.each(["mouse", "touch"])("a %s drag moves the note by the days drawn, not the view", (by) => {
+    const { note, onViewChange, onAnnotationChange } = setup();
+    // The window is 15 days wide.
+    const threeDays = (plotWidth(note()) / 15) * 3;
+    expect(threeDays).toBeGreaterThan(0);
+    fireEvent.pointerDown(note(), at(100, by));
+    fireEvent.pointerMove(note(), at(100 + threeDays / 2, by));
+    fireEvent.pointerMove(note(), at(100 + threeDays, by));
+    expect(shown().x).toEqual(range("2024-01-05", "2024-01-20"));
+    fireEvent.pointerUp(note(), at(100 + threeDays, by));
+    fireEvent.click(note(), { detail: 1 });
+    expect(onAnnotationChange.mock.calls).toEqual([["launch", { x: "2024-01-13" }]]);
+    expect(shown().x).toEqual(range("2024-01-05", "2024-01-20"));
+    expect(onViewChange).not.toHaveBeenCalled();
+  });
+
+  it("selecting a part reports the part and no view, and the keys of a part do not zoom", () => {
+    const { note, xAxis, onViewChange, onPartSelect } = setup();
+    fireEvent.click(xAxis());
+    fireEvent.click(note());
+    expect(onPartSelect.mock.calls).toEqual([
+      [{ kind: "axis", key: "x" }],
+      [{ kind: "annotation", key: "launch" }],
+    ]);
+    for (const part of [xAxis(), note()]) {
+      for (const key of ["+", "-", "0"]) fireEvent.keyDown(part, { key });
+    }
+    expect(onViewChange).not.toHaveBeenCalled();
+    expect(shown().x).toEqual(range("2024-01-05", "2024-01-20"));
+  });
+
+  it("the selected part keeps the focus while the view moves, and is not selected again", () => {
+    const { xAxis, show, onPartSelect, onViewChange } = setup();
+    const button = xAxis();
+    button.focus();
+    fireEvent.click(button);
+    show(LATER);
+    act(() => tweens.held.forEach((tween) => tween.frame(0.5)));
+    expect(document.activeElement).toBe(button);
+    finishAll();
+    expect(shown().x).toEqual(range("2024-01-15", "2024-01-30"));
+    expect(xAxis()).toBe(button);
+    expect(document.activeElement).toBe(button);
+    expect(onPartSelect).toHaveBeenCalledTimes(1);
+    expect(onViewChange).not.toHaveBeenCalled();
+  });
+
+  it("a note held with the keys while the view moves is placed on its day", () => {
+    const { note, show, onAnnotationChange } = setup();
+    const handle = note();
+    handle.focus();
+    fireEvent.keyDown(handle, { key: "ArrowRight" });
+    show({ window: { kind: "time", from: "2024-01-08", to: "2024-01-25" } });
+    finishAll();
+    expect(note()).toBe(handle);
+    fireEvent.keyDown(handle, { key: "ArrowRight" });
+    fireEvent.keyDown(handle, { key: "Enter" });
+    expect(onAnnotationChange.mock.calls).toEqual([["launch", { x: "2024-01-12" }]]);
+  });
+
+  it("a note outside the window has no handle, and gets it back with the view", () => {
+    const { note, show } = setup();
+    show(LATER);
+    finishAll();
+    expect(note()).toBeNull();
+    show(WINDOW);
+    finishAll();
+    expect(note()).not.toBeNull();
   });
 });

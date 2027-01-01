@@ -90,6 +90,26 @@ test("a listed catalog refuses every known paint route, with no deprecated way r
   );
 });
 
+test("a stored chart may name an annotation; a misspelled key is still refused (#673)", () => {
+  const surface = (extra) => ({
+    a2ui: "1",
+    root: {
+      type: "AutoChart",
+      props: {
+        spec: { data: [], x: "t", series: ["v"], annotations: [{ ...extra, kind: "line", y: 1 }] },
+      },
+    },
+  });
+  // The shipped catalog and one whose AutoChart is an allow list agree.
+  for (const catalog of [build({}), strict]) {
+    const paths = (extra) =>
+      validateA2uiSurface(surface(extra), catalog).errors.map((error) => error.path);
+    assert.deepEqual(paths({ id: "goal" }), []);
+    assert.deepEqual(paths({ idd: "goal" }), ["root.props.spec.annotations[0].idd"]);
+    assert.notDeepEqual(paths({ id: 7 }), []);
+  }
+});
+
 test("a spec made of connections is checked against its own shape, a flat one against the flat shape (#681)", () => {
   const nodes = [{ id: "a" }, { id: "b" }];
   const links = [{ source: "a", target: "b", value: 1 }];

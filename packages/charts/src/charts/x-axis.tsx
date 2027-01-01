@@ -3,6 +3,7 @@
 import { memo, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@elabs-ai/components-ui";
 import { HairlineFloor } from "../marks/hairline-floor";
+import { ChartAxisPart } from "./chart-axis-part";
 import { ChartHtmlLayer, type ChartHtmlTarget, useChartHtmlTarget } from "./chart-html-layer";
 import { useStaticChartPreview } from "./static-chart-preview-context";
 import { AxisTitle, type AxisTitlePlacement, crosshairLabelOpacity } from "./axis-title";
@@ -1588,74 +1589,78 @@ const XAxisInner = memo(function XAxisInner({
       : null;
 
   return (
-    <ChartHtmlLayer target={container}>
-      <>
-        {periodTickDates && periodTickDates.length > 0 ? (
-          <svg
-            aria-hidden="true"
+    <>
+      <ChartAxisPart axis="x" side={position} />
+      <ChartHtmlLayer target={container}>
+        <>
+          {periodTickDates && periodTickDates.length > 0 ? (
+            <svg
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              data-slot="x-axis-period-ticks"
+              height={height}
+              width={width}
+            >
+              <HairlineFloor
+                every={(date: Date) =>
+                  isLongPeriodTick(effectivePeriodTicks as XAxisPeriodTicks, date)
+                }
+                longHeight={7}
+                // The long tick is the mark's ONLY navigational cue (#253) — give
+                // it a rung a reader can actually resolve. Short ticks stay at
+                // the default `--chart-grid` weight; this is grid FURNITURE, so
+                // a token, never a literal.
+                longStroke="var(--chart-foreground-muted)"
+                periods={periodTickDates}
+                scale={(date: Date) => {
+                  const x = xScale(date);
+                  return x === undefined ? undefined : x + margin.left;
+                }}
+                y={margin.top + innerHeight}
+              />
+            </svg>
+          ) : null}
+          <div
             className="pointer-events-none absolute inset-0"
-            data-slot="x-axis-period-ticks"
-            height={height}
-            width={width}
+            // RM-192: `data-orientation` is a DOM attribute, not a prop, and keeps its name
+            // (`axis-title.tsx` reads it) — its value now reflects the renamed `position` prop.
+            data-orientation={position}
+            data-slot="x-axis"
+            data-tick-count={labelsToShow.length}
           >
-            <HairlineFloor
-              every={(date: Date) =>
-                isLongPeriodTick(effectivePeriodTicks as XAxisPeriodTicks, date)
-              }
-              longHeight={7}
-              // The long tick is the mark's ONLY navigational cue (#253) — give
-              // it a rung a reader can actually resolve. Short ticks stay at
-              // the default `--chart-grid` weight; this is grid FURNITURE, so
-              // a token, never a literal.
-              longStroke="var(--chart-foreground-muted)"
-              periods={periodTickDates}
-              scale={(date: Date) => {
-                const x = xScale(date);
-                return x === undefined ? undefined : x + margin.left;
-              }}
-              y={margin.top + innerHeight}
-            />
-          </svg>
-        ) : null}
-        <div
-          className="pointer-events-none absolute inset-0"
-          // RM-192: `data-orientation` is a DOM attribute, not a prop, and keeps its name
-          // (`axis-title.tsx` reads it) — its value now reflects the renamed `position` prop.
-          data-orientation={position}
-          data-slot="x-axis"
-          data-tick-count={labelsToShow.length}
-        >
-          {labelsToShow.map((item) => (
-            <XAxisLabel
-              animatePosition={xDomain == null}
-              crosshairX={crosshairX}
-              hoveredLabel={hoveredLabel}
-              isHovering={isHovering}
-              // `item.label` is included because a non-Date-coercible xDataKey value
-              // (#352 — dateLabels' text fallback) produces an Invalid Date whose
-              // `.getTime()` is `NaN` for every such tick; `NaN-${x}` alone collided
-              // across ticks (React "duplicate key" warning). The label disambiguates.
-              key={`${item.label}-${item.date.getTime()}-${item.x}`}
-              label={item.label}
-              orientation={position}
-              tickerHalfWidth={tickerHalfWidth}
-              x={item.x}
-            />
-          ))}
-          <AxisTitle
-            height={height}
-            innerHeight={innerHeight}
-            innerWidth={innerWidth}
-            margin={margin}
-            placement={titlePlacement}
-            side={position}
-            width={width}
-          >
-            {title}
-          </AxisTitle>
-        </div>
-      </>
-    </ChartHtmlLayer>
+            {labelsToShow.map((item) => (
+              <XAxisLabel
+                animatePosition={xDomain == null}
+                crosshairX={crosshairX}
+                hoveredLabel={hoveredLabel}
+                isHovering={isHovering}
+                // `item.label` is included because a non-Date-coercible xDataKey value
+                // (#352 — dateLabels' text fallback) produces an Invalid Date whose
+                // `.getTime()` is `NaN` for every such tick; `NaN-${x}` alone collided
+                // across ticks (React "duplicate key" warning). The label disambiguates.
+                key={`${item.label}-${item.date.getTime()}-${item.x}`}
+                label={item.label}
+                orientation={position}
+                tickerHalfWidth={tickerHalfWidth}
+                x={item.x}
+              />
+            ))}
+            <AxisTitle
+              axis="x"
+              height={height}
+              innerHeight={innerHeight}
+              innerWidth={innerWidth}
+              margin={margin}
+              placement={titlePlacement}
+              side={position}
+              width={width}
+            >
+              {title}
+            </AxisTitle>
+          </div>
+        </>
+      </ChartHtmlLayer>
+    </>
   );
 });
 
