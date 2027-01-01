@@ -31,7 +31,7 @@ export const PAINT_NAME =
   /colou?r|fill|stroke|paint|background|gradient|shadow|^ink$|class|style$|^css|^vars$/i;
 
 /** Keys no stored tree carries at any depth: a way to style or to run code. */
-const NEVER_IN_PROFILE = /^(class|className|style|css|vars|on[A-Z].*|dangerouslySetInnerHTML)$/;
+const NEVER_IN_PROFILE = /^(class|className|style|css|vars|on[A-Z].*|dangerously[A-Z].*)$/;
 /** Keys that may name a target (`{ "asset": … }`), but never as a free string. */
 const LINK_NAME = /^(href|src|url)$/i;
 /**
