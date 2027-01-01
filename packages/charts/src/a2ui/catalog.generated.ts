@@ -205,7 +205,7 @@ export const CHARTS_A2UI_CATALOG_SCHEMA: ChartsA2uiCatalogSchema = {
                     },
                     color: {
                       type: "string",
-                      pattern: "^var\\(--chart-[1-9]\\d*\\)$",
+                      pattern: "^var\\(--chart-(?:[1-9]|1[0-2])\\)$",
                       deprecated: true,
                       description:
                         'Deprecated — name a theme role in `tone` ("series-3", "positive"), or leave it out: series take the theme\'s chart colours in order. Until 7.0.0 a theme token such as `var(--chart-2)` is still read; a colour value is refused.',
@@ -2116,6 +2116,78 @@ export const CHARTS_A2UI_CATALOG_SCHEMA: ChartsA2uiCatalogSchema = {
                   ],
                 },
               },
+            },
+          },
+          fillBetween: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                series: {
+                  type: "string",
+                },
+                to: {
+                  type: "any",
+                  anyOf: [
+                    {
+                      type: "number",
+                    },
+                    {
+                      type: "object",
+                      properties: {
+                        series: {
+                          type: "string",
+                        },
+                      },
+                      requiredProperties: ["series"],
+                    },
+                  ],
+                },
+                above: {
+                  type: "string",
+                  enum: [
+                    "negative",
+                    "neutral",
+                    "positive",
+                    "series-1",
+                    "series-10",
+                    "series-11",
+                    "series-12",
+                    "series-2",
+                    "series-3",
+                    "series-4",
+                    "series-5",
+                    "series-6",
+                    "series-7",
+                    "series-8",
+                    "series-9",
+                  ],
+                },
+                below: {
+                  type: "string",
+                  enum: [
+                    "negative",
+                    "neutral",
+                    "positive",
+                    "series-1",
+                    "series-10",
+                    "series-11",
+                    "series-12",
+                    "series-2",
+                    "series-3",
+                    "series-4",
+                    "series-5",
+                    "series-6",
+                    "series-7",
+                    "series-8",
+                    "series-9",
+                  ],
+                },
+                label: {
+                  type: "string",
+                },
+              },
+              requiredProperties: ["series", "to"],
             },
           },
           divergingCenter: {

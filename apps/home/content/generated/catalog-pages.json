@@ -7583,7 +7583,7 @@
             "name": "lowKey",
             "optional": true,
             "type": "string",
-            "description": "Key in data for the band's lower edge. Ignored (and optional) when `from=\"zero\"` — the low edge is the value-axis zero line instead."
+            "description": "Key in data for the band's lower edge. Ignored (and optional) when `from` is set — the low edge is then one fixed value instead of a series."
           },
           {
             "name": "highKey",
@@ -7594,8 +7594,8 @@
           {
             "name": "from",
             "optional": true,
-            "type": "\"zero\"",
-            "description": "Bracket the band between `highKey` and the value-axis zero line instead of a second series (Datawrapper: area fill \"between a line and zero\"). `lowKey` is ignored when set."
+            "type": "\"zero\" | number",
+            "description": "Bracket the band between `highKey` and one fixed value instead of a second series: a number (a target, a threshold), or `\"zero\"` for the value-axis zero line. The value axis grows to include it. `lowKey` is ignored when set."
           },
           {
             "name": "fill",
@@ -7607,19 +7607,43 @@
             "name": "fillOpacity",
             "optional": true,
             "type": "number",
-            "description": "Fill opacity. Default 1 — the token itself already carries the wash."
+            "description": "Opacity of a solid fill. Default 1 — the token itself already carries the wash. A hatched side ignores it: its rules are hairlines and would fade away."
+          },
+          {
+            "name": "fillStyle",
+            "optional": true,
+            "type": "SeriesFillStyle",
+            "description": "How `fill` is painted: `\"solid\"` (default) or `\"hatch\"`."
           },
           {
             "name": "negativeFill",
             "optional": true,
             "type": "string",
-            "description": "Fill colour for any segment where the high edge dips BELOW the low edge (`highKey < lowKey`, or `highKey < 0` under `from=\"zero\"`) — Datawrapper's negative-difference fill (River bar-line combination recipe). Unset: the whole band paints `fill` regardless of sign — today's behaviour."
+            "description": "Fill colour where the high edge runs BELOW the low edge (`highKey < lowKey`, or `highKey < from`). The colour changes exactly where the two drawn edges cross, also on a curve. Unset: the whole band paints `fill` regardless of sign."
+          },
+          {
+            "name": "negativeFillStyle",
+            "optional": true,
+            "type": "SeriesFillStyle",
+            "description": "How `negativeFill` is painted. Default `\"hatch\"`, so the two sides also read apart without colour; `\"solid\"` only when something else in the chart tells them apart."
+          },
+          {
+            "name": "nulls",
+            "optional": true,
+            "type": "NullsMode",
+            "description": "How the band treats a missing sample. Default: the chart's own `nulls`, else `\"gap\"` — the same as the `Line` it follows."
+          },
+          {
+            "name": "dimmed",
+            "optional": true,
+            "type": "boolean",
+            "description": "The band steps back with a `dimmed` `Line` / `Area` on the same `highKey`."
           },
           {
             "name": "curve",
             "optional": true,
             "type": "CurveFactory | CurveAlias",
-            "description": "Curve function, matching the series it brackets. Default `curveMonotoneX`."
+            "description": "Curve function. Give it the `curve` of the series it brackets, so that the fill ends on the drawn line. Default `\"monotone\"`, like `Line` and `Area`."
           },
           {
             "name": "yAxisId",
@@ -8503,6 +8527,26 @@
         "description": "On a line, `negative` is dashed: hue is never the only cue."
       },
       {
+        "id": "charts-autochart--series-tones-area",
+        "name": "Series Tones Area",
+        "description": "An area takes the same dashed edge, and the same dashed key."
+      },
+      {
+        "id": "charts-autochart--series-tones-dual-axis",
+        "name": "Series Tones Dual Axis",
+        "description": "On two axes each key matches its mark: hollow for the hatched columns, dashed for the line."
+      },
+      {
+        "id": "charts-autochart--series-tones-scatter",
+        "name": "Series Tones Scatter",
+        "description": "Points have no line to dash: `negative` is a diamond, in the plot and in the key."
+      },
+      {
+        "id": "charts-autochart--series-tones-radar",
+        "name": "Series Tones Radar",
+        "description": "A radar outline is dashed for `negative`."
+      },
+      {
         "id": "charts-autochart--bar-highlight",
         "name": "Bar Highlight",
         "description": "`highlight.categories` sets one bar apart; `labels.values` prints the number it is about."
@@ -8516,6 +8560,21 @@
         "id": "charts-autochart--bar-hatched-plan",
         "name": "Bar Hatched Plan",
         "description": "`fillStyle: \"hatch\"` marks numbers of another kind — here a plan beside the actuals."
+      },
+      {
+        "id": "charts-autochart--fill-between-target",
+        "name": "Fill Between Target",
+        "description": "`fillBetween` shades a line against a fixed value; `label` names it on the plot."
+      },
+      {
+        "id": "charts-autochart--fill-between-series",
+        "name": "Fill Between Series",
+        "description": "`to: { series }` shades between two lines, in tones that carry no judgement."
+      },
+      {
+        "id": "charts-autochart--fill-between-area",
+        "name": "Fill Between Area",
+        "description": "On an area chart the shading takes the place of the wash; below zero is the loss."
       }
     ],
     "block": null,
@@ -19532,6 +19591,11 @@
         "id": "charts-linechart--with-reference-band",
         "name": "With Reference Band",
         "description": ""
+      },
+      {
+        "id": "charts-linechart--fill-to-target",
+        "name": "Fill To Target",
+        "description": "`AreaBand from={10}` with `negativeFill` shades a line against a target. The side changes where the drawn curve crosses the target, the lower side is hatched, and a missing week leaves a gap in the shading as it does in the line."
       },
       {
         "id": "charts-linechart--nulls-gap",

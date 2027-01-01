@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T02:30:09.706Z",
+  "generatedAt": "2027-01-01T16:49:00.501Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -15228,6 +15228,11 @@
           "module": "packages/charts/src/marks/index.ts"
         },
         {
+          "name": "CHART_TONES",
+          "kind": "value",
+          "module": "packages/charts/src/charts/chart-tone.ts"
+        },
+        {
           "name": "CHART_TYPES",
           "kind": "value",
           "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
@@ -17391,6 +17396,14 @@
           "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
         {
+          "name": "ChartSpecFillBetween",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
+          "name": "ChartSpecHighlight",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
           "name": "ChartSpecKind",
           "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
@@ -17433,6 +17446,10 @@
         {
           "name": "ChartTextAnnotation",
           "module": "packages/charts/src/charts/annotations/index.ts"
+        },
+        {
+          "name": "ChartTone",
+          "module": "packages/charts/src/charts/chart-tone.ts"
         },
         {
           "name": "ChartTooltipBoxProps",
@@ -19845,6 +19862,10 @@
           "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
         },
         {
+          "name": "isChartTone",
+          "module": "packages/charts/src/charts/chart-tone.ts"
+        },
+        {
           "name": "isChartType",
           "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
         },
@@ -20207,6 +20228,10 @@
         {
           "name": "resolveBulletDomain",
           "module": "packages/charts/src/charts/bullet-chart.tsx"
+        },
+        {
+          "name": "resolveChartTone",
+          "module": "packages/charts/src/charts/chart-tone.ts"
         },
         {
           "name": "resolveColorBy",
@@ -20736,6 +20761,13 @@
               "kind": "object"
             },
             {
+              "name": "dimmed",
+              "optional": true,
+              "type": "boolean",
+              "description": "Draw this series as context around another one: it rests at a low opacity until the reader points at it or at its legend row. Its name label keeps full contrast. Default: `false`.",
+              "kind": "boolean"
+            },
+            {
               "name": "dashFromIndex",
               "optional": true,
               "type": "number",
@@ -20825,7 +20857,7 @@
               "name": "lowKey",
               "optional": true,
               "type": "string",
-              "description": "Key in data for the band's lower edge. Ignored (and optional) when `from=\"zero\"` — the low edge is the value-axis zero line instead."
+              "description": "Key in data for the band's lower edge. Ignored (and optional) when `from` is set — the low edge is then one fixed value instead of a series."
             },
             {
               "name": "highKey",
@@ -20836,8 +20868,8 @@
             {
               "name": "from",
               "optional": true,
-              "type": "\"zero\"",
-              "description": "Bracket the band between `highKey` and the value-axis zero line instead of a second series (Datawrapper: area fill \"between a line and zero\"). `lowKey` is ignored when set."
+              "type": "\"zero\" | number",
+              "description": "Bracket the band between `highKey` and one fixed value instead of a second series: a number (a target, a threshold), or `\"zero\"` for the value-axis zero line. The value axis grows to include it. `lowKey` is ignored when set."
             },
             {
               "name": "fill",
@@ -20849,19 +20881,43 @@
               "name": "fillOpacity",
               "optional": true,
               "type": "number",
-              "description": "Fill opacity. Default 1 — the token itself already carries the wash."
+              "description": "Opacity of a solid fill. Default 1 — the token itself already carries the wash. A hatched side ignores it: its rules are hairlines and would fade away."
+            },
+            {
+              "name": "fillStyle",
+              "optional": true,
+              "type": "SeriesFillStyle",
+              "description": "How `fill` is painted: `\"solid\"` (default) or `\"hatch\"`."
             },
             {
               "name": "negativeFill",
               "optional": true,
               "type": "string",
-              "description": "Fill colour for any segment where the high edge dips BELOW the low edge (`highKey < lowKey`, or `highKey < 0` under `from=\"zero\"`) — Datawrapper's negative-difference fill (River bar-line combination recipe). Unset: the whole band paints `fill` regardless of sign — today's behaviour."
+              "description": "Fill colour where the high edge runs BELOW the low edge (`highKey < lowKey`, or `highKey < from`). The colour changes exactly where the two drawn edges cross, also on a curve. Unset: the whole band paints `fill` regardless of sign."
+            },
+            {
+              "name": "negativeFillStyle",
+              "optional": true,
+              "type": "SeriesFillStyle",
+              "description": "How `negativeFill` is painted. Default `\"hatch\"`, so the two sides also read apart without colour; `\"solid\"` only when something else in the chart tells them apart."
+            },
+            {
+              "name": "nulls",
+              "optional": true,
+              "type": "NullsMode",
+              "description": "How the band treats a missing sample. Default: the chart's own `nulls`, else `\"gap\"` — the same as the `Line` it follows."
+            },
+            {
+              "name": "dimmed",
+              "optional": true,
+              "type": "boolean",
+              "description": "The band steps back with a `dimmed` `Line` / `Area` on the same `highKey`."
             },
             {
               "name": "curve",
               "optional": true,
               "type": "CurveFactory | CurveAlias",
-              "description": "Curve function, matching the series it brackets. Default `curveMonotoneX`."
+              "description": "Curve function. Give it the `curve` of the series it brackets, so that the fill ends on the drawn line. Default `\"monotone\"`, like `Line` and `Area`."
             },
             {
               "name": "yAxisId",
@@ -21636,6 +21692,14 @@
               "type": "BarHighlightKey",
               "description": "Mark ONE bar as this series' \"hero\": it draws in `--chart-foreground` ink while every OTHER bar draws from `palette` instead of `fill` — lieflat's one-hero-bar-in-ink convention. A string/number is matched against the bar's category value; a function receives `(datum, index)`. Default: off (every bar draws `fill`).",
               "kind": "union"
+            },
+            {
+              "name": "highlightMode",
+              "optional": true,
+              "type": "\"ink\" | \"dim\"",
+              "description": "How `highlightKey` sets the hero apart. `\"ink\"` (default): the hero draws in `--chart-foreground` and the others from `palette`. `\"dim\"`: every bar keeps its own fill (and `fillStyle`), and the others step back to a low opacity — use it when the colour carries the series, as in a grouped or stacked chart. A function `highlightKey` that matches nothing dims the whole series.",
+              "defaultValue": "\"ink\"",
+              "kind": "enum"
             },
             {
               "name": "palette",
@@ -28819,6 +28883,13 @@
               "type": "ChartValueLabels",
               "description": "Automatic value labels (RM-110): `{ placement: \"first\" | \"last\" | \"all\" | \"peaks\", count?, outline?, matchColor?, format? }`. Placed with every other label through one collision pass — a label that cannot be placed is dropped and restated `sr-only`. `labelPeaks={n}` is the alias `{ placement: \"peaks\", count: n }` (exact, uncompacted numbers).",
               "kind": "object"
+            },
+            {
+              "name": "dimmed",
+              "optional": true,
+              "type": "boolean",
+              "description": "Draw this series as context around another one: it rests at a low opacity until the reader points at it or at its legend row. Its name label keeps full contrast. Default: `false`.",
+              "kind": "boolean"
             },
             {
               "name": "dashFromIndex",
