@@ -100,6 +100,8 @@ export default function MailShell({
           hides one of the two, and hiding a zone that sat outside `<main>`
           would leave the phone layout with a landmark holding nothing. */}
       <SidebarInset id="main-content" tabIndex={-1} className="min-w-0 overflow-hidden">
+        {/* Pass `onSearch` to show the search control. `app-shell/app-shell-page.tsx`
+            shows the wiring: a `CommandDialog` over the routes. */}
         <MailTopBar
           activePath={activePath}
           trailing={

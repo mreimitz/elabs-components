@@ -195,6 +195,8 @@ export default function SettingsShell({
         tabIndex={-1}
         className="min-w-0 overflow-hidden"
       >
+        {/* Pass `onSearch` to show the search control. `app-shell/app-shell-page.tsx`
+            shows the wiring: a `CommandDialog` over the routes. */}
         <SettingsTopBar
           activePath={path}
           historyOpen={historyOpen}

@@ -97,7 +97,7 @@ export interface WorkspaceShellProps {
   /** The trail in the top bar; the last entry is the current page. */
   trail: WorkspaceCrumb[];
   notifications?: NavNotification[];
-  /** Opens your command palette. */
+  /** Opens your command palette. The search control renders only when this is supplied. */
   onSearch?: () => void;
   /** Extra top-bar controls, placed before search. */
   actions?: ReactNode;
@@ -244,7 +244,7 @@ export function WorkspaceShell({
           </Breadcrumb>
           <div className="flex shrink-0 items-center gap-1">
             {actions}
-            <CommandTrigger onClick={onSearch} />
+            {onSearch ? <CommandTrigger onClick={onSearch} /> : null}
             {notifications.length > 0 ? (
               <NavNotifications align="end" notifications={notifications} side="bottom" />
             ) : null}

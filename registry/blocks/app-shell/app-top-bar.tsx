@@ -102,7 +102,7 @@ export interface AppTopBarProps extends ComponentProps<"header"> {
    */
   showDockToggle?: boolean;
   onDockOpenChange: (open: boolean) => void;
-  /** Opens the app's command palette. Wire it to your own `CommandDialog`. */
+  /** Opens your `CommandDialog`. The search control renders only when this is supplied. */
   onSearch?: () => void;
   /**
    * Opens your help surface. The button renders ONLY when this is supplied —
@@ -210,7 +210,7 @@ export function AppTopBar({
           `sm`, because on a phone the row is the scarcest space on screen.
           What stays at every width: navigation, search, notifications, assistant. */}
       <div className="flex shrink-0 items-center gap-1">
-        <CommandTrigger onClick={onSearch} />
+        {onSearch ? <CommandTrigger onClick={onSearch} /> : null}
         {/* Rendered only when the consumer supplies a handler — see `onHelp`. */}
         {onHelp ? (
           <IconButton
