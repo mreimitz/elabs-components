@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T13:34:56.395Z",
+  "generatedAt": "2027-01-01T13:41:11.020Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -47633,7 +47633,7 @@
               "name": "layoutEngine",
               "optional": true,
               "type": "\"dagre\" | \"elk\"",
-              "description": "The layout engine. `\"elk\"` lays the map out with `@elabs-ai/components-flow`'s `layoutFlowElk` and draws its orthogonal edge routes — elkjs, an optional peer, loaded lazily on first use; when it is not installed the map falls back to dagre with a development-only warning. An object-centric map takes the positions but keeps its curves. @default \"dagre\""
+              "description": "The layout engine. `\"elk\"` lays the map out with `@elabs-ai/components-flow`'s `layoutFlowElk` and draws its orthogonal edge routes — elkjs, an optional peer, loaded lazily on first use; when it is not installed the map falls back to dagre with a development-only warning. An object-centric map gets one route, and room for one count, per object type. @default \"dagre\""
             }
           ]
         },
