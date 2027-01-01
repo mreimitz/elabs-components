@@ -4419,7 +4419,7 @@
     "summary": "The WYSIWYG markdown surface; the Monaco SOURCE editor is Editor/CodeEditor and the read-only render is Editor/MarkdownPreview — see [Choosing between similar components](?path=/docs/docs-choosing-between-similar-components--docs).",
     "question": "",
     "block": null,
-    "stories": 12,
+    "stories": 13,
     "first": "editor-markdowneditor--default",
     "featured": 0
   },

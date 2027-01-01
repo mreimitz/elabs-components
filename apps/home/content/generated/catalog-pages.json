@@ -38956,6 +38956,11 @@
         "description": "#309 — the editable's own compound focus indicator. Resolves the governing theme element FROM THE SUBJECT (`el.closest(\"[data-theme]\")`, never a guessed ancestor — quality-gates.md § Theme-safe), reads RESOLVED computed values (not the class string — a class-string assertion passed on the previous, invisible wrapper ring, which is exactly how this shipped), and asserts at least one of the indicator's two layers clears 3:1 against the ground the editable sits on. `markdown-editor.focus.test.ts` locks the stylesheet TEXT; this is the rendered-surface proof."
       },
       {
+        "id": "editor-markdowneditor--directive-with-raw-html",
+        "name": "Directive With Raw Html",
+        "description": "Raw HTML inside a directive is shown as its source and kept when saving."
+      },
+      {
         "id": "editor-markdowneditor--custom-directive-views",
         "name": "Custom Directive Views",
         "description": "An app's own views for its directives. Only the directive a view changes is rewritten; the others keep their source text, single quotes included."
