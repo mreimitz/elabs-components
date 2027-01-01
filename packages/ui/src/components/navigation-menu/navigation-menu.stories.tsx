@@ -173,7 +173,7 @@ const surfaces = [
 export const StatesOnSurfaces: Story = {
   name: "States on page, card and bar",
   render: () => (
-    <div className="grid gap-4">
+    <div className="grid gap-16">
       {surfaces.map(({ name, className }) => (
         <div
           key={name}
@@ -227,8 +227,9 @@ export const StatesOnSurfaces: Story = {
         await expect(getComputedStyle(item).backgroundColor).toBe(ghost.backgroundColor);
         await expect(getComputedStyle(item).color).toBe(ghost.color);
       }
-      const bar = (item: Element) => getComputedStyle(item, "::after").borderBottomWidth;
-      await expect(bar(items[0]!)).toBe("2px");
+      const bar = getComputedStyle(items[0]!, "::after");
+      await expect(bar.borderBottomWidth).toBe("2px");
+      await expect(bar.borderBottomColor).toBe(ghost.color);
       await expect(getComputedStyle(items[1]!, "::after").content).toBe("none");
     }
   },

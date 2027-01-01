@@ -49995,6 +49995,11 @@
         "id": "navigation-navigationmenu--keyboard-focus-indicator",
         "name": "Keyboard focus",
         "description": "Locks WCAG 1.4.11 (#308): `NavigationMenuTrigger` painted `hover:` and `focus:` identically, with the fill alone (no ring/outline layer) as the only signal — not a visible indicator. Keyboard (Tab) focus must now paint a real compound ring (`focus-ring`: a `boxShadow` layer, or a non-zero, non-`none` `outline`), and the resting trigger must carry neither layer. NOTE: this does not additionally assert \"a mouse click shows no ring\" — confirmed BOTH before and after this fix (and independent of story order), a real click on this trigger still lands the browser in `:focus-visible` in this environment. `NavigationMenuTrigger` sits in Radix's roving- tabindex collection, which manages its focus imperatively rather than via the browser's native click-to-focus default action — the same class of \"script-triggered focus\" `CompoundFocusIndicator` (`button.stories.tsx`) already notes as unreliable against `:focus-visible`. Converting `focus:` to `focus-visible:` is still the correct, spec-aligned fix (mouse-click suppression is now possible, keyed on the browser's own determination); whether Radix's roving-focus internals let the browser actually make that determination for a plain click is a separate, deeper defect — flagged as a residual follow-up, not fixed here."
+      },
+      {
+        "id": "navigation-navigationmenu--states-on-surfaces",
+        "name": "States on page, card and bar",
+        "description": "Every state on the surfaces a menu sits on. At rest an item is bare, like the ghost `Button` beside it (#503); the current page carries a bar under its label. Hover and keyboard focus fill the item; an open item also turns its chevron."
       }
     ],
     "block": null,

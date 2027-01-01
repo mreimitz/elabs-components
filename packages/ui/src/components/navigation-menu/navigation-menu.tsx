@@ -203,12 +203,14 @@ export const NavigationMenuItem = forwardRef<
  * The fill means hover, keyboard focus (plus the ring) or open (plus the turned
  * chevron). The current page — `NavigationMenuLink active` — carries a bar under
  * its label instead: a shape, not a second fill, so it reads without colour and
- * still shows while hovered. A border, because forced-colors drops backgrounds.
+ * still shows while hovered. A border, because forced-colors drops backgrounds;
+ * in the text colour, because a theme's `--primary` fill may be too pale to see
+ * on a light surface.
  */
 export const navigationMenuTriggerStyle = cva([
   "group relative inline-flex h-9 w-max items-center justify-center rounded-md bg-transparent px-4 py-2 text-body font-medium outline-none transition-colors",
   "hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground focus-ring data-[state=open]:bg-accent data-[state=open]:text-accent-foreground",
-  "data-[active]:after:absolute data-[active]:after:inset-x-4 data-[active]:after:bottom-0 data-[active]:after:border-b-2 data-[active]:after:border-primary",
+  "data-[active]:after:absolute data-[active]:after:inset-x-4 data-[active]:after:bottom-0 data-[active]:after:border-b-2 data-[active]:after:border-current",
   "disabled:pointer-events-none disabled:opacity-50",
 ]);
 
