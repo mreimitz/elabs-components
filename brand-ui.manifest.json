@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T20:46:56.268Z",
+  "generatedAt": "2027-01-01T05:39:42.932Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -2168,19 +2168,19 @@
     {
       "group": "a2ui",
       "verb": "catalog",
-      "usage": "brand-ui a2ui catalog [<Type>] [--json]",
-      "does": "Lists every type an agent may emit in a surface — props with enums and defaults, required props, events (`on.click` → the host action), whether it takes children — or the full entry for one type."
+      "usage": "brand-ui a2ui catalog [<Type>] [--profile site-safe] [--json]",
+      "does": "Lists every type an agent may emit in a surface — props with enums and defaults, required props, events (`on.click` → the host action), whether it takes children — or the full entry for one type. `--profile site-safe` lists the blocks a stored website page may use, with slots, parents and guidance."
     },
     {
       "group": "a2ui",
       "verb": "schema",
-      "usage": "brand-ui a2ui schema",
-      "does": "Prints the A2UI surface v1 JSON Schema (draft 2020-12; also published as `@elabs-ai/components-ai/a2ui/schema.json`) — feed it to a structured-output mode."
+      "usage": "brand-ui a2ui schema [--profile site-safe]",
+      "does": "Prints the A2UI surface v1 JSON Schema (draft 2020-12; also published as `@elabs-ai/components-ai/a2ui/schema.json`) — feed it to a structured-output mode. With `--profile site-safe`, the page schema (`@elabs-ai/components-ai/a2ui/site-safe.schema.json`)."
     },
     {
       "group": "a2ui",
       "verb": "validate",
-      "usage": "brand-ui a2ui validate <file> [--json]",
+      "usage": "brand-ui a2ui validate <file> [--profile site-safe] [--json]",
       "does": "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface."
     },
     {
@@ -2367,9 +2367,19 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
+          "name": "A2UI_MAX_DEPTH",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
           "name": "A2UI_SURFACE_SCHEMA_ID",
           "kind": "value",
           "module": "packages/ai/src/a2ui/core/schema.ts"
+        },
+        {
+          "name": "A2UI_TEXT_CHILD",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
           "name": "A2UI_VERSION",
@@ -4122,6 +4132,11 @@
           "module": "packages/ai/src/shimmer.tsx"
         },
         {
+          "name": "SITE_SAFE_UI_BINDINGS",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/site-safe-bindings.ts"
+        },
+        {
           "name": "Snippet",
           "kind": "value",
           "module": "packages/ai/src/snippet.tsx"
@@ -4711,11 +4726,19 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
+          "name": "A2uiGuidance",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
           "name": "A2uiJson",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
           "name": "A2uiNode",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2uiProfile",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
@@ -4728,6 +4751,14 @@
         },
         {
           "name": "A2uiPropValue",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2uiSchemaMeta",
+          "module": "packages/ai/src/a2ui/core/schema.ts"
+        },
+        {
+          "name": "A2uiSlotSchema",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
@@ -6809,6 +6840,14 @@
       ],
       "otherExports": [
         {
+          "name": "a2uiRootTypes",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "a2uiTitleMaxLength",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
           "name": "agentMessageVariants",
           "module": "packages/ai/src/message.tsx"
         },
@@ -6819,6 +6858,10 @@
         {
           "name": "booleanFieldSchema",
           "module": "packages/ai/src/message-form-spec.ts"
+        },
+        {
+          "name": "buildA2uiProfileSchema",
+          "module": "packages/ai/src/a2ui/core/schema.ts"
         },
         {
           "name": "buildA2uiSurfaceSchema",
@@ -15036,6 +15079,161 @@
         "TestResults": "ai-testresults--docs",
         "ToolResultCard": "ai-toolresultcard--docs",
         "TurnStatus": "ai-turnstatus--docs"
+      },
+      "subpaths": {
+        "@elabs-ai/components-ai/a2ui/core": {
+          "components": [
+            {
+              "name": "A2UI_CATALOG_SCHEMA",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/catalog.generated.ts"
+            },
+            {
+              "name": "A2UI_CATALOG_VERSION",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/catalog.generated.ts"
+            },
+            {
+              "name": "A2UI_COMMON_PROPS",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2UI_MAX_DEPTH",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2UI_SURFACE_SCHEMA_ID",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/schema.ts"
+            },
+            {
+              "name": "A2UI_TEXT_CHILD",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2UI_VERSION",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "SITE_SAFE_PROFILE",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/site-safe.generated.ts"
+            }
+          ],
+          "hooks": [],
+          "types": [
+            {
+              "name": "A2uiAction",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiCatalogSchema",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiCatalogTypeSchema",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiElement",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiError",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiErrorCode",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiGuidance",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiJson",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiNode",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiProfile",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiPropSchema",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiPropType",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiPropValue",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiSchemaMeta",
+              "module": "packages/ai/src/a2ui/core/schema.ts"
+            },
+            {
+              "name": "A2uiSlotSchema",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiSurfaceSpec",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiValidation",
+              "module": "packages/ai/src/a2ui/core/validate.ts"
+            }
+          ],
+          "otherExports": [
+            {
+              "name": "a2uiRootTypes",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "a2uiTitleMaxLength",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "buildA2uiProfileSchema",
+              "module": "packages/ai/src/a2ui/core/schema.ts"
+            },
+            {
+              "name": "buildA2uiSurfaceSchema",
+              "module": "packages/ai/src/a2ui/core/schema.ts"
+            },
+            {
+              "name": "completeJson",
+              "module": "packages/ai/src/a2ui/core/complete-json.ts"
+            },
+            {
+              "name": "invalidNodePaths",
+              "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
+              "name": "isA2uiElement",
+              "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
+              "name": "parseSurfaceJson",
+              "module": "packages/ai/src/a2ui/core/complete-json.ts"
+            },
+            {
+              "name": "validateA2uiSurface",
+              "module": "packages/ai/src/a2ui/core/validate.ts"
+            }
+          ]
+        }
       }
     },
     "@elabs-ai/components-charts": {
@@ -54348,7 +54546,7 @@
               "name": "delay",
               "optional": true,
               "type": "number",
-              "description": "ms after mount before the hint appears; skipped entirely when the motion gate is closed. Default 800."
+              "description": "ms the hint's corner must stay on screen before the hint appears; 0 when motion is reduced. Default 800."
             }
           ]
         },
@@ -54828,10 +55026,17 @@
               "from": "NumberInputProps"
             },
             {
+              "name": "precision",
+              "optional": true,
+              "type": "number",
+              "description": "Decimal places the value is rounded to when it is committed. Defaults to what `formatOptions` can show (3 for a plain number, 2 for USD, whole percents), and never fewer than `step` has. Counted on the value, so a percent field that accepts `12.5%` (0.125) needs `3`. Use `0` for whole numbers.",
+              "from": "NumberInputProps"
+            },
+            {
               "name": "formatOptions",
               "optional": true,
               "type": "Intl.NumberFormatOptions",
-              "description": "Intl.NumberFormat options used to format the displayed value.",
+              "description": "Intl.NumberFormat options used to format the displayed value. Typed text is read in the same format: a percent field takes `60` or `60%` as 0.6.",
               "from": "NumberInputProps"
             },
             {
@@ -58139,10 +58344,16 @@
               "description": "When true (default), the value is clamped to [min, max] on blur. Clamping does NOT happen per-keystroke — only on blur."
             },
             {
+              "name": "precision",
+              "optional": true,
+              "type": "number",
+              "description": "Decimal places the value is rounded to when it is committed. Defaults to what `formatOptions` can show (3 for a plain number, 2 for USD, whole percents), and never fewer than `step` has. Counted on the value, so a percent field that accepts `12.5%` (0.125) needs `3`. Use `0` for whole numbers."
+            },
+            {
               "name": "formatOptions",
               "optional": true,
               "type": "Intl.NumberFormatOptions",
-              "description": "Intl.NumberFormat options used to format the displayed value."
+              "description": "Intl.NumberFormat options used to format the displayed value. Typed text is read in the same format: a percent field takes `60` or `60%` as 0.6."
             },
             {
               "name": "placeholder",
@@ -60077,7 +60288,7 @@
               "name": "name",
               "optional": true,
               "type": "string",
-              "description": "Name forwarded to the underlying input."
+              "description": "Form field name. Each tag submits as its own entry under this name (`formData.getAll(name)`); text not yet added as a tag is not submitted."
             },
             {
               "name": "inputMode",

@@ -525,7 +525,8 @@ export function MapMarkerContent({ children, className }: MapMarkerContentProps)
 
 function DefaultMarkerIcon() {
   return (
-    <div className="relative size-4 rounded-full border-2 border-background bg-primary shadow-sm" />
+    // 16 px dot, 24 px hit area (WCAG 2.5.8): the marker element can be a button.
+    <div className="relative size-4 rounded-full border-2 border-background bg-primary shadow-sm after:absolute after:-inset-1.5" />
   );
 }
 
@@ -536,7 +537,7 @@ function PopupCloseButton({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={onClick}
       aria-label={t("maps.popup.close")}
-      className="absolute top-1 right-1 z-10 inline-flex size-5 items-center justify-center rounded-sm text-foreground transition-colors duration-fast hover:bg-muted focus-ring-inset"
+      className="absolute top-1 right-1 z-10 inline-flex size-5 items-center justify-center rounded-sm text-foreground transition-colors duration-fast after:absolute after:-inset-0.5 hover:bg-muted focus-ring-inset"
     >
       <X className="size-3.5" aria-hidden="true" />
     </button>

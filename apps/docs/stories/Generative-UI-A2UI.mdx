@@ -200,6 +200,37 @@ is valid the day the component has it, and never before. Agents read the same ta
 
 {/* brand-ui:gen:a2ui-catalog:end */}
 
+## Stored website pages: the `site-safe` profile
+
+A page that is saved and published needs stricter rules than a screen in a chat. The
+`site-safe` profile is a second, smaller catalog. It lists every block a page may use, and for
+each one its props, its slots, the parents it may sit in, how it renders and when to use it.
+Everything else is refused with its path: `className`, a colour, a free link, an event, an
+unknown key.
+
+The root is a `Page`. A **slot** is a named place for nodes: its content sits in `props` under
+the slot's name, as one node or a list.
+
+```tsx
+import { A2uiSurface, SITE_SAFE_UI_BINDINGS, createA2uiCatalog } from "@elabs-ai/components-ai";
+import { SITE_SAFE_PROFILE, validateA2uiSurface } from "@elabs-ai/components-ai/a2ui/core";
+import { CHARTS_A2UI_BINDINGS } from "@elabs-ai/components-charts";
+
+// On the server: this entry runs in Node without React.
+const result = validateA2uiSurface(tree, SITE_SAFE_PROFILE.components);
+
+// In the editor.
+const catalog = createA2uiCatalog(
+  { ...SITE_SAFE_UI_BINDINGS, ...CHARTS_A2UI_BINDINGS },
+  SITE_SAFE_PROFILE.components,
+);
+<A2uiSurface surface={tree} catalog={catalog} />;
+```
+
+The same contract ships as JSON Schema, `@elabs-ai/components-ai/a2ui/site-safe.schema.json`.
+From a terminal, use `brand-ui a2ui catalog --profile site-safe`, and the same flag on `schema`
+and `validate`.
+
 ## Extend it with your own types
 
 `ai` may not import its sibling packages, so a chart, a map or a domain card joins the
@@ -301,12 +332,12 @@ follow-up questions as `Button`s so the conversation keeps going.
 
 > **Generated** by `pnpm gen` from the CLI's a2ui module — edit there, not here.
 
-| Command                                   | What it does                                                                                                                                                                                                                                                                     |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `brand-ui a2ui catalog [<Type>] [--json]` | Lists every type an agent may emit in a surface — props with enums and defaults, required props, events (`on.click` → the host action), whether it takes children — or the full entry for one type.                                                                              |
-| `brand-ui a2ui schema`                    | Prints the A2UI surface v1 JSON Schema (draft 2020-12; also published as `@elabs-ai/components-ai/a2ui/schema.json`) — feed it to a structured-output mode.                                                                                                                      |
-| `brand-ui a2ui validate <file> [--json]`  | Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface. |
-| `brand-ui a2ui example`                   | Prints a small valid surface (Card → Grid of MetricCards → Button with an `on.click` action) to start from.                                                                                                                                                                      |
+| Command                                                         | What it does                                                                                                                                                                                                                                                                                                |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `brand-ui a2ui catalog [<Type>] [--profile site-safe] [--json]` | Lists every type an agent may emit in a surface — props with enums and defaults, required props, events (`on.click` → the host action), whether it takes children — or the full entry for one type. `--profile site-safe` lists the blocks a stored website page may use, with slots, parents and guidance. |
+| `brand-ui a2ui schema [--profile site-safe]`                    | Prints the A2UI surface v1 JSON Schema (draft 2020-12; also published as `@elabs-ai/components-ai/a2ui/schema.json`) — feed it to a structured-output mode. With `--profile site-safe`, the page schema (`@elabs-ai/components-ai/a2ui/site-safe.schema.json`).                                             |
+| `brand-ui a2ui validate <file> [--profile site-safe] [--json]`  | Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface.                            |
+| `brand-ui a2ui example`                                         | Prints a small valid surface (Card → Grid of MetricCards → Button with an `on.click` action) to start from.                                                                                                                                                                                                 |
 
 {/* brand-ui:gen:a2ui:end */}
 
