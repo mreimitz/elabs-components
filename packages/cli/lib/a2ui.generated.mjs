@@ -171,9 +171,9 @@ function noMatchErrors(value, alternatives, trials, path) {
       : { ...e, message: `not accepted here \u2014 ${expected}` },
   );
 }
-function namedPage(schemas, values) {
+function namedPage(schemas, values2) {
   const name = Object.keys(schemas).find((key) => schemas[key]?.refersTo === "page");
-  return name === void 0 ? void 0 : own(values, name);
+  return name === void 0 ? void 0 : own(values2, name);
 }
 function checkValue(value, schema, path, sink, up) {
   const { report, warn, errors, warnings, catalog, found } = sink;
@@ -335,9 +335,9 @@ function checkAction(value, path, report) {
   }
   return true;
 }
-function checkPlace(type, { parent, accepts, slot }, path, catalog, report) {
+function checkPlace(type, { parent, accepts: accepts2, slot }, path, catalog, report) {
   const parents = own(catalog, type)?.parents;
-  if ((!accepts || accepts.includes(type)) && (!parents || parents.includes(parent))) return;
+  if ((!accepts2 || accepts2.includes(type)) && (!parents || parents.includes(parent))) return;
   const what = type === A2UI_TEXT_CHILD ? "plain text" : `"${type}"`;
   const where = slot ? `the "${slot}" slot of "${parent}"` : `"${parent}"`;
   report({
@@ -345,7 +345,7 @@ function checkPlace(type, { parent, accepts, slot }, path, catalog, report) {
     code: slot ? "slot-violation" : "parent-violation",
     message:
       `${what} may not sit in ${where}` +
-      (accepts ? ` (accepted: ${accepts.join(", ") || "none"})` : "") +
+      (accepts2 ? ` (accepted: ${accepts2.join(", ") || "none"})` : "") +
       (parents ? `; "${type}" sits in: ${parents.join(", ") || "the root only"}` : ""),
   });
 }
@@ -400,6 +400,13 @@ function checkNode(node, path, errors, warnings, catalog, found, up, place) {
       message: `"${node.type}" is not in the catalog (run \`brand-ui a2ui catalog\`)`,
     });
     return;
+  }
+  if (entry.status === "deprecated") {
+    warn({
+      path: `${path}.type`,
+      code: "deprecated-type",
+      message: `"${node.type}" is deprecated${entry.replacedBy ? ` \u2014 use "${entry.replacedBy}"` : ""}`,
+    });
   }
   if (place) checkPlace(node.type, place, path, catalog, report);
   for (const key of Object.keys(node)) {
@@ -771,8 +778,8 @@ function propSchema(p) {
   }
 }
 var refusesParent = (type, parent, catalog) => catalog[type]?.parents?.includes(parent) === false;
-function nodeOf(accepts, catalog, parent, maxLength) {
-  const alternatives = accepts.flatMap((t) => {
+function nodeOf(accepts2, catalog, parent, maxLength) {
+  const alternatives = accepts2.flatMap((t) => {
     if (t === A2UI_TEXT_CHILD)
       return [{ type: "string", ...(maxLength !== void 0 ? { maxLength } : {}) }];
     if (!Object.hasOwn(catalog, t)) return [];
@@ -839,6 +846,7 @@ function elementSchema(type, entry, catalog) {
   return {
     type: "object",
     ...(entry.summary ? { description: entry.summary } : {}),
+    ...(entry.status === "deprecated" ? { deprecated: true } : {}),
     properties,
     required: required.length ? ["type", "props"] : ["type"],
     additionalProperties: false,
@@ -904,6 +912,591 @@ function buildA2uiSurfaceSchema(catalog, meta = {}) {
       element: { oneOf: types.map((t) => ({ $ref: `#/$defs/${t}` })) },
       ...Object.fromEntries(types.map((t) => [t, elementSchema(t, catalog[t], catalog)])),
     },
+  };
+}
+
+// packages/ai/src/a2ui/core/profile-diff.ts
+var STEPS = ["none", "patch", "minor", "major"];
+function isProfileVersionStepEnough({ versionStep: versionStep2, requiredStep }) {
+  return versionStep2 !== "backward" && STEPS.indexOf(versionStep2) >= STEPS.indexOf(requiredStep);
+}
+var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+var own2 = (table, key) => (Object.hasOwn(table, key) ? table[key] : void 0);
+var union = (...lists) => new Set(lists.flatMap((list) => [...list]));
+var q = (value) => JSON.stringify(value);
+var PROP_KEYS = /* @__PURE__ */ new Set([
+  "type",
+  "enum",
+  "required",
+  "default",
+  "description",
+  "deprecated",
+  "anyOf",
+  "properties",
+  "requiredProperties",
+  "additionalProperties",
+  "items",
+  "minItems",
+  "maxItems",
+  "pattern",
+  "maxLength",
+  "refersTo",
+  "minimum",
+  "maximum",
+]);
+function compareUnknown(a, b, known, prop, out) {
+  const [x, y] = [a, b];
+  for (const key of union(Object.keys(a), Object.keys(b))) {
+    if (known.has(key) || same(x[key], y[key])) continue;
+    out.push({
+      kind: "unknown-rule",
+      step: "major",
+      ...(prop ? { prop } : {}),
+      value: key,
+      message: `the field ${q(key)} changed, and this version of the library does not know what it does`,
+    });
+  }
+}
+function compareLimit(name, bound, from, to, prop, out) {
+  const none = bound === "least" ? -Infinity : Infinity;
+  const [before, after] = [from ?? none, to ?? none];
+  if (before === after) return;
+  const tighter = bound === "least" ? !(after <= before) : !(after >= before);
+  out.push({
+    kind: tighter ? "limit-tightened" : "limit-loosened",
+    step: tighter ? "major" : "minor",
+    ...(prop ? { prop } : {}),
+    value: name,
+    ...(from !== void 0 ? { from } : {}),
+    ...(to !== void 0 ? { to } : {}),
+    message: `${name} goes from ${from ?? "no limit"} to ${to ?? "no limit"}`,
+  });
+}
+function accepts(schema, value) {
+  const catalog = {
+    Probe: { children: false, props: { value: schema }, events: {}, source: "builtin" },
+  };
+  const root = { type: "Probe", props: { value } };
+  return validateA2uiSurface({ a2ui: A2UI_VERSION, root }, catalog).ok;
+}
+function refers(schema, kind) {
+  return (
+    (schema.refersTo !== void 0 && (!kind || schema.refersTo === kind)) ||
+    [
+      ...(schema.anyOf ?? []),
+      ...Object.values(schema.properties ?? {}),
+      ...(schema.items ? [schema.items] : []),
+      ...(schema.additionalProperties ? [schema.additionalProperties] : []),
+    ].some((sub) => refers(sub, kind))
+  );
+}
+var alternativesOf = (s) => (s.enum ? void 0 : s.anyOf);
+var valueType = (s) => (s.type === "text" ? "string" : s.type);
+function compareValue(a, b, prop, out) {
+  if (same(a, b)) return;
+  compareUnknown(a, b, PROP_KEYS, prop, out);
+  if (b.deprecated && !a.deprecated) {
+    const note = (b.description ?? "").replace(/^Deprecated\s*[—-]\s*/i, "").trim();
+    out.push({
+      kind: "prop-deprecated",
+      step: "patch",
+      prop,
+      message: `still valid, with a warning${note ? `: ${note}` : ""}`,
+    });
+  }
+  if (alternativesOf(a) || alternativesOf(b)) return compareAlternatives(a, b, prop, out);
+  if (a.refersTo !== b.refersTo) {
+    out.push({
+      kind: "reference-changed",
+      step: b.refersTo ? "major" : "minor",
+      prop,
+      ...(a.refersTo ? { from: a.refersTo } : {}),
+      ...(b.refersTo ? { to: b.refersTo } : {}),
+      message: b.refersTo
+        ? `a stored value is now looked up as the name of ${b.refersTo === "page" ? "a page" : `an ${b.refersTo}`}, which may not exist`
+        : "the value is no longer looked up",
+    });
+  }
+  if (a.enum || b.enum) return compareEnum(a, b, prop, out);
+  if (valueType(a) !== valueType(b)) {
+    const wider =
+      b.type === "any" || (b.type === "node" && ["string", "number"].includes(valueType(a)));
+    out.push({
+      kind: "value-type-changed",
+      step: wider ? "minor" : "major",
+      prop,
+      from: a.type,
+      to: b.type,
+      message: `the value goes from ${a.type} to ${b.type}`,
+    });
+    return;
+  }
+  switch (valueType(a)) {
+    case "string":
+      if (a.pattern !== b.pattern)
+        out.push({
+          kind: "pattern-changed",
+          step: b.pattern === void 0 ? "minor" : "major",
+          prop,
+          ...(a.pattern !== void 0 ? { from: a.pattern } : {}),
+          ...(b.pattern !== void 0 ? { to: b.pattern } : {}),
+          message:
+            b.pattern === void 0
+              ? "the value no longer has to match a pattern"
+              : a.pattern === void 0
+                ? "the value now has to match a pattern"
+                : "the pattern changed; nothing proves that the new one matches every old value",
+        });
+      compareLimit("maxLength", "most", a.maxLength, b.maxLength, prop, out);
+      return;
+    case "number":
+      compareLimit("minimum", "least", a.minimum, b.minimum, prop, out);
+      compareLimit("maximum", "most", a.maximum, b.maximum, prop, out);
+      return;
+    case "array":
+      compareLimit("minItems", "least", a.minItems ?? 0, b.minItems ?? 0, prop, out);
+      compareLimit("maxItems", "most", a.maxItems, b.maxItems, prop, out);
+      if (a.items && b.items) compareValue(a.items, b.items, `${prop}[]`, out);
+      else if (a.items || b.items) compareOpening(Boolean(b.items), "items", prop, out);
+      return;
+    case "object": {
+      const [x, y] = [fieldsOf(a), fieldsOf(b)];
+      if (x && y) compareMembers(x, y, `${prop}.`, out);
+      else if (x || y) compareOpening(Boolean(y), "fields", prop, out);
+    }
+  }
+}
+function compareOpening(closed, what, prop, out) {
+  out.push({
+    kind: "value-type-changed",
+    step: closed ? "major" : "minor",
+    prop,
+    message: closed ? `its ${what} are now checked` : `its ${what} are no longer checked`,
+  });
+}
+function compareEnum(a, b, prop, out) {
+  if (!a.enum) {
+    out.push({
+      kind: "enum-added",
+      step: "major",
+      prop,
+      message: `only these values are left: ${b.enum?.map(q).join(", ")}`,
+    });
+    return;
+  }
+  for (const value of a.enum)
+    if (!accepts(b, value))
+      out.push({
+        kind: "enum-value-removed",
+        step: "major",
+        prop,
+        value,
+        message: `${q(value)} is no longer accepted`,
+      });
+  if (!b.enum) {
+    out.push({
+      kind: "enum-removed",
+      step: "minor",
+      prop,
+      message: "the value is no longer one of a closed list",
+    });
+    return;
+  }
+  for (const value of b.enum)
+    if (!a.enum.includes(value))
+      out.push({
+        kind: "enum-value-added",
+        step: "minor",
+        prop,
+        value,
+        message: `${q(value)} is new`,
+      });
+}
+var isBreaking = (found) => found.some((f) => f.step === "major");
+function differences(a, b, prop) {
+  const out = [];
+  compareValue(a, b, prop, out);
+  return out;
+}
+var otherTag = (a, b) =>
+  (a.requiredProperties ?? []).some((name) => {
+    const [x, y] = [a.properties?.[name]?.enum, b.properties?.[name]?.enum];
+    return x?.length === 1 && y?.length === 1 && x[0] !== y[0];
+  });
+function shapeOf(s) {
+  if (s.enum) return s.enum.map(q).join(" | ");
+  return s.properties ? `{ ${Object.keys(s.properties).join(", ")} }` : s.type;
+}
+function compareAlternatives(a, b, prop, out) {
+  const before = alternativesOf(a) ?? [a];
+  const after = alternativesOf(b) ?? [b];
+  const added = (alternatives) => {
+    for (const alt of alternatives)
+      out.push({
+        kind: "alternative-added",
+        step: "minor",
+        prop,
+        message: `a new alternative: ${shapeOf(alt)}`,
+      });
+  };
+  if (refers(b)) {
+    const outer = (s) => (alternativesOf(s) ? s.refersTo : void 0);
+    const found = before.map((alt, i) => after[i] && differences(alt, after[i], prop));
+    if (outer(a) === outer(b) && found.every((f) => f?.every(({ step }) => step === "patch"))) {
+      out.push(...found.flatMap((f) => f ?? []));
+      return added(after.slice(before.length));
+    }
+    out.push({
+      kind: "alternatives-changed",
+      step: "major",
+      prop,
+      message:
+        "the alternatives changed, and some name a page, an anchor or an asset; nothing proves that an old value is still looked up as the same thing",
+    });
+    return;
+  }
+  if (alternativesOf(a) && a.refersTo)
+    out.push({
+      kind: "reference-changed",
+      step: "minor",
+      prop,
+      from: a.refersTo,
+      message: "the value is no longer looked up",
+    });
+  const used = /* @__PURE__ */ new Set();
+  before.forEach((alt, i) => {
+    let best;
+    const majors = (found) => found.filter((f) => f.step === "major").length;
+    for (const to of [...after.slice(i, i + 1), ...after.slice(0, i), ...after.slice(i + 1)]) {
+      if (valueType(to) !== valueType(alt) && to.type !== "any" && to.type !== "node") continue;
+      const found = differences(alt, to, prop);
+      const [x, y] = [majors(found), best ? majors(best.found) : Infinity];
+      if (x < y || (x === y && found.length < best.found.length)) best = { to, found };
+      if (!found.length) break;
+    }
+    if (best && isBreaking(best.found)) {
+      if (alt.enum?.every((value) => accepts(b, value))) return;
+      if (otherTag(alt, best.to)) best = void 0;
+    }
+    if (best) {
+      used.add(best.to);
+      out.push(...best.found);
+    } else if (!alt.enum?.every((value) => accepts(b, value))) {
+      out.push({
+        kind: "alternative-removed",
+        step: "major",
+        prop,
+        message: `no alternative is left that takes every value of: ${shapeOf(alt)}`,
+      });
+    }
+  });
+  added(after.filter((alt) => !used.has(alt)));
+}
+var membersFrom = (entries) =>
+  Object.assign(/* @__PURE__ */ Object.create(null), Object.fromEntries(entries));
+var values = (schemas) => Object.entries(schemas).map(([name, value]) => [name, { value }]);
+var pageProp = (schemas) => Object.keys(schemas).find((name) => schemas[name]?.refersTo === "page");
+function fieldsOf(s) {
+  if (!s.properties && !s.additionalProperties) return void 0;
+  return {
+    known: membersFrom(values(s.properties ?? {})),
+    ...(s.additionalProperties ? { open: { value: s.additionalProperties } } : {}),
+    required: new Set(s.requiredProperties),
+    page: pageProp(s.properties ?? {}),
+  };
+}
+function propsOf(entry) {
+  const common = entry.builtin || entry.commonProps === false ? {} : A2UI_COMMON_PROPS;
+  const slots = Object.entries(entry.slots ?? {});
+  return {
+    known: membersFrom([
+      ...values(common),
+      ...values(entry.props),
+      ...slots.map(([name, slot]) => [name, { slot }]),
+    ]),
+    required: new Set(
+      [...Object.entries(entry.props), ...slots].filter(([, s]) => s.required).map(([n]) => n),
+    ),
+    page: pageProp(entry.props),
+  };
+}
+var SLOT_KEYS = /* @__PURE__ */ new Set(["accepts", "max", "maxLength", "required", "description"]);
+function compareMember(a, b, prop, out) {
+  if (a.value && b.value) return compareValue(a.value, b.value, prop, out);
+  if (a.slot && b.slot) {
+    compareUnknown(a.slot, b.slot, SLOT_KEYS, prop, out);
+    compareLimit("max", "most", a.slot.max, b.slot.max, prop, out);
+    compareLimit("maxLength", "most", a.slot.maxLength, b.slot.maxLength, prop, out);
+    return;
+  }
+  const [from, to] = a.slot ? ["slot", "prop"] : ["prop", "slot"];
+  out.push({
+    kind: "value-type-changed",
+    step: "major",
+    prop,
+    from,
+    to,
+    message: `a ${from} became a ${to}; nothing proves that the old content fits`,
+  });
+}
+function compareMembers(a, b, prefix, out) {
+  for (const name of union(Object.keys(a.known), Object.keys(b.known), a.required, b.required)) {
+    const prop = prefix + name;
+    const before = a.known[name] ?? a.open;
+    const after = b.known[name] ?? b.open;
+    const needed = b.required.has(name) && !a.required.has(name);
+    if (before && !after) {
+      out.push({ kind: "prop-removed", step: "major", prop, message: "no longer accepted" });
+      continue;
+    }
+    if (!before && after) {
+      out.push({
+        kind: "prop-added",
+        step: needed ? "major" : "minor",
+        prop,
+        message: needed ? "new and required, so an old tree lacks it" : "new and optional",
+      });
+      continue;
+    }
+    if (needed)
+      out.push({ kind: "required-added", step: "major", prop, message: "is now required" });
+    else if (a.required.has(name) && !b.required.has(name))
+      out.push({ kind: "required-removed", step: "minor", prop, message: "is now optional" });
+    if (before && after) compareMember(before, after, prop, out);
+  }
+  if (a.open && b.open) compareMember(a.open, b.open, `${prefix}*`, out);
+  else if (a.open)
+    out.push({
+      kind: "open-keys-removed",
+      step: "major",
+      prop: `${prefix}*`,
+      message: "only listed names are accepted now",
+    });
+  else if (b.open)
+    out.push({
+      kind: "open-keys-added",
+      step: "minor",
+      prop: `${prefix}*`,
+      message: "names that are not listed are accepted now",
+    });
+  const anchors = Object.values(b.known).some((m) => m.value && refers(m.value, "anchor"));
+  if (anchors && a.page !== void 0 && a.page !== b.page && (b.known[a.page] ?? b.open))
+    out.push({
+      kind: "reference-changed",
+      step: "major",
+      prop: prefix + a.page,
+      message: "no longer names the page that the anchors beside it are on",
+    });
+}
+var TYPE_KEYS = /* @__PURE__ */ new Set([
+  "summary",
+  "guidance",
+  "phase",
+  "rendering",
+  "status",
+  "replacedBy",
+  "builtin",
+  "children",
+  "props",
+  "events",
+  "source",
+  "slots",
+  "childTypes",
+  "parents",
+  "commonProps",
+  "idMaxLength",
+  "titleMaxLength",
+  "stamp",
+]);
+function welcome(catalog, parent, accepted) {
+  return new Set(
+    [A2UI_TEXT_CHILD, ...Object.keys(catalog)].filter(
+      (type) =>
+        (!accepted || accepted.includes(type)) &&
+        (own2(catalog, type)?.parents?.includes(parent) ?? true),
+    ),
+  );
+}
+function comparePlace(catalogs, parent, accepted, slot, out) {
+  const before = welcome(catalogs.from, parent, accepted.from);
+  const after = welcome(catalogs.to, parent, accepted.to);
+  const inBoth = (type) =>
+    type === A2UI_TEXT_CHILD ||
+    (Object.hasOwn(catalogs.from, type) && Object.hasOwn(catalogs.to, type));
+  const where = slot ? `the "${slot}" slot` : "it";
+  const what = (type) => (type === A2UI_TEXT_CHILD ? "plain text" : q(type));
+  const place = slot ? { prop: slot } : {};
+  for (const value of before)
+    if (!after.has(value) && inBoth(value))
+      out.push({
+        kind: "child-removed",
+        step: "major",
+        ...place,
+        value,
+        message: `${what(value)} may no longer sit in ${where}`,
+      });
+  for (const value of after)
+    if (!before.has(value) && inBoth(value))
+      out.push({
+        kind: "child-added",
+        step: "minor",
+        ...place,
+        value,
+        message: `${what(value)} may now sit in ${where}`,
+      });
+}
+function wordsOf(entry) {
+  const { stamp: _, titleMaxLength: __, childTypes: ___, parents: ____, slots, ...rest } = entry;
+  const open = Object.entries(slots ?? {}).map(([n, slot]) => [n, { ...slot, accepts: void 0 }]);
+  return { ...rest, slots: Object.fromEntries(open) };
+}
+function compareType(type, catalogs, out) {
+  const a = catalogs.from[type];
+  const b = catalogs.to[type];
+  compareUnknown(a, b, TYPE_KEYS, "", out);
+  if (b.status === "deprecated" && a.status !== "deprecated")
+    out.push({
+      kind: "type-deprecated",
+      step: "patch",
+      ...(b.replacedBy ? { replacedBy: b.replacedBy } : {}),
+      message: `still valid, with a warning${b.replacedBy ? `; use ${q(b.replacedBy)}` : ""}`,
+    });
+  compareLimit("idMaxLength", "most", a.idMaxLength, b.idMaxLength, void 0, out);
+  const [before, after] = [propsOf(a), propsOf(b)];
+  compareMembers(before, after, "", out);
+  for (const name of Object.keys(a.slots ?? {})) {
+    const [x2, y2] = [before.known[name]?.slot, after.known[name]?.slot];
+    if (x2 && y2) comparePlace(catalogs, type, { from: x2.accepts, to: y2.accepts }, name, out);
+  }
+  if (a.children && b.children)
+    comparePlace(catalogs, type, { from: a.childTypes, to: b.childTypes }, void 0, out);
+  else if (a.children)
+    out.push({ kind: "children-removed", step: "major", message: "no longer takes children" });
+  else if (b.children)
+    out.push({ kind: "children-added", step: "minor", message: "now takes children" });
+  for (const value of union(Object.keys(a.events), Object.keys(b.events))) {
+    const [x2, y2] = [own2(a.events, value), own2(b.events, value)];
+    if (x2 && !y2)
+      out.push({
+        kind: "event-removed",
+        step: "major",
+        value,
+        message: `the event ${q(value)} is no longer accepted`,
+      });
+    else if (!x2 && y2)
+      out.push({
+        kind: "event-added",
+        step: "minor",
+        value,
+        message: `the event ${q(value)} is new`,
+      });
+  }
+  if (out.length) return;
+  const [x, y] = [wordsOf(a), wordsOf(b)];
+  const differing = [...union(Object.keys(x), Object.keys(y))].filter((k) => !same(x[k], y[k]));
+  if (differing.length)
+    out.push({
+      kind: "description-changed",
+      step: "patch",
+      message: `the same trees validate; what changed is in: ${differing.join(", ")}`,
+    });
+}
+function compareSurface({ from, to }, out) {
+  const [stampA, stampB] = [a2uiRequiredStamp(from), a2uiRequiredStamp(to)];
+  const stamp = (step, message) => out.push({ kind: "stamp-changed", step, message });
+  if (stampA && stampB) {
+    if (stampA.profile !== stampB.profile)
+      stamp("major", `a tree of ${q(stampA.profile)} is refused by ${q(stampB.profile)}`);
+    else if (
+      !new RegExp(a2uiReadableVersionPattern(stampB.profileVersion)).test(stampA.profileVersion)
+    )
+      stamp("major", `a tree stamped ${stampA.profileVersion} is too new for these rules`);
+  } else if (stampB) stamp("major", "every tree must now name its profile and version");
+  else if (stampA) stamp("minor", "a tree need not name its profile and version");
+  const title = [from, to].map(a2uiTitleMaxLength);
+  compareLimit("titleMaxLength", "most", title[0], title[1], void 0, out);
+  const [rootsA, rootsB] = [a2uiRootTypes(from), a2uiRootTypes(to)];
+  if (rootsA && rootsB) {
+    for (const value of union(rootsA, rootsB)) {
+      if (!Object.hasOwn(from, value) || !Object.hasOwn(to, value)) continue;
+      if (!rootsB.includes(value))
+        out.push({
+          kind: "root-removed",
+          step: "major",
+          value,
+          message: `${q(value)} may no longer be the root`,
+        });
+      else if (!rootsA.includes(value))
+        out.push({
+          kind: "root-added",
+          step: "minor",
+          value,
+          message: `${q(value)} may now be the root`,
+        });
+    }
+  } else if (rootsB)
+    out.push({
+      kind: "composition-rules-added",
+      step: "major",
+      message:
+        "the root, unknown keys beside it and repeated ids are now checked; before, they were not",
+    });
+  else if (rootsA)
+    out.push({
+      kind: "composition-rules-removed",
+      step: "minor",
+      message: "the root, unknown keys beside it and repeated ids are no longer checked",
+    });
+}
+var SEMVER = /^(\d+)\.(\d+)\.(\d+)$/;
+function versionStep(from, to) {
+  const [a, b] = [from, to].map((v) => (SEMVER.exec(v) ?? []).slice(1).map(Number));
+  for (const [i, step] of ["major", "minor", "patch"].entries()) {
+    const [x = 0, y = 0] = [a?.[i], b?.[i]];
+    if (x !== y) return y > x ? step : "backward";
+  }
+  return "none";
+}
+function diffA2uiProfiles(from, to) {
+  const changes = [];
+  const add = (found, type) => {
+    for (const finding of found)
+      changes.push({
+        ...(type !== void 0 ? { type } : {}),
+        ...finding,
+        breaking: finding.step === "major",
+      });
+  };
+  const catalogs = { from: from.components, to: to.components };
+  const surface = [];
+  compareSurface(catalogs, surface);
+  add(surface);
+  for (const type of [...union(Object.keys(from.components), Object.keys(to.components))].sort()) {
+    const before = own2(from.components, type);
+    if (!Object.hasOwn(to.components, type)) {
+      const { replacedBy } = before ?? {};
+      const message = `no longer in the profile${replacedBy ? `; use ${q(replacedBy)}` : ""}`;
+      add(
+        [{ kind: "type-removed", step: "major", message, ...(replacedBy ? { replacedBy } : {}) }],
+        type,
+      );
+    } else if (!before) {
+      add([{ kind: "type-added", step: "minor", message: "new" }], type);
+    } else {
+      const found = [];
+      compareType(type, catalogs, found);
+      add(found, type);
+    }
+  }
+  const requiredStep = STEPS[Math.max(0, ...changes.map((c) => STEPS.indexOf(c.step)))];
+  return {
+    profile: to.profile,
+    from: from.profileVersion,
+    to: to.profileVersion,
+    changes,
+    breaking: requiredStep === "major",
+    requiredStep,
+    versionStep: versionStep(from.profileVersion, to.profileVersion),
   };
 }
 
@@ -9515,7 +10108,9 @@ export {
   buildA2uiProfileSchema,
   buildA2uiSurfaceSchema,
   completeJson,
+  diffA2uiProfiles,
   invalidNodePaths,
+  isProfileVersionStepEnough,
   parseSurfaceJson,
   validateA2uiSurface,
 };
