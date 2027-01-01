@@ -682,9 +682,18 @@ function withRanges(schema, ranges, used, key = "") {
   return out;
 }
 
+/** What a prop's `refersTo` may name (`A2uiReferenceKind` in spec.ts). */
+const REFERENCE_KINDS = ["page", "anchor", "asset"];
+
 /** A prop schema as a profile publishes it: closed at every depth, free strings are `text`. */
 function closedSchema(schema, path, refuse, opts) {
   const out = { ...schema };
+  if (schema.refersTo !== undefined) {
+    if (!REFERENCE_KINDS.includes(schema.refersTo))
+      refuse(path, `has an unknown "refersTo" — use ${REFERENCE_KINDS.join(", ")}`);
+    if (schema.type !== "string" || !schema.pattern)
+      refuse(path, 'has a "refersTo", so it needs "type": "string" and a "pattern"');
+  }
   if (schema.enum) return out;
   if (schema.anyOf) {
     out.anyOf = schema.anyOf.map((alt) => closedSchema(alt, path, refuse, opts));

@@ -19,9 +19,40 @@ import {
   type A2uiError,
   type A2uiNode,
   type A2uiPropSchema,
+  type A2uiReferenceKind,
   type A2uiSlotSchema,
   type A2uiSurfaceSpec,
 } from "./spec";
+
+/**
+ * What exists around the tree, as plain data: what a stored page may refer to. It says what
+ * EXISTS, not what a reader may see; permission stays with the host.
+ */
+export interface A2uiSiteContext {
+  /** Every page of the site, the one being checked included. */
+  pages: readonly {
+    id: string;
+    /** For the host's own use; not checked. */
+    route?: string;
+    /** The element ids on the page that a link may point at. */
+    anchors: readonly string[];
+  }[];
+  /** Every asset the tree may refer to, by id. `kind` is for the host's own use; not checked. */
+  assets: Readonly<Record<string, { kind?: string }>>;
+  /**
+   * The `id` of the page being checked. Its anchors are read from the tree, not from `pages`,
+   * so a link from a page to itself sees the ids it has now.
+   */
+  currentPage?: string;
+}
+
+export interface A2uiValidateOptions {
+  /** Turns on the reference checks. */
+  context?: A2uiSiteContext;
+}
+
+/** `"checked"`: every prop marked `refersTo` was looked up. `"not-run"`: none was. */
+export type A2uiReferenceStatus = "checked" | "not-run";
 
 export type A2uiValidation =
   // `errors` means exactly what it always meant — blocking issues only, so
@@ -33,8 +64,17 @@ export type A2uiValidation =
   // double, a wrapper) doesn't break on the new field — `validateA2uiSurface` itself ALWAYS
   // sets it (empty array when there are none). A result read straight from `validateA2uiSurface`
   // may keep reading `.warnings` directly; anything else should read `result.warnings ?? []`.
-  | { ok: true; spec: A2uiSurfaceSpec; errors: []; warnings?: A2uiError[] }
-  | { ok: false; spec: A2uiSurfaceSpec | null; errors: A2uiError[]; warnings?: A2uiError[] };
+  (
+    | { ok: true; spec: A2uiSurfaceSpec; errors: []; warnings?: A2uiError[] }
+    | { ok: false; spec: A2uiSurfaceSpec | null; errors: A2uiError[]; warnings?: A2uiError[] }
+  ) & {
+    /**
+     * Did the reference checks run? Without a `context` a profile says `"not-run"`: `ok` then
+     * means well formed, not that its links and assets exist. Absent for the general catalog
+     * checked without a context, which promises nothing about links.
+     */
+    references?: A2uiReferenceStatus;
+  };
 
 type Report = (e: Omit<A2uiError, "node">) => void;
 
@@ -141,8 +181,19 @@ function tooDeep(value: unknown, up: Trail | undefined, path: string, report: Re
   return Boolean(message);
 }
 
+/** What the walk collects, to check once the whole tree is known. */
+interface Found {
+  ids: { id: string; path: string; node: string }[];
+  refs: { kind: A2uiReferenceKind; value: string; page: unknown; path: string; node: string }[];
+}
+
 /** Where a value's findings go, plus what a nested node needs. */
 interface Sink {
+  /** The path of the node that owns the value. */
+  node: string;
+  found: Found;
+  /** The value of the page reference beside this one. */
+  page?: unknown;
   report: Report;
   warn: Report;
   errors: A2uiError[];
@@ -163,6 +214,7 @@ function warnDeprecated(name: string, schema: A2uiPropSchema, path: string, warn
 /** Findings gathered for one alternative; an empty `node` means "the node being checked". */
 interface Trial {
   alt: A2uiPropSchema;
+  found: Found;
   errors: A2uiError[];
   warnings: A2uiError[];
 }
@@ -171,20 +223,22 @@ function tryAlternative(
   value: unknown,
   alt: A2uiPropSchema,
   path: string,
-  catalog: A2uiCatalogSchema,
+  outer: Sink,
   up?: Trail,
 ): Trial {
   const errors: A2uiError[] = [];
   const warnings: A2uiError[] = [];
+  const found: Found = { ids: [], refs: [] };
   const sink: Sink = {
+    ...outer,
+    found,
     report: (e) => errors.push({ ...e, node: "" }),
     warn: (e) => warnings.push({ ...e, node: "" }),
     errors,
     warnings,
-    catalog,
   };
   checkValue(value, alt, path, sink, up);
-  return { alt, errors, warnings };
+  return { alt, found, errors, warnings };
 }
 
 /** Does `alt` carry a one-value tag (`kind: "line"`) that `value` contradicts? */
@@ -245,6 +299,15 @@ function noMatchErrors(
   );
 }
 
+/** The value of the prop in `schemas` that names a page: the page an anchor beside it is on. */
+function namedPage(
+  schemas: Record<string, A2uiPropSchema>,
+  values: Record<string, unknown>,
+): unknown {
+  const name = Object.keys(schemas).find((key) => schemas[key]?.refersTo === "page");
+  return name === undefined ? undefined : own(values, name);
+}
+
 function checkValue(
   value: unknown,
   schema: A2uiPropSchema,
@@ -252,8 +315,11 @@ function checkValue(
   sink: Sink,
   up?: Trail,
 ): void {
-  const { report, warn, errors, warnings, catalog } = sink;
+  const { report, warn, errors, warnings, catalog, found } = sink;
   if (tooDeep(value, up, path, report)) return;
+  if (schema.refersTo && typeof value === "string") {
+    found.refs.push({ kind: schema.refersTo, value, page: sink.page, path, node: sink.node });
+  }
   if (schema.enum) {
     if (!schema.enum.includes(value as string | number)) {
       report({
@@ -272,7 +338,7 @@ function checkValue(
     const tagged = schema.anyOf.filter((alt) => !tagMismatch(value, alt));
     const trials: Trial[] = [];
     for (const alt of tagged) {
-      const trial = tryAlternative(value, alt, path, catalog, up);
+      const trial = tryAlternative(value, alt, path, sink, up);
       trials.push(trial);
       if (trial.errors.length) continue;
       if (alt.deprecated) warnDeprecated(path.slice(path.lastIndexOf(".") + 1), alt, path, warn);
@@ -280,6 +346,8 @@ function checkValue(
         if (w.node) warnings.push(w);
         else warn(w);
       }
+      for (const id of trial.found.ids) found.ids.push(id);
+      for (const ref of trial.found.refs) found.refs.push(ref);
       return;
     }
     for (const e of noMatchErrors(value, schema.anyOf, trials, path)) {
@@ -350,6 +418,7 @@ function checkValue(
       }
       const { properties, additionalProperties } = schema;
       if (!properties && !additionalProperties) break;
+      const fields: Sink = { ...sink, page: namedPage(properties ?? {}, value) };
       // A closed set of named sub-fields (e.g. `{ aspect }` / `{ base, medium?, narrow? }`)
       // — an unlisted key is refused, same as the surface's own
       // `additionalProperties: false` — unless the schema types its open keys.
@@ -359,9 +428,9 @@ function checkValue(
         const keyPath = `${path}.${key}`;
         if (sub) {
           if (sub.deprecated) warnDeprecated(key, sub, keyPath, warn);
-          checkValue(item, sub, keyPath, sink, below(value, up));
+          checkValue(item, sub, keyPath, fields, below(value, up));
         } else if (additionalProperties) {
-          checkValue(item, additionalProperties, keyPath, sink, below(value, up));
+          checkValue(item, additionalProperties, keyPath, fields, below(value, up));
         } else {
           report({
             path: keyPath,
@@ -388,7 +457,8 @@ function checkValue(
       items.forEach((item, i) => {
         const p = Array.isArray(value) ? `${path}[${i}]` : path;
         if (typeof item === "string" || typeof item === "number") return;
-        if (isA2uiElement(item)) return checkNode(item, p, errors, warnings, catalog, around);
+        if (isA2uiElement(item))
+          return checkNode(item, p, errors, warnings, catalog, found, around);
         report({
           path: p,
           code: "invalid-value",
@@ -454,7 +524,7 @@ function checkSlot(
   sink: Sink,
   up?: Trail,
 ): void {
-  const { report, errors, warnings, catalog } = sink;
+  const { report, errors, warnings, catalog, found } = sink;
   const items = Array.isArray(value) ? value : [value];
   if (slot.max !== undefined && items.length > slot.max) {
     report({
@@ -470,6 +540,7 @@ function checkSlot(
       errors,
       warnings,
       catalog,
+      found,
       up,
       place,
     ),
@@ -482,6 +553,7 @@ function checkNode(
   errors: A2uiError[],
   warnings: A2uiError[],
   catalog: A2uiCatalogSchema,
+  found: Found,
   up?: Trail,
   place?: Place,
 ): void {
@@ -503,6 +575,7 @@ function checkNode(
     });
     return;
   }
+  if (typeof node.id === "string") found.ids.push({ id: node.id, path: `${path}.id`, node: path });
   const entry: A2uiCatalogTypeSchema | undefined = own(catalog, node.type);
   if (!entry) {
     report({
@@ -544,6 +617,8 @@ function checkNode(
       }
     }
     if (props) {
+      const page = namedPage(entry.props, props);
+      const sink: Sink = { report, warn, errors, warnings, catalog, node: path, found, page };
       for (const [name, value] of Object.entries(props)) {
         const slot = own(slots, name);
         if (slot) {
@@ -553,7 +628,7 @@ function checkNode(
             slot,
             `${path}.props.${name}`,
             { parent: node.type, accepts: slot.accepts, slot: name, maxLength: slot.maxLength },
-            { report, warn, errors, warnings, catalog },
+            sink,
             inside,
           );
           continue;
@@ -568,7 +643,6 @@ function checkNode(
           continue;
         }
         if (schema.deprecated) warnDeprecated(name, schema, `${path}.props.${name}`, warn);
-        const sink: Sink = { report, warn, errors, warnings, catalog };
         checkValue(value, schema, `${path}.props.${name}`, sink, inside);
       }
     }
@@ -588,7 +662,7 @@ function checkNode(
       });
     } else {
       node.children.forEach((child, i) =>
-        checkNode(child, `${path}.children[${i}]`, errors, warnings, catalog, inside, {
+        checkNode(child, `${path}.children[${i}]`, errors, warnings, catalog, found, inside, {
           parent: node.type,
           accepts: entry.childTypes,
         }),
@@ -614,11 +688,66 @@ function checkNode(
   }
 }
 
+/** An `id` names one element of a page; every later use is reported. */
+function checkIds({ ids }: Found, errors: A2uiError[]): void {
+  const first = new Map<string, string>();
+  for (const { id, path, node } of ids) {
+    const before = first.get(id);
+    if (before === undefined) {
+      first.set(id, node);
+      continue;
+    }
+    const message = `${show(id)} is already the id of ${before}`;
+    errors.push({ path, node, code: "duplicate-id", message });
+  }
+}
+
+/** Looks up every reference. One whose value was refused already is left at that. */
+function checkReferences(
+  { ids, refs }: Found,
+  context: A2uiSiteContext,
+  errors: A2uiError[],
+): void {
+  const refused = new Set(errors.map((e) => e.path));
+  const pages = new Map(context.pages.map((page) => [page.id, page]));
+  const here = new Set(ids.map(({ id }) => id));
+  for (const { kind, value, page, path, node } of refs) {
+    if (refused.has(path)) continue;
+    const name = show(value);
+    const missing = (message: string) =>
+      errors.push({ path, node, code: `unknown-${kind}`, message });
+    if (kind === "page") {
+      if (!pages.has(value)) missing(`the site has no page ${name}`);
+    } else if (kind === "asset") {
+      if (!own(context.assets, value)) missing(`there is no asset ${name}`);
+    } else if (page === undefined || page === context.currentPage) {
+      if (!here.has(value)) missing(`no element on this page has the id ${name}`);
+    } else {
+      // A page that does not exist is reported itself; its anchors say nothing new.
+      const target = typeof page === "string" ? pages.get(page) : undefined;
+      if (target && !target.anchors.includes(value))
+        missing(`page ${show(page)} has no anchor ${name}`);
+    }
+  }
+}
+
 /**
  * Validate an untrusted value (a parsed tool result, a streamed JSON prefix)
- * against `catalog`. `ok: false` carries every problem found, in document order.
+ * against `catalog`. `ok: false` carries every problem found, in document order; repeated
+ * ids and references to things that do not exist follow, as they need the whole tree.
+ *
+ * `options.context` turns on the reference checks; `references` on the result says whether
+ * they ran.
  */
-export function validateA2uiSurface(input: unknown, catalog: A2uiCatalogSchema): A2uiValidation {
+export function validateA2uiSurface(
+  input: unknown,
+  catalog: A2uiCatalogSchema,
+  { context }: A2uiValidateOptions = {},
+): A2uiValidation {
+  const roots = a2uiRootTypes(catalog);
+  const status = (ran: boolean): { references?: A2uiReferenceStatus } =>
+    context || roots ? { references: ran ? "checked" : "not-run" } : {};
+  const found: Found = { ids: [], refs: [] };
   const errors: A2uiError[] = [];
   const warnings: A2uiError[] = [];
   const report: Report = (e) => errors.push({ ...e, node: "root" });
@@ -635,6 +764,7 @@ export function validateA2uiSurface(input: unknown, catalog: A2uiCatalogSchema):
         },
       ],
       warnings: [],
+      ...status(false),
     };
   }
   if (input.a2ui !== A2UI_VERSION) {
@@ -649,7 +779,6 @@ export function validateA2uiSurface(input: unknown, catalog: A2uiCatalogSchema):
   } else if (input.title !== undefined) {
     checkLength(input.title, a2uiTitleMaxLength(catalog), "title", report);
   }
-  const roots = a2uiRootTypes(catalog);
   if (roots) {
     // A catalog that declares its roots is closed at the envelope too.
     for (const key of Object.keys(input)) {
@@ -676,12 +805,15 @@ export function validateA2uiSurface(input: unknown, catalog: A2uiCatalogSchema):
           : "this catalog has no root type, so it accepts no surface",
       });
     }
-    checkNode(input.root, "root", errors, warnings, catalog);
+    checkNode(input.root, "root", errors, warnings, catalog, found);
   }
+  if (roots) checkIds(found, errors);
+  if (context) checkReferences(found, context, errors);
+  const references = status(Boolean(context));
   const spec = input as unknown as A2uiSurfaceSpec;
   return errors.length
-    ? { ok: false, spec, errors, warnings }
-    : { ok: true, spec, errors: [], warnings };
+    ? { ok: false, spec, errors, warnings, ...references }
+    : { ok: true, spec, errors: [], warnings, ...references };
 }
 
 /**

@@ -97,6 +97,9 @@ export type A2uiPropType =
   | "object"
   | "any";
 
+/** What a marked prop points at. An anchor is an element's `id` on a page. */
+export type A2uiReferenceKind = "page" | "anchor" | "asset";
+
 export interface A2uiPropSchema {
   type: A2uiPropType;
   /** Closed set of allowed values (strings or numbers); `type` is then informational. */
@@ -142,6 +145,13 @@ export interface A2uiPropSchema {
   pattern?: string;
   /** For `type: "string"` and `"text"`: the most characters. */
   maxLength?: number;
+  /**
+   * The string names a page, an anchor or an asset: with a `context`, `validateA2uiSurface`
+   * reports one that does not exist. An anchor is on the page named by the `"page"` prop
+   * beside it (in the same object, not further out), or on the page being checked when there
+   * is none. In a list, mark the `items`.
+   */
+  refersTo?: A2uiReferenceKind;
   /** For `type: "number"`: the smallest value. */
   minimum?: number;
   /** For `type: "number"`: the largest value. */
@@ -280,6 +290,12 @@ export type A2uiErrorCode =
   | "too-many-in-slot"
   /** Nested deeper than `A2UI_MAX_DEPTH`; nothing below the path was checked. */
   | "too-deep"
+  /** An element `id` used before on the page. Only under a catalog with composition rules. */
+  | "duplicate-id"
+  /** A reference (`refersTo`) the `context` does not know. */
+  | "unknown-page"
+  | "unknown-anchor"
+  | "unknown-asset"
   | "deprecated-prop";
 
 export interface A2uiError {

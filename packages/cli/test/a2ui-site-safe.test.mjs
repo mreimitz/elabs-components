@@ -78,6 +78,13 @@ test("the published site-safe set has no open prop, no way to style and no free 
   assert.doesNotMatch(text, /"style":\{(?!"type":"string","enum")/);
 });
 
+test("a prop's `refersTo` reaches the built profile, nested too", () => {
+  const asset = { type: "string", pattern: "^ws/", refersTo: "asset" };
+  const src = { type: "object", properties: { asset } };
+  const built = build({ Hero: hero({ slots: {}, props: { src } }) });
+  assert.deepEqual(built.Hero.props.src.properties.asset, asset);
+});
+
 test("limits reach every entry, and ranges every number of a nested prop", () => {
   const built = build({});
   for (const [type, entry] of Object.entries(built)) assert.equal(entry.idMaxLength, 128, type);
@@ -134,6 +141,14 @@ test("an entry that leaves something open or contradictory stops the build", () 
       /"Hero\.ratio" has a range for "size", which is no number/,
     ],
     [{ children: true }, /takes children, but no entry names it as a parent/],
+    [
+      { props: { to: { type: "string", pattern: "^x$", refersTo: "pages" } } },
+      /"Hero\.to" has an unknown "refersTo" — use page, anchor, asset/,
+    ],
+    [
+      { props: { to: { type: "string", refersTo: "page" } } },
+      /"Hero\.to" has a "refersTo", so it needs "type": "string" and a "pattern"/,
+    ],
   ];
   for (const [extra, message] of refused)
     assert.throws(
@@ -184,6 +199,33 @@ test("brand-ui a2ui --profile site-safe: schema, catalog and validate", () => {
     assert.equal(validate(card).status, 0);
     assert.equal(validate(card, "--profile", "site-safe").status, 1);
     assert.equal(validate({ type: "Page" }, "--profile", "site-safe").status, 0);
+
+    // --context: the site's pages and assets (#658).
+    const site = join(dir, "site.json");
+    const withContext = (context, ...args) => {
+      writeFileSync(site, JSON.stringify(context));
+      return run("validate", file, "--context", site, ...args);
+    };
+    const profile = ["--profile", "site-safe"];
+    const context = { pages: [{ id: "home", anchors: [] }], assets: {} };
+    const status = (result) => JSON.parse(result.stdout).references;
+    assert.equal(status(validate({ type: "Page" }, ...profile)), "not-run");
+    assert.equal(status(validate({ type: "Stack" })), undefined);
+    assert.equal(status(withContext(context, ...profile, "--json")), "checked");
+    assert.match(run("validate", file, ...profile).stdout, /were not checked: pass --context/);
+    assert.doesNotMatch(withContext(context, ...profile).stdout, /not checked/);
+    for (const [bad, message] of [
+      [{ assets: {} }, /needs "pages"/],
+      [{ pages: [{ id: "home" }], assets: {} }, /needs "pages"/],
+      [{ pages: [] }, /needs "assets"/],
+    ]) {
+      const result = withContext(bad, ...profile);
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, message);
+    }
+    assert.match(withContext(context).stderr, /--context goes with validate and --profile/);
+    assert.match(run("validate", file, ...profile, "--context").stderr, /needs a <file>/);
+    assert.match(run("validate", file, ...profile, "--context=nope.json").stderr, /not found/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

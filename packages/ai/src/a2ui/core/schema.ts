@@ -194,9 +194,10 @@ export function buildA2uiProfileSchema({
 /**
  * Build the JSON Schema document for `catalog`. Deterministic: sorted types.
  *
- * One rule is missing from the document: JSON Schema cannot limit how deep a recursive
- * structure nests, so only `validateA2uiSurface` enforces `A2UI_MAX_DEPTH`. A host that
- * checks untrusted trees with the published schema alone needs its own depth limit first.
+ * Only `validateA2uiSurface` enforces what JSON Schema cannot express. It cannot limit how
+ * deep a recursive structure nests (`A2UI_MAX_DEPTH`): a host that checks untrusted trees
+ * with the published schema alone needs its own depth limit first. Nor can it see a repeated
+ * element `id`, or whether a page, an anchor or an asset exists (`refersTo`).
  */
 export function buildA2uiSurfaceSchema(
   catalog: A2uiCatalogSchema,
