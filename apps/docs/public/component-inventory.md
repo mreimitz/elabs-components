@@ -21,7 +21,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | `@elabs-ai/components-flow` | packages/flow | 49 | 8 | Branded React Flow canvas, nodes, edges, controls, inspector. |
 | `@elabs-ai/components-maps` | packages/maps | 33 | 7 | MapLibre GL maps: MapCanvas, markers, popups, controls, routes, arcs, GeoJSON, clusters. |
 | `@elabs-ai/components-charts` | packages/charts | 272 | 59 | MetricCard, MetricGrid, ChartCard, ChartFrame (expand/flip/download). |
-| `@elabs-ai/components-marketing` | packages/marketing | 9 | 0 | Hero, FeatureGrid, UseCaseCard, StatsBand, CTASection, LogoStrip. |
+| `@elabs-ai/components-marketing` | packages/marketing | 10 | 0 | Hero, FeatureGrid, UseCaseCard, StatsBand, CTASection, LogoStrip. |
 | `@elabs-ai/components-editor` | packages/editor | 8 | 1 | Token-themed Monaco editor: CodeEditor, DiffEditor, CodeWorkspace. |
 | `@elabs-ai/components-viewer` | packages/viewer | 19 | 2 | FileViewer — any file (image, audio, video, text, code, JSON, CSV, markdown, PDF, docx, pptx, xlsx) via a pluggable adapter registry. |
 | `@elabs-ai/components-terminal` | packages/terminal | 31 | 1 | Terminal surfaces: shell/agent output and coding-agent CLI look-alikes. |
@@ -1573,6 +1573,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | GatesBand | component |  | `@elabs-ai/components-marketing` | A marketing band listing the quality gates a release passes, each with its status. |
 | Hero | component |  | `@elabs-ai/components-marketing` | Above-the-fold marketing headline, subcopy and the primary call to action. |
 | LogoStrip | component |  | `@elabs-ai/components-marketing` |  |
+| MARKETING_A2UI_BINDINGS | component |  | `@elabs-ai/components-marketing` |  |
 | StatsBand | component |  | `@elabs-ai/components-marketing` |  |
 | TrustStrip | component |  | `@elabs-ai/components-marketing` |  |
 | UseCaseCard | component |  | `@elabs-ai/components-marketing` |  |

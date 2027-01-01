@@ -64,6 +64,7 @@ describe("what a host may add", () => {
       childTypes: [
         "AssetFrame",
         "AutoChart",
+        "Hero",
         "Image",
         "RichText",
         "Section",
@@ -253,8 +254,8 @@ describe("what a host may not do", () => {
     ],
     [
       "an allowed type that is not there",
-      () => define({}, { allow: ["AssetFrame", "Hero"] }),
-      /"Hero" is in "allow", but not in the profile/,
+      () => define({}, { allow: ["AssetFrame", "Slider"] }),
+      /"Slider" is in "allow", but not in the profile/,
     ],
     [
       "constructor as an allowed type",

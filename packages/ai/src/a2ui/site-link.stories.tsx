@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { CHARTS_A2UI_BINDINGS } from "@elabs-ai/components-charts";
+import { MARKETING_A2UI_BINDINGS } from "@elabs-ai/components-marketing";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 
 import { A2uiSurface } from "./a2ui-surface";
@@ -27,7 +28,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const catalog = createA2uiCatalog(
-  { ...SITE_SAFE_UI_BINDINGS, ...CHARTS_A2UI_BINDINGS },
+  { ...SITE_SAFE_UI_BINDINGS, ...MARKETING_A2UI_BINDINGS, ...CHARTS_A2UI_BINDINGS },
   SITE_SAFE_PROFILE.components,
 );
 

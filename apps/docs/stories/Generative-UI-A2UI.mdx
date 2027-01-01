@@ -1,6 +1,7 @@
 import { Canvas, Meta } from "@storybook/addon-docs/blocks";
 import * as A2uiStories from "../../../packages/ai/src/a2ui/a2ui-surface.stories";
 import * as SiteFrameStories from "../../../packages/ai/src/a2ui/site-frame.stories";
+import * as SiteSectionsStories from "../../../packages/ai/src/a2ui/site-sections.stories";
 import * as SiteLinkStories from "../../../packages/ai/src/a2ui/site-link.stories";
 import * as RichTextStories from "../../../packages/ai/src/a2ui/rich-text.stories";
 import * as SiteImageStories from "../../../packages/ai/src/a2ui/site-image.stories";
@@ -219,13 +220,14 @@ the slot's name, as one node or a list.
 import { A2uiSurface, SITE_SAFE_UI_BINDINGS, createA2uiCatalog } from "@elabs-ai/components-ai";
 import { SITE_SAFE_PROFILE, validateA2uiSurface } from "@elabs-ai/components-ai/a2ui/core";
 import { CHARTS_A2UI_BINDINGS } from "@elabs-ai/components-charts";
+import { MARKETING_A2UI_BINDINGS } from "@elabs-ai/components-marketing";
 
 // On the server: this entry runs in Node without React.
 const result = validateA2uiSurface(tree, SITE_SAFE_PROFILE.components);
 
 // In the editor.
 const catalog = createA2uiCatalog(
-  { ...SITE_SAFE_UI_BINDINGS, ...CHARTS_A2UI_BINDINGS },
+  { ...SITE_SAFE_UI_BINDINGS, ...CHARTS_A2UI_BINDINGS, ...MARKETING_A2UI_BINDINGS },
   SITE_SAFE_PROFILE.components,
 );
 <A2uiSurface surface={tree} catalog={catalog} />;
@@ -324,7 +326,12 @@ validateA2uiSurface(tree, profile.components);
 
 // In the editor: one component per host type.
 const catalog = createA2uiCatalog(
-  { ...SITE_SAFE_UI_BINDINGS, ...CHARTS_A2UI_BINDINGS, "atlas:AtlasChart": AtlasChart },
+  {
+    ...SITE_SAFE_UI_BINDINGS,
+    ...CHARTS_A2UI_BINDINGS,
+    ...MARKETING_A2UI_BINDINGS,
+    "atlas:AtlasChart": AtlasChart,
+  },
   profile.components,
 );
 ```
@@ -612,6 +619,31 @@ around it. Its `id` is the `anchor` of a link, and the sticky header does not co
 
 In code you write yourself, use the same parts from `@elabs-ai/components-ui` with plain addresses:
 `SiteHeader`, `SiteNav`, `SiteFooter` and `Section`, in a `SiteShell`.
+
+### Marketing sections
+
+`Hero`, `FeatureGrid`, `StatsBand` and `CTASection` come from `@elabs-ai/components-marketing`. Install
+it at the same version as the other packages, give Tailwind its classes, and add
+`MARKETING_A2UI_BINDINGS` to the catalog, as in the first example above:
+
+```css
+@source "../node_modules/@elabs-ai/components-marketing/dist";
+```
+
+`createA2uiCatalog` throws when a block of the profile has no component. An app that wants no marketing
+sections leaves them out of its profile with `defineSiteProfile` and `allow`.
+
+- **`Hero` sits on the page itself**, because it is a full-width band. The other three sit in a
+  `Section`, which gives them their width and the space around them.
+- **Headings.** `Hero` has the level-1 heading of the page. `CTASection` has one of level 2, like a
+  `Section`, and each point of a `FeatureGrid` one of level 3. So give the `Section` around a
+  `FeatureGrid` a `title`, and the one around a `CTASection` none.
+- **Slots.** `actions` takes up to two `SiteLink` blocks. `media` of a `Hero` takes one `Image`, or one
+  `AssetFrame` with a chart or an embed of your own.
+- **An icon** is one name from a closed list, which the schema holds. There is no way to send one.
+- **Nothing animates**, and there is no prop for it.
+
+<Canvas of={SiteSectionsStories.WholePage} />
 
 ### Data from your own tables
 

@@ -48,7 +48,7 @@
         }
       },
       "children": true,
-      "parents": ["Page", "Section"],
+      "parents": ["Page", "Section", "Hero"],
       "idMaxLength": 128,
       "events": {},
       "guidance": {
@@ -3604,6 +3604,274 @@
         }
       }
     },
+    "CTASection": {
+      "status": "approved",
+      "phase": "mvp",
+      "source": "@elabs-ai/components-marketing",
+      "summary": "A panel in the theme's primary colour with a heading, a sentence and up to two links: what to do next.",
+      "rendering": "server",
+      "props": {
+        "description": {
+          "type": "text",
+          "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          "maxLength": 500,
+          "description": "One or two sentences under the heading."
+        },
+        "title": {
+          "type": "text",
+          "required": true,
+          "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          "maxLength": 160,
+          "description": "The heading."
+        }
+      },
+      "commonProps": false,
+      "slots": {
+        "actions": {
+          "accepts": ["SiteLink"],
+          "max": 2,
+          "description": "Links under the text."
+        }
+      },
+      "children": false,
+      "parents": ["Section"],
+      "idMaxLength": 128,
+      "events": {},
+      "guidance": {
+        "use": "Close a page with the one thing the reader should do next.",
+        "avoid": [
+          "More than one on a page",
+          "A `Section` with a \"brand\" tone around it",
+          "Invented urgency"
+        ],
+        "rules": [
+          "Put it in a `Section` of its own without a `title`: it has its own level-2 heading.",
+          "Make its main link a \"secondary\" button: a \"default\" one has the colour of the panel."
+        ],
+        "example": {
+          "type": "CTASection",
+          "props": {
+            "title": "Start with a free month",
+            "description": "No card needed.",
+            "actions": {
+              "type": "SiteLink",
+              "props": {
+                "to": {
+                  "page": "sign-up"
+                },
+                "label": "Start free",
+                "variant": "secondary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "FeatureGrid": {
+      "status": "approved",
+      "phase": "mvp",
+      "source": "@elabs-ai/components-marketing",
+      "summary": "A grid of short points, each with a title, a sentence and an optional icon. One column on a phone.",
+      "rendering": "server",
+      "props": {
+        "columns": {
+          "type": "number",
+          "enum": [2, 3, 4],
+          "description": "The most columns on a wide screen."
+        },
+        "features": {
+          "type": "array",
+          "required": true,
+          "minItems": 1,
+          "maxItems": 12,
+          "description": "The points, in reading order.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "text",
+                "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                "maxLength": 80
+              },
+              "description": {
+                "type": "text",
+                "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                "maxLength": 300
+              },
+              "icon": {
+                "type": "string",
+                "enum": [
+                  "bell",
+                  "book-open",
+                  "calendar",
+                  "chart-column",
+                  "check",
+                  "clock",
+                  "cloud",
+                  "code",
+                  "credit-card",
+                  "database",
+                  "file-text",
+                  "globe",
+                  "layers",
+                  "lightbulb",
+                  "lock",
+                  "mail",
+                  "map-pin",
+                  "package",
+                  "search",
+                  "settings",
+                  "shield-check",
+                  "trending-up",
+                  "users",
+                  "zap"
+                ],
+                "description": "A decorative icon above the title, by name."
+              }
+            },
+            "requiredProperties": ["title", "description"]
+          }
+        },
+        "ruled": {
+          "type": "boolean",
+          "description": "Draw dashed lines between the points instead of a gap."
+        }
+      },
+      "commonProps": false,
+      "slots": {},
+      "children": false,
+      "parents": ["Section"],
+      "idMaxLength": 128,
+      "events": {},
+      "guidance": {
+        "use": "Show two to six parallel points, such as what a product does.",
+        "avoid": [
+          "Steps in an order, which a list in a `RichText` shows better",
+          "A point that needs more than two sentences"
+        ],
+        "rules": [
+          "Give the `Section` around it a `title`: the titles of the points are level-3 headings below it.",
+          "Pick `columns` so that the last row is full.",
+          "Give every point an icon or none."
+        ],
+        "example": {
+          "type": "FeatureGrid",
+          "props": {
+            "columns": 2,
+            "features": [
+              {
+                "title": "Hourly forecasts",
+                "description": "Every container gets a new arrival time each hour.",
+                "icon": "clock"
+              },
+              {
+                "title": "Alerts",
+                "description": "Your team hears of a delay before the customer does.",
+                "icon": "bell"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "Hero": {
+      "status": "approved",
+      "phase": "mvp",
+      "source": "@elabs-ai/components-marketing",
+      "summary": "The opening of a page: the page's main heading, a sentence or two, up to two links and a picture beside them.",
+      "rendering": "server",
+      "props": {
+        "description": {
+          "type": "text",
+          "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          "maxLength": 500,
+          "description": "One or two sentences under the heading."
+        },
+        "eyebrow": {
+          "type": "text",
+          "description": "A few words above the heading.",
+          "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          "maxLength": 60
+        },
+        "title": {
+          "type": "text",
+          "required": true,
+          "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          "maxLength": 160,
+          "description": "The main heading of the page."
+        }
+      },
+      "commonProps": false,
+      "slots": {
+        "actions": {
+          "accepts": ["SiteLink"],
+          "max": 2,
+          "description": "Links under the text."
+        },
+        "media": {
+          "accepts": ["Image", "AssetFrame"],
+          "max": 1,
+          "description": "Beside the text, and below it on a narrow screen. Without it the text is centred."
+        }
+      },
+      "children": false,
+      "parents": ["Page"],
+      "idMaxLength": 128,
+      "events": {},
+      "guidance": {
+        "use": "Open a page that presents something, such as the home page.",
+        "avoid": [
+          "A second hero on a page",
+          "A hero inside a section",
+          "A headline of general praise"
+        ],
+        "rules": [
+          "Put it first on the page. Its title is the page's only level-1 heading.",
+          "Say in the title what the reader gets; leave the details to the sections below.",
+          "Make the main link a \"default\" button and the other one an \"outline\" button.",
+          "Put a chart in `media` inside an `AssetFrame`."
+        ],
+        "example": {
+          "type": "Hero",
+          "props": {
+            "title": "Arrival times you can plan with",
+            "description": "A forecast for every container, updated each hour.",
+            "actions": [
+              {
+                "type": "SiteLink",
+                "props": {
+                  "to": {
+                    "page": "sign-up"
+                  },
+                  "label": "Start free",
+                  "variant": "default"
+                }
+              },
+              {
+                "type": "SiteLink",
+                "props": {
+                  "to": {
+                    "page": "pricing"
+                  },
+                  "label": "See pricing",
+                  "variant": "outline"
+                }
+              }
+            ],
+            "media": {
+              "type": "Image",
+              "props": {
+                "src": {
+                  "asset": "ws/harbour"
+                },
+                "alt": "Containers on a quay",
+                "aspectRatio": 1.5
+              }
+            }
+          }
+        }
+      }
+    },
     "Image": {
       "status": "approved",
       "phase": "mvp",
@@ -3654,7 +3922,7 @@
       "commonProps": false,
       "slots": {},
       "children": false,
-      "parents": ["Page", "Section", "AssetFrame"],
+      "parents": ["Page", "Section", "AssetFrame", "Hero"],
       "idMaxLength": 128,
       "events": {},
       "guidance": {
@@ -3722,7 +3990,7 @@
           ]
         }
       },
-      "childTypes": ["AssetFrame", "AutoChart", "Image", "RichText", "Section", "SiteLink"]
+      "childTypes": ["AssetFrame", "AutoChart", "Hero", "Image", "RichText", "Section", "SiteLink"]
     },
     "RichText": {
       "status": "approved",
@@ -3876,7 +4144,15 @@
           ]
         }
       },
-      "childTypes": ["AssetFrame", "AutoChart", "Image", "RichText"]
+      "childTypes": [
+        "AssetFrame",
+        "AutoChart",
+        "CTASection",
+        "FeatureGrid",
+        "Image",
+        "RichText",
+        "StatsBand"
+      ]
     },
     "SiteFooter": {
       "status": "approved",
@@ -4691,7 +4967,7 @@
       "commonProps": false,
       "slots": {},
       "children": false,
-      "parents": ["Page", "Section"],
+      "parents": ["Page", "Section", "Hero", "CTASection"],
       "idMaxLength": 128,
       "events": {},
       "guidance": {
@@ -4715,6 +4991,79 @@
             },
             "label": "See pricing",
             "variant": "default"
+          }
+        }
+      }
+    },
+    "StatsBand": {
+      "status": "approved",
+      "phase": "mvp",
+      "source": "@elabs-ai/components-marketing",
+      "summary": "A band of headline figures, each with a label. One column on a phone, four on a wider screen.",
+      "rendering": "server",
+      "props": {
+        "stats": {
+          "type": "array",
+          "required": true,
+          "minItems": 1,
+          "maxItems": 8,
+          "description": "The figures, in reading order.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "text",
+                "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                "maxLength": 24
+              },
+              "label": {
+                "type": "text",
+                "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                "maxLength": 80
+              }
+            },
+            "requiredProperties": ["value", "label"]
+          }
+        }
+      },
+      "commonProps": false,
+      "slots": {},
+      "children": false,
+      "parents": ["Section"],
+      "idMaxLength": 128,
+      "events": {},
+      "guidance": {
+        "use": "Show a few figures that carry the message of a page.",
+        "avoid": [
+          "Figures a reader should compare, which an `AutoChart` shows",
+          "A figure without a source on the page or behind a link"
+        ],
+        "rules": [
+          "Use four figures: that fills the row.",
+          "Write the value with its unit, such as \"98 %\" or \"2.4 h\".",
+          "Say in the label what is counted and for when."
+        ],
+        "example": {
+          "type": "StatsBand",
+          "props": {
+            "stats": [
+              {
+                "value": "412",
+                "label": "Customers in 2026"
+              },
+              {
+                "value": "98 %",
+                "label": "Forecasts within an hour"
+              },
+              {
+                "value": "61",
+                "label": "Ports covered"
+              },
+              {
+                "value": "24 h",
+                "label": "Notice of a delay"
+              }
+            ]
           }
         }
       }

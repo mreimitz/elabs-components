@@ -1,4 +1,5 @@
 import { CHARTS_A2UI_BINDINGS } from "@elabs-ai/components-charts";
+import { MARKETING_A2UI_BINDINGS } from "@elabs-ai/components-marketing";
 import { render, screen } from "@testing-library/react";
 import Ajv2020 from "ajv/dist/2020";
 import type { ReactNode } from "react";
@@ -683,7 +684,11 @@ it("a value with thousands of unknown keys is refused in linear time", () => {
 describe("rendering", () => {
   const siteCatalog = () =>
     createA2uiCatalog(
-      { ...SITE_SAFE_UI_BINDINGS, AutoChart: () => <svg data-testid="chart" /> },
+      {
+        ...SITE_SAFE_UI_BINDINGS,
+        ...MARKETING_A2UI_BINDINGS,
+        AutoChart: () => <svg data-testid="chart" />,
+      },
       SITE,
     );
 
@@ -727,7 +732,10 @@ describe("rendering", () => {
   });
 
   it("every block of the profile has a component", () => {
-    const catalog = createA2uiCatalog({ ...SITE_SAFE_UI_BINDINGS, ...CHARTS_A2UI_BINDINGS }, SITE);
+    const catalog = createA2uiCatalog(
+      { ...SITE_SAFE_UI_BINDINGS, ...MARKETING_A2UI_BINDINGS, ...CHARTS_A2UI_BINDINGS },
+      SITE,
+    );
     expect(Object.keys(catalog)).toEqual(Object.keys(SITE));
     const uiTypes = Object.keys(SITE).filter((t) => /components-(ui|ai)$/.test(SITE[t]!.source));
     expect(Object.keys(SITE_SAFE_UI_BINDINGS).sort()).toEqual(uiTypes.sort());
