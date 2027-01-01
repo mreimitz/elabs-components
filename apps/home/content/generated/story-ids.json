@@ -422,6 +422,7 @@
   "SideDock": "layout-sidedock--docs",
   "SignInPage": "patterns-templates-pages-sign-in--docs",
   "SignUpPage": "patterns-templates-pages-sign-up--docs",
+  "SiteLink": "ai-site-link--docs",
   "SizeLegend": "charts-sizelegend--docs",
   "Skeleton": "states-skeleton--docs",
   "SkipLink": "navigation-skiplink--docs",

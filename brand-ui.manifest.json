@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T10:57:42.660Z",
+  "generatedAt": "2027-01-01T11:03:16.436Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -2166,7 +2166,7 @@
   ],
   "sites": {
     "profile": "site-safe",
-    "profileVersion": "1.0.1",
+    "profileVersion": "1.1.0",
     "schema": "@elabs-ai/components-ai/a2ui/site-safe.schema.json",
     "blocks": {
       "AssetFrame": {
@@ -2322,6 +2322,42 @@
           }
         },
         "schema": "#/$defs/Page"
+      },
+      "SiteLink": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ai",
+        "summary": "A link to a page or an asset of this site, an outside address or an e-mail address, as text or as a button.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Page"
+        ],
+        "guidance": {
+          "use": "Lead a reader to another page, an asset, an outside address or an e-mail address.",
+          "avoid": [
+            "Text such as \"click here\", which does not say where the link goes",
+            "More than one \"default\" button in a section",
+            "A link on a button that changes something"
+          ],
+          "rules": [
+            "Give `to` exactly one of `page`, `asset`, `external` or `mailto`; only `page` takes an `anchor`.",
+            "`anchor` is the `id` of an element on the page that `page` names.",
+            "An `external` address starts with https:// and opens in a new tab: the block says so itself, so leave it out of the label.",
+            "A target the site cannot find shows its label as plain text, so the label must make sense without a link."
+          ],
+          "example": {
+            "type": "SiteLink",
+            "props": {
+              "to": {
+                "page": "pricing"
+              },
+              "label": "See pricing",
+              "variant": "default"
+            }
+          }
+        },
+        "schema": "#/$defs/SiteLink"
       }
     }
   },
@@ -2549,6 +2585,11 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
+          "name": "A2UI_LINK_TARGET_SCHEMA",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
           "name": "A2UI_MAX_DEPTH",
           "kind": "value",
           "module": "packages/ai/src/a2ui/core/spec.ts"
@@ -2572,6 +2613,11 @@
           "name": "A2UI_VERSION",
           "kind": "value",
           "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2UI_VISIBLE_TEXT_PATTERN",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/link.ts"
         },
         {
           "name": "A2uiSurface",
@@ -4324,6 +4370,11 @@
           "module": "packages/ai/src/a2ui/site-safe-bindings.ts"
         },
         {
+          "name": "SiteLink",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/site-link.tsx"
+        },
+        {
           "name": "Snippet",
           "kind": "value",
           "module": "packages/ai/src/snippet.tsx"
@@ -4965,6 +5016,14 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
+          "name": "A2uiLinkResolver",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
+          "name": "A2uiLinkTarget",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
           "name": "A2uiNode",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
@@ -5013,6 +5072,10 @@
           "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
         },
         {
+          "name": "A2uiResolvedLink",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
           "name": "A2uiResolveOptions",
           "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
         },
@@ -5027,6 +5090,10 @@
         {
           "name": "A2uiSiteProfileOptions",
           "module": "packages/ai/src/a2ui/core/host-profile.ts"
+        },
+        {
+          "name": "A2uiSiteTarget",
+          "module": "packages/ai/src/a2ui/core/link.ts"
         },
         {
           "name": "A2uiSlotSchema",
@@ -6693,6 +6760,10 @@
           "module": "packages/ai/src/session-status-bar.tsx"
         },
         {
+          "name": "SiteLinkProps",
+          "module": "packages/ai/src/a2ui/site-link.tsx"
+        },
+        {
           "name": "SnippetAddonProps",
           "module": "packages/ai/src/snippet.tsx"
         },
@@ -7119,6 +7190,10 @@
       ],
       "otherExports": [
         {
+          "name": "a2uiElementId",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
           "name": "a2uiReadableVersionPattern",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
@@ -7347,6 +7422,10 @@
           "module": "packages/ai/src/selection-toolbar.tsx"
         },
         {
+          "name": "resolveA2uiLink",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
           "name": "rollupStatus",
           "module": "packages/ai/src/part-groups.ts"
         },
@@ -7478,10 +7557,16 @@
               "description": "No surface yet (fetch-then-show) — forces the skeleton."
             },
             {
+              "name": "resolveLink",
+              "optional": true,
+              "type": "A2uiLinkResolver",
+              "description": "Where the pages and assets of a stored page are: `SiteLink` asks for the address of a `to` with a `page` or an `asset`. Keep the function stable between renders (`useCallback`)."
+            },
+            {
               "name": "onError",
               "optional": true,
               "type": "(errors: A2uiError[]) => void",
-              "description": "Fires once per settled, invalid surface with the validation errors."
+              "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target."
             },
             {
               "name": "skeleton",
@@ -12352,6 +12437,31 @@
             }
           ]
         },
+        "SiteLink": {
+          "extends": [
+            "Omit<\n  AnchorHTMLAttributes<HTMLAnchorElement>,\n  \"href\" | \"target\" | \"rel\" | \"children\"\n>"
+          ],
+          "props": [
+            {
+              "name": "to",
+              "optional": false,
+              "type": "A2uiLinkTarget",
+              "description": "Where the link goes: one of a page, an asset, an https address or an e-mail address."
+            },
+            {
+              "name": "label",
+              "optional": false,
+              "type": "string",
+              "description": "The link text. Say where the link goes, not \"click here\"."
+            },
+            {
+              "name": "variant",
+              "optional": true,
+              "type": "\"default\" | \"secondary\" | \"outline\" | \"ghost\" | \"link\"",
+              "description": "`link` is a text link; the others look like a button."
+            }
+          ]
+        },
         "Snippet": {
           "extends": [
             "ComponentProps<typeof InputGroup>"
@@ -14994,6 +15104,26 @@
             "Adding your own animation on top — the sweep already gates on `useReducedMotion`; a second one will not."
           ]
         },
+        "SiteLink": {
+          "purpose": "A link of a stored website page: names a page, an asset, an outside address or an e-mail address, checks it before it is drawn, and shows plain text when the target is unknown.",
+          "category": "ai",
+          "relationships": {
+            "usedInside": [
+              "A2uiSurface"
+            ],
+            "pairsWith": [
+              "resolveA2uiLink"
+            ]
+          },
+          "stateTokens": {
+            "unresolved": "the label as plain text, data-unresolved; A2uiSurface reports it to onError",
+            "external": "ExternalLink icon + sr-only text from the locale seam; opens a new tab"
+          },
+          "antiPatterns": [
+            "Using it in code you write yourself — use Button asChild or ProseLink with your router's link; SiteLink is for stored data.",
+            "A label such as 'click here' — say where the link goes."
+          ]
+        },
         "Snippet": {
           "purpose": "One-line copyable command or value, built on the ui InputGroup.",
           "category": "ai",
@@ -15382,6 +15512,7 @@
         "SelectionToolbar": "ai-selectiontoolbar--docs",
         "SessionHeader": "ai-sessionheader--docs",
         "SessionStatusBar": "ai-sessionstatusbar--docs",
+        "SiteLink": "ai-site-link--docs",
         "Suggestions": "ai-suggestion--docs",
         "TestResults": "ai-testresults--docs",
         "ToolResultCard": "ai-toolresultcard--docs",
@@ -15421,6 +15552,11 @@
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
+              "name": "A2UI_LINK_TARGET_SCHEMA",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
               "name": "A2UI_MAX_DEPTH",
               "kind": "value",
               "module": "packages/ai/src/a2ui/core/spec.ts"
@@ -15444,6 +15580,11 @@
               "name": "A2UI_VERSION",
               "kind": "value",
               "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2UI_VISIBLE_TEXT_PATTERN",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/link.ts"
             },
             {
               "name": "SITE_SAFE_PROFILE",
@@ -15530,6 +15671,14 @@
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
+              "name": "A2uiLinkResolver",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
+              "name": "A2uiLinkTarget",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
               "name": "A2uiNode",
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
@@ -15578,6 +15727,10 @@
               "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
             },
             {
+              "name": "A2uiResolvedLink",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
               "name": "A2uiResolveOptions",
               "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
             },
@@ -15592,6 +15745,10 @@
             {
               "name": "A2uiSiteProfileOptions",
               "module": "packages/ai/src/a2ui/core/host-profile.ts"
+            },
+            {
+              "name": "A2uiSiteTarget",
+              "module": "packages/ai/src/a2ui/core/link.ts"
             },
             {
               "name": "A2uiSlotSchema",
@@ -15615,6 +15772,10 @@
             }
           ],
           "otherExports": [
+            {
+              "name": "a2uiElementId",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
             {
               "name": "a2uiReadableVersionPattern",
               "module": "packages/ai/src/a2ui/core/spec.ts"
@@ -15670,6 +15831,10 @@
             {
               "name": "parseSurfaceJson",
               "module": "packages/ai/src/a2ui/core/complete-json.ts"
+            },
+            {
+              "name": "resolveA2uiLink",
+              "module": "packages/ai/src/a2ui/core/link.ts"
             },
             {
               "name": "stampProfileVersion",

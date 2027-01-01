@@ -5,7 +5,7 @@ import type { A2uiProfile } from "./spec";
 
 export const SITE_SAFE_PROFILE: A2uiProfile = {
   profile: "site-safe",
-  profileVersion: "1.0.1",
+  profileVersion: "1.1.0",
   components: {
     AssetFrame: {
       status: "approved",
@@ -3630,7 +3630,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       titleMaxLength: 200,
       stamp: {
         profile: "site-safe",
-        profileVersion: "1.0.1",
+        profileVersion: "1.1.0",
       },
       events: {},
       guidance: {
@@ -3653,7 +3653,128 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
           ],
         },
       },
-      childTypes: ["AssetFrame", "AutoChart"],
+      childTypes: ["AssetFrame", "AutoChart", "SiteLink"],
+    },
+    SiteLink: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ai",
+      summary:
+        "A link to a page or an asset of this site, an outside address or an e-mail address, as text or as a button.",
+      rendering: "server",
+      props: {
+        label: {
+          type: "text",
+          required: true,
+          description: "The link text: where the link goes. It may not be blank.",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 120,
+        },
+        to: {
+          type: "object",
+          required: true,
+          description:
+            "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+          anyOf: [
+            {
+              type: "object",
+              description: "A page of this site, optionally the element with this id on it.",
+              properties: {
+                page: {
+                  type: "string",
+                  pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                  refersTo: "page",
+                },
+                anchor: {
+                  type: "string",
+                  pattern: "^\\w[\\w.\\-]{0,127}$",
+                  refersTo: "anchor",
+                },
+              },
+              requiredProperties: ["page"],
+            },
+            {
+              type: "object",
+              description: "An asset of the host application.",
+              properties: {
+                asset: {
+                  type: "string",
+                  pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                  refersTo: "asset",
+                },
+              },
+              requiredProperties: ["asset"],
+            },
+            {
+              type: "object",
+              description: "An address outside the site. It opens in a new tab.",
+              properties: {
+                external: {
+                  type: "string",
+                  pattern:
+                    '^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\"<>]*)?$',
+                  maxLength: 2048,
+                  format: "https-url",
+                  description: "A full https:// address.",
+                },
+              },
+              requiredProperties: ["external"],
+            },
+            {
+              type: "object",
+              description: "An e-mail address.",
+              properties: {
+                mailto: {
+                  type: "string",
+                  pattern:
+                    "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                  maxLength: 254,
+                  description: "One address, without mailto:.",
+                },
+              },
+              requiredProperties: ["mailto"],
+            },
+          ],
+        },
+        variant: {
+          type: "string",
+          enum: ["default", "secondary", "outline", "ghost", "link"],
+          description:
+            '"link" is a text link. The others look like a button; "default" is the main action.',
+          default: "link",
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Page"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Lead a reader to another page, an asset, an outside address or an e-mail address.",
+        avoid: [
+          'Text such as "click here", which does not say where the link goes',
+          'More than one "default" button in a section',
+          "A link on a button that changes something",
+        ],
+        rules: [
+          "Give `to` exactly one of `page`, `asset`, `external` or `mailto`; only `page` takes an `anchor`.",
+          "`anchor` is the `id` of an element on the page that `page` names.",
+          "An `external` address starts with https:// and opens in a new tab: the block says so itself, so leave it out of the label.",
+          "A target the site cannot find shows its label as plain text, so the label must make sense without a link.",
+        ],
+        example: {
+          type: "SiteLink",
+          props: {
+            to: {
+              page: "pricing",
+            },
+            label: "See pricing",
+            variant: "default",
+          },
+        },
+      },
     },
   },
 };

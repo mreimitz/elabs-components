@@ -410,7 +410,7 @@ describe("diffA2uiProfiles", () => {
     expect(lines(SITE_SAFE_PROFILE, ATLAS_PROFILE)).toEqual(added.map((t) => `type-added ${t}`));
     const narrow = defineSiteProfile(ATLAS_PROFILE, { allow: ["AssetFrame", "atlas:AtlasChart"] });
     expect(lines(ATLAS_PROFILE, narrow)).toEqual(
-      ["AutoChart", "atlas:AtlasGallery", "atlas:AtlasStory", "atlas:AtlasTile"].map(
+      ["AutoChart", "SiteLink", "atlas:AtlasGallery", "atlas:AtlasStory", "atlas:AtlasTile"].map(
         (t) => `type-removed ${t}`,
       ),
     );

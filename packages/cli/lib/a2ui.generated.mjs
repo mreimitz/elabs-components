@@ -142,6 +142,79 @@ function bindingKeywords(rule) {
   };
 }
 
+// packages/ai/src/a2ui/core/link.ts
+var ID2 = "[A-Za-z0-9][\\w.\\-]{0,63}";
+var PATH = `^${ID2}(?:/${ID2}){0,3}$`;
+var HOST = "(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})";
+var EXTERNAL = `^https://${HOST}(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\"<>]*)?$`;
+var MAILTO = `^[A-Za-z0-9_][\\w.+'\\-]{0,63}@${HOST}$`;
+var A2UI_VISIBLE_TEXT_PATTERN =
+  "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]";
+var closed = (description, properties, ...requiredProperties) => ({
+  type: "object",
+  description,
+  properties,
+  requiredProperties,
+});
+var A2UI_LINK_TARGET_SCHEMA = {
+  type: "object",
+  description:
+    "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+  anyOf: [
+    closed(
+      "A page of this site, optionally the element with this id on it.",
+      {
+        page: { type: "string", pattern: PATH, refersTo: "page" },
+        anchor: { type: "string", pattern: "^\\w[\\w.\\-]{0,127}$", refersTo: "anchor" },
+      },
+      "page",
+    ),
+    closed(
+      "An asset of the host application.",
+      { asset: { type: "string", pattern: PATH, refersTo: "asset" } },
+      "asset",
+    ),
+    closed(
+      "An address outside the site. It opens in a new tab.",
+      {
+        external: {
+          type: "string",
+          pattern: EXTERNAL,
+          maxLength: 2048,
+          format: "https-url",
+          description: "A full https:// address.",
+        },
+      },
+      "external",
+    ),
+    closed(
+      "An e-mail address.",
+      {
+        mailto: {
+          type: "string",
+          pattern: MAILTO,
+          maxLength: 254,
+          description: "One address, without mailto:.",
+        },
+      },
+      "mailto",
+    ),
+  ],
+};
+function parse(value, base) {
+  try {
+    return new URL(value, base);
+  } catch {
+    return null;
+  }
+}
+var isPlainHttps = (url) =>
+  url.protocol === "https:" && url.hostname !== "" && !url.username && !url.password;
+function isA2uiHttpsUrl(value) {
+  const url = parse(value);
+  return url !== null && isPlainHttps(url);
+}
+
 // packages/ai/src/a2ui/core/validate.ts
 function rangeText({ minimum, maximum }) {
   if (minimum !== void 0 && maximum !== void 0) return ` from ${minimum} to ${maximum}`;
@@ -332,11 +405,20 @@ function checkValue(value, schema, path, sink, up) {
     case "string":
     case "text":
       if (typeof value !== "string") bad("a string");
-      else if (schema.pattern && !new RegExp(schema.pattern, "u").test(value)) {
+      else if (
+        (schema.pattern && !new RegExp(schema.pattern, "u").test(value)) ||
+        (schema.format === "https-url" && !isA2uiHttpsUrl(value))
+      ) {
+        const wanted =
+          schema.format === "https-url"
+            ? "must be a full https:// address, without credentials, a port or spaces"
+            : schema.pattern === A2UI_VISIBLE_TEXT_PATTERN
+              ? "needs text a reader can see"
+              : `must match ${schema.pattern}`;
         report({
           path,
           code: "invalid-value",
-          message: `must match ${schema.pattern}; got ${JSON.stringify(value)}`,
+          message: `${wanted}; got ${JSON.stringify(value)}`,
         });
       } else checkLength(value, schema.maxLength, path, report);
       break;
@@ -1190,12 +1272,12 @@ function compareValue(a, b, prop, out) {
     }
   }
 }
-function compareOpening(closed, what, prop, out) {
+function compareOpening(closed2, what, prop, out) {
   out.push({
     kind: "value-type-changed",
-    step: closed ? "major" : "minor",
+    step: closed2 ? "major" : "minor",
     prop,
-    message: closed ? `its ${what} are now checked` : `its ${what} are no longer checked`,
+    message: closed2 ? `its ${what} are now checked` : `its ${what} are no longer checked`,
   });
 }
 function compareEnum(a, b, prop, out) {
@@ -1720,7 +1802,7 @@ function diffA2uiProfiles(from, to) {
 // fresh-profile:packages/ai/src/a2ui/core/site-safe.generated.ts
 var SITE_SAFE_PROFILE = {
   profile: "site-safe",
-  profileVersion: "1.0.1",
+  profileVersion: "1.1.0",
   components: {
     AssetFrame: {
       status: "approved",
@@ -5345,7 +5427,7 @@ var SITE_SAFE_PROFILE = {
       titleMaxLength: 200,
       stamp: {
         profile: "site-safe",
-        profileVersion: "1.0.1",
+        profileVersion: "1.1.0",
       },
       events: {},
       guidance: {
@@ -5368,7 +5450,128 @@ var SITE_SAFE_PROFILE = {
           ],
         },
       },
-      childTypes: ["AssetFrame", "AutoChart"],
+      childTypes: ["AssetFrame", "AutoChart", "SiteLink"],
+    },
+    SiteLink: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ai",
+      summary:
+        "A link to a page or an asset of this site, an outside address or an e-mail address, as text or as a button.",
+      rendering: "server",
+      props: {
+        label: {
+          type: "text",
+          required: true,
+          description: "The link text: where the link goes. It may not be blank.",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 120,
+        },
+        to: {
+          type: "object",
+          required: true,
+          description:
+            "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+          anyOf: [
+            {
+              type: "object",
+              description: "A page of this site, optionally the element with this id on it.",
+              properties: {
+                page: {
+                  type: "string",
+                  pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                  refersTo: "page",
+                },
+                anchor: {
+                  type: "string",
+                  pattern: "^\\w[\\w.\\-]{0,127}$",
+                  refersTo: "anchor",
+                },
+              },
+              requiredProperties: ["page"],
+            },
+            {
+              type: "object",
+              description: "An asset of the host application.",
+              properties: {
+                asset: {
+                  type: "string",
+                  pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                  refersTo: "asset",
+                },
+              },
+              requiredProperties: ["asset"],
+            },
+            {
+              type: "object",
+              description: "An address outside the site. It opens in a new tab.",
+              properties: {
+                external: {
+                  type: "string",
+                  pattern:
+                    '^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\"<>]*)?$',
+                  maxLength: 2048,
+                  format: "https-url",
+                  description: "A full https:// address.",
+                },
+              },
+              requiredProperties: ["external"],
+            },
+            {
+              type: "object",
+              description: "An e-mail address.",
+              properties: {
+                mailto: {
+                  type: "string",
+                  pattern:
+                    "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                  maxLength: 254,
+                  description: "One address, without mailto:.",
+                },
+              },
+              requiredProperties: ["mailto"],
+            },
+          ],
+        },
+        variant: {
+          type: "string",
+          enum: ["default", "secondary", "outline", "ghost", "link"],
+          description:
+            '"link" is a text link. The others look like a button; "default" is the main action.',
+          default: "link",
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Page"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Lead a reader to another page, an asset, an outside address or an e-mail address.",
+        avoid: [
+          'Text such as "click here", which does not say where the link goes',
+          'More than one "default" button in a section',
+          "A link on a button that changes something",
+        ],
+        rules: [
+          "Give `to` exactly one of `page`, `asset`, `external` or `mailto`; only `page` takes an `anchor`.",
+          "`anchor` is the `id` of an element on the page that `page` names.",
+          "An `external` address starts with https:// and opens in a new tab: the block says so itself, so leave it out of the label.",
+          "A target the site cannot find shows its label as plain text, so the label must make sense without a link.",
+        ],
+        example: {
+          type: "SiteLink",
+          props: {
+            to: {
+              page: "pricing",
+            },
+            label: "See pricing",
+            variant: "default",
+          },
+        },
+      },
     },
   },
 };
