@@ -109,8 +109,8 @@ describe("ChartSpec.fillBetween", () => {
             lowKey="plan"
             negativeFill="var(--chart-2)"
           />
-          <Line dataKey="sales" />
-          <Line dataKey="plan" />
+          <Line dataKey="sales" name="Sales" />
+          <Line dataKey="plan" name="Plan" />
           <XAxis />
           <YAxis />
           <ChartTooltip />
@@ -205,6 +205,63 @@ describe("ChartSpec.fillBetween", () => {
     );
     expect(sides(root)).toHaveLength(2);
     expect(root.innerHTML).not.toContain("NaN");
+  });
+
+  it("steps back with its series, until the reader selects something", () => {
+    const quiet = spec({ highlight: { series: ["plan"] } });
+    const band = (state: "associated" | "selected") =>
+      draw(<AutoChart spec={quiet} selectionStates={() => state} />).querySelector(
+        '[data-slot="area-band"] [data-dimmed="true"]',
+      );
+    expect(band("associated")).toBeInTheDocument();
+    cleanup();
+    expect(band("selected")).not.toBeInTheDocument();
+  });
+
+  it("draws a target named like a label keyword under that name", () => {
+    const root = draw(
+      <AutoChart spec={spec({ fillBetween: [{ series: "sales", to: 10, label: "none" }] })} />,
+    );
+    expect(root.querySelector('[data-slot="chart-reference-line"]')).toHaveTextContent("none");
+    expect(descriptions(root)[0]).toContain("none (10)");
+  });
+
+  it.each<[string, Partial<ChartSpec>]>([
+    ["one point", { data: rows.slice(0, 1) }],
+    ["a series that lies on the target", { data: rows.map((row) => ({ ...row, sales: 10 })) }],
+    ["points that gaps keep apart", { data: [rows[0]!, { month: "Feb", plan: 11 }, rows[2]!] }],
+  ])("describes no shading for %s", (_name, extra) => {
+    const root = draw(<AutoChart spec={spec(extra)} />);
+    expect(descriptions(root).join(" ")).not.toContain("shaded");
+  });
+
+  const smoothed = (of?: string) =>
+    ({ kind: "window", k: 3, replace: true, ...(of ? { of } : {}) }) as const;
+  it.each<[string, Partial<ChartSpec>]>([
+    ["the shaded series", { analytics: [smoothed("sales")] }],
+    ["the first series, by default,", { analytics: [smoothed()] }],
+    [
+      "the target series",
+      {
+        analytics: [smoothed("plan")],
+        fillBetween: [{ series: "sales", to: { series: "plan" }, label: "Budget" }],
+      },
+    ],
+  ])("neither draws nor describes a shading when a moving average replaces %s", (_name, extra) => {
+    const root = draw(
+      <AutoChart
+        spec={spec({ fillBetween: [{ series: "sales", to: 10, label: "Budget" }], ...extra })}
+      />,
+    );
+    expect(root.querySelector('[data-slot="area-band"]')).not.toBeInTheDocument();
+    expect(root.querySelector('[data-slot="chart-reference-line"]')).not.toBeInTheDocument();
+    expect(descriptions(root).join(" ")).not.toContain("shaded");
+  });
+
+  it("keeps the shading when the moving average is drawn beside the series", () => {
+    const root = draw(<AutoChart spec={spec({ analytics: [{ kind: "window", k: 3 }] })} />);
+    expect(sides(root)).toHaveLength(2);
+    expect(descriptions(root)[0]).toContain("is shaded");
   });
 
   it.each<[string, Partial<ChartSpec>]>([

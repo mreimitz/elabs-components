@@ -806,6 +806,23 @@ describe("validateChartSpec — fillBetween (#680)", () => {
     expect(seen(pinned)).toEqual([["fillBetween[0].to", "not-applicable", "warning"]]);
   });
 
+  it("warns about a series that a moving average replaces", () => {
+    const smoothed = { kind: "window", k: 3, replace: true };
+    const both = [
+      { series: "sales", to: 10 },
+      { series: "plan", to: { series: "sales" } },
+      { series: "plan", to: 10 },
+    ];
+    const replaced = [
+      ["fillBetween[0].series", "not-applicable", "warning"],
+      ["fillBetween[1].to", "not-applicable", "warning"],
+    ];
+    expect(seen(check(both, { analytics: [{ ...smoothed, of: "sales" }] }))).toEqual(replaced);
+    // Without "of" the average reads the first series.
+    expect(seen(check(both, { analytics: [smoothed] }))).toEqual(replaced);
+    expect(seen(check(both, { analytics: [{ ...smoothed, replace: false }] }))).toEqual([]);
+  });
+
   it("warns that a panel of one series has no second one to shade to", () => {
     const result = check([{ series: "sales", to: { series: "plan" } }], {
       facet: { by: { series: true } },
