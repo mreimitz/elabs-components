@@ -623,8 +623,8 @@ export function SankeyNode({
             index={index}
             isFaded={isFaded}
             labelPlacement={labelPlacement}
-            // By position: two nodes may share a name.
-            key={`node-${index}`}
+            // The layout's own number for the node: two nodes may share a name.
+            key={`node-${node.index}`}
             lineHeightPx={lineHeightPx}
             name={nameText}
             nameVisible={nameVisible}

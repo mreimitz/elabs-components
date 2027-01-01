@@ -504,8 +504,8 @@ const SankeyChartCore = memo(function SankeyChartCore({
   // also given in full, as text (#690).
   const names = isCompactSankey(width) ? (
     <ul className="sr-only" data-slot="sankey-node-names">
-      {data.nodes.map((node, index) => (
-        <li key={index}>{node.name}</li>
+      {graph.nodes.map((node) => (
+        <li key={node.index}>{node.name}</li>
       ))}
     </ul>
   ) : null;
