@@ -7217,7 +7217,17 @@
       {
         "id": "ai-site-sections--whole-page",
         "name": "Whole Page",
-        "description": "All four, each where it belongs: `Hero` on the page, the others in a `Section`."
+        "description": "`Hero` sits on the page, the others in a `Section`."
+      },
+      {
+        "id": "ai-site-sections--plans-quotes-and-questions",
+        "name": "Plans Quotes And Questions",
+        "description": "`PricingTable`, `Testimonial` and `Faq`. An answer is rich text."
+      },
+      {
+        "id": "ai-site-sections--bound-plans",
+        "name": "Bound Plans",
+        "description": "The plans come from a table of the host (`binding`), and so do their labels."
       },
       {
         "id": "ai-site-sections--hero-without-media",
@@ -51538,6 +51548,70 @@
     "block": null,
     "template": null
   },
+  "components/marketing/faq": {
+    "section": "components",
+    "slug": "faq",
+    "name": "Faq",
+    "title": "Marketing/Faq",
+    "group": "Marketing",
+    "package": "marketing",
+    "component": "Faq",
+    "importFrom": "@elabs-ai/components-marketing",
+    "docsId": "marketing-faq--docs",
+    "file": "packages/marketing/src/faq/faq.stories.tsx",
+    "summary": "Questions, each with an answer that opens below it.",
+    "question": "",
+    "about": "",
+    "intent": null,
+    "api": [
+      {
+        "name": "Faq",
+        "extends": ["Omit<HTMLAttributes<HTMLDivElement>, \"children\">"],
+        "props": [
+          {
+            "name": "items",
+            "optional": false,
+            "type": "FaqItem[]",
+            "description": "The questions, in reading order."
+          },
+          {
+            "name": "defaultOpen",
+            "optional": true,
+            "type": "number",
+            "description": "The position of the answer that is open at first, from 0. Without it all are closed."
+          },
+          {
+            "name": "single",
+            "optional": true,
+            "type": "boolean",
+            "description": "Opening an answer closes the one that was open. @default false"
+          },
+          {
+            "name": "headingLevel",
+            "optional": true,
+            "type": "2 | 3 | 4 | 5 | 6",
+            "description": "The level of each question's heading. @default 3"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "marketing-faq--default",
+        "name": "Default",
+        "description": ""
+      },
+      {
+        "id": "marketing-faq--one-at-a-time",
+        "name": "One At A Time",
+        "description": "Opening an answer closes the other one."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
   "components/marketing/featuregrid": {
     "section": "components",
     "slug": "featuregrid",
@@ -51911,6 +51985,67 @@
     "block": null,
     "template": null
   },
+  "components/marketing/pricingtable": {
+    "section": "components",
+    "slug": "pricingtable",
+    "name": "PricingTable",
+    "title": "Marketing/PricingTable",
+    "group": "Marketing",
+    "package": "marketing",
+    "component": "PricingTable",
+    "importFrom": "@elabs-ai/components-marketing",
+    "docsId": "marketing-pricingtable--docs",
+    "file": "packages/marketing/src/pricing-table/pricing-table.stories.tsx",
+    "summary": "Plans compared feature by feature: one column for each plan, and in a narrow container one card for each.",
+    "question": "",
+    "about": "",
+    "intent": null,
+    "api": [
+      {
+        "name": "PricingTable",
+        "extends": ["Omit<HTMLAttributes<HTMLDivElement>, \"children\">"],
+        "props": [
+          {
+            "name": "plans",
+            "optional": false,
+            "type": "readonly PricingTablePlan[]"
+          },
+          {
+            "name": "groups",
+            "optional": false,
+            "type": "readonly PricingTableGroup[]"
+          },
+          {
+            "name": "stickyHeader",
+            "optional": true,
+            "type": "boolean",
+            "description": "Keep the plans in view while the rows scroll. They get the page's ground. @default false"
+          },
+          {
+            "name": "labels",
+            "optional": true,
+            "type": "Partial<PricingTableLabels>"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "marketing-pricingtable--default",
+        "name": "Default",
+        "description": ""
+      },
+      {
+        "id": "marketing-pricingtable--narrow",
+        "name": "Narrow",
+        "description": "In a narrow container each plan is a card."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
   "components/marketing/statsband": {
     "section": "components",
     "slug": "statsband",
@@ -51961,6 +52096,93 @@
       {
         "id": "marketing-statsband--two-stats",
         "name": "Two Stats",
+        "description": ""
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/marketing/testimonial": {
+    "section": "components",
+    "slug": "testimonial",
+    "name": "Testimonial",
+    "title": "Marketing/Testimonial",
+    "group": "Marketing",
+    "package": "marketing",
+    "component": "Testimonial",
+    "importFrom": "@elabs-ai/components-marketing",
+    "docsId": "marketing-testimonial--docs",
+    "file": "packages/marketing/src/testimonial/testimonial.stories.tsx",
+    "summary": "One quote with who said it: a card to set beside others, or at size \"lg\" one on its own.",
+    "question": "",
+    "about": "",
+    "intent": null,
+    "api": [
+      {
+        "name": "Testimonial",
+        "extends": ["Omit<HTMLAttributes<HTMLElement>, \"children\" | \"role\">"],
+        "props": [
+          {
+            "name": "quote",
+            "optional": false,
+            "type": "ReactNode",
+            "description": "What was said, without quotation marks: the component sets those of the page's language."
+          },
+          {
+            "name": "name",
+            "optional": false,
+            "type": "string",
+            "description": "Who said it."
+          },
+          {
+            "name": "role",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "What the person does, and where."
+          },
+          {
+            "name": "company",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "The company, beside the person. Shown at size `\"lg\"`."
+          },
+          {
+            "name": "avatar",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "A square picture, or an `AvatarFallback` of your own. Without it: the initials of `name`."
+          },
+          {
+            "name": "rating",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "A read-only `Rating`, when the quote came with one."
+          },
+          {
+            "name": "size",
+            "optional": true,
+            "type": "\"default\" | \"lg\"",
+            "description": "`\"lg\"` is one quote on its own, in large type and without a card. The type is larger still in a `@container` of 42rem. @default \"default\""
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "marketing-testimonial--default",
+        "name": "Default",
+        "description": ""
+      },
+      {
+        "id": "marketing-testimonial--large",
+        "name": "Large",
+        "description": "One quote on its own, with the company beside the person."
+      },
+      {
+        "id": "marketing-testimonial--with-rating",
+        "name": "With Rating",
         "description": ""
       }
     ],
@@ -60562,7 +60784,7 @@
     "importFrom": null,
     "docsId": "patterns-blocks-marketing-faq--docs",
     "file": "apps/docs/stories/blocks/marketing-faq-01.stories.tsx",
-    "summary": "An Accordion of pre-sale questions beside a person to ask.",
+    "summary": "Pre-sale questions that open one at a time, beside a person to ask.",
     "question": "",
     "about": "",
     "intent": null,
@@ -60577,9 +60799,13 @@
     "block": {
       "name": "marketing-faq-01",
       "title": "Marketing — FAQ",
-      "description": "An Accordion of pre-sale questions beside a person to ask.",
+      "description": "Pre-sale questions that open one at a time, beside a person to ask.",
       "categories": ["marketing"],
-      "dependencies": ["@elabs-ai/components-tokens", "@elabs-ai/components-ui"],
+      "dependencies": [
+        "@elabs-ai/components-marketing",
+        "@elabs-ai/components-tokens",
+        "@elabs-ai/components-ui"
+      ],
       "registryDependencies": []
     },
     "template": null
@@ -61142,7 +61368,11 @@
       "title": "Marketing — Pricing compare",
       "description": "The full feature matrix: four plans with price and a button in a header row that stays in view while the feature groups (Core, Collaboration, Security, Support) scroll past, cells that say included, not included or the limit in words, and a billing toggle that recomputes every price. The popular plan is named as such and framed; below @3xl the rows stack into one card per plan.",
       "categories": ["marketing"],
-      "dependencies": ["@elabs-ai/components-tokens", "@elabs-ai/components-ui", "lucide-react"],
+      "dependencies": [
+        "@elabs-ai/components-marketing",
+        "@elabs-ai/components-tokens",
+        "@elabs-ai/components-ui"
+      ],
       "registryDependencies": []
     },
     "template": null
@@ -61336,7 +61566,11 @@
       "title": "Marketing — Testimonial spotlight",
       "description": "One customer at a time at full size: the quote, who said it, the company wordmark, their rating and the number the quote is about. Previous, next, the dots and the arrow keys move between quotes; the strip of wordmarks jumps straight to a customer. Nothing advances on its own, and the quote is announced politely when it changes.",
       "categories": ["marketing"],
-      "dependencies": ["@elabs-ai/components-tokens", "@elabs-ai/components-ui", "lucide-react"],
+      "dependencies": [
+        "@elabs-ai/components-marketing",
+        "@elabs-ai/components-tokens",
+        "@elabs-ai/components-ui"
+      ],
       "registryDependencies": []
     },
     "template": null
@@ -61369,7 +61603,11 @@
       "title": "Marketing — Testimonials",
       "description": "A masonry wall of quotes with name, role and a read-only Rating.",
       "categories": ["marketing"],
-      "dependencies": ["@elabs-ai/components-tokens", "@elabs-ai/components-ui"],
+      "dependencies": [
+        "@elabs-ai/components-marketing",
+        "@elabs-ai/components-tokens",
+        "@elabs-ai/components-ui"
+      ],
       "registryDependencies": []
     },
     "template": null

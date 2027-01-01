@@ -7141,6 +7141,93 @@ var SITE_SAFE_PROFILE = {
         },
       },
     },
+    Faq: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-marketing",
+      summary: "Questions, each with an answer that opens below it. Works without JavaScript.",
+      rendering: "server",
+      props: {
+        defaultOpen: {
+          type: "number",
+          description:
+            "The position of the answer that is open at first, from 0. Without it all are closed.",
+          minimum: 0,
+          maximum: 29,
+        },
+        items: {
+          type: "array",
+          required: true,
+          description: "The questions, in reading order.",
+          minItems: 1,
+          maxItems: 30,
+          items: {
+            type: "object",
+            properties: {
+              question: {
+                type: "text",
+                pattern:
+                  "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                maxLength: 200,
+              },
+              answer: {
+                type: "text",
+                format: "site-markdown-1",
+                pattern:
+                  "^(?=[\\s\\S]*?[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0])(?![ \\t]*#{1,6}(?:[ \\t]|(?:[\\r\\n]|$))|[ \\t]*>|[ \\t]*(?:-{3,}|\\*{3,}|_{3,}|={3,})[ \\t]*(?:[\\r\\n]|$)|[ \\t]*\\[[^\\]\\r\\n]*\\]:|(?: {2}|\\t| \\t)[ \\t]*(?:[\\-*+]|[0-9]{1,9}[.)])[ \\t])(?:[^<\\\\\\]!`\\r\\n]|[\\r\\n](?![ \\t]*#{1,6}(?:[ \\t]|(?:[\\r\\n]|$))|[ \\t]*>|[ \\t]*(?:-{3,}|\\*{3,}|_{3,}|={3,})[ \\t]*(?:[\\r\\n]|$)|[ \\t]*\\[[^\\]\\r\\n]*\\]:|(?: {2}|\\t| \\t)[ \\t]*(?:[\\-*+]|[0-9]{1,9}[.)])[ \\t])|\\\\[!-\\/:-@\\[-`\\{-~]|\\\\(?![!-\\/:-@\\[-`\\{-~])|<(?![A-Za-z/!?])|!(?!\\[)|\\](?!\\()|\\]\\((?:page:[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}(?:#\\w[\\w.\\-]{0,127})?|asset:[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}|https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\\"<>()]*)?|mailto:[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59}))\\))*$",
+                description:
+                  "Paragraphs with a blank line between them, *emphasis*, **strong**, lists with - or 1. and links: [text](page:<id>), [text](page:<id>#<anchor>), [text](asset:<id>), [text](https://\u2026), [text](mailto:<address>). No other markup and no HTML.",
+                maxLength: 2e3,
+              },
+            },
+            requiredProperties: ["question", "answer"],
+          },
+        },
+        single: {
+          type: "boolean",
+          description: "Opening an answer closes the one that was open. @default false",
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Section"],
+      headings: [
+        {
+          from: "items[].question",
+          level: 3,
+        },
+      ],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Answer what readers ask most, where each needs only some of the answers.",
+        avoid: [
+          "Text that every reader needs, which should be open on the page",
+          "A single question",
+        ],
+        rules: [
+          "Give the `Section` around it a `title`: the questions are level-3 headings below it.",
+          "Write the question as a reader asks it, and answer it in the first sentence.",
+          "An answer is rich text: paragraphs, lists and links.",
+        ],
+        example: {
+          type: "Faq",
+          props: {
+            items: [
+              {
+                question: "Can I cancel at any time?",
+                answer: "Yes, at the end of each month. See [plans](page:pricing).",
+              },
+              {
+                question: "Which ports are covered?",
+                answer: "All ports in Europe and North America.",
+              },
+            ],
+          },
+        },
+      },
+    },
     FeatureGrid: {
       status: "approved",
       phase: "mvp",
@@ -7319,7 +7406,16 @@ var SITE_SAFE_PROFILE = {
           ],
         },
       },
-      childTypes: ["Alert", "AssetFrame", "AutoChart", "Card", "Image", "RichText", "Stack"],
+      childTypes: [
+        "Alert",
+        "AssetFrame",
+        "AutoChart",
+        "Card",
+        "Image",
+        "RichText",
+        "Stack",
+        "Testimonial",
+      ],
     },
     Heading: {
       status: "approved",
@@ -7540,7 +7636,7 @@ var SITE_SAFE_PROFILE = {
       commonProps: false,
       slots: {},
       children: false,
-      parents: ["Page", "Section", "AssetFrame", "Grid", "Stack", "Card", "Hero"],
+      parents: ["Page", "Section", "AssetFrame", "Grid", "Stack", "Card", "Hero", "Testimonial"],
       idMaxLength: 128,
       events: {},
       guidance: {
@@ -7663,6 +7759,232 @@ var SITE_SAFE_PROFILE = {
         "Stack",
         "Text",
       ],
+    },
+    PricingTable: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-marketing",
+      summary:
+        "Plans compared feature by feature: a column for each plan, and a card for each on a phone.",
+      rendering: "server",
+      props: {
+        columns: {
+          type: "array",
+          minItems: 2,
+          maxItems: 40,
+          description: "What is compared. The first column is the name of the plan.",
+          items: {
+            type: "object",
+            properties: {
+              key: {
+                type: "string",
+                pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+              },
+              label: {
+                type: "text",
+                maxLength: 200,
+              },
+              format: {
+                type: "object",
+                properties: {
+                  style: {
+                    type: "string",
+                    enum: ["number", "percent", "currency"],
+                  },
+                  decimals: {
+                    type: "number",
+                    minimum: 0,
+                    maximum: 6,
+                  },
+                  currency: {
+                    type: "string",
+                    pattern: "^[A-Z]{3}$",
+                  },
+                  abbreviate: {
+                    type: "boolean",
+                  },
+                },
+                requiredProperties: ["style"],
+              },
+            },
+            requiredProperties: ["key", "label"],
+          },
+        },
+        highlight: {
+          type: "text",
+          maxLength: 80,
+          description: "The name of the plan to frame, as it is in its row.",
+        },
+        highlightLabel: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 40,
+          description:
+            'The words on the framed plan. The default is "Most popular" in the language of the app.',
+        },
+        price: {
+          type: "string",
+          pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+          description:
+            'The `key` of the column with the price, which is shown large under the name. Its label is the line below, such as "a month".',
+        },
+        rows: {
+          type: "array",
+          minItems: 1,
+          maxItems: 6,
+          description:
+            "One row for each plan, with a cell for each column. True and false are drawn as a tick and a dash.",
+          items: {
+            type: "array",
+            maxItems: 40,
+            items: {
+              type: "text",
+              anyOf: [
+                {
+                  type: "text",
+                  maxLength: 2e3,
+                },
+                {
+                  type: "number",
+                },
+                {
+                  type: "boolean",
+                },
+                {
+                  type: "null",
+                },
+              ],
+            },
+          },
+        },
+        binding: {
+          type: "object",
+          description: "A table of the host application, in place of inline data.",
+          properties: {
+            table: {
+              type: "string",
+              pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+              refersTo: "table",
+            },
+            view: {
+              type: "string",
+              pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+              refersTo: "view",
+            },
+            columns: {
+              type: "array",
+              minItems: 1,
+              maxItems: 40,
+              items: {
+                type: "string",
+                pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+              },
+            },
+            sort: {
+              type: "array",
+              maxItems: 5,
+              items: {
+                type: "object",
+                properties: {
+                  column: {
+                    type: "string",
+                    pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+                  },
+                  dir: {
+                    type: "string",
+                    enum: ["asc", "desc"],
+                  },
+                },
+                requiredProperties: ["column", "dir"],
+              },
+            },
+            limit: {
+              type: "number",
+              minimum: 1,
+              maximum: 6,
+            },
+            format: {
+              type: "array",
+              maxItems: 50,
+              items: {
+                type: "object",
+                properties: {
+                  column: {
+                    type: "string",
+                    pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+                  },
+                  format: {
+                    type: "string",
+                    pattern:
+                      "^(?:number(?::[0-6])?|percent(?::[0-6])?|currency:[A-Z]{3}(?::[0-6])?)$",
+                  },
+                },
+                requiredProperties: ["column", "format"],
+              },
+            },
+          },
+          requiredProperties: ["table", "columns"],
+        },
+      },
+      binding: {
+        rows: "rows",
+        columns: "columns",
+        required: ["rows", "columns"],
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Section"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Compare two to five plans by the same features.",
+        avoid: [
+          "Two or three plans with a short list each: a `Grid` of `Card` blocks shows them better, with a link in each",
+          "Data that is no list of plans",
+        ],
+        rules: [
+          "One row is one plan, although the reader sees a plan as a column.",
+          "Keep prices in the host's table and use a `binding`: then page and price list agree.",
+          'Write a limit as text, such as "Up to 10", and what is in or out as true or false.',
+          "Put the link to sign up in the `actions` of the `Section`.",
+        ],
+        example: {
+          type: "PricingTable",
+          props: {
+            columns: [
+              {
+                key: "plan",
+                label: "Plan",
+              },
+              {
+                key: "price",
+                label: "a month",
+                format: {
+                  style: "currency",
+                  currency: "EUR",
+                  decimals: 0,
+                },
+              },
+              {
+                key: "users",
+                label: "Users",
+              },
+              {
+                key: "history",
+                label: "Shared history",
+              },
+            ],
+            rows: [
+              ["Free", 0, "1", false],
+              ["Team", 20, "Up to 10", true],
+            ],
+            price: "price",
+            highlight: "Team",
+          },
+        },
+      },
     },
     RichText: {
       status: "approved",
@@ -7837,13 +8159,16 @@ var SITE_SAFE_PROFILE = {
         "AutoChart",
         "CTASection",
         "Card",
+        "Faq",
         "FeatureGrid",
         "Grid",
         "Heading",
         "Image",
+        "PricingTable",
         "RichText",
         "Stack",
         "StatsBand",
+        "Testimonial",
         "Text",
       ],
     },
@@ -8815,6 +9140,7 @@ var SITE_SAFE_PROFILE = {
         "RichText",
         "SiteLink",
         "Stack",
+        "Testimonial",
         "Text",
       ],
     },
@@ -8890,6 +9216,76 @@ var SITE_SAFE_PROFILE = {
                 label: "Notice of a delay",
               },
             ],
+          },
+        },
+      },
+    },
+    Testimonial: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-marketing",
+      summary: "What one person said, with the name, the role and a portrait or the initials.",
+      rendering: "server",
+      props: {
+        name: {
+          type: "text",
+          required: true,
+          description: "Who said it.",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 80,
+        },
+        quote: {
+          type: "text",
+          required: true,
+          description: "What the person said, without quotation marks: they are added.",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 600,
+        },
+        role: {
+          type: "text",
+          description: "What the person does, and where.",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 120,
+        },
+        size: {
+          type: "string",
+          enum: ["default", "lg"],
+          description: '"lg" is one quote on its own, in large type and without a card.',
+          default: "default",
+        },
+      },
+      commonProps: false,
+      slots: {
+        avatar: {
+          accepts: ["Image"],
+          max: 1,
+          description: "A portrait, cut to a circle. Without it the initials are shown.",
+        },
+      },
+      children: false,
+      parents: ["Section", "Grid", "Stack"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Show what a real customer said, in their own words.",
+        avoid: [
+          "A quote that nobody said, or that the person did not release",
+          "Praise without a fact in it",
+        ],
+        rules: [
+          'Put several into a `Grid`, all of size "default".',
+          'Use "lg" for one quote in a `Section` of its own.',
+          "Make the portrait `decorative`: the name stands beside it.",
+        ],
+        example: {
+          type: "Testimonial",
+          props: {
+            quote: "We see a delay a day before it reaches us.",
+            name: "Name of the customer",
+            role: "Head of logistics, name of the company",
           },
         },
       },

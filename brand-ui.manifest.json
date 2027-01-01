@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T23:11:40.783Z",
+  "generatedAt": "2027-01-01T23:26:23.066Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -1078,7 +1078,7 @@
       "name": "marketing-faq-01",
       "type": "registry:block",
       "title": "Marketing — FAQ",
-      "description": "An Accordion of pre-sale questions beside a person to ask."
+      "description": "Pre-sale questions that open one at a time, beside a person to ask."
     },
     {
       "name": "marketing-cta-01",
@@ -2454,6 +2454,51 @@
         },
         "schema": "#/$defs/CTASection"
       },
+      "Faq": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-marketing",
+        "summary": "Questions, each with an answer that opens below it. Works without JavaScript.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Section"
+        ],
+        "headings": [
+          {
+            "from": "items[].question",
+            "level": 3
+          }
+        ],
+        "guidance": {
+          "use": "Answer what readers ask most, where each needs only some of the answers.",
+          "avoid": [
+            "Text that every reader needs, which should be open on the page",
+            "A single question"
+          ],
+          "rules": [
+            "Give the `Section` around it a `title`: the questions are level-3 headings below it.",
+            "Write the question as a reader asks it, and answer it in the first sentence.",
+            "An answer is rich text: paragraphs, lists and links."
+          ],
+          "example": {
+            "type": "Faq",
+            "props": {
+              "items": [
+                {
+                  "question": "Can I cancel at any time?",
+                  "answer": "Yes, at the end of each month. See [plans](page:pricing)."
+                },
+                {
+                  "question": "Which ports are covered?",
+                  "answer": "All ports in Europe and North America."
+                }
+              ]
+            }
+          }
+        },
+        "schema": "#/$defs/Faq"
+      },
       "FeatureGrid": {
         "status": "approved",
         "phase": "mvp",
@@ -2690,7 +2735,8 @@
           "Grid",
           "Stack",
           "Card",
-          "Hero"
+          "Hero",
+          "Testimonial"
         ],
         "guidance": {
           "use": "Show a photo, a drawing or a screenshot that the site holds.",
@@ -2756,6 +2802,75 @@
           }
         },
         "schema": "#/$defs/Page"
+      },
+      "PricingTable": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-marketing",
+        "summary": "Plans compared feature by feature: a column for each plan, and a card for each on a phone.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Section"
+        ],
+        "guidance": {
+          "use": "Compare two to five plans by the same features.",
+          "avoid": [
+            "Two or three plans with a short list each: a `Grid` of `Card` blocks shows them better, with a link in each",
+            "Data that is no list of plans"
+          ],
+          "rules": [
+            "One row is one plan, although the reader sees a plan as a column.",
+            "Keep prices in the host's table and use a `binding`: then page and price list agree.",
+            "Write a limit as text, such as \"Up to 10\", and what is in or out as true or false.",
+            "Put the link to sign up in the `actions` of the `Section`."
+          ],
+          "example": {
+            "type": "PricingTable",
+            "props": {
+              "columns": [
+                {
+                  "key": "plan",
+                  "label": "Plan"
+                },
+                {
+                  "key": "price",
+                  "label": "a month",
+                  "format": {
+                    "style": "currency",
+                    "currency": "EUR",
+                    "decimals": 0
+                  }
+                },
+                {
+                  "key": "users",
+                  "label": "Users"
+                },
+                {
+                  "key": "history",
+                  "label": "Shared history"
+                }
+              ],
+              "rows": [
+                [
+                  "Free",
+                  0,
+                  "1",
+                  false
+                ],
+                [
+                  "Team",
+                  20,
+                  "Up to 10",
+                  true
+                ]
+              ],
+              "price": "price",
+              "highlight": "Team"
+            }
+          }
+        },
+        "schema": "#/$defs/PricingTable"
       },
       "RichText": {
         "status": "approved",
@@ -3214,6 +3329,48 @@
           }
         },
         "schema": "#/$defs/StatsBand"
+      },
+      "Testimonial": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-marketing",
+        "summary": "What one person said, with the name, the role and a portrait or the initials.",
+        "rendering": "server",
+        "slots": {
+          "avatar": {
+            "accepts": [
+              "Image"
+            ],
+            "max": 1,
+            "description": "A portrait, cut to a circle. Without it the initials are shown."
+          }
+        },
+        "parents": [
+          "Section",
+          "Grid",
+          "Stack"
+        ],
+        "guidance": {
+          "use": "Show what a real customer said, in their own words.",
+          "avoid": [
+            "A quote that nobody said, or that the person did not release",
+            "Praise without a fact in it"
+          ],
+          "rules": [
+            "Put several into a `Grid`, all of size \"default\".",
+            "Use \"lg\" for one quote in a `Section` of its own.",
+            "Make the portrait `decorative`: the name stands beside it."
+          ],
+          "example": {
+            "type": "Testimonial",
+            "props": {
+              "quote": "We see a delay a day before it reaches us.",
+              "name": "Name of the customer",
+              "role": "Head of logistics, name of the company"
+            }
+          }
+        },
+        "schema": "#/$defs/Testimonial"
       },
       "Text": {
         "status": "approved",
@@ -46376,6 +46533,16 @@
           "module": "packages/marketing/src/gates-band/gates-band.tsx"
         },
         {
+          "name": "DEFAULT_PRICING_TABLE_LABELS",
+          "kind": "value",
+          "module": "packages/marketing/src/pricing-table/pricing-table.tsx"
+        },
+        {
+          "name": "Faq",
+          "kind": "value",
+          "module": "packages/marketing/src/faq/faq.tsx"
+        },
+        {
           "name": "FeatureGrid",
           "kind": "value",
           "module": "packages/marketing/src/feature-grid/feature-grid.tsx"
@@ -46401,9 +46568,19 @@
           "module": "packages/marketing/src/a2ui/marketing-catalog.tsx"
         },
         {
+          "name": "PricingTable",
+          "kind": "value",
+          "module": "packages/marketing/src/pricing-table/pricing-table.tsx"
+        },
+        {
           "name": "StatsBand",
           "kind": "value",
           "module": "packages/marketing/src/stats-band/stats-band.tsx"
+        },
+        {
+          "name": "Testimonial",
+          "kind": "value",
+          "module": "packages/marketing/src/testimonial/testimonial.tsx"
         },
         {
           "name": "TrustStrip",
@@ -46421,6 +46598,14 @@
         {
           "name": "CTASectionProps",
           "module": "packages/marketing/src/cta-section/cta-section.tsx"
+        },
+        {
+          "name": "FaqItem",
+          "module": "packages/marketing/src/faq/faq.tsx"
+        },
+        {
+          "name": "FaqProps",
+          "module": "packages/marketing/src/faq/faq.tsx"
         },
         {
           "name": "Feature",
@@ -46451,12 +46636,40 @@
           "module": "packages/marketing/src/logo-strip/logo-strip.tsx"
         },
         {
+          "name": "PricingTableCell",
+          "module": "packages/marketing/src/pricing-table/pricing-table.tsx"
+        },
+        {
+          "name": "PricingTableFeature",
+          "module": "packages/marketing/src/pricing-table/pricing-table.tsx"
+        },
+        {
+          "name": "PricingTableGroup",
+          "module": "packages/marketing/src/pricing-table/pricing-table.tsx"
+        },
+        {
+          "name": "PricingTableLabels",
+          "module": "packages/marketing/src/pricing-table/pricing-table.tsx"
+        },
+        {
+          "name": "PricingTablePlan",
+          "module": "packages/marketing/src/pricing-table/pricing-table.tsx"
+        },
+        {
+          "name": "PricingTableProps",
+          "module": "packages/marketing/src/pricing-table/pricing-table.tsx"
+        },
+        {
           "name": "Stat",
           "module": "packages/marketing/src/stats-band/stats-band.tsx"
         },
         {
           "name": "StatsBandProps",
           "module": "packages/marketing/src/stats-band/stats-band.tsx"
+        },
+        {
+          "name": "TestimonialProps",
+          "module": "packages/marketing/src/testimonial/testimonial.tsx"
         },
         {
           "name": "TrustFact",
@@ -46503,6 +46716,37 @@
               "optional": true,
               "type": "boolean",
               "description": "Reveal the band on mount. Motion-gated. Defaults to true."
+            }
+          ]
+        },
+        "Faq": {
+          "extends": [
+            "Omit<HTMLAttributes<HTMLDivElement>, \"children\">"
+          ],
+          "props": [
+            {
+              "name": "items",
+              "optional": false,
+              "type": "FaqItem[]",
+              "description": "The questions, in reading order."
+            },
+            {
+              "name": "defaultOpen",
+              "optional": true,
+              "type": "number",
+              "description": "The position of the answer that is open at first, from 0. Without it all are closed."
+            },
+            {
+              "name": "single",
+              "optional": true,
+              "type": "boolean",
+              "description": "Opening an answer closes the one that was open. @default false"
+            },
+            {
+              "name": "headingLevel",
+              "optional": true,
+              "type": "2 | 3 | 4 | 5 | 6",
+              "description": "The level of each question's heading. @default 3"
             }
           ]
         },
@@ -46671,6 +46915,34 @@
             }
           ]
         },
+        "PricingTable": {
+          "extends": [
+            "Omit<HTMLAttributes<HTMLDivElement>, \"children\">"
+          ],
+          "props": [
+            {
+              "name": "plans",
+              "optional": false,
+              "type": "readonly PricingTablePlan[]"
+            },
+            {
+              "name": "groups",
+              "optional": false,
+              "type": "readonly PricingTableGroup[]"
+            },
+            {
+              "name": "stickyHeader",
+              "optional": true,
+              "type": "boolean",
+              "description": "Keep the plans in view while the rows scroll. They get the page's ground. @default false"
+            },
+            {
+              "name": "labels",
+              "optional": true,
+              "type": "Partial<PricingTableLabels>"
+            }
+          ]
+        },
         "StatsBand": {
           "extends": [
             "Omit<HTMLAttributes<HTMLDivElement>, \"children\">"
@@ -46686,6 +46958,55 @@
               "optional": true,
               "type": "boolean",
               "description": "Stagger the stat blocks in on mount. Motion-gated. Defaults to true."
+            }
+          ]
+        },
+        "Testimonial": {
+          "extends": [
+            "Omit<HTMLAttributes<HTMLElement>, \"children\" | \"role\">"
+          ],
+          "props": [
+            {
+              "name": "quote",
+              "optional": false,
+              "type": "ReactNode",
+              "description": "What was said, without quotation marks: the component sets those of the page's language."
+            },
+            {
+              "name": "name",
+              "optional": false,
+              "type": "string",
+              "description": "Who said it."
+            },
+            {
+              "name": "role",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "What the person does, and where."
+            },
+            {
+              "name": "company",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "The company, beside the person. Shown at size `\"lg\"`."
+            },
+            {
+              "name": "avatar",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "A square picture, or an `AvatarFallback` of your own. Without it: the initials of `name`."
+            },
+            {
+              "name": "rating",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "A read-only `Rating`, when the quote came with one."
+            },
+            {
+              "name": "size",
+              "optional": true,
+              "type": "\"default\" | \"lg\"",
+              "description": "`\"lg\"` is one quote on its own, in large type and without a card. The type is larger still in a `@container` of 42rem. @default \"default\""
             }
           ]
         },
@@ -46806,11 +47127,14 @@
       },
       "stories": {
         "CTASection": "marketing-ctasection--docs",
+        "Faq": "marketing-faq--docs",
         "FeatureGrid": "marketing-featuregrid--docs",
         "GatesBand": "marketing-gatesband--docs",
         "Hero": "marketing-hero--docs",
         "LogoStrip": "marketing-logostrip--docs",
+        "PricingTable": "marketing-pricingtable--docs",
         "StatsBand": "marketing-statsband--docs",
+        "Testimonial": "marketing-testimonial--docs",
         "TrustStrip": "marketing-truststrip--docs",
         "UseCaseCard": "marketing-usecasecard--docs"
       }
