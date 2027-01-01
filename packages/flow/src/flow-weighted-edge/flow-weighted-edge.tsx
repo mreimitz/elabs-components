@@ -12,7 +12,8 @@ import {
   type ReactFlowState,
 } from "@xyflow/react";
 import { resolveTokenColor } from "@elabs-ai/components-tokens";
-import { FlowEdgePath } from "../flow-edge-path";
+import { FlowEdgePath, type FlowEdgeRoute } from "../flow-edge-path";
+import { edgeRoutePath } from "../flow-edge-path/flow-edge-route";
 import { FlowEdgeTokens, type FlowEdgeToken } from "../flow-edge-tokens";
 import type { FLOW_EDGE_TYPE } from "../flow-types";
 import { useFlowMessage } from "../lib/flow-messages";
@@ -57,6 +58,12 @@ export interface FlowWeightedEdgeBaseData extends Record<string, unknown> {
    * drives each token's `progress`; omitted or empty renders exactly the edge without them.
    */
   tokens?: readonly FlowEdgeToken[];
+  /**
+   * The route a layout engine computed for this edge — `layoutFlowElk`'s
+   * `edgeRoutes[edge.id]`. The stroke, label pill, tokens, marker and hit area all follow
+   * it. An edge whose node has since moved away draws its usual path instead.
+   */
+  route?: FlowEdgeRoute;
 }
 
 export interface FlowWeightedEdgeData extends FlowWeightedEdgeBaseData {
@@ -64,7 +71,10 @@ export interface FlowWeightedEdgeData extends FlowWeightedEdgeBaseData {
   value?: number;
   /** `[min, max]` domain `value` is interpolated across, from `--flow-edge-weak` to `--flow-edge-strong`. */
   valueDomain?: [number, number];
-  /** Path geometry. Ignored when `variant` is `"back"`, which always routes smoothstep. @default "bezier" */
+  /**
+   * Path geometry. Ignored when `variant` is `"back"`, which always routes smoothstep, and
+   * while a `route` applies. @default "bezier"
+   */
   path?: "bezier" | "smoothstep";
   /**
    * Whether this edge advances the process (`"forward"`) or runs against the
@@ -258,29 +268,41 @@ export function FlowWeightedEdge({
     }
     return out;
   }, [isBack, nodes]);
-  const detour = isBack
-    ? backEdgeDetour(
-        rects,
-        axis,
-        axis === "vertical" ? [sourceY, targetY] : [sourceX, targetX],
-        BACK_EDGE_CLEARANCE,
-      )
-    : null;
+  const route = data?.route;
+  const routed = useMemo(
+    () => edgeRoutePath(route, { x: sourceX, y: sourceY }, { x: targetX, y: targetY }),
+    [route, sourceX, sourceY, targetX, targetY],
+  );
+  const detour =
+    isBack && !routed
+      ? backEdgeDetour(
+          rects,
+          axis,
+          axis === "vertical" ? [sourceY, targetY] : [sourceX, targetX],
+          BACK_EDGE_CLEARANCE,
+        )
+      : null;
 
-  const [edgePath, labelX, labelY] = isBack
-    ? getSmoothStepPath({
-        sourceX,
-        sourceY,
-        sourcePosition,
-        targetX,
-        targetY,
-        targetPosition,
-        offset: BACK_EDGE_CLEARANCE,
-        ...(detour === null ? {} : axis === "vertical" ? { centerX: detour } : { centerY: detour }),
-      })
-    : pathType === "smoothstep"
-      ? getSmoothStepPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition })
-      : getBezierPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition });
+  const [edgePath, labelX, labelY] = routed
+    ? [routed.path, routed.labelX, routed.labelY]
+    : isBack
+      ? getSmoothStepPath({
+          sourceX,
+          sourceY,
+          sourcePosition,
+          targetX,
+          targetY,
+          targetPosition,
+          offset: BACK_EDGE_CLEARANCE,
+          ...(detour === null
+            ? {}
+            : axis === "vertical"
+              ? { centerX: detour }
+              : { centerY: detour }),
+        })
+      : pathType === "smoothstep"
+        ? getSmoothStepPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition })
+        : getBezierPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition });
 
   const scaledWidth = widthByEdgeId.get(id) ?? DEFAULT_EDGE_WIDTH_RANGE[0];
   const valueColor = useMemo(

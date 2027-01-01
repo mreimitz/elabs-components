@@ -213,6 +213,21 @@ describe("SurfaceTour strip", () => {
     await waitFor(() => expect(list.className).not.toContain("mask-"));
   });
 
+  it("moves one tab's hint with hintClassName and leaves the others in the corner", () => {
+    const [first, second] = makeTabs();
+    const tabs = [
+      { ...first!, hint: "Drag a tile", hintClassName: "top-auto bottom-3" },
+      { ...second!, hint: "Sort a column" },
+    ];
+    const { rerender } = render(<SurfaceTour tabs={tabs} />);
+    const moved = screen.getByText("Drag a tile").className.split(" ");
+    expect(moved).toEqual(expect.arrayContaining(["top-auto", "bottom-3", "end-3"]));
+    expect(moved).not.toContain("top-3");
+    rerender(<SurfaceTour key="second" tabs={tabs} defaultTab={second!.id} />);
+    const corner = screen.getByText("Sort a column").className.split(" ");
+    expect(corner).toEqual(expect.arrayContaining(["top-3", "end-3"]));
+  });
+
   it("renders on the server, at rest", () => {
     const html = renderToString(<SurfaceTour tabs={makeTabs()} />);
     expect(html).toContain('data-slot="surface-tour-tabs"');

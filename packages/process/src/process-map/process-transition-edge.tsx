@@ -12,6 +12,9 @@
  * | `isBackEdge: true`    | `FlowWeightedEdge` `variant="back"`            | dashed, routed clear of the forward edge |
  * | otherwise             | `FlowWeightedEdge` `variant="forward"`         | the plain bezier |
  *
+ * With `data.route` (an ELK layout) all three follow the computed route instead of their own
+ * geometry; a back edge stays dashed.
+ *
  * There is no `BaseEdge` here and no authored `<path>`: an edge is a `flow` primitive, and
  * a layer-3 composite that draws its own would be a second component library
  * (`pnpm process:reuse:check`).
@@ -195,6 +198,8 @@ export function ProcessTransitionEdge(props: EdgeProps<ProcessMapEdge>) {
       }
     : undefined;
 
+  const route = data?.route;
+
   const weightedData = useMemo<FlowWeightedEdgeData>(
     () => ({
       weight: data?.weight,
@@ -206,6 +211,7 @@ export function ProcessTransitionEdge(props: EdgeProps<ProcessMapEdge>) {
       variant: data?.isBackEdge ? "back" : "forward",
       labelProps,
       ...(replayTokens ? { tokens: replayTokens } : undefined),
+      ...(route ? { route } : undefined),
     }),
     [
       isObjectTyped,
@@ -217,6 +223,7 @@ export function ProcessTransitionEdge(props: EdgeProps<ProcessMapEdge>) {
       data?.isBackEdge,
       labelProps,
       replayTokens,
+      route,
     ],
   );
 
@@ -228,8 +235,9 @@ export function ProcessTransitionEdge(props: EdgeProps<ProcessMapEdge>) {
       secondaryLabel: data?.secondaryLabel,
       labelProps,
       ...(replayTokens ? { tokens: replayTokens } : undefined),
+      ...(route ? { route } : undefined),
     }),
-    [data?.weight, data?.label, data?.secondaryLabel, labelProps, replayTokens],
+    [data?.weight, data?.label, data?.secondaryLabel, labelProps, replayTokens, route],
   );
 
   const opacity = isExcluded

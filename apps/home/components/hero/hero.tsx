@@ -9,11 +9,18 @@ import { AGENT_HOSTS } from "../../lib/agent-hosts";
 import { counts } from "../../lib/content";
 import { heroCopy } from "../../content/copy";
 import { HeroAnatomy } from "./hero-anatomy";
+// The manifest the footer's version line reads, so the two cannot disagree. The link lists every
+// published package; they share the CLI's version (the `fixed` group in `.changeset/config.json`).
+import cliPackageJson from "../../../../packages/cli/package.json";
 
 const REPO = "https://github.com/mreimitz/elabs-components";
 
 const FACTS: TrustFact[] = [
-  { id: "npm", label: heroCopy.trust.npm, href: "https://www.npmjs.com/org/elabs-ai" },
+  {
+    id: "npm",
+    label: heroCopy.trust.npm(cliPackageJson.version),
+    href: "https://www.npmjs.com/org/elabs-ai",
+  },
   {
     id: "packages",
     label: heroCopy.trust.packages(counts.packages.value),

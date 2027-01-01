@@ -44,7 +44,7 @@ import { ThemeProvider } from "@elabs-ai/components-tokens";
 
 ## What's in it
 
-453 exported components — including `A2UI_CATALOG_SCHEMA`, `A2UI_CATALOG_VERSION`, `A2UI_COMMON_PROPS`, `A2UI_MAX_DEPTH`, `A2UI_PROFILE_VERSION_PATTERN`.
+456 exported components — including `A2UI_BINDING_LIMITS`, `A2UI_BOUND_CELLS_SCHEMA`, `A2UI_BOUND_COLUMNS_SCHEMA`, `A2UI_CATALOG_SCHEMA`, `A2UI_CATALOG_VERSION`.
 
 Don't guess the API — ask the CLI:
 

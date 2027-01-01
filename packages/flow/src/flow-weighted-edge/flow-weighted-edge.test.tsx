@@ -490,3 +490,57 @@ describe("FlowWeightedEdge data.tokens", () => {
     expect(tokens[1]!.style.transform).toBe("translate(50px, 50px)");
   });
 });
+
+describe("FlowWeightedEdge — data.route", () => {
+  const route = {
+    points: [
+      { x: 0, y: 0 },
+      { x: 0, y: 40 },
+      { x: 100, y: 40 },
+      { x: 100, y: 100 },
+    ],
+    label: { x: 60, y: 40 },
+  };
+  const drawn = () => screen.getByTestId("base-edge").querySelector("path")!;
+
+  it("draws the line, the focus layers, the pill and the tokens along the route", () => {
+    const { container } = render(
+      <FlowWeightedEdge
+        {...makeEdgeProps({
+          data: { route, label: "42", tokens: [{ id: "t", progress: 0.5 }] },
+        })}
+      />,
+    );
+    const d = "M0,0 L0,35 Q0,40 5,40 L95,40 Q100,40 100,45 L100,100";
+    expect(drawn().getAttribute("d")).toBe(d);
+    for (const layer of ["flow-edge-focus-contour", "flow-edge-focus-ring"]) {
+      expect(container.querySelector(`[data-slot="${layer}"]`)).toHaveAttribute("d", d);
+    }
+    expect(
+      container.querySelector<HTMLElement>('[data-slot="edge-label-pill-anchor"]')!.style.transform,
+    ).toMatch(/translate\(60(\.0+\d)?px, 40px\)$/);
+    expect(
+      container.querySelector<HTMLElement>('[data-slot="flow-edge-tokens-token"]')!.style.transform,
+    ).toMatch(/, 40px\)$/);
+    expect(getBezierPathMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps a back edge dashed and named", () => {
+    render(<FlowWeightedEdge {...makeEdgeProps({ data: { route, variant: "back" } })} />);
+    expect(drawn().getAttribute("d")).toContain("L95,40");
+    expect(drawn().style.strokeDasharray).toBe("6 4");
+    expect(
+      screen.getByRole("img", { name: FLOW_DEFAULT_MESSAGES["flow.weightedEdge.backName"] }),
+    ).toBeInTheDocument();
+  });
+
+  it("draws the usual path once either node has moved, and the route again when it returns", () => {
+    const props = makeEdgeProps({ data: { route } });
+    const { rerender } = render(<FlowWeightedEdge {...props} targetX={180} />);
+    expect(drawn().getAttribute("d")).toBe("M0,0 C180,100");
+    rerender(<FlowWeightedEdge {...props} sourceY={-60} />);
+    expect(drawn().getAttribute("d")).toBe("M0,-60 C100,100");
+    rerender(<FlowWeightedEdge {...props} />);
+    expect(drawn().getAttribute("d")).toContain("L95,40");
+  });
+});

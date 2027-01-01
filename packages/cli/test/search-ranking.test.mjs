@@ -117,3 +117,15 @@ test("CLI: `search --json` carries nearest + guidance on a miss", (t) => {
   assert.ok(Array.isArray(out.nearest));
   assert.equal(out.guidance, NO_MATCH_GUIDANCE);
 });
+
+test("process-mining vocabulary finds the process views, not log-ish namesakes (#222)", (t) => {
+  if (skip(t)) return;
+  for (const q of ["process mining", "event log"]) {
+    const top = names(q, 3);
+    assert.ok(top.includes("ProcessMap"), `${q}: ${top.join(", ")}`);
+    assert.ok(top.includes("VariantExplorer"), `${q}: ${top.join(", ")}`);
+  }
+  assert.ok(names("token replay", 3).includes("ProcessReplay"));
+  assert.equal(names("conformance checking")[0], "ConformanceOverlay");
+  assert.equal(names("dfg")[0], "ProcessMap");
+});

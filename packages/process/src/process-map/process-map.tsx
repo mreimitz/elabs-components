@@ -288,8 +288,10 @@ export interface ProcessMapProps extends Omit<HTMLAttributes<HTMLDivElement>, "o
   // elkjs adapter — RM-067
   /**
    * The layout engine. `"elk"` lays the map out with `@elabs-ai/components-flow`'s
-   * `layoutFlowElk` — elkjs, an optional peer, loaded lazily on first use; when it is not
-   * installed the map falls back to dagre with a development-only warning. @default "dagre"
+   * `layoutFlowElk` and draws its orthogonal edge routes — elkjs, an optional peer, loaded
+   * lazily on first use; when it is not installed the map falls back to dagre with a
+   * development-only warning. An object-centric map takes the positions but keeps its
+   * curves. @default "dagre"
    */
   layoutEngine?: "dagre" | "elk";
 }
@@ -578,12 +580,23 @@ export function ProcessMap({
     () => ({ ...FIT_VIEW_OPTIONS, minZoom: fitMinZoom, padding: fitPadding }),
     [fitMinZoom, fitPadding],
   );
+  // ELK's routes join after the model too: a route belongs to the LAYOUT, so a metric switch
+  // keeps it and a re-layout replaces it together with the positions. An object-centric map
+  // draws one edge per type, and the layout only knows the merged one: those keep their curves.
+  const routedEdges = useMemo(
+    () =>
+      (model?.edges ?? EMPTY_EDGES).map((edge) => {
+        const route = layout.edgeRoutes[edge.id];
+        return route && edge.data ? { ...edge, data: { ...edge.data, route } } : edge;
+      }),
+    [model, layout.edgeRoutes],
+  );
   const canvasEdges = useMemo(
     () =>
-      model && conformanceStates
-        ? model.edges.map((edge) => withTransitionConformance(edge, conformanceStates))
-        : (model?.edges ?? EMPTY_EDGES),
-    [model, conformanceStates],
+      conformanceStates
+        ? routedEdges.map((edge) => withTransitionConformance(edge, conformanceStates))
+        : routedEdges,
+    [routedEdges, conformanceStates],
   );
 
   // ── Hover ─────────────────────────────────────────────────────────────────

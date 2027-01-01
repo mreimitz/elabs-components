@@ -720,7 +720,8 @@ export const BoundData: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("alert")).toHaveTextContent("isn’t available");
     await expect(canvas.queryByText(/ws\/regions/)).not.toBeInTheDocument();
-    await expect(await canvas.findByRole("img", { name: /Seats by plan/ })).toBeInTheDocument();
+    // A category of the chart: it comes from the host's rows.
+    await expect((await canvas.findAllByText("Enterprise")).length).toBeGreaterThan(0);
   },
 };
 

@@ -211,3 +211,62 @@ describe("SidebarMenuSkeleton — server rendering", () => {
     }
   });
 });
+
+describe("SidebarMenuButton tooltip (#493)", () => {
+  const menu = (
+    <SidebarContent>
+      <SidebarMenu>
+        {["Home", "Blocks"].map((label) => (
+          <SidebarMenuItem key={label}>
+            <SidebarMenuButton tooltip={label}>{label}</SidebarMenuButton>
+          </SidebarMenuItem>
+        ))}
+      </SidebarMenu>
+    </SidebarContent>
+  );
+
+  it.each(["Home", "Blocks"])(
+    "closes the mobile menu on the first Escape with focus on %s",
+    async (label) => {
+      const width = window.innerWidth;
+      window.innerWidth = 390;
+      try {
+        const user = userEvent.setup();
+        render(
+          <SidebarProvider>
+            <Sidebar>{menu}</Sidebar>
+            <SidebarTrigger />
+          </SidebarProvider>,
+        );
+        await user.click(screen.getByRole("button", { name: /toggle sidebar/i }));
+        const button = await screen.findByRole("button", { name: label });
+        act(() => button.focus());
+        await user.keyboard("{Escape}");
+        expect(screen.queryByRole("dialog")).toBeNull();
+      } finally {
+        window.innerWidth = width;
+      }
+    },
+  );
+
+  it("shows the tooltip only while the desktop rail is collapsed", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <SidebarProvider open>
+        <Sidebar collapsible="icon">{menu}</Sidebar>
+      </SidebarProvider>,
+    );
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Home" })).toHaveFocus();
+    expect(document.querySelector('[data-slot="tooltip-content"]')).toBeNull();
+
+    rerender(
+      <SidebarProvider open={false}>
+        <Sidebar collapsible="icon">{menu}</Sidebar>
+      </SidebarProvider>,
+    );
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Blocks" })).toHaveFocus();
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Blocks");
+  });
+});

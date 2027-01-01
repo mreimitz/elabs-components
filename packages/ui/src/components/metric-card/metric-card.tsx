@@ -210,8 +210,9 @@ function MetricCardComparisonChip({
     <span
       className={cn(
         // Chips share the row equally (up to a sensible width), so a narrow
-        // tile gets two even chips and a wide one does not stretch them.
-        "flex min-w-0 flex-1 basis-0 items-center justify-between gap-1 rounded-md border bg-muted px-1.5 py-0.5 max-w-40",
+        // tile gets two even chips and a wide one does not stretch them. A chip that does not
+        // fit moves to the next line; if its text is wider than the tile, the figure wraps.
+        "flex min-w-fit flex-1 basis-0 flex-wrap items-center gap-x-1 rounded-md border bg-muted px-1.5 py-0.5 max-w-40",
         // Bad news also differs by SHAPE, so the row reads in greyscale.
         polarity === "bad" ? "border-dashed border-destructive" : "border-transparent",
       )}
@@ -222,7 +223,7 @@ function MetricCardComparisonChip({
       <span className="shrink-0 text-meta text-muted-foreground">{label}</span>
       <span
         aria-label={directionLabel ? `${directionLabel} ${delta}${polarityLabel}` : undefined}
-        className={cn("whitespace-nowrap text-meta font-medium tabular-nums", color)}
+        className={cn("ms-auto whitespace-nowrap text-meta font-medium tabular-nums", color)}
       >
         {arrow ? <span aria-hidden="true">{arrow} </span> : null}
         {delta}
@@ -333,7 +334,9 @@ export const MetricCard = forwardRef<HTMLDivElement, MetricCardProps>(function M
             <span className="shrink-0 text-muted-foreground [&_svg]:size-4">{icon}</span>
           ) : null}
         </div>
-        <div className="flex items-baseline gap-2">
+        {/* `flex-wrap`: in a narrow tile the delta moves under the value as one piece. Without it
+            the delta breaks at its space, or the card's own overflow cuts its last character. */}
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           {loading ? (
             <Skeleton className={emphasis === "headline" ? "h-9 w-28" : "h-8 w-24"} />
           ) : canCopyExact ? (
