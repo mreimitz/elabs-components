@@ -74,7 +74,7 @@ export const Default: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /select microphone/i }));
     const body = within(canvasElement.ownerDocument.body);
-    await expect(await body.findByRole("dialog")).toHaveAccessibleName("Search microphones...");
+    await expect(await body.findByRole("dialog")).toHaveAccessibleName("Search microphones…");
     await waitFor(() => expect(body.getByText("Built-in microphone")).toBeVisible());
   },
 };
