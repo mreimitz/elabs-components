@@ -81,7 +81,7 @@ data-shape table and the chart-selection rules this command is meant to serve.
 
 ## CLI verb groups: discoverability + MCP exposure (RM-088)
 
-`brand-ui a2ui catalog|schema|validate|example` are real, standalone CLI verbs —
+`brand-ui a2ui catalog|schema|validate|example|diff` are real, standalone CLI verbs —
 not components, registry items or a playbook — so they had no manifest arm and
 were invisible to `brand-ui search`/the MCP `search` tool (RM-088 follow-up 1,
 validator FAIL #1). Fixed by giving them one: `lib/core.mjs`'s

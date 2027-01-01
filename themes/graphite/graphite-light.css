@@ -2,8 +2,10 @@
 [data-theme="graphite-light"] {
   color-scheme: light;
   --radius-base: 0.35rem;
-  --font-sans: Inter, var(--font-cjk-sans), "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --font-display: Inter, var(--font-cjk-sans), "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-sans:
+    Inter, "Inter Fallback", var(--font-cjk-sans), "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-display:
+    Inter, "Inter Fallback", var(--font-cjk-sans), "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-mono: "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-family: var(--font-sans);
   --background: oklch(0.985 0.002 260);

@@ -17,7 +17,7 @@ import { chartCssVars, useChart, useYScale } from "./chart-context";
 import { useComposedChartContext } from "./composed-chart-context";
 import { useChartLegendHover } from "./legend/legend-hover";
 import { transitionWithDelay } from "./motion-utils";
-import { computeSeriesBarWidth } from "./series-bar-layout";
+import { computeSeriesBarGroupWidth, computeSeriesBarWidth } from "./series-bar-layout";
 import {
   HAIRLINE_HATCH_OUTLINE_WIDTH,
   hairlineHatchId,
@@ -125,7 +125,7 @@ function computeSeriesBarLayout(input: {
     };
   }
 
-  const groupWidth = seriesCount * barWidth + (seriesCount > 1 ? (seriesCount - 1) * gap : 0);
+  const groupWidth = computeSeriesBarGroupWidth({ barWidth, seriesCount, gap });
   const valueY = yScale(value) ?? innerHeight;
   return {
     barLeft: xCenter - groupWidth / 2 + seriesIndex * (barWidth + gap),

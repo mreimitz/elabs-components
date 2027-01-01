@@ -1089,7 +1089,7 @@ function buildDomainTicks({
   // rounding to the same day, say). Calendar-step ticks are already
   // guaranteed DISTINCT dates by construction (`chooseCalendarStep`/
   // `calendarStepTicks` never repeats a timestamp) — an identical rendered
-  // string on that path (two midnights, a day apart, both reading "00:00" on
+  // string on that path (two noons, a day apart, both reading "12:00" on
   // the hour rung) is a legitimate periodic repeat, not a collision, so it
   // is never de-duped away.
   const usingCalendarTicks = dateTicksFromScale != null && dateTicksFromScale.length > 0;

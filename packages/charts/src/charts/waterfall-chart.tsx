@@ -421,6 +421,10 @@ interface WaterfallBarsProps {
   /** Unused — present only so this satisfies `extractBarConfigs`'s "any
    * direct child with a string `dataKey`" series-registration heuristic. */
   dataKey: string;
+  /** Unused here too: names the row's lower edge for `BarChart`'s value domain. */
+  lowerKey: keyof WaterfallRow;
+  /** Unused here too: `false` switches off `BarChart`'s own zero line. */
+  zeroLine?: boolean;
   rows: WaterfallRow[];
   positiveFill: string;
   negativeFill: string;
@@ -492,6 +496,11 @@ function WaterfallBars({
     // honesty:allow zoomToDifferences intentionally drops the zero baseline (RM-122): every "total"/"subtotal" row renders as a QuietDot point below, never a bar, so this non-zero-based domain never encodes a LENGTH — only a "step" row's delta (top - base) is drawn as a bar, and a delta's length is proportional under any linear domain, zero-based or not.
     return scaleLinear<number>({ domain: zoom.domain, range: yScale.range() });
   }, [zoom, yScale]);
+
+  // The zero line on the zoomed axis: like `BarChart`'s own, only when a value
+  // lies below zero, and only when this axis still holds zero.
+  const zoomedZeroPx =
+    zoom.zoomed && zoom.domain[0] < 0 && zoom.domain[1] >= 0 ? valueScale(0) : null;
 
   // Decoration pattern (ADR 0011, #257): under high decoration a palette step
   // fill becomes its kind's series pattern (see `patternIndexForRow`), so the
@@ -831,6 +840,16 @@ function WaterfallBars({
           )}
         </defs>
       )}
+      {zoomedZeroPx !== null && (
+        <line
+          stroke="var(--chart-foreground-muted)"
+          strokeWidth={0.8}
+          x1={isHorizontal ? zoomedZeroPx : 0}
+          x2={isHorizontal ? zoomedZeroPx : innerWidth}
+          y1={isHorizontal ? 0 : zoomedZeroPx}
+          y2={isHorizontal ? innerHeight : zoomedZeroPx}
+        />
+      )}
       {geometry.map((g, i) => {
         const fill = fillForRow(g.row, positiveFill, negativeFill, totalFill);
         const rowPatternIndex = patternIndexForRow(g.row);
@@ -867,7 +886,10 @@ function WaterfallBars({
         const unitCount =
           !g.isPoint && unit && unit > 0 ? Math.max(1, Math.floor(stepValue / unit)) : 0;
 
-        const stemFloorPx = zoom.zoomed ? valueScale(zoom.domain[0]) : 0;
+        // The stem comes from zero's side: the axis end nearest zero.
+        const stemFloorPx = zoom.zoomed
+          ? valueScale(Math.max(zoom.domain[0], Math.min(zoom.domain[1], 0)))
+          : 0;
         const shape = g.isPoint ? (
           <>
             <Leader
@@ -1293,6 +1315,10 @@ const WaterfallChartUnscoped = forwardRef<HTMLDivElement, WaterfallChartProps>(
               connectors={connectors}
               dataKey="__cumulative"
               labels={labels}
+              lowerKey="base"
+              // Zoomed, BarChart's own scale is not the one drawn: `WaterfallBars`
+              // draws the zero line itself, and only when its axis holds zero.
+              zeroLine={zoomNote ? false : undefined}
               negativeFill={negativeFill}
               positiveFill={positiveFill}
               rows={rows}

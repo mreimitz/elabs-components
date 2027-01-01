@@ -15,7 +15,7 @@ const OG_IMAGE = "/opengraph-image?theme=default";
 export const metadata: Metadata = {
   metadataBase: new URL(HOSTED_DOCS_URL),
   title: { default: shellCopy.titleDefault, template: `${shellCopy.wordmark} — %s` },
-  description: shellCopy.positioning,
+  description: shellCopy.metaDescription,
   alternates: { canonical: "/" },
   icons: {
     icon: [
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: shellCopy.titleDefault,
-    description: shellCopy.positioning,
+    description: shellCopy.metaDescription,
     url: "/",
     siteName: shellCopy.wordmark,
     type: "website",
@@ -35,7 +35,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: shellCopy.titleDefault,
-    description: shellCopy.positioning,
+    description: shellCopy.metaDescription,
     images: [OG_IMAGE],
   },
 };

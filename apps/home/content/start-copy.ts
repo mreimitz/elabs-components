@@ -9,6 +9,8 @@
 export const startCopy = {
   nav: "Get started",
   pageTitle: "Get started",
+  metaDescription:
+    "Connect your coding agent once, pick what you are doing, and paste one prompt. Every command on this page is copyable.",
   pageDescription:
     "Connect your coding agent once, pick what you are doing, and paste one prompt. Every command on this page is copyable and comes from the same source the CLI prints.",
   connect: {

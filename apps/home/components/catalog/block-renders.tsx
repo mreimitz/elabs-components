@@ -230,14 +230,15 @@ const RENDERS: Record<NativeBlockName, ComponentType> = {
   ),
   "developer-platform-page": dynamic(
     () =>
-      withFlowStyles(import("../blocks/developer-platform-page/developer-platform-page")).then(
-        (m) => {
-          const Page = m.default;
-          return function Framed() {
-            return <Page frame="container" />;
-          };
-        },
-      ),
+      Promise.all([
+        withFlowStyles(import("../blocks/developer-platform-page/developer-platform-page")),
+        import("@elabs-ai/components-editor/monaco-environment-url"),
+      ]).then(([m]) => {
+        const Page = m.default;
+        return function Framed() {
+          return <Page frame="container" />;
+        };
+      }),
     { ssr: false, loading: pending },
   ),
   "commerce-backoffice-page": dynamic(
@@ -617,7 +618,11 @@ const RENDERS: Record<NativeBlockName, ComponentType> = {
     },
   ),
   "code-workspace": dynamic(
-    () => import("../blocks/code-workspace/code-workspace").then((m) => m.CodeWorkspaceBlock),
+    () =>
+      Promise.all([
+        import("../blocks/code-workspace/code-workspace"),
+        import("@elabs-ai/components-editor/monaco-environment-url"),
+      ]).then(([m]) => m.CodeWorkspaceBlock),
     {
       ssr: false,
       loading: pending,
