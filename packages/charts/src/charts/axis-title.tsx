@@ -189,6 +189,9 @@ export function AxisTitle({
         data-slot="axis-title"
         style={{
           top: topTick.y + INSIDE_INSET_PX,
+          // A title wider than the plot wraps rather than leaving the chart.
+          maxWidth: Math.max(0, innerWidth - 2 * INSIDE_INSET_PX),
+          textAlign: side,
           ...(side === "left"
             ? { left: margin.left + INSIDE_INSET_PX }
             : { right: margin.right + INSIDE_INSET_PX }),
@@ -198,7 +201,7 @@ export function AxisTitle({
           WebkitTextStroke: "3px var(--chart-background)",
         }}
       >
-        <span className="whitespace-nowrap">{children}</span>
+        <span className="min-w-0 break-words">{children}</span>
       </div>
     );
   }

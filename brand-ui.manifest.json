@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T06:19:07.117Z",
+  "generatedAt": "2027-01-01T07:52:57.889Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -34871,7 +34871,7 @@
               "name": "titlePlacement",
               "optional": true,
               "type": "AxisTitlePlacement",
-              "description": "`\"outside\"` (default) — above the top tick label in the margin; `\"inside\"` — `HaloText` at the top of the axis inside the plot.",
+              "description": "`\"outside\"` (default) — above the top tick label in the margin, or just inside the plot when a thin top margin leaves no room above that label; `\"inside\"` — `HaloText` at the top of the axis inside the plot.",
               "defaultValue": "\"outside\"",
               "kind": "enum"
             },

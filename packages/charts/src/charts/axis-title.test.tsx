@@ -152,6 +152,9 @@ describe("AxisTitle — a top margin too thin for the title (#515)", () => {
       expect(title.dataset.placement).toBe("inside");
       expect(Number.parseFloat(title.style.top)).toBeGreaterThan(8);
       expect(title.style[side]).toBe(side === "left" ? "44px" : "48px");
+      // A title wider than the 300px plot wraps inside it.
+      expect(title.style.maxWidth).toBe("292px");
+      expect(title.querySelector(".whitespace-nowrap")).toBeNull();
       // Any node an outside title may hold still renders, once.
       expect(title.querySelectorAll("strong")).toHaveLength(1);
       expect(container.textContent).toBe("Orders");
