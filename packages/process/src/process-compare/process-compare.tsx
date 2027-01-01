@@ -12,43 +12,36 @@
  * `ProcessMap` over the union of both graphs. Either way, `CompareKpiStrip` reads underneath
  * — cases and median throughput, A vs B, with a delta on B's tile.
  *
- * ## The diff channel is never colour alone
+ * ## Superimposed: every mark is readable without colour
  *
- * Superimposed mode paints each activity's accent swatch with a diff-state colour token
- * (`--success` common, `--chart-1` A-only, `--destructive` B-only — {@link diffColorScale})
- * AND appends the diff state as real text to the activity's own title
- * ({@link withDiffLabels}) — the same text a screen reader announces as part of the node's
- * accessible name, not a decorative glyph a colour-blind or non-visual reader could miss
- * (WCAG 1.4.1). The `Legend` alongside states the same three words. Transitions carry no
- * diff encoding of their own: `ProcessMap` has no per-edge colour hook to repurpose the way
- * `colorScale` lets a node's accent be repurposed, and adding one is a `ProcessMap` change
- * outside this item's scope (see this component's own module test for the deviation this
- * records).
+ * The single map takes the comparison through `ProcessMap`'s `comparison` prop, the way a
+ * replay result arrives through `conformance`. Activities AND transitions carry a glyph, an
+ * outline or line body, `data-diff-state`, and the state's words in their accessible name and
+ * in the table twin; an element both sides have also prints its change. `diff-state.ts` holds
+ * the encoding and says why a transition never uses a dash for it.
  *
- * ## No new `ProcessMap` prop
+ * ## Side by side: the two maps move together
  *
- * Both modes compose the SHIPPED `ProcessMap` twice or once — no fork, no new prop on it.
- * One consequence: `ProcessMap` exposes no viewport ref or controlled-viewport prop, so
- * `side-by-side`'s two `CanvasShell`s cannot be zoom/pan-synced from outside it. The
- * roadmap's `onZoomSync` is therefore NOT implemented here — a prop that could only ever be
- * a no-op is a worse API than no prop at all (see `.claude/rules/conventions.md`'s "no
- * speculative props"). Two panes with independent pan/zoom, laid out side by side so a
- * reader can still eyeball the same region on both, is what ships.
+ * Panning or zooming one map moves the other the same way (`syncViewports`, on by default).
+ * `viewport-sync.ts` holds the rules.
  */
 import { forwardRef, useId, useMemo, useState, type HTMLAttributes } from "react";
 import { Table2 } from "lucide-react";
 import { Label, Switch, useLocale } from "@elabs-ai/components-ui";
 import { cn } from "@elabs-ai/components-ui/lib/cn";
-import { Legend, type FlowLayoutDirection } from "@elabs-ai/components-flow";
+import type { FlowLayoutDirection } from "@elabs-ai/components-flow";
 import { abstractGraph, type AbstractionOptions } from "../core/abstract-graph";
 import { diffGraphs } from "../core/diff-graphs";
 import type { EventLog, ProcessGraph } from "../core/types";
 import { AbstractionControls } from "../abstraction-controls/abstraction-controls";
 import { ProcessMap, type ProcessMapProps } from "../process-map/process-map";
+import { ProcessMapViewportContext } from "../process-map/process-map-viewport";
 import { CompareKpiStrip } from "./compare-kpi-strip";
 import { CompareSide } from "./compare-side";
-import { resolveCompareKpis, withDiffLabels } from "./compare-model";
-import { diffColorScale, diffToProcessGraph, EMPTY_PROCESS_GRAPH } from "./diff-to-graph";
+import { buildMapComparison, resolveCompareKpis } from "./compare-model";
+import { DiffLegend } from "./diff-legend";
+import { diffToProcessGraph, EMPTY_PROCESS_GRAPH } from "./diff-to-graph";
+import { createViewportSync } from "./viewport-sync";
 
 /** One side of the comparison. */
 export interface ProcessCompareSide {
@@ -73,6 +66,16 @@ export interface ProcessCompareProps extends Omit<HTMLAttributes<HTMLDivElement>
   onAbstractionChange(next: Partial<AbstractionOptions>): void;
   /** @default "TB" */
   direction?: FlowLayoutDirection;
+  /**
+   * Side by side, panning or zooming one map moves the other the same way; "Fit view" fits
+   * each map to its own content. No effect on a superimposed comparison. @default true
+   */
+  syncViewports?: boolean;
+  /**
+   * Forwarded to every map. `"elk"` keeps room for the label pills, so none sits on an
+   * activity or on another pill; it needs the optional peer elkjs. @default "dagre"
+   */
+  layoutEngine?: ProcessMapProps["layoutEngine"];
   /** Neither side has a graph yet. Renders every map's own loading panel. @default false */
   loading?: boolean;
   /** Accessible name for the region. Defaults to the localized `process.compare.label`. */
@@ -110,6 +113,8 @@ export const ProcessCompare = forwardRef<HTMLDivElement, ProcessCompareProps>(
       abstraction,
       onAbstractionChange,
       direction = "TB",
+      syncViewports = true,
+      layoutEngine,
       loading = false,
       label,
       className,
@@ -120,6 +125,7 @@ export const ProcessCompare = forwardRef<HTMLDivElement, ProcessCompareProps>(
     const { t } = useLocale();
     const tableViewId = useId();
     const [tableView, setTableView] = useState(false);
+    const [viewportSync] = useState(createViewportSync);
 
     const mapAbstraction = useMemo(() => toMapAbstraction(abstraction), [abstraction]);
 
@@ -141,11 +147,16 @@ export const ProcessCompare = forwardRef<HTMLDivElement, ProcessCompareProps>(
     const aKpis = useMemo(() => resolveCompareKpis(a), [a]);
     const bKpis = useMemo(() => resolveCompareKpis(b), [b]);
 
-    const superimposedGraph = useMemo(
-      () => withDiffLabels(unionGraph, diff, a.label, b.label, t),
-      [unionGraph, diff, a.label, b.label, t],
+    const comparison = useMemo(
+      () =>
+        buildMapComparison(
+          diff,
+          { label: a.label, graph: a.graph ?? EMPTY_PROCESS_GRAPH },
+          { label: b.label, graph: b.graph ?? EMPTY_PROCESS_GRAPH },
+          metric,
+        ),
+      [diff, a.label, a.graph, b.label, b.graph, metric],
     );
-    const superimposedColorScale = useMemo(() => diffColorScale(diff), [diff]);
 
     return (
       <div
@@ -177,28 +188,17 @@ export const ProcessCompare = forwardRef<HTMLDivElement, ProcessCompareProps>(
 
         {mode === "superimposed" ? (
           <div data-slot="process-compare-superimposed" className="flex flex-col gap-3">
-            <Legend
-              variant="categorical"
-              title={t("process.compare.legendTitle")}
-              items={[
-                { label: t("process.compare.diffSuffixCommon"), color: "var(--success)" },
-                {
-                  label: t("process.compare.diffSuffixOnly", { label: a.label }),
-                  color: "var(--chart-1)",
-                },
-                {
-                  label: t("process.compare.diffSuffixOnly", { label: b.label }),
-                  color: "var(--destructive)",
-                },
-              ]}
-            />
-            <div className="min-h-96 flex-1">
+            <DiffLegend aLabel={a.label} bLabel={b.label} />
+            {/* A definite height: the canvas fills its parent and collapses in an auto-height one. */}
+            <div className="h-128">
               <ProcessMap
-                graph={superimposedGraph}
+                graph={unionGraph}
                 metric={metric}
                 abstraction={mapAbstraction}
                 direction={direction}
-                colorScale={superimposedColorScale}
+                comparison={comparison}
+                layoutEngine={layoutEngine}
+                showMiniMap={false}
                 tableView={tableView}
                 loading={loading}
                 label={t("process.compare.superimposedMapLabel", {
@@ -210,34 +210,42 @@ export const ProcessCompare = forwardRef<HTMLDivElement, ProcessCompareProps>(
             </div>
           </div>
         ) : (
-          <div data-slot="process-compare-sides" className="grid gap-4 md:grid-cols-2">
-            <CompareSide
-              label={a.label}
-              map={{
-                graph: a.graph,
-                log: a.log,
-                metric,
-                abstraction: mapAbstraction,
-                direction,
-                tableView,
-                loading,
-                label: t("process.compare.mapLabel", { label: a.label }),
-              }}
-            />
-            <CompareSide
-              label={b.label}
-              map={{
-                graph: b.graph,
-                log: b.log,
-                metric,
-                abstraction: mapAbstraction,
-                direction,
-                tableView,
-                loading,
-                label: t("process.compare.mapLabel", { label: b.label }),
-              }}
-            />
-          </div>
+          <ProcessMapViewportContext value={syncViewports ? viewportSync : null}>
+            <div data-slot="process-compare-sides" className="grid gap-4 md:grid-cols-2">
+              <CompareSide
+                label={a.label}
+                map={{
+                  graph: a.graph,
+                  log: a.log,
+                  metric,
+                  abstraction: mapAbstraction,
+                  direction,
+                  layoutEngine,
+                  // The overview would cover half of a pane this size.
+                  showMiniMap: false,
+                  tableView,
+                  loading,
+                  label: t("process.compare.mapLabel", { label: a.label }),
+                }}
+              />
+              <CompareSide
+                label={b.label}
+                map={{
+                  graph: b.graph,
+                  log: b.log,
+                  metric,
+                  abstraction: mapAbstraction,
+                  direction,
+                  layoutEngine,
+                  // The overview would cover half of a pane this size.
+                  showMiniMap: false,
+                  tableView,
+                  loading,
+                  label: t("process.compare.mapLabel", { label: b.label }),
+                }}
+              />
+            </div>
+          </ProcessMapViewportContext>
         )}
 
         <CompareKpiStrip

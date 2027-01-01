@@ -68,6 +68,7 @@ import {
   FlowSelfLoopEdge,
   FlowWeightedEdge,
   Position,
+  computeEdgeWeightScale,
   type FlowSelfLoopEdgeData,
   type FlowWeightedEdgeData,
 } from "@elabs-ai/components-flow";
@@ -77,6 +78,7 @@ import {
   CONFORMANCE_STATE_ENCODING,
   type ConformanceState,
 } from "../conformance-overlay/conformance-state";
+import { DIFF_STATE_ENCODING, type DiffReading } from "../process-compare/diff-state";
 import { useProcessReplayEdgeTokens } from "../process-replay/replay-tokens-context";
 
 /**
@@ -109,6 +111,64 @@ function conformanceStrokeStyle(
     ...(encoding.strokeDasharray
       ? { strokeDasharray: encoding.strokeDasharray, strokeLinecap: "round" }
       : {}),
+  };
+}
+
+/**
+ * The label pill in a comparison (RM-064): the state's glyph before the number, in the shapes
+ * the activity mark and the legend use, and the state's colour on the pill border.
+ */
+const DIFF_LABEL_CLASS: Record<DiffReading["state"], string> = {
+  common: "border-success before:text-success before:content-['✓']",
+  aOnly: "border-info before:text-info before:content-['◇']",
+  bOnly: "border-destructive before:text-destructive before:content-['◆']",
+};
+
+/** Width of each rail of a hollow (A-only) line, and the narrowest gap between the two. */
+const RAIL_WIDTH = 1.5;
+const MIN_RAIL_GAP = 2;
+/** How far a bead (B-only) stands out from its line, and the distance between two beads. */
+const BEAD_OVERHANG = 5;
+const BEAD_SPACING = 16;
+
+/**
+ * A one-sided transition's line body: the style of the edge itself, and of a second pass over
+ * the same path. The body, not the dash, says which side owns the edge, so a back edge keeps
+ * its dash underneath (see `diff-state.ts`).
+ */
+function diffLineStyles(
+  data: ProcessMapEdge["data"],
+  selected: boolean | undefined,
+): { edge?: CSSProperties; overlay?: CSSProperties } {
+  if (!data?.diff) return {};
+  const { line, colorVar } = DIFF_STATE_ENCODING[data.diff.state];
+  // Omitted while selected, so the selection stroke still wins.
+  const paint = selected ? {} : { stroke: colorVar };
+  if (line === "plain") return { edge: paint };
+  // The edge's own width, from the scale the edge uses: its weight against the map's domain.
+  const [lowest, highest] = data.valueDomain;
+  const width =
+    computeEdgeWeightScale([
+      { id: "edge", data: { weight: data.weight } },
+      { id: "lowest", data: { weight: lowest } },
+      { id: "highest", data: { weight: highest } },
+    ]).get("edge") ?? MIN_RAIL_GAP;
+  if (line === "hollow") {
+    const gap = Math.max(width, MIN_RAIL_GAP);
+    return {
+      edge: { ...paint, strokeWidth: gap + RAIL_WIDTH * 2 },
+      overlay: { stroke: "var(--canvas)", strokeWidth: gap, strokeDasharray: "none" },
+    };
+  }
+  return {
+    edge: paint,
+    overlay: {
+      stroke: selected ? "var(--ring)" : colorVar,
+      strokeWidth: width + BEAD_OVERHANG,
+      // Zero-length dashes with round caps draw as dots.
+      strokeDasharray: `0.01 ${BEAD_SPACING}`,
+      strokeLinecap: "round",
+    },
   };
 }
 
@@ -159,9 +219,10 @@ export function ProcessTransitionEdge(props: EdgeProps<ProcessMapEdge>) {
   // channel that gets the same accessible name onto the one a screen-reader user actually
   // lands on (#354). Merged with, never replacing, the excluded-state fields.
   const conformance = data?.conformance;
+  const diffState = data?.diff?.state;
   const selected = props.selected;
   const labelProps = useMemo(() => {
-    if (!isExcluded && !data?.ariaLabel && !conformance) return undefined;
+    if (!isExcluded && !data?.ariaLabel && !conformance && !diffState) return undefined;
     return {
       ...(isExcluded ? EXCLUDED_LABEL_PROPS : undefined),
       ...(data?.ariaLabel ? { "aria-label": data.ariaLabel } : undefined),
@@ -177,9 +238,20 @@ export function ProcessTransitionEdge(props: EdgeProps<ProcessMapEdge>) {
             ),
           }
         : undefined),
+      ...(diffState
+        ? {
+            "data-diff-state": diffState,
+            className: cn(
+              isExcluded && EXCLUDED_LABEL_PROPS.className,
+              DIFF_LABEL_CLASS[diffState],
+              selected && "border-ring",
+            ),
+          }
+        : undefined),
     };
-  }, [isExcluded, data?.ariaLabel, conformance, selected]);
-  const strokeStyle = conformanceStrokeStyle(conformance, selected);
+  }, [isExcluded, data?.ariaLabel, conformance, diffState, selected]);
+  const diffLine = diffLineStyles(data, selected);
+  const strokeStyle = diffLine.edge ?? conformanceStrokeStyle(conformance, selected);
   const edgeStyle = strokeStyle ? { ...props.style, ...strokeStyle } : props.style;
   // RM-065: tokens from an enclosing `ProcessReplay`. `undefined` outside one, and then the
   // key is not added at all, so a map with no replay builds exactly the data it did before.
@@ -199,6 +271,9 @@ export function ProcessTransitionEdge(props: EdgeProps<ProcessMapEdge>) {
     : undefined;
 
   const route = data?.route;
+  const secondaryLabel = data?.diff?.changeText
+    ? [data.secondaryLabel, data.diff.changeText].filter(Boolean).join(" · ")
+    : data?.secondaryLabel;
 
   const weightedData = useMemo<FlowWeightedEdgeData>(
     () => ({
@@ -207,7 +282,7 @@ export function ProcessTransitionEdge(props: EdgeProps<ProcessMapEdge>) {
       value: isObjectTyped ? undefined : data?.value,
       valueDomain: isObjectTyped ? undefined : data?.valueDomain,
       label: data?.label,
-      secondaryLabel: data?.secondaryLabel,
+      secondaryLabel,
       variant: data?.isBackEdge ? "back" : "forward",
       labelProps,
       ...(replayTokens ? { tokens: replayTokens } : undefined),
@@ -219,7 +294,7 @@ export function ProcessTransitionEdge(props: EdgeProps<ProcessMapEdge>) {
       data?.value,
       data?.valueDomain,
       data?.label,
-      data?.secondaryLabel,
+      secondaryLabel,
       data?.isBackEdge,
       labelProps,
       replayTokens,
@@ -232,12 +307,12 @@ export function ProcessTransitionEdge(props: EdgeProps<ProcessMapEdge>) {
       weight: data?.weight,
       scaleGroup: PROCESS_MAP_EDGE_SCALE_GROUP,
       label: data?.label,
-      secondaryLabel: data?.secondaryLabel,
+      secondaryLabel,
       labelProps,
       ...(replayTokens ? { tokens: replayTokens } : undefined),
       ...(route ? { route } : undefined),
     }),
-    [data?.weight, data?.label, data?.secondaryLabel, labelProps, replayTokens, route],
+    [data?.weight, data?.label, secondaryLabel, labelProps, replayTokens, route],
   );
 
   const opacity = isExcluded
@@ -254,6 +329,8 @@ export function ProcessTransitionEdge(props: EdgeProps<ProcessMapEdge>) {
       data-incident={hover.incidentEdgeIds.has(props.id) ? "true" : undefined}
       data-conformance={conformance}
       data-dash={conformance ? CONFORMANCE_STATE_ENCODING[conformance].dash : undefined}
+      data-diff-state={diffState}
+      data-line={diffState ? DIFF_STATE_ENCODING[diffState].line : undefined}
       data-object-type={data?.objectType?.type}
       className="transition-opacity duration-fast ease-standard motion-reduce:transition-none"
       style={{ opacity }}
@@ -281,6 +358,34 @@ export function ProcessTransitionEdge(props: EdgeProps<ProcessMapEdge>) {
           data={weightedData}
         />
       )}
+      {diffLine.overlay ? (
+        // The flow edge again, on the same geometry: no label, no name, never a target.
+        <g
+          aria-hidden="true"
+          data-slot="process-transition-edge-body"
+          className="pointer-events-none"
+        >
+          {data?.isSelfLoop ? (
+            <FlowSelfLoopEdge
+              {...props}
+              {...placed}
+              id={`${props.id}::body`}
+              style={diffLine.overlay}
+              type="self-loop"
+              data={{ route }}
+            />
+          ) : (
+            <FlowWeightedEdge
+              {...props}
+              {...placed}
+              id={`${props.id}::body`}
+              style={{ strokeOpacity: 1, ...diffLine.overlay }}
+              type="weighted"
+              data={{ route, variant: data?.isBackEdge ? "back" : "forward" }}
+            />
+          )}
+        </g>
+      ) : null}
     </g>
   );
 }

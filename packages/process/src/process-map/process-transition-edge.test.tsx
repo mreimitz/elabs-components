@@ -247,3 +247,72 @@ describe("ProcessTransitionEdge — a route from ELK (#218)", () => {
     expect(d()).toContain("C");
   });
 });
+
+describe("ProcessTransitionEdge — a comparison (#211)", () => {
+  const edge = (
+    state: "common" | "aOnly" | "bOnly",
+    data: Partial<ProcessTransitionEdgeData> = {},
+  ) =>
+    makeEdgeProps({
+      data: {
+        ...BASE_EDGE_DATA,
+        diff: {
+          state,
+          word: state,
+          name: state,
+          ...(state === "common" ? { changeText: "+180%" } : {}),
+        },
+        ariaLabel: `Transition from a to b, ${state}`,
+        ...data,
+      },
+    });
+  const paths = () => screen.getAllByTestId("base-edge").map((svg) => svg.querySelector("path")!);
+
+  it("gives each state its own line body and pill glyph, with the words in the name", () => {
+    const seen = (["common", "aOnly", "bOnly"] as const).map((state) => {
+      const { container, unmount } = render(<ProcessTransitionEdge {...edge(state)} />);
+      const pill = screen.getByRole("button", { name: `Transition from a to b, ${state}` });
+      const wrapper = container.querySelector('[data-slot="process-transition-edge"]')!;
+      const result = {
+        state: wrapper.getAttribute("data-diff-state"),
+        line: wrapper.getAttribute("data-line"),
+        glyph: /content-\['(.)'\]/.exec(pill.className)?.[1],
+        passes: paths().length,
+        dash: paths()[0]!.style.strokeDasharray,
+      };
+      unmount();
+      return result;
+    });
+    expect(seen).toEqual([
+      { state: "common", line: "plain", glyph: "✓", passes: 1, dash: "" },
+      { state: "aOnly", line: "hollow", glyph: "◇", passes: 2, dash: "" },
+      { state: "bOnly", line: "beaded", glyph: "◆", passes: 2, dash: "" },
+    ]);
+  });
+
+  it("keeps a back edge dashed underneath, and hides the second pass from assistive technology", () => {
+    const { container } = render(
+      <ProcessTransitionEdge {...edge("aOnly", { isBackEdge: true })} />,
+    );
+    const [line, body] = paths();
+    expect(line!.style.strokeDasharray).toBe("6 4");
+    expect(body!.style.strokeDasharray).toBe("none");
+    expect(body!.getAttribute("d")).toBe(line!.getAttribute("d"));
+    expect(container.querySelector('[data-slot="process-transition-edge-body"]')).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(screen.getAllByRole("img")).toHaveLength(1);
+  });
+
+  it("prints the change beside the count", () => {
+    render(<ProcessTransitionEdge {...edge("common")} />);
+    expect(screen.getByRole("button")).toHaveTextContent("12×+180%");
+  });
+
+  it("draws one plain pass without a comparison", () => {
+    const { container } = render(<ProcessTransitionEdge {...makeEdgeProps()} />);
+    expect(paths()).toHaveLength(1);
+    expect(container.querySelector("[data-diff-state]")).toBeNull();
+  });
+});

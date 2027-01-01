@@ -1774,6 +1774,10 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   "process.compare.legendTitle": "Comparison",
   "process.compare.diffSuffixCommon": "common",
   "process.compare.diffSuffixOnly": "{label} only",
+  // `{change}` is a formatted signed percentage ("+180%"); `{label}` is side A.
+  "process.compare.changeName": "{change} compared with {label}",
+  "process.compare.columnChange": "Change from {label}",
+  "process.compare.changeNote": "Percentages show the change from {aLabel} to {bLabel}.",
   "process.compare.cases": "{label} — cases",
   "process.compare.medianThroughput": "{label} — median throughput",
 };

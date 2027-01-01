@@ -101,7 +101,13 @@ const PILL_HEIGHT = 24;
 function pillSize(edges: readonly ProcessMapEdge[]): { width: number; height: number } {
   let characters = 0;
   for (const { data } of edges) {
-    const text = [data?.label, data?.secondaryLabel].filter(Boolean).join(" ");
+    const text = [
+      data?.label,
+      data?.secondaryLabel,
+      data?.diff && `✓ · ${data.diff.changeText ?? ""}`,
+    ]
+      .filter(Boolean)
+      .join(" ");
     characters = Math.max(characters, text.length);
   }
   return {
