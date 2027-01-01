@@ -1,0 +1,60 @@
+import {
+  Bell,
+  BookOpen,
+  Calendar,
+  ChartColumn,
+  Check,
+  Clock,
+  Cloud,
+  Code,
+  CreditCard,
+  Database,
+  FileText,
+  Globe,
+  Layers,
+  Lightbulb,
+  Lock,
+  type LucideIcon,
+  Mail,
+  MapPin,
+  Package,
+  Search,
+  Settings,
+  ShieldCheck,
+  TrendingUp,
+  Users,
+  Zap,
+} from "lucide-react";
+
+/**
+ * The icons a stored page may name. The closed list is in the `site-safe` profile
+ * (`FeatureGrid.features[].icon` in packages/ai/src/a2ui/profiles/site-safe.source.json); a test
+ * there asserts that both lists match. A new name goes into both. One may not be taken away while
+ * stored pages can hold it.
+ */
+export const SITE_ICONS: Record<string, LucideIcon> = {
+  bell: Bell,
+  "book-open": BookOpen,
+  calendar: Calendar,
+  "chart-column": ChartColumn,
+  check: Check,
+  clock: Clock,
+  cloud: Cloud,
+  code: Code,
+  "credit-card": CreditCard,
+  database: Database,
+  "file-text": FileText,
+  globe: Globe,
+  layers: Layers,
+  lightbulb: Lightbulb,
+  lock: Lock,
+  mail: Mail,
+  "map-pin": MapPin,
+  package: Package,
+  search: Search,
+  settings: Settings,
+  "shield-check": ShieldCheck,
+  "trending-up": TrendingUp,
+  users: Users,
+  zap: Zap,
+};

@@ -419,12 +419,16 @@ describe("diffA2uiProfiles", () => {
     const narrow = defineSiteProfile(ATLAS_PROFILE, { allow: ["AssetFrame", "atlas:AtlasChart"] });
     expect(lines(ATLAS_PROFILE, narrow)).toEqual([
       "type-removed AutoChart",
+      "type-removed CTASection",
+      "type-removed FeatureGrid",
+      "type-removed Hero",
       "type-removed Image",
       "type-removed RichText",
       "type-removed Section",
       "type-removed SiteFooter",
       "type-removed SiteHeader",
       "type-removed SiteLink",
+      "type-removed StatsBand",
       "type-removed atlas:AtlasGallery",
       "type-removed atlas:AtlasStory",
       "type-removed atlas:AtlasTile",

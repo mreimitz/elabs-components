@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 import { useEffect, useState } from "react";
 import { CHARTS_A2UI_BINDINGS } from "@elabs-ai/components-charts";
+import { MARKETING_A2UI_BINDINGS } from "@elabs-ai/components-marketing";
 import { Badge, Button, Textarea } from "@elabs-ai/components-ui";
 
 import { A2uiSurface, type A2uiAction, type A2uiActionContext } from "./a2ui-surface";
@@ -643,7 +644,7 @@ export const ExtendedCatalog: Story = {
 };
 
 const siteCatalog = createA2uiCatalog(
-  { ...SITE_SAFE_UI_BINDINGS, ...CHARTS_A2UI_BINDINGS },
+  { ...SITE_SAFE_UI_BINDINGS, ...MARKETING_A2UI_BINDINGS, ...CHARTS_A2UI_BINDINGS },
   SITE_SAFE_PROFILE.components,
 );
 

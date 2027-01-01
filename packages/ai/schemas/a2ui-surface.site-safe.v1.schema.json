@@ -70,6 +70,15 @@
           "$ref": "#/$defs/AutoChart"
         },
         {
+          "$ref": "#/$defs/CTASection"
+        },
+        {
+          "$ref": "#/$defs/FeatureGrid"
+        },
+        {
+          "$ref": "#/$defs/Hero"
+        },
+        {
           "$ref": "#/$defs/Image"
         },
         {
@@ -92,6 +101,9 @@
         },
         {
           "$ref": "#/$defs/SiteLink"
+        },
+        {
+          "$ref": "#/$defs/StatsBand"
         }
       ]
     },
@@ -3553,6 +3565,252 @@
       "required": ["type", "props"],
       "additionalProperties": false
     },
+    "CTASection": {
+      "type": "object",
+      "description": "A panel in the theme's primary colour with a heading, a sentence and up to two links: what to do next.",
+      "properties": {
+        "type": {
+          "const": "CTASection"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "description": {
+              "description": "One or two sentences under the heading.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 500
+            },
+            "title": {
+              "description": "The heading.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 160
+            },
+            "actions": {
+              "description": "Links under the text.",
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/SiteLink"
+                    }
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/SiteLink"
+                      }
+                    ]
+                  },
+                  "maxItems": 2
+                }
+              ]
+            }
+          },
+          "required": ["title"],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
+      "additionalProperties": false
+    },
+    "FeatureGrid": {
+      "type": "object",
+      "description": "A grid of short points, each with a title, a sentence and an optional icon. One column on a phone.",
+      "properties": {
+        "type": {
+          "const": "FeatureGrid"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "columns": {
+              "description": "The most columns on a wide screen.",
+              "enum": [2, 3, 4]
+            },
+            "features": {
+              "description": "The points, in reading order.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                    "maxLength": 80
+                  },
+                  "description": {
+                    "type": "string",
+                    "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                    "maxLength": 300
+                  },
+                  "icon": {
+                    "description": "A decorative icon above the title, by name.",
+                    "enum": [
+                      "bell",
+                      "book-open",
+                      "calendar",
+                      "chart-column",
+                      "check",
+                      "clock",
+                      "cloud",
+                      "code",
+                      "credit-card",
+                      "database",
+                      "file-text",
+                      "globe",
+                      "layers",
+                      "lightbulb",
+                      "lock",
+                      "mail",
+                      "map-pin",
+                      "package",
+                      "search",
+                      "settings",
+                      "shield-check",
+                      "trending-up",
+                      "users",
+                      "zap"
+                    ]
+                  }
+                },
+                "required": ["title", "description"],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 12
+            },
+            "ruled": {
+              "description": "Draw dashed lines between the points instead of a gap.",
+              "type": "boolean"
+            }
+          },
+          "required": ["features"],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
+      "additionalProperties": false
+    },
+    "Hero": {
+      "type": "object",
+      "description": "The opening of a page: the page's main heading, a sentence or two, up to two links and a picture beside them.",
+      "properties": {
+        "type": {
+          "const": "Hero"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "description": {
+              "description": "One or two sentences under the heading.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 500
+            },
+            "eyebrow": {
+              "description": "A few words above the heading.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 60
+            },
+            "title": {
+              "description": "The main heading of the page.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 160
+            },
+            "actions": {
+              "description": "Links under the text.",
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/SiteLink"
+                    }
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/SiteLink"
+                      }
+                    ]
+                  },
+                  "maxItems": 2
+                }
+              ]
+            },
+            "media": {
+              "description": "Beside the text, and below it on a narrow screen. Without it the text is centred.",
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Image"
+                    },
+                    {
+                      "$ref": "#/$defs/AssetFrame"
+                    }
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/Image"
+                      },
+                      {
+                        "$ref": "#/$defs/AssetFrame"
+                      }
+                    ]
+                  },
+                  "maxItems": 1
+                }
+              ]
+            }
+          },
+          "required": ["title"],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
+      "additionalProperties": false
+    },
     "Image": {
       "type": "object",
       "description": "One image of the site, in a box of a fixed shape that is there before the image loads.",
@@ -3690,6 +3948,9 @@
               },
               {
                 "$ref": "#/$defs/AutoChart"
+              },
+              {
+                "$ref": "#/$defs/Hero"
               },
               {
                 "$ref": "#/$defs/Image"
@@ -3836,10 +4097,19 @@
                 "$ref": "#/$defs/AutoChart"
               },
               {
+                "$ref": "#/$defs/CTASection"
+              },
+              {
+                "$ref": "#/$defs/FeatureGrid"
+              },
+              {
                 "$ref": "#/$defs/Image"
               },
               {
                 "$ref": "#/$defs/RichText"
+              },
+              {
+                "$ref": "#/$defs/StatsBand"
               }
             ]
           }
@@ -4586,6 +4856,56 @@
             }
           },
           "required": ["label", "to"],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
+      "additionalProperties": false
+    },
+    "StatsBand": {
+      "type": "object",
+      "description": "A band of headline figures, each with a label. One column on a phone, four on a wider screen.",
+      "properties": {
+        "type": {
+          "const": "StatsBand"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "stats": {
+              "description": "The figures, in reading order.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                    "maxLength": 24
+                  },
+                  "label": {
+                    "type": "string",
+                    "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                    "maxLength": 80
+                  }
+                },
+                "required": ["value", "label"],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 8
+            }
+          },
+          "required": ["stats"],
           "additionalProperties": false
         },
         "on": {
