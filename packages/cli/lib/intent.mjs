@@ -3467,8 +3467,7 @@ export const INTENT = {
     ],
   },
   VariantExplorer: {
-    purpose:
-      "The ranked list of activity sequences (variants) in an event log: how many cases follow each path, the share they cover and their median duration, with multi-select and a coverage slider.",
+    purpose: "Ranks an event log's activity sequences (variants) by how many cases follow each.",
     category: "data",
     relationships: { pairsWith: ["ProcessMap", "ProcessFilterBar", "CaseTable"] },
     antiPatterns: [
@@ -3476,15 +3475,13 @@ export const INTENT = {
     ],
   },
   CaseTable: {
-    purpose:
-      "The cases of an event log as a table: one row per case with duration and attributes, opening a single case, with CSV export of the visible columns.",
+    purpose: "The cases of an event log as a table, one row per case, with CSV export.",
     category: "data",
     relationships: { pairsWith: ["CaseTimeline", "VariantExplorer"] },
     antiPatterns: [],
   },
   DottedChart: {
-    purpose:
-      "Every event of an event log as a dot, one row per case over time, coloured by activity — for spotting batches, gaps and arrival patterns across many cases.",
+    purpose: "Every event of an event log as a dot over time, one row per case.",
     category: "chart",
     relationships: { pairsWith: ["ProcessMap", "VariantExplorer"] },
     antiPatterns: [
@@ -3492,15 +3489,13 @@ export const INTENT = {
     ],
   },
   PerformanceSpectrum: {
-    purpose:
-      "How long each case took between chosen activities, drawn as lines over time per segment, so delays, overtaking and batching in a process show up.",
+    purpose: "How long each case took between activities, as lines over time per segment.",
     category: "chart",
     relationships: { pairsWith: ["ProcessMap"] },
     antiPatterns: [],
   },
   ConformanceOverlay: {
-    purpose:
-      "Conformance checking on the process map: each activity and transition carries its state against a reference model as tone, glyph and line style, with a legend.",
+    purpose: "Conformance checking on the process map: where the log fits or breaks the model.",
     category: "flow",
     relationships: { pairsWith: ["ViolationList", "HappyPathEditor"] },
     antiPatterns: [
@@ -3508,29 +3503,25 @@ export const INTENT = {
     ],
   },
   ViolationList: {
-    purpose:
-      "Conformance deviations by type after a token replay: how many cases each one affects, with a row click that emits exactly those cases.",
+    purpose: "Conformance deviations by type, with the cases each one affects.",
     category: "data",
     relationships: { pairsWith: ["ConformanceOverlay", "HappyPathEditor"] },
     antiPatterns: [],
   },
   HappyPathEditor: {
-    purpose:
-      "An editor for the happy path: the reference sequence of activities that conformance checking compares the event log against.",
+    purpose: "Edits the happy path that conformance checking compares the event log with.",
     category: "flow",
     relationships: { pairsWith: ["ConformanceOverlay", "ViolationList"] },
     antiPatterns: [],
   },
   ProcessCompare: {
-    purpose:
-      "Two process maps compared, side by side or superimposed, with case count and median throughput for both — for before and after, or one region against another.",
+    purpose: "Two process maps compared, side by side or superimposed, e.g. before and after.",
     category: "flow",
     relationships: { pairsWith: ["AbstractionControls"] },
     antiPatterns: [],
   },
   ProcessReplay: {
-    purpose:
-      "Token replay animation: cases move as tokens over the process map along a timeline, and the most congested transitions are ranked in words.",
+    purpose: "Token replay animation: cases move over the process map along a timeline.",
     category: "flow",
     relationships: { pairsWith: ["ProcessMap"] },
     antiPatterns: [],

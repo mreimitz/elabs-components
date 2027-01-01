@@ -10,8 +10,7 @@ and why it is a recipe, not a new component.
 
 A handover network answers "who hands the case to whom" — a general resource × resource
 graph, not a process-specific shape. `@elabs-ai/components-flow` already draws exactly
-this: `layoutGraph({ algorithm: "force" })` positions an arbitrary graph with a seeded,
-deterministic force simulation, and `FlowWeightedEdge` draws a weighted edge with its
+this: `layoutFlow` places the resources so work runs top to bottom, and `FlowWeightedEdge` draws a weighted edge with its
 count as stroke width AND a printed label pill. Both already ship — reusing them, per the
 roadmap finding's own instruction, means this example intentionally adds nothing to
 `packages/process` or `packages/flow`.
@@ -32,8 +31,11 @@ usable in an app that never installs the process package at all.
 ## Drawing it
 
 `HandoverNetwork` turns the pair counts into nodes (one `FlowNode` per resource) and edges
-(one `FlowWeightedEdge` per ordered pair with a count), runs `layoutGraph`'s `"force"`
-algorithm over them, and renders the result inside `CanvasShell`. The count reaches the
+(one `FlowWeightedEdge` per ordered pair with a count), places them with
+`layoutFlow`, and renders the result inside `CanvasShell`. A handover that goes back to an
+earlier resource is one of `layoutFlow`'s `backEdges`: it gets `variant: "back"`, so it is
+dashed and routed around the boxes. A force layout (`layoutGraph({ algorithm: "force" })`)
+suits a network without a direction; here it covered the busiest counts with boxes. The count reaches the
 edge through three channels, in this priority order — width, then the printed pill, then a
 redundant colour tint (`value`/`valueDomain`) — so the reading survives greyscale (WCAG
 1.4.1), the same rule `@elabs-ai/components-process`'s own `ProcessTransitionEdge` follows

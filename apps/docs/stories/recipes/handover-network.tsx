@@ -6,7 +6,7 @@
  * it, so it is typechecked and tested. It imports NOTHING from `@elabs-ai/components-process` on purpose: a handover network is a
  * general "who hands off to whom" graph over any log with a case id, an activity and a
  * resource, and `@elabs-ai/components-flow` already draws exactly that shape with
- * `layoutGraph({ algorithm: "force" })` + `FlowWeightedEdge` — so this is a recipe, not a
+ * `layoutFlow` + `FlowWeightedEdge` — so this is a recipe, not a
  * new component, per R20's own "reuse" instruction.
  *
  * See docs/examples/handover-network/README.md for the aggregation this file implements and how to layer resource-role
@@ -22,7 +22,7 @@ import {
   CanvasShell,
   FlowNode,
   FlowWeightedEdge,
-  layoutGraph,
+  layoutFlow,
   ZoomControls,
   type BrandFlowNode,
   type FlowWeightedEdgeData,
@@ -92,11 +92,13 @@ const EDGE_TYPES = { weighted: FlowWeightedEdge };
 
 /** Every edge in one network shares this group, so the width scale is min-maxed once. */
 const HANDOVER_SCALE_GROUP = "handover-network";
-const FORCE_LAYOUT_ITERATIONS = 250;
+/** Room between ranks for the count pill on each edge. */
+const RANK_SPACING = 96;
 
 /**
- * Lays a handover network out with `flow`'s own `layoutGraph({ algorithm: "force" })` —
- * the reuse R20 asks for, rather than a bespoke layout — and draws every pair with
+ * Lays a handover network out with `flow`'s own `layoutFlow`, so work runs top to bottom and
+ * a handover that returns to an earlier resource is routed around the boxes, dashed
+ * (`variant: "back"`), instead of hiding its count under them. Draws every pair with
  * `FlowWeightedEdge` so the count is a stroke width AND a printed pill before it is a tint,
  * never colour alone (WCAG 1.4.1).
  */
@@ -105,12 +107,11 @@ export function HandoverNetwork({ rows }: { rows: readonly HandoverEventRow[] })
 
   const seedNodes = useMemo<BrandFlowNode[]>(() => {
     const resources = [...new Set(pairs.flatMap((pair) => [pair.from, pair.to]))];
-    return resources.map((resource, index) => ({
+    return resources.map((resource) => ({
       id: resource,
       type: "brand",
-      // An arbitrary seed grid — `layoutGraph`'s force pass below is what actually
-      // places these; only the id/data matter here.
-      position: { x: (index % 5) * 220, y: Math.floor(index / 5) * 160 },
+      position: { x: 0, y: 0 }, // `layoutFlow` below places it
+
       data: { kind: "Resource", title: resource },
     }));
   }, [pairs]);
@@ -126,12 +127,8 @@ export function HandoverNetwork({ rows }: { rows: readonly HandoverEventRow[] })
     [pairs],
   );
 
-  const laidOutNodes = useMemo(
-    () =>
-      layoutGraph(seedNodes, seedEdges, {
-        algorithm: "force",
-        iterations: FORCE_LAYOUT_ITERATIONS,
-      }),
+  const { nodes: laidOutNodes, backEdges } = useMemo(
+    () => layoutFlow(seedNodes, seedEdges, { rankSpacing: RANK_SPACING }),
     [seedNodes, seedEdges],
   );
 
@@ -150,9 +147,10 @@ export function HandoverNetwork({ rows }: { rows: readonly HandoverEventRow[] })
         value: pair.count,
         valueDomain: [1, maxCount],
         label: String(pair.count),
+        variant: backEdges.includes(`${pair.from}->${pair.to}`) ? "back" : "forward",
       },
     }));
-  }, [pairs]);
+  }, [pairs, backEdges]);
 
   const [nodes, , onNodesChange] = useNodesState(laidOutNodes);
   const [edges, , onEdgesChange] = useEdgesState(laidOutEdges);
