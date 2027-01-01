@@ -80,7 +80,7 @@ describe("AutoChart.spec refuses unknown keys and colour values, naming the path
       ["colorBy.colors.A"],
     ],
     ["a series colour", { series: [{ key: "v", color: "rgb(255,0,0)" }] }, ["series[0].color"]],
-    ...[0, 13, 99].map((n): [string, object, string[]] => [
+    ...[0, 13, 99].map((n): [string, Record<string, unknown>, string[]] => [
       `series colour ${n}, which no theme defines`,
       { series: [{ key: "v", color: `var(--chart-${n})` }] },
       ["series[0].color"],

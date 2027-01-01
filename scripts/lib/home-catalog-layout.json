@@ -71,7 +71,8 @@
         "ChartFrame",
         "ChartMultiples",
         "CanvasLayer",
-        "InView"
+        "InView",
+        "Still"
       ],
       "Chart Parts": [
         "Axes",

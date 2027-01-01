@@ -50,6 +50,8 @@ vi.mock("@elabs-ai/components-tokens", async (importOriginal) => ({
   useReducedMotion: () => motionState.reduced,
 }));
 
+const parentSize = vi.hoisted(() => ({ width: 560, height: 288 }));
+
 // ChartParentSize uses ResizeObserver + real DOM measurement which jsdom lacks.
 // Mock ParentSize to supply a fixed 560×288 viewport so ChartInner renders.
 vi.mock("./chart-parent-size", () => {
@@ -60,12 +62,7 @@ vi.mock("./chart-parent-size", () => {
       children,
     }: {
       children: (size: { width: number; height: number }) => React.ReactNode;
-    }) =>
-      React.createElement(
-        "div",
-        { "data-testid": "parent-size" },
-        children({ width: 560, height: 288 }),
-      ),
+    }) => React.createElement("div", { "data-testid": "parent-size" }, children({ ...parentSize })),
   };
 });
 
@@ -73,6 +70,7 @@ import { AreaChart } from "./area-chart";
 import { useChartStable } from "./chart-context";
 import { ComposedChart } from "./composed-chart";
 import { SeriesBar } from "./series-bar";
+import { computeSeriesBarInset } from "./series-bar-layout";
 import { LineChart } from "./line-chart";
 import { TimeSeriesChartInner } from "./time-series-chart-shell";
 import { XAxis } from "./x-axis";
@@ -931,6 +929,83 @@ describe("ComposedChart columns stay inside the plot (a-3)", () => {
     expect(bars.at(-1)!.x + bars.at(-1)!.width / 2).toBeCloseTo(innerWidth - band / 2, 5);
     // Neighbours never touch: the band is wider than the bar drawn in it.
     expect(band).toBeGreaterThan(bars[0]!.width);
+  });
+
+  describe("bars wider than their band (#513)", () => {
+    afterEach(() => {
+      parentSize.width = 560;
+    });
+
+    const daily = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        day: new Date(2024, 0, 1 + i),
+        a: 100 + i,
+        b: 80 + i,
+        c: 60 + i,
+      }));
+
+    /** Left and right edge of all the bars, and the plot they belong in. */
+    function measure(
+      width: number,
+      count: number,
+      keys: string[],
+      props: { barSize?: number; stacked?: boolean } = {},
+    ) {
+      parentSize.width = width;
+      let innerWidth = 0;
+      const { container } = render(
+        <ComposedChart data={daily(count)} xDataKey="day" {...props}>
+          {keys.map((key) => (
+            <SeriesBar dataKey={key} key={key} />
+          ))}
+          <InnerWidthProbe onMeasure={(value) => (innerWidth = value)} />
+        </ComposedChart>,
+      );
+      const bars = [...container.querySelectorAll(".series-bar rect")].map((rect) => ({
+        x: Number(rect.getAttribute("x")),
+        width: Number(rect.getAttribute("width")),
+      }));
+      expect(bars).toHaveLength(count * keys.length);
+      return {
+        innerWidth,
+        barWidth: bars[0]!.width,
+        left: Math.min(...bars.map((bar) => bar.x)),
+        right: Math.max(...bars.map((bar) => bar.x + bar.width)),
+      };
+    }
+
+    it.each([
+      ["barSize 60 over 24 points", 24, ["a"], { barSize: 60 }],
+      ["barSize 60 stacked over 24 points", 24, ["a", "b"], { barSize: 60, stacked: true }],
+      ["three grouped series over 365 points", 365, ["a", "b", "c"], {}],
+    ])("%s stays inside the plot at 380 and 900 px", (_, count, keys, props) => {
+      for (const width of [380, 900]) {
+        const plot = measure(width, count, keys, props);
+        expect(plot.innerWidth).toBe(width - 80);
+        // Flush with both edges: nothing outside, and no more inset than needed.
+        expect(plot.left).toBeCloseTo(0, 5);
+        expect(plot.right).toBeCloseTo(plot.innerWidth, 5);
+        cleanup();
+      }
+    });
+
+    it("keeps half the plot for the points when a bar is wider than that", () => {
+      const { innerWidth, barWidth, left, right } = measure(380, 24, ["a"], { barSize: 250 });
+      expect(barWidth).toBe(250);
+      expect(left + barWidth / 2).toBeCloseTo(innerWidth / 4, 5);
+      expect(right - barWidth / 2).toBeCloseTo((innerWidth * 3) / 4, 5);
+    });
+
+    it("insets by exactly half a band while the bars fit, and never past a quarter", () => {
+      for (const slotCount of [2, 6, 24, 365]) {
+        const half = 800 / (2 * slotCount);
+        expect(computeSeriesBarInset({ innerWidth: 800, slotCount, groupWidth: 2 * half })).toBe(
+          half,
+        );
+        expect(computeSeriesBarInset({ innerWidth: 800, slotCount, groupWidth: 9999 })).toBe(200);
+      }
+      expect(computeSeriesBarInset({ innerWidth: 800, slotCount: 1, groupWidth: 704 })).toBe(0);
+    });
   });
 
   it("leaves a bar-free chart on the plain point scale", () => {

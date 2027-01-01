@@ -202,18 +202,15 @@ export function createA2uiCatalog(
   return catalog;
 }
 
-/** Author a schema entry for an app-provided type with sensible defaults. */
+/**
+ * Author a schema entry for an app-provided type with sensible defaults. Everything else in
+ * `partial` is kept as it is, so a rule such as `parents` is never lost on the way.
+ */
 export function defineA2uiType(
   partial: Partial<A2uiCatalogTypeSchema> & { source?: string },
 ): A2uiCatalogTypeSchema {
-  return {
-    children: partial.children ?? false,
-    props: partial.props ?? {},
-    events: partial.events ?? {},
-    source: partial.source ?? "app",
-    ...(partial.summary ? { summary: partial.summary } : {}),
-    ...(partial.builtin ? { builtin: true } : {}),
-  };
+  const { children = false, props = {}, events = {}, source = "app", ...rest } = partial;
+  return { ...rest, children, props, events, source };
 }
 
 /** The schema half of a catalog (what `validateA2uiSurface` takes). */

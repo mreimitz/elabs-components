@@ -198,3 +198,22 @@ describe("YAxis — `numTicks` → `tickCount`, `orientation` → `position` (RM
     );
   });
 });
+
+describe("YAxis — outside title and the top tick (#515)", () => {
+  const title = (margin: { top: number }, domain: [number, number], ticks?: number[]) => {
+    const { container } = render(
+      <LineChart data={chartData} margin={margin}>
+        <YAxis domain={domain} ticks={ticks} title="Orders" />
+      </LineChart>,
+    );
+    return container.querySelector('[data-slot="axis-title"]') as HTMLElement;
+  };
+
+  it("moves inside the plot only when an edge tick leaves no room in a thin margin", () => {
+    expect(title({ top: 8 }, [0, 10], [0, 10]).dataset.placement).toBe("inside");
+    cleanup();
+    expect(title({ top: 8 }, [0, 10], [0, 5]).dataset.placement).toBe("outside");
+    cleanup();
+    expect(title({ top: 40 }, [0, 10], [0, 10]).dataset.placement).toBe("outside");
+  });
+});
