@@ -1,5 +1,11 @@
 # @elabs-ai/components-tokens
 
+## 6.2.0
+
+### Patch Changes
+
+- b02e1c5: Text no longer jumps when the Inter web font finishes loading. Until it arrives, the light and dark themes show the installed Arial, Liberation Sans or Arimo, resized to take the same room as Inter. The new `Inter Fallback` font family needs no download. If your own theme names Inter in `--font-sans` or `--font-display`, add `"Inter Fallback"` straight after it to get the same result.
+
 ## 6.1.0
 
 No changes in this release.

@@ -10,7 +10,7 @@ import { Band } from "../../../components/band";
 
 export const metadata: Metadata = {
   title: catalogCopy.sections.components,
-  description: catalogCopy.sectionLead.components,
+  description: catalogCopy.sectionMetaDescription.components,
   alternates: { canonical: "/components" },
 };
 

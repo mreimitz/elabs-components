@@ -15,6 +15,13 @@
  * disagree about what a valid surface is.
  */
 
+/**
+ * The most levels a surface may nest, counting every child, slot, prop value, list item and
+ * field. Real pages stay under 30; without a limit, a hostile tree overflows the stack of
+ * whatever walks it.
+ */
+export const A2UI_MAX_DEPTH = 256;
+
 /** Protocol version this module understands (`"a2ui": "1"` on the root). */
 export const A2UI_VERSION = "1";
 
@@ -80,6 +87,8 @@ export interface A2uiSurfaceSpec {
 /** The value shape of one prop in a catalog entry. */
 export type A2uiPropType =
   | "string"
+  /** Plain text a reader sees, or a data field's name — never markup, a link or a style. */
+  | "text"
   | "number"
   | "boolean"
   | "null"
@@ -131,6 +140,36 @@ export interface A2uiPropSchema {
   maxItems?: number;
   /** For `type: "string"`: a regular expression (JSON Schema `pattern`) the value must match. */
   pattern?: string;
+  /** For `type: "string"` and `"text"`: the most characters. */
+  maxLength?: number;
+  /** For `type: "number"`: the smallest value. */
+  minimum?: number;
+  /** For `type: "number"`: the largest value. */
+  maximum?: number;
+}
+
+/** In `accepts` and `childTypes`: a plain string is welcome, beside the listed types. */
+export const A2UI_TEXT_CHILD = "text";
+
+/**
+ * A named place for nodes. Its content is stored in the element's `props` under the slot's
+ * name: one node, or a list.
+ */
+export interface A2uiSlotSchema {
+  /** Catalog types the slot takes, and `"text"` for a plain string. */
+  accepts: string[];
+  /** The most nodes. */
+  max?: number;
+  /** The most characters of a plain string in the slot. */
+  maxLength?: number;
+  required?: boolean;
+  description?: string;
+}
+
+/** When an author or an assistant should pick a type, and when not. */
+export interface A2uiGuidance {
+  use: string;
+  avoid: string[];
 }
 
 /** One catalog type — what an agent may emit for it. */
@@ -147,9 +186,62 @@ export interface A2uiCatalogTypeSchema {
   events: Record<string, string>;
   /** Where the component comes from (`@elabs-ai/components-ui`) or `"builtin"`. */
   source: string;
+
+  // Composition rules. A profile (`A2uiProfile`) sets them on every type; the general
+  // catalog sets none, and a type without them is checked as before.
+
+  /** Named places for nodes, by the prop they are stored under. */
+  slots?: Record<string, A2uiSlotSchema>;
+  /** What `children` may hold: catalog types, and `"text"` for a plain string. */
+  childTypes?: string[];
+  /** The types this one may sit in, in `children` or in a slot. Empty: only the root. */
+  parents?: string[];
+  /** `false`: `props` is the whole list, without `A2UI_COMMON_PROPS`. */
+  commonProps?: false;
+  /** The most characters of an element's `id`. */
+  idMaxLength?: number;
+  /** On a root type: the most characters of the surface's `title`. */
+  titleMaxLength?: number;
+  /** `"server"`: complete as static HTML. `"client"`: needs JavaScript to draw. */
+  rendering?: "server" | "client";
+  status?: "approved";
+  /** The release phase that needs the type. */
+  phase?: "mvp" | "v1";
+  guidance?: A2uiGuidance;
 }
 
 export type A2uiCatalogSchema = Record<string, A2uiCatalogTypeSchema>;
+
+/**
+ * A named, stricter catalog. `components` is an ordinary catalog schema, so
+ * `validateA2uiSurface(tree, profile.components)` checks a tree against it.
+ */
+export interface A2uiProfile {
+  profile: string;
+  /** Semver of the RULES: a major version means a tree that validated before may not now. */
+  profileVersion: string;
+  components: A2uiCatalogSchema;
+}
+
+/**
+ * The types that may be a surface's root, or `null` when no type declares `parents` (the
+ * general catalog: any node may be the root).
+ *
+ * Once one type declares `parents` the answer is always a list, so a profile that lost its
+ * root type (a host left `Page` out) refuses every tree instead of accepting any root.
+ */
+export function a2uiRootTypes(catalog: A2uiCatalogSchema): string[] | null {
+  const entries = Object.entries(catalog);
+  if (!entries.some(([, entry]) => entry.parents)) return null;
+  const roots = entries.filter(([, entry]) => entry.parents?.length === 0);
+  return (roots.length ? roots : entries.filter(([, entry]) => !entry.parents)).map(([t]) => t);
+}
+
+/** The most characters of a surface's `title` under `catalog`: its root types say. */
+export function a2uiTitleMaxLength(catalog: A2uiCatalogSchema): number | undefined {
+  const limits = (a2uiRootTypes(catalog) ?? []).flatMap((t) => catalog[t]?.titleMaxLength ?? []);
+  return limits.length ? Math.min(...limits) : undefined;
+}
 
 /**
  * Props every non-builtin element accepts on top of its own schema: the DOM
@@ -181,6 +273,13 @@ export type A2uiErrorCode =
   | "children-not-allowed"
   | "unknown-event"
   | "invalid-action"
+  /** A node or text where its parent does not take it. */
+  | "parent-violation"
+  /** A node or text a slot does not accept. */
+  | "slot-violation"
+  | "too-many-in-slot"
+  /** Nested deeper than `A2UI_MAX_DEPTH`; nothing below the path was checked. */
+  | "too-deep"
   | "deprecated-prop";
 
 export interface A2uiError {

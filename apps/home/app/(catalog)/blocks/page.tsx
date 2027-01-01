@@ -5,7 +5,7 @@ import { blockFamilyCopy, catalogCopy } from "../../../content/copy";
 
 export const metadata: Metadata = {
   title: catalogCopy.sections.blocks,
-  description: catalogCopy.sectionLead.blocks,
+  description: catalogCopy.sectionMetaDescription.blocks,
   alternates: { canonical: "/blocks" },
 };
 

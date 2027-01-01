@@ -17,6 +17,9 @@
  * the existing `toMarkdown` runner serializes back to `:::name{key="value"}` — so the
  * round-trip stays lossless (the editor and the Streamdown preview share one dialect).
  *
+ * An app adds or replaces views by name with the editor's `directiveViews` prop
+ * (custom-directive-view.tsx).
+ *
  * The `toDOM` definitions in directive-nodes.ts remain as the schema's serialization
  * fallback (clipboard / no-adapter); when these node-views are registered, ProseMirror
  * renders them instead.
@@ -76,6 +79,12 @@ import {
   transposeIterationValue,
 } from "../markdown-iteration/iteration-builder";
 import { MetricBlock } from "../metric-block";
+import {
+  CustomDirectiveView,
+  enterCustomView,
+  isCustomViewControlEvent,
+  useDirectiveView,
+} from "./custom-directive-view";
 import { containerDirectiveSchema, leafDirectiveSchema } from "./directive-nodes";
 import { useInstance } from "./milkdown-react";
 
@@ -181,9 +190,12 @@ function ContainerDirectiveView() {
   const { t } = useLocale();
   const { contentRef } = useNodeViewContext();
   const { name, attributes, update } = useDirectiveAttrs();
+  const customView = useDirectiveView(name);
 
   // The editable ProseMirror content (the directive body) mounts here.
   const body = <div className="brand-directive__body" ref={contentRef} />;
+
+  if (customView) return <CustomDirectiveView view={customView}>{body}</CustomDirectiveView>;
 
   if (name === "card") {
     return (
@@ -654,7 +666,7 @@ function IterationDirectiveView() {
               data-directive-chrome=""
               aria-label={t("editor.directiveViews.iterationActions")}
               title={t("editor.directiveViews.iterationActionsTitle")}
-              className="ms-auto inline-flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground focus-ring"
+              className="relative ms-auto inline-flex size-5 items-center justify-center rounded-sm text-muted-foreground after:absolute after:-inset-0.5 hover:bg-accent hover:text-foreground focus-ring"
             >
               <MoreHorizontal className="size-4" aria-hidden="true" />
             </button>
@@ -715,6 +727,9 @@ function IterationDirectiveView() {
 function LeafDirectiveView() {
   const { t } = useLocale();
   const { name, attributes, update } = useDirectiveAttrs();
+  const customView = useDirectiveView(name);
+
+  if (customView) return <CustomDirectiveView view={customView} />;
 
   if (name !== "metric") {
     return (
@@ -767,6 +782,7 @@ function LeafDirectiveView() {
  * (#37). A shared, unbounded `closest()` could reach an ancestor's chrome.
  */
 function directiveStopEvent(event: Event): boolean {
+  if (isCustomViewControlEvent(event)) return true;
   let node = event.target;
   while (node instanceof HTMLElement) {
     if (node.hasAttribute("data-directive-chrome")) return true;
@@ -802,5 +818,6 @@ export function directiveViewPlugins(
         stopEvent: directiveStopEvent,
       }),
     ),
+    enterCustomView,
   ].flat() as MilkdownPlugin[];
 }

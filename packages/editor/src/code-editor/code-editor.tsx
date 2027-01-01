@@ -139,7 +139,8 @@ const BASE_OPTIONS: monaco.editor.IStandaloneEditorConstructionOptions = {
  * editor matches the active `data-theme` (every theme).
  *
  * Workers (for completions/diagnostics) are wired by importing
- * `@elabs-ai/components-editor/monaco-environment` once at the app entry.
+ * `@elabs-ai/components-editor/monaco-environment` once at the app entry (Vite), or
+ * `@elabs-ai/components-editor/monaco-environment-url` in Next.js and webpack apps.
  */
 export const CodeEditor = forwardRef<MonacoCodeEditor | null, CodeEditorProps>(function CodeEditor(
   {
