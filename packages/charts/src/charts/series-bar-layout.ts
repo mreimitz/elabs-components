@@ -42,19 +42,35 @@ export function computeSeriesBarWidth(input: {
   return Math.max(2, width);
 }
 
-/** Half-width of the bar group at each x — used to pad reveal clips. */
-export function computeSeriesBarRevealClipPadding(input: {
+/** Drawn width of the whole bar group at one x: every grouped bar and its gaps, or one stacked bar. */
+export function computeSeriesBarGroupWidth(input: {
   barWidth: number;
   seriesCount: number;
   gap?: number;
   stacked?: boolean;
 }): number {
   const { barWidth, seriesCount, gap = 4, stacked = false } = input;
-
   if (stacked || seriesCount <= 1) {
-    return Math.ceil(barWidth / 2);
+    return barWidth;
   }
+  return seriesCount * barWidth + (seriesCount - 1) * gap;
+}
 
-  const groupWidth = seriesCount * barWidth + (seriesCount - 1) * gap;
-  return Math.ceil(groupWidth / 2);
+/**
+ * How far the x range moves in at each end so the first and last bar group stay
+ * inside the plot: half a slot, or half the group when it is wider than its slot
+ * (an explicit `barSize`, or the minimum bar width on dense data). At most a
+ * quarter of the plot, the inset two columns get anyway, so the points always
+ * keep half the plot; a group wider than half the plot overhangs by the rest.
+ */
+export function computeSeriesBarInset(input: {
+  innerWidth: number;
+  slotCount: number;
+  groupWidth: number;
+}): number {
+  const { innerWidth, slotCount, groupWidth } = input;
+  if (slotCount < 2) {
+    return 0;
+  }
+  return Math.max(innerWidth / (2 * slotCount), Math.min(groupWidth / 2, innerWidth / 4));
 }
