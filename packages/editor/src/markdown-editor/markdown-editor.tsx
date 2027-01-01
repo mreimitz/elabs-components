@@ -119,6 +119,23 @@ export interface MarkdownEditorHandle extends EditorContentAccess {
   revealLine: (line: number, opts?: { center?: boolean }) => void;
 }
 
+/** A document as it was loaded, and what the engine makes of it before any edit. */
+export interface LoadedMarkdown {
+  source: string;
+  serialized: string;
+}
+
+/**
+ * What `MarkdownWorkspace` needs on top of the public handle for lossless edits
+ * (WI-1). Internal: not re-exported from `./index`.
+ */
+export interface MarkdownEditorSessionHandle extends MarkdownEditorHandle {
+  /** The document in the engine, recorded before it accepts edits; `null` while booting. */
+  loaded: () => LoadedMarkdown | null;
+  /** Replace the document. Safe while booting: the engine then starts with it. */
+  load: (markdown: string) => void;
+}
+
 export interface MarkdownEditorProps extends Omit<
   HTMLAttributes<HTMLDivElement>,
   "onChange" | "defaultValue"
@@ -248,6 +265,8 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
   // Tracks the editor's current markdown — both the "preserve across recreate"
   // value and the echo-guard for controlled `value` syncing.
   const lastMarkdown = useRef(initialValue);
+  // See `MarkdownEditorSessionHandle`. `null` until the current engine is ready.
+  const loadedRef = useRef<LoadedMarkdown | null>(null);
 
   // Renders the brand `:::` directives as live @brand React components inside the
   // editor (must run under <ProsemirrorAdapterProvider>). The factory is stable.
@@ -314,10 +333,24 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
         onEmbedAssetRef.current ? (file: File) => onEmbedAssetRef.current!(file) : undefined,
       );
 
+      const source = lastMarkdown.current;
+      // An engine rebuilt by a prop change continues the same document: its
+      // edits are still measured against what was loaded first.
+      const before = loadedRef.current;
+      loadedRef.current = null;
       let editor = Editor.make()
         .config((ctx) => {
           ctx.set(rootCtx, root);
-          ctx.set(defaultValueCtx, lastMarkdown.current);
+          ctx.set(defaultValueCtx, source);
+          // Runs in the same task that shows the text, so before any edit.
+          ctx.get(listenerCtx).mounted((mountedCtx) => {
+            const latest = lastMarkdown.current;
+            if (latest !== source) replaceAll(latest)(mountedCtx);
+            loadedRef.current =
+              before && latest === source
+                ? before
+                : { source: latest, serialized: getMarkdown()(mountedCtx) };
+          });
           ctx.update(editorViewOptionsCtx, (prev) => ({
             ...prev,
             editable: () => !readOnly,
@@ -384,7 +417,7 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
 
   useImperativeHandle(
     ref,
-    () => {
+    (): MarkdownEditorSessionHandle => {
       // Build serialize/parse closures via getInstance().action(ctx => ...) —
       // the exact technique used by directive-views.tsx (readBodyMarkdown /
       // writeBodyMarkdown). These are re-built whenever getInstance changes
@@ -480,6 +513,17 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
         // Markdown-specific methods.
         getMarkdown: () => getInstance()?.action(getMarkdown()) ?? lastMarkdown.current,
         serialized: () => getInstance()?.action(getMarkdown()) ?? null,
+
+        // For MarkdownWorkspace only (MarkdownEditorSessionHandle).
+        loaded: () => loadedRef.current,
+        load: (markdown: string) => {
+          lastMarkdown.current = markdown;
+          const editor = getInstance();
+          // Still booting: the `mounted` listener picks up `lastMarkdown`.
+          if (!editor || !loadedRef.current) return;
+          editor.action(replaceAll(markdown));
+          loadedRef.current = { source: markdown, serialized: editor.action(getMarkdown()) };
+        },
 
         scrollToHeading: (slug: string) => {
           const editor = getInstance();

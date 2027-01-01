@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { createRef } from "react";
+import { createRef, useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { SlashCommand } from "../markdown-editor/slash";
@@ -410,5 +410,103 @@ test("an edit right beside a directive the editor fails to load keeps the direct
   act(() => ref.current!.insertAtCursor("X"));
   await waitFor(() => expect(onChange).toHaveBeenCalled());
   expect(onChange.mock.lastCall?.[0]).toBe(`X${source}`);
+  error.mockRestore();
+});
+
+// ---------------------------------------------------------------------------
+// #689 — the pre-edit text is recorded when the editor is ready, not on a timer
+// ---------------------------------------------------------------------------
+
+const PLAN = "Plan\n\n- a\n- b\n";
+
+test("#689 an edit made as soon as the editor shows its text reaches onChange", async () => {
+  const ref = createRef<MarkdownWorkspaceHandle>();
+  const onChange = vi.fn();
+  render(
+    <MarkdownWorkspace ref={ref} defaultMode="wysiwyg" defaultValue={PLAN} onChange={onChange} />,
+  );
+  await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+  act(() => ref.current!.insertAtCursor("FIRST"));
+  await waitFor(() => expect(onChange).toHaveBeenCalled());
+  expect(onChange.mock.calls).toEqual([[`FIRST${PLAN}`]]);
+});
+
+test("#689 the same right after switching into WYSIWYG", async () => {
+  const ref = createRef<MarkdownWorkspaceHandle>();
+  const onChange = vi.fn();
+  render(
+    <MarkdownWorkspace ref={ref} defaultMode="source" defaultValue={PLAN} onChange={onChange} />,
+  );
+  fireEvent.click(screen.getByRole("radio", { name: "Preview-edit" }));
+  await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+  act(() => ref.current!.insertAtCursor("FIRST"));
+  await waitFor(() => expect(onChange).toHaveBeenCalled());
+  expect(onChange.mock.calls).toEqual([[`FIRST${PLAN}`]]);
+});
+
+test.each(["after the editor is ready", "while the editor boots"])(
+  "#689 a document replaced from outside %s is loaded, and the next edit builds on it",
+  async (when) => {
+    const ref = createRef<MarkdownWorkspaceHandle>();
+    const onChange = vi.fn();
+    const next = "Other\n\n- c\n- d\n";
+    const props = { ref, mode: "wysiwyg" as const, onChange };
+    const { rerender } = render(<MarkdownWorkspace {...props} value={PLAN} />);
+    if (when.startsWith("after")) {
+      await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+    }
+    rerender(<MarkdownWorkspace {...props} value={next} />);
+    await waitFor(() => expect(screen.getByText("Other")).toBeInTheDocument());
+    expect(screen.queryByText("Plan")).toBeNull();
+    // Loading it is not an edit.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(onChange).not.toHaveBeenCalled();
+
+    act(() => ref.current!.insertAtCursor("FIRST"));
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    const merged = onChange.mock.lastCall?.[0] as string;
+    expect(merged).toContain("FIRST");
+    expect(merged).toContain("Other");
+    expect(merged).not.toContain("Plan");
+  },
+);
+
+test("#689 a controlled host that echoes each edit does not reload the document", async () => {
+  const ref = createRef<MarkdownWorkspaceHandle>();
+  const values: string[] = [];
+  function Host() {
+    const [value, setValue] = useState(PLAN);
+    return (
+      <MarkdownWorkspace
+        ref={ref}
+        mode="wysiwyg"
+        value={value}
+        onChange={(next) => {
+          values.push(next);
+          setValue(next);
+        }}
+      />
+    );
+  }
+  render(<Host />);
+  await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+  act(() => ref.current!.insertAtCursor("ONE"));
+  await waitFor(() => expect(values).toEqual([`ONE${PLAN}`]));
+  // A reload would move the caret away from the end of "ONE".
+  act(() => ref.current!.insertAtCursor("TWO"));
+  await waitFor(() => expect(values).toEqual([`ONE${PLAN}`, `ONETWO${PLAN}`]));
+});
+
+test("#689 unmounting before the editor is ready is silent", async () => {
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  const onChange = vi.fn();
+  const { unmount } = render(
+    <MarkdownWorkspace defaultMode="wysiwyg" defaultValue={PLAN} onChange={onChange} />,
+  );
+  unmount();
+  await waitForPendingMilkdownTeardown();
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(onChange).not.toHaveBeenCalled();
+  expect(error).not.toHaveBeenCalled();
   error.mockRestore();
 });
