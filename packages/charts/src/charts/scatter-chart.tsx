@@ -46,6 +46,7 @@ import { fitTrend, trendDirection, type TrendPoint } from "./trend-line";
 // Analytics — RM-138 / RM-139
 import { mergeScatterTrendAliases, scatterTrendAliases } from "./analytics/scatter-trend-alias";
 import type { ChartAnalytic } from "./analytics/types";
+import { parseDateValue } from "./chart-x-value-utils";
 import type { ChartAnnotation } from "./annotations/annotation-types";
 import { useAnnotatedChart } from "./annotations/with-chart-annotations";
 import { useDefaultChartTooltip } from "./tooltip/default-chart-tooltip";
@@ -60,6 +61,7 @@ import {
   DEFAULT_CHART_PLOT_HEIGHT,
   type Responsive,
   warnChartOnce,
+  useStaticPlotSize,
 } from "./chart-breakpoint";
 import { CHART_TOUCH_ACTION } from "./gestures/touch-action";
 import type { ResolvedProps } from "@elabs-ai/components-ui/definition";
@@ -192,6 +194,7 @@ function extractScatterConfigs(children: ReactNode): LineConfig[] {
         stroke: props.fill || props.stroke || seriesColor,
         strokeWidth: maxRadius,
         yAxisId: props.yAxisId,
+        ...(props.shape ? { shape: props.shape } : {}),
       });
       seriesIndex += 1;
     }
@@ -277,10 +280,7 @@ function describeScatterTrends(
           const yValue = row[dataKey];
           if (typeof yValue !== "number" || !Number.isFinite(yValue)) continue;
           const rawX = row[xDataKey];
-          const x =
-            xScaleType === "time"
-              ? new Date(rawX as string | number | Date).getTime()
-              : Number(rawX);
+          const x = xScaleType === "time" ? parseDateValue(rawX).getTime() : Number(rawX);
           if (!Number.isFinite(x)) continue;
           points.push({ x, y: yValue });
         }
@@ -414,7 +414,9 @@ const ScatterChartBase = forwardRef<HTMLDivElement, ScatterChartBaseProps>(funct
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
   const margin = resolveChartMargin(marginProp, DEFAULT_CARTESIAN_MARGIN);
-  const [measureRef, bounds] = useLayoutMeasure();
+  const plotBox = { aspectRatio, plotHeight, defaultPlotHeight: DEFAULT_CHART_PLOT_HEIGHT };
+  const staticSize = useStaticPlotSize(plotBox);
+  const [measureRef, bounds] = useLayoutMeasure({ staticSize });
 
   // Legend engine (RM-118), hover only — Scatter has no per-series hide, so
   // `maxInteractive: "hover"` downgrades a caller's `interactive: "toggle"`
@@ -434,6 +436,7 @@ const ScatterChartBase = forwardRef<HTMLDivElement, ScatterChartBaseProps>(funct
         label: line.name ?? line.dataKey,
         color: line.stroke || "var(--chart-line-primary)",
         kind: "series" as const,
+        ...(line.shape ? { shape: line.shape } : {}),
         ...(legendValues ? { value: countLegendValue(data, line.dataKey) } : {}),
       })),
     [scatterConfigsForLegend, legendValues, data],
@@ -515,7 +518,6 @@ const ScatterChartBase = forwardRef<HTMLDivElement, ScatterChartBaseProps>(funct
   const width = bounds.width ?? 0;
   const height = bounds.height ?? 0;
 
-  const plotBox = { aspectRatio, plotHeight, defaultPlotHeight: DEFAULT_CHART_PLOT_HEIGHT };
   // RM-182: while loading, the same plot box holds a skeleton; the legend (read
   // from the children) keeps its place, so nothing moves when the data lands.
   if (status === "loading") {

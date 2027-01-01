@@ -79,6 +79,7 @@ import {
   DEFAULT_CHART_PLOT_HEIGHT,
   type Responsive,
   warnChartOnceFor,
+  useStaticPlotSize,
 } from "./chart-breakpoint";
 import { CHART_TOUCH_ACTION } from "./gestures/touch-action";
 import { BUMP_CHART } from "../definitions/bump-chart.definition";
@@ -1085,7 +1086,9 @@ const BumpChartUnscoped = forwardRef<HTMLDivElement, BumpChartProps>(
       maxInteractiveDatapoints,
     } = useResolvedChartProps(BUMP_CHART, rawProps);
     const containerRef = useRef<HTMLDivElement | null>(null);
-    const [measureRef, bounds] = useLayoutMeasure();
+    const plotBox = { aspectRatio, plotHeight, defaultPlotHeight: DEFAULT_CHART_PLOT_HEIGHT };
+    const staticSize = useStaticPlotSize(plotBox);
+    const [measureRef, bounds] = useLayoutMeasure({ staticSize });
     const margin = resolveChartMargin(marginProp, defaultMargin(variant));
     const instanceKeyRef = useRef({});
     const periodsInstanceKeyRef = useRef({});
@@ -1136,8 +1139,6 @@ const BumpChartUnscoped = forwardRef<HTMLDivElement, BumpChartProps>(
       effectiveMaxPeriods,
       effectiveMaxEntities,
     ]);
-
-    const plotBox = { aspectRatio, plotHeight, defaultPlotHeight: DEFAULT_CHART_PLOT_HEIGHT };
 
     // RM-185: while loading, the same plot box holds a skeleton.
     if (status === "loading") {

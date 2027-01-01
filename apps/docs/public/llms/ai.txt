@@ -6,14 +6,23 @@ Import from `@elabs-ai/components-ai`. Part of brand-ui — see the root `llms.t
 
 ## Components
 
+- A2UI_BINDING_LIMITS
+- A2UI_BOUND_CELLS_SCHEMA
+- A2UI_BOUND_COLUMNS_SCHEMA
 - A2UI_CATALOG_SCHEMA
 - A2UI_CATALOG_VERSION
 - A2UI_COMMON_PROPS
+- A2UI_IMAGE_SOURCE_SCHEMA
+- A2UI_LANGUAGE_TAG_SCHEMA
+- A2UI_LINK_TARGET_SCHEMA
 - A2UI_MAX_DEPTH
 - A2UI_PROFILE_VERSION_PATTERN
+- A2UI_RICH_TEXT_SCHEMA
+- A2UI_RICH_TEXT_SUBSET
 - A2UI_SURFACE_SCHEMA_ID
 - A2UI_TEXT_CHILD
 - A2UI_VERSION
+- A2UI_VISIBLE_TEXT_PATTERN
 - A2uiSurface — The SAFE generative-UI path (D2): renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.
   - avoid: Letting the agent emit className, style or code — a surface is data; the validator rejects anything outside `brand-ui a2ui catalog`.
   - avoid: Resolving actions inside the surface — `on.<event>` names a host verb; the app's onAction decides what it means (D5).
@@ -550,6 +559,9 @@ Import from `@elabs-ai/components-ai`. Part of brand-ui — see the root `llms.t
   - avoid: Surfacing a parse error on half-streamed reasoning — suppress transient errors while isStreaming.
 - ReasoningContent
 - ReasoningTrigger
+- RichText — The running text of a stored website page: paragraphs, emphasis, one-level lists and checked links in a small closed Markdown subset. HTML and any other markup come out as plain text.
+  - avoid: Showing what a model wrote in a chat — use MarkdownView or MessageResponse; RichText is for stored page text.
+  - avoid: A heading made of bold text — a page has blocks for its structure.
 - Sandbox — Collapsible, tabbed view of the files/commands a code-running tool worked on.
   - avoid: Reaching for it to let a person EDIT code — this is a read-only view of a code-execution tool part; the real editing surface is CodeEditor in @elabs-ai/components-editor.
   - avoid: Executing anything — Sandbox renders a tool's reported state; it is not a runtime (D5).
@@ -595,6 +607,9 @@ Import from `@elabs-ai/components-ai`. Part of brand-ui — see the root `llms.t
   - avoid: Wrapping non-string children — it takes a string; anything else defeats the per-character sweep.
   - avoid: Adding your own animation on top — the sweep already gates on `useReducedMotion`; a second one will not.
 - SITE_SAFE_UI_BINDINGS
+- SiteLink — A link of a stored website page: names a page, an asset, an outside address or an e-mail address, checks it before it is drawn, and shows plain text when the target is unknown.
+  - avoid: Using it in code you write yourself — use Button asChild or ProseLink with your router's link; SiteLink is for stored data.
+  - avoid: A label such as 'click here' — say where the link goes.
 - Snippet — One-line copyable command or value, built on the ui InputGroup.
   - avoid: Using it for multi-line code — it is a single-line input group; reach for CodeBlock.
   - avoid: Making the field editable — it is a copy affordance, not a form control; don't wire it to form state.
@@ -763,14 +778,23 @@ Import from `@elabs-ai/components-ai`. Part of brand-ui — see the root `llms.t
 
 ## Subpath exports
 
+- A2UI_BINDING_LIMITS (`@elabs-ai/components-ai/a2ui/core` · component)
+- A2UI_BOUND_CELLS_SCHEMA (`@elabs-ai/components-ai/a2ui/core` · component)
+- A2UI_BOUND_COLUMNS_SCHEMA (`@elabs-ai/components-ai/a2ui/core` · component)
 - A2UI_CATALOG_SCHEMA (`@elabs-ai/components-ai/a2ui/core` · component)
 - A2UI_CATALOG_VERSION (`@elabs-ai/components-ai/a2ui/core` · component)
 - A2UI_COMMON_PROPS (`@elabs-ai/components-ai/a2ui/core` · component)
+- A2UI_IMAGE_SOURCE_SCHEMA (`@elabs-ai/components-ai/a2ui/core` · component)
+- A2UI_LANGUAGE_TAG_SCHEMA (`@elabs-ai/components-ai/a2ui/core` · component)
+- A2UI_LINK_TARGET_SCHEMA (`@elabs-ai/components-ai/a2ui/core` · component)
 - A2UI_MAX_DEPTH (`@elabs-ai/components-ai/a2ui/core` · component)
 - A2UI_PROFILE_VERSION_PATTERN (`@elabs-ai/components-ai/a2ui/core` · component)
+- A2UI_RICH_TEXT_SCHEMA (`@elabs-ai/components-ai/a2ui/core` · component)
+- A2UI_RICH_TEXT_SUBSET (`@elabs-ai/components-ai/a2ui/core` · component)
 - A2UI_SURFACE_SCHEMA_ID (`@elabs-ai/components-ai/a2ui/core` · component)
 - A2UI_TEXT_CHILD (`@elabs-ai/components-ai/a2ui/core` · component)
 - A2UI_VERSION (`@elabs-ai/components-ai/a2ui/core` · component)
+- A2UI_VISIBLE_TEXT_PATTERN (`@elabs-ai/components-ai/a2ui/core` · component)
 - SITE_SAFE_PROFILE (`@elabs-ai/components-ai/a2ui/core` · component)
 
 ## Agent output contract (what shape to emit)

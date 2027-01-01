@@ -3,6 +3,7 @@
 import { bisector } from "d3-array";
 import { type ReactNode, type RefObject, useEffect, useMemo, useState } from "react";
 import type { ChartPhase } from "./chart-phase";
+import { useStaticChartPreview } from "./static-chart-preview-context";
 import { type ChartRevealOn, useChartRevealGate } from "./chart-reveal-clip";
 import {
   type AxisDomain,
@@ -77,10 +78,15 @@ export function useChartEnterReveal({
   held = false,
   replayEpoch = 0,
 }: UseChartEnterRevealOptions): ChartEnterReveal {
-  const [isLoaded, setIsLoaded] = useState(false);
+  const still = useStaticChartPreview();
+  const [isLoaded, setIsLoaded] = useState(still);
   const [revealEpoch, setRevealEpoch] = useState(0);
 
   useEffect(() => {
+    if (still) {
+      setIsLoaded(true);
+      return;
+    }
     setIsLoaded(false);
     if (held) {
       return;
@@ -90,7 +96,7 @@ export function useChartEnterReveal({
       setIsLoaded(true);
     }, animationDuration);
     return () => clearTimeout(timer);
-  }, [animationDuration, revealSignature, held, replayEpoch]);
+  }, [animationDuration, revealSignature, held, replayEpoch, still]);
 
   return { isLoaded, revealEpoch };
 }

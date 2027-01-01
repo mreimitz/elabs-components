@@ -8,9 +8,20 @@ import {
   A2UI_TEXT_CHILD,
   type A2uiCatalogSchema,
   type A2uiCatalogTypeSchema,
+  type A2uiGuidance,
+  type A2uiHeadingRule,
   type A2uiPropSchema,
   type A2uiSlotSchema,
 } from "./spec";
+
+export { closedBinding } from "./binding";
+export {
+  A2UI_IMAGE_SOURCE_SCHEMA,
+  A2UI_LINK_TARGET_SCHEMA,
+  A2UI_VISIBLE_TEXT_PATTERN,
+} from "./link";
+export { A2UI_LANGUAGE_TAG_SCHEMA } from "./page";
+export { A2UI_RICH_TEXT_SCHEMA } from "./rich-text";
 
 /** Throws, naming the type and the `path` inside it (`""`: the type itself). */
 export type Refuse = (path: string, why: string) => never;
@@ -53,12 +64,12 @@ const NEVER_MATCHED = [
   "javascript:alert(1)",
 ];
 
-const REFERENCE_KINDS = ["page", "anchor", "asset"];
+const REFERENCE_KINDS = ["page", "anchor", "asset", "table", "view"];
 const VALUE_TYPES = ["string", "text", "number", "boolean", "null", "array", "object"];
 const SCHEMA_KEYS = new Set(
   (
-    "type enum required default description deprecated anyOf properties requiredProperties " +
-    "additionalProperties items minItems maxItems pattern maxLength refersTo minimum maximum"
+    "type enum required requiredUnless default description deprecated anyOf properties requiredProperties " +
+    "additionalProperties items minItems maxItems pattern format maxLength refersTo minimum maximum"
   ).split(" "),
 );
 
@@ -94,7 +105,8 @@ function checkName(
     refuse(path, "is named like paint and takes free text");
 }
 
-function checkPattern(pattern: string, path: string, refuse: Refuse): void {
+/** Text may read like a colour or a link: it is shown. Any other string may not. */
+function checkPattern(pattern: string, shown: boolean, path: string, refuse: Refuse): void {
   let regex: RegExp | undefined;
   try {
     // With `u`, as the validator and JSON Schema read it.
@@ -102,6 +114,7 @@ function checkPattern(pattern: string, path: string, refuse: Refuse): void {
   } catch {
     refuse(path, `has a "pattern" that is no regular expression`);
   }
+  if (shown) return;
   const through = NEVER_MATCHED.find((sample) => regex?.test(sample));
   if (through) refuse(path, `has a "pattern" that lets ${JSON.stringify(through)} through`);
 }
@@ -128,8 +141,9 @@ export function closedSchema(
   if (!isRecord(schema)) refuse(path, "needs a schema");
   checkKeywords(schema, path, refuse);
   const inner = (sub: A2uiPropSchema, at: string) => {
-    if (isRecord(sub) && "required" in sub)
-      refuse(at, 'has "required", which only a prop may — name it in "requiredProperties"');
+    for (const key of ["required", "requiredUnless"])
+      if (isRecord(sub) && key in sub)
+        refuse(at, `has "${key}", which only a prop may — name it in "requiredProperties"`);
     return closedSchema(sub, at, refuse, opts);
   };
   const out = { ...schema };
@@ -161,7 +175,17 @@ export function closedSchema(
   }
   if (!VALUE_TYPES.includes(schema.type))
     refuse(path, `is open (${schema.type}) — give it a type, or make it a slot`);
-  if (schema.pattern !== undefined) checkPattern(schema.pattern, path, refuse);
+  if (schema.pattern !== undefined)
+    checkPattern(schema.pattern, schema.type === "text", path, refuse);
+  if (
+    schema.format !== undefined &&
+    !(schema.format === "https-url" && schema.type === "string") &&
+    !(schema.format === "site-markdown-1" && schema.type === "text")
+  )
+    refuse(
+      path,
+      'has a "format", which is "https-url" on a "string", "site-markdown-1" on a "text", or nothing',
+    );
   if (schema.type === "string" && !schema.pattern)
     refuse(path, 'is a string without a "pattern" — text a reader sees has "type": "text"');
   if (schema.type === "text" && schema.maxLength === undefined && !opts.shape)
@@ -203,6 +227,50 @@ export function closedProp(
   if (REACT_NAME.test(name)) refuse(name, "is a prop React keeps for itself");
   if (isRecord(schema)) checkName(name, schema, name, refuse, opts);
   return closedSchema(schema, name, refuse, opts);
+}
+
+/** `requiredUnless` names a boolean prop beside it; anything else would never let a tree pass. */
+export function checkConditions(props: Record<string, A2uiPropSchema>, refuse: Refuse): void {
+  for (const [name, { requiredUnless: unless, required }] of Object.entries(props)) {
+    if (unless === undefined) continue;
+    if (required) refuse(name, 'has both "required" and "requiredUnless"');
+    if (!Object.hasOwn(props, unless) || props[unless]!.type !== "boolean")
+      refuse(name, `has a "requiredUnless" that names no boolean prop: "${unless}"`);
+  }
+}
+
+/**
+ * A copy of a type's `headings`, or a refusal when one names no text prop or no level: it would
+ * silently be missing from the outline of a page.
+ */
+export function closedHeadings(
+  headings: A2uiHeadingRule[],
+  props: Record<string, A2uiPropSchema>,
+  refuse: Refuse,
+): A2uiHeadingRule[] {
+  if (!Array.isArray(headings) || !headings.length)
+    return refuse("headings", 'needs a list of { "from", "level" }');
+  return headings.map((heading) => {
+    if (!isRecord(heading) || Object.keys(heading).some((key) => key !== "from" && key !== "level"))
+      refuse("headings", 'takes only { "from", "level" }');
+    const { from, level } = heading;
+    let at: A2uiPropSchema | undefined = { type: "object", properties: props };
+    for (const step of typeof from === "string" ? from.split(".") : [""]) {
+      const name = step.replace(/\[\]$/, "");
+      const next: A2uiPropSchema | undefined = Object.hasOwn(at?.properties ?? {}, name)
+        ? at!.properties![name]
+        : undefined;
+      at = name === step ? next : next?.items;
+    }
+    if (at?.type !== "text") refuse("headings", `names no text prop: ${JSON.stringify(from)}`);
+    const levels =
+      typeof level === "string" && Object.hasOwn(props, level)
+        ? (props[level]!.enum ?? [])
+        : [level];
+    if (!levels.length || !levels.every((n) => Number.isInteger(n) && +n >= 1 && +n <= 6))
+      refuse("headings", `needs a "level" from 1 to 6, or a prop that lists such numbers`);
+    return { from, level };
+  });
 }
 
 /** Copies of a type's slots, or a refusal. `props` are the type's other props. */
@@ -247,6 +315,21 @@ export function checkDeclaration(
   const { use, avoid } = guidance ?? {};
   if (!said(use) || !Array.isArray(avoid) || !avoid.length || !avoid.every(said))
     refuse("", 'needs "guidance": { "use", "avoid": [at least one] }');
+  const { rules, example } = guidance ?? {};
+  if (rules !== undefined && !(Array.isArray(rules) && rules.every(said)))
+    refuse("", 'has "guidance.rules" that are not a list of sentences');
+  if (example !== undefined && !(isRecord(example) && typeof example.type === "string"))
+    refuse("", 'has a "guidance.example" that is no element');
+}
+
+/** A copy of a checked `guidance`. */
+export function copyGuidance({ use, avoid, rules, example }: A2uiGuidance): A2uiGuidance {
+  return {
+    use,
+    avoid: [...avoid],
+    ...(rules ? { rules: [...rules] } : {}),
+    ...(example ? { example: structuredClone(example) } : {}),
+  };
 }
 
 /**

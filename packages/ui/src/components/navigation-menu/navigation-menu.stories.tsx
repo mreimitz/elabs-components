@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
+import { Button } from "../button";
 import {
   NavigationMenu,
   NavigationMenuContent,
@@ -7,6 +8,7 @@ import {
   NavigationMenuLink,
   NavigationMenuList,
   NavigationMenuTrigger,
+  navigationMenuTriggerStyle,
 } from "./navigation-menu";
 const meta = {
   title: "Navigation/NavigationMenu",
@@ -78,8 +80,18 @@ export const Default: Story = {
       </NavigationMenuList>
     </NavigationMenu>
   ),
+  // While a panel is open Radix renders a focusable `aria-hidden` span after the
+  // trigger that only forwards Tab into the panel. Leave out that one node; the
+  // trigger and the open panel are checked in full.
+  parameters: {
+    a11y: {
+      context: {
+        exclude: '[data-slot="navigation-menu"] button + [aria-hidden="true"][tabindex="0"]',
+      },
+    },
+  },
   // Clicks the "Products" trigger, confirms the dropdown content appears in the
-  // viewport (NavigationMenu renders inline, not portalled), then presses Escape.
+  // viewport (NavigationMenu renders inline, not portalled), presses Escape, then reopens it.
   play: async ({ canvas, userEvent }) => {
     const trigger = canvas.getByRole("button", { name: /products/i });
     await userEvent.click(trigger);
@@ -110,6 +122,11 @@ export const Default: Story = {
     // `open` value in NavigationMenuTrigger's render), so this dominates the
     // axe scan that runs immediately after play() resolves.
     await waitFor(() => expect(trigger).toHaveAttribute("aria-expanded", "false"));
+    // Reopen and stay open, so the axe run after the play checks the panel. By hover:
+    // so soon after closing, the pointer alone opens it and a click would toggle it shut.
+    await userEvent.hover(trigger);
+    await waitFor(() => expect(trigger).toHaveAttribute("aria-expanded", "true"));
+    await waitFor(() => expect(canvas.getByText("Analytics")).toBeVisible());
   },
 };
 
@@ -152,5 +169,83 @@ export const KeyboardFocusIndicator: Story = {
     const tabHasRing = afterTab.boxShadow !== "none";
     const tabHasOutline = afterTab.outlineStyle !== "none" && parseFloat(afterTab.outlineWidth) > 0;
     await expect(tabHasRing || tabHasOutline).toBe(true);
+  },
+};
+
+const surfaces = [
+  { name: "Page", className: "bg-background" },
+  { name: "Card", className: "bg-card" },
+  // The fill `TopNav` paints.
+  { name: "Bar", className: "bg-surface-elevated/80" },
+];
+
+/**
+ * Every state on the surfaces a menu sits on. At rest an item is bare, like the
+ * ghost `Button` beside it (#503); the current page carries a bar under its
+ * label. Hover and keyboard focus fill the item; an open item also turns its
+ * chevron.
+ */
+export const StatesOnSurfaces: Story = {
+  name: "States on page, card and bar",
+  render: () => (
+    <div className="grid gap-16">
+      {surfaces.map(({ name, className }) => (
+        <div
+          key={name}
+          data-testid={name}
+          className={`flex flex-wrap items-center gap-1 rounded-lg border p-3 text-foreground ${className}`}
+        >
+          <NavigationMenu aria-label={name} className="flex-none">
+            <NavigationMenuList className="flex-wrap justify-start">
+              <NavigationMenuItem>
+                <NavigationMenuLink href="#" active className={navigationMenuTriggerStyle()}>
+                  Current
+                </NavigationMenuLink>
+              </NavigationMenuItem>
+              <NavigationMenuItem>
+                <NavigationMenuLink href="#" className={navigationMenuTriggerStyle()}>
+                  Link
+                </NavigationMenuLink>
+              </NavigationMenuItem>
+              <NavigationMenuItem>
+                <NavigationMenuTrigger>Menu</NavigationMenuTrigger>
+                <NavigationMenuContent>
+                  <NavigationMenuLink
+                    href="#"
+                    className="block w-40 rounded-md p-2 text-body hover:bg-accent focus-ring-inset"
+                  >
+                    Analytics
+                  </NavigationMenuLink>
+                </NavigationMenuContent>
+              </NavigationMenuItem>
+              <NavigationMenuItem>
+                <NavigationMenuTrigger disabled>Disabled</NavigationMenuTrigger>
+              </NavigationMenuItem>
+            </NavigationMenuList>
+          </NavigationMenu>
+          <Button variant="ghost">Ghost button</Button>
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    for (const { name } of surfaces) {
+      const row = within(canvas.getByTestId(name));
+      const ghost = getComputedStyle(row.getByRole("button", { name: "Ghost button" }));
+      const items = [
+        row.getByRole("link", { name: "Current" }),
+        row.getByRole("link", { name: "Link" }),
+        row.getByRole("button", { name: "Menu" }),
+        row.getByRole("button", { name: "Disabled" }),
+      ];
+      for (const item of items) {
+        await expect(getComputedStyle(item).backgroundColor).toBe(ghost.backgroundColor);
+        await expect(getComputedStyle(item).color).toBe(ghost.color);
+      }
+      const bar = getComputedStyle(items[0]!, "::after");
+      await expect(bar.borderBottomWidth).toBe("2px");
+      await expect(bar.borderBottomColor).toBe(ghost.color);
+      await expect(getComputedStyle(items[1]!, "::after").content).toBe("none");
+    }
   },
 };

@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useEdges, useInternalNode, type Edge, type EdgeProps } from "@xyflow/react";
 import { FlowEdgePath } from "../flow-edge-path";
+import { edgeRoutePath } from "../flow-edge-path/flow-edge-route";
 import { FlowEdgeTokens } from "../flow-edge-tokens";
 import type { FLOW_EDGE_TYPE } from "../flow-types";
 import {
@@ -18,8 +19,8 @@ import { DEFAULT_LOOP_RADIUS, selfLoopHandleArc, selfLoopPath } from "./self-loo
 /**
  * `data` for {@link FlowSelfLoopEdge}: the weighted-edge fields it shares with
  * `FlowWeightedEdge` (`weight`, `scaleGroup`, `label`, `secondaryLabel`, `labelProps`,
- * `tokens` — one weight domain, so a loop is directly comparable with the forward edges
- * around it) plus the loop's own geometry and name.
+ * `tokens`, `route` — one weight domain, so a loop is directly comparable with the forward
+ * edges around it) plus the loop's own geometry and name.
  */
 export interface FlowSelfLoopEdgeData extends FlowWeightedEdgeBaseData {
   /** Radius of the arc, in px. @default 28 */
@@ -110,7 +111,11 @@ export function FlowSelfLoopEdge({
   const measuredHeight = node?.measured?.height;
   const loopRadius = data?.loopRadius ?? DEFAULT_LOOP_RADIUS;
 
+  const route = data?.route;
+
   const { path, labelX, labelY } = useMemo(() => {
+    const routed = edgeRoutePath(route, { x: sourceX, y: sourceY }, { x: targetX, y: targetY });
+    if (routed) return routed;
     if (node && measuredWidth && measuredHeight) {
       return selfLoopHandleArc(
         {
@@ -132,7 +137,7 @@ export function FlowSelfLoopEdge({
       { centerX: (sourceX + targetX) / 2, topY: Math.min(sourceY, targetY) },
       loopRadius,
     );
-  }, [node, measuredWidth, measuredHeight, sourceX, sourceY, targetX, targetY, loopRadius]);
+  }, [route, node, measuredWidth, measuredHeight, sourceX, sourceY, targetX, targetY, loopRadius]);
 
   const scaledWidth = widthByEdgeId.get(id) ?? DEFAULT_EDGE_WIDTH_RANGE[0];
 

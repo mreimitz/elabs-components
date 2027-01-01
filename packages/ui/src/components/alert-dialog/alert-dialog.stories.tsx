@@ -55,7 +55,7 @@ export const Default: Story = {
     </AlertDialog>
   ),
   // Opens the alert dialog (portalled to body), asserts the title and both action
-  // buttons are visible, then cancels to close it.
+  // buttons are visible, cancels to close it, then reopens it.
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /delete/i }));
     const body = within(canvasElement.ownerDocument.body);
@@ -69,5 +69,9 @@ export const Default: Story = {
     );
     // Cancel dismisses the dialog
     await userEvent.click(within(dialog).getByRole("button", { name: /cancel/i }));
+    await waitFor(() => expect(body.queryByRole("alertdialog")).toBeNull());
+    // Reopen and stay open, so the axe run after the play checks the contents.
+    await userEvent.click(canvas.getByRole("button", { name: /delete/i }));
+    await waitFor(() => expect(body.getByText("Are you sure?")).toBeVisible());
   },
 };

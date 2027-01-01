@@ -404,6 +404,7 @@ export const DEFAULTS_GOLDEN: Record<
     animationType: "grow",
     fadedOpacity: 0.3,
     groupGap: 4,
+    highlightMode: "ink",
   },
   Line: {
     stroke: "var(--chart-line-primary)",

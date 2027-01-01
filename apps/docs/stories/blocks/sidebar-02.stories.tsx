@@ -49,6 +49,10 @@ export const Default: Story = {
     await expect(
       canvasElement.querySelector('[data-slot="storefront-overview-activity"]'),
     ).toBeVisible();
+    // The chart stays inside its card, above the source line.
+    const card = canvasElement.querySelector('[data-slot="storefront-overview-revenue"]')!;
+    const plot = card.querySelector("[data-chart-breakpoint]")!;
+    await expect(Math.round(plot.getBoundingClientRect().height)).toBe(240);
     // R1 active state: the current route is lit, an unrelated one is not.
     await expect(canvasElement.querySelector('a[href="/"]')).toHaveAttribute("data-active", "true");
     await expect(canvasElement.querySelector('a[href="/orders"]')).toHaveAttribute(
@@ -150,7 +154,7 @@ export const NestedRoute: Story = {
 /**
  * Chrome only: the frame with an empty content slot. The lock is the shell’s
  * standards — a skip link, one `<main id="main-content">` focus target, the
- * named primary nav and the command trigger — so a later refactor that quietly
+ * named primary nav and no search control without a handler — so a later refactor that quietly
  * drops one fails here rather than in review.
  */
 export const Frame: Story = {
@@ -168,8 +172,8 @@ export const Frame: Story = {
     ]) {
       await expect(canvasElement.querySelector(selector)).toBeVisible();
     }
-    // The command palette opener lives in the bar at every width.
-    await expect(canvasElement.querySelector('[data-slot="command-trigger"]')).toBeVisible();
+    // No `onSearch`, no search control: a button that does nothing must not render.
+    await expect(canvasElement.querySelector('[data-slot="command-trigger"]')).toBeNull();
     // The skip link points at the one main landmark, and that landmark is a
     // real focus target. `toHaveAttribute` reads the ATTRIBUTE — the tabIndex
     // IDL getter answers -1 for a plain <main> whether or not it is set.
@@ -253,11 +257,7 @@ export const Narrow: Story = {
     // naming nothing.
     const title = canvasElement.querySelector('[data-slot="dashboard-top-bar-title"]');
     await expect(title).toBeVisible();
-    // What stands down at this width is the pure convenience: appearance. What
-    // does not is search — the one control a phone user still needs to get
-    // anywhere. Asserted as rendered visibility rather than a class name, so a
-    // breakpoint edit that silently reverses the pair fails here.
-    await expect(canvasElement.querySelector('[data-slot="command-trigger"]')).toBeVisible();
+    // What stands down at this width is the pure convenience: appearance.
     // `ThemeSwitcher` declares no `data-slot`, so it is addressed by the one
     // stable thing it does declare — its control's accessible name, which both
     // of its modes prefix with "Theme".

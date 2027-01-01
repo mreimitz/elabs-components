@@ -373,6 +373,8 @@ export {
 // Series bar (time-based columns for ComposedChart)
 export { SeriesBar, type SeriesBarProps } from "./series-bar";
 export { SeriesMarkers, type SeriesMarkersProps } from "./series-markers";
+// Named theme roles for marks (#675)
+export { CHART_TONES, type ChartTone, isChartTone, resolveChartTone } from "./chart-tone";
 // Decoration series-pattern foundation (#164)
 export {
   HAIRLINE_HATCH_OUTLINE_WIDTH,
@@ -401,7 +403,11 @@ export {
 export { useHighDecoration, useHighDecorationOf } from "./use-high-decoration";
 // Theme --radius → px resolver for SVG bar geometry (#165)
 export { useResolvedRadius, useResolvedRadiusOf } from "./use-resolved-radius";
-export { StaticChartPreviewProvider, useStaticChartPreview } from "./static-chart-preview-context";
+export { useStaticChartPreview } from "./static-chart-preview-context";
+export {
+  StaticChartPreviewProvider,
+  type StaticChartPreviewProviderProps,
+} from "./static-chart-preview-provider";
 // Tooltip components
 export {
   ChartTooltip,

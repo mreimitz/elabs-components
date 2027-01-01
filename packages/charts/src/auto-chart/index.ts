@@ -20,6 +20,8 @@ export type {
 export type { AxisSpec } from "./chart-spec";
 // Labels — RM-110
 export type { ChartLabelsSpec } from "./chart-spec";
+// Highlight — #674
+export type { ChartSpecHighlight } from "./chart-spec";
 // Selection chrome — RM-145
 export type { ChartSpecSelection } from "./chart-spec";
 // Pie/donut labels, grouping, sort, half preset — RM-114
@@ -28,6 +30,24 @@ export type {
   ChartSpecPieLabelField,
   ChartSpecPieLabels,
 } from "./chart-spec";
+
+// Structured specs (sankey, network, tree) — #681
+export type {
+  AnyChartSpec,
+  AnyChartType,
+  NetworkChartSpec,
+  NetworkSpecLink,
+  NetworkSpecNode,
+  SankeyChartSpec,
+  SankeySpecLink,
+  SankeySpecNode,
+  StructuredChartSpec,
+  StructuredChartSpecBase,
+  StructuredChartType,
+  TreeChartSpec,
+} from "./chart-spec";
+
+export { preloadStructuredCharts } from "./structured-chart-loader";
 
 // Inference utilities (useful for pre-validation, debug panels or testing)
 export {
@@ -41,9 +61,12 @@ export {
   isChartSpecPalette,
   isChartType,
   isNumericField,
+  isStructuredChartSpec,
+  isStructuredChartType,
   isTemporalField,
   readsAsBeforeAfterPair,
   STRIP_MAX_ROWS_PER_GROUP,
+  STRUCTURED_CHART_TYPES,
 } from "./infer-chart-type";
 
 // Spec validation — never throws; see `../test/contract.ts`'s

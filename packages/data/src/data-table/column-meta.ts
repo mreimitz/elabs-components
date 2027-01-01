@@ -133,8 +133,54 @@ export interface DataTableHeatmapVisual {
   legend?: boolean | string;
 }
 
+/** One qualitative range behind a {@link DataTableBulletVisual}. */
+export interface DataTableBulletBand {
+  /** Where the band ends; it starts where the one before it ended. */
+  to: number;
+  /** Its name ("Poor", "Good"): read out with the value, so the shade is never the only cue. */
+  label: string;
+}
+
+/**
+ * An in-cell bullet: the value as a bar, its target as an upright tick, both on
+ * one scale shared by the column (#681).
+ *
+ * WHEN TO USE. When every row has its own target and the question is "did it get
+ * there": sales against quota, spend against budget. With no target use `"bar"`.
+ */
+export interface DataTableBulletVisual {
+  kind: "bullet";
+  /** Row key holding the target. A row without a number there draws no tick. */
+  targetKey: string;
+  /**
+   * Row key holding the value. Default: the column's own value.
+   *
+   * WHEN TO USE. Only when the column has no value of its own (a display
+   * column): sorting, filtering and copy keep reading the column's value.
+   */
+  valueKey?: string;
+  /**
+   * Qualitative ranges behind the bar; the one with the highest `to` runs to the
+   * end of the scale.
+   *
+   * WHEN TO USE. When fixed thresholds mean something to the reader. Two or
+   * three: more shades cannot be told apart at this size.
+   */
+  bands?: readonly DataTableBulletBand[];
+  /**
+   * What a full-width drawing spans. `"column"` (default): every value, target
+   * and band of this column; `[min, max]`: fixed. Zero is always inside it. A
+   * value or target past a fixed range is drawn as an arrow outside that end.
+   *
+   * WHEN TO USE `[min, max]`: to compare two tables, or for a known scale such
+   * as a percentage.
+   */
+  range?: readonly [min: number, max: number] | "column";
+}
+
 export type DataTableCellVisual =
   | DataTableBarVisual
+  | DataTableBulletVisual
   | DataTableSparklineVisual
   | DataTableColumnsVisual
   | DataTableHeatmapVisual;
@@ -191,7 +237,7 @@ export interface DataTableColumnMeta {
    */
   align?: "start" | "center" | "end";
   /**
-   * An in-cell visual (bar, sparkline, mini columns, heatmap). The cell keeps
+   * An in-cell visual (bar, bullet, sparkline, mini columns, heatmap). The cell keeps
    * its value as text — visually hidden only with `hideValue` — so sorting,
    * copy and screen readers still read the number. Replaces the column's
    * `cell` renderer.

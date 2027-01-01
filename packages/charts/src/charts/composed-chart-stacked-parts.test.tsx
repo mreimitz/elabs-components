@@ -497,6 +497,34 @@ describe("a stack in a scrolled or zoomed window", () => {
     expectPartsAtTheirValues(container, POSITIVE.slice(4));
   });
 
+  it.each([
+    ["all-positive, with a line on the right axis", POSITIVE, 1, "right"],
+    ["all-positive, beside a line below zero", POSITIVE, -30, "left"],
+    ["mixed", ROWS, 1, "left"],
+  ])("%s: the axis still holds taller stacks the window pans to", (_, rows, net, axis) => {
+    const data = rows.map((row) => ({ ...row, net }));
+    const chart = (start: number, end: number) => (
+      <ComposedChart
+        animationDuration={0}
+        data={data}
+        minSpan={1}
+        scrollbar="bar"
+        stacked
+        window={{ kind: "time", start: data[start]!.date, end: data[end]!.date }}
+      >
+        {KEYS.map((key) => (
+          <SeriesBar animate={false} dataKey={key} fill={FILLS[key]} key={key} />
+        ))}
+        <Line animate={false} dataKey="net" yAxisId={axis} />
+        <Probe />
+      </ComposedChart>
+    );
+    const { container, rerender } = render(chart(4, 7));
+    expectPartsAtTheirValues(container, rows.slice(4));
+    rerender(chart(0, 3));
+    expectPartsAtTheirValues(container, rows.slice(0, 4));
+  });
+
   it("a percent stack shows each row's own shares", () => {
     const { container } = renderBars(
       POSITIVE,

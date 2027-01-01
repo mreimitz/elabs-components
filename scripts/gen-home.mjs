@@ -16,6 +16,7 @@
  * hand-authored `apps/home/content/agent-loop.json`, the agent loop's offline fallback.
  * …plus `emit-ui-examples.json` (RM-101): the A2UI editor's example menu, from the CLI's
  * `a2ui example` and `content/examples/`.
+ * …plus `releases.json`: the release notes, from the package changelogs and `docs/releases/`.
  * …plus one static asset outside that directory (RM-093): `apps/home/public/.well-known/
  * mcp.json`, MCP discovery metadata — served byte-for-byte, so it cannot go through
  * `apps/home/lib/content.ts` the way the nine files above do.
@@ -54,6 +55,7 @@ import { HOME_MCP_OPTIONS } from "../apps/home/lib/mcp-site-options.mjs";
 import { A2UI_EXAMPLE, validateSurface } from "../packages/cli/lib/a2ui.mjs";
 
 import { buildCatalog } from "./lib/home-catalog.mjs";
+import { buildReleases } from "./lib/releases.mjs";
 
 export const REPO_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 export const OUT_DIR = join(REPO_ROOT, "apps/home/content/generated");
@@ -159,19 +161,20 @@ export function buildPackages(manifest) {
 
 // ────────────────────────────────── themes.json ───────────────────────────────
 
-/** `{primary, background, chart1}` resolved to their literal oklch() value, or null.
+/** `{primary, background, foreground, chart1}` resolved to their literal oklch() value, or null.
  * `chart1` is `// RM-103 W5-B` (#586): `background` alone is deliberately near-white/
  * near-black in every family (a neutral canvas), so it cannot tell the nine swatch cards
  * apart. `--chart-1` is each family's own dataviz accent — already a recognised ambient
  * token (`token-band.tsx`'s `AMBIENT_SPOTLIGHT_TOKENS`) — and reads as a second, more
- * saturated colour alongside `primary` on the card. Append-only: the two existing keys are
- * unchanged. */
+ * saturated colour alongside `primary` on the card. `foreground` is the text colour of the
+ * share image (#502). */
 function swatchesFor(cssPath, root) {
   const blocks = themeBlocks(readFileSync(cssPath, "utf8"));
   const decls = declarations(blocks[0]?.body ?? "");
   return {
     primary: resolveColor("--primary", decls, root),
     background: resolveColor("--background", decls, root),
+    foreground: resolveColor("--foreground", decls, root),
     // RM-103 W5-B
     chart1: resolveColor("--chart-1", decls, root),
   };
@@ -572,7 +575,7 @@ export function buildReadme() {
     ],
     [
       "themes.json",
-      "The default family plus every downloadable theme family (`themes/*`): display name, whether it ships a typeface, and each mode's resolved `--primary`/`--background`.",
+      "The default family plus every downloadable theme family (`themes/*`): display name, whether it ships a typeface, and each mode's resolved `--primary`/`--background`/`--foreground`/`--chart-1`.",
     ],
     [
       "gates.json",
@@ -593,6 +596,10 @@ export function buildReadme() {
     [
       "story-ids.json",
       "Component name → Storybook docs page id, for every component with an autodocs page.",
+    ],
+    [
+      "releases.json",
+      "The release notes since 6.0.0, newest first: version, date, title, summary, what to do, new components, and every note once, from the package changelogs and `docs/releases/`. What is not released yet is read when the site is built (`readUpcoming` in `scripts/lib/releases.mjs`), not here.",
     ],
     [
       "install.json",
@@ -669,6 +676,7 @@ async function buildAll() {
   const registry = json("registry/registry.json");
   const catalog = buildCatalog(manifest, registry, { repoRoot: REPO_ROOT });
   const cli = buildCli(manifest);
+  const storyIds = buildStoryIds();
   return {
     "packages.json": buildPackages(manifest),
     "counts.json": [
@@ -702,7 +710,9 @@ async function buildAll() {
     "cli.json": cli,
     "blocks.json": buildBlocks(registry, manifest),
     "playbooks.json": buildPlaybooks(manifest),
-    "story-ids.json": buildStoryIds(),
+    "story-ids.json": storyIds,
+    // The release notes, without what is still waiting (scripts/lib/releases.mjs says why).
+    "releases.json": buildReleases({ root: REPO_ROOT, manifest, storyIds }),
     "install.json": buildInstall(manifest, registry, cli),
     // RM-099
     "agent-loop-recorded.json": buildAgentLoopRecorded(manifest),

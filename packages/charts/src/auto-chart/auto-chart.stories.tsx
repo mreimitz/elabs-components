@@ -2,8 +2,15 @@
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
+import { measureTitleVsTopTick } from "../charts/axis-title.story-measure";
 import { AutoChart } from "./auto-chart";
-import type { ChartSpec, ChartType } from "./chart-spec";
+import type {
+  ChartSpec,
+  ChartType,
+  NetworkChartSpec,
+  SankeyChartSpec,
+  TreeChartSpec,
+} from "./chart-spec";
 import { explainChartType } from "./infer-chart-type";
 
 const meta = {
@@ -349,7 +356,7 @@ export const UnsupportedFallback: Story = {
   args: {
     spec: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- deliberately out-of-catalogue type so the story exercises ChartFallback
-      type: "sankey" as any,
+      type: "chord" as any,
       data: categoricalData,
       x: "quarter",
       series: [{ key: "north", label: "North" }],
@@ -361,7 +368,7 @@ export const UnsupportedFallback: Story = {
     await expect(fallback).toHaveAttribute("data-kind", "unsupported");
     await expect(fallback).toHaveTextContent("This chart can’t be displayed.");
     await expect(fallback).not.toHaveAttribute("aria-live");
-    await expect(fallback?.textContent ?? "").not.toMatch(/sankey|supported/i);
+    await expect(fallback?.textContent ?? "").not.toMatch(/chord|supported/i);
   },
 };
 
@@ -1098,6 +1105,12 @@ export const DualAxisSpec: Story = {
       await expect(box.left).toBeGreaterThanOrEqual((plot?.left ?? 0) - 0.5);
       await expect(box.right).toBeLessThanOrEqual((plot?.right ?? 0) + 0.5);
     }
+    // #515: the right axis' top tick sits on the plot's top edge, under its title.
+    await waitFor(() =>
+      expect(measureTitleVsTopTick(canvasElement)).toEqual([
+        { side: "right", overlap: 0, aboveChart: 0 },
+      ]),
+    );
   },
 };
 
@@ -1187,6 +1200,482 @@ export const ChoroplethSpecWithoutMap: Story = {
       series: [{ key: "cooling", label: "Cooling degree days" }],
       title: "Cooling demand by state",
     } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-kind="unsupported"]')).not.toBeNull();
+  },
+};
+
+// Series tones — #675
+
+const DASHED_KEY = '[data-slot="chart-legend-dashed-marker"]';
+
+/**
+ * A series names a theme role, never a colour. `positive` and `negative` share one lightness,
+ * so the negative series is hatched as well, and its legend swatch is hollow.
+ */
+export const SeriesTones: Story = {
+  args: {
+    spec: {
+      type: "bar",
+      title: "Seats gained and lost",
+      description: "Seats won and lost per region.",
+      x: "region",
+      series: [
+        { key: "won", label: "Won", tone: "positive" },
+        { key: "lost", label: "Lost", tone: "negative" },
+        { key: "held", label: "Unchanged", tone: "neutral" },
+      ],
+      data: [
+        { region: "North", won: 14, lost: 6, held: 21 },
+        { region: "East", won: 9, lost: 11, held: 17 },
+        { region: "South", won: 17, lost: 4, held: 12 },
+        { region: "West", won: 7, lost: 8, held: 24 },
+      ],
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('pattern[id^="bp-hatch-"]')).toHaveLength(1),
+    );
+    await expect(canvasElement.querySelectorAll('[data-marker="hollow"]')).toHaveLength(1);
+  },
+};
+
+/** On a line, `negative` is dashed: hue is never the only cue. */
+export const SeriesTonesLine: Story = {
+  args: {
+    spec: {
+      type: "line",
+      title: "Joined and left",
+      description: "Members who joined and who left per month.",
+      x: "date",
+      series: [
+        { key: "revenue", label: "Joined", tone: "positive" },
+        { key: "expenses", label: "Left", tone: "negative" },
+      ],
+      data: temporalData,
+      // Two lines name themselves at their ends; the key shows here because the spec asks.
+      legend: true,
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('path[stroke-dasharray="6,4"]')).toHaveLength(1),
+    );
+    await expect(canvasElement.querySelectorAll(DASHED_KEY)).toHaveLength(1);
+  },
+};
+
+/** An area takes the same dashed edge, and the same dashed key. */
+export const SeriesTonesArea: Story = {
+  args: {
+    spec: { ...(SeriesTonesLine.args?.spec as ChartSpec), type: "area" },
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelectorAll(DASHED_KEY)).toHaveLength(1));
+  },
+};
+
+/** On two axes each key matches its mark: hollow for the hatched columns, dashed for the line. */
+export const SeriesTonesDualAxis: Story = {
+  args: {
+    spec: {
+      type: "dual-axis",
+      title: "Joined, left and refunds",
+      description: "Members who joined and left per month, with the refund rate.",
+      x: "date",
+      series: [
+        { key: "revenue", label: "Joined", tone: "positive", mark: "column" },
+        { key: "expenses", label: "Left", tone: "negative", mark: "column" },
+        { key: "refunds", label: "Refund rate", tone: "negative", mark: "line", axis: "right" },
+      ],
+      data: temporalData.map((row, i) => ({ ...row, refunds: 2 + ((i * 3) % 5) })),
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelectorAll(DASHED_KEY)).toHaveLength(1));
+    await expect(canvasElement.querySelectorAll('[data-marker="hollow"]')).toHaveLength(1);
+  },
+};
+
+/** Points have no line to dash: `negative` is a diamond, in the plot and in the key. */
+export const SeriesTonesScatter: Story = {
+  args: {
+    spec: {
+      type: "scatter",
+      title: "Gains and losses by deal size",
+      description: "Change in margin against deal size, gains and losses apart.",
+      x: "size",
+      xType: "number",
+      series: [
+        { key: "gain", label: "Gain", tone: "positive" },
+        { key: "loss", label: "Loss", tone: "negative" },
+      ],
+      data: [
+        { size: 10, gain: 12, loss: 5 },
+        { size: 18, gain: 19, loss: 9 },
+        { size: 27, gain: 15, loss: 14 },
+        { size: 35, gain: 26, loss: 8 },
+        { size: 44, gain: 31, loss: 17 },
+        { size: 52, gain: 24, loss: 11 },
+      ],
+      legend: true,
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-slot="scatter-point"] polygon')).toHaveLength(6),
+    );
+  },
+};
+
+/** A radar outline is dashed for `negative`. */
+export const SeriesTonesRadar: Story = {
+  args: {
+    spec: {
+      type: "radar",
+      title: "Praise and complaints",
+      description: "Share of praise and of complaints per topic.",
+      x: "topic",
+      series: [
+        { key: "praise", label: "Praise", tone: "positive" },
+        { key: "complaints", label: "Complaints", tone: "negative" },
+      ],
+      data: [
+        { topic: "Price", praise: 42, complaints: 71 },
+        { topic: "Speed", praise: 78, complaints: 35 },
+        { topic: "Support", praise: 64, complaints: 48 },
+        { topic: "Design", praise: 83, complaints: 22 },
+        { topic: "Docs", praise: 51, complaints: 60 },
+      ],
+      legend: true,
+    } satisfies ChartSpec,
+    plotHeight: 320,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('path[stroke-dasharray="4 3"]')).toHaveLength(1),
+    );
+    await expect(canvasElement.querySelectorAll(DASHED_KEY)).toHaveLength(1);
+  },
+};
+
+// Marks — #674
+
+const quarterlyPlan = [
+  { quarter: "Q1", actual: 42, plan: 38 },
+  { quarter: "Q2", actual: 48, plan: 45 },
+  { quarter: "Q3", actual: 67, plan: 52 },
+  { quarter: "Q4", actual: 55, plan: 58 },
+];
+
+/** `highlight.categories` sets one bar apart; `labels.values` prints the number it is about. */
+export const BarHighlight: Story = {
+  args: {
+    spec: {
+      type: "bar",
+      title: "Q3 was the best quarter",
+      description: "Revenue per quarter in million euros. Q3 is highest at 67.",
+      x: "quarter",
+      series: [{ key: "actual", label: "Revenue" }],
+      data: quarterlyPlan,
+      highlight: { categories: ["Q3"] },
+      labels: { values: { placement: "all" } },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    // The labels appear once the bars have finished growing (1.1 s).
+    await waitFor(
+      () => {
+        const labels = [...canvasElement.querySelectorAll('[class^="bar-series-"] text')];
+        expect(labels.map((label) => label.textContent)).toEqual(["42", "48", "67", "55"]);
+      },
+      { timeout: 5000 },
+    );
+    await expect(
+      canvasElement.querySelectorAll('[class^="bar-series-"] rect[opacity="0.35"]'),
+    ).toHaveLength(3);
+  },
+};
+
+/** `highlight.series` sets one line apart: the others stay readable as context. */
+export const LineHighlight: Story = {
+  args: {
+    spec: {
+      type: "line",
+      title: "Expenses barely moved",
+      description: "Revenue and expenses per month. Expenses rise from 8,500 to 10,900.",
+      x: "date",
+      series: [
+        { key: "revenue", label: "Revenue" },
+        { key: "expenses", label: "Expenses" },
+      ],
+      data: temporalData,
+      highlight: { series: ["expenses"] },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-dimmed="true"]')).toHaveLength(1),
+    );
+  },
+};
+
+/** `fillStyle: "hatch"` marks numbers of another kind — here a plan beside the actuals. */
+export const BarHatchedPlan: Story = {
+  args: {
+    spec: {
+      type: "bar",
+      title: "Actual against plan",
+      description: "Actual and planned revenue per quarter in million euros.",
+      x: "quarter",
+      series: [
+        { key: "actual", label: "Actual" },
+        { key: "plan", label: "Plan", fillStyle: "hatch" },
+      ],
+      data: quarterlyPlan,
+      labels: { values: { placement: "peaks" } },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('pattern[id^="bp-hatch-"]')).toHaveLength(1),
+    );
+  },
+};
+
+// Structured specs — #681
+
+/**
+ * `type: "sankey"`: a quantity moving one way. The nodes have ids, the links
+ * refer to them. For plain relationships use a network; for one path through
+ * fixed stages a funnel.
+ */
+export const SankeySpec: Story = {
+  args: {
+    spec: {
+      type: "sankey",
+      nodes: [
+        { id: "search", label: "Search" },
+        { id: "email", label: "Email" },
+        { id: "ads", label: "Paid ads" },
+        { id: "product", label: "Product page" },
+        { id: "pricing", label: "Pricing page" },
+        { id: "trial", label: "Trial started" },
+        { id: "left", label: "Left the site" },
+      ],
+      links: [
+        { source: "search", target: "product", value: 4200 },
+        { source: "search", target: "pricing", value: 1600 },
+        { source: "email", target: "product", value: 1900 },
+        { source: "ads", target: "pricing", value: 2400 },
+        { source: "product", target: "trial", value: 2300 },
+        { source: "product", target: "left", value: 3800 },
+        { source: "pricing", target: "trial", value: 1700 },
+        { source: "pricing", target: "left", value: 2300 },
+      ],
+      valueFormat: "number",
+      title: "Where visits go",
+      description: "Visits from three sources, through two pages, to a trial or an exit.",
+    } satisfies SankeyChartSpec,
+    plotHeight: 340,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // Narrow, the name is there twice: drawn, and as text for screen readers.
+    await expect((await canvas.findAllByText("Trial started"))[0]).toBeInTheDocument();
+    await expect(canvasElement.querySelector('[data-slot="chart-fallback"]')).toBeNull();
+  },
+};
+
+/**
+ * `type: "network"`: who is connected to whom, loops allowed. `group` colours
+ * the nodes; a node with no `value` is sized by how many links it has.
+ */
+export const NetworkSpec: Story = {
+  args: {
+    spec: {
+      type: "network",
+      nodes: [
+        { id: "web", label: "Web app", group: "Front" },
+        { id: "mobile", label: "Mobile app", group: "Front" },
+        { id: "gateway", label: "Gateway", group: "Core" },
+        { id: "orders", label: "Orders", group: "Core" },
+        { id: "billing", label: "Billing", group: "Core" },
+        { id: "events", label: "Events", group: "Data" },
+        { id: "warehouse", label: "Warehouse", group: "Data" },
+      ],
+      links: [
+        { source: "web", target: "gateway" },
+        { source: "mobile", target: "gateway" },
+        { source: "gateway", target: "orders" },
+        { source: "gateway", target: "billing" },
+        { source: "orders", target: "billing" },
+        { source: "billing", target: "events" },
+        { source: "orders", target: "events" },
+        { source: "events", target: "warehouse" },
+        { source: "events", target: "orders" },
+      ],
+      layout: "force",
+      title: "Which services call each other",
+    } satisfies NetworkChartSpec,
+    plotHeight: 340,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot="chart-datapoint-layer"] button').length,
+      ).toBe(7),
+    );
+    await expect(canvasElement.querySelector('[data-slot="chart-fallback"]')).toBeNull();
+  },
+};
+
+/**
+ * `type: "tree"`: flat rows, one per node, each naming its parent. It shows
+ * membership only; when every branch has a size worth comparing use a treemap.
+ */
+export const TreeSpec: Story = {
+  args: {
+    spec: {
+      type: "tree",
+      data: [
+        { id: 1, parent: null, team: "Company" },
+        { id: 2, parent: 1, team: "Product" },
+        { id: 3, parent: 1, team: "Operations" },
+        { id: 4, parent: 2, team: "Design" },
+        { id: 5, parent: 2, team: "Engineering" },
+        { id: 6, parent: 3, team: "Finance" },
+        { id: 7, parent: 3, team: "Support" },
+      ],
+      idKey: "id",
+      parentKey: "parent",
+      labelKey: "team",
+      title: "How the teams are organised",
+    } satisfies TreeChartSpec,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getAllByRole("treeitem").length).toBeGreaterThan(2));
+    await expect(canvasElement.querySelector('[data-slot="chart-fallback"]')).toBeNull();
+  },
+};
+
+/**
+ * `type: "parallel"`: each series is an axis and each row a line across them.
+ * Use it to compare entities over three to six measures in different units.
+ * The rows alone would read as grouped bars, so the type has to be named.
+ */
+export const ParallelSpec: Story = {
+  args: {
+    spec: {
+      type: "parallel",
+      data: [
+        { laptop: "Air 13", price: 1199, weight: 1.24, battery: 18, score: 8.1 },
+        { laptop: "Pro 14", price: 1999, weight: 1.55, battery: 22, score: 9.2 },
+        { laptop: "Studio 15", price: 1749, weight: 1.98, battery: 14, score: 8.6 },
+        { laptop: "Basic 14", price: 649, weight: 1.62, battery: 9, score: 6.4 },
+        { laptop: "Flex 13", price: 899, weight: 1.31, battery: 12, score: 7.3 },
+      ],
+      x: "laptop",
+      series: [
+        { key: "price", label: "Price" },
+        { key: "weight", label: "Weight" },
+        { key: "battery", label: "Battery hours" },
+        { key: "score", label: "Review score" },
+      ],
+      valueFormat: "number",
+      title: "Five laptops, four measures",
+    } satisfies ChartSpec,
+    plotHeight: 320,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("Battery hours")).toBeInTheDocument();
+    await expect(canvasElement.querySelector('[data-slot="chart-fallback"]')).toBeNull();
+  },
+};
+
+/**
+ * A row with no number on an axis keeps its line, broken at the gap; a number
+ * between two gaps is a dot. Its name and hover box say “no value”.
+ */
+export const ParallelSpecWithGaps: Story = {
+  args: {
+    spec: {
+      type: "parallel",
+      data: [
+        { site: "Lyon", cost: 42, staff: 18, output: 310, defects: 2.1 },
+        { site: "Porto", cost: 35, staff: null, output: 260, defects: 3.4 },
+        { site: "Graz", cost: 51, staff: 24, output: null, defects: 1.2 },
+        { site: "Turin", cost: null, staff: 21, output: null, defects: 2.8 },
+      ],
+      x: "site",
+      series: [
+        { key: "cost", label: "Cost" },
+        { key: "staff", label: "Staff" },
+        { key: "output", label: "Output" },
+        { key: "defects", label: "Defects" },
+      ],
+      valueFormat: "number",
+      title: "Four sites, some figures missing",
+    } satisfies ChartSpec,
+    plotHeight: 320,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByRole("button", {
+        name: "Porto, Cost 35, Staff no value, Output 260, Defects 3.4",
+      }),
+    ).toBeInTheDocument();
+    // Porto's cost, Graz's defects, and both of Turin's numbers stand alone.
+    await expect(
+      canvasElement.querySelectorAll('[data-slot="parallel-coordinates-point"]'),
+    ).toHaveLength(4);
+  },
+};
+
+/** Past `STRUCTURED_SPEC_LIMITS` the chart says so instead of freezing the page. */
+export const NetworkSpecTooLarge: Story = {
+  args: {
+    spec: {
+      type: "network",
+      nodes: Array.from({ length: 5000 }, (_, i) => ({ id: `n${i}` })),
+      links: [],
+      title: "Every device",
+    } satisfies NetworkChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByText("Too many items to draw as a chart."),
+    ).toBeInTheDocument();
+  },
+};
+
+/** A flow that loops back has no left and right: `ChartFallback`, and `validateChartSpec` names the loop. */
+export const SankeySpecWithLoop: Story = {
+  args: {
+    spec: {
+      type: "sankey",
+      nodes: [{ id: "draft" }, { id: "review" }],
+      links: [
+        { source: "draft", target: "review", value: 12 },
+        { source: "review", target: "draft", value: 5 },
+      ],
+      title: "Review rounds",
+    } satisfies SankeyChartSpec,
     plotHeight: 280,
   },
   play: async ({ canvasElement }) => {

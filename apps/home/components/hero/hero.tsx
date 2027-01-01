@@ -3,17 +3,27 @@
  * is the library itself, led by the use cases (`UseCasesSection`). Server component; the command
  * chip is the client island.
  */
-import { Button, CommandChip, DraftingMarks } from "@elabs-ai/components-ui";
+import { ArrowRight } from "lucide-react";
+import { Badge, Button, CommandChip, DraftingMarks } from "@elabs-ai/components-ui";
 import { TrustStrip, type TrustFact } from "@elabs-ai/components-marketing";
 import { AGENT_HOSTS } from "../../lib/agent-hosts";
 import { counts } from "../../lib/content";
-import { heroCopy } from "../../content/copy";
+import { LATEST_RELEASE } from "../../lib/releases";
+import { heroCopy, releasesCopy, shellCopy } from "../../content/copy";
+import { InlineText } from "../releases/note-text";
 import { HeroAnatomy } from "./hero-anatomy";
+// The manifest the footer's version line reads, so the two cannot disagree. The link lists every
+// published package; they share the CLI's version (the `fixed` group in `.changeset/config.json`).
+import cliPackageJson from "../../../../packages/cli/package.json";
 
 const REPO = "https://github.com/mreimitz/elabs-components";
 
 const FACTS: TrustFact[] = [
-  { id: "npm", label: heroCopy.trust.npm, href: "https://www.npmjs.com/org/elabs-ai" },
+  {
+    id: "npm",
+    label: heroCopy.trust.npm(cliPackageJson.version),
+    href: "https://www.npmjs.com/org/elabs-ai",
+  },
   {
     id: "packages",
     label: heroCopy.trust.packages(counts.packages.value),
@@ -48,6 +58,19 @@ export function Hero() {
             data-slot="hero-copy"
             className="flex min-w-0 flex-col items-center gap-6 text-center lg:items-start lg:text-start"
           >
+            <a
+              href={shellCopy.links.changelog}
+              data-slot="hero-release"
+              className="inline-flex max-w-full min-w-0 items-center gap-2 rounded-md text-start text-body text-muted-foreground hover:text-foreground focus-ring"
+            >
+              <Badge variant="outline" className="border-border-strong font-mono tabular-nums">
+                {LATEST_RELEASE.version}
+              </Badge>{" "}
+              <span className="min-w-0 text-pretty">
+                <InlineText text={LATEST_RELEASE.title ?? releasesCopy.title} />
+              </span>
+              <ArrowRight aria-hidden="true" className="size-4 shrink-0" data-rtl-flip />
+            </a>
             <h1 id="hero-title" className="text-display-lg font-semibold text-balance">
               {heroCopy.headline}
             </h1>

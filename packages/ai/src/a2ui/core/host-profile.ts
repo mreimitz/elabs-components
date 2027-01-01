@@ -4,11 +4,16 @@
  * prefix. A host type obeys the rules of a shipped block (`profile-rules.ts`), and nothing a
  * host passes can change a shipped one.
  */
+import type { A2uiBindingDeclaration } from "./binding";
 import {
+  checkConditions,
   checkDeclaration,
+  closedBinding,
+  closedHeadings,
   closedProp,
   closedSlots,
   composeTypes,
+  copyGuidance,
   isRecord,
   type Refuse,
   TYPE_NAME,
@@ -17,6 +22,7 @@ import {
   A2UI_TEXT_CHILD,
   type A2uiCatalogSchema,
   type A2uiGuidance,
+  type A2uiHeadingRule,
   type A2uiProfile,
   type A2uiPropSchema,
   a2uiRootTypes,
@@ -34,10 +40,17 @@ export interface A2uiHostType {
   props?: Record<string, A2uiPropSchema>;
   /** Named places for text and for other host types. */
   slots?: Record<string, A2uiSlotSchema>;
+  /** Takes a `binding` to a table in place of inline data. Names the props the data goes to. */
+  binding?: A2uiBindingDeclaration;
   /** Takes the host types that name this one in `parents`. */
   children?: boolean;
   /** The types it may sit in: at least one that takes children, shipped or the host's own. */
   parents: string[];
+  /**
+   * The headings the component draws, in reading order: `[{ from: "title", level: 2 }]`. The
+   * validator cannot see them, so without this it does not count them in the page's outline.
+   */
+  headings?: A2uiHeadingRule[];
   /** `"server"`: complete as static HTML. `"client"`: needs JavaScript to draw. */
   rendering: "server" | "client";
   guidance: A2uiGuidance;
@@ -57,7 +70,7 @@ export interface A2uiSiteProfileOptions {
 
 const HOST_NAMESPACE = /^[a-z][a-z0-9-]{0,31}:$/;
 const HOST_TYPE_KEYS = new Set(
-  "summary props slots children parents rendering guidance".split(" "),
+  "summary props slots binding children parents headings rendering guidance".split(" "),
 );
 
 const fail: Refuse = (path, why) => {
@@ -147,21 +160,28 @@ export function defineSiteProfile(
     if (!isRecord(props) || !isRecord(slots)) refuse("", 'needs "props" and "slots" by name');
     if (typeof children !== "boolean")
       refuse("", '"children" must be true or false; text goes in a prop or a slot');
+    const closed = Object.fromEntries(
+      Object.entries(props).map(([name, prop]) => [name, closedProp(name, prop, refuse)]),
+    );
+    checkConditions(closed, refuse);
     components[type] = {
       status: "approved",
       source: hostNamespace.slice(0, -1),
       summary: src.summary ?? src.guidance.use,
       rendering: src.rendering,
-      props: Object.fromEntries(
-        Object.entries(props).map(([name, prop]) => [name, closedProp(name, prop, refuse)]),
-      ),
+      ...(src.binding !== undefined
+        ? closedBinding(src.binding, closed, slots, refuse)
+        : { props: closed }),
       commonProps: false,
       slots: closedSlots(slots, props, refuse),
       children,
       parents: [...src.parents],
+      ...(src.headings !== undefined
+        ? { headings: closedHeadings(src.headings, closed, refuse) }
+        : {}),
       idMaxLength: components[root]!.idMaxLength,
       events: {},
-      guidance: { use: src.guidance.use, avoid: [...src.guidance.avoid] },
+      guidance: copyGuidance(src.guidance),
     };
   }
   composeTypes(components, Object.keys(hostTypes), refuseFor);

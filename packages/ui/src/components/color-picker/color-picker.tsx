@@ -280,7 +280,7 @@ export const ColorPicker = forwardRef<HTMLDivElement, ColorPickerProps>(function
           </button>
         </PopoverTrigger>
 
-        <PopoverContent className="w-auto p-3" align="start">
+        <PopoverContent className="w-auto p-3" align="start" aria-label={resolvedAriaLabel}>
           <div
             ref={groupRef}
             role="radiogroup"

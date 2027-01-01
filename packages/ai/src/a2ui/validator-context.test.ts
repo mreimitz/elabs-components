@@ -11,8 +11,9 @@ import {
 import { A2UI_CATALOG_SCHEMA } from "./core";
 
 /**
- * References a tree makes to things outside it (#658). The shipped profile has no link block
- * yet, so the checks run on a test catalog that marks its props with `refersTo`.
+ * References a tree makes to things outside it (#658). The checks run on a
+ * test catalog that marks its props with `refersTo` in every place it can; `site-link.test.tsx`
+ * has the shipped link block.
  */
 const SITE = SITE_SAFE_PROFILE.components;
 

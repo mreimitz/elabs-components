@@ -1,4 +1,5 @@
 import { CHARTS_A2UI_BINDINGS } from "@elabs-ai/components-charts";
+import { MARKETING_A2UI_BINDINGS } from "@elabs-ai/components-marketing";
 import { render, screen } from "@testing-library/react";
 import Ajv2020 from "ajv/dist/2020";
 import type { ReactNode } from "react";
@@ -7,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import siteSafeSchema from "../../schemas/a2ui-surface.site-safe.v1.schema.json";
 import generalSchema from "../../schemas/a2ui-surface.v1.schema.json";
 import { A2uiSurface } from "./a2ui-surface";
+import { DATA_PROFILE } from "./binding.fixtures";
 import {
   A2UI_MAX_DEPTH,
   type A2uiCatalogSchema,
@@ -16,7 +18,7 @@ import {
   stampProfileVersion,
   validateA2uiSurface,
 } from "./core-entry";
-import { A2UI_CATALOG_SCHEMA, type A2uiSurfaceSpec } from "./core";
+import { A2UI_CATALOG_SCHEMA, a2uiRootTypes, type A2uiSurfaceSpec } from "./core";
 import { ATLAS_PROFILE } from "./host-profile.fixtures";
 import { SITE_SAFE_UI_BINDINGS } from "./site-safe-bindings";
 import { ENVELOPES } from "./surface-envelopes.fixtures.json";
@@ -67,8 +69,10 @@ const PROFILES: [string, A2uiCatalogSchema][] = [
   ["site-safe", SITE],
   ["a profile with slots", SLOTS],
   ["site-safe with host types", ATLAS_PROFILE.components],
+  ["blocks that take a binding", DATA_PROFILE.components],
 ];
 
+/** The stamp of the first release, which every later version must still read. */
 const ENVELOPE = { a2ui: "1", profile: "site-safe", profileVersion: "1.0.0" };
 const page = (...children: unknown[]) => ({ ...ENVELOPE, root: { type: "Page", children } });
 const problems = (tree: unknown, catalog = SITE) =>
@@ -101,7 +105,18 @@ type Random = ReturnType<typeof random>;
 const COLOURS = ["#ff0000", "#f00", "red", "rgb(255,0,0)", "oklch(0.7 0.2 20)", "var(--chart-2)"];
 /** Text may read like a colour: it is shown, never drawn with. */
 const WORDS = ["Pass rate", "team", "v", "", "#ff0000", "<b>x</b>", "Ünïcode 🙂"];
-const PATTERN_WORDS = ["muted", "series:v", "page:pricing", "1:2", "50%", "7d", "ws/a-1"];
+const PATTERN_WORDS = [
+  "muted",
+  "series:v",
+  "page:pricing",
+  "1:2",
+  "50%",
+  "7d",
+  "ws/a-1",
+  "currency:EUR",
+  "https://example.com/a?b=1#c",
+  "sales@example.com",
+];
 
 /** Every place a mutation can break a tree, collected while the tree is drawn. */
 interface Places {
@@ -119,7 +134,9 @@ function value(s: A2uiPropSchema, r: Random, places: Places, depth: number): unk
   if (s.anyOf) return value(r.pick(s.anyOf), r, places, depth);
   switch (s.type) {
     case "text":
-      return r.pick(WORDS).slice(0, s.maxLength ?? Infinity);
+      return r
+        .pick(WORDS.filter((w) => !s.pattern || new RegExp(s.pattern, "u").test(w)))
+        .slice(0, s.maxLength ?? Infinity);
     case "string":
       return PATTERN_WORDS.find((w) => new RegExp(s.pattern!, "u").test(w));
     case "number":
@@ -160,7 +177,9 @@ function fields(
     const v = value(s, r, places, depth + 1);
     if (v === undefined) continue;
     out[key] = v;
-    if (!takesText(s) && (typeof v !== "object" || v === null))
+    // The id of a host's column may be the word "red": it names data and paints nothing.
+    const takesWord = s.pattern !== undefined && new RegExp(s.pattern, "u").test("red");
+    if (!takesText(s) && !takesWord && (typeof v !== "object" || v === null))
       places.strict.push({ owner: out, key });
   }
   return out;
@@ -172,8 +191,31 @@ function element(type: string, catalog: A2uiCatalogSchema, r: Random, places: Pl
     const t = r.pick(accepts);
     return t === "text" ? r.pick(WORDS) : element(t, catalog, r, places);
   };
-  const required = Object.keys(entry.props).filter((name) => entry.props[name]!.required);
-  const props = fields(entry.props, new Set(required), r, places, 0);
+  // A binding stands in for the inline data: one of the two, never both (#651).
+  const bound = entry.binding !== undefined && r.chance(0.5);
+  const needed = bound ? ["binding"] : (entry.binding?.required ?? []);
+  const schemas = Object.fromEntries(
+    Object.entries(entry.props).flatMap(([name, s]) => {
+      const inline = [entry.binding?.rows, entry.binding?.columns].flatMap((p) => p ?? []);
+      if (name === "binding" ? !bound : bound && inline.includes(name)) return [];
+      const field = inline.find((p) => p.startsWith(`${name}.`))?.split(".")[1];
+      if (field === undefined) return [[name, s]];
+      const { [field]: data, ...rest } = s.properties!;
+      const must = [...(s.requiredProperties ?? []), ...(needed.length ? [field] : [])];
+      return [
+        [
+          name,
+          bound
+            ? { ...s, properties: rest }
+            : { ...s, properties: { ...rest, [field]: data! }, requiredProperties: must },
+        ],
+      ];
+    }),
+  );
+  const required = Object.keys(schemas).filter(
+    (name) => schemas[name]!.required || schemas[name]!.requiredUnless || needed.includes(name),
+  );
+  const props = fields(schemas, new Set(required), r, places, 0);
   for (const [name, slot] of Object.entries(entry.slots ?? {})) {
     if (!slot.required && r.chance(0.5)) continue;
     props[name] = r.chance(0.5)
@@ -225,7 +267,9 @@ function forbidden(v: unknown, path = "", inData = false): string[] {
     const here = `${path}.${key}`;
     const bad =
       !inData &&
-      (/^(className|css|on[A-Z].*|href|src|url)$/.test(key) ||
+      (/^(className|css|on[A-Z].*|href|url)$/.test(key) ||
+        // An image names its asset in an object, never an address (#642).
+        (key === "src" && typeof item === "string") ||
         (key === "style" && !STYLE_WORDS.includes(item as string)) ||
         (/colou?r$|fill$|stroke$|background/i.test(key) && COLOURS.includes(item as string)));
     // A data row's columns are the author's own names, not props.
@@ -235,17 +279,18 @@ function forbidden(v: unknown, path = "", inData = false): string[] {
 
 describe.each(PROFILES)("random trees: %s", (_name, catalog) => {
   const accepts = compile(catalog);
-  const draw = (seed: number) => {
+  const draw = (seed: number, root = "Page") => {
     const r = random(seed);
     const places: Places = { closed: [], strict: [] };
-    const tree: Obj = { ...ENVELOPE, title: "T", root: element("Page", catalog, r, places) };
+    const tree: Obj = { ...ENVELOPE, title: "T", root: element(root, catalog, r, places) };
     places.closed.push(tree);
     return { r, places, tree };
   };
 
   it("accepts every tree drawn from the profile, and none carries paint or an unknown key", () => {
-    for (let seed = 1; seed <= 300; seed++) {
-      const { tree } = draw(seed);
+    const roots = a2uiRootTypes(catalog)!;
+    for (let seed = 1; seed <= 300 * roots.length; seed++) {
+      const { tree } = draw(seed, roots[seed % roots.length]);
       const result = validateA2uiSurface(tree, catalog);
       expect(result.errors, `seed ${seed}`).toEqual([]);
       expect(forbidden(tree), `seed ${seed}`).toEqual([]);
@@ -290,8 +335,8 @@ describe("the known custom-colour routes (#637)", () => {
     ],
     [
       "Card.interactive",
-      { type: "Card", props: { interactive: "true" } },
-      "unknown-type@root.children[0].type",
+      { type: "Section", children: [{ type: "Card", props: { interactive: "true" } }] },
+      "unknown-prop@root.children[0].children[0].props.interactive",
     ],
     ["an open chart spec key", chart({ fill: "#00ff00" }), inSpec("fill")],
     [
@@ -378,7 +423,7 @@ describe("the envelope: the validator and the published schema agree", () => {
   it("names both versions when the stamp is too new", () => {
     const { errors } = validateA2uiSurface({ ...page(), profileVersion: "2.1.0" }, SITE);
     expect(errors[0]!.message).toBe(
-      "the tree was written against site-safe 2.1.0, a newer major version than this library knows (1.0.0); update the library",
+      `the tree was written against site-safe 2.1.0, a newer major version than this library knows (${SITE_SAFE_PROFILE.profileVersion}); update the library`,
     );
   });
 
@@ -408,7 +453,8 @@ describe("stampProfileVersion", () => {
   it("turns an unstamped tree into a valid one and leaves the input alone", () => {
     const tree = Object.freeze({ a2ui: "1", title: "T", root: { type: "Page" } });
     const stamped = stamp(tree);
-    expect(stamped).toEqual({ ...ENVELOPE, title: "T", root: { type: "Page" } });
+    const { profileVersion } = SITE_SAFE_PROFILE;
+    expect(stamped).toEqual({ ...ENVELOPE, profileVersion, title: "T", root: { type: "Page" } });
     expect(problems(stamped)).toEqual([]);
     expect(tree).toEqual({ a2ui: "1", title: "T", root: { type: "Page" } });
   });
@@ -492,11 +538,11 @@ describe("sizes", () => {
 });
 
 describe("a profile a host narrowed", () => {
-  const without = (type: string) =>
-    Object.fromEntries(Object.entries(SITE).filter(([name]) => name !== type));
+  const without = (...types: string[]) =>
+    Object.fromEntries(Object.entries(SITE).filter(([name]) => !types.includes(name)));
 
-  it("without its root type, refuses every tree", () => {
-    const narrowed = without("Page");
+  it("without its root types, refuses every tree", () => {
+    const narrowed = without("Page", "SiteFrame");
     const accepts = compile(narrowed);
     for (const root of ["text", { type: "AssetFrame", props: { caption: "c", state: "ready" } }]) {
       const tree = { a2ui: "1", root };
@@ -638,7 +684,11 @@ it("a value with thousands of unknown keys is refused in linear time", () => {
 describe("rendering", () => {
   const siteCatalog = () =>
     createA2uiCatalog(
-      { ...SITE_SAFE_UI_BINDINGS, AutoChart: () => <svg data-testid="chart" /> },
+      {
+        ...SITE_SAFE_UI_BINDINGS,
+        ...MARKETING_A2UI_BINDINGS,
+        AutoChart: () => <svg data-testid="chart" />,
+      },
       SITE,
     );
 
@@ -682,9 +732,12 @@ describe("rendering", () => {
   });
 
   it("every block of the profile has a component", () => {
-    const catalog = createA2uiCatalog({ ...SITE_SAFE_UI_BINDINGS, ...CHARTS_A2UI_BINDINGS }, SITE);
+    const catalog = createA2uiCatalog(
+      { ...SITE_SAFE_UI_BINDINGS, ...MARKETING_A2UI_BINDINGS, ...CHARTS_A2UI_BINDINGS },
+      SITE,
+    );
     expect(Object.keys(catalog)).toEqual(Object.keys(SITE));
-    const uiTypes = Object.keys(SITE).filter((t) => SITE[t]!.source.endsWith("components-ui"));
+    const uiTypes = Object.keys(SITE).filter((t) => /components-(ui|ai)$/.test(SITE[t]!.source));
     expect(Object.keys(SITE_SAFE_UI_BINDINGS).sort()).toEqual(uiTypes.sort());
   });
 

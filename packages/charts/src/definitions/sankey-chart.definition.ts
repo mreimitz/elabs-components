@@ -31,7 +31,7 @@ export const SANKEY_CHART = /* @__PURE__ */ defineChart<SankeyChartProps>()({
   version: 1,
   label: "Sankey diagram",
   description: "Flow between named nodes, as weighted, flowing links.",
-  specTypes: [],
+  specTypes: ["sankey"],
   groups: [messagesGroup, a11yGroup, chartStateGroup],
   fields: {
     // Palette — RM-186: no default; unset keeps the family's own colours.

@@ -37,7 +37,8 @@ interface UseChartInteractionParams {
   canInteract: boolean;
   /**
    * The axis value a series' mark ends at, when that is not its own value: the
-   * outer end of a stacked column's part. Unset: the raw value.
+   * outer end of a stacked column's part, or the edge of a stacked area's band
+   * (#664). Unset: the raw value.
    */
   plottedValue?: (rowIndex: number, dataKey: string, value: number) => number;
   /**

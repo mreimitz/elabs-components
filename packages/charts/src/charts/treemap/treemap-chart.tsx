@@ -2,7 +2,7 @@
 
 import { localPoint } from "@visx/event";
 import { motion } from "motion/react";
-import { useReducedMotion } from "@elabs-ai/components-tokens";
+import { useReducedMotion } from "../use-reduced-motion";
 import {
   type CSSProperties,
   forwardRef,
@@ -59,7 +59,12 @@ import {
   resolveMarkPaint,
   useChartSelection,
 } from "../chart-selection";
-import { ChartPlotRoot, type ChartPlotHeight, type Responsive } from "../chart-breakpoint";
+import {
+  ChartPlotRoot,
+  type ChartPlotHeight,
+  type Responsive,
+  useStaticPlotSize,
+} from "../chart-breakpoint";
 import { useLayoutMeasure } from "../layout-size";
 import { useChartTranslate } from "../chart-messages";
 import type { ChartMessages } from "../props/messages";
@@ -268,7 +273,8 @@ const TreemapChartBody = forwardRef<HTMLDivElement, TreemapChartProps>(function 
   }, [data]);
 
   const internalRef = useRef<HTMLDivElement | null>(null);
-  const [measureRef, measuredBox] = useLayoutMeasure();
+  const staticSize = useStaticPlotSize({ aspectRatio, plotHeight, defaultPlotHeight: "16 / 9" });
+  const [measureRef, measuredBox] = useLayoutMeasure({ staticSize });
   const ref = useMemo(
     () => mergeRefs(internalRef, measureRef, forwardedRef),
     [forwardedRef, measureRef],

@@ -1,5 +1,6 @@
 "use client";
 
+import type { AreaBandOf } from "./area-stacked";
 import type { scaleBand, scaleLinear, scaleTime } from "@visx/scale";
 
 type ScaleLinear<Output, _Input = number> = ReturnType<typeof scaleLinear<Output>>;
@@ -24,7 +25,9 @@ import {
 import type { ChartRevealOn } from "./animation";
 import type { ChartPhase, ChartStatus } from "./chart-phase";
 import type { ChartXScaleType } from "./x-scale-mode";
+import { ChartHtmlLayerScope } from "./chart-html-layer";
 import { DEFAULT_Y_AXIS_ID } from "./y-axis-scales";
+import type { SeriesMarkerShape } from "./series-pattern";
 import type { YDomain } from "./y-domain-utils";
 import type { Margin } from "./chart-margin";
 import { BarChartContext, type BarChartContextValue, useBarChartSlice } from "./bar-chart-context";
@@ -35,7 +38,11 @@ import {
   type ComposedChartContextValue,
   useComposedChartSlice,
 } from "./composed-chart-context";
-import type { LegendEntryMarker, LegendItemShape } from "./legend/chart-legend-item";
+import type {
+  LegendEntryMarker,
+  LegendItemShape,
+  LegendRowMarker,
+} from "./legend/chart-legend-item";
 
 // CSS variable references for theming
 export const chartCssVars = {
@@ -561,6 +568,15 @@ export interface LineConfig {
   strokeWidth: number;
   /** Scale group id (the React chart library `yAxisId`). Default: `"left"`. */
   yAxisId?: string | number;
+  /**
+   * `false` for a series drawn at its own value beside a stacked area (a target
+   * `Line` in an `AreaChart` with `offset`). Default: part of the stack, if any.
+   */
+  stacked?: boolean;
+  /** The legend swatch of a series not drawn plain: `"hollow"` hatched bars, `"dashed"` a dashed line. */
+  legendMarker?: LegendRowMarker;
+  /** A point series' own marker shape: its legend swatch draws the same one. */
+  shape?: SeriesMarkerShape;
 }
 
 /**
@@ -636,6 +652,11 @@ export interface ChartContextValue
   yScale: ScaleLinear<number, number>;
   /** Per-axis y-scales keyed by `yAxisId`. */
   yScales: Record<string, ScaleLinear<number, number>>;
+  /**
+   * A stacked `AreaChart`'s bands, in the units of the y-scales (#664): anything
+   * that marks a series' value sits on its band's top edge. Unset: not stacked.
+   */
+  areaBandOf?: AreaBandOf;
 
   // Dimensions
   width: number;
@@ -775,6 +796,7 @@ export function ChartProvider({
       xScale: value.xScale,
       yScale: value.yScale,
       yScales: value.yScales,
+      areaBandOf: value.areaBandOf,
       width: value.width,
       height: value.height,
       innerWidth: value.innerWidth,
@@ -821,6 +843,7 @@ export function ChartProvider({
       value.xScale,
       value.yScale,
       value.yScales,
+      value.areaBandOf,
       value.width,
       value.height,
       value.innerWidth,
@@ -890,7 +913,9 @@ export function ChartProvider({
     <ChartStableContext.Provider value={stable}>
       <ChartHoverContext.Provider value={hover}>
         <BarChartContext.Provider value={bar}>
-          <ComposedChartContext.Provider value={composed}>{children}</ComposedChartContext.Provider>
+          <ComposedChartContext.Provider value={composed}>
+            <ChartHtmlLayerScope>{children}</ChartHtmlLayerScope>
+          </ComposedChartContext.Provider>
         </BarChartContext.Provider>
       </ChartHoverContext.Provider>
     </ChartStableContext.Provider>

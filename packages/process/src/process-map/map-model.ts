@@ -38,6 +38,7 @@
 // bundle's tree-shaking mercy; naming the four modules the map actually needs takes it off
 // the table entirely. Same package, so this is an ordinary relative import.
 import type { Edge, Node } from "@xyflow/react";
+import type { FlowEdgeRoute } from "@elabs-ai/components-flow";
 import type { ActivityColor, ActivityColorScale } from "../core/activity-color-scale";
 import type { ConformanceState } from "../conformance-overlay/conformance-state";
 import { performanceValue } from "../core/aggregate-performance";
@@ -251,6 +252,11 @@ export interface ProcessTransitionEdgeData extends Record<string, unknown> {
    * the same two activities are drawn side by side (see `parallelIndex`/`parallelCount`).
    */
   objectType?: ProcessObjectTypeMark;
+  /**
+   * The route the layout engine computed for this edge. `ProcessMap` sets it with
+   * `layoutEngine="elk"`; without it the edge draws its usual curve.
+   */
+  route?: FlowEdgeRoute;
   /** Object-centric — RM-066. This edge's slot among the per-type edges of its pair. */
   parallelIndex?: number;
   /** Object-centric — RM-066. How many per-type edges join this edge's pair. */
@@ -1039,8 +1045,17 @@ export function buildObjectCentricMapModel({
   const requested = options.selection;
   const typeSelectionId =
     requested?.kind === "transition" && mergedIdOf.has(requested.id) ? requested.id : undefined;
+  // A layout that was given the per-type edges reports THEIR ids; the pair they share runs
+  // one way, so any of them marks the merged edge as a back edge.
+  let { backEdgeIds } = options;
+  if (backEdgeIds) {
+    const ids = new Set(backEdgeIds);
+    for (const [typeId, mergedId] of mergedIdOf) if (ids.has(typeId)) ids.add(mergedId);
+    backEdgeIds = ids;
+  }
   const model = buildProcessMapModel({
     ...options,
+    backEdgeIds,
     selection: typeSelectionId
       ? { kind: "transition", id: mergedIdOf.get(typeSelectionId) as string }
       : requested,

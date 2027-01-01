@@ -288,8 +288,10 @@ export interface ProcessMapProps extends Omit<HTMLAttributes<HTMLDivElement>, "o
   // elkjs adapter — RM-067
   /**
    * The layout engine. `"elk"` lays the map out with `@elabs-ai/components-flow`'s
-   * `layoutFlowElk` — elkjs, an optional peer, loaded lazily on first use; when it is not
-   * installed the map falls back to dagre with a development-only warning. @default "dagre"
+   * `layoutFlowElk` and draws its orthogonal edge routes — elkjs, an optional peer, loaded
+   * lazily on first use; when it is not installed the map falls back to dagre with a
+   * development-only warning. An object-centric map gets one route, and room for one count,
+   * per object type. @default "dagre"
    */
   layoutEngine?: "dagre" | "elk";
 }
@@ -507,11 +509,37 @@ export function ProcessMap({
     return `${Math.round(width / 8)}x${Math.round(height / 8)}`;
   }, [nodeSizes]);
 
-  const layoutKey = `${structureKey}::${sizeKey}`;
+  // ELK routes every edge that is DRAWN, so an object-centric map hands it one edge per
+  // object type, under the ids the canvas uses. Which types join a pair is then part of the
+  // structure. dagre routes nothing and keeps laying out the merged edges.
+  const typedEdges = useMemo(
+    () =>
+      layoutEngine === "elk" && resolved && objectCentricView
+        ? buildObjectCentricMapModel({
+            graph: resolved,
+            metric,
+            objectCentric: objectCentricView.graph,
+            objectTypeScale: objectCentricView.scale,
+          }).edges
+        : undefined,
+    [layoutEngine, resolved, objectCentricView, metric],
+  );
+  const typedKey = useMemo(
+    () =>
+      typedEdges
+        ? `::${typedEdges
+            .map((edge) => edge.id)
+            .sort()
+            .join("|")}`
+        : "",
+    [typedEdges],
+  );
+
+  const layoutKey = `${structureKey}::${sizeKey}${typedKey}`;
 
   const layout: UseProcessLayoutResult = useProcessLayout({
     nodes: layoutNodes,
-    edges: firstPass?.edges ?? EMPTY_EDGES,
+    edges: typedEdges ?? firstPass?.edges ?? EMPTY_EDGES,
     structureKey: layoutKey,
     direction,
     layoutEngine,
@@ -578,12 +606,22 @@ export function ProcessMap({
     () => ({ ...FIT_VIEW_OPTIONS, minZoom: fitMinZoom, padding: fitPadding }),
     [fitMinZoom, fitPadding],
   );
+  // ELK's routes join after the model too: a route belongs to the LAYOUT, so a metric switch
+  // keeps it and a re-layout replaces it together with the positions.
+  const routedEdges = useMemo(
+    () =>
+      (model?.edges ?? EMPTY_EDGES).map((edge) => {
+        const route = layout.edgeRoutes[edge.id];
+        return route && edge.data ? { ...edge, data: { ...edge.data, route } } : edge;
+      }),
+    [model, layout.edgeRoutes],
+  );
   const canvasEdges = useMemo(
     () =>
-      model && conformanceStates
-        ? model.edges.map((edge) => withTransitionConformance(edge, conformanceStates))
-        : (model?.edges ?? EMPTY_EDGES),
-    [model, conformanceStates],
+      conformanceStates
+        ? routedEdges.map((edge) => withTransitionConformance(edge, conformanceStates))
+        : routedEdges,
+    [routedEdges, conformanceStates],
   );
 
   // ── Hover ─────────────────────────────────────────────────────────────────
