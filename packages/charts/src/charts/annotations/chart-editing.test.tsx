@@ -665,6 +665,49 @@ describe("onPartSelect", () => {
     expect(onDatapointClick).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["above the tick labels", 40, "outside", "outside"],
+    ["moved inside by a thin top margin", 4, "outside", "inside"],
+    ["inside the plot", 40, "inside", "inside"],
+  ] as const)("a click on a drawn axis title selects its axis: %s", (_n, top, placement, drawn) => {
+    const onPartSelect = vi.fn();
+    const onDatapointClick = vi.fn();
+    const chart = (extra: object) => (
+      <LineChart
+        animationDuration={0}
+        data={DAYS}
+        margin={{ top, right: 40, bottom: 40, left: 40 }}
+        {...extra}
+      >
+        <Line dataKey="sales" />
+        <XAxis title="Day" titlePlacement={placement} />
+        <YAxis title="Orders" titlePlacement={placement} />
+      </LineChart>
+    );
+    const titles = (root: HTMLElement) =>
+      [...root.querySelectorAll<HTMLElement>('[data-slot="axis-title"]')].map(
+        (title) => title.querySelector("text, span") as Element,
+      );
+    const plain = render(chart({})).container;
+    for (const title of titles(plain))
+      expect(title.getAttribute("class")).not.toContain("pointer-events-auto");
+    cleanup();
+    const { container } = render(chart({ onDatapointClick, onPartSelect }));
+    expect(
+      container
+        .querySelector('[data-slot="axis-title"][data-side="left"]')
+        ?.getAttribute("data-placement"),
+    ).toBe(drawn);
+    const drawnTitles = titles(container);
+    expect(drawnTitles).toHaveLength(2);
+    for (const title of drawnTitles) {
+      expect(title.getAttribute("class")).toContain("pointer-events-auto");
+      fireEvent.click(title);
+    }
+    expect(onPartSelect.mock.calls.map(([part]) => part.key).sort()).toEqual(["x", "y"]);
+    expect(onDatapointClick).not.toHaveBeenCalled();
+  });
+
   it("a click on the line selects its series; a click away from it stays a datapoint click", async () => {
     const { container, onDatapointClick, onPartSelect } = renderParts();
     const plot = container.querySelector("svg > g") as SVGGElement;

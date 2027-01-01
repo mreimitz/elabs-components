@@ -117,8 +117,8 @@ export const MoveAndSelect: Story = {
             <Grid horizontal />
             <Line dataKey="signups" name="Signups" />
             <Line dataKey="trials" name="Trials" stroke="var(--chart-2)" />
-            <XAxis />
-            <YAxis />
+            <XAxis title="Day" />
+            <YAxis title="People per day" />
           </LineChart>
         </ChartFrame>
       )}
@@ -248,11 +248,14 @@ export const SelectSeries: Story = {
         <ComposedChart
           accessibleLabel="Trials and signups"
           data={DAYS.slice(0, 10)}
+          // Too thin for a title above the top tick label, so it is drawn inside the plot.
+          margin={{ top: 4, right: 40, bottom: 40, left: 40 }}
           onPartSelect={onPartSelect}
         >
           <SeriesBar dataKey="trials" fill="var(--chart-2)" />
           <Line dataKey="signups" name="Signups" />
           <XAxis />
+          <YAxis title="People per day" />
         </ComposedChart>
       )}
     </Editable>

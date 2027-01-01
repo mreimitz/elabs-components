@@ -265,6 +265,7 @@ const BarYAxisInner = memo(function BarYAxisInner({
             <span className="sr-only">{unpaintedLabels.join(", ")}</span>
           ) : null}
           <AxisTitle
+            axis="y"
             height={height}
             innerHeight={innerHeight}
             innerWidth={innerWidth}

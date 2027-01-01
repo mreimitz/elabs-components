@@ -1566,6 +1566,7 @@ const XAxisInner = memo(function XAxisInner({
               />
             ))}
             <AxisTitle
+              axis="x"
               height={height}
               innerHeight={innerHeight}
               innerWidth={innerWidth}

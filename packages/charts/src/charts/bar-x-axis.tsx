@@ -301,6 +301,7 @@ const BarXAxisInner = memo(function BarXAxisInner({
             <span className="sr-only">{unpaintedLabels.join(", ")}</span>
           ) : null}
           <AxisTitle
+            axis="x"
             height={height}
             innerHeight={innerHeight}
             innerWidth={innerWidth}

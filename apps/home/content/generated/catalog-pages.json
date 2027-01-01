@@ -7934,7 +7934,7 @@
             "name": "titlePlacement",
             "optional": true,
             "type": "AxisTitlePlacement",
-            "description": "`\"outside\"` (default) — above the top tick label in the margin; `\"inside\"` — `HaloText` at the top of the axis inside the plot.",
+            "description": "`\"outside\"` (default) — above the top tick label in the margin, or just inside the plot when a thin top margin leaves no room above that label; `\"inside\"` — `HaloText` at the top of the axis inside the plot.",
             "defaultValue": "\"outside\"",
             "kind": "enum"
           },
@@ -8612,7 +8612,7 @@
             "name": "titlePlacement",
             "optional": true,
             "type": "AxisTitlePlacement",
-            "description": "`\"outside\"` (default) — above the top tick label in the margin; `\"inside\"` — `HaloText` at the top of the axis inside the plot.",
+            "description": "`\"outside\"` (default) — above the top tick label in the margin, or just inside the plot when a thin top margin leaves no room above that label; `\"inside\"` — `HaloText` at the top of the axis inside the plot.",
             "defaultValue": "\"outside\"",
             "kind": "enum"
           },
@@ -13861,7 +13861,7 @@
             "name": "titlePlacement",
             "optional": true,
             "type": "AxisTitlePlacement",
-            "description": "`\"outside\"` (default) — above the top tick label in the margin; `\"inside\"` — `HaloText` at the top of the axis inside the plot.",
+            "description": "`\"outside\"` (default) — above the top tick label in the margin, or just inside the plot when a thin top margin leaves no room above that label; `\"inside\"` — `HaloText` at the top of the axis inside the plot.",
             "defaultValue": "\"outside\"",
             "kind": "enum"
           },
@@ -16272,7 +16272,7 @@
     "file": "packages/charts/src/charts/formatting.stories.tsx",
     "summary": "",
     "question": "",
-    "about": "The format engine: ChartValueFormat's object-spec form, YAxis unit/unitOn, and the XAxis date-format ladder across a short and a long time span. GermanLocale shows charts following a de-DE LocaleProvider.",
+    "about": "The format engine: ChartValueFormat's object-spec form, YAxis unit/unitOn, and the XAxis date-format ladder across a short and a long time span. GermanLocale shows charts following a de-DE LocaleProvider. The daily ten-year series has too many points for that; a ChartFrame table holds them.",
     "intent": null,
     "api": [],
     "stories": [
@@ -19381,7 +19381,7 @@
             "name": "titlePlacement",
             "optional": true,
             "type": "AxisTitlePlacement",
-            "description": "`\"outside\"` (default) — above the top tick label in the margin; `\"inside\"` — `HaloText` at the top of the axis inside the plot.",
+            "description": "`\"outside\"` (default) — above the top tick label in the margin, or just inside the plot when a thin top margin leaves no room above that label; `\"inside\"` — `HaloText` at the top of the axis inside the plot.",
             "defaultValue": "\"outside\"",
             "kind": "enum"
           },
@@ -25204,7 +25204,7 @@
             "name": "titlePlacement",
             "optional": true,
             "type": "AxisTitlePlacement",
-            "description": "`\"outside\"` (default) — above the top tick label in the margin; `\"inside\"` — `HaloText` at the top of the axis inside the plot.",
+            "description": "`\"outside\"` (default) — above the top tick label in the margin, or just inside the plot when a thin top margin leaves no room above that label; `\"inside\"` — `HaloText` at the top of the axis inside the plot.",
             "defaultValue": "\"outside\"",
             "kind": "enum"
           },
@@ -62124,10 +62124,17 @@
     "importFrom": "@elabs-ai/components-process",
     "docsId": "process-casetable--docs",
     "file": "packages/process/src/case-table/case-table.stories.tsx",
-    "summary": "A column configuration over @elabs-ai/components-data's DataTable (§4 R11) — case id, start/end, duration, event count, variant id and an optional conformance flag.",
+    "summary": "The cases of an event log as a table, one row per case, with CSV export.",
     "question": "",
     "about": "",
-    "intent": null,
+    "intent": {
+      "purpose": "The cases of an event log as a table, one row per case, with CSV export.",
+      "category": "data",
+      "relationships": {
+        "pairsWith": ["CaseTimeline", "VariantExplorer"]
+      },
+      "antiPatterns": []
+    },
     "api": [
       {
         "name": "CaseTable",
@@ -62288,10 +62295,17 @@
     "importFrom": "@elabs-ai/components-process",
     "docsId": "process-conformanceoverlay--docs",
     "file": "packages/process/src/conformance-overlay/conformance-overlay.stories.tsx",
-    "summary": "A ProcessMap painted with a token-replay result: every activity and transition is both (in log and model), logOnly (the log does it, the model does not) or modelOnly (the model expects it, cases skipped it).",
+    "summary": "Conformance checking on the process map: where the log fits or breaks the model.",
     "question": "",
     "about": "",
-    "intent": null,
+    "intent": {
+      "purpose": "Conformance checking on the process map: where the log fits or breaks the model.",
+      "category": "flow",
+      "relationships": {
+        "pairsWith": ["ViolationList", "HappyPathEditor"]
+      },
+      "antiPatterns": ["Running `tokenReplay` on every render — memoize it per log and model."]
+    },
     "api": [
       {
         "name": "ConformanceOverlay",
@@ -62396,10 +62410,17 @@
     "importFrom": "@elabs-ai/components-process",
     "docsId": "process-dottedchart--docs",
     "file": "packages/process/src/dotted-chart/dotted-chart.stories.tsx",
-    "summary": "One row per case, one dot per event, coloured by activity with the same scale ProcessMap and VariantExplorer read.",
+    "summary": "Every event of an event log as a dot over time, one row per case.",
     "question": "",
     "about": "",
-    "intent": null,
+    "intent": {
+      "purpose": "Every event of an event log as a dot over time, one row per case.",
+      "category": "chart",
+      "relationships": {
+        "pairsWith": ["ProcessMap", "VariantExplorer"]
+      },
+      "antiPatterns": ["Giving it its own colours — pass the map's `ActivityColorScale`."]
+    },
     "api": [
       {
         "name": "DottedChart",
@@ -62556,10 +62577,17 @@
     "importFrom": "@elabs-ai/components-process",
     "docsId": "process-happypatheditor--docs",
     "file": "packages/process/src/happy-path-editor/happy-path-editor.stories.tsx",
-    "summary": "Edits the reference model token replay checks a log against.",
+    "summary": "Edits the happy path that conformance checking compares the event log with.",
     "question": "",
     "about": "",
-    "intent": null,
+    "intent": {
+      "purpose": "Edits the happy path that conformance checking compares the event log with.",
+      "category": "flow",
+      "relationships": {
+        "pairsWith": ["ConformanceOverlay", "ViolationList"]
+      },
+      "antiPatterns": []
+    },
     "api": [
       {
         "name": "HappyPathEditor",
@@ -62706,10 +62734,17 @@
     "importFrom": "@elabs-ai/components-process",
     "docsId": "process-performancespectrum--docs",
     "file": "packages/process/src/performance-spectrum/performance-spectrum.stories.tsx",
-    "summary": "ProM’s performance spectrum (§4 R15): one row per segment, one line per case from the moment it left from (row top) to the moment it reached to (row bottom), on a shared time axis.",
+    "summary": "How long each case took between activities, as lines over time per segment.",
     "question": "",
     "about": "",
-    "intent": null,
+    "intent": {
+      "purpose": "How long each case took between activities, as lines over time per segment.",
+      "category": "chart",
+      "relationships": {
+        "pairsWith": ["ProcessMap"]
+      },
+      "antiPatterns": []
+    },
     "api": [
       {
         "name": "PerformanceSpectrum",
@@ -62842,10 +62877,17 @@
     "importFrom": "@elabs-ai/components-process",
     "docsId": "process-processcompare--docs",
     "file": "packages/process/src/process-compare/process-compare.stories.tsx",
-    "summary": "Side-by-side or superimposed diff of two process maps — a before/after run, an A/B cohort, or any two discovered graphs.",
+    "summary": "Two process maps compared, side by side or superimposed, e.g. before and after.",
     "question": "",
     "about": "",
-    "intent": null,
+    "intent": {
+      "purpose": "Two process maps compared, side by side or superimposed, e.g. before and after.",
+      "category": "flow",
+      "relationships": {
+        "pairsWith": ["AbstractionControls"]
+      },
+      "antiPatterns": []
+    },
     "api": [
       {
         "name": "ProcessCompare",
@@ -63470,10 +63512,17 @@
     "importFrom": "@elabs-ai/components-process",
     "docsId": "process-processreplay--docs",
     "file": "packages/process/src/process-replay/process-replay.stories.tsx",
-    "summary": "Cases replayed as tokens moving along the process map’s own transitions, with a time slider, play/pause, a speed select and a live in-flight case count.",
+    "summary": "Token replay animation: cases move over the process map along a timeline.",
     "question": "",
     "about": "",
-    "intent": null,
+    "intent": {
+      "purpose": "Token replay animation: cases move over the process map along a timeline.",
+      "category": "flow",
+      "relationships": {
+        "pairsWith": ["ProcessMap"]
+      },
+      "antiPatterns": []
+    },
     "api": [
       {
         "name": "ProcessReplay",
@@ -63645,10 +63694,17 @@
     "importFrom": "@elabs-ai/components-process",
     "docsId": "process-variantexplorer--docs",
     "file": "packages/process/src/variant-explorer/variant-explorer.stories.tsx",
-    "summary": "The ranked list of activity sequences in an event log.",
+    "summary": "Ranks an event log's activity sequences (variants) by how many cases follow each.",
     "question": "",
     "about": "",
-    "intent": null,
+    "intent": {
+      "purpose": "Ranks an event log's activity sequences (variants) by how many cases follow each.",
+      "category": "data",
+      "relationships": {
+        "pairsWith": ["ProcessMap", "ProcessFilterBar", "CaseTable"]
+      },
+      "antiPatterns": ["Expecting it to filter the log — the host applies the ids from `onSelect`."]
+    },
     "api": [
       {
         "name": "VariantExplorer",
@@ -63792,10 +63848,17 @@
     "importFrom": "@elabs-ai/components-process",
     "docsId": "process-violationlist--docs",
     "file": "packages/process/src/violation-list/violation-list.stories.tsx",
-    "summary": "Deviations from a token-replay result, grouped by type and ranked by count, with each type’s share of cases and a final conforming row.",
+    "summary": "Conformance deviations by type, with the cases each one affects.",
     "question": "",
     "about": "",
-    "intent": null,
+    "intent": {
+      "purpose": "Conformance deviations by type, with the cases each one affects.",
+      "category": "data",
+      "relationships": {
+        "pairsWith": ["ConformanceOverlay", "HappyPathEditor"]
+      },
+      "antiPatterns": []
+    },
     "api": [
       {
         "name": "ViolationList",
