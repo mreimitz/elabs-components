@@ -36,7 +36,8 @@
  * catalog over the same manifest: every entry is "listed", and also says where it may sit, what
  * it holds, how it renders and when to use it. `buildProfile` refuses an entry that leaves any
  * of that open. A profile lands in core/<name>.generated.ts, in the CLI bundle and in
- * packages/ai/schemas/a2ui-surface.<name>.v1.schema.json.
+ * packages/ai/schemas/a2ui-surface.<name>.v1.schema.json, and each version of it stays in
+ * packages/ai/schemas/profiles/<name>.<profileVersion>.json (#655).
  *
  * Runs AFTER the `manifest` step of `pnpm gen` (it reads the manifest). Prettier-formatted
  * so a rerun on unchanged sources is byte-identical.
@@ -78,6 +79,12 @@ export const SCHEMA_PATH = "packages/ai/schemas/a2ui-surface.v1.schema.json";
 export const SITE_SAFE_SOURCE_PATH = "packages/ai/src/a2ui/profiles/site-safe.source.json";
 export const SITE_SAFE_TS_PATH = "packages/ai/src/a2ui/core/site-safe.generated.ts";
 export const SITE_SAFE_SCHEMA_PATH = "packages/ai/schemas/a2ui-surface.site-safe.v1.schema.json";
+/**
+ * The profile of ONE version as JSON, for `brand-ui a2ui diff`. Gen writes the file of the
+ * current version and leaves the others alone, so the released ones stay when it goes up.
+ */
+export const profileVersionPath = ({ profile, profileVersion }) =>
+  `packages/ai/schemas/profiles/${profile}.${profileVersion}.json`;
 
 const UI = "@elabs-ai/components-ui";
 const CHARTS = "@elabs-ai/components-charts";
@@ -88,6 +95,7 @@ const ENTRY = [
   'export { validateA2uiSurface, invalidNodePaths } from "./validate";',
   'export { completeJson, parseSurfaceJson } from "./complete-json";',
   'export { buildA2uiSurfaceSchema, buildA2uiProfileSchema, A2UI_SURFACE_SCHEMA_ID } from "./schema";',
+  'export { diffA2uiProfiles, isProfileVersionStepEnough } from "./profile-diff";',
   'export { SITE_SAFE_PROFILE } from "./site-safe.generated";',
   'export { A2UI_CATALOG_SCHEMA, A2UI_CATALOG_VERSION } from "./catalog.generated";',
   'export { CHARTS_A2UI_CATALOG_SCHEMA } from "a2ui-charts-catalog";',
@@ -621,7 +629,7 @@ export function buildCatalog(source, manifest, definitions) {
 
 /** Every key a profile entry may use. A typo must not silently drop a rule. */
 const PROFILE_ENTRY_KEYS = new Set(
-  "package builtin status phase summary props slots binding children parents rendering guidance".split(
+  "package builtin status replacedBy phase summary props slots binding children parents rendering guidance".split(
     " ",
   ),
 );
@@ -722,7 +730,12 @@ export function buildProfile(source, manifest, definitions) {
       refuse("", "must be PascalCase; a colon is reserved for a host's own types");
     for (const key of Object.keys(src))
       if (!PROFILE_ENTRY_KEYS.has(key)) refuse("", `has unknown key "${key}"`);
-    if (src.status !== "approved") refuse("", 'needs "status": "approved"');
+    if (!["approved", "deprecated"].includes(src.status))
+      refuse("", 'needs "status": "approved" or "deprecated"');
+    if (src.status === "deprecated") {
+      if (source.components[src.replacedBy]?.status !== "approved")
+        refuse("", 'is deprecated, so it needs "replacedBy": an approved entry');
+    } else if (src.replacedBy !== undefined) refuse("", 'has "replacedBy" but is not deprecated');
     if (!["mvp", "v1"].includes(src.phase)) refuse("", 'needs "phase": "mvp" or "v1"');
     if (![false, true, "text"].includes(src.children))
       refuse("", 'needs "children": false, true or "text"');
@@ -769,6 +782,7 @@ export function buildProfile(source, manifest, definitions) {
 
     components[type] = {
       status: src.status,
+      ...(src.replacedBy ? { replacedBy: src.replacedBy } : {}),
       phase: src.phase,
       ...(built.builtin ? { builtin: true } : {}),
       source: built.source,
@@ -938,6 +952,10 @@ export async function renderA2uiArtifacts() {
     [CATALOG_TS_PATH]: ts,
     [SITE_SAFE_TS_PATH]: siteSafeTs,
     [SITE_SAFE_SCHEMA_PATH]: siteSafeSchema,
+    [profileVersionPath(siteSafe)]: await format(
+      `${JSON.stringify(siteSafe, null, 2)}\n`,
+      profileVersionPath(siteSafe),
+    ),
     [CHARTS_CATALOG_TS_PATH]: chartsTs,
     [DATA_CATALOG_TS_PATH]: dataTs,
     [BUNDLE_PATH]: bundle,

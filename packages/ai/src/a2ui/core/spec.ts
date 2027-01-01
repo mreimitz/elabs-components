@@ -227,7 +227,10 @@ export interface A2uiCatalogTypeSchema {
   stamp?: A2uiProfileStamp;
   /** `"server"`: complete as static HTML. `"client"`: needs JavaScript to draw. */
   rendering?: "server" | "client";
-  status?: "approved";
+  /** `"deprecated"`: still valid and still drawn, with a `deprecated-type` warning. */
+  status?: "approved" | "deprecated";
+  /** On a deprecated type: the type to use instead. */
+  replacedBy?: string;
   /** The release phase that needs the type. */
   phase?: "mvp" | "v1";
   guidance?: A2uiGuidance;
@@ -386,6 +389,8 @@ export type A2uiErrorCode =
   | "resolver-failed"
   /** From `resolveBindings`: the data does not fit the binding or the block. */
   | "invalid-result"
+  /** A type marked `status: "deprecated"`. A warning, never an error. */
+  | "deprecated-type"
   | "deprecated-prop";
 
 export interface A2uiError {

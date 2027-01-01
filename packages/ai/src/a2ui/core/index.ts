@@ -19,4 +19,5 @@ export {
   parseA2uiNamedFormat,
 } from "./binding";
 export * from "./resolve-bindings";
+export * from "./profile-diff";
 export { A2UI_CATALOG_SCHEMA, A2UI_CATALOG_VERSION } from "./catalog.generated";

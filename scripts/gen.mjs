@@ -119,6 +119,8 @@ export const STEPS = [
       // The `site-safe` profile, from packages/ai/src/a2ui/profiles/ (#638).
       "packages/ai/src/a2ui/core/site-safe.generated.ts",
       "packages/ai/schemas/a2ui-surface.site-safe.v1.schema.json",
+      // One file per profileVersion; gen writes the current one (#655).
+      "packages/ai/schemas/profiles/*.json",
     ],
   },
   {

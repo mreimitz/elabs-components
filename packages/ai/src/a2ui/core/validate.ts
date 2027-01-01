@@ -63,7 +63,7 @@ export type A2uiReferenceStatus = "checked" | "not-run";
 
 export type A2uiValidation =
   // `errors` means exactly what it always meant — blocking issues only, so
-  // `errors.length === 0` ⇔ `ok`. Non-blocking issues (today only `deprecated-prop`) live
+  // `errors.length === 0` ⇔ `ok`. Non-blocking issues (`deprecated-prop`, `deprecated-type`) live
   // in `warnings` (ADR 0042 §8). A surface naming a deprecated prop is still `ok: true` with
   // one entry in `warnings` — never in `errors`.
   //
@@ -605,6 +605,13 @@ function checkNode(
       message: `"${node.type}" is not in the catalog (run \`brand-ui a2ui catalog\`)`,
     });
     return;
+  }
+  if (entry.status === "deprecated") {
+    warn({
+      path: `${path}.type`,
+      code: "deprecated-type",
+      message: `"${node.type}" is deprecated${entry.replacedBy ? ` — use "${entry.replacedBy}"` : ""}`,
+    });
   }
   if (place) checkPlace(node.type, place, path, catalog, report);
   for (const key of Object.keys(node)) {
