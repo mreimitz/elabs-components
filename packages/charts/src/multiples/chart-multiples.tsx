@@ -40,6 +40,7 @@ import {
 } from "../charts/chart-breakpoint";
 import { type ChartFacetScopeValue, useChartConfig } from "../charts/chart-config-context";
 import { parseDateValue } from "../charts/chart-x-value-utils";
+import { type AxisLabelRoom, widestAxisLabelRoom } from "../charts/axis-label-room";
 import type { ChartHoverCategory } from "../charts/chart-hover-link";
 import type { AxisDomain } from "../charts/y-axis-scales";
 import {
@@ -412,6 +413,25 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
         : undefined,
     [stillFirstRender, panelsProp, bySeries, visible, scaleOptions],
   );
+  // One margin for the whole grid (#514): the widest any panel's value-axis labels need, so
+  // the plots stay the same width. Reported in a layout effect, so before the first paint.
+  const [axisLabelRooms, setAxisLabelRooms] = useState<ReadonlyMap<string, AxisLabelRoom>>(
+    () => new Map(),
+  );
+  const reportAxisLabelRoom = useCallback(
+    (panelKey: string, room: AxisLabelRoom | null) =>
+      setAxisLabelRooms((prev) => {
+        const next = new Map(prev);
+        if (room) next.set(panelKey, room);
+        else next.delete(panelKey);
+        return next;
+      }),
+    [],
+  );
+  const axisLabelRoom = useMemo(
+    () => widestAxisLabelRoom(axisLabelRooms.values()),
+    [axisLabelRooms],
+  );
   const sharedXDomain = useMemo<[Date, Date] | undefined>(() => {
     const extents = visible.map((panel) => timeExtent(panel.data, xDataKey));
     if (extents.length < 2 || extents.some((e) => e === null)) return undefined;
@@ -481,6 +501,8 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
           onHoverCategory: syncHover ? reporters.get(panel.key) : undefined,
           onStackExtent: reportStackExtent,
           resolveStackScale: stackScaleResolvers?.[index],
+          axisLabelRoom,
+          onAxisLabelRoom: reportAxisLabelRoom,
         };
         let hovered: ChartMultiplesHover<T> | undefined;
         if (hoverCategory !== null) {

@@ -176,7 +176,8 @@ export type { BarSort, BarSortDirection, BarStacked, BarStackOrder } from "./bar
 export type { ChartColorBy, ChartLegendEntry } from "./chart-context";
 import type { ResolvedProps } from "@elabs-ai/components-ui/definition";
 import { BAR_CHART } from "../definitions/bar-chart.definition";
-import { DEFAULT_CARTESIAN_MARGIN, resolveChartMargin } from "./chart-margin";
+import { useAxisLabelRoom, useFitAxisLabels } from "./axis-label-room";
+import { type GrowableMargin, resolveCartesianMargin } from "./chart-margin";
 import type { ChartStateGroupProps } from "./props/chart-state";
 import type { FrameSizeGroupProps } from "./props/frame-size";
 import type { LegendGroupProps } from "./props/legend";
@@ -694,7 +695,7 @@ interface ChartInnerProps {
   height: number;
   data: Record<string, unknown>[];
   xDataKey: string;
-  margin: Margin;
+  margin: GrowableMargin;
   animationDuration: number;
   animationEasing: string;
   enterTransition?: Transition;
@@ -937,7 +938,13 @@ const ChartCore = memo(function ChartCore({
   // actually given. Below ~110px of height the fixed 40/40 pair alone exceeds
   // the container and the plot inverts, so this runs before anything reads a
   // margin. At every ordinary size it is the identity.
-  const fittedMargin = fitMarginToBox(marginProp, width, height);
+  // #514: `axisLabelRoom` has the sides widened for value-axis labels first;
+  // `useFitAxisLabels` below settles it once the value scales exist.
+  const axisLabelRoom = useAxisLabelRoom(marginProp, width);
+  const fittedMargin = fitMarginToBox(axisLabelRoom.margin, width, height);
+  // The readable-category count reads the margin from before that, so it never
+  // depends on the labels of a value axis that fits itself to those categories.
+  const readableMargin = fitMarginToBox(marginProp, width, height);
 
   // Category scrolling — RM-141. With the strip on, the plot shows the window
   // `[start, end)` only: the band scale below is built for that slice, every
@@ -951,8 +958,8 @@ const ChartCore = memo(function ChartCore({
     data.length,
     maxReadableCategories(
       isHorizontal
-        ? height - fittedMargin.top - fittedMargin.bottom
-        : width - fittedMargin.left - fittedMargin.right,
+        ? height - readableMargin.top - readableMargin.bottom
+        : width - readableMargin.left - readableMargin.right,
       isHorizontal ? "left" : "bottom",
       lineHeightPx,
     ),
@@ -1298,6 +1305,23 @@ const ChartCore = memo(function ChartCore({
   ]);
 
   const primaryYScale = getPrimaryYScale(yScales, valueScale);
+
+  // #514. Horizontal bars have no `YAxis`. The unscoped children: a panel that hides its
+  // axis still knows the labels of the axis it shares.
+  const labelledChildren = useMemo(
+    () => (isHorizontal ? null : applyPercentAxisFormat(childrenProp, stackMode === "percent")),
+    [childrenProp, isHorizontal, stackMode],
+  );
+  useFitAxisLabels(axisLabelRoom, {
+    children: labelledChildren,
+    defaultTicks: facet?.yTicks,
+    height,
+    innerHeight,
+    measure,
+    width,
+    yScale: primaryYScale,
+    yScales,
+  });
 
   // The zero baseline in plot pixels, on whichever axis carries the value —
   // used by the zero-line hairline below.
@@ -2002,7 +2026,7 @@ const BarChartPlot = forwardRef<HTMLDivElement, BarChartPlotProps>(function BarC
   // Keeps `containerRef` working for tooltip positioning while still forwarding to the caller's ref.
   const mergedRef = useMemo(() => mergeRefs(containerRef, ref), [ref]);
 
-  const margin = resolveChartMargin(marginProp, DEFAULT_CARTESIAN_MARGIN);
+  const margin = resolveCartesianMargin(marginProp);
   // Labels — RM-110: the auto summary stands in for a missing accessibleDescription.
   const description = useChartAutoSummary("bar", {
     accessibleLabel,
