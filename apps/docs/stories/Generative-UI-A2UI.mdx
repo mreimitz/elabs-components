@@ -1,6 +1,7 @@
 import { Canvas, Meta } from "@storybook/addon-docs/blocks";
 import * as A2uiStories from "../../../packages/ai/src/a2ui/a2ui-surface.stories";
 import * as SiteFrameStories from "../../../packages/ai/src/a2ui/site-frame.stories";
+import * as SiteLayoutStories from "../../../packages/ai/src/a2ui/site-layout.stories";
 import * as SiteLinkStories from "../../../packages/ai/src/a2ui/site-link.stories";
 import * as RichTextStories from "../../../packages/ai/src/a2ui/rich-text.stories";
 import * as SiteImageStories from "../../../packages/ai/src/a2ui/site-image.stories";
@@ -554,6 +555,47 @@ when drawn. Run the validator before you save a page.
 In your own block type, use `text: { ...A2UI_RICH_TEXT_SCHEMA, maxLength: 500, required: true }` and
 `src: { ...A2UI_IMAGE_SOURCE_SCHEMA, required: true }`. Without React, `parseA2uiRichText(text)`
 returns the parts of a text, and `resolveA2uiImage(src, resolveLink)` the checked address.
+
+### Columns, cards, callouts and headings
+
+Six blocks arrange the rest. They have the names of the general catalog, but their own, closed props:
+
+| For       | Block     | Props                                                                                              |
+| --------- | --------- | -------------------------------------------------------------------------------------------------- |
+| Columns   | `Grid`    | `columns` (1 to 4), `gap`. One column on a phone, two on a tablet.                                 |
+| A group   | `Stack`   | `direction`, `gap`. A row always wraps.                                                            |
+| A card    | `Card`    | `title`, `level` (default 3), `description`. It is a box, never a control: put a `SiteLink` in it. |
+| A callout | `Alert`   | `variant`, `title`. A note with an icon that names the tone, not a live region.                    |
+| A heading | `Heading` | `text`, `level`. The level also sets the size.                                                     |
+| A line    | `Text`    | `text`, `variant`: `"lead"` for an introduction, `"caption"` for small print.                      |
+
+```json
+{
+  "type": "Grid",
+  "props": { "columns": 3 },
+  "children": [
+    {
+      "type": "Card",
+      "props": { "title": "Fast setup" },
+      "children": [
+        {
+          "type": "RichText",
+          "props": { "subset": "site-markdown-1", "text": "Connect a table and **publish**." }
+        }
+      ]
+    }
+  ]
+}
+```
+
+- **`Text` or `RichText`?** `RichText` is the running text, with emphasis, links and lists. `Text` is
+  one plain paragraph that looks different from it.
+- **`Heading` and the `title` of a `Card` count in the page's outline**, at their `level`. The `title`
+  of an `Alert` is no heading.
+- **No box in a box.** A `Card` takes text, images, charts and links, but no `Card`, `Stack` or `Grid`,
+  and a `Grid` holds no other `Grid`.
+
+<Canvas of={SiteLayoutStories.Everything} />
 
 ### The header and footer of the site
 

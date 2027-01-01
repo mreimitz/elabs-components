@@ -5587,6 +5587,20 @@
   },
   {
     "section": "components",
+    "slug": "site-layout",
+    "name": "Site Layout",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "A2uiSurface",
+    "summary": "The SAFE generative-UI path: renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
+    "question": "",
+    "block": null,
+    "stories": 7,
+    "first": "ai-site-layout--everything",
+    "featured": 0
+  },
+  {
+    "section": "components",
     "slug": "site-link",
     "name": "Site Link",
     "group": "Generative UI",

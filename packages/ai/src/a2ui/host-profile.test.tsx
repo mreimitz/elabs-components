@@ -62,12 +62,17 @@ describe("what a host may add", () => {
     expect(HOSTED.Page).toEqual({
       ...SHIPPED.Page,
       childTypes: [
+        "Alert",
         "AssetFrame",
         "AutoChart",
+        "Grid",
+        "Heading",
         "Image",
         "RichText",
         "Section",
         "SiteLink",
+        "Stack",
+        "Text",
         "atlas:AtlasChart",
         "atlas:AtlasGallery",
       ],

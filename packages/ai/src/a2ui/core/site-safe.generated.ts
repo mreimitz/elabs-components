@@ -7,6 +7,64 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
   profile: "site-safe",
   profileVersion: "1.1.0",
   components: {
+    Alert: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary:
+        "A callout: a short note that stands out from the text, with an icon and a colour for its tone.",
+      rendering: "server",
+      props: {
+        title: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 120,
+          description: "A few words that say what the note is about. Not a heading of the page.",
+        },
+        variant: {
+          type: "string",
+          enum: ["info", "success", "warning", "destructive"],
+          default: "info",
+          description:
+            'The tone. "destructive" is for what can cost the reader data, money or access.',
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: true,
+      parents: ["Page", "Section", "Grid", "Stack"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Point out one thing a reader must not miss: a condition, a deadline, a risk.",
+        avoid: [
+          "Several callouts in a row",
+          "A callout as decoration, or for the main message of a section",
+        ],
+        rules: [
+          "Give it a `title`, a RichText, or both.",
+          'Pick the `variant` by meaning. A reader gets it from the icon and its name too, so do not write "Warning:" in the title.',
+        ],
+        example: {
+          type: "Alert",
+          props: {
+            variant: "warning",
+            title: "Prices change on 1 March",
+          },
+          children: [
+            {
+              type: "RichText",
+              props: {
+                subset: "site-markdown-1",
+                text: "Plans that start before then keep their price for a year.",
+              },
+            },
+          ],
+        },
+      },
+      childTypes: ["RichText", "SiteLink"],
+    },
     AssetFrame: {
       status: "approved",
       phase: "mvp",
@@ -56,7 +114,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
         },
       },
       children: true,
-      parents: ["Page", "Section"],
+      parents: ["Page", "Section", "Grid", "Stack", "Card"],
       idMaxLength: 128,
       events: {},
       guidance: {
@@ -3573,7 +3631,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       commonProps: false,
       slots: {},
       children: false,
-      parents: ["Page", "Section", "AssetFrame"],
+      parents: ["Page", "Section", "AssetFrame", "Grid", "Stack", "Card"],
       idMaxLength: 128,
       events: {},
       guidance: {
@@ -3610,6 +3668,202 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
               ],
               title: "Users by plan",
             },
+          },
+        },
+      },
+    },
+    Card: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary: "A raised box around one subject, usually one of several in a Grid.",
+      rendering: "server",
+      props: {
+        description: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 300,
+          description: "One or two quiet sentences under the title.",
+        },
+        level: {
+          enum: [2, 3, 4, 5, 6],
+          default: 3,
+          description:
+            "The level of the `title` in the outline of the page. It does not change how it looks.",
+          type: "number",
+        },
+        title: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 120,
+          description: "The heading of the card.",
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: true,
+      parents: ["Section", "Grid", "Stack"],
+      headings: [
+        {
+          from: "title",
+          level: "level",
+        },
+      ],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Set subjects of equal weight beside each other, such as plans, teams or offers.",
+        avoid: ["A card around a whole section", "A single card where a Section is enough"],
+        rules: [
+          "Cards in one Grid have the same parts in the same order.",
+          "`level` 3 is right in a Section with a `title`; under a level-3 heading it is 4.",
+          "The card itself is no link: end it with a SiteLink that says where it goes.",
+        ],
+        example: {
+          type: "Card",
+          props: {
+            title: "Team",
+            description: "For up to ten people.",
+          },
+          children: [
+            {
+              type: "RichText",
+              props: {
+                subset: "site-markdown-1",
+                text: "Everything in Free, and a shared history.",
+              },
+            },
+            {
+              type: "SiteLink",
+              props: {
+                to: {
+                  page: "team",
+                },
+                label: "About the team plan",
+              },
+            },
+          ],
+        },
+      },
+      childTypes: ["AssetFrame", "AutoChart", "Image", "RichText", "SiteLink", "Text"],
+    },
+    Grid: {
+      status: "approved",
+      phase: "mvp",
+      builtin: true,
+      source: "builtin",
+      summary: "Blocks side by side in equal columns, and one below the other on a phone.",
+      rendering: "server",
+      props: {
+        columns: {
+          enum: [1, 2, 3, 4],
+          default: 2,
+          description: "The most columns. A narrow screen has one, a tablet two.",
+          type: "number",
+        },
+        gap: {
+          enum: ["sm", "md", "lg"],
+          default: "md",
+          description: "The space between the blocks.",
+          type: "string",
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: true,
+      parents: ["Page", "Section"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Set cards, images or charts beside each other, or text beside a picture.",
+        avoid: [
+          'Three or four columns in a Section of width "prose"',
+          "Columns to move a block to the right",
+        ],
+        rules: [
+          "Each child is one cell. Put a Stack in a cell that needs more than one block.",
+          "Blocks fill the rows in reading order, which is also their order on a phone.",
+          "Use as many columns as there are blocks, or a number that fills every row.",
+        ],
+        example: {
+          type: "Grid",
+          props: {
+            columns: 2,
+            gap: "lg",
+          },
+          children: [
+            {
+              type: "RichText",
+              props: {
+                subset: "site-markdown-1",
+                text: "Forecasts come from the position of the ship.",
+              },
+            },
+            {
+              type: "RichText",
+              props: {
+                subset: "site-markdown-1",
+                text: "They are new **every hour**.",
+              },
+            },
+          ],
+        },
+      },
+      childTypes: ["Alert", "AssetFrame", "AutoChart", "Card", "Image", "RichText", "Stack"],
+    },
+    Heading: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary: "A heading inside a section or between blocks.",
+      rendering: "server",
+      props: {
+        level: {
+          type: "number",
+          description:
+            "Its place in the outline of the page, which also sets its size: one more than the heading it belongs under.",
+          enum: [1, 2, 3, 4, 5, 6],
+          required: true,
+        },
+        text: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          required: true,
+          maxLength: 160,
+          description: "The heading.",
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Page", "Section", "Stack"],
+      headings: [
+        {
+          from: "text",
+          level: "level",
+        },
+      ],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Divide a long section into parts, or name the page with a level-1 heading.",
+        avoid: [
+          "A heading for the start of a section, which has a `title`",
+          "A level picked for its size",
+          "A heading with nothing under it",
+        ],
+        rules: [
+          "The `title` of a Section is level 2, so a heading inside one starts at level 3.",
+          "Use level 1 once, for the name of the page.",
+        ],
+        example: {
+          type: "Heading",
+          props: {
+            text: "What you pay for",
+            level: 2,
           },
         },
       },
@@ -3669,7 +3923,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       commonProps: false,
       slots: {},
       children: false,
-      parents: ["Page", "Section", "AssetFrame"],
+      parents: ["Page", "Section", "AssetFrame", "Grid", "Stack", "Card"],
       idMaxLength: 128,
       events: {},
       guidance: {
@@ -3778,7 +4032,19 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
           ],
         },
       },
-      childTypes: ["AssetFrame", "AutoChart", "Image", "RichText", "Section", "SiteLink"],
+      childTypes: [
+        "Alert",
+        "AssetFrame",
+        "AutoChart",
+        "Grid",
+        "Heading",
+        "Image",
+        "RichText",
+        "Section",
+        "SiteLink",
+        "Stack",
+        "Text",
+      ],
     },
     RichText: {
       status: "approved",
@@ -3808,12 +4074,17 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       commonProps: false,
       slots: {},
       children: false,
-      parents: ["Page", "Section"],
+      parents: ["Page", "Section", "Grid", "Stack", "Card", "Alert"],
       idMaxLength: 128,
       events: {},
       guidance: {
-        use: "Write the running text of a page.",
-        avoid: ["A heading made of bold text", "A whole article in one block", "HTML of any kind"],
+        use: "Write the running text of a page, also in a card or a callout.",
+        avoid: [
+          "A single introduction or a line of small print, which is a Text",
+          "A heading made of bold text, where a Heading belongs",
+          "A whole article in one block",
+          "HTML of any kind",
+        ],
         rules: [
           "Leave a blank line between paragraphs. A single line break is a space.",
           "A link names its target: [pricing](page:pricing), [the plans](page:pricing#plans), [price list](asset:ws/price-list), [the docs](https://example.com/docs) or [sales](mailto:sales@example.com).",
@@ -3943,7 +4214,18 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
           ],
         },
       },
-      childTypes: ["AssetFrame", "AutoChart", "Image", "RichText"],
+      childTypes: [
+        "Alert",
+        "AssetFrame",
+        "AutoChart",
+        "Card",
+        "Grid",
+        "Heading",
+        "Image",
+        "RichText",
+        "Stack",
+        "Text",
+      ],
     },
     SiteFooter: {
       status: "approved",
@@ -4809,7 +5091,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       commonProps: false,
       slots: {},
       children: false,
-      parents: ["Page", "Section"],
+      parents: ["Page", "Section", "Stack", "Card", "Alert"],
       idMaxLength: 128,
       events: {},
       guidance: {
@@ -4833,6 +5115,133 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
             },
             label: "See pricing",
             variant: "default",
+          },
+        },
+      },
+    },
+    Stack: {
+      status: "approved",
+      phase: "mvp",
+      builtin: true,
+      source: "builtin",
+      summary: "Blocks that belong together, one below the other or in a row that wraps.",
+      rendering: "server",
+      props: {
+        direction: {
+          enum: ["column", "row"],
+          default: "column",
+          description: '"row" puts the blocks beside each other, and wraps where they do not fit.',
+          type: "string",
+        },
+        gap: {
+          enum: ["sm", "md", "lg"],
+          default: "md",
+          description: "The space between the blocks.",
+          type: "string",
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: true,
+      parents: ["Page", "Section", "Grid", "Stack"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Put several blocks into one cell of a Grid, or two links beside each other.",
+        avoid: [
+          "A stack around the blocks of a Section, which stacks them itself",
+          "A row of cards, images or charts: use a Grid",
+        ],
+        rules: [
+          'Use a "row" for links and other small blocks.',
+          "A smaller `gap` shows that blocks belong together.",
+        ],
+        example: {
+          type: "Stack",
+          props: {
+            direction: "row",
+          },
+          children: [
+            {
+              type: "SiteLink",
+              props: {
+                to: {
+                  page: "sign-up",
+                },
+                label: "Start free",
+                variant: "default",
+              },
+            },
+            {
+              type: "SiteLink",
+              props: {
+                to: {
+                  page: "pricing",
+                },
+                label: "Compare the plans",
+                variant: "outline",
+              },
+            },
+          ],
+        },
+      },
+      childTypes: [
+        "Alert",
+        "AssetFrame",
+        "AutoChart",
+        "Card",
+        "Heading",
+        "Image",
+        "RichText",
+        "SiteLink",
+        "Stack",
+        "Text",
+      ],
+    },
+    Text: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary:
+        "One plain paragraph that stands apart from the running text: an introduction or small print.",
+      rendering: "server",
+      props: {
+        text: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          required: true,
+          maxLength: 500,
+          description: "The paragraph, without markup.",
+        },
+        variant: {
+          type: "string",
+          enum: ["lead", "caption"],
+          default: "lead",
+          description: '"lead" is larger than the running text, "caption" is small and quiet.',
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Page", "Section", "Stack", "Card"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Open a page or a part of it with one larger sentence, or end it with a condition in small print.",
+        avoid: [
+          "Running text, a list, or text with a link or emphasis in it: that is RichText",
+          "A heading, or the caption of an image, which goes on an AssetFrame",
+        ],
+        rules: [
+          'Write one "lead" under a heading, not several.',
+          "Markup is not read: a * shows as a *.",
+        ],
+        example: {
+          type: "Text",
+          props: {
+            text: "Know when your container arrives, to the hour.",
+            variant: "lead",
           },
         },
       },
