@@ -6823,6 +6823,11 @@
         "id": "charts-annotations--waterfall-notes",
         "name": "Waterfall Notes",
         "description": "A `WaterfallChart` hands its annotations to the inner bar chart: a row note, a note, a line."
+      },
+      {
+        "id": "charts-annotations--parent-sized-height",
+        "name": "Parent Sized Height",
+        "description": "A chart that takes its parent's height keeps taking it when annotations or analytics wrap it, and the narrow-tier key shares that height. A chart sized by its aspect ratio keeps that size."
       }
     ],
     "block": null,
