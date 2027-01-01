@@ -56,6 +56,10 @@ export const WholePage: Story = {
       "#/contact",
     );
     await expect(canvasElement.querySelector(".animate-in")).toBeNull();
+    // The text of a hero starts where the sections under it start.
+    const start = (name: string) =>
+      Math.round(canvas.getByRole("heading", { name }).getBoundingClientRect().left);
+    await expect(start("Arrival times you can plan with")).toBe(start("What you get"));
   },
 };
 

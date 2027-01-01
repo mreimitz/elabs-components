@@ -368,3 +368,41 @@ export const PhoneMenu: Story = {
     await expect(trigger).toHaveFocus();
   },
 };
+
+/**
+ * A long navigation wraps and makes the sticky header taller. What the keyboard reaches on the way
+ * back up is still clear of it (WCAG 2.4.11).
+ */
+export const LongNavigation: Story = {
+  decorators: [
+    (Story) => (
+      <div className="w-3xl">
+        <Story />
+      </div>
+    ),
+  ],
+  render: () =>
+    site({
+      surface: frame({
+        items: ["Forecasts", "Plans", "Ports", "Customers", "Careers", "Partners", "Help"].map(
+          (label) => toPage(`${label} and more`, label.toLowerCase()),
+        ),
+      }),
+    }),
+  play: async ({ canvasElement }) => {
+    const header = canvasElement.querySelector("header")!;
+    const main = canvasElement.querySelector("main")!;
+    // Two rows at least, or this story shows nothing.
+    await expect(header.getBoundingClientRect().height).toBeGreaterThan(80);
+    for (const link of main.querySelectorAll("a")) {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      link.focus();
+      await expect(link, link.textContent!).toHaveFocus();
+      await expect(link.getBoundingClientRect().top, link.textContent!).toBeGreaterThanOrEqual(
+        header.getBoundingClientRect().bottom,
+      );
+    }
+    (document.activeElement as HTMLElement).blur();
+    window.scrollTo(0, 0);
+  },
+};

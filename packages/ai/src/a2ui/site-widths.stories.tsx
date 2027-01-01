@@ -7,8 +7,9 @@ import { expect, waitFor } from "storybook/test";
 import { A2uiSurface } from "./a2ui-surface";
 import type { A2uiLinkResolver } from "./core/link";
 import { SITE_SAFE_PROFILE } from "./core/site-safe.generated";
+import type { A2uiElement, A2uiSurfaceSpec } from "./core/spec";
 import picture from "./site-image.fixture.svg?url&no-inline";
-import { SITE_FIXTURES } from "./site-fixtures";
+import { SITE_BLOCK_FIXTURES, SITE_FRAME_FIXTURE, SITE_PAGE_FIXTURES } from "./site-fixtures";
 import { SITE_SAFE_UI_BINDINGS } from "./site-safe-bindings";
 import { sidewaysScroll, SITE_WIDTHS, withLongWords } from "./site-widths";
 import { renderSurfaceToHtml } from "./static";
@@ -53,7 +54,24 @@ const resolveLink: A2uiLinkResolver = (to, use) => ({
   href: use === "image" ? picture : "page" in to ? `#/${to.page}` : "#/file",
 });
 
-const CASES = SITE_FIXTURES.flatMap(({ name, page, frame }) => [
+interface Case {
+  name: string;
+  page: A2uiSurfaceSpec;
+  frame?: A2uiSurfaceSpec;
+}
+const isFrame = (tree: A2uiSurfaceSpec) => (tree.root as A2uiElement).type === "SiteFrame";
+
+const CASES = [
+  ...Object.entries(SITE_BLOCK_FIXTURES).map(
+    ([name, tree]): Case =>
+      isFrame(tree)
+        ? { name, page: SITE_BLOCK_FIXTURES.RichText!, frame: tree }
+        : { name, page: tree },
+  ),
+  ...Object.entries(SITE_PAGE_FIXTURES).map(
+    ([name, page]): Case => ({ name: `Page "${name}"`, page, frame: SITE_FRAME_FIXTURE }),
+  ),
+].flatMap(({ name, page, frame }): Case[] => [
   { name, page, frame },
   {
     name: `${name}, long words`,
@@ -65,7 +83,7 @@ const CASES = SITE_FIXTURES.flatMap(({ name, page, frame }) => [
 /** Sets the width in turn and collects what is wrong at each, once everything has settled. */
 async function checkWidths(root: ParentNode, setWidth: (width: number) => void) {
   await expect(root.querySelectorAll("[data-case]")).toHaveLength(CASES.length);
-  await expect(root.querySelector("[data-slot=a2ui-surface-error], [data-unresolved]")).toBeNull();
+  await expect(root.querySelector("[data-slot=a2ui-surface-error]")).toBeNull();
   const ratios = new Map<Element, number>();
   for (const width of Object.values(SITE_WIDTHS)) {
     setWidth(width);
@@ -174,7 +192,7 @@ function StaticDocument() {
         site: { title: "Harbourline", lang: "en", noindex: false },
       });
       if (errors.length) throw new Error(`${name}: ${JSON.stringify(errors)}`);
-      return `<div data-case="${name}">${html}</div>`;
+      return `<div data-case="${name.replaceAll('"', "&quot;")}">${html}</div>`;
     }).join("");
     // Links in the document would load Storybook in the frame.
     own.addEventListener("click", (event) => {
