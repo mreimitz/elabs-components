@@ -49,6 +49,10 @@ export const Default: Story = {
     await expect(
       canvasElement.querySelector('[data-slot="storefront-overview-activity"]'),
     ).toBeVisible();
+    // The chart stays inside its card, above the source line.
+    const card = canvasElement.querySelector('[data-slot="storefront-overview-revenue"]')!;
+    const plot = card.querySelector("[data-chart-breakpoint]")!;
+    await expect(Math.round(plot.getBoundingClientRect().height)).toBe(240);
     // R1 active state: the current route is lit, an unrelated one is not.
     await expect(canvasElement.querySelector('a[href="/"]')).toHaveAttribute("data-active", "true");
     await expect(canvasElement.querySelector('a[href="/orders"]')).toHaveAttribute(
