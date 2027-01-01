@@ -166,6 +166,9 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // e.g. "Sources 3 items") and its default empty-state copy.
   "ui.contextRail.sectionCount": { one: "{count} item", other: "{count} items" },
   "ui.contextRail.empty": "No sections",
+  "ui.contextRail.description": "Displays the context rail’s expanded content.",
+  "ui.commandTrigger.label": "Search",
+  "ui.skipLink.label": "Skip to main content",
   // SideDock's resize handle — its sr-only label and its live width readout.
   "ui.sideDock.resize": "Resize",
   "ui.sideDock.widthValue": { one: "{size} pixel", other: "{size} pixels" },
