@@ -22,6 +22,8 @@ export type { AxisSpec } from "./chart-spec";
 export type { ChartLabelsSpec } from "./chart-spec";
 // Highlight — #674
 export type { ChartSpecFillBetween, ChartSpecHighlight } from "./chart-spec";
+// View — #678
+export type { ChartSpecView, ChartSpecWindow } from "./chart-spec";
 // Waterfall tones — #679
 export type { ChartSpecStepTones } from "./chart-spec";
 // Selection chrome — RM-145

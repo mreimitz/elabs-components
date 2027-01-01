@@ -9,7 +9,7 @@ import { Fragment, type SVGProps } from "react";
 import { Badge } from "@elabs-ai/components-ui";
 import { Bug, ChevronRight, Sparkles, TriangleAlert, Wrench } from "lucide-react";
 import { releasesCopy as copy } from "../../content/copy";
-import type { NoteKind, ReleaseNote } from "../../lib/releases";
+import type { NoteKind, ReleaseNote } from "../../lib/release-links";
 import { InlineText, NoteDetail } from "./note-text";
 
 export interface NoteRowData extends Pick<ReleaseNote, "id" | "kind" | "lead" | "detail"> {

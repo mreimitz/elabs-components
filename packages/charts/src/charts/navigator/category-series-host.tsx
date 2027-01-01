@@ -90,6 +90,7 @@ export function CategorySeriesNavigatorHost({
       "bottom",
       BAND_LABEL_LINE_HEIGHT,
     ),
+    { minRows: 2 },
   );
   const thickness = useCategoryStripThickness(state);
   // A caller's own `xDomain` (or a facet's) wins — the strip and zoom never fight it.

@@ -3,7 +3,7 @@
  * jsdom has no canvas, so `useTextMeasurerOf` answers with its per-character estimate.
  */
 import { act, cleanup, render } from "@testing-library/react";
-import { Profiler, type ReactElement, type ReactNode } from "react";
+import { cloneElement, Profiler, type ReactElement, type ReactNode } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,6 +15,17 @@ vi.mock("./chart-parent-size", () => ({
   }: {
     children: (box: { width: number; height: number }) => ReactNode;
   }) => children({ ...size }),
+}));
+// The strip, showing only the insets it was handed.
+vi.mock("./navigator/chart-navigator", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./navigator/chart-navigator")>()),
+  ChartNavigator: ({ inset }: { inset?: { start?: number; end?: number } }) => (
+    <i data-testid="strip">{`${inset?.start}/${inset?.end}`}</i>
+  ),
+}));
+vi.mock("./layout-size", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./layout-size")>()),
+  useLayoutMeasure: () => [() => {}, { ...size }],
 }));
 
 import { Area } from "./area";
@@ -29,6 +40,7 @@ import { resolveCartesianMargin } from "./chart-margin";
 import { ComposedChart } from "./composed-chart";
 import { Line } from "./line";
 import { LineChart } from "./line-chart";
+import type { NavigatorWindow } from "./navigator/types";
 import { Scatter } from "./scatter";
 import { ScatterChart } from "./scatter-chart";
 import { StaticChartPreviewProvider } from "./static-chart-preview-provider";
@@ -236,20 +248,23 @@ describe("the room", () => {
   });
 
   it.each(["line", "bar", "candlestick"])("is followed by the navigator strip (%s)", (name) => {
-    const strip = (format: (value: number) => string) => {
+    const defaultWindow: NavigatorWindow =
+      name === "bar"
+        ? { kind: "index", start: 0, end: 4 }
+        : { kind: "time", start: ROWS[0]!.date, end: ROWS[4]!.date };
+    const stripInsets = (format: (value: number) => string) => {
       const chart = (CHARTS[name] as Chart)(<YAxis formatValue={format} />);
-      const { container } = render({ ...chart, props: { ...chart.props, navigator: true } });
-      const slot = container.querySelector<HTMLElement>('[data-slot="chart-navigator"]');
-      const found = slot?.outerHTML ?? "";
+      const { getByTestId } = render(
+        cloneElement(chart as ReactElement<{ defaultWindow?: NavigatorWindow }>, { defaultWindow }),
+      );
+      const insets = getByTestId("strip").textContent;
       cleanup();
-      return { found, left: latest().left };
+      return insets;
     };
-    const narrow = strip(String);
-    const widened = strip(wide);
-    expect(narrow.left).toBe(40);
-    expect(widened.left).toBeGreaterThan(40);
-    expect(narrow.found).toContain("40px");
-    expect(widened.found).toContain(`${widened.left}px`);
+    expect(stripInsets(String)).toBe("40/40");
+    const insets = stripInsets(wide);
+    expect(latest().left).toBeGreaterThan(40);
+    expect(insets).toBe(`${latest().left}/40`);
   });
 });
 

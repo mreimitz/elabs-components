@@ -2,8 +2,8 @@
 // and the start page (version-note.tsx). main.ts reads the facts from disk; this file stays free
 // of Node and DOM APIs because the browser bundles it too.
 
-/** Where the label leads. Change it here when the release notes get a page of their own. */
-export const RELEASE_NOTES_URL = "https://github.com/mreimitz/elabs-components/releases";
+/** Where the label leads: the release notes page of this Storybook (stories/Release-Notes.mdx). */
+export const RELEASE_NOTES_URL = "./?path=/docs/docs-release-notes--docs";
 
 /**
  * Changes waiting for the next release, judged as release.yml does: any note in `.changeset`
