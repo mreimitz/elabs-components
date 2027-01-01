@@ -1011,13 +1011,63 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
 }: TimeSeriesChartInnerProps) {
   const staticPreview = useStaticChartPreview();
 
+  // RM-118: shadow `lines` with the toggled-off series filtered out, BEFORE
+  // the value-axis domain below is computed — every calculation past this
+  // point already reads a variable named `lines`, so filtering it here once
+  // is the whole seam (mirrors RM-120's facet transform on `children`).
+  const lines = useMemo(
+    () =>
+      hiddenKeys && hiddenKeys.size > 0
+        ? linesProp.filter((line) => !hiddenKeys.has(line.dataKey))
+        : linesProp,
+    [linesProp, hiddenKeys],
+  );
+
+  // A stacked area sizes its axis from the stack, over the same bands `Area`
+  // draws (#664). `stackRows` are the rows stacked TOGETHER: a brushed slice
+  // still reads the full stack, whose `"wiggle"` baseline depends on every row.
+  const areaStack = useAreaStackConfig();
+  const areaStacker = useMemo(() => areaStack?.createStacker(lines), [areaStack, lines]);
+  const areaStackOffset = areaStack?.offset;
+
   // ChartMultiples — RM-120: a facet panel supplies DEFAULTS — the shared x
   // extent, the panel's value domain/ticks, axis visibility, a muted baseline
   // and synced hover. An explicit prop on this chart or its children wins.
-  const facet = useChartFacetScope();
+  const panelScope = useChartFacetScope();
+  // Only this chart knows how it stacks, so it tells the grid what a panel's rows
+  // cover on the primary axis. A baseline is drawn at its raw value, which has a
+  // place only on the running-total axis.
+  const reportStackExtent = panelScope?.onStackExtent;
+  const facetPanelKey = panelScope?.panelKey;
+  const facetBaselineKey = panelScope?.baselineKey;
+  const facetStackExtentOf = useMemo(() => {
+    if (!reportStackExtent || !areaStacker) return undefined;
+    const primaryLines = groupLinesByYAxisId(lines).get(DEFAULT_Y_AXIS_ID) ?? [];
+    if (primaryLines.length === 0) return undefined;
+    const keys = primaryLines.map((line) => line.dataKey);
+    if (areaStackOffset === "none" && facetBaselineKey) keys.push(facetBaselineKey);
+    return (rows: Record<string, unknown>[]): [number, number] | null =>
+      areaStackOffset === "expand"
+        ? [0, 1]
+        : (areaStackValueExtent(rows, keys, areaStacker(rows)) ?? null);
+  }, [areaStackOffset, areaStacker, facetBaselineKey, lines, reportStackExtent]);
+  // A server render has no effect to report in, so there the chart resolves the
+  // grid's scale itself, while it renders (#647).
+  const resolveStackScale = panelScope?.resolveStackScale;
+  const stillStackScale = useMemo(
+    () => (facetStackExtentOf ? resolveStackScale?.(facetStackExtentOf) : undefined),
+    [facetStackExtentOf, resolveStackScale],
+  );
+  const facet = useMemo(
+    () =>
+      panelScope && stillStackScale
+        ? { ...panelScope, yDomain: stillStackScale.domain, yTicks: stillStackScale.ticks }
+        : panelScope,
+    [panelScope, stillStackScale],
+  );
   const hoverLink = useChartHoverLink();
   const facetHoverLinked = facet?.onHoverCategory != null && hoverLink === null;
-  const scopedChildren = useFacetScopedChildren(childrenProp);
+  const scopedChildren = useFacetScopedChildren(childrenProp, { scope: facet });
   const children = useMemo(
     () =>
       facetHoverLinked ? (
@@ -1071,28 +1121,10 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   const innerWidth = Math.max(0, width - margin.left - margin.right);
   const innerHeight = Math.max(0, height - margin.top - margin.bottom);
 
-  // RM-118: shadow `lines` with the toggled-off series filtered out, BEFORE
-  // the value-axis domain below is computed — every calculation past this
-  // point already reads a variable named `lines`, so filtering it here once
-  // is the whole seam (mirrors RM-120's facet transform on `children`).
-  const lines = useMemo(
-    () =>
-      hiddenKeys && hiddenKeys.size > 0
-        ? linesProp.filter((line) => !hiddenKeys.has(line.dataKey))
-        : linesProp,
-    [linesProp, hiddenKeys],
-  );
-
   // Analytics — RM-138 / RM-139: extents to include, a forecast's horizon, replaced measures.
   const analyticsExtents = useAnalyticsExtents();
   const analyticsHorizonX = useAnalyticsHorizonX();
   const analyticsReplaced = useAnalyticsReplacedKeys();
-  // A stacked area sizes its axis from the stack, over the same bands `Area`
-  // draws (#664). `stackRows` are the rows stacked TOGETHER: a brushed slice
-  // still reads the full stack, whose `"wiggle"` baseline depends on every row.
-  const areaStack = useAreaStackConfig();
-  const areaStacker = useMemo(() => areaStack?.createStacker(lines), [areaStack, lines]);
-  const areaStackOffset = areaStack?.offset;
   const resolveYDomain = useCallback(
     (
       sourceData: Record<string, unknown>[],
@@ -1379,21 +1411,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   const hasValueAxisConfigs = Object.keys(valueAxisConfigs).length > 0;
   const valueAxisData = xDomain && !yDomainFromAllRows ? visiblePlotData : data;
   const areaBandOf = useMemo(() => areaStacker?.(plotData), [areaStacker, plotData]);
-  // ChartMultiples: only this chart knows how it stacks, so it tells the grid what
-  // the primary axis has to cover. A baseline is drawn at its raw value, which has a
-  // place only on the running-total axis.
-  const reportStackExtent = facet?.onStackExtent;
-  const facetPanelKey = facet?.panelKey;
-  const facetBaselineKey = facet?.baselineKey;
-  const facetStackExtent = useMemo(() => {
-    if (!reportStackExtent || !areaStacker) return undefined;
-    const primaryLines = groupLinesByYAxisId(lines).get(DEFAULT_Y_AXIS_ID) ?? [];
-    if (primaryLines.length === 0) return undefined;
-    if (areaStackOffset === "expand") return [0, 1] as const;
-    const keys = primaryLines.map((line) => line.dataKey);
-    if (areaStackOffset === "none" && facetBaselineKey) keys.push(facetBaselineKey);
-    return areaStackValueExtent(data, keys, areaStacker(data));
-  }, [areaStackOffset, areaStacker, data, facetBaselineKey, lines, reportStackExtent]);
+  const facetStackExtent = useMemo(() => facetStackExtentOf?.(data), [data, facetStackExtentOf]);
   const facetStackLow = facetStackExtent?.[0];
   const facetStackHigh = facetStackExtent?.[1];
   useLayoutEffect(() => {

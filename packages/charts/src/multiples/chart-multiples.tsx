@@ -26,6 +26,7 @@ import { cn, mergeRefs, useLocale } from "@elabs-ai/components-ui";
 import {
   StaticChartWidthScope,
   isCaptureWindow,
+  useStaticFirstRender,
   useStaticChartWidth,
 } from "../charts/static-chart-preview-context";
 import type { ChartAnnotation } from "../charts/annotations/annotation-types";
@@ -371,6 +372,10 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
       }),
     [],
   );
+  const scaleOptions = useMemo(
+    () => ({ y: yMode, rangeRounding, tickTarget: panelTickTarget, yDomain }),
+    [yMode, rangeRounding, panelTickTarget, yDomain],
+  );
   const panelScales = useMemo(
     () =>
       computeFacetScales(
@@ -384,21 +389,27 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
             baselineKey && keys !== scaleKeys ? [...keys, baselineKey] : keys,
           );
         }),
-        { y: yMode, rangeRounding, tickTarget: panelTickTarget, yDomain },
+        scaleOptions,
       ),
-    [
-      panelTickTarget,
-      visible,
-      stackExtents,
-      scaleKeys,
-      valueKeyOf,
-      bySeries,
-      panelsProp,
-      baselineKey,
-      yMode,
-      rangeRounding,
-      yDomain,
-    ],
+    [scaleOptions, visible, stackExtents, scaleKeys, valueKeyOf, bySeries, panelsProp, baselineKey],
+  );
+  // Still mode (#647): server HTML never gets a report, so each stacked chart works
+  // out the same scales while it renders, over every panel's rows. Not for
+  // `{ series: true }`, where a panel's chart does not draw the other panels' series.
+  const stillFirstRender = useStaticFirstRender();
+  const stackScaleResolvers = useMemo(
+    () =>
+      stillFirstRender && (panelsProp || !bySeries)
+        ? visible.map(
+            (_, index): ChartFacetScopeValue["resolveStackScale"] =>
+              (extentOf) =>
+                computeFacetScales(
+                  visible.map((panel) => extentOf(panel.data)),
+                  scaleOptions,
+                )[index],
+          )
+        : undefined,
+    [stillFirstRender, panelsProp, bySeries, visible, scaleOptions],
   );
   const sharedXDomain = useMemo<[Date, Date] | undefined>(() => {
     const extents = visible.map((panel) => timeExtent(panel.data, xDataKey));
@@ -468,6 +479,7 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
           hoverCategory: syncHover ? hoverCategory : undefined,
           onHoverCategory: syncHover ? reporters.get(panel.key) : undefined,
           onStackExtent: reportStackExtent,
+          resolveStackScale: stackScaleResolvers?.[index],
         };
         let hovered: ChartMultiplesHover<T> | undefined;
         if (hoverCategory !== null) {
