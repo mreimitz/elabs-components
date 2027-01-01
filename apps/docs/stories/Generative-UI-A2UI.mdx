@@ -246,11 +246,11 @@ if (result.ok) await save(stamped);
 
 `profileVersion` is the version of the profile's rules, not of the package:
 
-| Part  | Goes up when                                                                        |
-| ----- | ----------------------------------------------------------------------------------- |
-| Major | Some tree that validated before no longer does.                                     |
-| Minor | Every tree that validated before still does, and some new ones do too.              |
-| Patch | The same trees validate. Only words changed, such as a description or the guidance. |
+| Part  | Goes up when                                                                   |
+| ----- | ------------------------------------------------------------------------------ |
+| Major | Some tree that validated before no longer does.                                |
+| Minor | Every tree that validated before still does, and some new ones do too.         |
+| Patch | The same trees validate: new words, or a block or prop that is now deprecated. |
 
 A tree with an older stamp is checked against the current rules. A newer major version is refused
 as `unsupported-version`, another profile's name as `wrong-profile`. `stampProfileVersion` leaves
@@ -260,6 +260,32 @@ optional and not checked.
 The same contract ships as JSON Schema, `@elabs-ai/components-ai/a2ui/site-safe.schema.json`.
 From a terminal, use `brand-ui a2ui catalog --profile site-safe`, and the same flag on `schema`
 and `validate`.
+
+### Before you upgrade: what a new version breaks
+
+`brand-ui a2ui diff` compares two versions of a profile and marks every change as breaking or
+not for the trees you have stored. Every release ships one file per `profileVersion` in
+`@elabs-ai/components-ai/schemas/profiles/`. Run the new CLI against the file you have installed:
+
+```bash
+npx @elabs-ai/components-cli@latest a2ui diff \
+  node_modules/@elabs-ai/components-ai/schemas/profiles/site-safe.1.0.0.json site-safe
+```
+
+It exits with 1 when something breaks, and `--json` prints the list as data. In code, call
+`diffA2uiProfiles(from, to)` from `@elabs-ai/components-ai/a2ui/core`.
+
+- **Breaking** means that some tree which validated before no longer does. A change that nothing
+  proves harmless counts as breaking too, such as a pattern replaced by another, and the message
+  says so.
+- **Which pages are affected** is a question for the validator: run `a2ui validate` of the new
+  version over each stored tree. A removed block is reported as `unknown-type` with its path, and
+  `A2uiSurface` shows an error instead of drawing the page without it.
+- **A deprecated block** has `status: "deprecated"` and `replacedBy` in the catalog. It stays valid
+  and drawn, with a `deprecated-type` warning that names the replacement.
+- **Migration.** No released version has broken a tree, so there is nothing to migrate yet. The
+  first breaking version brings a pure `migrateTree(tree, from, to)` beside the validator, in
+  `packages/ai/src/a2ui/core/`. It will rewrite stored JSON, not source code.
 
 ### Links and assets that do not exist
 
