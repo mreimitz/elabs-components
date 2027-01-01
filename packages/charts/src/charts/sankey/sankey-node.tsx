@@ -12,6 +12,14 @@ import { isPaletteFill, makeSeriesPattern, seriesPatternId } from "../series-pat
 import { useHighDecorationOf } from "../use-high-decoration";
 import { useTextMeasurerOf } from "../use-text-measurer";
 import { type SankeyLinkDatum, type SankeyNodeDatum, useSankey } from "./sankey-context";
+import {
+  EDGE_PAD,
+  fitSankeyLabels,
+  isCompactSankey,
+  LABEL_SIDE_GAP,
+  NAME_WIDTH_SCALE,
+  roomAboveNode,
+} from "./sankey-label-room";
 import { sankeyNodeColors } from "./sankey-link";
 import { useChartTranslate } from "../chart-messages";
 
@@ -87,18 +95,39 @@ interface AnimatedNodeProps {
 
 export type SankeyLabelPlacement = "left" | "right" | "above";
 
-/** Gap between a node's edge and its side label (px). */
-const LABEL_SIDE_GAP = 12;
 /** Gap between a node's top and an `above` label's baseline block (px). */
 const LABEL_ABOVE_GAP = 6;
-/**
- * The name label paints at 13px while the shared measurer probes the 12px
- * `text-meta` rung — scale the measured width up so the fit test never
- * under-reserves.
- */
-const NAME_WIDTH_SCALE = 13 / 12;
 /** Minimum horizontal breathing room between two neighbouring labels (px). */
 const LABEL_COLLISION_PAD = 6;
+
+/** Where a node's two label lines are drawn. */
+function labelPosition(
+  node: { x: number; y: number; width: number; height: number },
+  placement: SankeyLabelPlacement,
+  valueVisible: boolean,
+  lineHeightPx: number,
+) {
+  const { x, y, width, height } = node;
+  const isAbove = placement === "above";
+  // Beside: name on the node's centre line, value one line below. Above: the
+  // value hugs the node top and the name stacks one line over it (name alone
+  // when the value was dropped for lack of room).
+  const valueY = isAbove ? y - LABEL_ABOVE_GAP - lineHeightPx / 2 : y + height / 2 + lineHeightPx;
+  return {
+    labelX: isAbove
+      ? x + width / 2
+      : placement === "left"
+        ? x - LABEL_SIDE_GAP
+        : x + width + LABEL_SIDE_GAP,
+    textAnchor: isAbove
+      ? ("middle" as const)
+      : placement === "left"
+        ? ("end" as const)
+        : ("start" as const),
+    valueY,
+    nameY: isAbove ? (valueVisible ? valueY - lineHeightPx : valueY) : y + height / 2,
+  };
+}
 
 function AnimatedNode({
   x,
@@ -134,18 +163,13 @@ function AnimatedNode({
   const valueEnter = transitionWithDelay(enterTransition, valueLabelDelaySec);
   const isLeftSide = labelPlacement === "left";
   const isAbove = labelPlacement === "above";
-  const labelX = isAbove
-    ? x + width / 2
-    : isLeftSide
-      ? x - LABEL_SIDE_GAP
-      : x + width + LABEL_SIDE_GAP;
+  const { labelX, textAnchor, nameY, valueY } = labelPosition(
+    { x, y, width, height },
+    labelPlacement,
+    valueVisible,
+    lineHeightPx,
+  );
   const labelInitialX = isAbove ? labelX : isLeftSide ? x + 8 : x + width - 8;
-  const textAnchor = isAbove ? "middle" : isLeftSide ? "end" : "start";
-  // Beside: name on the node's centre line, value one line below. Above: the
-  // value hugs the node top and the name stacks one line over it (name alone
-  // when the value was dropped for lack of room).
-  const valueY = isAbove ? y - LABEL_ABOVE_GAP - lineHeightPx / 2 : y + height / 2 + lineHeightPx;
-  const nameY = isAbove ? (valueVisible ? valueY - lineHeightPx : valueY) : y + height / 2;
   const nodeOpacity = isFaded ? fadedOpacity : 1;
   // The value label used to sit at a permanent 0.6 alpha with no halo — the
   // combination that fails contrast (#276). HaloText's stroke does the
@@ -434,8 +458,67 @@ export function SankeyNode({
         top: node.y0 ?? 0,
         nameWidth: measure(node.name) * NAME_WIDTH_SCALE,
         labelWidth,
+        nameText: node.name,
+        columnIndex,
       };
     });
+
+    if (isCompactSankey(width)) {
+      // Below the wide tier (#690): shorten each name to its room, then leave out
+      // what would still touch another label. The widest flows are kept first.
+      const byFlow = plans
+        .map((_, index) => index)
+        .sort((a, b) => (plans[b]?.displayValue ?? 0) - (plans[a]?.displayValue ?? 0));
+      // A dropped value moves an `above` name down a line, so fit again after one.
+      for (let settled = false; !settled; ) {
+        settled = true;
+        const drawn = (["name", "value"] as const).flatMap((part) =>
+          byFlow.flatMap((index) => {
+            const plan = plans[index];
+            const node = nodes[index];
+            const visible = part === "name" ? plan?.nameVisible : plan?.valueVisible;
+            return plan && node && visible ? [{ part, plan, node }] : [];
+          }),
+        );
+        const texts = fitSankeyLabels(
+          drawn.map(({ part, plan, node }) => {
+            const x = node.x0 ?? 0;
+            const y = node.y0 ?? 0;
+            const box = { x, y, width: (node.x1 ?? x) - x, height: (node.y1 ?? y) - y };
+            const at = labelPosition(box, plan.labelPlacement, plan.valueVisible, lineHeightPx);
+            const isOuter = plan.columnIndex === 0 || plan.columnIndex === columns.length - 1;
+            const side = plan.labelPlacement === "left" ? margin.left : margin.right;
+            return {
+              text: part === "name" ? node.name : valueText(plan.displayValue),
+              room:
+                plan.labelPlacement === "above"
+                  ? roomAboveNode(columns, plan.columnIndex)
+                  : isOuter
+                    ? side - LABEL_SIDE_GAP - EDGE_PAD
+                    : Number.POSITIVE_INFINITY,
+              x: at.labelX,
+              y: part === "name" ? at.nameY : at.valueY,
+              anchor: at.textAnchor,
+              scale: part === "name" ? NAME_WIDTH_SCALE : 1,
+              fixed: part === "value",
+            };
+          }),
+          measure,
+          lineHeightPx,
+        );
+        for (const [i, { part, plan }] of drawn.entries()) {
+          const text = texts[i];
+          if (part === "name") {
+            plan.nameText = text ?? plan.nameText;
+            if (text === null) plan.nameVisible = false;
+          } else if (text === null) {
+            plan.valueVisible = false;
+          }
+          if (text === null) settled = false;
+        }
+      }
+      return plans;
+    }
 
     // Two `above` labels in neighbouring columns can still collide with each
     // other: drop both value lines first, then the later name if still needed.
@@ -466,6 +549,9 @@ export function SankeyNode({
   }, [
     nodes,
     links,
+    width,
+    margin.left,
+    margin.right,
     innerWidth,
     columns,
     clearanceAbove,
@@ -495,8 +581,11 @@ export function SankeyNode({
 
         const isConnected = isNodeConnected(index);
         const isFaded = isAnyHovered && !isConnected;
-        const { labelPlacement, nameVisible, valueVisible, displayValue } = labelPlans[index] ?? {
+        const { labelPlacement, nameText, nameVisible, valueVisible, displayValue } = labelPlans[
+          index
+        ] ?? {
           labelPlacement: "right" as const,
+          nameText: node.name,
           nameVisible: false,
           valueVisible: false,
           displayValue: 0,
@@ -537,7 +626,7 @@ export function SankeyNode({
             // By position: two nodes may share a name.
             key={`node-${index}`}
             lineHeightPx={lineHeightPx}
-            name={node.name}
+            name={nameText}
             nameVisible={nameVisible}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
