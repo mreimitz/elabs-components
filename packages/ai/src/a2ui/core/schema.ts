@@ -151,6 +151,21 @@ function slotSchema(slot: A2uiSlotSchema, parent: string, catalog: A2uiCatalogSc
   };
 }
 
+/** `requiredUnless` as keywords of the `props` object: the prop is there, or the other is true. */
+const requiredUnlessKeywords = (props: Record<string, A2uiPropSchema>): JsonSchema[] =>
+  Object.entries(props).flatMap(([name, { requiredUnless: unless }]) =>
+    unless === undefined
+      ? []
+      : [
+          {
+            anyOf: [
+              { required: [name] },
+              { required: [unless], properties: { [unless]: { const: true } } },
+            ],
+          },
+        ],
+  );
+
 function elementSchema(
   type: string,
   entry: A2uiCatalogTypeSchema,
@@ -164,9 +179,15 @@ function elementSchema(
   const required = [...Object.entries(entry.props), ...Object.entries(slots)]
     .filter(([, p]) => p.required)
     .map(([name]) => name);
+  const between = [
+    ...((bindingKeywords(entry.binding).allOf as JsonSchema[] | undefined) ?? []),
+    ...requiredUnlessKeywords(entry.props),
+  ];
   // A nested data field is missed only when the prop around it is there.
   const needsProps =
-    required.length > 0 || entry.binding?.required?.some((path) => !path.includes("."));
+    required.length > 0 ||
+    Object.values(entry.props).some((p) => p.requiredUnless !== undefined) ||
+    entry.binding?.required?.some((path) => !path.includes("."));
   const properties: JsonSchema = {
     type: { const: type },
     id: {
@@ -180,7 +201,7 @@ function elementSchema(
         ...Object.entries(slots).map(([n, s]) => [n, slotSchema(s, type, catalog)]),
       ]),
       ...(required.length ? { required } : {}),
-      ...bindingKeywords(entry.binding),
+      ...(between.length ? { allOf: between } : {}),
       additionalProperties: false,
     },
     on: {
@@ -238,6 +259,8 @@ export function buildA2uiProfileSchema(
  * deep a recursive structure nests (`A2UI_MAX_DEPTH`): a host that checks untrusted trees
  * with the published schema alone needs its own depth limit first. Nor can it see a repeated
  * element `id`, or whether a page, an anchor, an asset, a table or a view exists (`refersTo`).
+ * It sees rich text through one pattern, which lets a few texts pass that the parser refuses
+ * (`rich-text.ts`).
  */
 export function buildA2uiSurfaceSchema(
   catalog: A2uiCatalogSchema,

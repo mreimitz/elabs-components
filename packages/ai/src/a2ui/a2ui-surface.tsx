@@ -74,13 +74,15 @@ export type A2uiSurfaceProps = Omit<ComponentProps<"div">, "children" | "onError
   /** No surface yet (fetch-then-show) — forces the skeleton. */
   loading?: boolean;
   /**
-   * Where the pages and assets of a stored page are: `SiteLink` asks for the address of a `to`
-   * with a `page` or an `asset`. Keep the function stable between renders (`useCallback`).
+   * Where the pages and assets of a stored page are: a link asks for the address of a `page` or
+   * an `asset`, and an image for that of its file (second argument `"image"`). Keep the function
+   * stable between renders (`useCallback`).
    */
   resolveLink?: A2uiLinkResolver;
   /**
    * Fires once per settled, invalid surface with the validation errors. A valid one reports each
-   * link it had to draw as plain text, as one `unresolved-link` with the path of its target.
+   * link it had to draw as plain text, as one `unresolved-link` with the path of its target, and
+   * each image without an address as one `unresolved-image`.
    */
   onError?: (errors: A2uiError[]) => void;
   /** Replace the default skeleton (shown before the first paint while pending). */
@@ -272,8 +274,8 @@ function toFrame(validation: A2uiValidation, catalog: A2uiCatalog, pending: bool
 }
 
 /**
- * The path of `target` in `value`, by identity: a link hands back the very `to` object of the
- * tree, whatever list or prop it sits in. `node` is the element around it.
+ * The path of `target` in `value`: a link hands back the very `to` object of the tree, whatever
+ * list or prop it sits in, and rich text its string. `node` is the element around it.
  */
 function pathOf(
   value: unknown,
@@ -392,15 +394,15 @@ export const A2uiSurface = forwardRef<HTMLDivElement, A2uiSurfaceProps>(function
       ...(pending
         ? {}
         : {
-            onUnresolved: (to, reason) => {
-              const { path, node } = pathOf(shownRoot, to, "root") ?? {
+            onUnresolved: (value, reason, code = "unresolved-link") => {
+              const { path, node } = pathOf(shownRoot, value, "root") ?? {
                 path: "root",
                 node: "root",
               };
               const key = JSON.stringify([path, reason]);
               if (reportedLinksRef.current.has(key)) return;
               reportedLinksRef.current.add(key);
-              onErrorRef.current?.([{ path, node, code: "unresolved-link", message: reason }]);
+              onErrorRef.current?.([{ path, node, code, message: reason }]);
             },
           }),
     }),

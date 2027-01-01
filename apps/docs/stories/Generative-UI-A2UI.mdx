@@ -1,6 +1,8 @@
 import { Canvas, Meta } from "@storybook/addon-docs/blocks";
 import * as A2uiStories from "../../../packages/ai/src/a2ui/a2ui-surface.stories";
 import * as SiteLinkStories from "../../../packages/ai/src/a2ui/site-link.stories";
+import * as RichTextStories from "../../../packages/ai/src/a2ui/rich-text.stories";
+import * as SiteImageStories from "../../../packages/ai/src/a2ui/site-image.stories";
 import * as Analytics from "./a2ui-analytics.stories";
 
 <Meta title="Docs/Generative UI (A2UI)" />
@@ -475,6 +477,82 @@ const resolveLink = (to) => {
 In your own block type, use the same schema for a target, `to: { ...A2UI_LINK_TARGET_SCHEMA,
 required: true }`, and render it with `SiteLink`. Without React, `resolveA2uiLink(to, resolveLink)`
 returns the checked `href`, or a reason.
+
+### Images
+
+`Image` shows one image of your app. `src` names an asset, never an address, so a stored page
+cannot load anything from somewhere else.
+
+```json
+{
+  "type": "Image",
+  "props": {
+    "src": { "asset": "ws/team-photo" },
+    "alt": "The team at a whiteboard",
+    "aspectRatio": 1.5,
+    "fit": "cover"
+  }
+}
+```
+
+- **`alt` says what the image shows.** Only an image with `"decorative": true` may leave it out.
+- **`aspectRatio` is required**, from 0.1 to 10. The box has its shape before the image loads, so
+  the page does not move.
+- **The address** comes from the same `resolveLink`, with `"image"` as its second argument. Return
+  the image file there, also when a link to the same asset opens a page about it. The answer is
+  checked like that of a link: a path, a relative address or `https://`, so no `data:` and no `blob:`.
+- **An image without an address** keeps its box and its `alt`, and `onError` gets one
+  `unresolved-image`. A file that does not load looks the same, and is not reported.
+- **A caption or a credit** comes from an `AssetFrame` around the image.
+
+<Canvas of={SiteImageStories.WithCaption} />
+
+An SVG is always drawn in an `<img>`. There a browser runs none of its scripts and loads nothing it
+refers to. That holds only for the `<img>`: opened by its own address, an SVG is a document that can
+run scripts. So serve uploaded files from another origin, or with
+`Content-Security-Policy: sandbox`, before you link to one.
+
+### Rich text
+
+`RichText` is the running text of a page, in a small closed subset of Markdown. `subset` names the
+rules, so a later set of rules cannot change what a stored text means.
+
+```json
+{
+  "type": "RichText",
+  "props": {
+    "subset": "site-markdown-1",
+    "text": "Plans start **free**. See [pricing](page:pricing)."
+  }
+}
+```
+
+| In the subset            | Written as                                                                               |
+| ------------------------ | ---------------------------------------------------------------------------------------- |
+| Paragraphs               | A blank line between them. A single line break is a space.                               |
+| Emphasis and strong text | `*one*` or `_one_`, `**two**` or `__two__`                                               |
+| A list of one level      | `- item` or `1. item`                                                                    |
+| A link                   | `[text](page:pricing#plans)`, `(asset:ws/list)`, `(https://…)` or `(mailto:a@b.example)` |
+| A plain character        | A backslash before it: `\*`, `\<`                                                        |
+
+- **Everything else that reads like markup is refused**: HTML, images, headings, quotes, code,
+  nested lists, link definitions and any other kind of link. Use a block for those.
+- **What is drawn cannot hold HTML.** The validator and the component share one parser, whose result
+  has no place for markup or a raw address. A text that was never checked shows its tags as text.
+- **Links** follow the rules of `SiteLink`: the same targets, the same `resolveLink`, the same
+  `unresolved-link`. With a `context` the validator looks up the pages and assets they name.
+- **The text of a link is plain.** Put emphasis around the link: `**[pricing](page:pricing)**`.
+
+<Canvas of={RichTextStories.Everything} />
+
+JSON Schema checks the text with one regular expression, which cannot parse. It lets through a few
+texts that the validator refuses: a link whose own text has emphasis in it or is blank, text that is
+nothing but markup, and an address that a URL parser refuses or that is too long. They are harmless
+when drawn. Run the validator before you save a page.
+
+In your own block type, use `text: { ...A2UI_RICH_TEXT_SCHEMA, maxLength: 500, required: true }` and
+`src: { ...A2UI_IMAGE_SOURCE_SCHEMA, required: true }`. Without React, `parseA2uiRichText(text)`
+returns the parts of a text, and `resolveA2uiImage(src, resolveLink)` the checked address.
 
 ### Data from your own tables
 

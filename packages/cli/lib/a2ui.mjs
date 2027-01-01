@@ -263,6 +263,7 @@ export function contextProblem(context) {
 
 const propLine = (name, p) => {
   const bits = [shapeText(p)];
+  if (p.requiredUnless) bits.push(`required unless ${p.requiredUnless}`);
   if (p.default !== undefined) bits.push(`default ${JSON.stringify(p.default)}`);
   return `      ${name}${p.required ? "" : "?"}: ${bits.join(" · ")}${p.description ? ` — ${p.description}` : ""}`;
 };

@@ -114,6 +114,14 @@ describe("diffA2uiProfiles", () => {
       ["prop-added Hero.lead"],
     ],
     [
+      "a new prop that is required on a condition",
+      (c) => {
+        hero(c).props.plain = { type: "boolean" };
+        hero(c).props.alt = { type: "text", requiredUnless: "plain" };
+      },
+      ["prop-added Hero.plain", "prop-added Hero.alt"],
+    ],
+    [
       "a prop made required",
       (c) => (prop(c, "tone").required = true),
       ["required-added Hero.tone"],
@@ -410,9 +418,15 @@ describe("diffA2uiProfiles", () => {
     expect(lines(SITE_SAFE_PROFILE, ATLAS_PROFILE)).toEqual(added.map((t) => `type-added ${t}`));
     const narrow = defineSiteProfile(ATLAS_PROFILE, { allow: ["AssetFrame", "atlas:AtlasChart"] });
     expect(lines(ATLAS_PROFILE, narrow)).toEqual(
-      ["AutoChart", "SiteLink", "atlas:AtlasGallery", "atlas:AtlasStory", "atlas:AtlasTile"].map(
-        (t) => `type-removed ${t}`,
-      ),
+      [
+        "AutoChart",
+        "Image",
+        "RichText",
+        "SiteLink",
+        "atlas:AtlasGallery",
+        "atlas:AtlasStory",
+        "atlas:AtlasTile",
+      ].map((t) => `type-removed ${t}`),
     );
     expect(diffA2uiProfiles(narrow, ATLAS_PROFILE).breaking).toBe(false);
 

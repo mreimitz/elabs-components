@@ -278,7 +278,7 @@ describe("what the resolver answers", () => {
     const to = Object.freeze({ page: "pricing", anchor: "plans" });
     const resolve = vi.fn<A2uiLinkResolver>(() => ({ href: "/pricing" }));
     expect(resolveA2uiLink(to, resolve)).toMatchObject({ href: "/pricing#site-plans" });
-    expect(resolve).toHaveBeenCalledWith(to);
+    expect(resolve).toHaveBeenCalledWith(to, "link");
     expect(resolve.mock.calls[0]![0]).not.toBe(to);
     resolveA2uiLink({ external: "https://example.com" }, resolve);
     resolveA2uiLink({ mailto: "a@example.com" }, resolve);
@@ -452,8 +452,11 @@ describe("a target the resolver does not know", () => {
 describe("the profile", () => {
   it("gains a block: a minor step, and every stored page stays valid", () => {
     const { SiteLink: _link, ...rest } = SITE;
-    const Page = { ...SITE.Page!, childTypes: ["AssetFrame", "AutoChart"] };
-    const before = { ...SITE_SAFE_PROFILE, components: { ...rest, Page } };
+    const childTypes = SITE.Page!.childTypes!.filter((type) => type !== "SiteLink");
+    const before = {
+      ...SITE_SAFE_PROFILE,
+      components: { ...rest, Page: { ...SITE.Page!, childTypes } },
+    };
     const { requiredStep, breaking } = diffA2uiProfiles(before, SITE_SAFE_PROFILE);
     expect({ requiredStep, breaking }).toEqual({ requiredStep: "minor", breaking: false });
   });

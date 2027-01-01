@@ -212,7 +212,7 @@ function element(type: string, catalog: A2uiCatalogSchema, r: Random, places: Pl
     }),
   );
   const required = Object.keys(schemas).filter(
-    (name) => schemas[name]!.required || needed.includes(name),
+    (name) => schemas[name]!.required || schemas[name]!.requiredUnless || needed.includes(name),
   );
   const props = fields(schemas, new Set(required), r, places, 0);
   for (const [name, slot] of Object.entries(entry.slots ?? {})) {
@@ -266,7 +266,9 @@ function forbidden(v: unknown, path = "", inData = false): string[] {
     const here = `${path}.${key}`;
     const bad =
       !inData &&
-      (/^(className|css|on[A-Z].*|href|src|url)$/.test(key) ||
+      (/^(className|css|on[A-Z].*|href|url)$/.test(key) ||
+        // An image names its asset in an object, never an address (#642).
+        (key === "src" && typeof item === "string") ||
         (key === "style" && !STYLE_WORDS.includes(item as string)) ||
         (/colou?r$|fill$|stroke$|background/i.test(key) && COLOURS.includes(item as string)));
     // A data row's columns are the author's own names, not props.

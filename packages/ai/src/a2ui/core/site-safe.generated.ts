@@ -107,7 +107,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
           ],
         },
       },
-      childTypes: ["AutoChart"],
+      childTypes: ["AutoChart", "Image"],
     },
     AutoChart: {
       status: "approved",
@@ -3614,6 +3614,90 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
         },
       },
     },
+    Image: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary:
+        "One image of the site, in a box of a fixed shape that is there before the image loads.",
+      rendering: "server",
+      props: {
+        alt: {
+          type: "text",
+          required: false,
+          description:
+            "What the image shows, for a reader who cannot see it. Leave it out of a decorative image.",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          requiredUnless: "decorative",
+          maxLength: 500,
+        },
+        aspectRatio: {
+          type: "number",
+          description: "Width divided by height of the box, such as 1.5.",
+          required: true,
+          minimum: 0.1,
+          maximum: 10,
+        },
+        decorative: {
+          type: "boolean",
+          default: false,
+          description:
+            "The image says nothing the text does not say. A screen reader skips it, also when it has an `alt`.",
+        },
+        fit: {
+          type: "string",
+          enum: ["contain", "cover"],
+          default: "contain",
+          description:
+            '"contain" shows the whole image in the box. "cover" fills the box and may cut the edges off.',
+        },
+        src: {
+          type: "object",
+          description: "An image of the host application, by its asset id. Never an address.",
+          properties: {
+            asset: {
+              type: "string",
+              pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+              refersTo: "asset",
+            },
+          },
+          requiredProperties: ["asset"],
+          required: true,
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Page", "AssetFrame"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Show a photo, a drawing or a screenshot that the site holds.",
+        avoid: [
+          "An image of text",
+          "A picture of a chart where an AutoChart can show the data",
+          'An `alt` that starts with "Image of"',
+        ],
+        rules: [
+          "`src` names an asset of the site. The address of an image somewhere else is refused.",
+          "Say in `alt` what the image shows, or set `decorative` to true when it adds nothing.",
+          "Give `aspectRatio` the shape of the image itself, and the page does not move while it loads.",
+          "Put a caption or a credit on an `AssetFrame` around the image.",
+        ],
+        example: {
+          type: "Image",
+          props: {
+            src: {
+              asset: "ws/team-photo",
+            },
+            alt: "The team at a whiteboard",
+            aspectRatio: 1.5,
+            fit: "cover",
+          },
+        },
+      },
+    },
     Page: {
       status: "approved",
       phase: "mvp",
@@ -3653,7 +3737,57 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
           ],
         },
       },
-      childTypes: ["AssetFrame", "AutoChart", "SiteLink"],
+      childTypes: ["AssetFrame", "AutoChart", "Image", "RichText", "SiteLink"],
+    },
+    RichText: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ai",
+      summary:
+        "Paragraphs and lists with emphasis and links, written in a small closed subset of Markdown.",
+      rendering: "server",
+      props: {
+        subset: {
+          type: "string",
+          required: true,
+          description: "The rules the text is written in.",
+          enum: ["site-markdown-1"],
+        },
+        text: {
+          type: "text",
+          required: true,
+          description:
+            "Paragraphs with a blank line between them, *emphasis*, **strong**, lists with - or 1. and links: [text](page:<id>), [text](page:<id>#<anchor>), [text](asset:<id>), [text](https://…), [text](mailto:<address>). No other markup and no HTML.",
+          format: "site-markdown-1",
+          pattern:
+            "^(?=[\\s\\S]*?[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0])(?![ \\t]*#{1,6}(?:[ \\t]|(?:[\\r\\n]|$))|[ \\t]*>|[ \\t]*(?:-{3,}|\\*{3,}|_{3,}|={3,})[ \\t]*(?:[\\r\\n]|$)|[ \\t]*\\[[^\\]\\r\\n]*\\]:|(?: {2}|\\t| \\t)[ \\t]*(?:[\\-*+]|[0-9]{1,9}[.)])[ \\t])(?:[^<\\\\\\]!`\\r\\n]|[\\r\\n](?![ \\t]*#{1,6}(?:[ \\t]|(?:[\\r\\n]|$))|[ \\t]*>|[ \\t]*(?:-{3,}|\\*{3,}|_{3,}|={3,})[ \\t]*(?:[\\r\\n]|$)|[ \\t]*\\[[^\\]\\r\\n]*\\]:|(?: {2}|\\t| \\t)[ \\t]*(?:[\\-*+]|[0-9]{1,9}[.)])[ \\t])|\\\\[!-\\/:-@\\[-`\\{-~]|\\\\(?![!-\\/:-@\\[-`\\{-~])|<(?![A-Za-z/!?])|!(?!\\[)|\\](?!\\()|\\]\\((?:page:[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}(?:#\\w[\\w.\\-]{0,127})?|asset:[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}|https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\\"<>()]*)?|mailto:[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59}))\\))*$",
+          maxLength: 5000,
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Page"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Write the running text of a page.",
+        avoid: ["A heading made of bold text", "A whole article in one block", "HTML of any kind"],
+        rules: [
+          "Leave a blank line between paragraphs. A single line break is a space.",
+          "A link names its target: [pricing](page:pricing), [the plans](page:pricing#plans), [price list](asset:ws/price-list), [the docs](https://example.com/docs) or [sales](mailto:sales@example.com).",
+          "The text of a link is plain: write **[pricing](page:pricing)**, with the emphasis outside.",
+          "A list has one level.",
+          "Put a backslash before a character that should not be markup: \\*, \\<.",
+        ],
+        example: {
+          type: "RichText",
+          props: {
+            subset: "site-markdown-1",
+            text: "Plans start **free**. See [pricing](page:pricing).",
+          },
+        },
+      },
     },
     SiteLink: {
       status: "approved",

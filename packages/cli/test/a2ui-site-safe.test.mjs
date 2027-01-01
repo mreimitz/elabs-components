@@ -72,7 +72,14 @@ test("a new entry: listed props only, slots kept apart, children derived from pa
   assert.deepEqual(Object.keys(built.Hero.props), ["title"]);
   assert.deepEqual(built.Hero.props.title, { required: true, type: "text", maxLength: 120 });
   assert.deepEqual(built.Hero.slots, { media: { accepts: ["AssetFrame"], max: 1 } });
-  assert.deepEqual(built.Page.childTypes, ["AssetFrame", "AutoChart", "Hero", "SiteLink"]);
+  assert.deepEqual(built.Page.childTypes, [
+    "AssetFrame",
+    "AutoChart",
+    "Hero",
+    "Image",
+    "RichText",
+    "SiteLink",
+  ]);
 });
 
 test("the published site-safe set has no open prop, no way to style and no free link", () => {
@@ -119,6 +126,20 @@ test("a link target has one schema, wherever a block names it (#639)", () => {
   );
   assert.equal(built.SiteLink.props.label.type, "text");
   assert.ok(built.SiteLink.props.label.pattern);
+});
+
+test("images, rich text and a condition come out of one place (#642)", () => {
+  const { Image, RichText } = build({});
+  assert.deepEqual(Object.keys(Image.props.src.properties), ["asset"]);
+  assert.equal(Image.props.alt.requiredUnless, "decorative");
+  assert.ok(!Image.props.alt.required);
+  assert.equal(RichText.props.text.format, "site-markdown-1");
+  assert.ok(RichText.props.text.pattern && RichText.props.text.maxLength);
+  const alt = { type: "text", maxLength: 9, requiredUnless: "title" };
+  assert.throws(
+    () => build({ Hero: hero({ slots: {}, props: { title: hero().props.title, alt } }) }),
+    /Hero.*names no boolean prop: "title"/s,
+  );
 });
 
 test("limits reach every entry, and ranges every number of a nested prop", () => {

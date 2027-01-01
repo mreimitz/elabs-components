@@ -6,6 +6,7 @@
  */
 import type { A2uiBindingDeclaration } from "./binding";
 import {
+  checkConditions,
   checkDeclaration,
   closedBinding,
   closedProp,
@@ -155,6 +156,7 @@ export function defineSiteProfile(
     const closed = Object.fromEntries(
       Object.entries(props).map(([name, prop]) => [name, closedProp(name, prop, refuse)]),
     );
+    checkConditions(closed, refuse);
     components[type] = {
       status: "approved",
       source: hostNamespace.slice(0, -1),

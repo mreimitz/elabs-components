@@ -498,7 +498,10 @@ function propsOf(entry: A2uiCatalogTypeSchema): Members {
       ...slots.map(([name, slot]): [string, Member] => [name, { slot }]),
     ]),
     required: new Set(
-      [...Object.entries(entry.props), ...slots].filter(([, s]) => s.required).map(([n]) => n),
+      // With a condition counts as required: an old tree may meet neither half.
+      [...Object.entries(entry.props), ...slots]
+        .filter(([, s]) => s.required || ("requiredUnless" in s && s.requiredUnless))
+        .map(([n]) => n),
     ),
     owners: ownersIn(entry.props),
   };
