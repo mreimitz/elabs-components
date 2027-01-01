@@ -52,7 +52,6 @@
  * n legible from a violin's WIDTH; each violin is scaled to its own band (see
  * `kinds/violin.tsx`).
  */
-import { ChartParentSize } from "../chart-parent-size";
 import {
   forwardRef,
   useCallback,
@@ -63,6 +62,7 @@ import {
   type MutableRefObject,
   type ReactNode,
 } from "react";
+import { ChartParentSize } from "../chart-parent-size";
 import { useSvgId } from "../svg-id";
 import { cn, mergeRefs } from "@elabs-ai/components-ui";
 import type { ChartAnalytic } from "../analytics/types"; // Analytics — RM-138
@@ -103,7 +103,13 @@ import { BOX_BODY_OPACITY, DistributionBox } from "./kinds/box";
 import { DistributionHistogram } from "./kinds/histogram";
 import { DistributionStrip } from "./kinds/strip";
 import { DistributionViolin, VIOLIN_BODY_OPACITY } from "./kinds/violin";
-import { ChartPlotRoot, type ChartPlotHeight, type Responsive } from "../chart-breakpoint";
+import {
+  ChartPlotRoot,
+  type ChartPlotHeight,
+  DEFAULT_CHART_PLOT_HEIGHT,
+  type Responsive,
+} from "../chart-breakpoint";
+import { useStaticChartPreview } from "../static-chart-preview-context";
 import { resolveChartMargin } from "../chart-margin";
 import { ChartLoadingPlot } from "../chart-loading-plot";
 import type { ChartStatus } from "../chart-phase";
@@ -123,6 +129,9 @@ import { DistributionSelectionLayer } from "./distribution-selection";
 import type { ChartMessages } from "../props/messages";
 import { ChartMessagesScope, useChartTranslate } from "../chart-messages";
 import { resolveAnalytics, widenDomainForAnalytics } from "../analytics/resolve-analytics";
+
+/** The unit caption under the plot, `mt-1` plus one `text-caption` line; still mode (#647) cannot measure it. */
+const CAPTION_ROW_PX = 22;
 
 /** Room for the group labels, which sit on the cross axis. */
 const HORIZONTAL_MARGIN: DistributionMargin = { top: 10, right: 20, bottom: 28, left: 96 };
@@ -442,13 +451,20 @@ const DistributionChartUnscoped = forwardRef<HTMLDivElement, DistributionChartPr
     // RM-185: with no `plotHeight`, the chart fills whatever height its parent
     // gives it — exactly as before this prop existed — so the ready plot box
     // is forced only once the caller opts in.
-    const plotBox =
-      plotHeight === undefined ? undefined : { plotHeight, defaultPlotHeight: plotHeight };
+    // Still mode (#647) cannot see the parent's height: it adds the house aspect ratio, which
+    // CSS uses only while `h-full` has no parent height to fill.
+    const still = useStaticChartPreview();
+    const fillsParent = plotHeight === undefined;
+    const plotBox = !fillsParent
+      ? { plotHeight, defaultPlotHeight: plotHeight }
+      : still
+        ? { defaultPlotHeight: DEFAULT_CHART_PLOT_HEIGHT }
+        : undefined;
 
     if (status === "loading") {
       return containerSelection.wrap(
         <ChartLoadingPlot
-          className={cn("relative w-full", plotBox ? undefined : "h-full", className)}
+          className={cn("relative w-full", fillsParent ? "h-full" : undefined, className)}
           // RM-185 review: a fallback `defaultPlotHeight` here would give the
           // loading box an aspect-ratio height the ready box (below) never
           // has when `plotHeight` is unset, so the two would differ inside a
@@ -468,9 +484,9 @@ const DistributionChartUnscoped = forwardRef<HTMLDivElement, DistributionChartPr
         aria-label={a11y["aria-label"]}
         className={cn(
           // RM-185: byte-identical to before `plotHeight` existed when it is
-          // unset — `plotBox ? undefined : "h-full"` would still compute the
+          // unset — `fillsParent ? "h-full" : undefined` would still compute the
           // same classes, but in a different ORDER, which a DOM snapshot sees.
-          plotBox ? "relative flex w-full flex-col" : "relative flex h-full w-full flex-col",
+          fillsParent ? "relative flex h-full w-full flex-col" : "relative flex w-full flex-col",
           className,
         )}
         data-slot="distribution-chart"
@@ -481,7 +497,7 @@ const DistributionChartUnscoped = forwardRef<HTMLDivElement, DistributionChartPr
         tabIndex={a11y.tabIndex}
       >
         <ChartA11yLabel descId={a11y.descId} description={description} />
-        <ChartParentSize className="min-h-0 flex-1">
+        <ChartParentSize className="min-h-0 flex-1" staticReserve={caption ? CAPTION_ROW_PX : 0}>
           {({ width, height }) => (
             <DistributionChartInner
               bandwidth={bandwidth}
