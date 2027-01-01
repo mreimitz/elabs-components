@@ -38887,6 +38887,12 @@
             "optional": true,
             "type": "EmbedAssetFn",
             "description": "Host-provided callback for image paste/drop embedding. When set, the editor intercepts paste and drop events that contain image files, shows an inline \"uploading…\" placeholder, calls this function with the `File`, and on resolve inserts `![filename](returnedPath)` in the document. On reject the placeholder is removed and an inline error chip (+ toast) is shown — the document never contains a broken image. If not set, the editor's default paste/drop behavior is unchanged. The library NEVER stores assets — all persistence is the host's responsibility."
+          },
+          {
+            "name": "directiveViews",
+            "optional": true,
+            "type": "DirectiveViews",
+            "description": "Your own React views for markdown directives, by name: `{ kpi: KpiView }` renders `::kpi{…}` and `:::kpi{…}` with `KpiView` instead of the \"unknown block\" alert. A built-in name (`card`, `metric`, …) replaces that view. The view gets {@link DirectiveViewProps} and changes its directive through `updateAttributes`; a directive nobody changes keeps its exact source text. Define view components outside render, or they remount every time. Keyboard: Enter on the selected directive focuses the view's first control, Escape returns to the editor. For the read-only render, register the same name in `MarkdownPreview`'s `extensions`."
           }
         ],
         "variants": null,
@@ -38948,6 +38954,11 @@
         "id": "editor-markdowneditor--focus-indicator",
         "name": "Keyboard focus",
         "description": "#309 — the editable's own compound focus indicator. Resolves the governing theme element FROM THE SUBJECT (`el.closest(\"[data-theme]\")`, never a guessed ancestor — quality-gates.md § Theme-safe), reads RESOLVED computed values (not the class string — a class-string assertion passed on the previous, invisible wrapper ring, which is exactly how this shipped), and asserts at least one of the indicator's two layers clears 3:1 against the ground the editable sits on. `markdown-editor.focus.test.ts` locks the stylesheet TEXT; this is the rendered-surface proof."
+      },
+      {
+        "id": "editor-markdowneditor--custom-directive-views",
+        "name": "Custom Directive Views",
+        "description": "An app's own views for its directives. Only the directive a view changes is rewritten; the others keep their source text, single quotes included."
       }
     ],
     "block": null,
@@ -39030,6 +39041,11 @@
         "id": "editor-markdownpreview--heading-actions",
         "name": "Heading Actions",
         "description": "`headingActions` — hover affordances beside each heading (the workbench uses it to pin sections as snippet favorites). The slot is revealed on heading hover/focus and stays visible while it contains a pressed toggle."
+      },
+      {
+        "id": "editor-markdownpreview--explicit-heading-ids",
+        "name": "Explicit Heading Ids",
+        "description": "`{#id}` at the end of a heading pins its id: links keep working when the heading is renamed. The marker itself is never shown."
       }
     ],
     "block": null,
@@ -39238,6 +39254,11 @@
         "id": "editor-markdownworkspace--source-run-only-command",
         "name": "Source: run-only command (runInSource)",
         "description": "**`runInSource` (#299)** — a run-only command (no `snippet`) that used to be WYSIWYG-only now works in the Monaco SOURCE pane too. Selecting \"Ask AI\" strips the typed `/query`, then calls `runInSource` with the live editor + engine-agnostic content access — the 12 default (snippet-bearing) commands are unchanged and still insert their snippet."
+      },
+      {
+        "id": "editor-markdownworkspace--split-preview-options",
+        "name": "Split Preview Options",
+        "description": "The split preview takes the same `extensions`, `resolveWikilink` and `resolveTransclusion` as `MarkdownPreview`, so an app's own blocks, links and embeds render beside the source too."
       }
     ],
     "block": null,
