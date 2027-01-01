@@ -1,6 +1,22 @@
-/** How a release is dated and where its components lead. Reads nothing, so Storybook can use it too. */
-import type { ComponentRef } from "../../../scripts/lib/releases.mjs";
+/**
+ * What the release notes' components need besides the data: its types, how a day is written and where
+ * a component leads. Free of Next and of file access, because Storybook shows the same components.
+ */
+import type {
+  ComponentRef,
+  NoteKind,
+  Release,
+  ReleaseNote,
+  Upcoming,
+} from "../../../scripts/lib/releases.mjs";
 import { CATALOG_NAV, hrefOf } from "./catalog-nav";
+
+export type { ComponentRef, NoteKind, Release, ReleaseNote };
+
+export interface NextRelease extends Upcoming {
+  /** The day it was read, `YYYY-MM-DD`. */
+  asOf: string;
+}
 
 const PAGE_OF = new Map(CATALOG_NAV.map((entry) => [entry.component, hrefOf(entry)]));
 

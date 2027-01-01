@@ -3,7 +3,7 @@ import { Unstyled } from "@storybook/addon-docs/blocks";
 import { next } from "virtual:release-notes";
 import { ReleaseHistory } from "../../home/components/releases/release-history";
 import releasesJson from "../../home/content/generated/releases.json";
-import type { Release } from "../../../scripts/lib/releases.mjs";
+import type { Release } from "../../home/lib/release-links";
 
 export function ReleaseNotes() {
   return (

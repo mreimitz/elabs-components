@@ -6,6 +6,10 @@ import { Fragment } from "react";
  * a bit of the text rides along to make it unique to its content.
  */
 
+/** On the element around every text: there are thousands of `<code>`, and a class on each adds up. */
+export const CODE_STYLE =
+  "[&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:text-code [&_code]:break-words";
+
 /** `code` and **bold**, which may hold code. */
 export function InlineText({ text }: { text: string }) {
   return text.split(/(\*\*(?:`[^`]*`|[^*`])+\*\*|`[^`]+`)/).map((part, index) => {
@@ -17,11 +21,7 @@ export function InlineText({ text }: { text: string }) {
         </strong>
       );
     if (part.startsWith("`") && part.endsWith("`") && part.length > 2)
-      return (
-        <code key={key} className="rounded-sm bg-muted px-1 text-code break-words">
-          {part.slice(1, -1)}
-        </code>
-      );
+      return <code key={key}>{part.slice(1, -1)}</code>;
     return <Fragment key={key}>{part}</Fragment>;
   });
 }

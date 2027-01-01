@@ -4,7 +4,7 @@ import { useContext } from "react";
 import { DocsContext, Unstyled } from "@storybook/addon-docs/blocks";
 import { Badge } from "@elabs-ai/components-ui";
 import { recent } from "virtual:release-notes";
-import { InlineText } from "../../home/components/releases/note-text";
+import { CODE_STYLE, InlineText } from "../../home/components/releases/note-text";
 import { RELEASE_NOTES_URL } from "./version-label.mjs";
 
 function useDocsId(): string {
@@ -24,7 +24,7 @@ export function RecentChanges() {
     <Unstyled>
       <p
         data-slot="docs-recent-changes"
-        className="my-4 border-s-2 border-s-primary ps-3 text-body text-foreground"
+        className={`my-4 border-s-2 border-s-primary ps-3 text-body text-foreground ${CODE_STYLE}`}
       >
         <span className="text-muted-foreground">Recently changed</span>{" "}
         <Badge variant="outline" className="border-border-strong tabular-nums">

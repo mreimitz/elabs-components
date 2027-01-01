@@ -79,7 +79,8 @@ function releaseNotesModule() {
       if (source !== `\0${id}`) return undefined;
       const file = join(REPO_ROOT, "apps/home/content/generated/releases.json");
       const { releases } = JSON.parse(readFileSync(file, "utf8"));
-      const next = readUpcoming({ root: REPO_ROOT });
+      const asOf = new Date().toISOString().slice(0, 10);
+      const next = { ...readUpcoming({ root: REPO_ROOT }), asOf };
       return `export const next = ${JSON.stringify(next)};
 export const recent = ${JSON.stringify(recentChanges(releases, next))};`;
     },
