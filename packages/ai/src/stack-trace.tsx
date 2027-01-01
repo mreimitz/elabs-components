@@ -395,6 +395,8 @@ const FilePathButton = memo(({ frame, onFilePathClick }: FilePathButtonProps) =>
       className={cn(
         // #399 — a frame link is body text; the hover ink takes the `-text` rung.
         "underline decoration-dotted hover:text-primary-text",
+        // 24 px tall hit area (WCAG 2.5.8) around a line of meta text.
+        "relative rounded-sm focus-ring after:absolute after:inset-x-0 after:top-1/2 after:h-6 after:-translate-y-1/2",
         onFilePathClick && "cursor-pointer",
       )}
       disabled={!onFilePathClick}
@@ -425,7 +427,7 @@ export const StackTraceFrames = memo(
           <div
             className={cn(
               "text-meta",
-              frame.isInternal ? "text-muted-foreground/50" : "text-foreground/90",
+              frame.isInternal ? "text-muted-foreground" : "text-foreground/90",
             )}
             key={frame.raw}
           >

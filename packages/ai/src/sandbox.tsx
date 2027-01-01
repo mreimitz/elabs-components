@@ -5,6 +5,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
   Skeleton,
+  StatusBadge,
   Tabs,
   TabsContent,
   TabsList,
@@ -17,7 +18,7 @@ import { ChevronDownIcon, Code } from "lucide-react";
 import type { ComponentProps } from "react";
 import { createContext, use, useMemo } from "react";
 
-import { getStatusBadge } from "./tool";
+import { statusFromToolState } from "./tool";
 
 /**
  * Shared loading state (composition-patterns — lifted into the provider),
@@ -68,12 +69,12 @@ export const SandboxHeader = ({ className, title, state, ...props }: SandboxHead
     className={cn("flex w-full items-center justify-between gap-4 p-3", className)}
     {...props}
   >
-    <div className="flex items-center gap-2">
-      <Code className="size-4 text-muted-foreground" />
-      <span className="font-medium text-body">{title}</span>
-      {getStatusBadge(state)}
+    <div className="flex min-w-0 items-center gap-2">
+      <Code className="size-4 shrink-0 text-muted-foreground" />
+      <span className="min-w-0 truncate font-medium text-body">{title}</span>
+      <StatusBadge status={statusFromToolState(state)} className="shrink-0" />
     </div>
-    <ChevronDownIcon className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
+    <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
   </CollapsibleTrigger>
 );
 

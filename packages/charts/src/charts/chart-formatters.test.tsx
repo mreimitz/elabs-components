@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { LocaleProvider } from "@elabs-ai/components-ui";
 import {
@@ -53,6 +53,76 @@ describe("chart-formatters — locale-aware factories (#181)", () => {
     expect(makeDateFmtForPreset("en-US", "yearShort")(date)).not.toContain("'");
     // Every other rung is unaffected.
     expect(makeDateFmtForPreset("en-US", "year")(date)).toBe("2016");
+  });
+});
+
+describe('makeDateFmtForPreset "hour" — a day\'s first tick names the day (#516)', () => {
+  const HOUR = 3_600_000;
+  const originalTz = process.env.TZ;
+
+  /** A fresh module per zone: the `Intl` cache holds the zone it was created in. */
+  async function hourFmt(timeZone: string, locale: string) {
+    process.env.TZ = timeZone;
+    vi.resetModules();
+    const fresh = await import("./chart-formatters");
+    expect(new Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(timeZone);
+    return fresh.makeDateFmtForPreset(locale, "hour");
+  }
+
+  /** Labels for `count` real hours from a UTC instant. */
+  const hours = (fmt: (date: Date) => string, startUtc: string, count: number) =>
+    Array.from({ length: count }, (_, i) => fmt(new Date(Date.parse(startUtc) + i * HOUR)));
+
+  afterEach(() => {
+    if (originalTz === undefined) {
+      delete process.env.TZ;
+    } else {
+      process.env.TZ = originalTz;
+    }
+    vi.resetModules();
+  });
+
+  it("dates each midnight and leaves every other time alone", async () => {
+    const fmt = await hourFmt("UTC", "en-US");
+    expect(fmt(new Date("2024-01-02T00:00:00Z"))).toBe("Jan 2");
+    expect(fmt(new Date("2024-01-03T00:00:00Z"))).toBe("Jan 3");
+    // Anything that would print "00:00" counts, not only the exact instant.
+    expect(fmt(new Date("2024-01-03T00:00:59.999Z"))).toBe("Jan 3");
+    expect(fmt(new Date("2024-01-03T00:01:00Z"))).toBe("00:01");
+    expect(fmt(new Date("2024-01-02T23:59:59.999Z"))).toBe("23:59");
+    expect(fmt(new Date("2024-01-02T12:00:00Z"))).toBe("12:00");
+  });
+
+  it("judges midnight in the zone the labels print in, in the given locale", async () => {
+    // Local midnight in New York is 05:00 UTC; UTC midnight is 19:00 there.
+    const fmt = await hourFmt("America/New_York", "de-DE");
+    expect(fmt(new Date("2024-01-02T05:00:00Z"))).toBe("2. Jan.");
+    expect(fmt(new Date("2024-01-02T00:00:00Z"))).toBe("19:00");
+  });
+
+  it("clock changes away from midnight leave the day boundary alone (Berlin)", async () => {
+    const fmt = await hourFmt("Europe/Berlin", "de-DE");
+    // 31 March 2024: 02:00 does not exist. 27 October 2024: 02:00 runs twice.
+    expect(hours(fmt, "2024-03-30T22:00:00Z", 4)).toEqual(["23:00", "31. März", "01:00", "03:00"]);
+    expect(hours(fmt, "2024-10-26T21:00:00Z", 5)).toEqual([
+      "23:00",
+      "27. Okt.",
+      "01:00",
+      "02:00",
+      "02:00",
+    ]);
+  });
+
+  it("dates a day whose clocks skip midnight at its first real hour (São Paulo)", async () => {
+    const fmt = await hourFmt("America/Sao_Paulo", "pt-BR");
+    // 4 November 2018 began at 01:00.
+    expect(hours(fmt, "2018-11-04T02:00:00Z", 3)).toEqual(["23:00", "4 de nov.", "02:00"]);
+  });
+
+  it("dates a day once when its midnight runs twice (Havana)", async () => {
+    const fmt = await hourFmt("America/Havana", "es-ES");
+    // 3 November 2024: 01:00 went back to 00:00.
+    expect(hours(fmt, "2024-11-03T03:00:00Z", 4)).toEqual(["23:00", "3 nov", "00:00", "01:00"]);
   });
 });
 

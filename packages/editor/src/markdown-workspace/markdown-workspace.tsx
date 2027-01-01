@@ -49,7 +49,7 @@ import {
 } from "../lib/editor-content-access";
 import { parseFrontmatter } from "../lib/markdown/frontmatter";
 import { mergeNormalizedEdit } from "../lib/markdown/merge";
-import { MarkdownEditor, type EmbedAssetFn } from "../markdown-editor";
+import { MarkdownEditor, type DirectiveViews, type EmbedAssetFn } from "../markdown-editor";
 import type { MarkdownEditorSessionHandle } from "../markdown-editor/markdown-editor";
 import { parseMarkdownOutline } from "../markdown-outline";
 import { BRAND_SLASH_COMMANDS, type SlashCommand } from "../markdown-editor/slash";
@@ -64,7 +64,7 @@ import {
 } from "../markdown-editor/slash/source-slash-trigger";
 import { DEFAULT_SLASH_SHORTCUT } from "../markdown-editor/slash/shortcut";
 import { parseShortcut } from "../markdown-editor/slash/shortcut-monaco";
-import { MarkdownPreview } from "../markdown-preview";
+import { MarkdownPreview, type MarkdownPreviewProps } from "../markdown-preview";
 import { MarkdownToolbar } from "../markdown-toolbar";
 import { topLevelBlockOf, typewriterDelta } from "./focus-writing";
 
@@ -94,8 +94,9 @@ export interface MarkdownWorkspaceHandle extends EditorContentAccess {
    */
   revealLine(line: number, opts?: { center?: boolean }): void;
   /**
-   * Scroll to a heading by its outline slug (same slugs as `DocumentOutline` /
-   * `useMarkdownOutline` / `parseMarkdownOutline`). In Source/Split mode
+   * Scroll to a heading by its outline id: the explicit one (`## Title {#id}`),
+   * else its slug (same ids as `DocumentOutline` / `useMarkdownOutline` /
+   * `parseMarkdownOutline`). In Source/Split mode
    * resolves the line via `parseMarkdownOutline` then calls `revealLine`. In
    * WYSIWYG delegates to the `MarkdownEditorHandle.scrollToHeading`.
    */
@@ -172,6 +173,27 @@ export interface MarkdownWorkspaceProps extends Omit<
    */
   onEmbedAsset?: EmbedAssetFn;
   /**
+   * Your own React views for markdown directives in the WYSIWYG pane. Forwarded
+   * to {@link MarkdownEditor}; see `MarkdownEditorProps.directiveViews`. The split
+   * preview renders the same names through `extensions`.
+   */
+  directiveViews?: DirectiveViews;
+  /**
+   * Custom directive and fence renderers for the preview beside the source in
+   * split mode. The same value as `MarkdownPreview`'s `extensions`.
+   */
+  extensions?: MarkdownPreviewProps["extensions"];
+  /**
+   * Resolve a `[[wikilink]]` in the split-mode preview to its URL. The same
+   * callback as `MarkdownPreview`'s `resolveWikilink`.
+   */
+  resolveWikilink?: MarkdownPreviewProps["resolveWikilink"];
+  /**
+   * Resolve an `![[embed]]` in the split-mode preview to its markdown. The same
+   * callback as `MarkdownPreview`'s `resolveTransclusion`.
+   */
+  resolveTransclusion?: MarkdownPreviewProps["resolveTransclusion"];
+  /**
    * Show the built-in "Focus writing" toggle in the WYSIWYG (preview-edit)
    * toolbar row. `false` HIDES and DISABLES it (no keyboard path) and forces
    * focus-writing OFF. `undefined`/`true` keep current behavior. The INITIAL
@@ -216,6 +238,10 @@ export const MarkdownWorkspace = forwardRef<MarkdownWorkspaceHandle, MarkdownWor
       calc,
       completions,
       onEmbedAsset,
+      directiveViews,
+      extensions,
+      resolveWikilink,
+      resolveTransclusion,
       className,
       ...props
     },
@@ -744,6 +770,7 @@ export const MarkdownWorkspace = forwardRef<MarkdownWorkspaceHandle, MarkdownWor
                 calc={calc}
                 completions={completions}
                 onEmbedAsset={onEmbedAsset}
+                directiveViews={directiveViews}
                 className="border-0"
               />
             </div>
@@ -761,7 +788,13 @@ export const MarkdownWorkspace = forwardRef<MarkdownWorkspaceHandle, MarkdownWor
                   onScroll={onPreviewScroll}
                   className="h-full overflow-auto p-5"
                 >
-                  <MarkdownPreview>{markdown}</MarkdownPreview>
+                  <MarkdownPreview
+                    extensions={extensions}
+                    resolveWikilink={resolveWikilink}
+                    resolveTransclusion={resolveTransclusion}
+                  >
+                    {markdown}
+                  </MarkdownPreview>
                 </div>
               </ResizablePanel>
             </ResizablePanelGroup>

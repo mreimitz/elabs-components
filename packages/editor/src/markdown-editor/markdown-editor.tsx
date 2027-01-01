@@ -60,15 +60,16 @@ import type { EditorCompletionProvider } from "../lib/editor-completions";
 import type { EditorContentAccess, EditorSelection } from "../lib/editor-content-access";
 import { proseMirrorContentAccess, selectionWatchPlugin } from "../lib/editor-content-access-prose";
 import { markdownScaleVars } from "../lib/markdown/markdown-scale";
-import { plainText, slugifyHeading, uniqueSlug } from "../lib/markdown/slugify";
 import {
   IterationEditContext,
   type IterationEditHandler,
 } from "../markdown-iteration/edit-context";
 import { parseMarkdownOutline } from "../markdown-outline";
-import { directivePlugins } from "./directive-nodes";
+import { DirectiveViewsContext, type DirectiveViews } from "./custom-directive-view";
+import { customDirectiveNames, directivePlugins } from "./directive-nodes";
 import { directiveViewPlugins } from "./directive-views";
 import { exitKeymapPlugins } from "./exit-keymap";
+import { configureHeadingIds, findHeadingById, headingIdPlugins } from "./heading-ids";
 import { Milkdown, MilkdownProvider, useEditor, useInstance } from "./milkdown-react";
 import { pasteEmbedPlugin, type EmbedAssetFn } from "./paste-embed";
 import { brandSlashViewPlugins, type SlashCommand } from "./slash";
@@ -100,10 +101,10 @@ export interface MarkdownEditorHandle extends EditorContentAccess {
    */
   serialized: () => string | null;
   /**
-   * Best-effort: scroll the heading whose outline slug matches into view (#273).
-   * Walks the ProseMirror doc for `heading` nodes, slugifies their text with the
-   * same algorithm as `parseMarkdownOutline`, and scrolls the first match into
-   * view. No-op (never throws) while the engine is booting or if no match.
+   * Best-effort: scroll the heading with this outline id into view (#273): its
+   * explicit id (`## Costs {#budget}`), else the slug of its text, exactly as
+   * `parseMarkdownOutline` reports it. No-op (never throws) while the engine is
+   * booting or if no match.
    */
   scrollToHeading: (slug: string) => void;
   /**
@@ -200,6 +201,20 @@ export interface MarkdownEditorProps extends Omit<
    * The library NEVER stores assets — all persistence is the host's responsibility.
    */
   onEmbedAsset?: EmbedAssetFn;
+  /**
+   * Your own React views for markdown directives, by name: `{ kpi: KpiView }`
+   * renders `::kpi{…}` and `:::kpi{…}` with `KpiView` instead of the "unknown
+   * block" alert. A built-in name (`card`, `metric`, …) replaces that view.
+   *
+   * The view gets {@link DirectiveViewProps} and changes its directive through
+   * `updateAttributes`; a directive nobody changes keeps its exact source text.
+   * Define view components outside render, or they remount every time.
+   *
+   * Keyboard: Enter on the selected directive focuses the view's first control,
+   * Escape returns to the editor. For the read-only render, register the same
+   * name in `MarkdownPreview`'s `extensions`.
+   */
+  directiveViews?: DirectiveViews;
 }
 
 export type { EmbedAssetFn };
@@ -214,27 +229,19 @@ interface ViewProps {
   calc?: CalcEditorHooks;
   completions?: EditorCompletionProvider[];
   onEmbedAsset?: EmbedAssetFn;
+  directiveNamesKey: string;
 }
 
 /**
- * Walk the ProseMirror doc for a `heading` node whose slug (slugified with the
- * SAME algorithm as `parseMarkdownOutline`) matches `slug`, and scroll it into
- * view. Best-effort: a no-op (never throws) when no match / out of range. Shared
- * by `scrollToHeading` and the best-effort `revealLine` (#273).
+ * Scroll the heading whose id (explicit `{#id}`, else its slug, resolved the
+ * SAME way as `parseMarkdownOutline`) is `slug` into view. Best-effort: a
+ * no-op (never throws) when no match / out of range. Shared by `scrollToHeading` and the best-effort `revealLine` (#273).
  */
 function scrollHeadingBySlug(editor: Editor, slug: string): void {
   editor.action((ctx) => {
     const view = ctx.get(editorViewCtx);
     const { doc } = view.state;
-    const used = new Map<string, number>();
-    let targetPos: number | null = null;
-    doc.forEach((node, offset) => {
-      if (targetPos !== null) return;
-      if (node.type.name === "heading") {
-        const id = uniqueSlug(slugifyHeading(plainText(node.textContent)), used);
-        if (id === slug) targetPos = offset + 1; // +1 steps inside the heading node
-      }
-    });
+    const targetPos = findHeadingById(doc, slug);
     if (targetPos === null) return;
     try {
       const resolved = doc.resolve(targetPos);
@@ -256,6 +263,7 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
     calc,
     completions,
     onEmbedAsset,
+    directiveNamesKey,
   },
   ref,
 ) {
@@ -342,6 +350,8 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
         .config((ctx) => {
           ctx.set(rootCtx, root);
           ctx.set(defaultValueCtx, source);
+          configureHeadingIds(ctx);
+          ctx.set(customDirectiveNames.key, new Set(JSON.parse(directiveNamesKey) as string[]));
           // Runs in the same task that shows the text, so before any edit.
           ctx.get(listenerCtx).mounted((mountedCtx) => {
             const latest = lastMarkdown.current;
@@ -369,6 +379,7 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
         .use(exitKeymapPlugins())
         .use(history)
         .use(listener)
+        .use(headingIdPlugins)
         .use(directivePlugins)
         .use(directiveViewPlugins(nodeViewFactory))
         .use(embedPlugin)
@@ -399,7 +410,7 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
       }
       return editor;
     },
-    [readOnly, ariaLabel, slashEnabled, calcEnabled, completionsEnabled],
+    [readOnly, ariaLabel, slashEnabled, calcEnabled, completionsEnabled, directiveNamesKey],
   );
 
   const [loading, getInstance] = useInstance();
@@ -563,6 +574,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       calc,
       completions,
       onEmbedAsset,
+      directiveViews,
       className,
       style,
       ...props
@@ -572,6 +584,9 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     // Capture the initial value once; later `value` changes flow through the
     // controlled-sync effect, not a remount.
     const initialValue = useRef(value ?? defaultValue ?? "").current;
+    // The parser only needs the NAMES, so a new `directiveViews` object with the
+    // same names swaps the views in place and never rebuilds the editor.
+    const directiveNamesKey = JSON.stringify(Object.keys(directiveViews ?? {}).sort());
 
     return (
       <div
@@ -592,20 +607,23 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         {...props}
       >
         <MilkdownProvider>
-          <ProsemirrorAdapterProvider>
-            <MarkdownEditorView
-              ref={ref}
-              initialValue={initialValue}
-              value={value}
-              onChange={onChange}
-              readOnly={readOnly}
-              ariaLabel={ariaLabel}
-              slashMenu={slashMenu}
-              calc={calc}
-              completions={completions}
-              onEmbedAsset={onEmbedAsset}
-            />
-          </ProsemirrorAdapterProvider>
+          <DirectiveViewsContext.Provider value={directiveViews}>
+            <ProsemirrorAdapterProvider>
+              <MarkdownEditorView
+                ref={ref}
+                initialValue={initialValue}
+                value={value}
+                onChange={onChange}
+                readOnly={readOnly}
+                ariaLabel={ariaLabel}
+                slashMenu={slashMenu}
+                calc={calc}
+                completions={completions}
+                onEmbedAsset={onEmbedAsset}
+                directiveNamesKey={directiveNamesKey}
+              />
+            </ProsemirrorAdapterProvider>
+          </DirectiveViewsContext.Provider>
         </MilkdownProvider>
       </div>
     );

@@ -84,6 +84,9 @@ Non-goals. The durable _why_: ADR [`0007`](./ADR/0007-presentation-layer-scope-b
   [`0008`](./ADR/0008-ai-sdk-types-only-dependency.md).
 - **Alias the SDK types behind a brand-ui seam** (a seam, not armor) so a major bump — or a
   second message model (A2UI/AG-UI) — is a mapping edit, not a repo-wide sweep.
+- **Primitive layer: Radix for what exists.** A new component may build on Base UI or React Aria
+  where that layer already solves the hard part; no component mixes two layers internally. Which gap
+  may use which layer: ADR [`0043`](./ADR/0043-mixed-primitive-foundation.md).
 - Existing discipline stays canonical in its rules — semantic tokens only
   ([`conventions.md`](../.claude/rules/conventions.md)); `forwardRef`+`cn`+`cva` (same rule);
   Radix for overlays; the one-way dependency graph (`CLAUDE.md` § Packages).

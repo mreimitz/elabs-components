@@ -5,19 +5,19 @@
 import { useTheme } from "@elabs-ai/components-tokens";
 import { useThemeTransition } from "@elabs-ai/components-ui";
 import { SITE_THEME_FAMILIES, type SiteThemeFamily } from "../themes";
+import {
+  FAMILY_THEMES,
+  MODE_PARAM,
+  readThemeQuery,
+  THEME_PARAM,
+  type FamilyThemes,
+  type SiteThemeMode,
+} from "./theme-query";
 
-export type SiteThemeMode = "light" | "dark";
+export type { SiteThemeMode };
 
-export const THEME_PARAM = "theme";
-export const MODE_PARAM = "mode";
 /** ThemeProvider's default storage key — the init script and the provider must agree on it. */
 export const THEME_STORAGE_KEY = "brand-ui-theme";
-
-type FamilyThemes = Record<string, { light: string; dark: string }>;
-
-const FAMILY_THEMES: FamilyThemes = Object.fromEntries(
-  SITE_THEME_FAMILIES.map((f) => [f.id, f.themes]),
-);
 
 /** A `data-theme` value → its family and mode (`qlik-dark` → qlik/dark, `light` → default/light). */
 export function familyOfTheme(theme: string): { family: string; mode: SiteThemeMode } | null {
@@ -30,49 +30,37 @@ export function familyOfTheme(theme: string): { family: string; mode: SiteThemeM
 
 /**
  * Runs in the browser before first paint. Self-contained (it is serialised with
- * `Function.prototype.toString`) and every storage access is guarded.
- * `?theme=` accepts a family id (`qlik`) or a full theme value (`qlik-dark`).
+ * `Function.prototype.toString`; `read` is `readThemeQuery`, passed in for the same reason) and
+ * every storage access is guarded.
  * It also writes the resolved theme to storage, so ThemeProvider's mount effect hydrates to the
  * SAME theme instead of re-applying its default (which would flash).
  */
-function applyInitialTheme(map: FamilyThemes, themeParam: string, modeParam: string, key: string) {
+function applyInitialTheme(
+  map: FamilyThemes,
+  themeParam: string,
+  modeParam: string,
+  key: string,
+  read: typeof readThemeQuery,
+) {
   const root = document.documentElement;
   const query = new URLSearchParams(window.location.search);
-  let family: string | null = null;
-  let mode: string | null = null;
-  const lookup = (value: string | null) => {
-    for (const id in map) {
-      const pair = map[id];
-      if (pair && pair.light === value) return { f: id, m: "light" };
-      if (pair && pair.dark === value) return { f: id, m: "dark" };
-    }
-    return null;
-  };
   let stored: string | null = null;
   try {
     stored = window.localStorage.getItem(key);
   } catch {
     stored = null;
   }
-  const fromStorage = lookup(stored);
-  if (fromStorage) {
-    family = fromStorage.f;
-    mode = fromStorage.m;
-  }
-  const qTheme = query.get(themeParam);
-  const qMode = query.get(modeParam);
-  const fromValue = lookup(qTheme);
-  if (fromValue) {
-    family = fromValue.f;
-    mode = fromValue.m;
-  } else if (qTheme && map[qTheme]) family = qTheme;
-  if (qMode === "light" || qMode === "dark") mode = qMode;
-  if (!family) family = "default";
-  if (mode !== "light" && mode !== "dark")
-    mode = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  const saved = read(map, stored, null);
+  const asked = read(map, query.get(themeParam), query.get(modeParam));
+  // Storage holds full theme values only, so a saved value without a mode is not one of ours.
+  const family = asked.family ?? (saved.mode ? saved.family : null) ?? "default";
+  const mode =
+    asked.mode ??
+    saved.mode ??
+    (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
   const pair = map[family];
   if (!pair) return;
-  const theme = pair[mode as "light" | "dark"];
+  const theme = pair[mode];
   root.setAttribute("data-theme", theme);
   try {
     window.localStorage.setItem(key, theme);
@@ -86,7 +74,7 @@ export function siteThemeInitScript(): string {
   const args = [FAMILY_THEMES, THEME_PARAM, MODE_PARAM, THEME_STORAGE_KEY].map((a) =>
     JSON.stringify(a),
   );
-  return `(${applyInitialTheme.toString()})(${args.join(",")});`;
+  return `(${applyInitialTheme.toString()})(${args.join(",")},${readThemeQuery.toString()});`;
 }
 
 /** Keep the URL shareable: `?theme=<family>&mode=<mode>`, other params untouched. */

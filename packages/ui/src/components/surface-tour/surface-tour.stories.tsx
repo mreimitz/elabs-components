@@ -219,6 +219,63 @@ export const AffordanceHintOnce: Story = {
   },
 };
 
+/** Below the fold the hint waits: it is neither shown nor used up until its corner is on screen. */
+export const AffordanceHintBelowFold: Story = {
+  decorators: [
+    (Story) => (
+      <div>
+        <p className="h-screen text-body text-muted-foreground">Scroll down to the tour.</p>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const win = canvasElement.ownerDocument.defaultView!;
+    const hint = canvasElement.querySelector<HTMLElement>('[data-slot="affordance-hint"]')!;
+    const seen = () => win.sessionStorage.getItem("surface-tour-hint:tour:dashboard");
+    win.scrollTo(0, 0);
+    await expect(hint.getBoundingClientRect().top).toBeGreaterThan(win.innerHeight);
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await expect(hint).not.toHaveAttribute("data-visible");
+    await expect(seen()).toBeNull();
+    hint.scrollIntoView({ block: "center" });
+    await waitFor(() => expect(hint).toHaveAttribute("data-visible"), { timeout: 3000 });
+    await expect(seen()).toBe("1");
+  },
+};
+
+/** A surface with controls in its top end corner moves the hint off them with `hintClassName`. */
+export const AffordanceHintMoved: Story = {
+  args: {
+    tabs: [
+      {
+        id: "toolbar",
+        label: "Toolbar",
+        hint: "Drag a tile",
+        hintClassName: "top-auto bottom-3",
+        render: () => (
+          <div className="flex min-h-96 flex-col bg-background">
+            <div className="flex items-center justify-between border-b border-border-strong p-3">
+              <p className="text-title text-foreground">Dashboard</p>
+              <button type="button" className="rounded-md border px-3 py-1 text-body focus-ring">
+                Reset
+              </button>
+            </div>
+          </div>
+        ),
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const hint = canvasElement.querySelector<HTMLElement>('[data-slot="affordance-hint"]')!;
+    await waitFor(() => expect(hint).toHaveAttribute("data-visible"), { timeout: 3000 });
+    const reset = within(canvasElement).getByRole("button", { name: "Reset" });
+    await expect(hint.getBoundingClientRect().top).toBeGreaterThan(
+      reset.getBoundingClientRect().bottom,
+    );
+  },
+};
+
 /** With `hashKey`, the active tab follows the URL: in-page links, Back and Forward all switch it. */
 export const HashDeepLink: Story = {
   args: { hashKey: "tour" },

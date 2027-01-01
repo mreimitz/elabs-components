@@ -104,6 +104,7 @@ vi.mock("monaco-editor", () => ({
   Selection: class {},
 }));
 
+import { MarkdownPreview, type MarkdownPreviewProps } from "../markdown-preview";
 import { MarkdownWorkspace, type MarkdownWorkspaceHandle } from "./markdown-workspace";
 
 // #65 — `cleanup()` unmounts synchronously but Milkdown's own `editor.destroy()`
@@ -265,6 +266,47 @@ test("#273 scrollToHeading with missing slug is a no-op", async () => {
   });
   expect(revealLineInCenter).not.toHaveBeenCalled();
   expect(revealLine).not.toHaveBeenCalled();
+});
+
+test.each(["source", "split"] as const)(
+  "#671 scrollToHeading finds an explicit heading id in %s mode",
+  async (mode) => {
+    const ref = createRef<MarkdownWorkspaceHandle>();
+    render(
+      <MarkdownWorkspace
+        ref={ref}
+        defaultMode={mode}
+        defaultValue={"# Plan\n\n## Costs {#budget}\n"}
+      />,
+    );
+    await act(async () => {});
+    act(() => ref.current?.scrollToHeading("budget"));
+    expect(revealLineInCenter).toHaveBeenCalledWith(3);
+  },
+);
+
+test("#671 scrollToHeading finds an explicit heading id in wysiwyg mode", async () => {
+  const ref = createRef<MarkdownWorkspaceHandle>();
+  const onChange = vi.fn();
+  render(
+    <MarkdownWorkspace
+      ref={ref}
+      defaultMode="wysiwyg"
+      defaultValue={"# Plan\n\n## Costs {#budget}\n"}
+      onChange={onChange}
+    />,
+  );
+  await waitFor(() => expect(screen.getByText("Costs")).toBeInTheDocument());
+  // The workspace takes its pre-edit baseline shortly after the editor is up.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 150)));
+  act(() => {
+    ref.current?.scrollToHeading("budget");
+    // The caret is now in that heading, so an insert lands there.
+    ref.current?.insertAtCursor("Sub");
+  });
+  await waitFor(() =>
+    expect(onChange.mock.lastCall?.[0]).toBe("# Plan\n\n## SubCosts {#budget}\n"),
+  );
 });
 
 test("#273 getEditor() returns null in wysiwyg mode (source pane not mounted)", () => {
@@ -509,4 +551,72 @@ test("#689 unmounting before the editor is ready is silent", async () => {
   expect(onChange).not.toHaveBeenCalled();
   expect(error).not.toHaveBeenCalled();
   error.mockRestore();
+});
+
+// ---------------------------------------------------------------------------
+// #670 — preview options in split mode
+// ---------------------------------------------------------------------------
+
+const PREVIEW_DOC =
+  "# Doc\n\n:::kpi{value=1}\nbody\n:::\n\nSee [[Note]] and [x](https://e.com)\n\n![[Other]]\n";
+
+test("#670 split mode renders extensions, embeds and wikilinks like MarkdownPreview", () => {
+  const options: Pick<
+    MarkdownPreviewProps,
+    "extensions" | "resolveWikilink" | "resolveTransclusion"
+  > = {
+    extensions: {
+      directives: [{ name: "kpi", render: ({ attributes }) => <b>KPI {attributes.value}</b> }],
+    },
+    resolveWikilink: (target) => `https://vault.test/${target}`,
+    resolveTransclusion: (target) => `Embedded ${target}`,
+  };
+  const alone = render(<MarkdownPreview {...options}>{PREVIEW_DOC}</MarkdownPreview>);
+  const expected = screen.getByTestId("markdown-preview").innerHTML;
+  alone.unmount();
+
+  render(<MarkdownWorkspace defaultMode="split" defaultValue={PREVIEW_DOC} {...options} />);
+  const preview = screen.getByTestId("markdown-preview");
+  expect(preview.innerHTML).toBe(expected);
+  expect(preview).toHaveTextContent("KPI 1");
+  expect(preview).toHaveTextContent("Embedded Other");
+  expect(preview.querySelector('a[href^="https://vault.test/Note"]')).toHaveTextContent("Note");
+});
+
+test("#670 without the options split mode renders a plain MarkdownPreview", () => {
+  const alone = render(<MarkdownPreview>{PREVIEW_DOC}</MarkdownPreview>);
+  const expected = screen.getByTestId("markdown-preview").innerHTML;
+  alone.unmount();
+  render(<MarkdownWorkspace defaultMode="split" defaultValue={PREVIEW_DOC} />);
+  expect(screen.getByTestId("markdown-preview").innerHTML).toBe(expected);
+  expect(expected).toContain("Unknown block: kpi");
+});
+
+// ---------------------------------------------------------------------------
+// #669 — custom directive views in the WYSIWYG pane
+// ---------------------------------------------------------------------------
+
+test("#669 a view's change touches only its own directive's text", async () => {
+  const onChange = vi.fn();
+  const untouched = "::kpi{ title='A \"B\"'  value=1 .wide}\n\n* odd   list\n* two\n";
+  render(
+    <MarkdownWorkspace
+      defaultMode="wysiwyg"
+      defaultValue={`${untouched}\n::kpi{value='5'}\n`}
+      onChange={onChange}
+      directiveViews={{
+        kpi: ({ attributes, updateAttributes }) => (
+          <button type="button" onClick={() => updateAttributes({ ...attributes, value: "6" })}>
+            Raise {attributes.value}
+          </button>
+        ),
+      }}
+    />,
+  );
+  const button = await screen.findByRole("button", { name: "Raise 5" });
+  // The workspace takes its pre-edit baseline shortly after the editor is up.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 150)));
+  fireEvent.click(button);
+  await waitFor(() => expect(onChange).toHaveBeenCalled());
+  expect(onChange.mock.lastCall?.[0]).toBe(`${untouched}\n::kpi{value="6"}\n`);
 });
