@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import type { Decorator, Preview } from "@storybook/react-vite";
+import { GLOBALS_UPDATED, NAVIGATE_URL, SET_GLOBALS } from "storybook/internal/core-events";
 import { addons } from "storybook/preview-api";
 import {
   BUILT_IN_THEME_DEFINITIONS,
@@ -20,6 +21,7 @@ import {
   type DocsContainerProps,
 } from "@storybook/addon-docs/blocks";
 import { Intent } from "./intent-block";
+import { RecentChanges } from "./recent-changes";
 import { withExpandFit } from "./expand-fit";
 import { backtickHtmlTags, enhanceArgTypes, stripCustomTags, unwrapInlineCode } from "./docgen";
 import { themes } from "storybook/theming";
@@ -103,13 +105,45 @@ function DecorationBoundary({ decoration, children }: { decoration: string; chil
  * iframe root while the page and every embedded preview stayed white — the one
  * control that proves "themeable to any brand" did nothing visible on a docs
  * page (2026-09-17 review, P0). The container now mirrors the resolved theme's
- * `color-scheme`, which `withTheme` writes to the root for every family.
+ * `color-scheme`, which `withTheme` writes to the root for every family. A page without a
+ * component (`storyById` throws) has no story to run `withTheme`, so there the container writes
+ * the theme itself.
+ *
+ * Links to another page (`./?path=…`) open as the sidebar opens a page: a full load would drop the
+ * chosen theme. Opening one in a new tab still works.
  */
 function ThemedDocsContainer(props: DocsContainerProps) {
   const readDark = () =>
     typeof document !== "undefined" &&
     getComputedStyle(document.documentElement).colorScheme === "dark";
   const [dark, setDark] = useState(readDark);
+  const { context } = props;
+  useEffect(() => {
+    try {
+      context.storyById();
+      return;
+    } catch {
+      // No component on this page.
+    }
+    const { channel } = context;
+    const write = ({ globals }: { globals: Record<string, unknown> }) =>
+      document.documentElement.setAttribute("data-theme", themeOf(globals));
+    const known = channel.last(GLOBALS_UPDATED) ?? channel.last(SET_GLOBALS);
+    if (known) write(known[0]);
+    channel.on(GLOBALS_UPDATED, write);
+    return () => channel.off(GLOBALS_UPDATED, write);
+  }, [context]);
+  useEffect(() => {
+    const open = (event: MouseEvent) => {
+      const link = (event.target as Element).closest?.('a[href^="./?path="]');
+      if (!link || event.defaultPrevented) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      context.channel.emit(NAVIGATE_URL, link.getAttribute("href")?.slice(2));
+    };
+    document.addEventListener("click", open);
+    return () => document.removeEventListener("click", open);
+  }, [context]);
   useEffect(() => {
     const el = document.documentElement;
     const sync = () => setDark(readDark());
@@ -155,6 +189,7 @@ function BrandDocsPage() {
     <>
       <Title />
       <Subtitle />
+      <RecentChanges />
       <Intent />
       <Description />
       <Primary />
@@ -310,6 +345,14 @@ function ThemeBoundary({ theme, children }: { theme: string; children: ReactNode
 const THEME_FROM_ENV = (import.meta as unknown as { env?: Record<string, string | undefined> }).env
   ?.STORYBOOK_THEME;
 
+/** The toolbar's theme: a family id or a variant name, and `mode`, which only a family id needs. */
+const themeOf = (globals: Record<string, unknown>): string =>
+  resolveToolbarTheme(
+    TOOLBAR_FAMILIES,
+    (globals.theme as string | undefined) || THEME_FROM_ENV,
+    globals.mode as string | undefined,
+  );
+
 const withTheme: Decorator = (Story, context) => {
   // Resolution order: a per-story `parameters.themes.themeOverride` wins, then
   // the toolbar/URL `theme` global (a family id or a variant name —
@@ -317,10 +360,7 @@ const withTheme: Decorator = (Story, context) => {
   // `mode` only applies when the winner is a family id.
   const themeOverride = (context.parameters.themes as { themeOverride?: string } | undefined)
     ?.themeOverride;
-  const selected = context.globals.theme as string | undefined;
-  const mode = context.globals.mode as string | undefined;
-  const theme =
-    themeOverride || resolveToolbarTheme(TOOLBAR_FAMILIES, selected || THEME_FROM_ENV, mode);
+  const theme = themeOverride || themeOf(context.globals);
   return (
     <ThemeBoundary theme={theme}>
       <Story />
@@ -547,6 +587,7 @@ const preview: Preview = {
           "Docs",
           [
             "Introduction",
+            "Release Notes",
             "Getting Started",
             "brand-ui MCP Server",
             "Storybook MCP for Agents",

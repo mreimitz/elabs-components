@@ -39,6 +39,8 @@
 /* The docs-page furniture (the Intent block) is styled with the same semantic
    tokens as everything else, so this folder has to be scanned as well. */
 @source "./*.tsx";
+/* The release notes page shows the website's own component. */
+@source "../../home/components/releases/*.tsx";
 /* Registry blocks are rendered by the Blocks stories straight from their shipped
    source, so their classes must be compiled here too — without this they render
    unstyled and the story proves nothing. */

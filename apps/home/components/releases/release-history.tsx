@@ -1,6 +1,7 @@
 /**
  * The release notes on one time line: what comes next, then every release, newest first. A server
  * component; everything that opens is a native `<details>`, so the page works without JavaScript.
+ * Storybook's release notes page shows the same component (apps/docs/.storybook/release-notes.tsx).
  */
 import type { ReactNode } from "react";
 import {
@@ -13,8 +14,9 @@ import {
 } from "@elabs-ai/components-ui";
 import { ListChecks } from "lucide-react";
 import { releasesCopy as copy, shellCopy } from "../../content/copy";
-import { formatDay, type NoteKind, type Release, type Upcoming } from "../../lib/releases";
 import { offsiteProps } from "../../lib/offsite";
+import { formatDay } from "../../lib/release-links";
+import type { NoteKind, Release, Upcoming } from "../../lib/releases";
 import { NoteList } from "./note-list";
 import { InlineText } from "./note-text";
 
@@ -111,7 +113,14 @@ function Planned({ items }: { items: Upcoming["planned"] }) {
   );
 }
 
-export function ReleaseHistory({ releases, next }: { releases: Release[]; next: Upcoming }) {
+interface ReleaseHistoryProps {
+  releases: Release[];
+  next: Upcoming;
+  /** Storybook only: see `componentHref`. */
+  docsBase?: string;
+}
+
+export function ReleaseHistory({ releases, next, docsBase }: ReleaseHistoryProps) {
   const latest = releases[0];
   return (
     <div className="flex flex-col gap-8">
@@ -148,7 +157,7 @@ export function ReleaseHistory({ releases, next }: { releases: Release[]; next: 
                   : copy.nothingWaiting(latest?.version ?? "")}
               </Head>
               <Todo items={next.todo} />
-              <NoteList notes={next.notes} first={6} />
+              <NoteList notes={next.notes} first={6} docsBase={docsBase} />
               <Planned items={next.planned} />
             </article>
           }
@@ -193,7 +202,7 @@ export function ReleaseHistory({ releases, next }: { releases: Release[]; next: 
                     {release.includes.length > 0 ? ` ${copy.includes(release.includes)}` : null}
                   </Head>
                   <Todo items={release.todo} />
-                  <NoteList notes={release.notes} first={isLatest ? 6 : 3} />
+                  <NoteList notes={release.notes} first={isLatest ? 6 : 3} docsBase={docsBase} />
                 </article>
               }
             />

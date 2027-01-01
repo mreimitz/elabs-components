@@ -91,6 +91,16 @@ test("a long release shows its first changes and keeps the rest, in the page, be
   expect(container.querySelectorAll("#v6\\.4\\.0 li")).toHaveLength(30);
 });
 
+test("a component leads to its page on this site, or in Storybook when the page is shown there", () => {
+  const button = { name: "Button", docsId: "core-button--docs" };
+  const releases = [release("6.4.0", { notes: [note("a", { components: [button] })] })];
+  const href = () => screen.getByRole("link", { name: "Button" }).getAttribute("href");
+  const { rerender } = render(<ReleaseHistory releases={releases} next={NOTHING} />);
+  expect(href()).toBe("/components/ui/button");
+  rerender(<ReleaseHistory releases={releases} next={NOTHING} docsBase="./?path=/docs/" />);
+  expect(href()).toBe("./?path=/docs/core-button--docs");
+});
+
 test("the text of a note keeps its lists, headings and joined lines", () => {
   expect(
     parseBlocks("One\nline.\n\n### Head\n\n1. First\n   more\n   - Inner\n2. Second\n\nEnd."),

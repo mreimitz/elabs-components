@@ -3,7 +3,8 @@ import { Fragment } from "react";
 import { Badge } from "@elabs-ai/components-ui";
 import { Bug, ChevronRight, Sparkles, TriangleAlert, Wrench } from "lucide-react";
 import { releasesCopy as copy } from "../../content/copy";
-import { componentHref, type NoteKind, type ReleaseNote } from "../../lib/releases";
+import { componentHref } from "../../lib/release-links";
+import type { NoteKind, ReleaseNote } from "../../lib/releases";
 import { InlineText, NoteDetail } from "./note-text";
 
 const KIND = {
@@ -27,9 +28,9 @@ function KindBadge({ kind }: { kind: NoteKind }) {
 }
 
 /** The pages of the components a note names. */
-function ComponentLinks({ note }: { note: ReleaseNote }) {
+function ComponentLinks({ note, docsBase }: { note: ReleaseNote; docsBase?: string }) {
   const links = note.components.flatMap((component) => {
-    const href = componentHref(component);
+    const href = componentHref(component, docsBase);
     return href ? [{ name: component.name, href }] : [];
   });
   if (links.length === 0) return null;
@@ -51,7 +52,7 @@ function ComponentLinks({ note }: { note: ReleaseNote }) {
   );
 }
 
-function NoteRow({ note }: { note: ReleaseNote }) {
+function NoteRow({ note, docsBase }: { note: ReleaseNote; docsBase?: string }) {
   return (
     <li className="flex flex-col gap-1.5 @2xl:flex-row @2xl:gap-3">
       <KindBadge kind={note.kind} />
@@ -70,7 +71,7 @@ function NoteRow({ note }: { note: ReleaseNote }) {
           </summary>
           <div className="flex flex-col gap-2 pt-2 pb-3">
             <NoteDetail text={note.detail} />
-            <ComponentLinks note={note} />
+            <ComponentLinks note={note} docsBase={docsBase} />
           </div>
         </details>
       ) : (
@@ -78,29 +79,36 @@ function NoteRow({ note }: { note: ReleaseNote }) {
           <p className="text-body text-pretty break-words">
             <InlineText text={note.lead} />
           </p>
-          <ComponentLinks note={note} />
+          <ComponentLinks note={note} docsBase={docsBase} />
         </div>
       )}
     </li>
   );
 }
 
-const Rows = ({ notes }: { notes: ReleaseNote[] }) => (
+const Rows = ({ notes, docsBase }: { notes: ReleaseNote[]; docsBase?: string }) => (
   <ul className="flex flex-col gap-3">
     {notes.map((note) => (
-      <NoteRow key={note.id} note={note} />
+      <NoteRow key={note.id} note={note} docsBase={docsBase} />
     ))}
   </ul>
 );
 
-export function NoteList({ notes, first }: { notes: ReleaseNote[]; first: number }) {
+interface NoteListProps {
+  notes: ReleaseNote[];
+  first: number;
+  /** Storybook only: see `componentHref`. */
+  docsBase?: string;
+}
+
+export function NoteList({ notes, first, docsBase }: NoteListProps) {
   if (notes.length === 0) return null;
   // Never a fold for a single row.
   const shown = notes.length <= first + 1 ? notes.length : first;
   const rest = notes.slice(shown);
   return (
     <div className="flex flex-col gap-3">
-      <Rows notes={notes.slice(0, shown)} />
+      <Rows notes={notes.slice(0, shown)} docsBase={docsBase} />
       {rest.length > 0 ? (
         <details className="group/all">
           <summary
@@ -110,7 +118,7 @@ export function NoteList({ notes, first }: { notes: ReleaseNote[]; first: number
             <span className="hidden group-open/all:inline">{copy.fewer}</span>
           </summary>
           <div className="pt-3">
-            <Rows notes={rest} />
+            <Rows notes={rest} docsBase={docsBase} />
           </div>
         </details>
       ) : null}
