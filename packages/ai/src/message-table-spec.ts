@@ -153,6 +153,9 @@ const percentFormatter = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 1,
 });
 
+/** `2026`, `2026-07` or `2026-07-01`: a date that names no time. */
+const DATE_ONLY = /^\d{4}(-\d{2}(-\d{2})?)?$/;
+
 /**
  * Format a present value to a display string per its column format.
  * Unknown formats fall through to `String(value)` (never throws). Empty values
@@ -175,9 +178,15 @@ export function formatCellValue(value: unknown, format: CellFormat | undefined):
     }
     case "date": {
       const d = value instanceof Date ? value : new Date(String(value));
-      return Number.isNaN(d.getTime())
-        ? String(value)
-        : d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+      if (Number.isNaN(d.getTime())) return String(value);
+      // A value without a time is midnight UTC: show that day, not the local one (#694).
+      const dateOnly = !(value instanceof Date) && DATE_ONLY.test(String(value));
+      return d.toLocaleDateString(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        ...(dateOnly && { timeZone: "UTC" }),
+      });
     }
     default:
       return String(value);
