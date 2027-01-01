@@ -20,6 +20,10 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./drawn-colors": {
+      "types": "./src/drawn-colors.ts",
+      "default": "./src/drawn-colors.ts"
+    },
     "./styles.css": "./src/themes.css",
     "./themes/light.css": "./src/themes/light.css",
     "./themes/dark.css": "./src/themes/dark.css"
@@ -32,13 +36,17 @@
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
       },
+      "./drawn-colors": {
+        "types": "./dist/drawn-colors.d.ts",
+        "default": "./dist/drawn-colors.js"
+      },
       "./styles.css": "./dist/themes.css",
       "./themes/light.css": "./dist/themes/light.css",
       "./themes/dark.css": "./dist/themes/dark.css"
     }
   },
   "scripts": {
-    "build": "tsup && cp src/themes.css dist/themes.css && cp src/decoration.css dist/decoration.css && cp src/density.css dist/density.css && cp src/rtl.css dist/rtl.css && cp src/radix-viewport.css dist/radix-viewport.css && rm -rf dist/themes && cp -r src/themes dist/themes && rm -rf dist/fonts && cp -r src/fonts dist/fonts",
+    "build": "rm -rf dist && tsup && cp src/themes.css dist/themes.css && cp src/decoration.css dist/decoration.css && cp src/density.css dist/density.css && cp src/rtl.css dist/rtl.css && cp src/radix-viewport.css dist/radix-viewport.css && rm -rf dist/themes && cp -r src/themes dist/themes && rm -rf dist/fonts && cp -r src/fonts dist/fonts",
     "tokens:build": "node scripts/build-themes-css.mjs",
     "tokens:extract": "node scripts/extract-tokens.mjs",
     "typecheck": "tsc --noEmit",

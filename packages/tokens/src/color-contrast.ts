@@ -102,7 +102,10 @@ export function relativeLuminance([r, g, b]: [number, number, number]): number {
 }
 
 /** WCAG contrast ratio (1..21) between two sRGB (0..1) triples. */
-function contrastRatioSrgb(fg: [number, number, number], bg: [number, number, number]): number {
+export function contrastRatioSrgb(
+  fg: [number, number, number],
+  bg: [number, number, number],
+): number {
   const lf = relativeLuminance(fg);
   const lb = relativeLuminance(bg);
   const [hi, lo] = lf >= lb ? [lf, lb] : [lb, lf];
