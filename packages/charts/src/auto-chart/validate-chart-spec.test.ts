@@ -792,7 +792,9 @@ describe("validateChartSpec — highlight on rows, steps, cells and panels (#679
       ["highlight.series", "not-applicable", "warning"],
       ["highlight.rows[0]", "unknown-category", "warning"],
     ]);
-    expect(found({ ...cells, type: "bar", highlight: { rows: ["East"], panels: ["x"] } })).toEqual([
+    expect(
+      found({ ...cells, y2: undefined, type: "bar", highlight: { rows: ["East"], panels: ["x"] } }),
+    ).toEqual([
       ["highlight.rows", "not-applicable", "warning"],
       ["highlight.panels", "not-applicable", "warning"],
     ]);
@@ -802,7 +804,7 @@ describe("validateChartSpec — highlight on rows, steps, cells and panels (#679
   });
 
   it("checks panels against the facet, also on a type that reads nothing else", () => {
-    const pie = { ...cells, type: "pie", facet: { by: "region" } };
+    const pie = { ...cells, y2: undefined, type: "pie", facet: { by: "region" } };
     expect(found({ ...pie, highlight: { panels: ["West"] } })).toEqual([]);
     expect(found({ ...pie, highlight: { panels: ["South"] } })).toEqual([
       ["highlight.panels[0]", "unknown-panel", "warning"],
