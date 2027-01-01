@@ -39960,7 +39960,7 @@
     "importFrom": null,
     "docsId": "flow-flowlayoutelk--docs",
     "file": "packages/flow/src/flow-layout/layout-flow-elk.stories.tsx",
-    "summary": "layoutFlowElk lays a graph out with ELK’s layered algorithm — same result shape as layoutFlow, plus the engine that answered.",
+    "summary": "layoutFlowElk lays a graph out with ELK’s layered algorithm — same result shape as layoutFlow, plus the engine that answered and the route of every edge.",
     "question": "",
     "about": "",
     "intent": null,
@@ -39969,7 +39969,12 @@
       {
         "id": "flow-flowlayoutelk--elk-layout",
         "name": "Elk Layout",
-        "description": "ELK, left to right, with orthogonal routing requested."
+        "description": "ELK, left to right: every edge follows ELK’s orthogonal route."
+      },
+      {
+        "id": "flow-flowlayoutelk--splines",
+        "name": "Splines",
+        "description": "ELK’s splines: the same routes around the nodes, drawn as curves."
       },
       {
         "id": "flow-flowlayoutelk--backbone",
@@ -44696,6 +44701,11 @@
         "id": "foundations-theming--dials",
         "name": "Orthogonal dials",
         "description": ""
+      },
+      {
+        "id": "foundations-theming--region-overlays",
+        "name": "Overlays in a themed region",
+        "description": "A dark region in a light page: what opens from the region keeps the region's look."
       }
     ],
     "block": null,
@@ -63166,7 +63176,7 @@
             "name": "layoutEngine",
             "optional": true,
             "type": "\"dagre\" | \"elk\"",
-            "description": "The layout engine. `\"elk\"` lays the map out with `@elabs-ai/components-flow`'s `layoutFlowElk` — elkjs, an optional peer, loaded lazily on first use; when it is not installed the map falls back to dagre with a development-only warning. @default \"dagre\""
+            "description": "The layout engine. `\"elk\"` lays the map out with `@elabs-ai/components-flow`'s `layoutFlowElk` and draws its orthogonal edge routes — elkjs, an optional peer, loaded lazily on first use; when it is not installed the map falls back to dagre with a development-only warning. An object-centric map takes the positions but keeps its curves. @default \"dagre\""
           }
         ],
         "variants": null,
@@ -63237,7 +63247,7 @@
       {
         "id": "process-processmap--elk-layout",
         "name": "Elk Layout",
-        "description": "The same graph laid out by ELK (`layoutEngine=\"elk\"`) instead of dagre. elkjs is loaded lazily on first layout; the map, its framing and its keyboard order behave exactly as the dagre default does."
+        "description": "The same graph laid out by ELK (`layoutEngine=\"elk\"`) instead of dagre. elkjs is loaded lazily on first layout. Every transition follows ELK’s orthogonal route around the activities, with room kept for its count; framing and keyboard order behave exactly as the dagre default does."
       },
       {
         "id": "process-processmap--table-view",

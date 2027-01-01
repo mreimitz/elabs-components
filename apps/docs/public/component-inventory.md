@@ -13,7 +13,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 
 | Package | Path | Components | Hooks | Purpose |
 | --- | --- | --: | --: | --- |
-| `@elabs-ai/components-tokens` | packages/tokens | 19 | 6 | Semantic CSS-variable themes + ThemeProvider/useTheme. |
+| `@elabs-ai/components-tokens` | packages/tokens | 19 | 7 | Semantic CSS-variable themes + ThemeProvider/useTheme. |
 | `@elabs-ai/components-icons` | packages/icons | 32 | 0 | Brand/product-vocabulary icons + BrandLogo (generic glyphs use lucide-react). |
 | `@elabs-ai/components-ui` | packages/ui | 438 | 20 | Foundation + app UI (Button, Card, Dialog, Tabs, AppShell, …). |
 | `@elabs-ai/components-data` | packages/data | 27 | 1 | TanStack DataTable, FilterBar, SearchInput, FacetFilter, ColumnPicker. |
@@ -58,6 +58,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | useReducedMotion | hook |  | `@elabs-ai/components-tokens` |  |
 | useTasteProfile | hook |  | `@elabs-ai/components-tokens` |  |
 | useTheme | hook |  | `@elabs-ai/components-tokens` |  |
+| useThemeScope | hook |  | `@elabs-ai/components-tokens` |  |
 
 ## @elabs-ai/components-icons
 
