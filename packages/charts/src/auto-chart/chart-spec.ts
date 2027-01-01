@@ -616,7 +616,7 @@ export interface ChartSpec {
    * WHEN TO USE. When the title makes a claim about one mark ("Q3 was the best quarter"):
    * highlight that mark and let the others be context. One or two marks, never half the
    * chart. It is a fixed emphasis, not a filter: for what a reader picked, use the host's
-   * `selectionStates`. The chart's accessible description names the highlighted marks when the
+   * `selectionStates`, which wins while something is selected. The chart's accessible description names the highlighted marks when the
    * spec has a `title`; it does not say why they matter, so put the finding in the `title`.
    */
   highlight?: ChartSpecHighlight;

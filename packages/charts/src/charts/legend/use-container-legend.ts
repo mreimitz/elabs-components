@@ -40,6 +40,7 @@ import {
 } from "../chart-breakpoint";
 import { useChartConfig } from "../chart-config-context";
 import type { ChartLegendEntry } from "../chart-context";
+import type { LegendDashedSeries } from "./chart-legend-item";
 import { useAnalyticsLegend, useReportAnalyticsLegend } from "../analytics/analytics-context";
 import { ChartLegend, type ChartLegendSplitGroup, type LegendItem } from "../chart-legend";
 import type { ChartValueFormat } from "../value-format";
@@ -78,7 +79,7 @@ export interface UseContainerLegendOptions {
   /** The container's own `legend` prop, verbatim. */
   legend: ContainerLegendProp | undefined;
   /** The entries this container exposes on its own chart context. */
-  items: readonly ChartLegendEntry[] | undefined;
+  items: readonly (ChartLegendEntry & LegendDashedSeries)[] | undefined;
   /** Controlled hover index — omit to let the hook manage it itself. */
   hoveredIndex?: number | null;
   onHoverChange?: (index: number | null) => void;
@@ -243,6 +244,10 @@ export function useContainerLegend(options: UseContainerLegendOptions): Containe
         color: entry.color,
         key: entry.key,
         ...("shape" in entry && entry.shape ? { shape: entry.shape } : {}),
+        // A series the plot draws dashed (#675), unless a derived overlay below says otherwise.
+        ...("dashed" in entry && entry.kind === "series" && entry.dashed === true
+          ? { marker: "dashed" as const }
+          : {}),
         ...(dashedKeys.has(entry.key)
           ? { marker: "dashed" as const, markerDash: dashes.get(entry.key) }
           : // #610: a container's own entry can ask for the hollow-ring swatch
@@ -250,9 +255,8 @@ export function useContainerLegend(options: UseContainerLegendOptions): Containe
             // overlay (above) always wins since it is never a container's own
             // series entry. `"marker" in entry`: an analytics-derived overlay
             // entry (`AnalyticsLegendEntry`) carries no `marker` field at all.
-            // `"dashed"`: a series the plot draws dashed from end to end (#675).
-            "marker" in entry && (entry.marker === "hollow" || entry.marker === "dashed")
-            ? { marker: entry.marker }
+            "marker" in entry && entry.marker === "hollow"
+            ? { marker: "hollow" as const }
             : {}),
       })),
     [resolvedItems, dashedKeys, dashes],
