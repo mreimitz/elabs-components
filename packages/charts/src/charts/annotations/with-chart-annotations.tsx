@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  type CSSProperties,
   type ComponentType,
   createContext,
   type ForwardedRef,
@@ -47,9 +46,6 @@ export interface ChartAnnotationsHostProps {
   orientation?: "vertical" | "horizontal";
   valueFormat?: ChartValueFormat;
   currency?: string;
-  /** Read by the host to pass a caller's full height on. */
-  className?: string;
-  style?: CSSProperties;
 }
 
 /** Container defaults the analytics host needs when the caller left them unset. */
@@ -90,13 +86,8 @@ export function useAnnotatedChart<P extends ChartAnnotationsHostProps>(
   mount: "children" | "context" = "children",
   options: AnnotatedChartOptions = {},
 ): ReactElement {
+  const fill = useChartFramePlotHeight() === "fill";
   const { annotations: ownAnnotations, analytics, ...rest } = props;
-  // A chart its caller sized to 100% of a box needs this host to pass the height on:
-  // with an `auto` parent the plot falls back to its own ratio and leaves the box.
-  const fill =
-    useChartFramePlotHeight() === "fill" ||
-    props.style?.height === "100%" ||
-    /(^|\s)(h|size)-full(\s|$)/.test(props.className ?? "");
   const plotProps = rest as unknown as P;
   // Analytics — RM-138 / RM-139: computed lines/bands become annotations,
   // derived series a layer child; unset `analytics` keeps the DOM identical.

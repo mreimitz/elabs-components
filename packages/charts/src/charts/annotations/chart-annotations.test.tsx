@@ -282,20 +282,6 @@ describe("the annotations prop on LineChart", () => {
     expect(description?.textContent).toContain("Covid-19.");
   });
 
-  it.each([
-    ["style", { style: { height: "100%" } }, true],
-    ["className", { className: "h-full" }, true],
-    ["neither", {}, false],
-  ])("passes a full height set by %s on to the plot", (_, props, fills) => {
-    const { container } = render(
-      <LineChart annotations={BIKES_ANNOTATIONS} data={BIKES_DATA} xDataKey="date" {...props}>
-        <Line dataKey="paris" />
-      </LineChart>,
-    );
-    const host = slot(container, "chart-annotations-host")[0]!;
-    expect(host.classList.contains("h-full")).toBe(fills);
-  });
-
   it("renders the bare chart, with no host wrapper, when there are no annotations", () => {
     const { container } = render(
       <LineChart accessibleLabel="Bikes" data={BIKES_DATA} xDataKey="date">
