@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../charts/chart-parent-size", () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- vi.mock factory is hoisted; lazy require avoids TDZ
@@ -170,6 +170,77 @@ describe("AutoChart editing callbacks", () => {
     for (let clientY = 0; clientY <= 400; clientY += 5)
       fireEvent.click(plot, { clientX: 450, clientY });
     expect(onPartSelect).not.toHaveBeenCalled();
+  });
+
+  describe("a click on a stacked band's edge line", () => {
+    const proto = SVGElement.prototype as unknown as { isPointInFill?: unknown };
+    // jsdom has no geometry. The bands here are flat, so a band is the y range of its path.
+    const yRange = (band: Element): [number, number] => {
+      const numbers = (band.getAttribute("d")?.match(/-?[\d.]+/g) ?? []).map(Number);
+      const ys = numbers.filter((_, index) => index % 2 === 1);
+      return [Math.min(...ys), Math.max(...ys)];
+    };
+    beforeEach(() => {
+      vi.stubGlobal(
+        "DOMPoint",
+        class {
+          constructor(
+            readonly x: number,
+            readonly y: number,
+          ) {}
+        },
+      );
+      proto.isPointInFill = function (this: Element, { y }: { y: number }) {
+        const [top, bottom] = yRange(this);
+        return y >= top && y <= bottom;
+      };
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      delete proto.isPointInFill;
+    });
+
+    it("selects the band the line belongs to, whichever shape is painted on top", async () => {
+      const onPartSelect = vi.fn();
+      const data = SPEC.data?.map((row) => ({ ...row, a: 40, b: 30 }));
+      const { container } = render(
+        <AutoChart
+          onPartSelect={onPartSelect}
+          spec={{
+            ...SPEC,
+            annotations: undefined,
+            curve: "linear",
+            data,
+            stacked: true,
+            type: "area",
+          }}
+        />,
+      );
+      const bands = [...container.querySelectorAll("path[data-series-key]")];
+      expect(bands.map((band) => band.getAttribute("data-series-key"))).toEqual(["a", "b"]);
+      const offsetY = Number(
+        container
+          .querySelector("svg > g")
+          ?.getAttribute("transform")
+          ?.match(/[\d.]+/g)?.[1] ?? 0,
+      );
+      const clickAt = (target: Element, y: number) =>
+        fireEvent.click(target, { clientX: 450, clientY: y + offsetY });
+      await waitFor(() => {
+        clickAt(bands[0] as Element, yRange(bands[0] as Element)[1] - 20);
+        expect(onPartSelect).toHaveBeenCalledWith({ kind: "series", key: "a" });
+      });
+      for (const [index, key] of ["a", "b"].entries()) {
+        const [top] = yRange(bands[index] as Element);
+        // The line is 2px wide and centred on the band's top: both halves are that band's.
+        for (const dy of [-0.9, 0.9])
+          for (const target of bands) {
+            onPartSelect.mockClear();
+            clickAt(target, top + dy);
+            expect(onPartSelect.mock.calls, `${key} ${dy}`).toEqual([[{ kind: "series", key }]]);
+          }
+      }
+    });
   });
 
   it("adds no targets without the callbacks", () => {
