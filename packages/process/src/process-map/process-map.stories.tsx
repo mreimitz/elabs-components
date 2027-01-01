@@ -3,6 +3,7 @@ import "@xyflow/react/dist/style.css";
 import { useState } from "react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import {
+  edgePaths,
   endpointsOffHandles,
   framingMisses,
   handlesOffCard,
@@ -595,9 +596,28 @@ export const LeftToRight: Story = {
 };
 
 // elkjs adapter — RM-067
+/** The activities an edge runs behind: a sample of its path strictly inside a card. */
+function routeCrossings(canvasElement: HTMLElement, path: SVGPathElement): string[] {
+  const ctm = path.getScreenCTM()!;
+  const cards = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="flow-node"]')];
+  const hits = new Set<string>();
+  const length = path.getTotalLength();
+  for (let at = 0; at <= length; at += 4) {
+    const { x, y } = path.getPointAtLength(at).matrixTransform(ctm);
+    for (const card of cards) {
+      const box = card.getBoundingClientRect();
+      if (x > box.left + 2 && x < box.right - 2 && y > box.top + 2 && y < box.bottom - 2) {
+        hits.add(card.textContent ?? "?");
+      }
+    }
+  }
+  return [...hits];
+}
+
 /**
  * The same graph laid out by ELK (`layoutEngine="elk"`) instead of dagre. elkjs is loaded
- * lazily on first layout; the map, its framing and its keyboard order behave exactly as
+ * lazily on first layout. Every transition follows ELK’s orthogonal route around the
+ * activities, with room kept for its count; framing and keyboard order behave exactly as
  * the dagre default does.
  */
 export const ElkLayout: Story = {
@@ -616,6 +636,16 @@ export const ElkLayout: Story = {
       { timeout: 10_000 },
     );
     await expectWellFramedCanvas(canvasElement);
+    const paths = [
+      ...edgePaths(canvasElement, "flow-weighted-edge"),
+      ...edgePaths(canvasElement, "flow-self-loop-edge"),
+    ];
+    await expect(paths).toHaveLength(graph.transitions.length);
+    for (const path of paths) {
+      const d = path.getAttribute("d") ?? "";
+      expect(d, "a curve instead of ELK’s route").not.toContain("C");
+      expect(routeCrossings(canvasElement, path)).toEqual([]);
+    }
   },
 };
 

@@ -3492,10 +3492,10 @@
     "group": "Canvas",
     "package": "flow",
     "component": "ElkLayoutDemo",
-    "summary": "layoutFlowElk lays a graph out with ELK’s layered algorithm — same result shape as layoutFlow, plus the engine that answered.",
+    "summary": "layoutFlowElk lays a graph out with ELK’s layered algorithm — same result shape as layoutFlow, plus the engine that answered and the route of every edge.",
     "question": "",
     "block": null,
-    "stories": 3,
+    "stories": 4,
     "first": "flow-flowlayoutelk--elk-layout",
     "featured": 2
   },
