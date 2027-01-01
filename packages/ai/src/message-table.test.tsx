@@ -133,6 +133,16 @@ describe("message-table-spec", () => {
     }
   });
 
+  it.each(["America/Los_Angeles", "UTC", "Asia/Tokyo"])(
+    "a date without a time is that day in %s (#694)",
+    (zone) => {
+      vi.stubEnv("TZ", zone);
+      const evening = new Date(2026, 6, 1, 23);
+      expect(formatCellValue("2026-07-01", "date")).toBe(formatCellValue(evening, "date"));
+      vi.unstubAllEnvs();
+    },
+  );
+
   it("formatCellValue handles number/currency/percent/date + unknown", () => {
     expect(formatCellValue(0.42, "percent")).toContain("42");
     expect(formatCellValue("abc", "number")).toBe("abc"); // non-numeric → string, never throws

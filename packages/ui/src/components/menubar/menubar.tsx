@@ -1,3 +1,5 @@
+"use client";
+
 import {
   forwardRef,
   type ComponentPropsWithoutRef,
@@ -7,6 +9,7 @@ import {
 import * as MenubarPrimitive from "@radix-ui/react-menubar";
 import { Check, ChevronRight, Circle } from "lucide-react";
 import { cn } from "../../lib/cn";
+import { useThemeScopeProps } from "../../lib/use-theme-scope-props";
 
 // Pure re-exports (not `const X = Primitive.Y`) so tsc need not emit a portable
 // type name for these — avoids TS2742 against transitive @radix-ui/react-context.
@@ -56,6 +59,7 @@ export const MenubarContent = forwardRef<
   { className, align = "start", alignOffset = -4, sideOffset = 8, ...props },
   ref,
 ) {
+  const scopedProps = useThemeScopeProps(props);
   return (
     <MenubarPrimitive.Portal>
       <MenubarPrimitive.Content
@@ -70,7 +74,7 @@ export const MenubarContent = forwardRef<
           "data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2",
           className,
         )}
-        {...props}
+        {...scopedProps}
       />
     </MenubarPrimitive.Portal>
   );
@@ -119,18 +123,21 @@ export const MenubarSubContent = forwardRef<
   ElementRef<typeof MenubarPrimitive.SubContent>,
   ComponentPropsWithoutRef<typeof MenubarPrimitive.SubContent>
 >(function MenubarSubContent({ className, ...props }, ref) {
+  const scopedProps = useThemeScopeProps(props);
   return (
-    <MenubarPrimitive.SubContent
-      ref={ref}
-      data-slot="menubar-sub-content"
-      className={cn(
-        "z-50 min-w-[8rem] overflow-hidden rounded-md bg-popover p-1 text-popover-foreground shadow-popover",
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95",
-        "data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2",
-        className,
-      )}
-      {...props}
-    />
+    <MenubarPrimitive.Portal>
+      <MenubarPrimitive.SubContent
+        ref={ref}
+        data-slot="menubar-sub-content"
+        className={cn(
+          "z-50 min-w-[8rem] overflow-hidden rounded-md bg-popover p-1 text-popover-foreground shadow-popover",
+          "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95",
+          "data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2",
+          className,
+        )}
+        {...scopedProps}
+      />
+    </MenubarPrimitive.Portal>
   );
 });
 

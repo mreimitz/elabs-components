@@ -28,9 +28,22 @@ const STAMP = { a2ui: "1", profile: source.profile, profileVersion: source.profi
 const manifest = readJson("brand-ui.manifest.json");
 const definitions = loadDefinitionsSnapshot(REPO_ROOT);
 
+/** A `Hero` of the test takes the place of the shipped one, which no other entry then names. */
+const withoutHero = Object.fromEntries(
+  Object.entries(source.components)
+    .filter(([type]) => type !== "Hero")
+    .map(([type, entry]) => [
+      type,
+      { ...entry, parents: entry.parents.filter((parent) => parent !== "Hero") },
+    ]),
+);
+
 const build = (components) =>
   buildProfile(
-    { ...source, components: { ...source.components, ...components } },
+    {
+      ...source,
+      components: { ...("Hero" in components ? withoutHero : source.components), ...components },
+    },
     manifest,
     definitions,
   ).components;
@@ -72,7 +85,20 @@ test("a new entry: listed props only, slots kept apart, children derived from pa
   assert.deepEqual(Object.keys(built.Hero.props), ["title"]);
   assert.deepEqual(built.Hero.props.title, { required: true, type: "text", maxLength: 120 });
   assert.deepEqual(built.Hero.slots, { media: { accepts: ["AssetFrame"], max: 1 } });
-  assert.deepEqual(built.Page.childTypes, ["AssetFrame", "AutoChart", "Hero", "SiteLink"]);
+  assert.deepEqual(built.Page.childTypes, [
+    "Alert",
+    "AssetFrame",
+    "AutoChart",
+    "Grid",
+    "Heading",
+    "Hero",
+    "Image",
+    "RichText",
+    "Section",
+    "SiteLink",
+    "Stack",
+    "Text",
+  ]);
 });
 
 test("the published site-safe set has no open prop, no way to style and no free link", () => {
@@ -119,6 +145,38 @@ test("a link target has one schema, wherever a block names it (#639)", () => {
   );
   assert.equal(built.SiteLink.props.label.type, "text");
   assert.ok(built.SiteLink.props.label.pattern);
+});
+
+test("a shape works at any depth, and a list of links has one schema (#640)", () => {
+  const { required: _, ...target } = build({}).SiteLink.props.to;
+  const { SiteHeader, SiteFooter } = build({});
+  const entry = SiteFooter.props.legal.items;
+  assert.deepEqual(Object.keys(entry.properties), ["label", "to"]);
+  assert.deepEqual(entry.requiredProperties, ["label", "to"]);
+  assert.deepEqual(entry.properties.to, target);
+  assert.deepEqual(SiteHeader.props.actions.items, entry);
+  assert.deepEqual(SiteHeader.props.items.items.anyOf[0], entry);
+  assert.deepEqual(SiteHeader.props.items.items.anyOf[1].properties.items.items, entry);
+  assert.deepEqual(SiteFooter.props.columns.items.properties.links.items, entry);
+  const rows = { type: "array", maxItems: 9, items: { shape: "Nope" } };
+  assert.throws(
+    () => build({ Hero: hero({ slots: {}, props: { rows } }) }),
+    /"Hero\.rows\[\]" names unknown shape "Nope"/,
+  );
+});
+
+test("images, rich text and a condition come out of one place (#642)", () => {
+  const { Image, RichText } = build({});
+  assert.deepEqual(Object.keys(Image.props.src.properties), ["asset"]);
+  assert.equal(Image.props.alt.requiredUnless, "decorative");
+  assert.ok(!Image.props.alt.required);
+  assert.equal(RichText.props.text.format, "site-markdown-1");
+  assert.ok(RichText.props.text.pattern && RichText.props.text.maxLength);
+  const alt = { type: "text", maxLength: 9, requiredUnless: "title" };
+  assert.throws(
+    () => build({ Hero: hero({ slots: {}, props: { title: hero().props.title, alt } }) }),
+    /Hero.*names no boolean prop: "title"/s,
+  );
 });
 
 test("limits reach every entry, and ranges every number of a nested prop", () => {
@@ -207,6 +265,9 @@ test("an entry that leaves something open or contradictory stops the build", () 
       { props: { ratio: { type: "number", ranges: { size: [1, 2] } } } },
       /"Hero\.ratio" has a range for "size", which is no number/,
     ],
+    [{ page: true }, /"Hero" has "page", which is true on a root/],
+    [{ headings: [] }, /"Hero\.headings" needs a list/],
+    [{ headings: [{ from: "nope", level: 1 }] }, /"Hero\.headings" names no text prop: "nope"/],
     [{ children: true }, /takes children, but no entry names it as a parent/],
     [
       { props: { to: { type: "string", pattern: "^x$", refersTo: "pages" } } },
@@ -262,6 +323,11 @@ test("a host's own type is refused for the same reasons as a shipped block (#657
     { props: { p: { type: "string", enum: ["#ff0000"] } } },
     { slots: { media: { accepts: ["AutoChart"] } } },
     { slots: { media: { accepts: ["text"] } } },
+    { headings: {} },
+    { headings: [{ from: "title", level: 2 }] },
+    { headings: [{ from: "title", level: 7 }], props: { title: text } },
+    { headings: [{ from: "title", level: "title" }], props: { title: text } },
+    { headings: [{ from: "title", level: 2, tag: "h2" }], props: { title: text } },
   ]) {
     const shipped = reason(() => build({ Hero: hero({ slots: {}, props: {}, ...extra }) }));
     assert.ok(shipped, JSON.stringify(extra));
@@ -296,7 +362,7 @@ test("brand-ui a2ui --profile site-safe: schema, catalog and validate", () => {
   assert.match(list, /SiteLink +ai +/);
   const one = run("catalog", "AssetFrame", "--profile", "site-safe").stdout;
   assert.match(one, /source\?: slot for text · at most 1/);
-  assert.match(one, /sits in: Page/);
+  assert.match(one, /sits in: Page, Section, Grid, Stack, Card/);
   assert.match(one, /rule: Put one asset in a frame/);
   assert.match(one, /example: \{"type":"AssetFrame"/);
   assert.doesNotMatch(one, /also: id/);
@@ -359,6 +425,32 @@ test("brand-ui a2ui --profile site-safe: schema, catalog and validate", () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("brand-ui a2ui validate prints what a page lacks, and still accepts it (#645)", () => {
+  const { profileVersion } = readJson("packages/ai/src/a2ui/profiles/site-safe.source.json");
+  const section = (title) => ({ type: "Section", props: { title } });
+  const dir = mkdtempSync(join(tmpdir(), "a2ui-"));
+  const file = join(dir, "page.json");
+  const run = (page) => {
+    writeFileSync(file, JSON.stringify(page));
+    const args = [BIN, "a2ui", "validate", file, "--profile", "site-safe", "--json"];
+    return spawnSync(process.execPath, args, { encoding: "utf8" });
+  };
+  const page = { a2ui: "1", profile: "site-safe", profileVersion, root: { type: "Page" } };
+  const bare = run(page);
+  assert.equal(bare.status, 0, bare.stdout + bare.stderr);
+  assert.deepEqual(
+    JSON.parse(bare.stdout).warnings.map((w) => `${w.code}@${w.path}`),
+    ["missing-title@title", "missing-lang@root.props.lang"],
+  );
+  const whole = run({
+    ...page,
+    title: "Plans",
+    root: { type: "Page", props: { lang: "en" }, children: [section("a"), section("b")] },
+  });
+  assert.deepEqual(JSON.parse(whole.stdout).warnings ?? [], []);
+  rmSync(dir, { recursive: true });
 });
 
 test("a deprecated entry keeps its rules and names its replacement", () => {

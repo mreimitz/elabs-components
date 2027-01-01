@@ -471,6 +471,32 @@ describe("validation", () => {
     });
   });
 
+  it.each([SANKEY, NETWORK, TREE, PARALLEL])(
+    "warns that a highlight does nothing here: $type",
+    (spec) => {
+      expect(validateChartSpec({ ...spec, highlight: { series: ["a"] } })).toMatchObject({
+        ok: true,
+        issues: [{ path: "highlight", code: "not-applicable", severity: "warning" }],
+      });
+    },
+  );
+
+  it("holds a parallel axis to the colour rules of every series", () => {
+    const first = (fields: object) => ({
+      ...PARALLEL,
+      series: PARALLEL.series.map((entry, i) =>
+        i > 0 ? entry : { ...(typeof entry === "string" ? { key: entry } : entry), ...fields },
+      ),
+    });
+    expect(validateChartSpec(first({ tone: "positive" }))).toMatchObject({
+      ok: true,
+      issues: [{ path: "series[0].tone", code: "not-applicable", severity: "warning" }],
+    });
+    for (const free of [{ tone: "red" }, { color: "red" }]) {
+      expect(problem(first(free))).toMatchObject({ ok: false, code: "invalid-value" });
+    }
+  });
+
   it("still reports an unknown version as a warning", () => {
     expect(validateChartSpec({ ...SANKEY, version: 2 })).toMatchObject({
       ok: true,

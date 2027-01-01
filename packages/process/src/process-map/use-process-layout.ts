@@ -46,6 +46,7 @@ import {
   type FlowLayoutDirection,
 } from "@elabs-ai/components-flow";
 import type { ProcessMapEdge, ProcessMapNode } from "./map-model";
+import { parallelShift } from "./parallel-shift";
 
 /**
  * Within-rank spacing, wider than `layoutFlow`'s generic 48.
@@ -303,6 +304,12 @@ export function useProcessLayout({
           rankSpacing: ELK_RANK_SPACING,
           edgeRouting: "orthogonal",
           edgeLabelSize: pillSize(currentEdges),
+          // Object-centric — RM-066: each type's line starts from its own slot on the card.
+          edgeEndOffset: ({ data }) =>
+            parallelShift(
+              (data as ProcessMapEdge["data"])?.parallelIndex,
+              (data as ProcessMapEdge["data"])?.parallelCount,
+            ),
         }).then(settle);
         return;
       }

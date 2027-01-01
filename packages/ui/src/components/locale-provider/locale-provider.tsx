@@ -240,3 +240,11 @@ export function useLocale(): LocaleContextValue {
   const ctx = use(LocaleContext);
   return ctx ?? DEFAULT_LOCALE_VALUE;
 }
+
+/**
+ * The direction a `LocaleProvider` set, or `undefined` without one, so a caller
+ * can tell "ltr was asked for" from the default. Internal to this package.
+ */
+export function useProvidedDirection(): "ltr" | "rtl" | undefined {
+  return use(LocaleContext)?.dir;
+}

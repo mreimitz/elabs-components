@@ -1045,8 +1045,17 @@ export function buildObjectCentricMapModel({
   const requested = options.selection;
   const typeSelectionId =
     requested?.kind === "transition" && mergedIdOf.has(requested.id) ? requested.id : undefined;
+  // A layout that was given the per-type edges reports THEIR ids; the pair they share runs
+  // one way, so any of them marks the merged edge as a back edge.
+  let { backEdgeIds } = options;
+  if (backEdgeIds) {
+    const ids = new Set(backEdgeIds);
+    for (const [typeId, mergedId] of mergedIdOf) if (ids.has(typeId)) ids.add(mergedId);
+    backEdgeIds = ids;
+  }
   const model = buildProcessMapModel({
     ...options,
+    backEdgeIds,
     selection: typeSelectionId
       ? { kind: "transition", id: mergedIdOf.get(typeSelectionId) as string }
       : requested,

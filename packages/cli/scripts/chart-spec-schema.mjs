@@ -28,16 +28,22 @@ export const CHART_SPEC_PATH = "packages/charts/src/auto-chart/chart-spec.ts";
 /** A reference to a theme token — on theme by construction. No fallback part, so no literal. */
 export const THEME_TOKEN_PATTERN = "^var\\(--[a-z][a-z0-9-]*\\)$";
 
-const themeToken = (instead) => ({
+/** The only token a series paints: AutoChart draws any other one in the palette (`isChartSeriesToken`). */
+export const SERIES_TOKEN_PATTERN = "^var\\(--chart-(?:[1-9]|1[0-2])\\)$";
+
+const themeToken = (instead, pattern = THEME_TOKEN_PATTERN) => ({
   type: "string",
-  pattern: THEME_TOKEN_PATTERN,
+  pattern,
   deprecated: true,
   description: `Deprecated — ${instead} Until 7.0.0 a theme token such as \`var(--chart-2)\` is still read; a colour value is refused.`,
 });
 
 /** What a stored tree may put in each field that names a colour, by path inside the spec. */
 const PAINT_POLICY = {
-  "series[].color": themeToken("leave it out: series take the theme's chart colours in order."),
+  "series[].color": themeToken(
+    'name a theme role in `tone` ("series-3", "positive"), or leave it out: series take the theme\'s chart colours in order.',
+    SERIES_TOKEN_PATTERN,
+  ),
   "colorBy.colors": {
     type: "object",
     additionalProperties: { type: "string", pattern: THEME_TOKEN_PATTERN },

@@ -1,4 +1,5 @@
 import { CHARTS_A2UI_BINDINGS } from "@elabs-ai/components-charts";
+import { MARKETING_A2UI_BINDINGS } from "@elabs-ai/components-marketing";
 import { render, screen } from "@testing-library/react";
 import Ajv2020 from "ajv/dist/2020";
 import type { ReactNode } from "react";
@@ -17,7 +18,7 @@ import {
   stampProfileVersion,
   validateA2uiSurface,
 } from "./core-entry";
-import { A2UI_CATALOG_SCHEMA, type A2uiSurfaceSpec } from "./core";
+import { A2UI_CATALOG_SCHEMA, a2uiRootTypes, type A2uiSurfaceSpec } from "./core";
 import { ATLAS_PROFILE } from "./host-profile.fixtures";
 import { SITE_SAFE_UI_BINDINGS } from "./site-safe-bindings";
 import { ENVELOPES } from "./surface-envelopes.fixtures.json";
@@ -212,7 +213,7 @@ function element(type: string, catalog: A2uiCatalogSchema, r: Random, places: Pl
     }),
   );
   const required = Object.keys(schemas).filter(
-    (name) => schemas[name]!.required || needed.includes(name),
+    (name) => schemas[name]!.required || schemas[name]!.requiredUnless || needed.includes(name),
   );
   const props = fields(schemas, new Set(required), r, places, 0);
   for (const [name, slot] of Object.entries(entry.slots ?? {})) {
@@ -266,7 +267,9 @@ function forbidden(v: unknown, path = "", inData = false): string[] {
     const here = `${path}.${key}`;
     const bad =
       !inData &&
-      (/^(className|css|on[A-Z].*|href|src|url)$/.test(key) ||
+      (/^(className|css|on[A-Z].*|href|url)$/.test(key) ||
+        // An image names its asset in an object, never an address (#642).
+        (key === "src" && typeof item === "string") ||
         (key === "style" && !STYLE_WORDS.includes(item as string)) ||
         (/colou?r$|fill$|stroke$|background/i.test(key) && COLOURS.includes(item as string)));
     // A data row's columns are the author's own names, not props.
@@ -276,17 +279,18 @@ function forbidden(v: unknown, path = "", inData = false): string[] {
 
 describe.each(PROFILES)("random trees: %s", (_name, catalog) => {
   const accepts = compile(catalog);
-  const draw = (seed: number) => {
+  const draw = (seed: number, root = "Page") => {
     const r = random(seed);
     const places: Places = { closed: [], strict: [] };
-    const tree: Obj = { ...ENVELOPE, title: "T", root: element("Page", catalog, r, places) };
+    const tree: Obj = { ...ENVELOPE, title: "T", root: element(root, catalog, r, places) };
     places.closed.push(tree);
     return { r, places, tree };
   };
 
   it("accepts every tree drawn from the profile, and none carries paint or an unknown key", () => {
-    for (let seed = 1; seed <= 300; seed++) {
-      const { tree } = draw(seed);
+    const roots = a2uiRootTypes(catalog)!;
+    for (let seed = 1; seed <= 300 * roots.length; seed++) {
+      const { tree } = draw(seed, roots[seed % roots.length]);
       const result = validateA2uiSurface(tree, catalog);
       expect(result.errors, `seed ${seed}`).toEqual([]);
       expect(forbidden(tree), `seed ${seed}`).toEqual([]);
@@ -331,8 +335,8 @@ describe("the known custom-colour routes (#637)", () => {
     ],
     [
       "Card.interactive",
-      { type: "Card", props: { interactive: "true" } },
-      "unknown-type@root.children[0].type",
+      { type: "Section", children: [{ type: "Card", props: { interactive: "true" } }] },
+      "unknown-prop@root.children[0].children[0].props.interactive",
     ],
     ["an open chart spec key", chart({ fill: "#00ff00" }), inSpec("fill")],
     [
@@ -534,11 +538,11 @@ describe("sizes", () => {
 });
 
 describe("a profile a host narrowed", () => {
-  const without = (type: string) =>
-    Object.fromEntries(Object.entries(SITE).filter(([name]) => name !== type));
+  const without = (...types: string[]) =>
+    Object.fromEntries(Object.entries(SITE).filter(([name]) => !types.includes(name)));
 
-  it("without its root type, refuses every tree", () => {
-    const narrowed = without("Page");
+  it("without its root types, refuses every tree", () => {
+    const narrowed = without("Page", "SiteFrame");
     const accepts = compile(narrowed);
     for (const root of ["text", { type: "AssetFrame", props: { caption: "c", state: "ready" } }]) {
       const tree = { a2ui: "1", root };
@@ -680,7 +684,11 @@ it("a value with thousands of unknown keys is refused in linear time", () => {
 describe("rendering", () => {
   const siteCatalog = () =>
     createA2uiCatalog(
-      { ...SITE_SAFE_UI_BINDINGS, AutoChart: () => <svg data-testid="chart" /> },
+      {
+        ...SITE_SAFE_UI_BINDINGS,
+        ...MARKETING_A2UI_BINDINGS,
+        AutoChart: () => <svg data-testid="chart" />,
+      },
       SITE,
     );
 
@@ -724,7 +732,10 @@ describe("rendering", () => {
   });
 
   it("every block of the profile has a component", () => {
-    const catalog = createA2uiCatalog({ ...SITE_SAFE_UI_BINDINGS, ...CHARTS_A2UI_BINDINGS }, SITE);
+    const catalog = createA2uiCatalog(
+      { ...SITE_SAFE_UI_BINDINGS, ...MARKETING_A2UI_BINDINGS, ...CHARTS_A2UI_BINDINGS },
+      SITE,
+    );
     expect(Object.keys(catalog)).toEqual(Object.keys(SITE));
     const uiTypes = Object.keys(SITE).filter((t) => /components-(ui|ai)$/.test(SITE[t]!.source));
     expect(Object.keys(SITE_SAFE_UI_BINDINGS).sort()).toEqual(uiTypes.sort());

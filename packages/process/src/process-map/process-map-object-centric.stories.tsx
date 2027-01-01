@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import "@xyflow/react/dist/style.css";
 import { useMemo, useState } from "react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
+import { edgePaths, labelsOverNodes, waitForSettledCanvas } from "@elabs-ai/components-flow/test";
 import { AbstractionControls, type ObjectTypeAbstraction } from "../abstraction-controls";
 import type { AbstractionOptions } from "../core/abstract-graph";
 import { fromOcel, type OcelEvent, type OcelJson, type OcelObject } from "../core/adapters/ocel";
@@ -13,6 +14,7 @@ import {
 } from "../core/discover-object-centric-graph";
 import { OCEL_SAMPLE } from "../core/fixtures/ocel-sample";
 import { ProcessMap } from "./process-map";
+import { routeCrossings } from "./process-map.story-measure";
 
 /**
  * A deterministic order-to-delivery OCEL 2.0 log: orders own items, items are picked (and
@@ -120,6 +122,36 @@ export const TwoObjectTypes: Story = {
 /** Orders, items and packages — `Pack` joins all three, `Ship` joins orders and packages. */
 export const ThreeObjectTypes: Story = {
   args: { objectCentric: threeTypes, metric },
+};
+
+// elkjs adapter — RM-067
+/** Every line keeps to ELK’s route, off every card, and no count is covered by one. */
+async function expectRoutedClearOfCards(canvasElement: HTMLElement) {
+  await waitFor(
+    () => expect(edgePaths(canvasElement, "flow-weighted-edge").length).toBeGreaterThan(0),
+    { timeout: 10_000 },
+  );
+  await waitForSettledCanvas(canvasElement);
+  for (const path of edgePaths(canvasElement, "flow-weighted-edge")) {
+    expect(path.getAttribute("d"), "a curve instead of ELK’s route").not.toContain("C");
+    expect(routeCrossings(canvasElement, path)).toEqual([]);
+  }
+  expect(labelsOverNodes(canvasElement)).toEqual([]);
+}
+
+/**
+ * Two object types laid out by ELK (`layoutEngine="elk"`): every type gets its own route
+ * around the activities and room for its own count.
+ */
+export const ElkLayout: Story = {
+  args: { objectCentric: twoTypes, metric, layoutEngine: "elk" },
+  play: ({ canvasElement }) => expectRoutedClearOfCards(canvasElement),
+};
+
+/** Three object types laid out by ELK, left to right: shared pairs run side by side. */
+export const ElkThreeObjectTypes: Story = {
+  args: { objectCentric: threeTypes, metric, layoutEngine: "elk", direction: "LR" },
+  play: ({ canvasElement }) => expectRoutedClearOfCards(canvasElement),
 };
 
 /**

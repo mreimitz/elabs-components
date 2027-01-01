@@ -355,6 +355,9 @@ importers:
       '@elabs-ai/components-icons':
         specifier: workspace:*
         version: link:../icons
+      '@elabs-ai/components-marketing':
+        specifier: workspace:*
+        version: link:../marketing
       '@elabs-ai/components-tokens':
         specifier: workspace:*
         version: link:../tokens

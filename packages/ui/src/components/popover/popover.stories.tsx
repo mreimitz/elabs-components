@@ -13,7 +13,7 @@ export const Default: Story = {
       <PopoverTrigger asChild>
         <Button variant="outline">Open</Button>
       </PopoverTrigger>
-      <PopoverContent>Place content for the popover here.</PopoverContent>
+      <PopoverContent aria-label="Example">Place content for the popover here.</PopoverContent>
     </Popover>
   ),
   // Clicking the trigger mounts the popover content into the Radix portal.

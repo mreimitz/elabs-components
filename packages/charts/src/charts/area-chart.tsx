@@ -1,5 +1,6 @@
 "use client";
 
+import { type LegendDashedSeries, legendMarkerFields } from "./legend/chart-legend-item";
 import { getChartChildComponentName } from "./chart-defs";
 import { ChartParentSize } from "./chart-parent-size";
 import type { Transition } from "motion/react";
@@ -246,6 +247,7 @@ function extractAreaConfigs(children: ReactNode): LineConfig[] {
         stroke: props.stroke || props.fill || "var(--chart-line-primary)",
         strokeWidth: props.strokeWidth || 2,
         yAxisId: props.yAxisId,
+        ...(props.dashFromIndex === 0 ? { legendMarker: "dashed" as const } : {}),
       });
     }
   });
@@ -518,13 +520,14 @@ const AreaChartPlot = forwardRef<HTMLDivElement, AreaChartPlotProps>(function Ar
   const legendValues = legendWantsValues(legend);
   const [visibleRows, setVisibleRows] = useState<readonly Record<string, unknown>[] | null>(null);
   const legendRows = legendValues ? (visibleRows ?? data) : null;
-  const legendItems: ChartLegendEntry[] = useMemo(
+  const legendItems: (ChartLegendEntry & LegendDashedSeries)[] = useMemo(
     () =>
       areaConfigsForLegend.map((line) => ({
         key: line.dataKey,
         label: line.name ?? line.dataKey,
         color: line.stroke || "var(--chart-line-primary)",
         kind: "series" as const,
+        ...legendMarkerFields(line.legendMarker),
         ...(legendRows ? { value: lastLegendValue(legendRows, line.dataKey) } : {}),
       })),
     [areaConfigsForLegend, legendRows],

@@ -60,6 +60,7 @@ Import from `@elabs-ai/components-charts`. Part of brand-ui — see the root `ll
 - CHART_SPEC_PALETTES
 - CHART_STAGGER_BAR_MS
 - CHART_STAGGER_DOT_MS
+- CHART_TONES
 - CHART_TYPES
 - ChartAnnotations
 - ChartBrush — A drag-to-select range control under a chart that zooms the plot above to the brushed window.
@@ -99,6 +100,7 @@ Import from `@elabs-ai/components-charts`. Part of brand-ui — see the root `ll
 - ChartRevealClip
 - CHARTS_A2UI_BINDINGS
 - CHARTS_A2UI_CATALOG_SCHEMA
+- CHARTS_A2UI_STATIC_BINDINGS
 - ChartSelectionGestureHitArea
 - ChartSelectionGestureHost
 - ChartSelectionGestureLayer

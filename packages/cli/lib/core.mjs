@@ -667,6 +667,7 @@ export function loadSites(repoRoot) {
       rendering: src.rendering,
       slots: src.slots ?? {},
       parents: src.parents,
+      ...(src.headings ? { headings: src.headings } : {}),
       guidance: src.guidance,
       // A place in the document `schema` names: the props and children, about 140 kB in all.
       schema: `#/$defs/${type}`,
