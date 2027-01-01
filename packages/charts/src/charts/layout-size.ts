@@ -255,6 +255,15 @@ export interface LayoutMeasureOptions {
   measureOnAttach?: boolean;
   /** Which box of the node to read. Default `"border-box"`. Fixed for the hook's life. */
   box?: LayoutBox;
+  /**
+   * Still mode (#647): the size to answer with before anything is measured
+   * (`useStaticPlotSize`). `fixed`: answer with it always.
+   */
+  staticSize?: StaticLayoutSize | null;
+}
+
+export interface StaticLayoutSize extends LayoutSize {
+  fixed: boolean;
 }
 
 const NO_SIZE: LayoutSize = { width: 0, height: 0 };
@@ -271,18 +280,24 @@ const NO_SIZE: LayoutSize = { width: 0, height: 0 };
 export function useLayoutMeasure(
   options?: LayoutMeasureOptions,
 ): [(el: HTMLElement | SVGElement | null) => void, LayoutSize] {
-  const { measureOnAttach = true, box = "border-box" } = options ?? {};
-  const [size, setSize] = useState<LayoutSize>(NO_SIZE);
+  const { measureOnAttach = true, box = "border-box", staticSize } = options ?? {};
+  const [size, setSize] = useState<LayoutSize>(() => staticSize ?? NO_SIZE);
+  const still = staticSize != null;
   // The size last handed to `setSize`. An unchanged size is not handed on at
   // all: React may still run the component once for a same-value update, and
   // for a family that measures its own node that run is the whole chart.
   const sizeRef = useRef(size);
-  const update = useCallback((next: LayoutSize) => {
-    const prev = sizeRef.current;
-    if (prev.width === next.width && prev.height === next.height) return;
-    sizeRef.current = { width: next.width, height: next.height };
-    setSize(sizeRef.current);
-  }, []);
+  const update = useCallback(
+    (next: LayoutSize) => {
+      const prev = sizeRef.current;
+      if (prev.width === next.width && prev.height === next.height) return;
+      // A still chart is already drawn: a box with no layout yet does not blank it.
+      if (still && next.width === 0 && next.height === 0) return;
+      sizeRef.current = { width: next.width, height: next.height };
+      setSize(sizeRef.current);
+    },
+    [still],
+  );
   const elRef = useRef<HTMLElement | SVGElement | null>(null);
   const read = useCallback(() => {
     const el = elRef.current;
@@ -342,5 +357,5 @@ export function useLayoutMeasure(
       triggers.stop();
     }
   });
-  return [ref, size];
+  return [ref, staticSize?.fixed ? staticSize : size];
 }

@@ -2,7 +2,7 @@
 
 import { curveMonotoneX } from "@visx/curve";
 import { AreaClosed, LinePath } from "@visx/shape";
-import { useReducedMotion } from "@elabs-ai/components-tokens";
+import { useReducedMotion } from "./use-reduced-motion";
 import { motion } from "motion/react";
 import { useCallback, useId, useMemo } from "react";
 import { chartCssVars, useChart } from "./chart-context";

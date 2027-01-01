@@ -15,7 +15,7 @@
  */
 
 import { memo } from "react";
-import { useReducedMotion } from "@elabs-ai/components-tokens";
+import { useReducedMotion } from "../use-reduced-motion";
 import { cn } from "@elabs-ai/components-ui";
 import { HaloText } from "../../marks/halo-text";
 import { useNetworkChart } from "./network-context";

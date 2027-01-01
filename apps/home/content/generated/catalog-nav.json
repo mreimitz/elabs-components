@@ -3265,6 +3265,14 @@
   },
   {
     "section": "components",
+    "slug": "still",
+    "name": "Still",
+    "group": "Containers and Specs",
+    "package": "charts",
+    "component": null
+  },
+  {
+    "section": "components",
     "slug": "suggestion",
     "name": "Suggestion",
     "group": "Conversation",
