@@ -3009,6 +3009,14 @@
   },
   {
     "section": "components",
+    "slug": "rich-text",
+    "name": "Rich Text",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "RichText"
+  },
+  {
+    "section": "components",
     "slug": "ringchart",
     "name": "RingChart",
     "group": "Part to Whole",
@@ -3158,6 +3166,14 @@
     "group": "Layout",
     "package": "ui",
     "component": "SideDock"
+  },
+  {
+    "section": "components",
+    "slug": "site-image",
+    "name": "Site Image",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "SiteImage"
   },
   {
     "section": "components",

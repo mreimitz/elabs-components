@@ -5265,6 +5265,20 @@
   },
   {
     "section": "components",
+    "slug": "rich-text",
+    "name": "Rich Text",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "RichText",
+    "summary": "The running text of a stored website page: paragraphs, emphasis, one-level lists and checked links in a small closed Markdown subset. HTML and any other markup come out as plain text.",
+    "question": "",
+    "block": null,
+    "stories": 5,
+    "first": "ai-rich-text--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
     "slug": "ringchart",
     "name": "RingChart",
     "group": "Part to Whole",
@@ -5527,6 +5541,20 @@
     "block": null,
     "stories": 5,
     "first": "layout-sidedock--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
+    "slug": "site-image",
+    "name": "Site Image",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "SiteImage",
+    "summary": "The Image block of a stored website page.",
+    "question": "",
+    "block": null,
+    "stories": 7,
+    "first": "ai-site-image--default",
     "featured": 0
   },
   {

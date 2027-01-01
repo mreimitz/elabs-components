@@ -84,7 +84,7 @@ export const RichText = forwardRef<HTMLDivElement, RichTextProps>(function RichT
         {...props}
         ref={ref}
         data-slot="rich-text"
-        className={cn("min-w-0 space-y-3 break-words", className)}
+        className={cn("flex min-w-0 flex-col gap-3 break-words", className)}
       >
         {together(blocks.map(drawBlock))}
       </div>

@@ -263,7 +263,7 @@ var NO_HTML = 'HTML and <address> links are not allowed; write \\< for the chara
 var NO_IMAGE = "an image is not allowed in text; use an Image block";
 var NO_CODE = 'code is not allowed; write \\` for the character "`"';
 var NO_LINK =
-  "a link goes to page:<id>, page:<id>#<anchor>, asset:<id>, https://\u2026 or mailto:<address>, without a title, spaces or parentheses";
+  "a link goes to page:<id>, page:<id>#<anchor>, asset:<id>, https://\u2026 or mailto:<address>, without a title, spaces or parentheses; write \\] for text in brackets before a parenthesis";
 var NO_LABEL = "the text of a link is plain and may not be blank; put emphasis around the link";
 var NO_TEXT = "needs text a reader can see";
 var PUNCTUATION = "[!-\\/:-@\\[-`\\{-~]";
@@ -419,8 +419,12 @@ function parseInline(text, report) {
       }
     } else if (char === "]" && next === "(") {
       if (!destinationAt(text, i + 1)) report(NO_LINK);
+    } else if (char === "!" && next === "[") {
+      report(NO_IMAGE);
+      plain += "![";
+      i += 2;
+      continue;
     } else if (char === "<" && TAG.test(next)) report(NO_HTML);
-    else if (char === "!" && next === "[") report(NO_IMAGE);
     else if (char === "`") report(NO_CODE);
     plain += char;
     i++;
@@ -451,7 +455,7 @@ function parseA2uiRichText(text) {
     const inParagraph = current && !current.list && !afterBlank;
     if (item !== void 0 && !(inParagraph && number !== void 0 && Number(number) !== 1)) {
       const ordered = number !== void 0;
-      if (current?.list?.ordered === ordered) current.items.push(item);
+      if (current?.list && current.list.ordered === ordered) current.items.push(item);
       else {
         current = { list: { ordered, start: ordered ? Number(number) : 1 }, items: [item] };
         drafts.push(current);
@@ -5875,17 +5879,17 @@ var SITE_SAFE_PROFILE = {
         subset: {
           type: "string",
           required: true,
-          enum: ["site-markdown-1"],
           description: "The rules the text is written in.",
+          enum: ["site-markdown-1"],
         },
         text: {
           type: "text",
           required: true,
+          description:
+            "Paragraphs with a blank line between them, *emphasis*, **strong**, lists with - or 1. and links: [text](page:<id>), [text](page:<id>#<anchor>), [text](asset:<id>), [text](https://\u2026), [text](mailto:<address>). No other markup and no HTML.",
           format: "site-markdown-1",
           pattern:
             "^(?=[\\s\\S]*?[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0])(?![ \\t]*#{1,6}(?:[ \\t]|(?:[\\r\\n]|$))|[ \\t]*>|[ \\t]*(?:-{3,}|\\*{3,}|_{3,}|={3,})[ \\t]*(?:[\\r\\n]|$)|[ \\t]*\\[[^\\]\\r\\n]*\\]:|(?: {2}|\\t| \\t)[ \\t]*(?:[\\-*+]|[0-9]{1,9}[.)])[ \\t])(?:[^<\\\\\\]!`\\r\\n]|[\\r\\n](?![ \\t]*#{1,6}(?:[ \\t]|(?:[\\r\\n]|$))|[ \\t]*>|[ \\t]*(?:-{3,}|\\*{3,}|_{3,}|={3,})[ \\t]*(?:[\\r\\n]|$)|[ \\t]*\\[[^\\]\\r\\n]*\\]:|(?: {2}|\\t| \\t)[ \\t]*(?:[\\-*+]|[0-9]{1,9}[.)])[ \\t])|\\\\[!-\\/:-@\\[-`\\{-~]|\\\\(?![!-\\/:-@\\[-`\\{-~])|<(?![A-Za-z/!?])|!(?!\\[)|\\](?!\\()|\\]\\((?:page:[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}(?:#\\w[\\w.\\-]{0,127})?|asset:[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}|https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\\"<>()]*)?|mailto:[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59}))\\))*$",
-          description:
-            "Paragraphs with a blank line between them, *emphasis*, **strong**, lists with - or 1. and links: [text](page:<id>), [text](page:<id>#<anchor>), [text](asset:<id>), [text](https://\u2026), [text](mailto:<address>). No other markup and no HTML.",
           maxLength: 5e3,
         },
       },

@@ -12,16 +12,19 @@ import { SiteImage } from "./site-image";
 import { SITE_SAFE_UI_BINDINGS } from "./site-safe-bindings";
 import { createA2uiCatalog } from "./ui-catalog";
 
-/**
- * The `Image` block of a stored website page. `src` names an asset of the app, never an address,
- * and the app says where the file is with `resolveLink` on `A2uiSurface`. It is always an `<img>`,
- * in a box that has its shape before the image loads.
- */
 const meta = {
   title: "AI/Site Image",
   component: SiteImage,
   tags: ["autodocs"],
-  parameters: { layout: "padded" },
+  parameters: {
+    layout: "padded",
+    docs: {
+      description: {
+        component:
+          "The `Image` block of a stored website page. It names an image of the app, never an address, and the app says where the file is with `resolveLink` on `A2uiSurface`. The box has its shape before the image loads, and an SVG cannot run anything.",
+      },
+    },
+  },
   args: { src: { asset: "ws/landscape" }, alt: "Hills under a low sun", aspectRatio: 1.5 },
   render: (props) => <Surface images={[props]} />,
 } satisfies Meta<typeof SiteImage>;

@@ -132,7 +132,7 @@ test("images, rich text and a condition come out of one place (#642)", () => {
   const { Image, RichText } = build({});
   assert.deepEqual(Object.keys(Image.props.src.properties), ["asset"]);
   assert.equal(Image.props.alt.requiredUnless, "decorative");
-  assert.equal(Image.props.alt.required, undefined);
+  assert.ok(!Image.props.alt.required);
   assert.equal(RichText.props.text.format, "site-markdown-1");
   assert.ok(RichText.props.text.pattern && RichText.props.text.maxLength);
   const alt = { type: "text", maxLength: 9, requiredUnless: "title" };
