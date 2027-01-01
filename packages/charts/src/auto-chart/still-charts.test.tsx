@@ -48,6 +48,12 @@ describe("still charts in react-dom/server", () => {
     expect(still(<AutoChart spec={STILL_SPECS.bar} />, 640)).toMatch(/>North</);
   });
 
+  it("no chart part slides to its place with a CSS transition", () => {
+    for (const element of Object.values(CASES)) {
+      expect(still(element())).not.toMatch(/style="[^"]*transition:\s*(transform|left|top|width)/);
+    }
+  });
+
   it("draws at the given width, and at 640 px without one", () => {
     const bar = <AutoChart spec={STILL_SPECS.bar} />;
     expect(still(bar, 420)).toMatch(/<svg[^>]* width="420"/);

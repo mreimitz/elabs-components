@@ -447,6 +447,44 @@ describe("ChartDatapointLayer — focus shows the hover feedback (#447)", () => 
     }
   });
 
+  it("the first and last of many points show their own tooltip, not their neighbour's", async () => {
+    // 60 points: a 24 px box is wider than the gap, so the end boxes are pushed
+    // inward and their centres sit over another point.
+    const dense = Array.from({ length: 60 }, (_, i) => ({ day: new Date(2024, 0, 1 + i), n: i }));
+    const seen: { current: { index: number } | null } = { current: null };
+    const { container } = render(
+      <LineChart
+        animationDuration={0}
+        aspectRatio={undefined}
+        data={dense}
+        onDatapointClick={() => {}}
+        xDataKey="day"
+      >
+        <SeriesStub dataKey="n" />
+        <TooltipProbe onTooltip={(tooltip) => (seen.current = tooltip)} />
+      </LineChart>,
+    );
+    const restore = withLayout(() => [container.querySelector("svg > g") as Element]);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const [left, top, width, height] = (["left", "top", "width", "height"] as const).map(
+        (side) => Number.parseFloat(this.style[side]) || 0,
+      );
+      return { left, top, width, height } as DOMRect;
+    });
+    try {
+      const targets = [...container.querySelectorAll<HTMLButtonElement>(TARGET)];
+      expect(targets).toHaveLength(dense.length);
+      for (const index of [59, 58, 30, 1, 0]) {
+        fireEvent.focus(targets[index]!);
+        await waitFor(() => expect(seen.current?.index).toBe(index));
+      }
+    } finally {
+      restore();
+    }
+  });
+
   it("skips an HTML wrapper stacked over the SVG and hovers the shape beneath (Pie)", async () => {
     const { container } = renderProbed();
     const plot = container.querySelector("svg > g") as Element;
