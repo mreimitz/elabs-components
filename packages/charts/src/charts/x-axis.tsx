@@ -212,6 +212,7 @@ export interface XAxisProps {
    * full control. It shapes this axis' ticks; the tooltip keeps its fuller date. A
    * `timeZone` here therefore moves the ticks alone: for the whole chart set
    * `ChartConfigProvider`'s `dateOptions` (a `ChartSpec` does that for you).
+   * It is ignored when any x value is a date without a time (`"2026-07-01"`).
    *
    * Options `Intl` refuses are ignored with a development warning: the automatic rung stays.
    *

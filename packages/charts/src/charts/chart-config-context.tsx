@@ -89,9 +89,10 @@ export interface ChartConfigValue {
    *
    * WHEN TO USE. When a date must be read in a fixed zone whatever the reader's own is:
    * `{ timeZone: "America/New_York" }` for a trading day. `XAxis dateFormat` reaches that
-   * axis alone, so put the zone here. In a `ChartSpec`, `dateFormat` does both. It does
-   * not apply to a chart whose dates have no time (`"2026-07-01"`): that day is the same in
-   * every zone. Options `Intl` refuses are ignored with a development warning; nested providers inherit them.
+   * axis alone, so put the zone here. In a `ChartSpec`, `dateFormat` does both. A
+   * chart ignores `timeZone` when any of its x values is a date without a time
+   * (`"2026-07-01"`): that day is the same in every zone. Options `Intl` refuses are ignored
+   * with a development warning; nested providers inherit them.
    */
   dateOptions?: ChartDateOptions;
   // Region sets — #682

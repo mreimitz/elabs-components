@@ -461,7 +461,8 @@ export interface ChartSpec {
    * pattern syntax. The options shape the axis ticks; tooltip, target names, summary and a
    * `ChartFrame`'s table keep their fuller date, in the same `timeZone`, `calendar`,
    * `numberingSystem` and hour clock, so they always name the day the axis names.
-   * A date without a time (`"2026-07-01"`) is that day everywhere: `timeZone` is ignored then.
+   * `timeZone` is ignored when any x value is a date without a time (`"2026-07-01"`): that
+   * day is the same in every zone.
    *
    * WHEN TO USE. Leave it out first: the ladder already fits the span. Name a preset
    * to hold the granularity still, and pass options only for a house style.
