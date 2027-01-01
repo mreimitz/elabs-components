@@ -14,7 +14,7 @@
  */
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { useStaticChartPreview } from "./static-chart-preview-context";
+import { isCaptureWindow, useStaticChartPreview } from "./static-chart-preview-context";
 
 /**
  * The one resize wait every chart measurement uses, in ms (RM-189). The first
@@ -291,9 +291,8 @@ const NO_SIZE: LayoutSize = { width: 0, height: 0 };
  * the node itself and hands on only a changed size, so none re-renders a
  * chart at the size it already has; nothing walks the node's ancestors.
  *
- * In still mode (#647) no trigger waits: a full-page screenshot resizes the
- * window to 1 × 1 and back within one period, and the picture must not show
- * the size in between.
+ * In still mode (#647) no trigger waits: a screenshot taken right after a
+ * viewport change must not show the size before it.
  */
 export function useLayoutMeasure(
   options?: LayoutMeasureOptions,
@@ -309,8 +308,9 @@ export function useLayoutMeasure(
     (next: LayoutSize) => {
       const prev = sizeRef.current;
       if (prev.width === next.width && prev.height === next.height) return;
-      // A still chart is already drawn: a box with no layout yet does not blank it.
-      if (still && next.width === 0 && next.height === 0) return;
+      // A still chart is already drawn: a box with no layout yet does not blank it, and a
+      // full-page screenshot's 1 × 1 window does not redraw it.
+      if (still && ((next.width === 0 && next.height === 0) || isCaptureWindow())) return;
       sizeRef.current = { width: next.width, height: next.height };
       setSize(sizeRef.current);
     },

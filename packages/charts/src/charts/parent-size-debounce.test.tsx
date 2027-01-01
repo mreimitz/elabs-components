@@ -18,6 +18,8 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { Activity, StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AutoChart } from "../auto-chart";
+import { STILL_ELEMENTS, STILL_SPECS } from "../test/still-fixtures";
 import { ChartParentSize } from "./chart-parent-size";
 import { FunnelChart } from "./funnel-chart";
 import { CHART_RESIZE_DEBOUNCE_MS, ChartResizeObserver, useLayoutMeasure } from "./layout-size";
@@ -343,7 +345,6 @@ describe("ChartParentSize hands its children the layout box (RM-189)", () => {
 });
 
 describe("in still mode no trigger waits (#647)", () => {
-  // A full-page screenshot resizes the window to 1 x 1 and back within one period.
   function renderStill() {
     vi.useFakeTimers();
     const view = render(
@@ -364,6 +365,23 @@ describe("in still mode no trigger waits (#647)", () => {
     resizeTo(1248, 624);
     expect(width()).toBe("1248");
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([
+    ["bar", () => <AutoChart spec={STILL_SPECS.bar} />],
+    ["multiples", STILL_ELEMENTS.multiples!],
+  ])("%s: a full-page screenshot's 1 x 1 window redraws nothing", (_name, chart) => {
+    const view = render(<StaticChartPreviewProvider>{chart()}</StaticChartPreviewProvider>);
+    resizeTo(1248, 624);
+    const before = view.container.innerHTML;
+    expect(before).toContain("<svg");
+    vi.spyOn(window, "innerWidth", "get").mockReturnValue(1);
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(1);
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    resizeTo(85, 42);
+    expect(view.container.innerHTML).toBe(before);
   });
 
   it("two window resizes alone do too", () => {
