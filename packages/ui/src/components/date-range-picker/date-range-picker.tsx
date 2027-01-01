@@ -97,6 +97,7 @@ export const DateRangePicker = forwardRef<HTMLButtonElement, DateRangePickerProp
           className="w-auto max-w-[calc(100vw-1rem)] p-0"
           align="start"
           collisionPadding={8}
+          aria-label={props["aria-label"] ?? placeholder}
         >
           {presets && presets.length > 0 ? (
             <div className="flex">

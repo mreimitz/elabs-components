@@ -2851,7 +2851,7 @@
     "summary": "A right-click menu attached to an element, with items, groups, checks and submenus.",
     "question": "",
     "block": null,
-    "stories": 2,
+    "stories": 3,
     "first": "overlays-contextmenu--default",
     "featured": 0
   },
@@ -2949,7 +2949,7 @@
     "summary": "The spreadsheet-grade preset of DataTable (interaction=\"grid\"): one tab stop, arrow keys across header and body cells, Excel-style cell ranges (drag, Shift, Ctrl/⌘), Ctrl/⌘+A, and Ctrl/⌘+C copies what the cells display as tab-separated text.",
     "question": "",
     "block": null,
-    "stories": 15,
+    "stories": 17,
     "first": "data-datagrid--default",
     "featured": 2
   },
@@ -3173,7 +3173,7 @@
     "summary": "A menu opened from a trigger, with items, groups, checks, radios and submenus.",
     "question": "",
     "block": null,
-    "stories": 3,
+    "stories": 4,
     "first": "overlays-dropdownmenu--default",
     "featured": 0
   },
@@ -4719,6 +4719,20 @@
   },
   {
     "section": "components",
+    "slug": "micselector",
+    "name": "MicSelector",
+    "group": "Composer",
+    "package": "ai",
+    "component": "MicSelector",
+    "summary": "Input-device picker for voice capture — a searchable Command list in a Popover.",
+    "question": "",
+    "block": null,
+    "stories": 1,
+    "first": "ai-micselector--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
     "slug": "modelpicker",
     "name": "ModelPicker",
     "group": "Core",
@@ -4811,7 +4825,7 @@
     "summary": "A bell button that opens a short list of recent notifications.",
     "question": "",
     "block": null,
-    "stories": 3,
+    "stories": 4,
     "first": "navigation-navnotifications--default",
     "featured": 0
   },
@@ -4841,6 +4855,20 @@
     "block": null,
     "stories": 7,
     "first": "forms-numberinput--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
+    "slug": "openin",
+    "name": "OpenIn",
+    "group": "Conversation",
+    "package": "ai",
+    "component": "OpenIn",
+    "summary": "A menu that hands the current prompt off to an external chat product via a deep link.",
+    "question": "",
+    "block": null,
+    "stories": 1,
+    "first": "ai-openin--default",
     "featured": 0
   },
   {
@@ -5427,7 +5455,7 @@
     "summary": "Single-choice dropdown from a known set of options.",
     "question": "",
     "block": null,
-    "stories": 3,
+    "stories": 4,
     "first": "forms-select--default",
     "featured": 0
   },
@@ -6253,7 +6281,7 @@
     "summary": "How data-theme + semantic tokens give one component set any number of looks — the two reference themes (light, dark), a theme you author yourself, plus the orthogonal decoration / density / motion dials.",
     "question": "",
     "block": null,
-    "stories": 9,
+    "stories": 10,
     "first": "foundations-theming--overview",
     "featured": 1
   },
@@ -6591,6 +6619,20 @@
     "block": null,
     "stories": 6,
     "first": "forms-virtualselect--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
+    "slug": "voiceselector",
+    "name": "VoiceSelector",
+    "group": "Composer",
+    "package": "ai",
+    "component": "VoiceSelector",
+    "summary": "Voice picker for speech output — searchable list with per-voice attributes and preview.",
+    "question": "",
+    "block": null,
+    "stories": 1,
+    "first": "ai-voiceselector--default",
     "featured": 0
   },
   {
