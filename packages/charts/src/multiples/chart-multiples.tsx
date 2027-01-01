@@ -200,7 +200,6 @@ function timeExtent(
 function useElementWidth(): [(node: HTMLDivElement | null) => void, number] {
   const [node, setNode] = useState<HTMLDivElement | null>(null);
   const still = useStaticChartWidth();
-  const isStill = still !== null;
   const [width, setWidth] = useState(still?.width ?? 0);
   useLayoutEffect(() => {
     if (!node) return undefined;
@@ -208,11 +207,11 @@ function useElementWidth(): [(node: HTMLDivElement | null) => void, number] {
     if (typeof ResizeObserver === "undefined") return undefined;
     const observer = new ResizeObserver((entries) => {
       const entry = entries[entries.length - 1];
-      if (entry && !(isStill && isCaptureWindow())) setWidth(entry.contentRect.width);
+      if (entry && !isCaptureWindow()) setWidth(entry.contentRect.width);
     });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [node, isStill]);
+  }, [node]);
   return [setNode, still?.fixed ? still.width : width];
 }
 
