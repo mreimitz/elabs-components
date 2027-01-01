@@ -78,6 +78,7 @@ test("a new entry: listed props only, slots kept apart, children derived from pa
     "Hero",
     "Image",
     "RichText",
+    "Section",
     "SiteLink",
   ]);
 });
@@ -126,6 +127,24 @@ test("a link target has one schema, wherever a block names it (#639)", () => {
   );
   assert.equal(built.SiteLink.props.label.type, "text");
   assert.ok(built.SiteLink.props.label.pattern);
+});
+
+test("a shape works at any depth, and a list of links has one schema (#640)", () => {
+  const { required: _, ...target } = build({}).SiteLink.props.to;
+  const { SiteHeader, SiteFooter } = build({});
+  const entry = SiteFooter.props.legal.items;
+  assert.deepEqual(Object.keys(entry.properties), ["label", "to"]);
+  assert.deepEqual(entry.requiredProperties, ["label", "to"]);
+  assert.deepEqual(entry.properties.to, target);
+  assert.deepEqual(SiteHeader.props.actions.items, entry);
+  assert.deepEqual(SiteHeader.props.items.items.anyOf[0], entry);
+  assert.deepEqual(SiteHeader.props.items.items.anyOf[1].properties.items.items, entry);
+  assert.deepEqual(SiteFooter.props.columns.items.properties.links.items, entry);
+  const rows = { type: "array", maxItems: 9, items: { shape: "Nope" } };
+  assert.throws(
+    () => build({ Hero: hero({ slots: {}, props: { rows } }) }),
+    /"Hero\.rows\[\]" names unknown shape "Nope"/,
+  );
 });
 
 test("images, rich text and a condition come out of one place (#642)", () => {
@@ -317,7 +336,7 @@ test("brand-ui a2ui --profile site-safe: schema, catalog and validate", () => {
   assert.match(list, /SiteLink +ai +/);
   const one = run("catalog", "AssetFrame", "--profile", "site-safe").stdout;
   assert.match(one, /source\?: slot for text · at most 1/);
-  assert.match(one, /sits in: Page/);
+  assert.match(one, /sits in: Page, Section/);
   assert.match(one, /rule: Put one asset in a frame/);
   assert.match(one, /example: \{"type":"AssetFrame"/);
   assert.doesNotMatch(one, /also: id/);
