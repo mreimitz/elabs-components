@@ -13,6 +13,8 @@ import {
   type A2uiSlotSchema,
 } from "./spec";
 
+export { closedBinding } from "./binding";
+
 /** Throws, naming the type and the `path` inside it (`""`: the type itself). */
 export type Refuse = (path: string, why: string) => never;
 
@@ -54,7 +56,7 @@ const NEVER_MATCHED = [
   "javascript:alert(1)",
 ];
 
-const REFERENCE_KINDS = ["page", "anchor", "asset"];
+const REFERENCE_KINDS = ["page", "anchor", "asset", "table", "view"];
 const VALUE_TYPES = ["string", "text", "number", "boolean", "null", "array", "object"];
 const SCHEMA_KEYS = new Set(
   (

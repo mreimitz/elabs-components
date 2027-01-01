@@ -56,6 +56,7 @@ import prettier from "prettier";
 import { chartSpecSchema } from "./chart-spec-schema.mjs";
 import {
   checkDeclaration,
+  closedBinding,
   closedProp,
   closedSlots,
   composeTypes,
@@ -635,7 +636,7 @@ export function buildCatalog(source, manifest, definitions) {
 
 /** Every key a profile entry may use. A typo must not silently drop a rule. */
 const PROFILE_ENTRY_KEYS = new Set(
-  "package builtin status replacedBy phase summary props slots children parents rendering guidance".split(
+  "package builtin status replacedBy phase summary props slots binding children parents rendering guidance".split(
     " ",
   ),
 );
@@ -794,7 +795,9 @@ export function buildProfile(source, manifest, definitions) {
       source: built.source,
       summary: built.summary,
       rendering: src.rendering,
-      props: entryProps,
+      ...(src.binding !== undefined
+        ? closedBinding(src.binding, entryProps, slots, refuse)
+        : { props: entryProps }),
       commonProps: false,
       slots: closedSlots(slots, props, refuse),
       children: src.children !== false,

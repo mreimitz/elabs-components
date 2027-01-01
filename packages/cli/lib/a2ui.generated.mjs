@@ -37,6 +37,111 @@ var A2UI_COMMON_PROPS = {
   "aria-hidden": { type: "boolean" },
 };
 
+// packages/ai/src/a2ui/core/binding.ts
+var A2UI_BINDING_LIMITS = {
+  columns: 50,
+  sort: 5,
+  rows: 1e3,
+  /** Characters of a column's label. */
+  label: 200,
+  /** Characters of one text cell. */
+  cell: 2e3,
+};
+var ID = "[A-Za-z0-9][\\w.\\-]{0,63}";
+var COLUMN = { type: "string", pattern: `^${ID}$` };
+var A2UI_BOUND_COLUMNS_SCHEMA = {
+  type: "array",
+  maxItems: A2UI_BINDING_LIMITS.columns,
+  items: {
+    type: "object",
+    properties: {
+      key: COLUMN,
+      label: { type: "text", maxLength: A2UI_BINDING_LIMITS.label },
+      format: {
+        type: "object",
+        properties: {
+          style: { type: "string", enum: ["number", "percent", "currency"] },
+          decimals: { type: "number", minimum: 0, maximum: 6 },
+          currency: { type: "string", pattern: "^[A-Z]{3}$" },
+          abbreviate: { type: "boolean" },
+        },
+        requiredProperties: ["style"],
+      },
+    },
+    requiredProperties: ["key", "label"],
+  },
+};
+var A2UI_BOUND_CELLS_SCHEMA = {
+  type: "array",
+  maxItems: A2UI_BINDING_LIMITS.rows,
+  items: {
+    type: "array",
+    maxItems: A2UI_BINDING_LIMITS.columns,
+    items: {
+      type: "text",
+      anyOf: [
+        { type: "text", maxLength: A2UI_BINDING_LIMITS.cell },
+        { type: "number" },
+        { type: "boolean" },
+        { type: "null" },
+      ],
+    },
+  },
+};
+var inlineTargets = ({ rows, columns }) => [rows, ...(columns !== void 0 ? [columns] : [])];
+var isRecord = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var parentAbsent = (props, path) => path.includes(".") && !isRecord(props[path.split(".")[0]]);
+function isSet(props, path) {
+  const [name, field] = path.split(".");
+  const value = props[name];
+  if (field === void 0) return value !== void 0;
+  return isRecord(value) && value[field] !== void 0;
+}
+function checkBinding(type, rule, props, path, report) {
+  if (props.binding !== void 0) {
+    for (const inline of inlineTargets(rule))
+      if (isSet(props, inline))
+        report({
+          path: `${path}.props.binding`,
+          code: "binding-conflict",
+          message: `"${type}" takes "${inline}" or "binding", not both`,
+        });
+    return;
+  }
+  for (const needed of rule.required ?? [])
+    if (!isSet(props, needed) && !parentAbsent(props, needed))
+      report({
+        path: `${path}.props.${needed}`,
+        code: "missing-prop",
+        message: `"${type}" requires "${needed}" or "binding"`,
+      });
+}
+function bindingKeywords(rule) {
+  if (!rule) return {};
+  const has = (path) => {
+    const [name, field] = path.split(".");
+    return {
+      required: [name],
+      ...(field === void 0
+        ? {}
+        : { properties: { [name]: { type: "object", required: [field] } } }),
+    };
+  };
+  const bound = has("binding");
+  return {
+    allOf: [
+      { not: { allOf: [bound, { anyOf: inlineTargets(rule).map(has) }] } },
+      ...(rule.required ?? []).map((path) => ({
+        anyOf: [
+          bound,
+          has(path),
+          ...(path.includes(".") ? [{ not: { required: [path.split(".")[0]] } }] : []),
+        ],
+      })),
+    ],
+  };
+}
+
 // packages/ai/src/a2ui/core/validate.ts
 function rangeText({ minimum, maximum }) {
   if (minimum !== void 0 && maximum !== void 0) return ` from ${minimum} to ${maximum}`;
@@ -76,8 +181,8 @@ function describeShapes(alts) {
   if (shapes.length === 2) return shapes.join(" or ");
   return `${shapes.slice(0, -1).join(", ")}, or ${shapes[shapes.length - 1]}`;
 }
-var isRecord = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-var isA2uiElement = (v) => isRecord(v) && typeof v.type === "string";
+var isRecord2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var isA2uiElement = (v) => isRecord2(v) && typeof v.type === "string";
 var ELEMENT_KEYS = /* @__PURE__ */ new Set(["type", "id", "props", "children", "on"]);
 function own(table, key) {
   return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : void 0;
@@ -130,14 +235,14 @@ function tryAlternative(value, alt, path, outer, up) {
   return { alt, found, errors, warnings };
 }
 function tagMismatch(value, alt) {
-  if (!isRecord(value) || !alt.properties) return false;
+  if (!isRecord2(value) || !alt.properties) return false;
   return (alt.requiredProperties ?? []).some((name) => {
     const tag = alt.properties?.[name]?.enum;
     return tag?.length === 1 && value[name] !== tag[0];
   });
 }
 var sameContainer = (value, alt) =>
-  (Array.isArray(value) && alt.type === "array") || (isRecord(value) && alt.type === "object");
+  (Array.isArray(value) && alt.type === "array") || (isRecord2(value) && alt.type === "object");
 function noMatchErrors(value, alternatives, trials, path) {
   const expected = `expected ${describeShapes(alternatives)}`;
   const generic = [
@@ -171,15 +276,18 @@ function noMatchErrors(value, alternatives, trials, path) {
       : { ...e, message: `not accepted here \u2014 ${expected}` },
   );
 }
-function namedPage(schemas, values2) {
-  const name = Object.keys(schemas).find((key) => schemas[key]?.refersTo === "page");
-  return name === void 0 ? void 0 : own(values2, name);
+function namedBeside(schemas, values2) {
+  const named = (kind) => {
+    const name = Object.keys(schemas).find((key) => schemas[key]?.refersTo === kind);
+    return name === void 0 ? void 0 : own(values2, name);
+  };
+  return { page: named("page"), table: named("table") };
 }
 function checkValue(value, schema, path, sink, up) {
   const { report, warn, errors, warnings, catalog, found } = sink;
   if (tooDeep(value, up, path, report)) return;
   if (schema.refersTo && typeof value === "string") {
-    found.refs.push({ kind: schema.refersTo, value, page: sink.page, path, node: sink.node });
+    found.refs.push({ kind: schema.refersTo, value, beside: sink.beside, path, node: sink.node });
   }
   if (schema.enum) {
     if (!schema.enum.includes(value)) {
@@ -269,13 +377,13 @@ function checkValue(value, schema, path, sink, up) {
       break;
     }
     case "object": {
-      if (!isRecord(value)) {
+      if (!isRecord2(value)) {
         bad("an object");
         break;
       }
       const { properties, additionalProperties } = schema;
       if (!properties && !additionalProperties) break;
-      const fields = { ...sink, page: namedPage(properties ?? {}, value) };
+      const fields = { ...sink, beside: namedBeside(properties ?? {}, value) };
       for (const [key, item] of Object.entries(value)) {
         if (item === void 0) continue;
         const sub = own(properties ?? {}, key);
@@ -325,7 +433,7 @@ function checkValue(value, schema, path, sink, up) {
   }
 }
 function checkAction(value, path, report) {
-  if (!isRecord(value) || typeof value.name !== "string" || !value.name.trim()) {
+  if (!isRecord2(value) || typeof value.name !== "string" || !value.name.trim()) {
     report({
       path,
       code: "invalid-action",
@@ -422,7 +530,7 @@ function checkNode(node, path, errors, warnings, catalog, found, up, place) {
     report({ path: `${path}.id`, code: "invalid-value", message: "id must be a string" });
   } else if (node.id !== void 0) checkLength(node.id, entry.idMaxLength, `${path}.id`, report);
   const props = node.props;
-  if (props !== void 0 && !isRecord(props)) {
+  if (props !== void 0 && !isRecord2(props)) {
     report({ path: `${path}.props`, code: "invalid-value", message: "props must be an object" });
   } else {
     const allowed =
@@ -439,9 +547,10 @@ function checkNode(node, path, errors, warnings, catalog, found, up, place) {
         });
       }
     }
+    if (entry.binding) checkBinding(node.type, entry.binding, props ?? {}, path, report);
     if (props) {
-      const page = namedPage(entry.props, props);
-      const sink = { report, warn, errors, warnings, catalog, node: path, found, page };
+      const beside = namedBeside(entry.props, props);
+      const sink = { report, warn, errors, warnings, catalog, node: path, found, beside };
       for (const [name, value] of Object.entries(props)) {
         const slot = own(slots, name);
         if (slot) {
@@ -493,7 +602,7 @@ function checkNode(node, path, errors, warnings, catalog, found, up, place) {
     }
   }
   if (node.on !== void 0) {
-    if (!isRecord(node.on)) {
+    if (!isRecord2(node.on)) {
       report({ path: `${path}.on`, code: "invalid-value", message: "on must be an object" });
     } else {
       for (const [event, action] of Object.entries(node.on)) {
@@ -526,7 +635,8 @@ function checkReferences({ ids, refs }, context, errors) {
   const refused = new Set(errors.map((e) => e.path));
   const pages = new Map(context.pages.map((page) => [page.id, page]));
   const here = new Set(ids.map(({ id }) => id));
-  for (const { kind, value, page, path, node } of refs) {
+  for (const { kind, value, beside, path, node } of refs) {
+    const { page, table } = beside;
     if (refused.has(path)) continue;
     const name = show(value);
     const missing = (message) => errors.push({ path, node, code: `unknown-${kind}`, message });
@@ -534,6 +644,16 @@ function checkReferences({ ids, refs }, context, errors) {
       if (!pages.has(value)) missing(`the site has no page ${name}`);
     } else if (kind === "asset") {
       if (!own(context.assets, value)) missing(`there is no asset ${name}`);
+    } else if (kind === "table") {
+      if (!own(context.tables ?? {}, value)) missing(`there is no table ${name}`);
+    } else if (kind === "view") {
+      const target = typeof table === "string" ? own(context.tables ?? {}, table) : void 0;
+      if (table === void 0 || (target && !target.views?.includes(value)))
+        missing(
+          table === void 0
+            ? `the view ${name} needs a table beside it`
+            : `table ${show(table)} has no view ${name}`,
+        );
     } else if (page === void 0 || page === context.currentPage) {
       if (!here.has(value)) missing(`no element on this page has the id ${name}`);
     } else {
@@ -583,7 +703,7 @@ function validateA2uiSurface(input, catalog, { context } = {}) {
   const errors = [];
   const warnings = [];
   const report = (e) => errors.push({ ...e, node: "root" });
-  if (!isRecord(input)) {
+  if (!isRecord2(input)) {
     return {
       ok: false,
       spec: null,
@@ -814,6 +934,8 @@ function elementSchema(type, entry, catalog) {
   const required = [...Object.entries(entry.props), ...Object.entries(slots)]
     .filter(([, p]) => p.required)
     .map(([name]) => name);
+  const needsProps =
+    required.length > 0 || entry.binding?.required?.some((path) => !path.includes("."));
   const properties = {
     type: { const: type },
     id: {
@@ -827,6 +949,7 @@ function elementSchema(type, entry, catalog) {
         ...Object.entries(slots).map(([n, s]) => [n, slotSchema(s, type, catalog)]),
       ]),
       ...(required.length ? { required } : {}),
+      ...bindingKeywords(entry.binding),
       additionalProperties: false,
     },
     on: {
@@ -848,7 +971,7 @@ function elementSchema(type, entry, catalog) {
     ...(entry.summary ? { description: entry.summary } : {}),
     ...(entry.status === "deprecated" ? { deprecated: true } : {}),
     properties,
-    required: required.length ? ["type", "props"] : ["type"],
+    required: needsProps ? ["type", "props"] : ["type"],
     additionalProperties: false,
   };
 }
@@ -924,6 +1047,7 @@ var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 var own2 = (table, key) => (Object.hasOwn(table, key) ? table[key] : void 0);
 var union = (...lists) => new Set(lists.flatMap((list) => [...list]));
 var q = (value) => JSON.stringify(value);
+var aKind = (kind) => `${/^a/.test(kind) ? "an" : "a"} ${kind}`;
 var PROP_KEYS = /* @__PURE__ */ new Set([
   "type",
   "enum",
@@ -1013,7 +1137,7 @@ function compareValue(a, b, prop, out) {
       ...(a.refersTo ? { from: a.refersTo } : {}),
       ...(b.refersTo ? { to: b.refersTo } : {}),
       message: b.refersTo
-        ? `a stored value is now looked up as the name of ${b.refersTo === "page" ? "a page" : `an ${b.refersTo}`}, which may not exist`
+        ? `a stored value is now looked up as the name of ${aKind(b.refersTo)}, which may not exist`
         : "the value is no longer looked up",
     });
   }
@@ -1151,7 +1275,7 @@ function compareAlternatives(a, b, prop, out) {
       step: "major",
       prop,
       message:
-        "the alternatives changed, and some name a page, an anchor or an asset; nothing proves that an old value is still looked up as the same thing",
+        "the alternatives changed, and some name something that is looked up, such as a page or a table; nothing proves that an old value is still looked up as the same thing",
     });
     return;
   }
@@ -1192,17 +1316,24 @@ function compareAlternatives(a, b, prop, out) {
   });
   added(after.filter((alt) => !used.has(alt)));
 }
+var BELONGS = [
+  ["page", "anchor"],
+  ["table", "view"],
+];
 var membersFrom = (entries) =>
   Object.assign(/* @__PURE__ */ Object.create(null), Object.fromEntries(entries));
 var values = (schemas) => Object.entries(schemas).map(([name, value]) => [name, { value }]);
-var pageProp = (schemas) => Object.keys(schemas).find((name) => schemas[name]?.refersTo === "page");
+function ownersIn(schemas) {
+  const first = (kind) => Object.keys(schemas).find((name) => schemas[name]?.refersTo === kind);
+  return { page: first("page"), table: first("table") };
+}
 function fieldsOf(s) {
   if (!s.properties && !s.additionalProperties) return void 0;
   return {
     known: membersFrom(values(s.properties ?? {})),
     ...(s.additionalProperties ? { open: { value: s.additionalProperties } } : {}),
     required: new Set(s.requiredProperties),
-    page: pageProp(s.properties ?? {}),
+    owners: ownersIn(s.properties ?? {}),
   };
 }
 function propsOf(entry) {
@@ -1217,7 +1348,7 @@ function propsOf(entry) {
     required: new Set(
       [...Object.entries(entry.props), ...slots].filter(([, s]) => s.required).map(([n]) => n),
     ),
-    page: pageProp(entry.props),
+    owners: ownersIn(entry.props),
   };
 }
 var SLOT_KEYS = /* @__PURE__ */ new Set(["accepts", "max", "maxLength", "required", "description"]);
@@ -1279,16 +1410,93 @@ function compareMembers(a, b, prefix, out) {
       prop: `${prefix}*`,
       message: "names that are not listed are accepted now",
     });
-  const anchors = Object.values(b.known).some((m) => m.value && refers(m.value, "anchor"));
-  if (anchors && a.page !== void 0 && a.page !== b.page && (b.known[a.page] ?? b.open))
+  for (const [owner, member] of BELONGS) {
+    const before = a.owners[owner];
+    if (before === void 0 || before === b.owners[owner] || !(b.known[before] ?? b.open)) continue;
+    if (!Object.values(b.known).some((m) => m.value && refers(m.value, member))) continue;
     out.push({
       kind: "reference-changed",
       step: "major",
-      prop: prefix + a.page,
-      message: "no longer names the page that the anchors beside it are on",
+      prop: prefix + before,
+      message: `no longer names the ${owner} that the ${member}s beside it ${owner === "page" ? "are on" : "belong to"}`,
     });
+  }
+}
+var BINDING_KEYS = /* @__PURE__ */ new Set(["rows", "columns", "fields", "required"]);
+var targetsOf = (rule) =>
+  new Set(rule ? [rule.rows, ...(rule.columns !== void 0 ? [rule.columns] : [])] : []);
+function alwaysRequired(entry, members, path) {
+  const [name, field] = path.split(".");
+  if (field === void 0) return members.required.has(name);
+  if (!members.known[name]) return true;
+  const around = own2(entry.props, name);
+  return Boolean(
+    around?.type === "object" &&
+    !around.enum &&
+    !around.anyOf &&
+    (around.properties || around.additionalProperties) &&
+    around.requiredProperties?.includes(field),
+  );
+}
+function compareBinding(a, b, before, after, out) {
+  const [x, y] = [a.binding, b.binding];
+  if (x && y) compareUnknown(x, y, BINDING_KEYS, "binding", out);
+  const couldBind = before.known.binding !== void 0;
+  const canBind = after.known.binding !== void 0;
+  const [excluded, excludes] = [targetsOf(x), targetsOf(y)];
+  for (const prop of excludes)
+    if (!excluded.has(prop) && couldBind && before.known[prop.split(".")[0]])
+      out.push({
+        kind: "binding-conflict-added",
+        step: "major",
+        prop,
+        message: 'may no longer be set beside a "binding"',
+      });
+  for (const prop of excluded)
+    if (!excludes.has(prop) && couldBind && canBind && after.known[prop.split(".")[0]])
+      out.push({
+        kind: "binding-conflict-removed",
+        step: "minor",
+        prop,
+        message: 'may now be set beside a "binding"',
+      });
+  const [needed, needs] = [new Set(x?.required), new Set(y?.required)];
+  for (const prop of needs) {
+    if (needed.has(prop)) continue;
+    if (!alwaysRequired(a, before, prop)) {
+      out.push({
+        kind: "required-added",
+        step: "major",
+        prop,
+        message: 'is now required, unless there is a "binding"',
+      });
+      continue;
+    }
+    for (const found of out)
+      if (found.kind === "required-removed" && found.prop === prop)
+        found.message = 'a "binding" may now stand in for it';
+  }
+  for (const prop of needed)
+    if (!needs.has(prop) && !alwaysRequired(b, after, prop))
+      out.push({
+        kind: "required-removed",
+        step: "minor",
+        prop,
+        message: 'is now optional, with or without a "binding"',
+      });
+  if (!x || !y || !couldBind || same(x.fields, y.fields)) return;
+  const appended = x.fields && y.fields && same(x.fields, y.fields.slice(0, x.fields.length));
+  out.push({
+    kind: "binding-fields-changed",
+    step: appended ? "minor" : "major",
+    prop: "binding",
+    message: appended
+      ? `a further column fills ${y.fields.slice(x.fields.length).map(q).join(", ")}`
+      : "the columns of a stored binding now fill other fields",
+  });
 }
 var TYPE_KEYS = /* @__PURE__ */ new Set([
+  "binding",
   "summary",
   "guidance",
   "phase",
@@ -1372,6 +1580,7 @@ function compareType(type, catalogs, out) {
   compareLimit("idMaxLength", "most", a.idMaxLength, b.idMaxLength, void 0, out);
   const [before, after] = [propsOf(a), propsOf(b)];
   compareMembers(before, after, "", out);
+  compareBinding(a, b, before, after, out);
   for (const name of Object.keys(a.slots ?? {})) {
     const [x2, y2] = [before.known[name]?.slot, after.known[name]?.slot];
     if (x2 && y2) comparePlace(catalogs, type, { from: x2.accepts, to: y2.accepts }, name, out);
@@ -1678,7 +1887,7 @@ var SITE_SAFE_PROFILE = {
           type: "object",
           required: true,
           description:
-            "The chart: rows in `data`, the category field in `x`, the value fields in `series`; the mark is picked from the data when `type` is left out.",
+            "The chart: rows in `data` (or a `binding` beside `spec`), the category field in `x`, the value fields in `series`; the mark is picked from the data when `type` is left out.",
           properties: {
             version: {
               type: "number",
@@ -4982,6 +5191,58 @@ var SITE_SAFE_PROFILE = {
             },
           },
         },
+        binding: {
+          type: "object",
+          description: "A table of the host application, in place of inline data.",
+          properties: {
+            table: {
+              type: "string",
+              pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+              refersTo: "table",
+            },
+            view: {
+              type: "string",
+              pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+              refersTo: "view",
+            },
+            columns: {
+              type: "array",
+              minItems: 1,
+              maxItems: 50,
+              items: {
+                type: "string",
+                pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+              },
+            },
+            sort: {
+              type: "array",
+              maxItems: 5,
+              items: {
+                type: "object",
+                properties: {
+                  column: {
+                    type: "string",
+                    pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+                  },
+                  dir: {
+                    type: "string",
+                    enum: ["asc", "desc"],
+                  },
+                },
+                requiredProperties: ["column", "dir"],
+              },
+            },
+            limit: {
+              type: "number",
+              minimum: 1,
+              maximum: 1e3,
+            },
+          },
+          requiredProperties: ["table", "columns"],
+        },
+      },
+      binding: {
+        rows: "spec.data",
       },
       commonProps: false,
       slots: {},
@@ -4990,7 +5251,7 @@ var SITE_SAFE_PROFILE = {
       idMaxLength: 128,
       events: {},
       guidance: {
-        use: "Show a comparison or a trend with inline data.",
+        use: "Show a comparison or a trend, with inline data or a `binding` to a table.",
         avoid: ["A single figure", "A chart without `altText` or a title"],
       },
     },
@@ -6155,7 +6416,7 @@ var CHARTS_A2UI_CATALOG_SCHEMA = {
       spec: {
         type: "object",
         required: true,
-        description: `{ data: row[], x: string, series: string[] | { key, label?, axis?: left|right, mark?: line|area|column }[] (type: "dual-axis" only: default axis left, mark line; needs \u22651 line series; a column may sit on either axis), type?: line|area|bar|pie|scatter|radar|funnel|candlestick|heatmap|calendar|waterfall|dumbbell|unit|treemap|histogram|box|strip|bump|stream|diverging-bar|dual-axis|choropleth, xType?: time|category|number, y2?, axes?: { y2?: { align?: independent|ticks, proportional?: boolean, zero?: both|auto } } (type: "dual-axis" only, right axis vs left; default align ticks, zero auto), group?, title?, description?, stacked?: boolean|percent|diverging, orientation?: vertical|horizontal, donut?, legend?: boolean | { position?: top|bottom|left|right|none, layout?: row|stack|split, interactive?: hover|toggle|none (default hover: hovering an item dims the other series; toggle: items hide/show a series), values?: boolean (show each item's value), title?: string } (default: shown when 2+ series are not all end-labelled), valueFormat?: number|compact|currency|percent, currency?, palette?: mono|sequential|categorical, emphasis?: analytical|editorial, kind?: steps|records|ranking|change (change: a two-measure spec reads as a before/after move, for dumbbell), nulls?: gap|zero|connect (line/area/stream non-numeric sample, default gap), curve?: linear|monotone|natural|step|step-before|step-after (line/area/stream, default monotone), symbols?: { placement?: all|ends|first|last, shape?: circle|square|triangle|diamond|cross|star|plus|hexagon, style?: filled|hollow, size? } (line/area/stream point markers), size?: { key, range?: [lo,hi] } (scatter bubble size), shapeBy?: { key, shapes?: marker-shape[] } (scatter shape by category), trend?: linear|log (scatter trend line), shapes?: [{ kind: line|path, \u2026 }] (scatter reference lines/areas), variant?: dumbbell|slope|arrow|dots (dumbbell only, default dumbbell), valueKeys?: string[] (dumbbell variant dots only: one dot per key, in order, and one legend entry each; default the two measures), delta?: { show, mode: absolute|percent } (dumbbell delta label), groupSmall?: { threshold?, max?, label? } (pie: fold small slices into an Other slice), half?: boolean (pie half-donut, default false), labels?: { series?: end|key|none, values?: { placement: first|last|all|peaks, count?, minGap?, outline?, matchColor?, format? }, points?: { key, mode?: auto|all, priorityKey? }, slices?: { placement?: inside|outside|none, show: (label|value|percent)[], matchColor?, minAngle? }, comparison?: value|difference|none } (label engine), annotations?: [{ kind: text|range|line|row, \u2026 }] (notes, bands, reference lines, row notes in data units), analytics?: [{ kind: line|band|trend|window|forecast|errorBars, of?: series|all, \u2026 }] (computed overlays \u2014 line: { value: mean|median|min|max|sum|number|{ percentile }|{ stddev, around? }, axis?: x|y, label?: none|value|computation|text, ifOverflow?: clip|extend }; band: { from, to } | { spread: { percentiles: [lo,hi] }|{ stddev }|{ ci } }; trend: { model?: linear|log|exp|pow|{ poly: 2..6 }|{ loess }, ci?, extent?: data|domain }; window: { k, reduce?: mean|median|sum|min|max|ewm, replace? }; forecast: { horizon, season?, interval? }; errorBars: { low: field|{ percent }, high?, band? }), selection?: { gestures: (range|rect|lasso|radial)[], confirm?: immediate|explicit, field? } (bar/line/area/scatter/heatmap/histogram/box/strip selection gestures with a toolbar \u2014 a bar chart with range and lasso selection is { gestures: [range, lasso] }; explicit previews until the reader confirms; intents arrive as the selectionIntent event), divergingCenter?: string (neutral series when stacked is diverging), sort?: asc|desc|none|{by,dir} (bar) | start|end|delta|deltaPercent|data|label|none (dumbbell) | desc|none (pie) | data|increasesFirst|decreasesFirst (waterfall, default data), groupBy?: string (bar/dumbbell row grouping; waterfall: a subtotal after each group), colorBy?: { key, scale?: categorical|sequential|diverging, steps? } (bar per-bar / scatter per-point colour), overlays?: [{ kind: value|range, \u2026 }] (bar value markers, range spans), comparison?: { key, label? } (bar muted prior-period column), notes?: string (italic notes under an enclosing ChartFrame), byline?: { kind?: chart|map|table, author } (ChartFrame footer: kind + author), source?: string | { name, href? } (ChartFrame footer attribution), altText?: string (image text alternative, default: description), tooltip?: { variant?: rows|table|inline, focus?: boolean, pin?: boolean } (forwarded to ChartTooltip, default rows), facet?: { by: string | { series: true }, columns?, scales?: { y?: shared|independent, rangeRounding? }, sort?: start|end|delta|deltaPercent|range|title|data, baseline?: { key } | { series }, panelHeight? } (line/area/bar/pie small multiples), dataFormat?: differences|runningTotals (waterfall only, default differences), zoomToDifferences?: boolean (waterfall only, default false), scrollbar?: miniChart|bar|auto|none (bar/diverging-bar/heatmap/calendar and line/area on a category x: an overview strip that scrolls the categories; default none, or auto when maxVisibleItems is set), maxVisibleItems?: number (categories shown at once, the rest scroll behind the strip and the value axis keeps the full domain; for > 30 categories set maxVisibleItems), geo?: GeoJSON FeatureCollection | world|us-states (type: "choropleth" only: the map \u2014 a bundled fixture name, or inline GeoJSON), match?: { row, feature } (type: "choropleth" only: joins a data row to a region \u2014 row[row] === feature.properties[feature]), scale?: { key?, type: continuous|stepped, method?, steps?, domain?, palette? } (type: "choropleth" only: the colour scale; key defaults to the first series key) }`,
+        description: `{ data: row[], x: string, series: string[] | { key, label?, axis?: left|right, mark?: line|area|column }[] (type: "dual-axis" only: default axis left, mark line; needs \u22651 line series; a column may sit on either axis), type?: line|area|bar|pie|scatter|radar|funnel|candlestick|heatmap|calendar|waterfall|dumbbell|unit|treemap|histogram|box|strip|bump|stream|diverging-bar|dual-axis|choropleth, xType?: time|category|number, y2?, axes?: { y2?: { align?: independent|ticks, proportional?: boolean, zero?: both|auto } } (type: "dual-axis" only, right axis vs left; default align ticks, zero auto), group?, title?, description?, stacked?: boolean|percent|diverging, orientation?: vertical|horizontal, donut?, legend?: boolean | { position?: top|bottom|left|right|none, layout?: row|stack|split, interactive?: hover|toggle|none (default hover: hovering an item dims the other series; toggle: items hide/show a series), values?: boolean (show each item's value), title?: string } (default: shown when 2+ series are not all end-labelled; candlestick: only when asked), valueFormat?: number|compact|currency|percent, currency?, palette?: mono|sequential|categorical, emphasis?: analytical|editorial, kind?: steps|records|ranking|change (change: a two-measure spec reads as a before/after move, for dumbbell), nulls?: gap|zero|connect (line/area/stream non-numeric sample, default gap), curve?: linear|monotone|natural|step|step-before|step-after (line/area/stream, default monotone), symbols?: { placement?: all|ends|first|last, shape?: circle|square|triangle|diamond|cross|star|plus|hexagon, style?: filled|hollow, size? } (line/area/stream point markers), size?: { key, range?: [lo,hi] } (scatter bubble size), shapeBy?: { key, shapes?: marker-shape[] } (scatter shape by category), trend?: linear|log (scatter trend line), shapes?: [{ kind: line|path, \u2026 }] (scatter reference lines/areas), variant?: dumbbell|slope|arrow|dots (dumbbell only, default dumbbell), valueKeys?: string[] (dumbbell variant dots only: one dot per key, in order, and one legend entry each; default the two measures), delta?: { show, mode: absolute|percent } (dumbbell delta label), groupSmall?: { threshold?, max?, label? } (pie: fold small slices into an Other slice), half?: boolean (pie half-donut, default false), labels?: { series?: end|key|none, values?: { placement: first|last|all|peaks, count?, minGap?, outline?, matchColor?, format? }, points?: { key, mode?: auto|all, priorityKey? }, slices?: { placement?: inside|outside|none, show: (label|value|percent)[], matchColor?, minAngle? }, comparison?: value|difference|none } (label engine), annotations?: [{ kind: text|range|line|row, \u2026 }] (notes, bands, reference lines, row notes in data units), analytics?: [{ kind: line|band|trend|window|forecast|errorBars, of?: series|all, \u2026 }] (computed overlays \u2014 line: { value: mean|median|min|max|sum|number|{ percentile }|{ stddev, around? }, axis?: x|y, label?: none|value|computation|text, ifOverflow?: clip|extend }; band: { from, to } | { spread: { percentiles: [lo,hi] }|{ stddev }|{ ci } }; trend: { model?: linear|log|exp|pow|{ poly: 2..6 }|{ loess }, ci?, extent?: data|domain }; window: { k, reduce?: mean|median|sum|min|max|ewm, replace? }; forecast: { horizon, season?, interval? }; errorBars: { low: field|{ percent }, high?, band? }), selection?: { gestures: (range|rect|lasso|radial)[], confirm?: immediate|explicit, field? } (bar/line/area/scatter/heatmap/histogram/box/strip selection gestures with a toolbar \u2014 a bar chart with range and lasso selection is { gestures: [range, lasso] }; explicit previews until the reader confirms; intents arrive as the selectionIntent event), divergingCenter?: string (neutral series when stacked is diverging), sort?: asc|desc|none|{by,dir} (bar) | start|end|delta|deltaPercent|data|label|none (dumbbell) | desc|none (pie) | data|increasesFirst|decreasesFirst (waterfall, default data), groupBy?: string (bar/dumbbell row grouping; waterfall: a subtotal after each group), colorBy?: { key, scale?: categorical|sequential|diverging, steps? } (bar per-bar / scatter per-point colour), overlays?: [{ kind: value|range, \u2026 }] (bar value markers, range spans), comparison?: { key, label? } (bar muted prior-period column), notes?: string (italic notes under an enclosing ChartFrame), byline?: { kind?: chart|map|table, author } (ChartFrame footer: kind + author), source?: string | { name, href? } (ChartFrame footer attribution), altText?: string (image text alternative, default: description), tooltip?: { variant?: rows|table|inline, focus?: boolean, pin?: boolean } (forwarded to ChartTooltip, default rows), facet?: { by: string | { series: true }, columns?, scales?: { y?: shared|independent, rangeRounding? }, sort?: start|end|delta|deltaPercent|range|title|data, baseline?: { key } | { series }, panelHeight? } (line/area/bar/pie small multiples), dataFormat?: differences|runningTotals (waterfall only, default differences), zoomToDifferences?: boolean (waterfall only, default false), scrollbar?: miniChart|bar|auto|none (bar/diverging-bar/heatmap/calendar and line/area on a category x: an overview strip that scrolls the categories; default none, or auto when maxVisibleItems is set), maxVisibleItems?: number (categories shown at once, the rest scroll behind the strip and the value axis keeps the full domain; for > 30 categories set maxVisibleItems), geo?: GeoJSON FeatureCollection | world|us-states (type: "choropleth" only: the map \u2014 a bundled fixture name, or inline GeoJSON), match?: { row, feature } (type: "choropleth" only: joins a data row to a region \u2014 row[row] === feature.properties[feature]), scale?: { key?, type: continuous|stepped, method?, steps?, domain?, palette? } (type: "choropleth" only: the colour scale; key defaults to the first series key) }`,
         properties: {
           version: {
             type: "number",

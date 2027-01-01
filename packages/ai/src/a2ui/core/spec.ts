@@ -105,7 +105,7 @@ export type A2uiPropType =
   | "any";
 
 /** What a marked prop points at. An anchor is an element's `id` on a page. */
-export type A2uiReferenceKind = "page" | "anchor" | "asset";
+export type A2uiReferenceKind = "page" | "anchor" | "asset" | "table" | "view";
 
 export interface A2uiPropSchema {
   type: A2uiPropType;
@@ -153,10 +153,11 @@ export interface A2uiPropSchema {
   /** For `type: "string"` and `"text"`: the most characters. */
   maxLength?: number;
   /**
-   * The string names a page, an anchor or an asset: with a `context`, `validateA2uiSurface`
+   * The string names something outside the value: with a `context`, `validateA2uiSurface`
    * reports one that does not exist. An anchor is on the page named by the `"page"` prop
    * beside it (in the same object, not further out), or on the page being checked when there
-   * is none. In a list, mark the `items`.
+   * is none. A view is of the table named by the `"table"` prop beside it. In a list, mark the
+   * `items`.
    */
   refersTo?: A2uiReferenceKind;
   /** For `type: "number"`: the smallest value. */
@@ -211,6 +212,9 @@ export interface A2uiCatalogTypeSchema {
   /** Where the component comes from (`@elabs-ai/components-ui`) or `"builtin"`. */
   source: string;
 
+  /** Takes a `binding`. Written by `pnpm gen` and `defineSiteProfile`, with the prop itself. */
+  binding?: A2uiBindingRule;
+
   // Composition rules. A profile (`A2uiProfile`) sets them on every type; the general
   // catalog sets none, and a type without them is checked as before.
 
@@ -237,6 +241,21 @@ export interface A2uiCatalogTypeSchema {
   /** The release phase that needs the type. */
   phase?: "mvp" | "v1";
   guidance?: A2uiGuidance;
+}
+
+/** How a type takes a `binding` in place of inline data (`binding.ts`, `resolveBindings`). */
+export interface A2uiBindingRule {
+  /**
+   * The prop the rows go to, or a field of one: `"rows"`, `"spec.data"`. Its item schema decides
+   * the row: an object keyed by column id, a list of cells, or a closed object (see `fields`).
+   */
+  rows: string;
+  /** The prop that takes the columns as `{ key, label, format? }[]`. */
+  columns?: string;
+  /** For rows with fixed keys: the key that each column of the binding fills, in order. */
+  fields?: string[];
+  /** Set by the build: the props above that were required. A binding stands in for them. */
+  required?: string[];
 }
 
 export type A2uiCatalogSchema = Record<string, A2uiCatalogTypeSchema>;
@@ -369,6 +388,14 @@ export type A2uiErrorCode =
   | "unknown-page"
   | "unknown-anchor"
   | "unknown-asset"
+  | "unknown-table"
+  | "unknown-view"
+  /** Inline data and a `binding` on one node. */
+  | "binding-conflict"
+  /** From `resolveBindings`: the host's resolver threw or rejected. */
+  | "resolver-failed"
+  /** From `resolveBindings`: the data does not fit the binding or the block. */
+  | "invalid-result"
   /** A type marked `status: "deprecated"`. A warning, never an error. */
   | "deprecated-type"
   | "deprecated-prop";

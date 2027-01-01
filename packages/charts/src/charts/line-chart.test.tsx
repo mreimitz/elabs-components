@@ -66,6 +66,7 @@ import type { ChartPhase } from "./chart-phase";
 import { SELECTION_EXCLUDED_OPACITY } from "./chart-selection";
 import { LineChart } from "./line-chart";
 import { Line, spacedTopK } from "./line";
+import { stubHighDecoration } from "./high-decoration-fixture";
 import { resolveMarkerVariantFill } from "./series-point-marker";
 import { generatePeriodTicks, PERIOD_TICKS_EVERY } from "./x-axis";
 
@@ -615,6 +616,114 @@ describe("LineChart — nulls/curve/outline/symbols/focusOnHover (RM-112)", () =
     it("dashFromIndex and fadeEdges render zero markers, same as before (neither sets showMarkers/symbols)", () => {
       const { container } = renderLine({ dashFromIndex: 2, fadeEdges: "left" });
       expect(container.querySelectorAll("circle").length).toBe(0);
+    });
+  });
+
+  // #505 — which markers a line gets from decoration, and which from the caller.
+  describe("decoration markers", () => {
+    type LineProps = React.ComponentProps<typeof Line>;
+
+    function renderAt(
+      level: "0" | "10",
+      {
+        points = 6,
+        keys = ["a"],
+        ...lineProps
+      }: { points?: number; keys?: string[] } & Partial<LineProps>,
+    ) {
+      stubHighDecoration(level);
+      const data = Array.from({ length: points }, (_, i) => ({
+        date: new Date(2024, 0, i + 1),
+        a: 10 + i,
+        b: 40 - i,
+      }));
+      const { container } = render(
+        <LineChart animationDuration={0} data={data} xDataKey="date">
+          {keys.map((key, i) => (
+            <Line
+              animate={false}
+              dataKey={key}
+              fadeEdges={false}
+              key={key}
+              stroke={`var(--chart-${i + 1})`}
+              {...lineProps}
+            />
+          ))}
+        </LineChart>,
+      );
+      return container;
+    }
+
+    /** One ring per marker (default marker geometry), as its x position. */
+    const ringXs = (container: Element, stroke = "var(--chart-1)") =>
+      Array.from(container.querySelectorAll(`circle[fill="none"][stroke="${stroke}"]`)).map(
+        (ring) =>
+          Number(
+            /translate\(([-\d.]+)/.exec(ring.parentElement?.getAttribute("transform") ?? "")?.[1],
+          ),
+      );
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it("a single series gets no markers at decoration 10, the same as at 0", () => {
+      expect(ringXs(renderAt("0", {}))).toHaveLength(0);
+      cleanup();
+      vi.restoreAllMocks();
+      expect(ringXs(renderAt("10", {}))).toHaveLength(0);
+    });
+
+    it("several series keep a marker shape each at decoration 10, and none at 0", () => {
+      expect(ringXs(renderAt("0", { keys: ["a", "b"] }))).toHaveLength(0);
+      cleanup();
+      vi.restoreAllMocks();
+      const container = renderAt("10", { keys: ["a", "b"] });
+      expect(ringXs(container)).toHaveLength(6);
+      expect(ringXs(container, "var(--chart-2)")).toHaveLength(6);
+      // Series 0 is a circle, series 1 a square (`seriesMarkerShape`).
+      expect(container.querySelectorAll('circle[fill="var(--chart-1)"]')).toHaveLength(6);
+      expect(container.querySelectorAll('rect[fill="var(--chart-2)"]')).toHaveLength(6);
+    });
+
+    it("several dense series keep the cue without the markers touching", () => {
+      const container = renderAt("10", { keys: ["a", "b"], points: 60 });
+      for (const stroke of ["var(--chart-1)", "var(--chart-2)"]) {
+        const xs = ringXs(container, stroke);
+        expect(xs.length).toBeGreaterThan(3);
+        const gaps = xs.slice(1).map((x, i) => x - (xs[i] as number));
+        // 9px outer radius: at least one 18px marker of bare line between two.
+        expect(Math.min(...gaps)).toBeGreaterThanOrEqual(36);
+      }
+    });
+
+    it("showMarkers={true} draws every point at 0 and 10, however dense", () => {
+      expect(ringXs(renderAt("0", { showMarkers: true, points: 60 }))).toHaveLength(60);
+      cleanup();
+      vi.restoreAllMocks();
+      expect(ringXs(renderAt("10", { showMarkers: true, points: 60 }))).toHaveLength(60);
+    });
+
+    it("showMarkers={false} keeps several series free of markers at decoration 10", () => {
+      const container = renderAt("10", { keys: ["a", "b"], showMarkers: false });
+      expect(ringXs(container)).toHaveLength(0);
+      expect(ringXs(container, "var(--chart-2)")).toHaveLength(0);
+    });
+
+    it("the caller's symbols placement and shape win at decoration 10", () => {
+      const container = renderAt("10", {
+        symbols: { placement: "ends", shape: "square", style: "filled" },
+      });
+      expect(ringXs(container)).toHaveLength(2);
+      expect(container.querySelectorAll('rect[fill="var(--chart-1)"]')).toHaveLength(2);
+    });
+
+    it("markerStyle is not doubled by decoration markers", () => {
+      const container = renderAt("10", { keys: ["a", "b"], markerStyle: () => "filled" });
+      expect(ringXs(container)).toHaveLength(6);
+    });
+
+    it("an explicit seriesIndex still marks a lone line set against a sibling chart", () => {
+      const container = renderAt("10", { seriesIndex: 1 });
+      expect(container.querySelectorAll('rect[fill="var(--chart-1)"]')).toHaveLength(6);
     });
   });
 

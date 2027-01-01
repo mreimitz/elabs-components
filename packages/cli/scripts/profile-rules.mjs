@@ -21,6 +21,7 @@ export const {
   PAINT_NAME,
   TYPE_NAME,
   checkDeclaration,
+  closedBinding,
   closedProp,
   closedSlots,
   composeTypes,

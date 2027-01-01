@@ -266,7 +266,7 @@
               ]
             },
             "spec": {
-              "description": "The chart: rows in `data`, the category field in `x`, the value fields in `series`; the mark is picked from the data when `type` is left out.",
+              "description": "The chart: rows in `data` (or a `binding` beside `spec`), the category field in `x`, the value fields in `series`; the mark is picked from the data when `type` is left out.",
               "type": "object",
               "properties": {
                 "version": {
@@ -3440,9 +3440,81 @@
                 }
               },
               "additionalProperties": false
+            },
+            "binding": {
+              "description": "A table of the host application, in place of inline data.",
+              "type": "object",
+              "properties": {
+                "table": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                },
+                "view": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}$"
+                },
+                "columns": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}$"
+                  },
+                  "minItems": 1,
+                  "maxItems": 50
+                },
+                "sort": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "column": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}$"
+                      },
+                      "dir": {
+                        "enum": ["asc", "desc"]
+                      }
+                    },
+                    "required": ["column", "dir"],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 5
+                },
+                "limit": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 1000
+                }
+              },
+              "required": ["table", "columns"],
+              "additionalProperties": false
             }
           },
           "required": ["spec"],
+          "allOf": [
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "required": ["binding"]
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "required": ["spec"],
+                        "properties": {
+                          "spec": {
+                            "type": "object",
+                            "required": ["data"]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
           "additionalProperties": false
         },
         "on": {
