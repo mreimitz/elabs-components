@@ -13,7 +13,8 @@ whose series are the axes. All four must be named; the type is never guessed.
 tree, and `AutoChart` draws its fallback for one instead of failing. Each of the three has a largest size
 (a sankey 200 nodes, a force network 100, a tree 1,000 rows); a larger one is reported as
 `too-large` and not drawn. Their drawing code loads on demand, so an app that never uses them does
-not ship it in its first load.
+not ship it in its first load; `preloadStructuredCharts` fetches it early, for server HTML that
+never hydrates or a screen you know is next.
 
 A missing value on a parallel axis is now a gap in the line, read out as “no value”. Before, a row
 missing any value was left out. Two rows with the same name each announce their own numbers. New

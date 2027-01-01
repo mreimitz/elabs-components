@@ -45,6 +45,8 @@ export type {
   TreeChartSpec,
 } from "./chart-spec";
 
+export { preloadStructuredCharts } from "./structured-chart-loader";
+
 // Inference utilities (useful for pre-validation, debug panels or testing)
 export {
   CALENDAR_MIN_ROWS,

@@ -23,13 +23,14 @@ import {
 } from "../charts/chart-breakpoint";
 import { ChartLoadingLabel } from "../charts/chart-loading-label";
 import { useChartTranslate } from "../charts/chart-messages";
+import { useStaticChartWidth } from "../charts/static-chart-preview-context";
 import type { StructuredChartProps } from "./structured-chart";
 
 type StructuredChartModule = typeof import("./structured-chart");
 type LoadState = "loading" | "failed" | StructuredChartModule;
 
 let state: LoadState = "loading";
-let pending = false;
+let pending: Promise<void> | undefined;
 const listeners = new Set<() => void>();
 
 function settle(next: LoadState): void {
@@ -37,18 +38,27 @@ function settle(next: LoadState): void {
   for (const listener of listeners) listener();
 }
 
-/** Starts the import, unless it is running or done. Never rejects. */
-export function loadStructuredChart(): void {
-  if (pending || typeof state === "object") return;
-  pending = true;
+/**
+ * Loads the code `AutoChart` needs for `sankey`, `network` and `tree` specs, which it
+ * otherwise fetches when the first one is drawn. Never rejects: on failure the charts
+ * show their fallback, and the next one tries again.
+ *
+ * WHEN TO USE. Await it before `react-dom/server` renders such a spec inside
+ * `StaticChartPreviewProvider` with a `width`, in a script that renders right after it
+ * starts: without it the HTML holds the loading box. In a browser, call it to fetch the
+ * code ahead of a screen you know is next.
+ */
+export function preloadStructuredCharts(): Promise<void> {
+  if (typeof state === "object") return Promise.resolve();
+  if (pending) return pending;
   if (state === "failed") settle("loading");
-  import("./structured-chart").then(
+  pending = import("./structured-chart").then(
     (module) => {
-      pending = false;
+      pending = undefined;
       settle(module);
     },
     (error: unknown) => {
-      pending = false;
+      pending = undefined;
       settle("failed");
       warnChartOnce(
         "AutoChart.structured-import",
@@ -56,11 +66,16 @@ export function loadStructuredChart(): void {
       );
     },
   );
+  return pending;
 }
+
+// A server pays nothing for the code and cannot wait for it during a render, so it
+// fetches it at once.
+if (typeof window === "undefined") void preloadStructuredCharts();
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
-  loadStructuredChart();
+  void preloadStructuredCharts();
   return () => listeners.delete(listener);
 }
 
@@ -74,11 +89,13 @@ const RESERVED_PLOT_HEIGHT = {
 /** Draws a sound structured spec: its box at once, its chart as soon as the code is here. */
 export function LoadedStructuredChart(props: StructuredChartProps): ReactNode {
   const { spec, plotHeight } = props;
+  const neverHydrates = useStaticChartWidth()?.fixed ?? false;
   const loaded = useSyncExternalStore<LoadState>(
     subscribe,
     () => state,
-    // On the server, and while hydrating its HTML, the chart is not here yet.
-    () => "loading",
+    // Server HTML that hydrates shows the box: the browser may not have the code yet.
+    // A still chart with a fixed width never hydrates, so it is drawn (#647).
+    () => (neverHydrates ? state : "loading"),
   );
   const t = useChartTranslate();
   const insideFrame = useInsideChartFrame();

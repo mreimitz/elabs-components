@@ -153,7 +153,7 @@ import {
   isStructuredChartSpec,
 } from "./infer-chart-type";
 import { parallelSpecIssue } from "./parallel-spec";
-import { LoadedStructuredChart, loadStructuredChart } from "./structured-chart-loader";
+import { LoadedStructuredChart, preloadStructuredCharts } from "./structured-chart-loader";
 import { isStructuredSpecEmpty, structuredSpecIssue } from "./structured-spec";
 
 // ---------------------------------------------------------------------------
@@ -1798,7 +1798,7 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
   // Fetch the code while the data is still loading, so the reader waits once.
   const needsStructuredChart = structured !== null;
   useEffect(() => {
-    if (needsStructuredChart) loadStructuredChart();
+    if (needsStructuredChart) void preloadStructuredCharts();
   }, [needsStructuredChart]);
   // RM-117: inside a ChartFrame, the spec's title, notes, byline and source
   // join the frame's own header/footer (the frame's own props win). No-op

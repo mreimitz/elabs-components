@@ -97,7 +97,9 @@ These three are laid out in one go, so each has a largest size. Past it,
 | `tree`                            | 1,000 rows | 200 levels |
 
 Their drawing code loads the first time `AutoChart` meets such a spec. To have it
-in the first load, import `SankeyChart`, `NetworkChart` or `TreeChart` directly.
+in the first load, import `SankeyChart`, `NetworkChart` or `TreeChart` directly. A script
+that renders one to HTML with `react-dom/server` inside `StaticChartPreviewProvider width={…}`
+awaits `preloadStructuredCharts()` first; without a `width` the HTML holds the loading box.
 
 Where to look:
 
