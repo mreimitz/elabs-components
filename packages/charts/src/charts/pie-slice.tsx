@@ -9,7 +9,12 @@ import { useActivateDatapoint } from "./chart-datapoint-layer";
 import { pieCssVars, pieDatapointTarget, usePieHover, usePieStable } from "./pie-context";
 import { useEnterComplete } from "./use-enter-complete";
 import { useMountProgress } from "./use-mount-progress";
-import { ChartSelectionMark, resolveMarkPaint, useChartSelection } from "./chart-selection";
+import {
+  ChartSelectionMark,
+  hasActiveSelection,
+  resolveMarkPaint,
+  useChartSelection,
+} from "./chart-selection";
 import { generateArcPath } from "./pie-ring-engine";
 
 // Calculate the translation offset for a slice to "pop out" along its radial axis
@@ -463,6 +468,16 @@ export const PieSlice = memo(function PieSlice({
     category: arcData.data.label,
     datum: arcData.data as unknown as Record<string, unknown>,
   });
+  // What the reader picks wins over what the author set apart, so no slice dims twice.
+  const stepsBack =
+    dimmed &&
+    !hasActiveSelection(
+      selection,
+      arcs.map(({ data }) => ({
+        category: data.label,
+        datum: data as unknown as Record<string, unknown>,
+      })),
+    );
   const paintSelection = (node: React.ReactNode) =>
     selectionPaint["data-selection"] === undefined ? (
       node
@@ -578,7 +593,7 @@ export const PieSlice = memo(function PieSlice({
       // records which original categories this slice stands in for, so the
       // fold stays inspectable/testable. Unset on every ordinary slice.
       data-folded-categories={arcData.data.categories?.join(",") || undefined}
-      opacity={dimmed ? SELECTION_EXCLUDED_OPACITY : undefined}
+      opacity={stepsBack ? SELECTION_EXCLUDED_OPACITY : undefined}
       style={{ cursor: "pointer" }}
     >
       {/* Invisible hitbox - stays in place, handles hover events */}

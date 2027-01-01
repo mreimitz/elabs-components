@@ -18,6 +18,7 @@ import {
   ChartSelectionMark,
   type ChartSelectionProps,
   type ChartSelectionStatesResolver,
+  hasActiveSelection,
   resolveMarkPaint,
   useChartSelection,
 } from "./chart-selection";
@@ -496,6 +497,13 @@ function WaterfallBars({
   // outer `WaterfallChart` mounts on the inner `BarChart` this mark renders inside —
   // unset, `resolveMarkPaint` always returns "no paint" and the DOM stays unchanged.
   const selection = useChartSelection<WaterfallRow>();
+  // What the reader picks wins over what the author set apart, so no step dims twice.
+  const activeHighlight = hasActiveSelection(
+    selection,
+    rows.map((row) => ({ category: row.label, datum: row })),
+  )
+    ? undefined
+    : highlightKey;
 
   // RM-122 zoomToDifferences: a checkpoint far above the steps' own swing
   // gets a domain that drops the zero baseline instead of squeezing every
@@ -1069,7 +1077,7 @@ function WaterfallBars({
         return (
           <g key={`waterfall-row-${g.row.index}`}>
             {/* The step dims, its value label does not: context stays readable. */}
-            {isContextMark(highlightKey, g.row.label, g.row, g.row.index) ? (
+            {isContextMark(activeHighlight, g.row.label, g.row, g.row.index) ? (
               <g data-slot="waterfall-chart-context" opacity={SELECTION_EXCLUDED_OPACITY}>
                 {paintedShape}
               </g>

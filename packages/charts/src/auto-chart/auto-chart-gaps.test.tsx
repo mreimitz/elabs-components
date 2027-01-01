@@ -456,3 +456,44 @@ describe("ChartSpec heatmap options", () => {
     expect(descriptions(root)).toEqual(["By region."]);
   });
 });
+
+describe("a selection and the highlight together", () => {
+  const pick = (selected: string) => (category: string) =>
+    category === selected ? ("selected" as const) : ("excluded" as const);
+  const pies: ChartSpec = {
+    type: "pie",
+    data: grid,
+    x: "quarter",
+    series: ["sales"],
+    legend: false,
+    facet: { by: "region" },
+    highlight: { panels: ["East"] },
+  };
+  const rows: ChartSpec = {
+    type: "dumbbell",
+    data: [
+      { team: "Sales", before: 1, after: 3 },
+      { team: "Legal", before: 2, after: 4 },
+    ],
+    x: "team",
+    series: ["before", "after"],
+    highlight: { categories: ["Sales"] },
+  };
+  const context = '[data-slot$="-chart-context"], [data-panel-key] svg g[style*="cursor"][opacity]';
+
+  it.each<[string, ChartSpec, string]>([
+    ["waterfall", bridge({ kindKey: "role", highlight: { categories: ["Costs"] } }), "Sales"],
+    ["dumbbell", rows, "Legal"],
+    ["pie panels", pies, "Q1"],
+  ])("lets the selection win, so nothing dims twice: %s", (_label, spec, selected) => {
+    const resting = draw(<AutoChart spec={spec} />);
+    expect(resting.querySelectorAll(context).length).toBeGreaterThan(0);
+    cleanup();
+    const picked = draw(<AutoChart spec={spec} selectionStates={pick(selected)} />);
+    expect(picked.querySelectorAll(context)).toHaveLength(0);
+    cleanup();
+    // A resolver that calls every mark associated has picked nothing.
+    const none = draw(<AutoChart spec={spec} selectionStates={() => "associated"} />);
+    expect(none.querySelectorAll(context).length).toBeGreaterThan(0);
+  });
+});

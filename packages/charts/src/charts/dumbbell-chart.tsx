@@ -99,6 +99,7 @@ import {
   type ChartSelectionProps,
   ChartSelectionMark,
   ChartSelectionProvider,
+  hasActiveSelection,
   resolveMarkPaint,
   useChartSelection,
 } from "./chart-selection";
@@ -842,9 +843,11 @@ function DumbbellPlot({
   // Selection input (RM-073): one row is one category. The excluded channel is a
   // dashed connector + hollow ends; unresolved → the row is returned untouched.
   const selection = useChartSelection();
+  // What the reader picks wins over what the author set apart, so no row dims twice.
+  const activeHighlight = hasActiveSelection(selection, rows) ? undefined : highlightKey;
   /** The marks of a row that is context around a highlighted one, dimmed; its labels are not. */
   const paintMarks = (row: DumbbellRow, isFaded: boolean, marks: React.ReactNode) =>
-    isContextMark(highlightKey, row.category, row, row.index) ? (
+    isContextMark(activeHighlight, row.category, row, row.index) ? (
       // A row faded by hover already rests at this opacity: do not dim it twice.
       <g
         data-slot="dumbbell-chart-context"
