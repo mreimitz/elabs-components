@@ -1285,8 +1285,8 @@ describe("BarChart richness (RM-113)", () => {
     expect(widths.size).toBe(1);
   });
 
-  it("leaves a plain stacked chart on the cumulative path (no extents published)", () => {
-    let extents: unknown = "unset";
+  it("publishes a plain stacked chart's extents, like every other stack mode (issue 665)", () => {
+    let extents: ReturnType<typeof useChart>["stackExtents"];
     function Probe() {
       extents = useChart().stackExtents;
       return null;
@@ -1297,7 +1297,9 @@ describe("BarChart richness (RM-113)", () => {
         <Probe />
       </BarChart>,
     );
-    expect(extents).toBeUndefined();
+    minimalData.forEach((row, i) => {
+      expect(extents?.get(i)?.get("value")).toEqual([0, row.value]);
+    });
   });
 
   // Integration with RM-110: one labels type and one label path.

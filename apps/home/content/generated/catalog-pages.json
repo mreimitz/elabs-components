@@ -4032,6 +4032,11 @@
         "id": "ai-filetree--produced-assets",
         "name": "Produced Assets",
         "description": "ProducedAssetTree — the document-variant preset (#193, research 04 §4): asset-type icons first-class; selection feeds the ContextPanel drill-in."
+      },
+      {
+        "id": "ai-filetree--keyboard-navigation",
+        "name": "Keyboard Navigation",
+        "description": "The tree is one tab stop. Up/Down/Home/End and typing a name move between rows, Right/Left open and close folders, Enter or Space selects."
       }
     ],
     "block": null,
@@ -9379,7 +9384,7 @@
             "name": "labels",
             "optional": true,
             "type": "BarShowValues",
-            "description": "Print each bar's value as a `HaloText` label (the `text-chart-value` role, 800-weight — lieflat G3 Chunky Bars). `true`/`\"outside\"` place it just past the bar's far end; `\"inside\"` places it just inside. A negative bar's label is signed with a \"−\" (U+2212, not a hyphen) glyph. A bar narrower than `MIN_LABEL_BAR_WIDTH` hides its label rather than shrinking below `text-meta`. Default: off. A {@link BarShowValuesSpec} (RM-110) adds `\"auto\"` placement, hover-only visibility and an explicit `show` on/off. The object form's `placement` defaults to `\"auto\"` (inside when the label fits, else outside) — so `{ show: true }` is NOT the same as `true`, which always places the label outside. In a stack drawn from a layout (percent, diverging, ordered or totalled — RM-113) each segment centres its label whatever the placement, a percent segment prints its share, and a segment shorter than 24 px along the value axis stays unlabelled.",
+            "description": "Print each bar's value as a `HaloText` label (the `text-chart-value` role, 800-weight — lieflat G3 Chunky Bars). `true`/`\"outside\"` place it just past the bar's far end; `\"inside\"` places it just inside. A negative bar's label is signed with a \"−\" (U+2212, not a hyphen) glyph. A bar narrower than `MIN_LABEL_BAR_WIDTH` hides its label rather than shrinking below `text-meta`. Default: off. A {@link BarShowValuesSpec} (RM-110) adds `\"auto\"` placement, hover-only visibility and an explicit `show` on/off. The object form's `placement` defaults to `\"auto\"` (inside when the label fits, else outside) — so `{ show: true }` is NOT the same as `true`, which always places the label outside. In a stack (every `stacked` mode) each segment centres its label whatever the placement, a percent segment prints its share, and a segment shorter than 24 px along the value axis stays unlabelled.",
             "kind": "union"
           },
           {
@@ -9871,6 +9876,16 @@
         "id": "charts-barchart--stacked",
         "name": "Stacked",
         "description": "Stacked bar chart — segments are stacked on the same bar."
+      },
+      {
+        "id": "charts-barchart--stacked-horizontal",
+        "name": "Stacked Horizontal",
+        "description": "A lying stack: each part starts where the one before it ends, its label in its own middle."
+      },
+      {
+        "id": "charts-barchart--stacked-with-negative",
+        "name": "Stacked With Negative",
+        "description": "A stack with a negative series: it hangs below the zero line and moves none of its neighbours."
       },
       {
         "id": "charts-barchart--horizontal",
@@ -13293,7 +13308,7 @@
             "name": "insetBars",
             "optional": true,
             "type": "boolean",
-            "description": "Keep the first and last column inside the plot: the x range is inset by half a slot, so no column runs over an axis. Default `true` — a point scale centres the end columns ON the plot edges and hangs half of each one outside it (a-3). Pass `false` for that older, overhanging geometry.",
+            "description": "Keep the first and last column inside the plot: the x range is inset by half a slot, or by half the bar group when that is wider (at most a quarter of the plot), so no column runs over an axis. Default `true` — a point scale centres the end columns ON the plot edges and hangs half of each one outside it (a-3). Pass `false` for that older, overhanging geometry.",
             "defaultValue": "true",
             "kind": "boolean"
           },
@@ -18715,7 +18730,7 @@
             "name": "showMarkers",
             "optional": true,
             "type": "boolean",
-            "description": "Render scatter-style circle markers at each data point. Default: false",
+            "description": "Render scatter-style circle markers at each data point. Default: false. At high decoration (`--decoration` 8–10) an unset value lets a chart with two or more series add spaced-out markers, whose shapes tell the series apart without colour. `true` or `false` always wins.",
             "defaultValue": "false",
             "kind": "boolean"
           },
@@ -20920,7 +20935,7 @@
             "name": "labels",
             "optional": true,
             "type": "BarShowValues",
-            "description": "Print each bar's value as a `HaloText` label (the `text-chart-value` role, 800-weight — lieflat G3 Chunky Bars). `true`/`\"outside\"` place it just past the bar's far end; `\"inside\"` places it just inside. A negative bar's label is signed with a \"−\" (U+2212, not a hyphen) glyph. A bar narrower than `MIN_LABEL_BAR_WIDTH` hides its label rather than shrinking below `text-meta`. Default: off. A {@link BarShowValuesSpec} (RM-110) adds `\"auto\"` placement, hover-only visibility and an explicit `show` on/off. The object form's `placement` defaults to `\"auto\"` (inside when the label fits, else outside) — so `{ show: true }` is NOT the same as `true`, which always places the label outside. In a stack drawn from a layout (percent, diverging, ordered or totalled — RM-113) each segment centres its label whatever the placement, a percent segment prints its share, and a segment shorter than 24 px along the value axis stays unlabelled.",
+            "description": "Print each bar's value as a `HaloText` label (the `text-chart-value` role, 800-weight — lieflat G3 Chunky Bars). `true`/`\"outside\"` place it just past the bar's far end; `\"inside\"` places it just inside. A negative bar's label is signed with a \"−\" (U+2212, not a hyphen) glyph. A bar narrower than `MIN_LABEL_BAR_WIDTH` hides its label rather than shrinking below `text-meta`. Default: off. A {@link BarShowValuesSpec} (RM-110) adds `\"auto\"` placement, hover-only visibility and an explicit `show` on/off. The object form's `placement` defaults to `\"auto\"` (inside when the label fits, else outside) — so `{ show: true }` is NOT the same as `true`, which always places the label outside. In a stack (every `stacked` mode) each segment centres its label whatever the placement, a percent segment prints its share, and a segment shorter than 24 px along the value axis stays unlabelled.",
             "kind": "union"
           },
           {
@@ -26289,7 +26304,7 @@
             "name": "labels",
             "optional": true,
             "type": "BarShowValues",
-            "description": "Print each bar's value as a `HaloText` label (the `text-chart-value` role, 800-weight — lieflat G3 Chunky Bars). `true`/`\"outside\"` place it just past the bar's far end; `\"inside\"` places it just inside. A negative bar's label is signed with a \"−\" (U+2212, not a hyphen) glyph. A bar narrower than `MIN_LABEL_BAR_WIDTH` hides its label rather than shrinking below `text-meta`. Default: off. A {@link BarShowValuesSpec} (RM-110) adds `\"auto\"` placement, hover-only visibility and an explicit `show` on/off. The object form's `placement` defaults to `\"auto\"` (inside when the label fits, else outside) — so `{ show: true }` is NOT the same as `true`, which always places the label outside. In a stack drawn from a layout (percent, diverging, ordered or totalled — RM-113) each segment centres its label whatever the placement, a percent segment prints its share, and a segment shorter than 24 px along the value axis stays unlabelled.",
+            "description": "Print each bar's value as a `HaloText` label (the `text-chart-value` role, 800-weight — lieflat G3 Chunky Bars). `true`/`\"outside\"` place it just past the bar's far end; `\"inside\"` places it just inside. A negative bar's label is signed with a \"−\" (U+2212, not a hyphen) glyph. A bar narrower than `MIN_LABEL_BAR_WIDTH` hides its label rather than shrinking below `text-meta`. Default: off. A {@link BarShowValuesSpec} (RM-110) adds `\"auto\"` placement, hover-only visibility and an explicit `show` on/off. The object form's `placement` defaults to `\"auto\"` (inside when the label fits, else outside) — so `{ show: true }` is NOT the same as `true`, which always places the label outside. In a stack (every `stacked` mode) each segment centres its label whatever the placement, a percent segment prints its share, and a segment shorter than 24 px along the value axis stays unlabelled.",
             "kind": "union"
           },
           {
@@ -26771,6 +26786,16 @@
         "id": "charts-seriespattern--multi-series-line",
         "name": "Multi Series Line",
         "description": "Three palette-stroke line series. Under high decoration each gets a distinct stroke-dasharray and marker shape. At decoration 0 the lines render as solid strokes with no forced markers."
+      },
+      {
+        "id": "charts-seriespattern--single-series-line",
+        "name": "Single Series Line",
+        "description": "One line at decoration 10: nothing to tell it apart from, so decoration adds no markers and the line stays readable (#505)."
+      },
+      {
+        "id": "charts-seriespattern--dense-multi-series-line",
+        "name": "Dense Multi Series Line",
+        "description": "Two dense lines at decoration 10: each keeps its dash and marker shape, and the markers are spaced out so the line shows between them (#505)."
       },
       {
         "id": "charts-seriespattern--two-series-pie",
@@ -30453,6 +30478,11 @@
         "description": "Same data, horizontal orientation — the label-fitting `BarYAxis` plan."
       },
       {
+        "id": "charts-waterfallchart--below-zero",
+        "name": "Below Zero",
+        "description": "A running total that drops below zero: the axis makes room for the lowest bar end, clear of the step names."
+      },
+      {
         "id": "charts-waterfallchart--unit-rungs",
         "name": "Unit Rungs",
         "description": "`unit` renders each bar as a counted `UnitStack` of rungs — the F9 look — instead of a solid capsule. The pitch comes from the value scale, so one rung is worth the same amount in every step (#241) — stated here since the waterfall renders no axis of its own to read it from."
@@ -31438,6 +31468,11 @@
         "description": "Several named changes side by side: the `comparisons` row puts month over month beside year over year (or actual vs target vs last year) as chips under the tile body. Each chip carries an arrow, the sign and a tone, and a bad-news chip also differs in shape — a dashed outline — so the row still reads in greyscale. `delta` stays the one headline change beside the value."
       },
       {
+        "id": "core-metriccard--comparisons-narrow",
+        "name": "Comparisons Narrow",
+        "description": "In a narrow tile the chips that do not fit move to the next line; no figure is cut off."
+      },
+      {
         "id": "core-metriccard--neutral",
         "name": "Neutral",
         "description": ""
@@ -31491,6 +31526,11 @@
         "id": "core-metriccard--size-large",
         "name": "Size Large",
         "description": "`size=\"lg\"` — the kpi value rung with room for the trend slot (RM-072)."
+      },
+      {
+        "id": "core-metriccard--narrow-tiles",
+        "name": "Narrow Tiles",
+        "description": "Tiles too narrow for value and delta side by side: the delta moves below, whole (#495)."
       }
     ],
     "block": null,
@@ -38872,6 +38912,12 @@
             "optional": true,
             "type": "EmbedAssetFn",
             "description": "Host-provided callback for image paste/drop embedding. When set, the editor intercepts paste and drop events that contain image files, shows an inline \"uploading…\" placeholder, calls this function with the `File`, and on resolve inserts `![filename](returnedPath)` in the document. On reject the placeholder is removed and an inline error chip (+ toast) is shown — the document never contains a broken image. If not set, the editor's default paste/drop behavior is unchanged. The library NEVER stores assets — all persistence is the host's responsibility."
+          },
+          {
+            "name": "directiveViews",
+            "optional": true,
+            "type": "DirectiveViews",
+            "description": "Your own React views for markdown directives, by name: `{ kpi: KpiView }` renders `::kpi{…}` and `:::kpi{…}` with `KpiView` instead of the \"unknown block\" alert. A built-in name (`card`, `metric`, …) replaces that view. The view gets {@link DirectiveViewProps} and changes its directive through `updateAttributes`; a directive nobody changes keeps its exact source text. Define view components outside render, or they remount every time. Keyboard: Enter on the selected directive focuses the view's first control, Escape returns to the editor. For the read-only render, register the same name in `MarkdownPreview`'s `extensions`."
           }
         ],
         "variants": null,
@@ -38933,6 +38979,11 @@
         "id": "editor-markdowneditor--focus-indicator",
         "name": "Keyboard focus",
         "description": "#309 — the editable's own compound focus indicator. Resolves the governing theme element FROM THE SUBJECT (`el.closest(\"[data-theme]\")`, never a guessed ancestor — quality-gates.md § Theme-safe), reads RESOLVED computed values (not the class string — a class-string assertion passed on the previous, invisible wrapper ring, which is exactly how this shipped), and asserts at least one of the indicator's two layers clears 3:1 against the ground the editable sits on. `markdown-editor.focus.test.ts` locks the stylesheet TEXT; this is the rendered-surface proof."
+      },
+      {
+        "id": "editor-markdowneditor--custom-directive-views",
+        "name": "Custom Directive Views",
+        "description": "An app's own views for its directives. Only the directive a view changes is rewritten; the others keep their source text, single quotes included."
       }
     ],
     "block": null,
@@ -39015,6 +39066,11 @@
         "id": "editor-markdownpreview--heading-actions",
         "name": "Heading Actions",
         "description": "`headingActions` — hover affordances beside each heading (the workbench uses it to pin sections as snippet favorites). The slot is revealed on heading hover/focus and stays visible while it contains a pressed toggle."
+      },
+      {
+        "id": "editor-markdownpreview--explicit-heading-ids",
+        "name": "Explicit Heading Ids",
+        "description": "`{#id}` at the end of a heading pins its id: links keep working when the heading is renamed. The marker itself is never shown."
       }
     ],
     "block": null,
@@ -39223,6 +39279,11 @@
         "id": "editor-markdownworkspace--source-run-only-command",
         "name": "Source: run-only command (runInSource)",
         "description": "**`runInSource` (#299)** — a run-only command (no `snippet`) that used to be WYSIWYG-only now works in the Monaco SOURCE pane too. Selecting \"Ask AI\" strips the typed `/query`, then calls `runInSource` with the live editor + engine-agnostic content access — the 12 default (snippet-bearing) commands are unchanged and still insert their snippet."
+      },
+      {
+        "id": "editor-markdownworkspace--split-preview-options",
+        "name": "Split Preview Options",
+        "description": "The split preview takes the same `extensions`, `resolveWikilink` and `resolveTransclusion` as `MarkdownPreview`, so an app's own blocks, links and embeds render beside the source too."
       }
     ],
     "block": null,
@@ -40826,10 +40887,17 @@
             "from": "NumberInputProps"
           },
           {
+            "name": "precision",
+            "optional": true,
+            "type": "number",
+            "description": "Decimal places the value is rounded to when it is committed. Defaults to what `formatOptions` can show (3 for a plain number, 2 for USD, whole percents), and never fewer than `step` has. Counted on the value, so a percent field that accepts `12.5%` (0.125) needs `3`. Use `0` for whole numbers.",
+            "from": "NumberInputProps"
+          },
+          {
             "name": "formatOptions",
             "optional": true,
             "type": "Intl.NumberFormatOptions",
-            "description": "Intl.NumberFormat options used to format the displayed value.",
+            "description": "Intl.NumberFormat options used to format the displayed value. Typed text is read in the same format: a percent field takes `60` or `60%` as 0.6.",
             "from": "NumberInputProps"
           },
           {
@@ -42483,10 +42551,16 @@
             "description": "When true (default), the value is clamped to [min, max] on blur. Clamping does NOT happen per-keystroke — only on blur."
           },
           {
+            "name": "precision",
+            "optional": true,
+            "type": "number",
+            "description": "Decimal places the value is rounded to when it is committed. Defaults to what `formatOptions` can show (3 for a plain number, 2 for USD, whole percents), and never fewer than `step` has. Counted on the value, so a percent field that accepts `12.5%` (0.125) needs `3`. Use `0` for whole numbers."
+          },
+          {
             "name": "formatOptions",
             "optional": true,
             "type": "Intl.NumberFormatOptions",
-            "description": "Intl.NumberFormat options used to format the displayed value."
+            "description": "Intl.NumberFormat options used to format the displayed value. Typed text is read in the same format: a percent field takes `60` or `60%` as 0.6."
           },
           {
             "name": "placeholder",
@@ -42538,6 +42612,11 @@
         "id": "forms-numberinput--with-format-options",
         "name": "With Format Options",
         "description": ""
+      },
+      {
+        "id": "forms-numberinput--with-precision",
+        "name": "With Precision",
+        "description": "A percent field that keeps one decimal: `precision` counts on the value, so `12.5%` is `0.125`."
       },
       {
         "id": "forms-numberinput--no-clamp",
@@ -43595,7 +43674,7 @@
             "name": "name",
             "optional": true,
             "type": "string",
-            "description": "Name forwarded to the underlying input."
+            "description": "Form field name. Each tag submits as its own entry under this name (`formData.getAll(name)`); text not yet added as a tag is not submitted."
           },
           {
             "name": "inputMode",
@@ -46461,6 +46540,16 @@
         "id": "layout-surfacetour--affordance-hint-once",
         "name": "Affordance Hint Once",
         "description": "The corner hint appears after a beat, leaves on the first interaction and stays gone this session."
+      },
+      {
+        "id": "layout-surfacetour--affordance-hint-below-fold",
+        "name": "Affordance Hint Below Fold",
+        "description": "Below the fold the hint waits: it is neither shown nor used up until its corner is on screen."
+      },
+      {
+        "id": "layout-surfacetour--affordance-hint-moved",
+        "name": "Affordance Hint Moved",
+        "description": "A surface with controls in its top end corner moves the hint off them with `hintClassName`."
       },
       {
         "id": "layout-surfacetour--hash-deep-link",

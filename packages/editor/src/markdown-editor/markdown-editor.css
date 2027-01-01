@@ -230,6 +230,14 @@
   margin-top: 0;
 }
 
+/* A selected custom view (`directiveViews`): Enter goes into its controls. */
+.milkdown-host [data-directive-view][data-selected] {
+  outline: 1px solid var(--ring-contour);
+  outline-offset: 2px;
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
 /* timeline → keep the list editable inside a subtle frame */
 .milkdown-host .brand-directive--timeline {
   border-left: 2px solid var(--border);

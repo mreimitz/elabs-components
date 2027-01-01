@@ -129,6 +129,7 @@ export function ProductDetail({
                 max={Math.max(1, product.stock)}
                 min={1}
                 onValueChange={setQuantity}
+                precision={0}
                 value={quantity}
               />
             </label>

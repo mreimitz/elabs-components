@@ -25,7 +25,7 @@ const copy = startCopy;
 
 export const metadata: Metadata = {
   title: copy.pageTitle,
-  description: copy.pageDescription,
+  description: copy.metaDescription,
   alternates: { canonical: "/start" },
 };
 

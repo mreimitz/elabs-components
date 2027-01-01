@@ -6,6 +6,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -781,6 +782,7 @@ export const SidebarMenuButton = forwardRef<
 ) {
   const Comp = asChild ? Slot : "button";
   const { isMobile, state } = useSidebar();
+  const [tooltipOpen, setTooltipOpen] = useState(false);
 
   const button = (
     <Comp
@@ -795,17 +797,15 @@ export const SidebarMenuButton = forwardRef<
   );
 
   if (!tooltip) return button;
-  const tooltipProps = typeof tooltip === "string" ? { children: tooltip } : tooltip;
+  const { hidden = state !== "collapsed" || isMobile, ...tooltipProps } =
+    typeof tooltip === "string" ? { children: tooltip } : tooltip;
 
   return (
-    <Tooltip>
+    // Kept closed, not merely invisible: an open tooltip is the topmost dismissable layer, so
+    // a hidden one still swallowed the first Escape meant for the mobile menu's Sheet.
+    <Tooltip open={tooltipOpen && !hidden} onOpenChange={setTooltipOpen}>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent
-        side="right"
-        align="center"
-        hidden={state !== "collapsed" || isMobile}
-        {...tooltipProps}
-      />
+      <TooltipContent side="right" align="center" {...tooltipProps} />
     </Tooltip>
   );
 });
@@ -852,12 +852,23 @@ export const SidebarMenuBadge = forwardRef<HTMLDivElement, ComponentProps<"div">
   },
 );
 
+/**
+ * A text-bar width between 50% and 89%, derived from the row's id so the server
+ * and the client agree while neighbouring rows still differ.
+ */
+function skeletonWidth(id: string) {
+  let hash = 0;
+  for (const char of id) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) | 0;
+  // Ids of sibling rows differ by one character; spread them over the range.
+  return `${((Math.imul(hash, 0x9e3779b1) >>> 16) % 40) + 50}%`;
+}
+
 export function SidebarMenuSkeleton({
   className,
   showIcon = false,
   ...props
 }: ComponentProps<"div"> & { showIcon?: boolean }) {
-  const width = useMemo(() => `${Math.floor(Math.random() * 40) + 50}%`, []);
+  const width = skeletonWidth(useId());
   return (
     <div
       data-slot="sidebar-menu-skeleton"

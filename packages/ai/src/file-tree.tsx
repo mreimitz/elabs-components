@@ -6,6 +6,8 @@ import {
   CollapsibleTrigger,
   fileIconFor,
   useLocale,
+  useTreeKeyboard,
+  type TreeNode,
 } from "@elabs-ai/components-ui";
 import { cn } from "@elabs-ai/components-ui/lib/cn";
 import { cva, type VariantProps } from "class-variance-authority";
@@ -21,8 +23,18 @@ import {
   ImageIcon,
   TableIcon,
 } from "lucide-react";
-import type { HTMLAttributes, ReactNode } from "react";
-import { createContext, forwardRef, useCallback, useContext, useMemo, useState } from "react";
+import type { FocusEvent, HTMLAttributes, KeyboardEvent, ReactNode } from "react";
+import {
+  createContext,
+  forwardRef,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import type { ContextAsset, ContextAssetType } from "./context-panel";
 
 interface FileTreeContextType {
@@ -30,6 +42,12 @@ interface FileTreeContextType {
   togglePath: (path: string) => void;
   selectedPath?: string;
   onSelect?: (path: string) => void;
+  /** The one row in the page's tab order (roving tabindex). */
+  tabStopPath?: string;
+  /** Move the tab stop and DOM focus to a row. */
+  focusPath: (path: string) => void;
+  /** Called by every row on mount; the returned cleanup runs on unmount. */
+  registerRow: () => () => void;
 }
 
 // Default noop for context default value
@@ -39,8 +57,56 @@ const noop = () => {};
 const FileTreeContext = createContext<FileTreeContextType>({
   // oxlint-disable-next-line eslint-plugin-unicorn(no-new-builtin)
   expandedPaths: new Set(),
+  focusPath: noop,
+  registerRow: () => noop,
   togglePath: noop,
 });
+
+const ROW_SELECTOR = '[role="treeitem"][data-path]';
+
+/** The row `target` IS (not merely sits inside), if it belongs to `tree` itself. */
+function rowPathOf(target: EventTarget, tree: HTMLElement): string | undefined {
+  if (!(target instanceof HTMLElement) || !target.matches(ROW_SELECTOR)) return undefined;
+  return target.closest('[role="tree"]') === tree ? target.dataset.path : undefined;
+}
+
+interface FileTreeRows {
+  nodes: TreeNode[];
+  paths: string[];
+}
+
+/**
+ * Describe the mounted rows as the `TreeNode[]` that ui's `useTreeKeyboard`
+ * navigates. Rows are arbitrary JSX children, so the DOM is the only place
+ * their order and nesting are known. Rows under a collapsed folder are left
+ * out even while its exit animation still has them mounted.
+ */
+function readRows(
+  container: HTMLElement,
+  onRow: (path: string, element: HTMLElement) => void,
+): FileTreeRows {
+  const tree = container.closest('[role="tree"]');
+  const rows: FileTreeRows = { nodes: [], paths: [] };
+  const nodeByElement = new Map<Element, TreeNode>();
+  for (const element of container.querySelectorAll<HTMLElement>(ROW_SELECTOR)) {
+    const path = element.dataset.path;
+    if (path === undefined || element.closest('[role="tree"]') !== tree) continue;
+    if (element.parentElement?.closest('[role="treeitem"][aria-expanded="false"]')) continue;
+    const node: TreeNode = {
+      id: path,
+      label: (element.getAttribute("aria-label") ?? element.textContent ?? "").trim(),
+      hasChildren: element.hasAttribute("aria-expanded"),
+    };
+    const parentElement = element.parentElement?.closest(ROW_SELECTOR);
+    const parent = parentElement ? nodeByElement.get(parentElement) : undefined;
+    if (parent) (parent.children ??= []).push(node);
+    else rows.nodes.push(node);
+    nodeByElement.set(element, node);
+    rows.paths.push(path);
+    onRow(path, element);
+  }
+  return rows;
+}
 
 /**
  * Visual axis (#193, research 04 §4 ASSET-1): `code` (default, unchanged) is
@@ -76,6 +142,8 @@ export const FileTree = forwardRef<HTMLDivElement, FileTreeProps>(function FileT
     selectedPath,
     onSelect,
     onExpandedChange,
+    onKeyDown,
+    onFocus,
     variant,
     className,
     children,
@@ -86,6 +154,14 @@ export const FileTree = forwardRef<HTMLDivElement, FileTreeProps>(function FileT
   const [internalExpanded, setInternalExpanded] = useState(defaultExpanded);
   const expandedPaths = controlledExpanded ?? internalExpanded;
 
+  const handleExpandedChange = useCallback(
+    (next: Set<string>) => {
+      setInternalExpanded(next);
+      onExpandedChange?.(next);
+    },
+    [onExpandedChange],
+  );
+
   const togglePath = useCallback(
     (path: string) => {
       const newExpanded = new Set(expandedPaths);
@@ -94,15 +170,88 @@ export const FileTree = forwardRef<HTMLDivElement, FileTreeProps>(function FileT
       } else {
         newExpanded.add(path);
       }
-      setInternalExpanded(newExpanded);
-      onExpandedChange?.(newExpanded);
+      handleExpandedChange(newExpanded);
     },
-    [expandedPaths, onExpandedChange],
+    [expandedPaths, handleExpandedChange],
   );
 
+  const rowsRef = useRef<HTMLDivElement>(null);
+  const registeredPathsRef = useRef<string[]>([]);
+  const [rows, setRows] = useState<FileTreeRows>({ nodes: [], paths: [] });
+  const selectedPaths = useMemo(
+    () => new Set(selectedPath === undefined ? [] : [selectedPath]),
+    [selectedPath],
+  );
+  const handleSelectionChange = useCallback(
+    (paths: Set<string>) => {
+      for (const path of paths) onSelect?.(path);
+    },
+    [onSelect],
+  );
+
+  const {
+    activeId,
+    setActiveId: focusPath,
+    registerNodeRef,
+    onKeyDown: handleTreeKeyDown,
+  } = useTreeKeyboard({
+    nodes: rows.nodes,
+    expandedIds: expandedPaths,
+    onExpandedChange: handleExpandedChange,
+    selectionMode: "single",
+    selectedIds: selectedPaths,
+    onSelectionChange: handleSelectionChange,
+  });
+
+  const syncRows = useCallback(() => {
+    if (!rowsRef.current) return;
+    for (const path of registeredPathsRef.current) registerNodeRef(path, null);
+    const next = readRows(rowsRef.current, registerNodeRef);
+    registeredPathsRef.current = next.paths;
+    setRows((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+  }, [registerNodeRef]);
+
+  // A row can mount or unmount inside a consumer's component without the tree
+  // rendering; registration forces that render, and the effect re-reads the rows.
+  const [, rowsChanged] = useReducer((count: number) => count + 1, 0);
+  const registerRow = useCallback(() => {
+    rowsChanged();
+    return rowsChanged;
+  }, []);
+  useEffect(syncRows);
+
+  // Last focused row, else the selected one, else the first: always a visible row.
+  const tabStopPath =
+    [activeId, selectedPath].find((path) => path != null && rows.paths.includes(path)) ??
+    rows.paths[0];
+
+  const handleFocus = (event: FocusEvent<HTMLDivElement>) => {
+    onFocus?.(event);
+    const path = rowPathOf(event.target, event.currentTarget);
+    if (path === undefined) return;
+    syncRows();
+    focusPath(path);
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    onKeyDown?.(event);
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    // Keys pressed on a control inside a row belong to that control.
+    if (rowPathOf(event.target, event.currentTarget) === undefined) return;
+    handleTreeKeyDown(event);
+  };
+
   const contextValue = useMemo(
-    () => ({ expandedPaths, onSelect, selectedPath, togglePath }),
-    [expandedPaths, onSelect, selectedPath, togglePath],
+    () => ({
+      expandedPaths,
+      focusPath,
+      onSelect,
+      registerRow,
+      selectedPath,
+      tabStopPath,
+      togglePath,
+    }),
+    [expandedPaths, focusPath, onSelect, registerRow, selectedPath, tabStopPath, togglePath],
   );
 
   return (
@@ -112,8 +261,12 @@ export const FileTree = forwardRef<HTMLDivElement, FileTreeProps>(function FileT
         className={cn(fileTreeVariants({ variant }), className)}
         role="tree"
         {...props}
+        onFocus={handleFocus}
+        onKeyDown={handleKeyDown}
       >
-        <div className={cn(variant === "document" ? undefined : "p-2")}>{children}</div>
+        <div ref={rowsRef} className={cn(variant === "document" ? undefined : "p-2")}>
+          {children}
+        </div>
       </div>
     </FileTreeContext.Provider>
   );
@@ -160,24 +313,43 @@ export const FileTreeFolder = ({
   ...props
 }: FileTreeFolderProps) => {
   const { t } = useLocale();
-  const { expandedPaths, togglePath, selectedPath, onSelect } = useContext(FileTreeContext);
+  const { expandedPaths, togglePath, selectedPath, onSelect, tabStopPath, focusPath, registerRow } =
+    useContext(FileTreeContext);
   const isExpanded = expandedPaths.has(path);
   const isSelected = selectedPath === path;
 
+  useEffect(() => registerRow(), [registerRow, path]);
+
+  // The row's buttons are pointer targets only; focus goes to the row they act on.
   const handleOpenChange = useCallback(() => {
+    focusPath(path);
     togglePath(path);
-  }, [togglePath, path]);
+  }, [focusPath, togglePath, path]);
 
   const handleSelect = useCallback(() => {
+    focusPath(path);
     onSelect?.(path);
-  }, [onSelect, path]);
+  }, [focusPath, onSelect, path]);
 
   const folderContextValue = useMemo(() => ({ isExpanded, name, path }), [isExpanded, name, path]);
 
   return (
     <FileTreeFolderContext.Provider value={folderContextValue}>
       <Collapsible onOpenChange={handleOpenChange} open={isExpanded}>
-        <div className={cn("", className)} role="treeitem" tabIndex={0} {...props}>
+        {/* The treeitem wraps its children too, so the ring is drawn on the row alone. */}
+        <div
+          aria-expanded={isExpanded}
+          aria-label={name}
+          aria-selected={isSelected}
+          className={cn(
+            "outline-none [&:focus-visible>:first-child]:focus-ring-static-inset",
+            className,
+          )}
+          role="treeitem"
+          tabIndex={tabStopPath === path ? 0 : -1}
+          {...props}
+          data-path={path}
+        >
           <div
             className={cn(
               "flex w-full items-center gap-1 rounded px-2 py-1 text-start transition-colors hover:bg-muted/50",
@@ -191,6 +363,7 @@ export const FileTreeFolder = ({
                   { name },
                 )}
                 className="flex shrink-0 cursor-pointer items-center border-none bg-transparent p-0"
+                tabIndex={-1}
                 type="button"
               >
                 <ChevronRightIcon
@@ -206,6 +379,7 @@ export const FileTreeFolder = ({
             <button
               className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 border-none bg-transparent p-0 text-start"
               onClick={handleSelect}
+              tabIndex={-1}
               type="button"
             >
               <FileTreeIcon>
@@ -219,7 +393,9 @@ export const FileTreeFolder = ({
             </button>
           </div>
           <CollapsibleContent>
-            <div className="ms-4 border-s ps-2">{children}</div>
+            <div className="ms-4 border-s ps-2" role="group">
+              {children}
+            </div>
           </CollapsibleContent>
         </div>
       </Collapsible>
@@ -251,37 +427,31 @@ export const FileTreeFile = ({
   children,
   ...props
 }: FileTreeFileProps) => {
-  const { selectedPath, onSelect } = useContext(FileTreeContext);
+  const { selectedPath, onSelect, tabStopPath, registerRow } = useContext(FileTreeContext);
   const isSelected = selectedPath === path;
+
+  useEffect(() => registerRow(), [registerRow, path]);
 
   const handleClick = useCallback(() => {
     onSelect?.(path);
   }, [onSelect, path]);
-
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (e.key === "Enter" || e.key === " ") {
-        onSelect?.(path);
-      }
-    },
-    [onSelect, path],
-  );
 
   const fileContextValue = useMemo(() => ({ name, path }), [name, path]);
 
   return (
     <FileTreeFileContext.Provider value={fileContextValue}>
       <div
+        aria-selected={isSelected}
         className={cn(
-          "flex cursor-pointer items-center gap-1 rounded px-2 py-1 transition-colors hover:bg-muted/50",
+          "focus-ring-inset flex cursor-pointer items-center gap-1 rounded px-2 py-1 transition-colors hover:bg-muted/50",
           isSelected && "bg-muted",
           className,
         )}
         onClick={handleClick}
-        onKeyDown={handleKeyDown}
         role="treeitem"
-        tabIndex={0}
+        tabIndex={tabStopPath === path ? 0 : -1}
         {...props}
+        data-path={path}
       >
         {children ?? (
           <>

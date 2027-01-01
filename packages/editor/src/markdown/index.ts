@@ -12,6 +12,8 @@ export {
   type MarkdownEditorProps,
   type MarkdownEditorHandle,
   type EmbedAssetFn,
+  type DirectiveViewProps,
+  type DirectiveViews,
 } from "../markdown-editor";
 
 // Engine-agnostic content-access API — re-exported here for convenience so

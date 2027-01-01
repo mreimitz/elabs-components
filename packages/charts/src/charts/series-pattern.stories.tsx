@@ -166,6 +166,67 @@ export const MultiSeriesLine: Story = {
   },
 };
 
+/** Daily samples: enough points for a marker on each one to bury the line. */
+const denseLineData = Array.from({ length: 40 }, (_, i) => ({
+  date: new Date(2024, 0, i + 1),
+  a: 24 + 8 * Math.sin(i / 4),
+  b: 14 + 5 * Math.cos(i / 5),
+}));
+
+/** The outer ring every default-geometry marker draws, one per marker. */
+const markerRings = (root: Element, stroke: string) =>
+  root.querySelectorAll(`circle[fill="none"][stroke="${stroke}"]`);
+
+/**
+ * One line at decoration 10: nothing to tell it apart from, so decoration adds
+ * no markers and the line stays readable (#505).
+ */
+export const SingleSeriesLine: Story = {
+  render: () => (
+    <div className="p-4 rounded-lg bg-card" data-decoration="10">
+      <div className="h-44 w-full max-w-[560px]">
+        <LineChart data={denseLineData.slice(0, 13)} plotHeight="fill">
+          <Grid horizontal />
+          <Line dataKey="a" stroke="var(--chart-1)" />
+        </LineChart>
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => {
+      expect(canvasElement.querySelector("path.visx-linepath")).not.toBeNull();
+      expect(markerRings(canvasElement, "var(--chart-1)")).toHaveLength(0);
+    });
+  },
+};
+
+/**
+ * Two dense lines at decoration 10: each keeps its dash and marker shape, and
+ * the markers are spaced out so the line shows between them (#505).
+ */
+export const DenseMultiSeriesLine: Story = {
+  render: () => (
+    <div className="p-4 rounded-lg bg-card" data-decoration="10">
+      <div className="h-72 w-full max-w-[560px]">
+        <LineChart data={denseLineData} plotHeight="fill">
+          <Grid horizontal />
+          <Line dataKey="a" stroke="var(--chart-1)" />
+          <Line dataKey="b" stroke="var(--chart-2)" />
+        </LineChart>
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => {
+      for (const stroke of ["var(--chart-1)", "var(--chart-2)"]) {
+        const count = markerRings(canvasElement, stroke).length;
+        expect(count).toBeGreaterThan(1);
+        expect(count).toBeLessThan(denseLineData.length / 2);
+      }
+    });
+  },
+};
+
 // ── 3. Two-series Pie — pattern slice fills ───────────────────────────────────
 
 /**
