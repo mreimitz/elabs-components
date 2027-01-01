@@ -40449,7 +40449,7 @@
             "name": "value",
             "optional": true,
             "type": "string",
-            "description": "Controlled markdown value. Pair with `onChange`."
+            "description": "Controlled markdown value. Pair with `onChange`. To show another file, change both in the same render, and add a `key` per file if two can hold the same text."
           },
           {
             "name": "defaultValue",
@@ -40461,7 +40461,7 @@
             "name": "onChange",
             "optional": true,
             "type": "(markdown: string) => void",
-            "description": "Fires on every edit with the full markdown document."
+            "description": "Fires with the full markdown document, up to 200 ms after an edit. If `value` changes before that, the edit goes to the `onChange` passed with the old `value`."
           },
           {
             "name": "readOnly",

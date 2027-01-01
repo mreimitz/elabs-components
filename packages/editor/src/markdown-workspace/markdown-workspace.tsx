@@ -121,9 +121,18 @@ export interface MarkdownWorkspaceProps extends Omit<
    * The markdown, controlled. A value that is not an echo of `onChange` is loaded
    * into the WYSIWYG editor. Text typed right before is sent to `onChange` first,
    * so a host that stores every `onChange` ends up with the typed text.
+   *
+   * To show another file, change `value` and `onChange` in the same render. Two
+   * files with the same text look like no change at all: give the workspace a
+   * `key` per file if that can happen. A `key` also starts a fresh undo history.
    */
   value?: string;
   defaultValue?: string;
+  /**
+   * Called with the whole markdown after an edit. The WYSIWYG editor reports an
+   * edit up to 200 ms late; if `value` changes before that, the edit goes to the
+   * `onChange` that was passed along with the old `value`, so it reaches its file.
+   */
   onChange?: (markdown: string) => void;
   mode?: MarkdownWorkspaceMode;
   defaultMode?: MarkdownWorkspaceMode;
@@ -478,6 +487,9 @@ export const MarkdownWorkspace = forwardRef<MarkdownWorkspaceHandle, MarkdownWor
     /** The value the host already has from us, or gave us. */
     const lastKnown = useRef(markdown);
 
+    /** The `onChange` that belongs to the document in the editor. */
+    const documentOnChange = useRef(onChange);
+
     const onWysiwygChange = (emitted: string) => {
       const loaded = wysiwygRef.current?.loaded();
       const next = loaded
@@ -486,7 +498,8 @@ export const MarkdownWorkspace = forwardRef<MarkdownWorkspaceHandle, MarkdownWor
       if (next === lastKnown.current) return; // e.g. a replaced document coming back
       lastKnown.current = next;
       unechoed.current = [...unechoed.current, next].slice(-20);
-      setMarkdown(next);
+      if (!isControlled) setInternalValue(next);
+      documentOnChange.current?.(next);
     };
 
     // The editor is uncontrolled, so a document replaced from outside has to be
@@ -510,6 +523,12 @@ export const MarkdownWorkspace = forwardRef<MarkdownWorkspaceHandle, MarkdownWor
       unechoed.current = [];
       lastKnown.current = markdown;
     }, [activeMode, markdown]);
+
+    // Must stay below the effect above: loading another file first reports the
+    // edit still pending in the previous one, which is not the new file's text.
+    useEffect(() => {
+      documentOnChange.current = onChange;
+    }, [onChange]);
 
     /* ---------------- focus writing (Ulysses Phase A, wysiwyg) ---------------- */
     // Typewriter scrolling + paragraph focus, driven from OUTSIDE the engine:
