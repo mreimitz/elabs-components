@@ -1683,7 +1683,7 @@ export const WaterfallCallouts: Story = {
     spec: {
       type: "waterfall",
       title: "Sales paid for the month",
-      description: "Cash from 120 to 118 thousand euros. Sales brought in 48, the main driver.",
+      description: "Cash from 120 to 118 thousand euros. Sales brought in 48.",
       x: "item",
       series: ["amount"],
       data: cashBridge,
@@ -1697,6 +1697,11 @@ export const WaterfallCallouts: Story = {
       expect(
         canvasElement.querySelector('[data-slot="waterfall-chart-callout-note"]'),
       ).toHaveTextContent("The main driver"),
+    );
+    await expect(
+      within(canvasElement).getByRole("figure", { name: "Sales paid for the month" }),
+    ).toHaveAccessibleDescription(
+      "Cash from 120 to 118 thousand euros. Sales brought in 48. Sales: The main driver",
     );
   },
 };

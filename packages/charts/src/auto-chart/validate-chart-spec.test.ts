@@ -920,6 +920,9 @@ describe("validateChartSpec — waterfall and heatmap options (#679)", () => {
   it("warns about a callout that is not drawn", () => {
     const callouts = [{ label: "Costs", note: "The main driver" }];
     expect(found({ ...bridge, callouts })).toEqual([]);
+    expect(
+      found({ ...bridge, callouts: [...callouts, { label: "Costs", note: "Twice" }] }),
+    ).toEqual([["callouts[1].label", "not-applicable", "warning"]]);
     expect(found({ ...bridge, callouts, end: { show: false } })).toEqual([
       ["callouts[0].label", "unknown-category", "warning"],
     ]);

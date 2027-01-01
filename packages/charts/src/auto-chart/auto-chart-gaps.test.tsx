@@ -516,6 +516,29 @@ describe("ChartSpec waterfall options", () => {
     expect(bars).toBe(plot(hand, "waterfall-chart-bars"));
   });
 
+  it("says the drawn callouts after the description, before the highlight", () => {
+    const callouts = [
+      { label: "Opening", note: "A good start." },
+      { label: "Costs", note: "The main driver" },
+      { label: "Rent", note: "Not a step" },
+    ];
+    const start = { label: "January" };
+    const said = (extra: Partial<ChartSpec>) => {
+      const text = descriptions(
+        draw(<AutoChart spec={bridge({ ...named, kindKey: "role", start, callouts, ...extra })} />),
+      );
+      cleanup();
+      return text;
+    };
+    expect(said({ highlight: { categories: ["Sales"] } })).toEqual([
+      "By region. January: A good start. Costs: The main driver. Highlighted: Sales.",
+    ]);
+    expect(said({ description: undefined })[0]).toMatch(
+      /January: A good start\. Costs: The main driver$/,
+    );
+    expect(said({ orientation: "horizontal" })).toEqual(["By region."]);
+  });
+
   it("dims nothing when the highlighted column is hidden", () => {
     const root = draw(
       <AutoChart

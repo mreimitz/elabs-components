@@ -843,8 +843,8 @@ export interface ChartSpec {
    * `[{ label: "Costs", note: "The main driver" }]`. `label` is the step's name in the data.
    * Not drawn on `orientation: "horizontal"`.
    *
-   * WHEN TO USE. For the one or two steps that explain the result. A screen reader does not get
-   * the note, so say the same in `description`.
+   * WHEN TO USE. For the one or two steps that explain the result. One note per step. A screen
+   * reader gets the notes after `description`, so do not repeat them there.
    */
   callouts?: WaterfallCallout[];
   /**

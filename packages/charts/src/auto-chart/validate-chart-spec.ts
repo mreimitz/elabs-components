@@ -376,7 +376,18 @@ function optionWarnings(s: ChartSpec, type: ChartType, rows: readonly unknown[])
       );
     } else if (names.length > 0) {
       for (const [i, { label }] of s.callouts.entries()) {
-        if (names.includes(label)) continue;
+        if (names.includes(label)) {
+          if (s.callouts.findIndex((other) => other.label === label) === i) continue;
+          out.push(
+            issue(
+              `callouts[${i}].label`,
+              "not-applicable",
+              `${JSON.stringify(label)} already has a note, and this one is drawn on top of it`,
+              "warning",
+            ),
+          );
+          continue;
+        }
         out.push(
           issue(
             `callouts[${i}].label`,

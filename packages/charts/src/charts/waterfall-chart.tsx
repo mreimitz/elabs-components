@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, forwardRef, useId, useMemo } from "react";
+import { type ReactNode, forwardRef, use, useId, useMemo } from "react";
 import { useSvgId } from "./svg-id";
 import { scaleLinear } from "@visx/scale";
 import { cn } from "@elabs-ai/components-ui";
@@ -32,7 +32,12 @@ import {
 import { estimateTextWidth } from "./use-text-measurer"; // Annotations — RM-111
 import { BarXAxis } from "./bar-x-axis";
 import { BarYAxis } from "./bar-y-axis";
-import { ChartA11yLabel, type ChartA11yProps } from "./chart-a11y"; // RM-122 zoomToDifferences a11y note
+import {
+  appendSentence,
+  ChartA11yLabel, // RM-122 zoomToDifferences a11y note
+  type ChartA11yProps,
+  ChartDescriptionNoteContext,
+} from "./chart-a11y";
 import { type ChartPalette, type Margin, resolveSignPalette, useChart } from "./chart-context";
 import { type LabelBox, type LabelPlacement, layoutLabels } from "./labels/label-layout"; // RM-122 wave 2
 import { seriesLabelInk } from "./labels/series-label-ink"; // RM-122 wave 2
@@ -181,7 +186,7 @@ export interface WaterfallRow extends WaterfallStep {
 export interface WaterfallCallout {
   /** Matches a `WaterfallDatum.label` — the step this callout names. */
   label: string;
-  /** The finding, drawn above the step, e.g. "The main driver". */
+  /** The finding, drawn above the step and read out in the description, e.g. "The main driver". */
   note: string;
 }
 
@@ -1306,6 +1311,16 @@ const WaterfallChartUnscoped = forwardRef<HTMLDivElement, WaterfallChartProps>(
     // unset, so a chart on the pre-existing path renders no extra DOM.
     const unpaintedStore = useUnpaintedLabelsStore();
 
+    // The callouts are ink in an aria-hidden drawing, so the chart's description says them,
+    // before whatever note the chart already sits in (#679). Only the ones that are drawn.
+    const outerNote = use(ChartDescriptionNoteContext);
+    const descriptionNote = [
+      ...(isHorizontal ? [] : (callouts ?? []))
+        .filter(({ label }) => rows.some((row) => row.label === label))
+        .map(({ label, note }) => `${label}: ${note}`),
+      ...(outerNote ? [outerNote] : []),
+    ].reduce<string | undefined>(appendSentence, undefined);
+
     // RM-182: while loading, the plot box the inner BarChart would size holds a skeleton.
     if (status === "loading") {
       return (
@@ -1331,75 +1346,77 @@ const WaterfallChartUnscoped = forwardRef<HTMLDivElement, WaterfallChartProps>(
           />
         ) : null}
         <UnpaintedLabelsProvider store={unpaintedStore}>
-          <BarChart
-            accessibleDescription={accessibleDescription}
-            accessibleLabel={accessibleLabel}
-            analytics={analytics} // Analytics — RM-138: computed on the drawn running total by default.
-            annotations={annotations} // Annotations — RM-111: BarChart paints, keys and describes them.
-            className="w-full"
-            plotHeight={plotHeight ?? height}
-            copyValueOnActivate={copyValueOnActivate}
-            data={rows as unknown as Record<string, unknown>[]}
-            datapointLabel={datapointLabel as ChartDatapointLabel | undefined}
-            margin={margin}
-            maxInteractiveDatapoints={maxInteractiveDatapoints}
-            onDatapointClick={onDatapointClick as ChartDatapointClickHandler | undefined}
-            orientation={orientation}
-            // Selection paint-back (RM-185): forwarded to the inner BarChart, which already
-            // paints the tri-state — `datum` is the raw `WaterfallRow`, cast like the other
-            // per-row callbacks above because BarChart's own datum type is `Record<string, unknown>`.
-            selectionStates={
-              selectionStates as ChartSelectionStatesResolver<Record<string, unknown>> | undefined
-            }
-            dimExcluded={dimExcluded}
-            xDataKey="label"
-          >
-            {grid ? <Grid horizontal={!isHorizontal} vertical={isHorizontal} /> : null}
-            <WaterfallBars
-              callouts={callouts}
-              connectors={connectors}
-              dataKey="__cumulative"
-              labels={labels}
-              lowerKey="base"
-              // Zoomed, BarChart's own scale is not the one drawn: `WaterfallBars`
-              // draws the zero line itself, and only when its axis holds zero.
-              zeroLine={zoomNote ? false : undefined}
-              highlightKey={highlightKey}
-              negativeFill={negativeFill}
-              positiveFill={positiveFill}
-              rows={rows}
-              showValues={showValues}
-              stepFillStyle={stepFillStyle}
-              totalFill={totalFill}
-              unit={unit}
-              valueFormat={valueFormat}
-              zoomToDifferences={zoomToDifferences}
-            />
-            {isHorizontal ? <BarYAxis /> : <BarXAxis />}
-            <ChartTooltip
-              rows={(point) => {
-                const row = point as unknown as WaterfallRow;
-                return [
-                  {
-                    color: fillForRow(row, positiveFill, negativeFill, totalFill),
-                    label: tChart("charts.tooltip.value"),
-                    value: formatSigned(row.value, format, row.kind === "step"),
-                  },
-                  {
-                    color: "var(--chart-foreground-muted)",
-                    label: tChart("charts.waterfall.before"),
-                    value: formatSigned(row.before, format, false),
-                  },
-                  {
-                    color: "var(--chart-foreground-muted)",
-                    label: tChart("charts.waterfall.after"),
-                    value: formatSigned(row.after, format, false),
-                  },
-                ];
-              }}
-              showDots={false}
-            />
-          </BarChart>
+          <ChartDescriptionNoteContext value={descriptionNote}>
+            <BarChart
+              accessibleDescription={accessibleDescription}
+              accessibleLabel={accessibleLabel}
+              analytics={analytics} // Analytics — RM-138: computed on the drawn running total by default.
+              annotations={annotations} // Annotations — RM-111: BarChart paints, keys and describes them.
+              className="w-full"
+              plotHeight={plotHeight ?? height}
+              copyValueOnActivate={copyValueOnActivate}
+              data={rows as unknown as Record<string, unknown>[]}
+              datapointLabel={datapointLabel as ChartDatapointLabel | undefined}
+              margin={margin}
+              maxInteractiveDatapoints={maxInteractiveDatapoints}
+              onDatapointClick={onDatapointClick as ChartDatapointClickHandler | undefined}
+              orientation={orientation}
+              // Selection paint-back (RM-185): forwarded to the inner BarChart, which already
+              // paints the tri-state — `datum` is the raw `WaterfallRow`, cast like the other
+              // per-row callbacks above because BarChart's own datum type is `Record<string, unknown>`.
+              selectionStates={
+                selectionStates as ChartSelectionStatesResolver<Record<string, unknown>> | undefined
+              }
+              dimExcluded={dimExcluded}
+              xDataKey="label"
+            >
+              {grid ? <Grid horizontal={!isHorizontal} vertical={isHorizontal} /> : null}
+              <WaterfallBars
+                callouts={callouts}
+                connectors={connectors}
+                dataKey="__cumulative"
+                labels={labels}
+                lowerKey="base"
+                // Zoomed, BarChart's own scale is not the one drawn: `WaterfallBars`
+                // draws the zero line itself, and only when its axis holds zero.
+                zeroLine={zoomNote ? false : undefined}
+                highlightKey={highlightKey}
+                negativeFill={negativeFill}
+                positiveFill={positiveFill}
+                rows={rows}
+                showValues={showValues}
+                stepFillStyle={stepFillStyle}
+                totalFill={totalFill}
+                unit={unit}
+                valueFormat={valueFormat}
+                zoomToDifferences={zoomToDifferences}
+              />
+              {isHorizontal ? <BarYAxis /> : <BarXAxis />}
+              <ChartTooltip
+                rows={(point) => {
+                  const row = point as unknown as WaterfallRow;
+                  return [
+                    {
+                      color: fillForRow(row, positiveFill, negativeFill, totalFill),
+                      label: tChart("charts.tooltip.value"),
+                      value: formatSigned(row.value, format, row.kind === "step"),
+                    },
+                    {
+                      color: "var(--chart-foreground-muted)",
+                      label: tChart("charts.waterfall.before"),
+                      value: formatSigned(row.before, format, false),
+                    },
+                    {
+                      color: "var(--chart-foreground-muted)",
+                      label: tChart("charts.waterfall.after"),
+                      value: formatSigned(row.after, format, false),
+                    },
+                  ];
+                }}
+                showDots={false}
+              />
+            </BarChart>
+          </ChartDescriptionNoteContext>
         </UnpaintedLabelsProvider>
         <UnpaintedLabels store={unpaintedStore} />
       </div>
