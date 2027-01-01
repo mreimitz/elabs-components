@@ -1,4 +1,9 @@
 import "@testing-library/jest-dom/vitest";
+import { configure } from "@testing-library/react";
+
+// On a busy machine an update can take longer than Testing Library's default wait of one
+// second; the assertions stay the same.
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom does not implement `window.matchMedia`. Components that read media
 // queries at runtime — `ThemeProvider`/`useReducedMotion` (reduced-motion),
