@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T14:39:13.842Z",
+  "generatedAt": "2027-01-01T15:13:02.317Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -2939,7 +2939,7 @@
         "phase": "mvp",
         "source": "builtin",
         "summary": "The frame of the site: the header and footer around every page. One tree per site, stored beside the pages.",
-        "rendering": "client",
+        "rendering": "server",
         "slots": {
           "header": {
             "accepts": [
@@ -3009,7 +3009,7 @@
         "phase": "mvp",
         "source": "@elabs-ai/components-ui",
         "summary": "The top of every page: the site's name and its navigation, which moves into a menu on a phone.",
-        "rendering": "client",
+        "rendering": "server",
         "slots": {},
         "parents": [
           "SiteFrame"
@@ -8390,6 +8390,10 @@
         {
           "name": "resolveA2uiLink",
           "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
+          "name": "resolveBindings",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
         },
         {
           "name": "rollupStatus",
@@ -16923,12 +16927,40 @@
               "module": "packages/ai/src/a2ui/core/link.ts"
             },
             {
+              "name": "resolveBindings",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
               "name": "stampProfileVersion",
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
               "name": "validateA2uiSurface",
               "module": "packages/ai/src/a2ui/core/validate.ts"
+            }
+          ]
+        },
+        "@elabs-ai/components-ai/a2ui/static": {
+          "components": [],
+          "hooks": [],
+          "types": [
+            {
+              "name": "A2uiStaticFinding",
+              "module": "packages/ai/src/a2ui/static.tsx"
+            },
+            {
+              "name": "A2uiStaticPage",
+              "module": "packages/ai/src/a2ui/static.tsx"
+            },
+            {
+              "name": "RenderSurfaceOptions",
+              "module": "packages/ai/src/a2ui/static.tsx"
+            }
+          ],
+          "otherExports": [
+            {
+              "name": "renderSurfaceToHtml",
+              "module": "packages/ai/src/a2ui/static.tsx"
             }
           ]
         }
@@ -17237,6 +17269,11 @@
           "name": "CHARTS_A2UI_CATALOG_SCHEMA",
           "kind": "value",
           "module": "packages/charts/src/a2ui/catalog.generated.ts"
+        },
+        {
+          "name": "CHARTS_A2UI_STATIC_BINDINGS",
+          "kind": "value",
+          "module": "packages/charts/src/a2ui/charts-catalog.ts"
         },
         {
           "name": "ChartSelectionGestureHitArea",

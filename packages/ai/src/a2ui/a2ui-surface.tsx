@@ -21,6 +21,7 @@ import {
   createElement,
   forwardRef,
   memo,
+  useContext,
   useEffect,
   useInsertionEffect,
   useMemo,
@@ -160,8 +161,11 @@ interface RenderCtx {
 }
 
 /** A block whose `binding` has no rows (`resolveBindings`): still loading, or not to be had. */
-function UnresolvedBlock({ pending }: { pending: boolean }) {
+function UnresolvedBlock({ pending, binding }: { pending: boolean; binding: unknown }) {
   const { t } = useLocale();
+  const { isStatic, onUnresolved } = useContext(SiteLinkContext);
+  // In the app `resolveBindings` has reported it. Written HTML would keep the gap for good.
+  if (isStatic) onUnresolved?.(binding, "the block still has its binding", "unresolved-binding");
   return pending ? (
     <StatePanel kind="loading" />
   ) : (
@@ -211,7 +215,7 @@ function renderNode(node: A2uiNode, path: string, ctx: RenderCtx): ReactNode {
   if (entry.schema.binding && node.props?.binding !== undefined) {
     return (
       <div key={key} {...dataAttrs}>
-        <UnresolvedBlock pending={ctx.pending} />
+        <UnresolvedBlock pending={ctx.pending} binding={node.props.binding} />
       </div>
     );
   }
@@ -414,10 +418,12 @@ export const A2uiSurface = forwardRef<HTMLDivElement, A2uiSurfaceProps>(function
   useInsertionEffect(() => {
     onErrorRef.current = onError;
   }, [onError]);
+  const { isStatic } = useContext(SiteLinkContext);
   const links = useMemo<SiteLinkContextValue>(
     () => ({
       resolveLink,
       currentPage,
+      isStatic,
       ...(pending
         ? {}
         : {
@@ -433,7 +439,7 @@ export const A2uiSurface = forwardRef<HTMLDivElement, A2uiSurfaceProps>(function
             },
           }),
     }),
-    [resolveLink, currentPage, pending, shownRoot],
+    [resolveLink, currentPage, isStatic, pending, shownRoot],
   );
 
   const showSkeleton = status === "pending" && !shown;

@@ -650,6 +650,7 @@ Draw the page inside it:
   the footer. Do not put a second `<main>` around the page.
 - **`currentPage`** is the `id` of the open page. Its link gets `aria-current="page"`.
 - **A phone** gets the navigation as a menu. CSS decides that, so static HTML is right at every width.
+  Groups and the menu are `<details>`, so they open without JavaScript.
 - **Check the root.** `Page` and `SiteFrame` are both valid roots. Where you save a page, also check
   that `tree.root.type` is `"Page"`, and where you save a frame, that it is `"SiteFrame"`.
 - **A frame that is not valid** shows its error above the page; the page itself stays readable.
@@ -743,6 +744,57 @@ or refuse to publish with them; `brand-ui a2ui validate` prints them too.
   not counted.
 - **No shipped block takes `role`, `hidden` or `aria-hidden`.** Each is refused as `unknown-prop`.
   The landmarks are in the frame, and a block that readers should not get is left out of the page.
+
+### A page as static HTML
+
+`renderSurfaceToHtml` writes a stored page as a document that needs no JavaScript. It draws the page
+with `A2uiSurface`, so the published page is the one the editor showed.
+
+```tsx
+import { createA2uiCatalog, SITE_SAFE_UI_BINDINGS } from "@elabs-ai/components-ai";
+import { SITE_SAFE_PROFILE } from "@elabs-ai/components-ai/a2ui/core";
+import { renderSurfaceToHtml } from "@elabs-ai/components-ai/a2ui/static";
+import { CHARTS_A2UI_STATIC_BINDINGS } from "@elabs-ai/components-charts";
+import { MARKETING_A2UI_BINDINGS } from "@elabs-ai/components-marketing";
+
+const catalog = createA2uiCatalog(
+  { ...SITE_SAFE_UI_BINDINGS, ...MARKETING_A2UI_BINDINGS, ...CHARTS_A2UI_STATIC_BINDINGS },
+  SITE_SAFE_PROFILE.components,
+);
+
+const result = renderSurfaceToHtml(page, {
+  catalog,
+  resolveLink,
+  frame, // the `SiteFrame` tree, optional
+  currentPage: "pricing",
+  context, // optional: what exists on the site
+  site: { title: "Harbourline", lang: "en", noindex: !release.isPublic },
+  theme: "light",
+  tokens: { "--primary": "oklch(0.55 0.2 260)" }, // optional: your organization's values
+  stylesheets: ["/site.css"],
+});
+if (result.ok) publish(result.document);
+else log(result.errors); // [{ source: "page", path, code, message }]
+```
+
+- **What you get.** `document` is the whole page, and `html` the content of its `<body>` for a shell of
+  your own. `css` has your `tokens` and `head` the values of the head.
+- **What you do.** The library reads no file and fetches nothing. Resolve the bindings first, compile
+  the stylesheet, and store the result. Run it in Node, not in a React server component;
+  bundle the script
+  first, as `docs/CONSUMING.md` §4 shows.
+- **The same input gives the same bytes**, so you can compare or cache a page by its hash.
+- **Publish only when `ok`.** An invalid page or frame gives no HTML. After any other error the HTML is
+  there, with a gap: `unresolved-link` and `unresolved-image` (no address), `unresolved-binding` (no
+  rows yet), and `not-static` (a block that only a browser can draw).
+- **Charts** need `CHARTS_A2UI_STATIC_BINDINGS`. Each is drawn at four widths and CSS shows the one
+  that fits; there is no tooltip. A `choropleth` needs its shapes as GeoJSON in `geo`, because
+  `"world"` is loaded in the browser.
+- **The navigation works without JavaScript.** Its groups and the phone menu are `<details>`.
+- **The preview image** (`og:image`) needs a full `https://` address from `resolveLink`: most networks
+  ignore a path.
+- **Library words**, such as the name of the menu, are English. For another language pass a `wrapper`
+  that puts a `LocaleProvider` around the page.
 
 ### Data from your own tables
 

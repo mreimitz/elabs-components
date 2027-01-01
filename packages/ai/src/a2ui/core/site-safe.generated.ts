@@ -4810,7 +4810,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       source: "builtin",
       summary:
         "The frame of the site: the header and footer around every page. One tree per site, stored beside the pages.",
-      rendering: "client",
+      rendering: "server",
       props: {},
       commonProps: false,
       slots: {
@@ -4883,7 +4883,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       source: "@elabs-ai/components-ui",
       summary:
         "The top of every page: the site's name and its navigation, which moves into a menu on a phone.",
-      rendering: "client",
+      rendering: "server",
       props: {
         actions: {
           type: "array",

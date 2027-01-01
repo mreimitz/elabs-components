@@ -49,57 +49,49 @@ export const CurrentInGroup: Story = {
     ),
   ],
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const group = canvas.getByRole("button", { name: "Resources" });
+    const list = within(canvasElement.querySelector<HTMLElement>("[data-slot=site-nav-list]")!);
+    const group = list.getByText("Resources").closest("summary")!;
+    const link = list.getByRole("link", { name: "Documentation" });
+    await expect(link).not.toBeVisible();
     await userEvent.click(group);
-    const link = await canvas.findByRole("link", { name: "Documentation" });
     await waitFor(() => expect(link).toBeVisible());
     await expect(link).toHaveAttribute("aria-current", "page");
-    await expect(canvas.getByRole("link", { name: "Customers" })).not.toHaveAttribute(
-      "aria-current",
-    );
+    await expect(list.getByRole("link", { name: "Customers" })).not.toHaveAttribute("aria-current");
     link.focus();
     await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(group).toHaveAttribute("aria-expanded", "false"));
+    await expect(link).not.toBeVisible();
     await expect(group).toHaveFocus();
   },
 };
 
-/** In a narrow bar the links move into the menu. Enter opens it, Escape closes it. */
+/** In a narrow bar the links move into the menu, a native `<details>`. Escape closes it. */
 export const Menu: Story = {
   decorators: [
     (Story) => (
-      <div className="max-w-sm">
+      <div className="min-h-96 max-w-sm">
         <Story />
       </div>
     ),
   ],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.queryByRole("link", { name: "Pricing" })).toBeNull();
     await expect(canvas.getByRole("link", { name: "Start free" })).toBeVisible();
+    const details = canvasElement.querySelector<HTMLDetailsElement>("[data-slot=site-nav-menu]")!;
+    const trigger = details.querySelector("summary")!;
+    const menu = within(details);
+    const pricing = menu.getByRole("link", { name: "Pricing" });
+    await expect(pricing).not.toBeVisible();
 
-    const trigger = canvas.getByRole("button", { name: "Open the menu" });
-    trigger.focus();
-    await userEvent.keyboard("{Enter}");
-    const menu = await within(document.body).findByRole("dialog", { name: "Harbourline" });
-    const inMenu = within(menu);
-    await waitFor(() => expect(inMenu.getByRole("link", { name: "Pricing" })).toBeVisible());
-    await expect(inMenu.getByRole("link", { name: "Pricing" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    await expect(inMenu.getByRole("list", { name: "Resources" })).toBeVisible();
-    await expect(inMenu.getByRole("link", { name: "Sign in" })).toBeVisible();
-    await userEvent.tab();
-    await expect(menu).toContainElement(document.activeElement as HTMLElement);
-
-    // One press of Escape is enough (#493), and focus is back where it was.
+    // The browser opens and closes a <details> itself, here as on a page without JavaScript.
+    await userEvent.click(trigger);
+    await waitFor(() => expect(pricing).toBeVisible());
+    await expect(pricing).toHaveAttribute("aria-current", "page");
+    await expect(menu.getByRole("list", { name: "Resources" })).toBeVisible();
+    await expect(menu.getByRole("link", { name: "Sign in" })).toBeVisible();
+    await expect(details.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
     await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(within(document.body).queryByRole("dialog")).toBeNull(), {
-      timeout: 5000, // The sheet slides out first.
-    });
-    await waitFor(() => expect(trigger).toHaveFocus());
+    await expect(pricing).not.toBeVisible();
+    await expect(trigger).toHaveFocus();
   },
 };
 
@@ -111,11 +103,13 @@ export const MissingTarget: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getAllByRole("link").map((a) => a.textContent)).toEqual([
-      "Harbourline",
-      "Product",
-    ]);
-    await expect(canvas.getByText("Spring offer")).toBeVisible();
+    // What is in the closed menu is no part of the page for a reader.
+    await expect(
+      canvas.getAllByRole("link").flatMap((a) => (a.checkVisibility() ? a.textContent : [])),
+    ).toEqual(["Harbourline", "Product"]);
+    await expect(
+      canvas.getAllByText("Spring offer").filter((label) => label.checkVisibility()),
+    ).toHaveLength(1);
   },
 };
 

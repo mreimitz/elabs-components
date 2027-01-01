@@ -166,7 +166,32 @@ Four entry points are deliberately **server-safe** and carry no directive, so
 they stay callable from a server component or a plain Node script:
 `…-ui/lib/cn`, `…-ui/definition` (the React-free component-definition base),
 `…-editor/markdown/parse`, and `…-editor/markdown/frontmatter`.
-`…-icons` and `…-marketing` are server-renderable in full.
+`…-icons` is server-renderable in full.
+
+`…-marketing` renders to HTML on a server too, but it carries no directive and one of its parts,
+`LogoStrip`, uses hooks. So in a server component import the package through a file of your own
+that starts with `"use client"`.
+
+#### Pages written as HTML ahead of time
+
+`@elabs-ai/components-ai/a2ui/static` turns a stored page (the `site-safe` profile) into an HTML
+document: `renderSurfaceToHtml(page, options)`. Call it in plain Node, such as a build script or a
+worker. Like the rest of `…-ai` it carries `"use client"`, so nothing in a server component graph can
+call it, and that includes the route handlers of the Next.js App Router. In such an app, render
+`<A2uiSurface>` in a client file instead: it is in the server's HTML as well.
+
+- Bundle your script first. Some modules of `…-ui` import a `.css` file, and a dependency of
+  `…-charts` has imports that Node itself cannot resolve:
+
+  ```sh
+  esbuild build.ts --bundle --platform=node --loader:.css=empty --outfile=build.cjs && node build.cjs
+  ```
+
+- The stylesheet is yours: compile it as above, with an `@source` line for each package on the page,
+  and pass its address in `stylesheets`.
+- Dates in charts use the time zone of the process. Set `TZ` if builds run on different machines.
+
+The options and what comes back are in Storybook under _Generative UI (A2UI)_, “A page as static HTML”.
 
 ## 5. App root — ThemeProvider
 

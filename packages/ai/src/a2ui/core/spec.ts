@@ -425,6 +425,10 @@ export type A2uiErrorCode =
   | "unresolved-link"
   /** From `A2uiSurface`: an image is drawn as its placeholder, because it has no address. */
   | "unresolved-image"
+  /** From `renderSurfaceToHtml`: a block is drawn as unavailable, because it has no rows yet. */
+  | "unresolved-binding"
+  /** From `renderSurfaceToHtml`: a block draws only in a browser, so its place in the HTML is empty. */
+  | "not-static"
   /** From `resolveBindings`: the host's resolver threw or rejected. */
   | "resolver-failed"
   /** From `resolveBindings`: the data does not fit the binding or the block. */

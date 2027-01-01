@@ -1129,7 +1129,7 @@
       },
       "children": false,
       "parents": [],
-      "rendering": "client",
+      "rendering": "server",
       "guidance": {
         "use": "The root of the one frame tree of a site.",
         "avoid": ["A frame per page", "A page inside the frame tree: the host puts it there"],
@@ -1239,7 +1239,7 @@
       },
       "children": false,
       "parents": ["SiteFrame"],
-      "rendering": "client",
+      "rendering": "server",
       "guidance": {
         "use": "Name the site and lead to its main pages.",
         "avoid": ["An entry for every page of the site", "The same page twice"],

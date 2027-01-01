@@ -1,6 +1,5 @@
 import { MARKETING_A2UI_BINDINGS } from "@elabs-ai/components-marketing";
 import { act, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import Ajv2020 from "ajv/dist/2020";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -140,6 +139,9 @@ describe("the stored frame", () => {
   });
 });
 
+/** The bar of the navigation. The phone menu has the same links, and jsdom no CSS to hide it. */
+const bar = () => within(document.querySelector<HTMLElement>("[data-slot=site-nav-list]")!);
+
 describe("the drawn frame", () => {
   it("has each landmark once and one skip link, which leads to the page", () => {
     render(site());
@@ -156,17 +158,19 @@ describe("the drawn frame", () => {
 
   it("marks the current page in the navigation, and follows it", () => {
     const { rerender } = render(site());
-    const nav = () => within(screen.getByRole("navigation", { name: "Main" }));
-    expect(nav().getByRole("link", { name: "Pricing" })).toHaveAttribute("aria-current", "page");
-    expect(document.querySelectorAll("[aria-current]")).toHaveLength(1);
+    expect(bar().getByRole("link", { name: "Pricing" })).toHaveAttribute("aria-current", "page");
+    expect(document.querySelectorAll("[aria-current]")).toHaveLength(2); // And in the phone menu.
     rerender(site("Plans", { currentPage: "sign-up" }));
-    expect(nav().getByRole("link", { name: "Pricing" })).not.toHaveAttribute("aria-current");
-    expect(nav().getByRole("link", { name: "Start free" })).toHaveAttribute("aria-current", "page");
+    expect(bar().getByRole("link", { name: "Pricing" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Start free" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
     rerender(site("Plans", { currentPage: undefined }));
     expect(document.querySelector("[aria-current]")).toBeNull();
   });
 
-  it("marks a page inside a group, and one that is only a place on the page is not it", async () => {
+  it("marks a page inside a group, and one that is only a place on the page is not it", () => {
     render(
       site("Plans", {
         currentPage: "customers",
@@ -175,10 +179,9 @@ describe("the drawn frame", () => {
         }),
       }),
     );
-    expect(screen.getByRole("link", { name: "Stories" })).not.toHaveAttribute("aria-current");
-    await userEvent.click(screen.getByRole("button", { name: "Resources" }));
-    expect(screen.getByRole("link", { name: "Customers" })).toHaveAttribute("aria-current", "page");
-    const outside = screen.getByRole("link", { name: /^Documentation .*new tab/ });
+    expect(bar().getByRole("link", { name: "Stories" })).not.toHaveAttribute("aria-current");
+    expect(bar().getByRole("link", { name: "Customers" })).toHaveAttribute("aria-current", "page");
+    const outside = bar().getByRole("link", { name: /^Documentation .*new tab/ });
     expect(outside).toHaveAttribute("target", "_blank");
     expect(outside).toHaveAttribute("rel", "noopener noreferrer");
   });
@@ -207,7 +210,7 @@ describe("the drawn frame", () => {
     const tree = frame({ items: [gone()] }, { legal: [gone()] });
     const { rerender } = render(site("Plans", { surface: tree, onError }));
     expect(screen.queryByRole("link", { name: "Spring offer" })).toBeNull();
-    expect(screen.getAllByText("Spring offer")).toHaveLength(2);
+    expect(screen.getAllByText("Spring offer")).toHaveLength(3); // The bar, the menu, the footer.
     rerender(site("Other", { surface: tree, onError }));
     expect(onError.mock.calls.flat(2)).toEqual([
       expect.objectContaining({
@@ -235,8 +238,10 @@ describe("the drawn frame", () => {
   it("the page stays mounted while the reader uses the menu", async () => {
     render(site());
     const heading = screen.getByRole("heading", { name: "Plans" });
-    await act(async () => screen.getByRole("button", { name: "Open the menu" }).click());
-    const menu = within(screen.getByRole("dialog", { name: "Harbourline" }));
+    const details = document.querySelector<HTMLDetailsElement>("[data-slot=site-nav-menu]")!;
+    await act(async () => details.querySelector("summary")!.click());
+    expect(details.open).toBe(true);
+    const menu = within(details);
     expect(menu.getByRole("link", { name: "Pricing" })).toHaveAttribute("aria-current", "page");
     expect(heading).toBeInTheDocument();
   });

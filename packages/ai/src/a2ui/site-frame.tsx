@@ -19,11 +19,16 @@ import {
   type HTMLAttributes,
   type ReactNode,
   useContext,
-  useEffect,
 } from "react";
 
 import { type A2uiLinkTarget, resolveA2uiLink } from "./core/link";
-import { ExternalMark, INLINE_MARK, linkAttributes, SiteLinkContext } from "./site-link";
+import {
+  ExternalMark,
+  INLINE_MARK,
+  linkAttributes,
+  SiteLinkContext,
+  useUnresolvedReport,
+} from "./site-link";
 
 /** The page inside the frame: `page` on `A2uiSurface`. A context, as the drawn tree is memoised. */
 export const SitePageContext = createContext<ReactNode>(null);
@@ -52,17 +57,13 @@ interface StoredLink {
 
 /** Turns stored links into links for ui, and reports every target without an address. */
 function useStoredLinks() {
-  const { resolveLink, onUnresolved, currentPage } = useContext(SiteLinkContext);
-  const unresolved: [to: unknown, reason: string][] = [];
-  // After every render: `onUnresolved` reports a target once.
-  useEffect(() => {
-    for (const [to, reason] of unresolved) onUnresolved?.(to, reason);
-  });
+  const { resolveLink, currentPage } = useContext(SiteLinkContext);
+  const report = useUnresolvedReport();
 
   const address = (to: A2uiLinkTarget): Omit<SiteNavLink, "label"> => {
     const link = resolveA2uiLink(to, resolveLink);
     if (link.ok) return linkAttributes(link);
-    unresolved.push([to, link.reason]);
+    report(to, link.reason);
     return {};
   };
   const toLink = ({ label, to }: StoredLink): SiteNavLink => {
