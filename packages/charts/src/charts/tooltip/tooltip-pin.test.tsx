@@ -20,6 +20,8 @@ vi.mock("../chart-parent-size", () => {
 });
 
 import type { ChartHoverCategory } from "../chart-hover-link";
+import { Bar } from "../bar";
+import { BarChart } from "../bar-chart";
 import { LineChart } from "../line-chart";
 import { ChartTooltip, type ChartTooltipProps } from "./chart-tooltip";
 
@@ -87,8 +89,8 @@ async function nextFrames() {
 }
 
 /** One finger tap on the plot. */
-async function tap(plot: SVGGElement) {
-  fireEvent.touchStart(plot, { touches: [APRIL] });
+async function tap(plot: Element, at = APRIL) {
+  fireEvent.touchStart(plot, { touches: [at] });
   fireEvent.touchEnd(plot, { touches: [] });
   await nextFrames();
 }
@@ -214,6 +216,101 @@ describe("ChartTooltip pin", () => {
     } finally {
       document.elementsFromPoint = original;
     }
+  });
+});
+
+describe.each([
+  ["standing", "vertical", { clientX: 540, clientY: 120 }],
+  ["lying", "horizontal", { clientX: 200, clientY: 240 }],
+] as const)("ChartTooltip pin on %s bars", (_name, orientation, april) => {
+  function renderBars(tooltip: ChartTooltipProps = { pin: true }, onDatapointClick?: () => void) {
+    return render(
+      <>
+        <BarChart
+          animationDuration={0}
+          data={data}
+          onDatapointClick={onDatapointClick}
+          orientation={orientation}
+          xDataKey="month"
+        >
+          <Bar dataKey="users" name="Users" />
+          <ChartTooltip {...tooltip} />
+        </BarChart>
+        <button type="button">Elsewhere</button>
+      </>,
+    );
+  }
+  async function live(container: HTMLElement) {
+    await waitFor(
+      () => {
+        fireEvent.mouseMove(plotOf(container), april);
+        expect(box()).not.toBeNull();
+      },
+      { timeout: 4000 },
+    );
+    fireEvent.mouseLeave(plotOf(container));
+    await waitFor(() => expect(box()).toBeNull());
+  }
+
+  it("a tap keeps the tooltip open; a second tap, Esc and a tap outside release it", async () => {
+    const { container } = renderBars();
+    await live(container);
+    const plot = plotOf(container);
+
+    await tap(plot, april);
+    // The mouse events a browser sends after a tap end with the pointer leaving.
+    fireEvent.mouseLeave(plot);
+    await nextFrames();
+    expect(box()).toHaveTextContent("Apr");
+    expect(box()).toHaveTextContent("18");
+    expect(container.querySelector(PIN_STATUS)).toHaveTextContent("Apr: Users 18");
+
+    await tap(plot, april);
+    await waitFor(() => expect(box()).toBeNull());
+
+    await tap(plot, april);
+    expect(box()).not.toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(box()).toBeNull());
+
+    await tap(plot, april);
+    expect(box()).not.toBeNull();
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Elsewhere" }));
+    await waitFor(() => expect(box()).toBeNull());
+  });
+
+  it("a finger that scrolls the page, or a second finger, leaves nothing open", async () => {
+    const { container } = renderBars();
+    await live(container);
+    const plot = plotOf(container);
+
+    fireEvent.touchStart(plot, { touches: [april] });
+    expect(box()).not.toBeNull();
+    fireEvent.touchCancel(plot, { touches: [] });
+    await waitFor(() => expect(box()).toBeNull());
+
+    fireEvent.touchStart(plot, { touches: [april] });
+    fireEvent.touchStart(plot, { touches: [april, april] });
+    fireEvent.touchEnd(plot, { touches: [april] });
+    fireEvent.touchEnd(plot, { touches: [] });
+    await nextFrames();
+    expect(box()).toBeNull();
+    expect(container.querySelector(PIN_STATUS)).toBeNull();
+    // and the next single tap still pins
+    await tap(plot, april);
+    expect(box()).not.toBeNull();
+  });
+
+  it("a tap on a bar reports its datapoint once", async () => {
+    const onDatapointClick = vi.fn();
+    const { container } = renderBars({ pin: true }, onDatapointClick);
+    await live(container);
+    const bar = [...container.querySelectorAll('svg rect[style*="cursor: pointer"]')].at(-1);
+    if (!bar) throw new Error("no clickable bar");
+    await tap(bar, april);
+    fireEvent.click(bar, april);
+    expect(onDatapointClick).toHaveBeenCalledTimes(1);
+    expect(container.querySelectorAll(PIN_STATUS)).toHaveLength(1);
   });
 });
 

@@ -230,6 +230,10 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
     }
     function handleTouchEnd() {
       if (!pinned) {
+        // Nothing under the finger (a legend, a group's header row): nothing to pin.
+        if (!liveTooltipDataRef.current) {
+          return;
+        }
         pendingSnapshotRef.current = liveTooltipDataRef.current;
       }
       handleTap();
