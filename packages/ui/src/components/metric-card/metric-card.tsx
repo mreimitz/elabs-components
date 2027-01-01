@@ -210,9 +210,9 @@ function MetricCardComparisonChip({
     <span
       className={cn(
         // Chips share the row equally (up to a sensible width), so a narrow
-        // tile gets two even chips and a wide one does not stretch them. A chip is never
-        // narrower than its text: one that does not fit moves to the next line.
-        "flex min-w-fit flex-1 basis-0 items-center justify-between gap-1 rounded-md border bg-muted px-1.5 py-0.5 max-w-40",
+        // tile gets two even chips and a wide one does not stretch them. A chip that does not
+        // fit moves to the next line; if its text is wider than the tile, the figure wraps.
+        "flex min-w-fit flex-1 basis-0 flex-wrap items-center gap-x-1 rounded-md border bg-muted px-1.5 py-0.5 max-w-40",
         // Bad news also differs by SHAPE, so the row reads in greyscale.
         polarity === "bad" ? "border-dashed border-destructive" : "border-transparent",
       )}
@@ -223,7 +223,7 @@ function MetricCardComparisonChip({
       <span className="shrink-0 text-meta text-muted-foreground">{label}</span>
       <span
         aria-label={directionLabel ? `${directionLabel} ${delta}${polarityLabel}` : undefined}
-        className={cn("whitespace-nowrap text-meta font-medium tabular-nums", color)}
+        className={cn("ms-auto whitespace-nowrap text-meta font-medium tabular-nums", color)}
       >
         {arrow ? <span aria-hidden="true">{arrow} </span> : null}
         {delta}
