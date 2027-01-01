@@ -1421,6 +1421,8 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
         datum: row,
         value,
         category: row[xDataKey] as string | number | Date | undefined,
+        // The clamp below moves an end band off its point; hover stays on the point.
+        pointX: centerX,
         // a-7: the band is centred on the point, so the first and last point
         // of a series would hang half a band outside the plot — clamp it back.
         rect: clampDatapointRectToPlot(
