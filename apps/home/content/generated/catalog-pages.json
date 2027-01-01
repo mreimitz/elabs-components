@@ -16107,7 +16107,7 @@
     "file": "packages/charts/src/charts/formatting.stories.tsx",
     "summary": "",
     "question": "",
-    "about": "The format engine: ChartValueFormat's object-spec form, YAxis unit/unitOn, and the XAxis date-format ladder across a short and a long time span. GermanLocale shows charts following a de-DE LocaleProvider.",
+    "about": "The format engine: ChartValueFormat's object-spec form, YAxis unit/unitOn, and the XAxis date-format ladder across a short and a long time span. GermanLocale shows charts following a de-DE LocaleProvider. The daily ten-year series has too many points for that; a ChartFrame table holds them.",
     "intent": null,
     "api": [],
     "stories": [
