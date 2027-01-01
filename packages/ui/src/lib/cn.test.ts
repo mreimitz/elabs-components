@@ -85,4 +85,31 @@ describe("cn", () => {
     expect(cn("tracking-(--table-header-tracking)", "tracking-wide")).toBe("tracking-wide");
     expect(cn("text-table-header-foreground", "text-foreground")).toBe("text-foreground");
   });
+
+  // RM-207: tailwind-merge 2.x did not parse Tailwind v4's `(--var)` shorthand, so
+  // `cn.ts` registered its own matcher for `leading` and `tracking`. 3.x knows the
+  // shorthand for every utility. Both directions are asserted: as the loser the
+  // class must go, as the winner it must remove what came before it.
+  it("resolves leading-(--var) without a custom matcher (RM-207)", () => {
+    expect(cn("leading-(--card-title-leading)", "leading-tight")).toBe("leading-tight");
+    expect(cn("leading-tight", "leading-(--card-title-leading)")).toBe(
+      "leading-(--card-title-leading)",
+    );
+  });
+
+  it("resolves tracking-(--var) without a custom matcher (RM-207)", () => {
+    expect(cn("tracking-(--table-header-tracking)", "tracking-wide")).toBe("tracking-wide");
+    expect(cn("tracking-wide", "tracking-(--table-header-tracking)")).toBe(
+      "tracking-(--table-header-tracking)",
+    );
+  });
+
+  // The same gap outside leading/tracking, never worked around in `cn.ts` (2.x kept
+  // both classes and stylesheet order picked the winner).
+  it("resolves the (--var) shorthand and its typed form on other utilities (RM-207)", () => {
+    expect(cn("w-3/4", "w-(--sidebar-width)")).toBe("w-(--sidebar-width)");
+    expect(cn("text-(length:--x)", "text-caption", "text-foreground")).toBe(
+      "text-caption text-foreground",
+    );
+  });
 });

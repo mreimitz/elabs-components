@@ -31,22 +31,10 @@ const TEXT_ROLES = [
   "chart-source",
 ];
 
-/**
- * Tailwind v4's CSS-variable shorthand (`leading-(--card-title-leading)`).
- * tailwind-merge 2.x predates it and leaves such a class beside a caller's
- * `leading-tight`, letting stylesheet order pick the winner. A typed hint
- * (`text-(length:--x)`) is read as a variant prefix by 2.x and cannot be
- * registered — give that seam a named `@theme` utility instead
- * (`text-table-header`).
- */
-const isVarShorthand = (value: string) => /^\(--[\w-]+\)$/.test(value);
-
 const twMerge = extendTailwindMerge({
   extend: {
     classGroups: {
       "font-size": [{ text: [...TEXT_ROLES, "table-header"] }],
-      leading: [{ leading: [isVarShorthand] }],
-      tracking: [{ tracking: [isVarShorthand] }],
       // `font-display` is the display-face seam (sibling of font-mono, #187).
       "font-family": [{ font: ["display"] }],
       // Theme-driven control/table/surface knobs (themes.css § CONTROL UTILITIES
