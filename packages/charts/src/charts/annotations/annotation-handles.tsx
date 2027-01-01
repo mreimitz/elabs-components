@@ -90,6 +90,13 @@ interface Drag {
 /** Lines sit over ranges and notes over lines, as they paint. */
 const LAYER_OF = { range: 1, line: 2, row: 3, text: 3 } as const;
 
+/** Whether the middle of `rect`, where its line is drawn, lies outside the plot. */
+function isOffPlot(rect: LabelRect, { innerWidth, innerHeight }: AnnotationScales): boolean {
+  const x = rect.x + rect.width / 2;
+  const y = rect.y + rect.height / 2;
+  return x < -0.5 || x > innerWidth + 0.5 || y < -0.5 || y > innerHeight + 0.5;
+}
+
 export function AnnotationHandles(props: AnnotationHandlesProps) {
   const onChange = useAnnotationChange();
   const onPartSelect = useChartPartSelect();
@@ -337,6 +344,11 @@ function AnnotationHandleLayer({ annotations, scales, rects, host }: AnnotationH
   const handles = annotations.flatMap((annotation, index) => {
     const rect = rects.get(index);
     if (!annotation.id || !rect) return [];
+    // A line the visible window leaves out (#678) has nothing to grab: its handle would lie
+    // over whatever stands beside the plot. One being moved keeps its handle until it is placed.
+    if (annotation.kind === "line" && grabbed !== annotation.id && isOffPlot(rect, scales)) {
+      return [];
+    }
     const movement = onChange ? annotationMovement(annotation, scales) : null;
     if (!movement && !onPartSelect) return [];
     return [{ annotation, id: annotation.id, movement, rect }];

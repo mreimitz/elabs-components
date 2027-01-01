@@ -15,6 +15,7 @@ import {
   timeToIndex,
   timeWindowToIndexWindow,
   toNumericWindow,
+  windowInExtent,
   windowToPixels,
   zoomWindow,
 } from "./navigator-window";
@@ -37,6 +38,20 @@ describe("clampWindow", () => {
   });
   it("never lets minSpan exceed the extent", () => {
     expect(clampWindow({ start: 10, end: 11 }, EXTENT, 500)).toEqual({ start: 0, end: 100 });
+  });
+});
+
+describe("windowInExtent", () => {
+  it("cuts and swaps, and never moves or widens", () => {
+    expect(windowInExtent({ start: 2, end: 3 }, [0, 10])).toEqual({ start: 2, end: 3 });
+    expect(windowInExtent({ start: -5, end: 3 }, [0, 10])).toEqual({ start: 0, end: 3 });
+    expect(windowInExtent({ start: 99, end: 8 }, [0, 10])).toEqual({ start: 8, end: 10 });
+  });
+
+  it("is null when nothing is inside", () => {
+    expect(windowInExtent({ start: 11, end: 20 }, [0, 10])).toBeNull();
+    expect(windowInExtent({ start: 4, end: 4 }, [0, 10])).toBeNull();
+    expect(windowInExtent({ start: Number.NaN, end: 4 }, [0, 10])).toBeNull();
   });
 });
 
