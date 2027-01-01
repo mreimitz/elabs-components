@@ -112,7 +112,11 @@ import {
   generateChartSkeletonFromTarget,
 } from "./generate-chart-skeleton-data";
 import { SeriesBarStackExtentsContext } from "./series-bar";
-import { computeSeriesBarRevealClipPadding, computeSeriesBarWidth } from "./series-bar-layout";
+import {
+  computeSeriesBarGroupWidth,
+  computeSeriesBarInset,
+  computeSeriesBarWidth,
+} from "./series-bar-layout";
 import { useStaticChartPreview } from "./static-chart-preview-context";
 import { useAnimatedYDomains } from "./use-animated-y-domains";
 import { useChartInteraction } from "./use-chart-interaction";
@@ -1145,7 +1149,55 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   // the inset ships on, and a caller that truly wants the overhanging point
   // scale back passes `insetBars={false}`.
   const insetComposedBars = hasComposedBars && composedBarInset;
-  const barBandInset = insetComposedBars && xSlotCount > 1 ? innerWidth / (2 * xSlotCount) : 0;
+
+  const columnWidth = useMemo(() => {
+    if (xSlotCount < 2) {
+      return 0;
+    }
+    // With bars the slot IS a band (`innerWidth / n`, the gap between two inset
+    // centres while the bars fit their bands); without them it is the point-to-point gap.
+    return insetComposedBars ? innerWidth / xSlotCount : innerWidth / (xSlotCount - 1);
+  }, [insetComposedBars, innerWidth, xSlotCount]);
+
+  /** Drawn width of one bar group, from the same layout maths `SeriesBar` draws with. */
+  const barGroupWidth = useMemo(() => {
+    const seriesCount = composedBarDataKeys?.length ?? 0;
+    if (seriesCount === 0) {
+      return 0;
+    }
+    const barWidth = computeSeriesBarWidth({
+      columnWidth,
+      composedBarGap,
+      composedBarSize,
+      composedMaxBarSize,
+      dataLength: visiblePlotData.length,
+      innerWidth,
+      seriesCount,
+      stacked: composedStacked,
+    });
+    return computeSeriesBarGroupWidth({
+      barWidth,
+      gap: composedBarGap,
+      seriesCount,
+      stacked: composedStacked,
+    });
+  }, [
+    columnWidth,
+    composedBarDataKeys,
+    composedBarGap,
+    composedBarSize,
+    composedMaxBarSize,
+    composedStacked,
+    innerWidth,
+    visiblePlotData.length,
+  ]);
+
+  // #513: a group wider than its band (`barSize`, dense grouped data) needs more
+  // than half a band. Not circular: the band is `innerWidth / n`, never read back
+  // from the inset range.
+  const barBandInset = insetComposedBars
+    ? computeSeriesBarInset({ innerWidth, slotCount: xSlotCount, groupWidth: barGroupWidth })
+    : 0;
 
   const xScale = useMemo(() => {
     const minTime = xDomain
@@ -1174,15 +1226,6 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
     const valueKeys = lines.map((line) => line.dataKey);
     return decimateTimeSeries(seriesSourceData, maxRenderPointsForWidth(innerWidth), valueKeys);
   }, [seriesSourceData, innerWidth, lines]);
-
-  const columnWidth = useMemo(() => {
-    if (xSlotCount < 2) {
-      return 0;
-    }
-    // With bars the slot IS a band (`innerWidth / n`, the gap between two
-    // inset centres); without them it is the point-to-point gap.
-    return insetComposedBars ? innerWidth / xSlotCount : innerWidth / (xSlotCount - 1);
-  }, [insetComposedBars, innerWidth, xSlotCount]);
 
   const yDomainSkeletonByAxis = useMemo(
     () =>
@@ -1378,6 +1421,8 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
         datum: row,
         value,
         category: row[xDataKey] as string | number | Date | undefined,
+        // The clamp below moves an end band off its point; hover stays on the point.
+        pointX: centerX,
         // a-7: the band is centred on the point, so the first and last point
         // of a series would hang half a band outside the plot — clamp it back.
         rect: clampDatapointRectToPlot(
@@ -1626,36 +1671,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       duration: animationDuration / 1000,
     } satisfies Transition);
 
-  const revealClipPadding = useMemo(() => {
-    if (!composedBarDataKeys?.length) {
-      return 0;
-    }
-    const barWidth = computeSeriesBarWidth({
-      columnWidth,
-      composedBarGap,
-      composedBarSize,
-      composedMaxBarSize,
-      dataLength: plotData.length,
-      innerWidth,
-      seriesCount: composedBarDataKeys.length,
-      stacked: composedStacked,
-    });
-    return computeSeriesBarRevealClipPadding({
-      barWidth,
-      gap: composedBarGap,
-      seriesCount: composedBarDataKeys.length,
-      stacked: composedStacked,
-    });
-  }, [
-    columnWidth,
-    composedBarDataKeys,
-    composedBarGap,
-    composedBarSize,
-    composedMaxBarSize,
-    composedStacked,
-    innerWidth,
-    plotData.length,
-  ]);
+  const revealClipPadding = Math.ceil(barGroupWidth / 2);
 
   const labelsVisible =
     chartPhase === "revealing" || chartPhase === "ready" || chartPhase === "exitingReady";

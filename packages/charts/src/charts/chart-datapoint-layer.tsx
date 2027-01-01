@@ -82,6 +82,12 @@ export interface ChartDatapointTarget extends Omit<ChartDatapoint, "source"> {
   seriesIndex: number;
   /** Hit box in the chart container's own coordinate space, already padded. */
   rect: { x: number; y: number; width: number; height: number };
+  /**
+   * Where the datapoint itself sits, in the same space as `rect`. Set it when the
+   * box is not centred on the point (one pushed back into the plot); focus then
+   * shows the hover of this x and not of the box's centre.
+   */
+  pointX?: number;
 }
 
 /**
@@ -345,7 +351,13 @@ export function ChartDatapointProvider({
         if (!selectRef.current) {
           return;
         }
-        const { id: _id, rect: _rect, seriesIndex: _seriesIndex, ...point } = target;
+        const {
+          id: _id,
+          rect: _rect,
+          pointX: _pointX,
+          seriesIndex: _seriesIndex,
+          ...point
+        } = target;
         const handler = handlerRef.current;
         const live = sessionRef.current;
         if (source === "keyboard" && live?.enabled && point.category !== undefined) {
@@ -380,7 +392,13 @@ export function ChartDatapointProvider({
         }
       },
       labelFor: (target) => {
-        const { id: _id, rect: _rect, seriesIndex: _seriesIndex, ...point } = target;
+        const {
+          id: _id,
+          rect: _rect,
+          pointX: _pointX,
+          seriesIndex: _seriesIndex,
+          ...point
+        } = target;
         const custom = labelRef.current;
         // A consumer (or family) label wins — but never with an EMPTY name: a
         // nameless button is the one outcome the shared default exists to rule
@@ -506,7 +524,8 @@ export function useActivateDatapoint():
  * highlight) behind its own pointer handlers — `use-chart-interaction`'s
  * mousemove for time series, `onMouseEnter` on a pie slice's hitbox, and so on.
  * Rather than re-derive each family's tooltip from a target, a focused target
- * replays the pointer events a mouse resting on its centre would fire, on the
+ * replays the pointer events a mouse resting on its point would fire (the box's
+ * centre, or the target's `pointX` where the two differ), on the
  * topmost chart SVG shape under that point. Keyboard focus therefore shows
  * EXACTLY what hover shows, for every family that mounts the layer, with no
  * per-family code.
@@ -544,12 +563,23 @@ function dispatchPointer(
   target.dispatchEvent(markKeyboardReplay(new MouseEvent(`mouse${type}`, init)));
 }
 
-function shapeUnder(button: HTMLElement, layer: HTMLElement | null): HoverPoint | null {
+function shapeUnder(
+  button: HTMLElement,
+  layer: HTMLElement | null,
+  target: ChartDatapointTarget | undefined,
+): HoverPoint | null {
   if (!button.isConnected || typeof document.elementsFromPoint !== "function") {
     return null;
   }
   const rect = button.getBoundingClientRect();
-  const clientX = rect.left + rect.width / 2;
+  let share = 0.5;
+  if (target?.pointX !== undefined && target.rect.width > 0) {
+    // A point ON the plot's edge has no shape under it: stay a pixel inside.
+    const inset = Math.min(1 / target.rect.width, 0.5);
+    const at = (target.pointX - target.rect.x) / target.rect.width;
+    share = Math.min(Math.max(at, inset), 1 - inset);
+  }
+  const clientX = rect.left + rect.width * share;
   const clientY = rect.top + rect.height / 2;
   for (const element of document.elementsFromPoint(clientX, clientY)) {
     if (layer?.contains(element)) {
@@ -642,7 +672,9 @@ export const ChartDatapointLayer = forwardRef<HTMLDivElement, ChartDatapointLaye
       if (!button || !passiveRef.current) {
         return;
       }
-      const next = shapeUnder(button, rootRef.current);
+      const id = button.dataset.targetId;
+      const target = getSnapshot().find((candidate) => candidate.id === id);
+      const next = shapeUnder(button, rootRef.current, target);
       const previous = hoveredRef.current;
       if (previous && previous.shape !== next?.shape) {
         leaveHovered(next?.shape ?? null);
@@ -655,7 +687,7 @@ export const ChartDatapointLayer = forwardRef<HTMLDivElement, ChartDatapointLaye
       }
       hoveredRef.current = next;
       dispatchPointer(next.shape, "move", next, null);
-    }, [leaveHovered]);
+    }, [getSnapshot, leaveHovered]);
 
     const scheduleHover = useCallback(() => {
       cancelFrame();

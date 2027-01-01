@@ -8,6 +8,7 @@ import {
   NavigationMenuLink,
   NavigationMenuList,
   NavigationMenuTrigger,
+  navigationMenuTriggerStyle,
 } from "./navigation-menu";
 
 afterEach(cleanup);
@@ -170,5 +171,47 @@ describe("NavigationMenuTrigger", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("navigationMenuTriggerStyle", () => {
+  const classes = navigationMenuTriggerStyle().split(/\s+/);
+
+  // #503 — a resting `bg-background` showed as a plate on any other surface.
+  it("paints no fill at rest, and keeps the fill for hover, focus and open", () => {
+    expect(classes.filter((name) => name.startsWith("bg-"))).toEqual(["bg-transparent"]);
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        "hover:bg-accent",
+        "focus-visible:bg-accent",
+        "data-[state=open]:bg-accent",
+      ]),
+    );
+  });
+
+  it("marks only the current page's link, with a bar that is not a fill", () => {
+    render(
+      <NavigationMenu>
+        <NavigationMenuList>
+          {["Home", "Docs"].map((label, index) => (
+            <NavigationMenuItem key={label}>
+              <NavigationMenuLink
+                href="#"
+                active={index === 0}
+                className={navigationMenuTriggerStyle()}
+              >
+                {label}
+              </NavigationMenuLink>
+            </NavigationMenuItem>
+          ))}
+        </NavigationMenuList>
+      </NavigationMenu>,
+    );
+    // The bar is keyed on the attribute Radix sets for `active`.
+    expect(classes).toContain("data-[active]:after:border-b-2");
+    const current = screen.getByRole("link", { name: "Home" });
+    expect(current).toHaveAttribute("data-active");
+    expect(current).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Docs" })).not.toHaveAttribute("data-active");
   });
 });

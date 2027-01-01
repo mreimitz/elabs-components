@@ -13,6 +13,7 @@ import {
   useState,
   type HTMLAttributes,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { Check } from "lucide-react";
@@ -47,6 +48,8 @@ interface WizardContextValue {
   next: () => void;
   prev: () => void;
   setActiveValidator: (validator: WizardValidator | undefined) => void;
+  /** The step that last took focus. Starts at the initial step, which takes none. */
+  focusedStep: RefObject<number>;
   orientation: "horizontal" | "vertical";
 }
 
@@ -118,6 +121,8 @@ export const Wizard = forwardRef<HTMLDivElement, WizardProps>(function Wizard(
   const count = steps.length;
   const step = Math.min(isControlled ? (stepProp ?? 0) : internalStep, Math.max(0, count - 1));
 
+  const focusedStep = useRef(step);
+
   const commit = useCallback(
     (next: number) => {
       const clamped = Math.min(Math.max(0, next), Math.max(0, count - 1));
@@ -176,6 +181,7 @@ export const Wizard = forwardRef<HTMLDivElement, WizardProps>(function Wizard(
       next,
       prev,
       setActiveValidator,
+      focusedStep,
       orientation: orientation ?? "horizontal",
     }),
     [baseId, step, steps, count, validating, goTo, next, prev, setActiveValidator, orientation],
@@ -282,24 +288,31 @@ export interface WizardStepProps extends HTMLAttributes<HTMLDivElement> {
 
 /**
  * WizardStep — renders its children only when it is the active step, and
- * registers its `validate` with the wizard while active. Receives focus on
- * activation for keyboard users.
+ * registers its `validate` with the wizard while active. Receives focus when the
+ * active step changes, for keyboard users — never on page load.
  */
 export const WizardStep = forwardRef<HTMLDivElement, WizardStepProps>(function WizardStep(
   { step, validate, className, children, ...props },
   ref,
 ) {
-  const { step: activeStep, baseId, setActiveValidator } = useWizard();
+  const { step: activeStep, baseId, setActiveValidator, focusedStep } = useWizard();
   const isActive = step === activeStep;
   const regionRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!isActive) return;
     setActiveValidator(validate);
-    // Move focus to the newly-revealed step for keyboard users.
-    regionRef.current?.focus();
     return () => setActiveValidator(undefined);
   }, [isActive, validate, setActiveValidator]);
+
+  // Move focus to the newly-revealed step for keyboard users. Separate from the
+  // validator above: an inline `validate` is a new function on every render, and
+  // must not pull focus out of the field being typed in.
+  useEffect(() => {
+    if (!isActive || focusedStep.current === step) return;
+    focusedStep.current = step;
+    regionRef.current?.focus();
+  }, [isActive, step, focusedStep]);
 
   if (!isActive) return null;
 

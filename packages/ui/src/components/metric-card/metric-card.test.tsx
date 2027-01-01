@@ -24,6 +24,11 @@ describe("MetricCard", () => {
     expect(screen.getByText(/12\.4%/)).toBeInTheDocument();
   });
 
+  it("lets the delta drop below the value in a narrow tile instead of being cut (#495)", () => {
+    render(<MetricCard label="Net retention" value="118.4%" delta="-0.9 pts" />);
+    expect(screen.getByText("-0.9 pts").parentElement).toHaveClass("flex-wrap");
+  });
+
   it("renders an optional visual slot", () => {
     render(<MetricCard label="Sales" value="99" visual={<div data-testid="sparkline" />} />);
     expect(screen.getByTestId("sparkline")).toBeInTheDocument();

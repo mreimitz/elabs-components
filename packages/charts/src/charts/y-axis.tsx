@@ -11,7 +11,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { cn, useLocale } from "@elabs-ai/components-ui";
-import { AxisTitle, type AxisTitlePlacement } from "./axis-title";
+import { AxisTitle, type AxisTitlePlacement, INSIDE_TICK_PADDING_PX } from "./axis-title";
 import { useChartValueSetFormatter } from "./chart-formatters";
 import type { ChartValueFormat } from "./value-format";
 import { useChartConfig } from "./chart-config-context";
@@ -80,7 +80,8 @@ export interface YAxisProps {
   /** Axis title — names the unit of every tick (RM-108). */
   title?: ReactNode;
   /**
-   * `"outside"` (default) — above the top tick label in the margin;
+   * `"outside"` (default) — above the top tick label in the margin, or just
+   * inside the plot when a thin top margin leaves no room above that label;
    * `"inside"` — `HaloText` at the top of the axis inside the plot.
    */
   titlePlacement?: AxisTitlePlacement;
@@ -263,8 +264,8 @@ const YAxisInner = memo(function YAxisInner({
   // label ("2K riders"), so the unit reads with the number it qualifies.
   const titleJoinsTopLabel =
     isInside && titlePlacement === "inside" && title != null && sideLabel == null;
-  const topTickValue =
-    ticks.length > 0 ? ticks.reduce((top, tick) => (tick.y < top.y ? tick : top)).value : undefined;
+  const topTick =
+    ticks.length > 0 ? ticks.reduce((top, tick) => (tick.y < top.y ? tick : top)) : undefined;
 
   // Inside labels sit in the plot, just above their grid line, flush with the
   // axis' plot edge; outside labels keep their shipped margin column.
@@ -321,8 +322,8 @@ const YAxisInner = memo(function YAxisInner({
               transition: `transform ${Y_AXIS_POSITION_TWEEN_MS}ms cubic-bezier(${LINE_LOADING_PULSE_EASE.join(", ")})`,
               ...(isInside
                 ? isLeft
-                  ? { left: 0, justifyContent: "flex-start", paddingBottom: 2 }
-                  : { right: 0, justifyContent: "flex-end", paddingBottom: 2 }
+                  ? { left: 0, justifyContent: "flex-start", paddingBottom: INSIDE_TICK_PADDING_PX }
+                  : { right: 0, justifyContent: "flex-end", paddingBottom: INSIDE_TICK_PADDING_PX }
                 : isLeft
                   ? { right: 0, justifyContent: "flex-end", paddingRight: 8 }
                   : { left: 0, justifyContent: "flex-start", paddingLeft: 8 }),
@@ -340,7 +341,7 @@ const YAxisInner = memo(function YAxisInner({
               )}
             >
               {tick.label}
-              {titleJoinsTopLabel && tick.value === topTickValue ? (
+              {titleJoinsTopLabel && tick.value === topTick?.value ? (
                 <>
                   {" "}
                   <span className="font-medium">{title}</span>
@@ -358,6 +359,7 @@ const YAxisInner = memo(function YAxisInner({
           margin={margin}
           placement={titlePlacement}
           side={position}
+          topTick={topTick && { y: topTick.y, labelPlacement }}
           width={width}
         >
           {heading}

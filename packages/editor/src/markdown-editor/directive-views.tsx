@@ -671,7 +671,7 @@ function IterationDirectiveView() {
               data-directive-chrome=""
               aria-label={t("editor.directiveViews.iterationActions")}
               title={t("editor.directiveViews.iterationActionsTitle")}
-              className="ms-auto inline-flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground focus-ring"
+              className="relative ms-auto inline-flex size-5 items-center justify-center rounded-sm text-muted-foreground after:absolute after:-inset-0.5 hover:bg-accent hover:text-foreground focus-ring"
             >
               <MoreHorizontal className="size-4" aria-hidden="true" />
             </button>

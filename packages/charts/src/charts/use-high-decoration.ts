@@ -20,6 +20,7 @@
 
 import { type RefObject, useLayoutEffect, useState } from "react";
 import { useChartStable } from "./chart-context";
+import { subscribeToThemeChange } from "./theme-change-store";
 
 /** High decoration begins at level 8 (matches `decoration.css` binary switches). */
 const HIGH_DECORATION_THRESHOLD = 8;
@@ -62,17 +63,13 @@ export function useHighDecorationOf(ref: RefObject<Element | null>): boolean {
       setHigh(readHigh(el));
     };
     update();
-    const observer = new MutationObserver(() => {
+    const unsubscribe = subscribeToThemeChange(() => {
       const el = ref.current;
       if (el) setHigh(readHigh(el));
     });
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme", "data-decoration", "class", "style"],
-    });
     return () => {
       cancelAnimationFrame(raf);
-      observer.disconnect();
+      unsubscribe();
     };
   }, [ref]);
 

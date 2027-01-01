@@ -27,6 +27,7 @@
 
 import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useChartStable } from "./chart-context";
+import { subscribeToThemeChange } from "./theme-change-store";
 
 /** Font descriptor before the probe resolves — matches `text-meta` at rest. */
 const DEFAULT_FONT = "500 12px sans-serif";
@@ -236,13 +237,9 @@ export function useTextMeasurerOf(
 
     update();
 
-    const observer = new MutationObserver(() => {
+    const unsubscribe = subscribeToThemeChange(() => {
       const element = containerRef.current;
       if (element) apply(resolveFontMetrics(element, probeClass));
-    });
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme", "data-density", "data-decoration", "class", "style"],
     });
 
     // A webfont that lands AFTER the first plan changes every width without
@@ -279,7 +276,7 @@ export function useTextMeasurerOf(
     return () => {
       cancelled = true;
       cancelAnimationFrame(raf);
-      observer.disconnect();
+      unsubscribe();
       fonts?.removeEventListener?.("loadingdone", onFontsSettled);
     };
   }, [containerRef, probeClass]);
