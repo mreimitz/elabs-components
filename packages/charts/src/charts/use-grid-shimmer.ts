@@ -1,7 +1,7 @@
 "use client";
 
 import { animate, useMotionValue, useTransform } from "motion/react";
-import { useReducedMotion } from "@elabs-ai/components-tokens";
+import { useReducedMotion } from "./use-reduced-motion";
 import { useEffect } from "react";
 import {
   LINE_LOADING_LOOP_PAUSE_MS,

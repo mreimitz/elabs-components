@@ -355,6 +355,9 @@ importers:
       '@elabs-ai/components-icons':
         specifier: workspace:*
         version: link:../icons
+      '@elabs-ai/components-marketing':
+        specifier: workspace:*
+        version: link:../marketing
       '@elabs-ai/components-tokens':
         specifier: workspace:*
         version: link:../tokens
@@ -1584,6 +1587,9 @@ importers:
         specifier: 3.1.0
         version: 3.1.0
     devDependencies:
+      '@elabs-ai/components-eslint-config':
+        specifier: workspace:*
+        version: link:../packages/eslint-config
       '@elabs-ai/components-typescript-config':
         specifier: workspace:*
         version: link:../packages/typescript-config
@@ -1599,6 +1605,9 @@ importers:
       '@types/topojson-client':
         specifier: ^3.1.5
         version: 3.1.5
+      eslint:
+        specifier: ^9.17.0
+        version: 9.39.4(jiti@2.7.0)
 
 packages:
 

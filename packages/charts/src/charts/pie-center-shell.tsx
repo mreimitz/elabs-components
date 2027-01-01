@@ -2,6 +2,7 @@
 
 import { pie as d3Pie } from "d3-shape";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useStaticChartPreview } from "./static-chart-preview-context";
 import { PieCenter, type PieCenterProps } from "./pie-center";
 import {
   defaultPieColors,
@@ -36,9 +37,11 @@ export function PieCenterShell({
   centerValue,
   contextSize,
   innerRadiusPx,
-  animateEntrance = true,
+  animateEntrance: animateEntranceProp = true,
   ...pieCenterProps
 }: PieCenterShellProps) {
+  const still = useStaticChartPreview();
+  const animateEntrance = animateEntranceProp && !still;
   const containerRef = useRef<HTMLDivElement>(null);
   const introStartedRef = useRef(false);
 

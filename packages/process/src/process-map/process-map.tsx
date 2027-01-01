@@ -264,6 +264,7 @@ export interface ProcessMapProps extends Omit<HTMLAttributes<HTMLDivElement>, "o
    * glyph plus an outline (nodes) or a line body (edges), the state's words and the change in
    * the accessible name, and two columns in the table twin. Takes precedence over
    * `conformance`. Usually reached through `ProcessCompare`. Omit for the map unchanged.
+   * Ignored with `objectCentric`, which draws one line per object type.
    */
   comparison?: ProcessMapComparison;
   /**
@@ -310,8 +311,8 @@ export interface ProcessMapProps extends Omit<HTMLAttributes<HTMLDivElement>, "o
    * The layout engine. `"elk"` lays the map out with `@elabs-ai/components-flow`'s
    * `layoutFlowElk` and draws its orthogonal edge routes — elkjs, an optional peer, loaded
    * lazily on first use; when it is not installed the map falls back to dagre with a
-   * development-only warning. An object-centric map takes the positions but keeps its
-   * curves. @default "dagre"
+   * development-only warning. An object-centric map gets one route, and room for one count,
+   * per object type. @default "dagre"
    */
   layoutEngine?: "dagre" | "elk";
 }
@@ -386,7 +387,7 @@ export function ProcessMap({
   loading = false,
   colorScale,
   conformance,
-  comparison,
+  comparison: comparisonProp,
   objectCentric,
   objectCentricLabels = OBJECT_CENTRIC_MAP_DEFAULT_LABELS,
   label,
@@ -417,6 +418,8 @@ export function ProcessMap({
   // Object-centric — RM-066: abstract per type, flatten for layout, colour from the FULL
   // graph so a type keeps its swatch while the reader abstracts.
   const objectCentricView = useObjectCentricView(objectCentric, abstraction);
+  // A comparison counts one line per pair of activities; here each object type has its own.
+  const comparison = objectCentricView ? undefined : comparisonProp;
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
     if (objectCentric && (graph || log)) {
@@ -530,7 +533,33 @@ export function ProcessMap({
     return `${Math.round(width / 8)}x${Math.round(height / 8)}`;
   }, [nodeSizes]);
 
-  const layoutKey = `${structureKey}::${sizeKey}`;
+  // ELK routes every edge that is DRAWN, so an object-centric map hands it one edge per
+  // object type, under the ids the canvas uses. Which types join a pair is then part of the
+  // structure. dagre routes nothing and keeps laying out the merged edges.
+  const typedEdges = useMemo(
+    () =>
+      layoutEngine === "elk" && resolved && objectCentricView
+        ? buildObjectCentricMapModel({
+            graph: resolved,
+            metric,
+            objectCentric: objectCentricView.graph,
+            objectTypeScale: objectCentricView.scale,
+          }).edges
+        : undefined,
+    [layoutEngine, resolved, objectCentricView, metric],
+  );
+  const typedKey = useMemo(
+    () =>
+      typedEdges
+        ? `::${typedEdges
+            .map((edge) => edge.id)
+            .sort()
+            .join("|")}`
+        : "",
+    [typedEdges],
+  );
+
+  const layoutKey = `${structureKey}::${sizeKey}${typedKey}`;
 
   const readingOf = useCallback(
     (entry: ProcessMapComparisonEntry | undefined): DiffReading | undefined =>
@@ -539,13 +568,13 @@ export function ProcessMap({
   );
   // ELK keeps room for the label pills, so it has to see the change a comparison adds to them.
   const layoutEdges = useMemo(() => {
-    const source = firstPass?.edges ?? EMPTY_EDGES;
+    const source = typedEdges ?? firstPass?.edges ?? EMPTY_EDGES;
     if (!comparison) return source;
     return source.map((edge) => {
       const diff = readingOf(transitionDiff(comparison, edge.source, edge.target));
       return diff ? withTransitionDiff(edge, diff) : edge;
     });
-  }, [firstPass, comparison, readingOf]);
+  }, [typedEdges, firstPass, comparison, readingOf]);
 
   const layout: UseProcessLayoutResult = useProcessLayout({
     nodes: layoutNodes,
@@ -623,8 +652,7 @@ export function ProcessMap({
     [fitMinZoom, fitPadding],
   );
   // ELK's routes join after the model too: a route belongs to the LAYOUT, so a metric switch
-  // keeps it and a re-layout replaces it together with the positions. An object-centric map
-  // draws one edge per type, and the layout only knows the merged one: those keep their curves.
+  // keeps it and a re-layout replaces it together with the positions.
   const routedEdges = useMemo(
     () =>
       (model?.edges ?? EMPTY_EDGES).map((edge) => {

@@ -79,6 +79,7 @@ import {
   type ConformanceState,
 } from "../conformance-overlay/conformance-state";
 import { DIFF_STATE_ENCODING, type DiffReading } from "../process-compare/diff-state";
+import { parallelShift } from "./parallel-shift";
 import { useProcessReplayEdgeTokens } from "../process-replay/replay-tokens-context";
 
 /**
@@ -187,21 +188,6 @@ const UNRELATED_OPACITY = 0.25;
 /** The pill's own ghost treatment — a dashed frame + a reachable `data-selection`, never an
  * opacity (see this file's own docblock, and {@link GHOST_OPACITY}'s, for why). */
 const EXCLUDED_LABEL_PROPS = { className: "border-dashed", "data-selection": "excluded" } as const;
-
-/**
- * Object-centric — RM-066. Per-type edges joining the same two activities are drawn side
- * by side: each one's endpoints shift across the flow axis by its slot, so the strokes and
- * their label pills separate instead of stacking. The spread is capped so every endpoint
- * stays on the card's own face.
- */
-const PARALLEL_EDGE_GAP = 40;
-const PARALLEL_EDGE_MAX_SPREAD = 120;
-
-function parallelShift(index: number | undefined, count: number | undefined): number {
-  if (index === undefined || count === undefined || count < 2) return 0;
-  const gap = Math.min(PARALLEL_EDGE_GAP, PARALLEL_EDGE_MAX_SPREAD / (count - 1));
-  return (index - (count - 1) / 2) * gap;
-}
 
 /**
  * Branded process-map transition edge. Register it in

@@ -310,6 +310,25 @@ describe("ProcessTransitionEdge — a comparison (#211)", () => {
     expect(screen.getByRole("button")).toHaveTextContent("12×+180%");
   });
 
+  it("draws both passes of a one-sided edge along the route ELK computed", () => {
+    const route = {
+      points: [
+        { x: 0, y: 0 },
+        { x: 0, y: 50 },
+        { x: 100, y: 50 },
+        { x: 100, y: 100 },
+      ],
+    };
+    const shape = () => paths().map((path) => path.getAttribute("d"));
+    const { unmount } = render(<ProcessTransitionEdge {...edge("aOnly")} />);
+    const [curve] = shape();
+    unmount();
+    render(<ProcessTransitionEdge {...edge("aOnly", { route })} />);
+    const [line, body] = shape();
+    expect(body).toBe(line);
+    expect(line).not.toBe(curve);
+  });
+
   it("draws one plain pass without a comparison", () => {
     const { container } = render(<ProcessTransitionEdge {...makeEdgeProps()} />);
     expect(paths()).toHaveLength(1);

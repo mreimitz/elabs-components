@@ -15,13 +15,13 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | --- | --- | --: | --: | --- |
 | `@elabs-ai/components-tokens` | packages/tokens | 19 | 6 | Semantic CSS-variable themes + ThemeProvider/useTheme. |
 | `@elabs-ai/components-icons` | packages/icons | 32 | 0 | Brand/product-vocabulary icons + BrandLogo (generic glyphs use lucide-react). |
-| `@elabs-ai/components-ui` | packages/ui | 438 | 20 | Foundation + app UI (Button, Card, Dialog, Tabs, AppShell, …). |
+| `@elabs-ai/components-ui` | packages/ui | 442 | 20 | Foundation + app UI (Button, Card, Dialog, Tabs, AppShell, …). |
 | `@elabs-ai/components-data` | packages/data | 27 | 1 | TanStack DataTable, FilterBar, SearchInput, FacetFilter, ColumnPicker. |
-| `@elabs-ai/components-ai` | packages/ai | 453 | 14 | ChatShell, Conversation, Message, PromptInput, Tool, Reasoning, citations. |
+| `@elabs-ai/components-ai` | packages/ai | 464 | 14 | ChatShell, Conversation, Message, PromptInput, Tool, Reasoning, citations. |
 | `@elabs-ai/components-flow` | packages/flow | 49 | 8 | Branded React Flow canvas, nodes, edges, controls, inspector. |
 | `@elabs-ai/components-maps` | packages/maps | 33 | 7 | MapLibre GL maps: MapCanvas, markers, popups, controls, routes, arcs, GeoJSON, clusters. |
 | `@elabs-ai/components-charts` | packages/charts | 272 | 59 | MetricCard, MetricGrid, ChartCard, ChartFrame (expand/flip/download). |
-| `@elabs-ai/components-marketing` | packages/marketing | 9 | 0 | Hero, FeatureGrid, UseCaseCard, StatsBand, CTASection, LogoStrip. |
+| `@elabs-ai/components-marketing` | packages/marketing | 10 | 0 | Hero, FeatureGrid, UseCaseCard, StatsBand, CTASection, LogoStrip. |
 | `@elabs-ai/components-editor` | packages/editor | 8 | 1 | Token-themed Monaco editor: CodeEditor, DiffEditor, CodeWorkspace. |
 | `@elabs-ai/components-viewer` | packages/viewer | 19 | 2 | FileViewer — any file (image, audio, video, text, code, JSON, CSV, markdown, PDF, docx, pptx, xlsx) via a pluggable adapter registry. |
 | `@elabs-ai/components-terminal` | packages/terminal | 31 | 1 | Terminal surfaces: shell/agent output and coding-agent CLI look-alikes. |
@@ -421,6 +421,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | SchemaFormTitle | component |  | `@elabs-ai/components-ui` |  |
 | ScrollArea | component |  | `@elabs-ai/components-ui` | A scroll container with themed, overlay scrollbars that stay consistent across platforms. |
 | ScrollBar | component |  | `@elabs-ai/components-ui` |  |
+| Section | component | tone=default*\|surface\|muted\|brand · spacing=sm\|md*\|lg | `@elabs-ai/components-ui` | A band of a web page: a ground across the full row, an optional header, and content inside a width. |
 | SectionHeader | component |  | `@elabs-ai/components-ui` |  |
 | SegmentedField | component |  | `@elabs-ai/components-ui` |  |
 | Select | component |  | `@elabs-ai/components-ui` | Single-choice dropdown from a known set of options. |
@@ -465,6 +466,9 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | SidebarSeparator | component |  | `@elabs-ai/components-ui` |  |
 | SidebarTrigger | component |  | `@elabs-ai/components-ui` |  |
 | SideDock | component |  | `@elabs-ai/components-ui` |  |
+| SiteFooter | component |  | `@elabs-ai/components-ui` | The footer of a website: name and tagline, columns of links, legal links and a note. |
+| SiteHeader | component |  | `@elabs-ai/components-ui` | The header of a website: brand, navigation and up to two actions, in the banner of a SiteShell. |
+| SiteNav | component |  | `@elabs-ai/components-ui` | A website's navigation bar: brand, links or groups of links, and actions; CSS turns it into a menu where it is narrow. |
 | SiteShell | component |  | `@elabs-ai/components-ui` |  |
 | SiteShellFooter | component |  | `@elabs-ai/components-ui` |  |
 | SiteShellHeader | component |  | `@elabs-ai/components-ui` |  |
@@ -613,14 +617,23 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 
 | Name | Kind | Variants | Import | Notes |
 | --- | --- | --- | --- | --- |
+| A2UI_BINDING_LIMITS | component |  | `@elabs-ai/components-ai` |  |
+| A2UI_BOUND_CELLS_SCHEMA | component |  | `@elabs-ai/components-ai` |  |
+| A2UI_BOUND_COLUMNS_SCHEMA | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_CATALOG_SCHEMA | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_CATALOG_VERSION | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_COMMON_PROPS | component |  | `@elabs-ai/components-ai` |  |
+| A2UI_IMAGE_SOURCE_SCHEMA | component |  | `@elabs-ai/components-ai` |  |
+| A2UI_LANGUAGE_TAG_SCHEMA | component |  | `@elabs-ai/components-ai` |  |
+| A2UI_LINK_TARGET_SCHEMA | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_MAX_DEPTH | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_PROFILE_VERSION_PATTERN | component |  | `@elabs-ai/components-ai` |  |
+| A2UI_RICH_TEXT_SCHEMA | component |  | `@elabs-ai/components-ai` |  |
+| A2UI_RICH_TEXT_SUBSET | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_SURFACE_SCHEMA_ID | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_TEXT_CHILD | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_VERSION | component |  | `@elabs-ai/components-ai` |  |
+| A2UI_VISIBLE_TEXT_PATTERN | component |  | `@elabs-ai/components-ai` |  |
 | A2uiSurface | component |  | `@elabs-ai/components-ai` | The SAFE generative-UI path (D2): renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction. |
 | Agent | component |  | `@elabs-ai/components-ai` | Accordion-shaped disclosure describing a sub-agent: its instructions, tools and output. |
 | AgentContent | component |  | `@elabs-ai/components-ai` |  |
@@ -945,6 +958,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | Reasoning | component |  | `@elabs-ai/components-ai` | Collapsible 'thinking' disclosure that auto-opens while the model streams and reports elapsed duration. |
 | ReasoningContent | component |  | `@elabs-ai/components-ai` |  |
 | ReasoningTrigger | component |  | `@elabs-ai/components-ai` |  |
+| RichText | component |  | `@elabs-ai/components-ai` | The running text of a stored website page: paragraphs, emphasis, one-level lists and checked links in a small closed Markdown subset. HTML and any other markup come out as plain text. |
 | Sandbox | component |  | `@elabs-ai/components-ai` | Collapsible, tabbed view of the files/commands a code-running tool worked on. |
 | SandboxContent | component |  | `@elabs-ai/components-ai` |  |
 | SandboxHeader | component |  | `@elabs-ai/components-ai` |  |
@@ -971,6 +985,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | SessionStatusBar | component |  | `@elabs-ai/components-ai` | Ambient session row — workspace, branch, model and integration-connection progress, docked above or below the transcript. |
 | Shimmer | component |  | `@elabs-ai/components-ai` | Motion-aware shimmering TEXT affordance for an in-progress ("Thinking…") line. |
 | SITE_SAFE_UI_BINDINGS | component |  | `@elabs-ai/components-ai` |  |
+| SiteLink | component |  | `@elabs-ai/components-ai` | A link of a stored website page: names a page, an asset, an outside address or an e-mail address, checks it before it is drawn, and shows plain text when the target is unknown. |
 | Snippet | component |  | `@elabs-ai/components-ai` | One-line copyable command or value, built on the ui InputGroup. |
 | SnippetAddon | component |  | `@elabs-ai/components-ai` |  |
 | SnippetCopyButton | component |  | `@elabs-ai/components-ai` |  |
@@ -1080,14 +1095,23 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | WebPreviewNavigation | component |  | `@elabs-ai/components-ai` |  |
 | WebPreviewNavigationButton | component |  | `@elabs-ai/components-ai` |  |
 | WebPreviewUrl | component |  | `@elabs-ai/components-ai` |  |
+| A2UI_BINDING_LIMITS | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
+| A2UI_BOUND_CELLS_SCHEMA | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
+| A2UI_BOUND_COLUMNS_SCHEMA | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_CATALOG_SCHEMA | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_CATALOG_VERSION | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_COMMON_PROPS | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
+| A2UI_IMAGE_SOURCE_SCHEMA | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
+| A2UI_LANGUAGE_TAG_SCHEMA | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
+| A2UI_LINK_TARGET_SCHEMA | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_MAX_DEPTH | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_PROFILE_VERSION_PATTERN | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
+| A2UI_RICH_TEXT_SCHEMA | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
+| A2UI_RICH_TEXT_SUBSET | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_SURFACE_SCHEMA_ID | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_TEXT_CHILD | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_VERSION | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
+| A2UI_VISIBLE_TEXT_PATTERN | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | SITE_SAFE_PROFILE | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 
 ## @elabs-ai/components-flow
@@ -1551,6 +1575,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | GatesBand | component |  | `@elabs-ai/components-marketing` | A marketing band listing the quality gates a release passes, each with its status. |
 | Hero | component |  | `@elabs-ai/components-marketing` | Above-the-fold marketing headline, subcopy and the primary call to action. |
 | LogoStrip | component |  | `@elabs-ai/components-marketing` |  |
+| MARKETING_A2UI_BINDINGS | component |  | `@elabs-ai/components-marketing` |  |
 | StatsBand | component |  | `@elabs-ai/components-marketing` |  |
 | TrustStrip | component |  | `@elabs-ai/components-marketing` |  |
 | UseCaseCard | component |  | `@elabs-ai/components-marketing` |  |
@@ -1695,7 +1720,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | ACTIVITY_COLOR_SLOTS | component |  | `@elabs-ai/components-process` |  |
 | ACTIVITY_OTHER_TOKEN | component |  | `@elabs-ai/components-process` |  |
 | CASE_TABLE_COLUMN_LABEL_KEYS | component |  | `@elabs-ai/components-process` |  |
-| CaseTable | component |  | `@elabs-ai/components-process` |  |
+| CaseTable | component |  | `@elabs-ai/components-process` | The cases of an event log as a table, one row per case, with CSV export. |
 | CaseTimeline | component |  | `@elabs-ai/components-process` | One process case as a timeline: each activity as a bar with its duration and the waiting time between activities, for a case drill-down. |
 | CompareKpiStrip | component |  | `@elabs-ai/components-process` |  |
 | CompareSide | component |  | `@elabs-ai/components-process` |  |
@@ -1704,19 +1729,19 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | CONFORMANCE_STATE_ENCODING | component |  | `@elabs-ai/components-process` |  |
 | CONFORMANCE_STATES | component |  | `@elabs-ai/components-process` |  |
 | ConformanceLegend | component |  | `@elabs-ai/components-process` |  |
-| ConformanceOverlay | component |  | `@elabs-ai/components-process` |  |
+| ConformanceOverlay | component |  | `@elabs-ai/components-process` | Conformance checking on the process map: where the log fits or breaks the model. |
 | ConformanceStateMark | component |  | `@elabs-ai/components-process` |  |
 | CongestionHeat | component |  | `@elabs-ai/components-process` |  |
 | DEFAULT_LAYOUT_DEBOUNCE_MS | component |  | `@elabs-ai/components-process` |  |
 | DIFF_STATE_TOKEN | component |  | `@elabs-ai/components-process` |  |
 | DOTTED_CHART_DEFAULT_LABELS | component |  | `@elabs-ai/components-process` |  |
 | DOTTED_CHART_DOT_RADIUS | component |  | `@elabs-ai/components-process` |  |
-| DottedChart | component |  | `@elabs-ai/components-process` |  |
+| DottedChart | component |  | `@elabs-ai/components-process` | Every event of an event log as a dot over time, one row per case. |
 | EMPTY_PROCESS_GRAPH | component |  | `@elabs-ai/components-process` |  |
 | EMPTY_PROCESS_MAP_HOVER | component |  | `@elabs-ai/components-process` |  |
 | GHOST_OPACITY | component |  | `@elabs-ai/components-process` |  |
 | HAPPY_PATH_EDITOR_DEFAULT_LABELS | component |  | `@elabs-ai/components-process` |  |
-| HappyPathEditor | component |  | `@elabs-ai/components-process` |  |
+| HappyPathEditor | component |  | `@elabs-ai/components-process` | Edits the happy path that conformance checking compares the event log with. |
 | HappyPathEditorContext | component |  | `@elabs-ai/components-process` |  |
 | HappyPathStepNode | component |  | `@elabs-ai/components-process` |  |
 | MetricLayerSwitch | component |  | `@elabs-ai/components-process` |  |
@@ -1726,7 +1751,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | PERFORMANCE_SPECTRUM_DEFAULT_LABELS | component |  | `@elabs-ai/components-process` |  |
 | PERFORMANCE_SPECTRUM_ROW_HEIGHT | component |  | `@elabs-ai/components-process` |  |
 | PERFORMANCE_SPECTRUM_SEGMENT_LIMIT | component |  | `@elabs-ai/components-process` |  |
-| PerformanceSpectrum | component |  | `@elabs-ai/components-process` |  |
+| PerformanceSpectrum | component |  | `@elabs-ai/components-process` | How long each case took between activities, as lines over time per segment. |
 | PROCESS_FILTER_INTENT_KINDS | component |  | `@elabs-ai/components-process` |  |
 | PROCESS_FILTER_INTENT_LABELS | component |  | `@elabs-ai/components-process` |  |
 | PROCESS_FILTER_INTENT_MESSAGE_KEYS | component |  | `@elabs-ai/components-process` |  |
@@ -1737,13 +1762,13 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | PROCESS_REPLAY_DEFAULT_METRIC | component |  | `@elabs-ai/components-process` |  |
 | PROCESS_SELECTION_STATE_MESSAGE_KEYS | component |  | `@elabs-ai/components-process` |  |
 | ProcessActivityNode | component |  | `@elabs-ai/components-process` | One activity on the process map: a FlowNode carrying the metric value, a meter bar, start/end role and a rework tally. |
-| ProcessCompare | component |  | `@elabs-ai/components-process` |  |
+| ProcessCompare | component |  | `@elabs-ai/components-process` | Two process maps compared, side by side or superimposed, e.g. before and after. |
 | ProcessFilterBar | component |  | `@elabs-ai/components-process` |  |
 | ProcessKpiStrip | component |  | `@elabs-ai/components-process` |  |
 | ProcessMap | component |  | `@elabs-ai/components-process` | Directly-follows process map: activities as nodes, transitions as edges, both painted from one metric choice, with an accessible table twin. |
 | ProcessMapEdgeKeyContext | component |  | `@elabs-ai/components-process` |  |
 | ProcessMapHoverContext | component |  | `@elabs-ai/components-process` |  |
-| ProcessReplay | component |  | `@elabs-ai/components-process` |  |
+| ProcessReplay | component |  | `@elabs-ai/components-process` | Token replay animation: cases move over the process map along a timeline. |
 | ProcessReplayTokensContext | component |  | `@elabs-ai/components-process` |  |
 | ProcessTransitionEdge | component |  | `@elabs-ai/components-process` | One directly-follows relation on the process map: a weighted edge whose width, printed pill and SHAPE (dashed back-edge, closed self-loop) carry the metric. |
 | REPLAY_PLAYBACK_MS | component |  | `@elabs-ai/components-process` |  |
@@ -1759,9 +1784,9 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | VARIANT_EXPLORER_COLUMNS | component |  | `@elabs-ai/components-process` |  |
 | VARIANT_EXPLORER_DEFAULT_LABELS | component |  | `@elabs-ai/components-process` |  |
 | VARIANT_EXPLORER_ROW_HEIGHT | component |  | `@elabs-ai/components-process` |  |
-| VariantExplorer | component |  | `@elabs-ai/components-process` |  |
+| VariantExplorer | component |  | `@elabs-ai/components-process` | Ranks an event log's activity sequences (variants) by how many cases follow each. |
 | VIOLATION_LIST_DEFAULT_LABELS | component |  | `@elabs-ai/components-process` |  |
-| ViolationList | component |  | `@elabs-ai/components-process` |  |
+| ViolationList | component |  | `@elabs-ai/components-process` | Conformance deviations by type, with the cases each one affects. |
 | ACTIVITY_COLOR_SLOTS | component |  | `@elabs-ai/components-process/core` |  |
 | ACTIVITY_OTHER_TOKEN | component |  | `@elabs-ai/components-process/core` |  |
 | BPI_2012_ACTIVITIES | component |  | `@elabs-ai/components-process/core` |  |

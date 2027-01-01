@@ -487,9 +487,7 @@ const ContextRailNarrow = forwardRef<HTMLDivElement, ContextRailNarrowProps>(
           >
             <SheetHeader className="sr-only">
               <SheetTitle>{activeSection?.label ?? ""}</SheetTitle>
-              <SheetDescription>
-                Displays the context rail&rsquo;s expanded content.
-              </SheetDescription>
+              <SheetDescription>{t("ui.contextRail.description")}</SheetDescription>
             </SheetHeader>
             {hasSections && activeSection ? (
               <>

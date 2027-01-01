@@ -58,6 +58,12 @@ export interface FlowLayoutElkOptions {
    * another label. The layers move apart to make the room. Omit for edges without labels.
    */
   edgeLabelSize?: { width: number; height: number };
+  /**
+   * How far from the middle of its nodes' sides an edge attaches, in px along the side, at
+   * both ends. Give parallel edges different offsets to draw them side by side; the edge you
+   * render has to start from the same place. @default every edge on the handle dot
+   */
+  edgeEndOffset?: (edge: Edge) => number;
   /** A pinned straight path — see `pinBackbone`. */
   backbone?: FlowElkBackbone;
   /**
@@ -151,26 +157,36 @@ const ELK_PORT_SIDE: Record<Position, string> = {
   [Position.Right]: "EAST",
 };
 
-const portId = (nodeId: string, end: "source" | "target") => `${nodeId}::flow-${end}`;
+const portId = (nodeId: string, end: "source" | "target", offset = 0) =>
+  `${nodeId}::flow-${end}${offset === 0 ? "" : `@${offset}`}`;
 
 /**
  * A node's handle dots as fixed ports: the middle of the side edges leave from, and of the
  * side they enter on. Without them ELK spreads the edge ends along the border, and a route
- * would start on bare border instead of on the dot.
+ * would start on bare border instead of on the dot. Each of `offsets` adds a pair of ports
+ * beside the dots, for edges drawn side by side.
  */
-function handlePorts(id: string, { width, height }: NodeSize, direction: FlowLayoutDirection) {
+function handlePorts(
+  id: string,
+  { width, height }: NodeSize,
+  direction: FlowLayoutDirection,
+  offsets: Iterable<number> = [],
+) {
   const handles = HANDLE_BY_DIRECTION[direction];
-  return (["source", "target"] as const).map((end) => {
-    const side = handles[end];
-    return {
-      id: portId(id, end),
-      x: side === Position.Left ? 0 : side === Position.Right ? width : width / 2,
-      y: side === Position.Top ? 0 : side === Position.Bottom ? height : height / 2,
-      width: 0,
-      height: 0,
-      layoutOptions: { "elk.port.side": ELK_PORT_SIDE[side] },
-    };
-  });
+  return [...new Set([0, ...offsets])].flatMap((offset) =>
+    (["source", "target"] as const).map((end) => {
+      const side = handles[end];
+      const along = (length: number) => Math.min(length, Math.max(0, length / 2 + offset));
+      return {
+        id: portId(id, end, offset),
+        x: side === Position.Left ? 0 : side === Position.Right ? width : along(width),
+        y: side === Position.Top ? 0 : side === Position.Bottom ? height : along(height),
+        width: 0,
+        height: 0,
+        layoutOptions: { "elk.port.side": ELK_PORT_SIDE[side] },
+      };
+    }),
+  );
 }
 
 /** CommonJS interop: elkjs ships CJS, which bundlers and Node wrap in `default` differently. */
@@ -221,6 +237,7 @@ function toElkGraph(nodes: Node[], edges: Edge[], options: FlowLayoutElkOptions)
     groups = [],
     backbone,
     edgeLabelSize,
+    edgeEndOffset,
   } = options;
 
   const ids = new Set(nodes.map((n) => n.id));
@@ -235,6 +252,15 @@ function toElkGraph(nodes: Node[], edges: Edge[], options: FlowLayoutElkOptions)
     }
   }
 
+  const offsetOf = (edge: Edge) => edgeEndOffset?.(edge) || 0;
+  const offsetsByNode = new Map<string, Set<number>>();
+  for (const edge of edges) {
+    for (const id of [edge.source, edge.target]) {
+      if (!offsetsByNode.has(id)) offsetsByNode.set(id, new Set());
+      offsetsByNode.get(id)!.add(offsetOf(edge));
+    }
+  }
+
   const elkNodes = new Map<string, FlowElkGraph>();
   for (const node of nodes) {
     const isGroup = groupIds.has(node.id);
@@ -246,7 +272,7 @@ function toElkGraph(nodes: Node[], edges: Edge[], options: FlowLayoutElkOptions)
         ? { layoutOptions: { "elk.padding": GROUP_PADDING } }
         : {
             ...flowNodeSize(node),
-            ports: handlePorts(node.id, flowNodeSize(node), direction),
+            ports: handlePorts(node.id, flowNodeSize(node), direction, offsetsByNode.get(node.id)),
             layoutOptions: { "elk.portConstraints": "FIXED_POS" },
           }),
     });
@@ -282,8 +308,12 @@ function toElkGraph(nodes: Node[], edges: Edge[], options: FlowLayoutElkOptions)
       .filter((edge) => ids.has(edge.source) && ids.has(edge.target))
       .map((edge) => ({
         id: edge.id,
-        sources: [groupIds.has(edge.source) ? edge.source : portId(edge.source, "source")],
-        targets: [groupIds.has(edge.target) ? edge.target : portId(edge.target, "target")],
+        sources: [
+          groupIds.has(edge.source) ? edge.source : portId(edge.source, "source", offsetOf(edge)),
+        ],
+        targets: [
+          groupIds.has(edge.target) ? edge.target : portId(edge.target, "target", offsetOf(edge)),
+        ],
         ...(edgeLabelSize
           ? {
               labels: [

@@ -1,5 +1,11 @@
 import { Canvas, Meta } from "@storybook/addon-docs/blocks";
 import * as A2uiStories from "../../../packages/ai/src/a2ui/a2ui-surface.stories";
+import * as SiteFrameStories from "../../../packages/ai/src/a2ui/site-frame.stories";
+import * as SiteLayoutStories from "../../../packages/ai/src/a2ui/site-layout.stories";
+import * as SiteSectionsStories from "../../../packages/ai/src/a2ui/site-sections.stories";
+import * as SiteLinkStories from "../../../packages/ai/src/a2ui/site-link.stories";
+import * as RichTextStories from "../../../packages/ai/src/a2ui/rich-text.stories";
+import * as SiteImageStories from "../../../packages/ai/src/a2ui/site-image.stories";
 import * as Analytics from "./a2ui-analytics.stories";
 
 <Meta title="Docs/Generative UI (A2UI)" />
@@ -215,13 +221,14 @@ the slot's name, as one node or a list.
 import { A2uiSurface, SITE_SAFE_UI_BINDINGS, createA2uiCatalog } from "@elabs-ai/components-ai";
 import { SITE_SAFE_PROFILE, validateA2uiSurface } from "@elabs-ai/components-ai/a2ui/core";
 import { CHARTS_A2UI_BINDINGS } from "@elabs-ai/components-charts";
+import { MARKETING_A2UI_BINDINGS } from "@elabs-ai/components-marketing";
 
 // On the server: this entry runs in Node without React.
 const result = validateA2uiSurface(tree, SITE_SAFE_PROFILE.components);
 
 // In the editor.
 const catalog = createA2uiCatalog(
-  { ...SITE_SAFE_UI_BINDINGS, ...CHARTS_A2UI_BINDINGS },
+  { ...SITE_SAFE_UI_BINDINGS, ...CHARTS_A2UI_BINDINGS, ...MARKETING_A2UI_BINDINGS },
   SITE_SAFE_PROFILE.components,
 );
 <A2uiSurface surface={tree} catalog={catalog} />;
@@ -230,7 +237,7 @@ const catalog = createA2uiCatalog(
 Every stored tree carries a **stamp**, the rules it was written against:
 
 ```json
-{ "a2ui": "1", "profile": "site-safe", "profileVersion": "1.0.0", "root": { "type": "Page" } }
+{ "a2ui": "1", "profile": "site-safe", "profileVersion": "1.1.0", "root": { "type": "Page" } }
 ```
 
 A tree without it is refused as `missing-stamp`. `stampProfileVersion` returns a stamped copy, so
@@ -260,6 +267,35 @@ optional and not checked.
 The same contract ships as JSON Schema, `@elabs-ai/components-ai/a2ui/site-safe.schema.json`.
 From a terminal, use `brand-ui a2ui catalog --profile site-safe`, and the same flag on `schema`
 and `validate`.
+
+### The approved blocks, for an assistant
+
+`@elabs-ai/components-ai/a2ui/sites.json` lists every block in the profile with its `status`
+(`approved` or `deprecated`), `phase`, `slots`, `parents` and `guidance`: when to use it, when not,
+how to compose it, and one valid example. It is the `sites` section of `brand-ui.manifest.json`, as
+a small file of its own. Give an assistant the names first, and a schema when it asks:
+
+```js
+import sites from "@elabs-ai/components-ai/a2ui/sites.json" with { type: "json" };
+import schema from "@elabs-ai/components-ai/a2ui/site-safe.schema.json" with { type: "json" };
+
+// 1. Names, each with one line.
+const names = Object.entries(sites.blocks)
+  .filter(([, block]) => block.status === "approved")
+  .map(([type, block]) => ({ type, use: block.guidance.use }));
+
+// 2. One block: its guidance, and its props and children as JSON Schema.
+const { guidance, slots, parents } = sites.blocks.AssetFrame;
+const props = schema.$defs.AssetFrame; // sites.blocks.AssetFrame.schema is "#/$defs/AssetFrame"
+```
+
+- **A `$ref` points into the whole document.** A block's schema names the blocks inside it as
+  `#/$defs/…`, so send those along, or check the finished page with `validateA2uiSurface`.
+- **What a prop may name**, such as a page or an asset, is in that prop's schema, not in the
+  guidance. `SITE_SAFE_PROFILE.components` marks it with `refersTo`.
+- **Your own types are not in this file.** It lists the library's blocks only. Merge the types you
+  add with `defineSiteProfile` yourself; their `guidance` takes `rules` and an `example` too. The
+  library does not check that example.
 
 ### Your own block types
 
@@ -291,7 +327,12 @@ validateA2uiSurface(tree, profile.components);
 
 // In the editor: one component per host type.
 const catalog = createA2uiCatalog(
-  { ...SITE_SAFE_UI_BINDINGS, ...CHARTS_A2UI_BINDINGS, "atlas:AtlasChart": AtlasChart },
+  {
+    ...SITE_SAFE_UI_BINDINGS,
+    ...CHARTS_A2UI_BINDINGS,
+    ...MARKETING_A2UI_BINDINGS,
+    "atlas:AtlasChart": AtlasChart,
+  },
   profile.components,
 );
 ```
@@ -355,8 +396,8 @@ It exits with 1 when something breaks, and `--json` prints the list as data. In 
 ### Links and assets that do not exist
 
 The tree alone cannot show that it points at a deleted page. Pass what exists as `context`, and
-the validator reports a missing target with its path: `unknown-page`, `unknown-anchor` or
-`unknown-asset`.
+the validator reports a missing target with its path: `unknown-page`, `unknown-anchor`,
+`unknown-asset`, `unknown-table` or `unknown-view`.
 
 ```ts
 const result = validateA2uiSurface(tree, SITE_SAFE_PROFILE.components, {
@@ -367,6 +408,7 @@ const result = validateA2uiSurface(tree, SITE_SAFE_PROFILE.components, {
       { id: "pricing", route: "/pricing", anchors: ["plans"] },
     ],
     assets: { "ws/pass-rate": { kind: "chart" } },
+    tables: { "ws/plans": { views: ["public"] } },
   },
 });
 result.references; // "checked", or "not-run" without a context
@@ -378,13 +420,410 @@ result.references; // "checked", or "not-run" without a context
   formed, not that the links work.
 - **Two elements with the same `id`** are a `duplicate-id` error, with or without a context.
 - **Existing is not the same as allowed.** Whether a reader may see an asset is your app's call.
-- **Marking a prop.** A catalog prop says what it names with `refersTo: "page"`, `"anchor"` or
-  `"asset"`. An anchor belongs to the page prop beside it, in the same object, or else to the page
-  being checked. The blocks in the profile today name no page or asset, so the checks have nothing
-  to report until a block does.
+- **List every table** when a page has bindings. Without `tables`, no table exists.
+- **Marking a prop.** A catalog prop says what it names with `refersTo: "page"`, `"anchor"`,
+  `"asset"`, `"table"` or `"view"`. An anchor belongs to the page prop beside it, in the same
+  object, or else to the page being checked.
 
 JSON Schema cannot express these rules; only the validator checks them. From a terminal, put the
 same object in a file: `brand-ui a2ui validate page.json --profile site-safe --context site.json`.
+
+### Links
+
+`SiteLink` is a text link, or a link that looks like a button. Its `to` names exactly one target.
+There is no raw `href`.
+
+```json
+{
+  "type": "SiteLink",
+  "props": {
+    "to": { "page": "pricing", "anchor": "plans" },
+    "label": "See pricing",
+    "variant": "default"
+  }
+}
+```
+
+| `to`                                | Goes to                                                                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------ |
+| `{ "page": "pricing" }`             | A page of this site. `anchor` adds the `id` of an element on it.                     |
+| `{ "asset": "ws/price-list" }`      | An asset of your app.                                                                |
+| `{ "external": "https://…" }`       | An address outside the site, in a new tab. A marker and its text alternative say so. |
+| `{ "mailto": "sales@example.com" }` | One e-mail address, without `mailto:`, a subject or a second recipient.              |
+
+The library does not know your routes. Your app gives the address of a page or an asset, and
+`A2uiSurface` renders a real `<a href>`, on the server too. It never navigates.
+
+```tsx
+// Outside the component, or in useCallback.
+const resolveLink = (to) => {
+  const href = "page" in to ? routes[to.page] : assetUrls[to.asset];
+  return href ? { href } : null;
+};
+
+<A2uiSurface surface={tree} catalog={catalog} resolveLink={resolveLink} onError={log} />;
+```
+
+- **Return a path**, such as `/pricing`. It also works in development, where
+  `http://localhost:3000/pricing` is refused. A relative address and an `https://` URL are fine too;
+  anything else counts as no address.
+- **An anchor points at `site-<id>`.** `A2uiSurface` writes the `id` of an element to the document
+  with that prefix, so a stored id cannot take one that your app uses. The `anchor` is added for you
+  when the address has no `#` of its own. Use `a2uiElementId(id)` where you build such a link
+  yourself, as in a table of contents.
+- **A target without an address** is drawn as its plain text, not as a dead link or button. `onError`
+  gets an `unresolved-link` with the path of the target. Check the tree with a `context` before you
+  save it, and a reader never sees that.
+- **`external` is `https` only**, with a public host name. Any other scheme (`http:`, `javascript:`,
+  `data:`), `//host`, credentials, a port and an IP address are refused. Write a host name with other
+  letters in its `xn--` form.
+- **`label` may not be blank.** Say where the link goes.
+- **On a card**, put a `SiteLink` into one of the card's slots. No card is one large link: a screen
+  reader would read all of it as the link text, and it could hold no second link.
+
+<Canvas of={SiteLinkStories.Targets} />
+
+In your own block type, use the same schema for a target, `to: { ...A2UI_LINK_TARGET_SCHEMA,
+required: true }`, and render it with `SiteLink`. Without React, `resolveA2uiLink(to, resolveLink)`
+returns the checked `href`, or a reason.
+
+### Images
+
+`Image` shows one image of your app. `src` names an asset, never an address, so a stored page
+cannot load anything from somewhere else.
+
+```json
+{
+  "type": "Image",
+  "props": {
+    "src": { "asset": "ws/team-photo" },
+    "alt": "The team at a whiteboard",
+    "aspectRatio": 1.5,
+    "fit": "cover"
+  }
+}
+```
+
+- **`alt` says what the image shows.** Only an image with `"decorative": true` may leave it out.
+- **`aspectRatio` is required**, from 0.1 to 10. The box has its shape before the image loads, so
+  the page does not move.
+- **The address** comes from the same `resolveLink`, with `"image"` as its second argument. Return
+  the image file there, also when a link to the same asset opens a page about it. The answer is
+  checked like that of a link: a path, a relative address or `https://`, so no `data:` and no `blob:`.
+- **An image without an address** keeps its box and its `alt`, and `onError` gets one
+  `unresolved-image`. A file that does not load looks the same, and is not reported.
+- **A caption or a credit** comes from an `AssetFrame` around the image.
+
+<Canvas of={SiteImageStories.WithCaption} />
+
+An SVG is always drawn in an `<img>`. There a browser runs none of its scripts and loads nothing it
+refers to. That holds only for the `<img>`: opened by its own address, an SVG is a document that can
+run scripts. So serve uploaded files from another origin, or with
+`Content-Security-Policy: sandbox`, before you link to one.
+
+### Rich text
+
+`RichText` is the running text of a page, in a small closed subset of Markdown. `subset` names the
+rules, so a later set of rules cannot change what a stored text means.
+
+```json
+{
+  "type": "RichText",
+  "props": {
+    "subset": "site-markdown-1",
+    "text": "Plans start **free**. See [pricing](page:pricing)."
+  }
+}
+```
+
+| In the subset            | Written as                                                                               |
+| ------------------------ | ---------------------------------------------------------------------------------------- |
+| Paragraphs               | A blank line between them. A single line break is a space.                               |
+| Emphasis and strong text | `*one*` or `_one_`, `**two**` or `__two__`                                               |
+| A list of one level      | `- item` or `1. item`                                                                    |
+| A link                   | `[text](page:pricing#plans)`, `(asset:ws/list)`, `(https://…)` or `(mailto:a@b.example)` |
+| A plain character        | A backslash before it: `\*`, `\<`                                                        |
+
+- **Everything else that reads like markup is refused**: HTML, images, headings, quotes, code,
+  nested lists, link definitions and any other kind of link. Use a block for those.
+- **What is drawn cannot hold HTML.** The validator and the component share one parser, whose result
+  has no place for markup or a raw address. A text that was never checked shows its tags as text.
+- **Links** follow the rules of `SiteLink`: the same targets, the same `resolveLink`, the same
+  `unresolved-link`. With a `context` the validator looks up the pages and assets they name.
+- **The text of a link is plain.** Put emphasis around the link: `**[pricing](page:pricing)**`.
+
+<Canvas of={RichTextStories.Everything} />
+
+JSON Schema checks the text with one regular expression, which cannot parse. It lets through a few
+texts that the validator refuses: a link whose own text has emphasis in it or is blank, text that is
+nothing but markup, and an address that a URL parser refuses or that is too long. They are harmless
+when drawn. Run the validator before you save a page.
+
+In your own block type, use `text: { ...A2UI_RICH_TEXT_SCHEMA, maxLength: 500, required: true }` and
+`src: { ...A2UI_IMAGE_SOURCE_SCHEMA, required: true }`. Without React, `parseA2uiRichText(text)`
+returns the parts of a text, and `resolveA2uiImage(src, resolveLink)` the checked address.
+
+### Columns, cards, callouts and headings
+
+Six blocks arrange the rest. They have the names of the general catalog, but their own, closed props:
+
+| For       | Block     | Props                                                                                              |
+| --------- | --------- | -------------------------------------------------------------------------------------------------- |
+| Columns   | `Grid`    | `columns` (1 to 4), `gap`. One column on a phone, two on a tablet.                                 |
+| A group   | `Stack`   | `direction`, `gap`. A row always wraps.                                                            |
+| A card    | `Card`    | `title`, `level` (default 3), `description`. It is a box, never a control: put a `SiteLink` in it. |
+| A callout | `Alert`   | `variant`, `title`. A note with an icon that names the tone, not a live region.                    |
+| A heading | `Heading` | `text`, `level`. The level also sets the size.                                                     |
+| A line    | `Text`    | `text`, `variant`: `"lead"` for an introduction, `"caption"` for small print.                      |
+
+```json
+{
+  "type": "Grid",
+  "props": { "columns": 3 },
+  "children": [
+    {
+      "type": "Card",
+      "props": { "title": "Fast setup" },
+      "children": [
+        {
+          "type": "RichText",
+          "props": { "subset": "site-markdown-1", "text": "Connect a table and **publish**." }
+        }
+      ]
+    }
+  ]
+}
+```
+
+- **`Text` or `RichText`?** `RichText` is the running text, with emphasis, links and lists. `Text` is
+  one plain paragraph that looks different from it.
+- **`Heading` and the `title` of a `Card` count in the page's outline**, at their `level`. The `title`
+  of an `Alert` is no heading.
+- **No box in a box.** A `Card` takes text, images, charts and links, but no `Card`, `Stack` or `Grid`,
+  and a `Grid` holds no other `Grid`.
+
+<Canvas of={SiteLayoutStories.Everything} />
+
+### The header and footer of the site
+
+Every page of a site has the same header and footer. Store them once, in a tree of their own with
+the root `SiteFrame`, beside the pages:
+
+```json
+{
+  "a2ui": "1",
+  "profile": "site-safe",
+  "profileVersion": "1.1.0",
+  "root": {
+    "type": "SiteFrame",
+    "props": {
+      "header": {
+        "type": "SiteHeader",
+        "props": {
+          "brand": { "name": "Harbourline", "to": { "page": "home" } },
+          "items": [{ "label": "Pricing", "to": { "page": "pricing" } }]
+        }
+      },
+      "footer": {
+        "type": "SiteFooter",
+        "props": { "brand": { "name": "Harbourline" }, "columns": [], "note": "© 2027 Harbourline" }
+      }
+    }
+  }
+}
+```
+
+Draw the page inside it:
+
+```tsx
+<A2uiSurface
+  surface={frameTree}
+  catalog={catalog}
+  resolveLink={resolveLink}
+  currentPage="pricing"
+  page={<A2uiSurface surface={pageTree} catalog={catalog} resolveLink={resolveLink} />}
+/>
+```
+
+- **One change, every page.** No page stores the navigation, so none can have an old one.
+- **The landmarks are in the frame**: the skip link, the banner, the navigation, the one `<main>` and
+  the footer. Do not put a second `<main>` around the page.
+- **`currentPage`** is the `id` of the open page. Its link gets `aria-current="page"`.
+- **A phone** gets the navigation as a menu. CSS decides that, so static HTML is right at every width.
+- **Check the root.** `Page` and `SiteFrame` are both valid roots. Where you save a page, also check
+  that `tree.root.type` is `"Page"`, and where you save a frame, that it is `"SiteFrame"`.
+- **A frame that is not valid** shows its error above the page; the page itself stays readable.
+
+<Canvas of={SiteFrameStories.Default} />
+
+In a page, `Section` is the band that holds blocks: a heading, a ground (`tone`), a width and the space
+around it. Its `id` is the `anchor` of a link, and the sticky header does not cover it.
+
+In code you write yourself, use the same parts from `@elabs-ai/components-ui` with plain addresses:
+`SiteHeader`, `SiteNav`, `SiteFooter` and `Section`, in a `SiteShell`.
+
+### Marketing sections
+
+`Hero`, `FeatureGrid`, `StatsBand` and `CTASection` come from `@elabs-ai/components-marketing`. Install
+it at the same version as the other packages, give Tailwind its classes, and add
+`MARKETING_A2UI_BINDINGS` to the catalog, as in the first example above:
+
+```css
+@source "../node_modules/@elabs-ai/components-marketing/dist";
+```
+
+`createA2uiCatalog` throws when a block of the profile has no component. An app that wants no marketing
+sections leaves them out of its profile with `defineSiteProfile` and `allow`.
+
+- **`Hero` sits on the page itself**, because it is a full-width band. The other three sit in a
+  `Section`, which gives them their width and the space around them.
+- **Headings.** `Hero` has the level-1 heading of the page. `CTASection` has one of level 2, like a
+  `Section`, and each point of a `FeatureGrid` one of level 3. So give the `Section` around a
+  `FeatureGrid` a `title`, or the validator warns of a `skipped-heading`. The one around a
+  `CTASection` needs none.
+- **Slots.** `actions` takes up to two `SiteLink` blocks. `media` of a `Hero` takes one `Image`, or one
+  `AssetFrame` with a chart or an embed of your own.
+- **An icon** is one name from a closed list, which the schema holds. There is no way to send one.
+- **Nothing animates**, and there is no prop for it.
+
+<Canvas of={SiteSectionsStories.WholePage} />
+
+### Title, language and headings of a page
+
+A page carries what its document needs: its name in `title`, beside `root`, and the rest as props of
+`Page`. None of it is drawn on the page.
+
+```json
+{
+  "a2ui": "1",
+  "profile": "site-safe",
+  "profileVersion": "1.1.0",
+  "title": "Plans and prices",
+  "root": {
+    "type": "Page",
+    "props": {
+      "lang": "en",
+      "description": "What tracking a container costs.",
+      "image": { "asset": "covers/plans" },
+      "noindex": false
+    }
+  }
+}
+```
+
+`a2uiPageHead` returns the values for the head of the document. It takes what you know about the site
+for what the page leaves out, so a title and a language are always there. It writes no tags: escape
+the text, and turn `image` into an address with `resolveA2uiImage`.
+
+```tsx
+import { a2uiPageHead } from "@elabs-ai/components-ai/a2ui/core";
+
+const head = a2uiPageHead(page, {
+  title: "Harbourline",
+  lang: "en",
+  noindex: !release.isPublic, // a page can close itself, but never open a closed release
+});
+// { title, lang, description?, image?, noindex }
+```
+
+The validator also reports what a reader would miss. These are `warnings`: the page stays valid and
+is drawn, so a page stored under an older version does not break. Show them where a page is edited,
+or refuse to publish with them; `brand-ui a2ui validate` prints them too.
+
+| Code              | Reported when                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------ |
+| `missing-title`   | The tree has no `title`, or a blank one.                                             |
+| `missing-lang`    | `Page` has no `lang`. A value that is no language tag, such as `en_US`, is an error. |
+| `second-h1`       | A second block draws a level-1 heading.                                              |
+| `skipped-heading` | A heading is more than one level below the one before it.                            |
+| `stray-landmark`  | A block takes a `role` that belongs to the frame, such as `main`.                    |
+
+- **A block says which headings it draws**, as `headings` in the profile: `[{ "from": "title",
+"level": 2 }]`. Give your own types the same field in `defineSiteProfile`, or their headings are
+  not counted.
+- **No shipped block takes `role`, `hidden` or `aria-hidden`.** Each is refused as `unknown-prop`.
+  The landmarks are in the frame, and a block that readers should not get is left out of the page.
+
+### Data from your own tables
+
+A block with inline data can take a `binding` instead: a reference to a table your app owns. In the
+profile today that is `AutoChart`. Inline data and a `binding` exclude each other, and one of them
+satisfies a required data prop.
+
+```json
+{
+  "type": "AutoChart",
+  "props": {
+    "spec": { "x": "plan", "series": ["seats"] },
+    "binding": {
+      "table": "ws/plans",
+      "view": "public",
+      "columns": ["plan", "seats"],
+      "sort": [{ "column": "seats", "dir": "desc" }],
+      "limit": 12
+    }
+  }
+}
+```
+
+No component fetches. Your app implements a resolver, and `resolveBindings` puts the rows into a
+copy of the tree before it renders, on the server or in the browser:
+
+```tsx
+import { SITE_SAFE_PROFILE, resolveBindings } from "@elabs-ai/components-ai/a2ui/core";
+
+const result = await resolveBindings(
+  tree,
+  SITE_SAFE_PROFILE.components,
+  {
+    resolve: ({ table, view, columns, sort, limit }) =>
+      readTable(table, { view, columns, sort, limit }),
+  },
+  { context }, // optional: a table that is not listed is not asked for
+);
+// readTable returns { columns: [{ key, label }], rows: [{ plan: "Team", seats: 120 }] }
+
+<A2uiSurface surface={result.tree ?? tree} catalog={catalog} />;
+```
+
+- **Equal bindings are asked for once** per call.
+- **The answer is checked.** Only the columns asked for are copied. A cell is a text, a number, a
+  boolean or `null`, and text stays text. Permissions are your resolver's job.
+- **A block that fails keeps its `binding`.** `errors` names it with a path: `unknown-table`,
+  `unknown-view`, `resolver-failed` or `invalid-result`. The other blocks have their rows. A message
+  may quote a cell, so log it and do not show it.
+- **`tree` is `null`** when the input does not validate. Nothing is asked then.
+- **Not ready.** `A2uiSurface` draws a block that still has its `binding` as loading while
+  `isStreaming` is set, and as unavailable after that. So pass the unresolved tree with
+  `isStreaming` while you wait.
+- **No silent cut.** With a `limit`, further rows are dropped. Without one, more rows than the block
+  takes, or more than 1000, are an `invalid-result`.
+
+<Canvas of={A2uiStories.BoundData} />
+
+Your own block type declares a `binding` with the props the data goes to. `rows` names the list, or
+a list inside an object (`"spec.data"`). How a row looks follows from the schema of its items:
+
+| Items of the list                  | A row becomes                                                              |
+| ---------------------------------- | -------------------------------------------------------------------------- |
+| An object with fixed keys          | That object. `fields` says which key each column of the binding fills.     |
+| A list (`A2UI_BOUND_CELLS_SCHEMA`) | One cell per column. Add `columns` to get `{ key, label, format? }[]` too. |
+
+```ts
+"atlas:Table": {
+  props: {
+    columns: { ...A2UI_BOUND_COLUMNS_SCHEMA, required: true },
+    rows: { ...A2UI_BOUND_CELLS_SCHEMA, required: true },
+  },
+  binding: { rows: "rows", columns: "columns" },
+  // parents, rendering and guidance as usual
+},
+```
+
+A block that takes `columns` with a `format` also accepts named formats in its binding:
+`"format": [{ "column": "price", "format": "currency:EUR" }]`. The names are `number`, `percent` and
+`currency:<ISO code>`, each with an optional `:<decimals>` from 0 to 6. They arrive as the column
+format of the data grid, `{ style, currency, decimals, abbreviate: false }`.
 
 ## Extend it with your own types
 
@@ -487,13 +926,13 @@ follow-up questions as `Button`s so the conversation keeps going.
 
 > **Generated** by `pnpm gen` from the CLI's a2ui module — edit there, not here.
 
-| Command                                                                           | What it does                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `brand-ui a2ui catalog [<Type>] [--profile site-safe] [--json]`                   | Lists every type an agent may emit in a surface — props with enums and defaults, required props, events (`on.click` → the host action), whether it takes children — or the full entry for one type. `--profile site-safe` lists the blocks a stored website page may use, with slots, parents and guidance.                                                                                                                            |
-| `brand-ui a2ui schema [--profile site-safe]`                                      | Prints the A2UI surface v1 JSON Schema (draft 2020-12; also published as `@elabs-ai/components-ai/a2ui/schema.json`) — feed it to a structured-output mode. With `--profile site-safe`, the page schema (`@elabs-ai/components-ai/a2ui/site-safe.schema.json`).                                                                                                                                                                        |
-| `brand-ui a2ui validate <file> [--profile site-safe [--context <file>]] [--json]` | Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface. `--context` names a JSON file with the site's `pages` and `assets`; without it the output says that page links and asset references were not checked. |
-| `brand-ui a2ui example`                                                           | Prints a small valid surface (Card → Grid of MetricCards → Button with an `on.click` action) to start from.                                                                                                                                                                                                                                                                                                                            |
-| `brand-ui a2ui diff <from> <to> [--json]`                                         | Compares two versions of a profile and lists every change, each marked breaking or not for the trees stored under `<from>`, with the version step it needs — exit 1 when any is breaking. Each side is a profile file (`node_modules/@elabs-ai/components-ai/schemas/profiles/site-safe.1.0.0.json`) or `site-safe`, the one in this CLI.                                                                                              |
+| Command                                                                           | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `brand-ui a2ui catalog [<Type>] [--profile site-safe] [--json]`                   | Lists every type an agent may emit in a surface — props with enums and defaults, required props, events (`on.click` → the host action), whether it takes children — or the full entry for one type. `--profile site-safe` lists the blocks a stored website page may use, with slots, parents and guidance.                                                                                                                                                                                                                       |
+| `brand-ui a2ui schema [--profile site-safe]`                                      | Prints the A2UI surface v1 JSON Schema (draft 2020-12; also published as `@elabs-ai/components-ai/a2ui/schema.json`) — feed it to a structured-output mode. With `--profile site-safe`, the page schema (`@elabs-ai/components-ai/a2ui/site-safe.schema.json`).                                                                                                                                                                                                                                                                   |
+| `brand-ui a2ui validate <file> [--profile site-safe [--context <file>]] [--json]` | Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop; on a page, a missing title or language, a second level-1 heading, a skipped heading level) print separately as warnings and never fail the surface. `--context` names a JSON file with the site's `pages` and `assets`; without it the output says that page links and asset references were not checked. |
+| `brand-ui a2ui example`                                                           | Prints a small valid surface (Card → Grid of MetricCards → Button with an `on.click` action) to start from.                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `brand-ui a2ui diff <from> <to> [--json]`                                         | Compares two versions of a profile and lists every change, each marked breaking or not for the trees stored under `<from>`, with the version step it needs — exit 1 when any is breaking. Each side is a profile file (`node_modules/@elabs-ai/components-ai/schemas/profiles/site-safe.1.0.0.json`) or `site-safe`, the one in this CLI.                                                                                                                                                                                         |
 
 {/* brand-ui:gen:a2ui:end */}
 

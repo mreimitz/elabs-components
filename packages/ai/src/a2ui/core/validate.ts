@@ -27,6 +27,10 @@ import {
   type A2uiSlotSchema,
   type A2uiSurfaceSpec,
 } from "./spec";
+import { checkBinding } from "./binding";
+import { A2UI_VISIBLE_TEXT_PATTERN, isA2uiHttpsUrl } from "./link";
+import { A2UI_LANGUAGE_TAG_PATTERN, pageFindings } from "./page";
+import { type A2uiRichTextInline, parseA2uiRichText } from "./rich-text";
 
 /**
  * What exists around the tree, as plain data: what a stored page may refer to. It says what
@@ -43,6 +47,8 @@ export interface A2uiSiteContext {
   }[];
   /** Every asset the tree may refer to, by id. `kind` is for the host's own use; not checked. */
   assets: Readonly<Record<string, { kind?: string }>>;
+  /** Every table a `binding` may name, by id, with the ids of its views. Absent: there is none. */
+  tables?: Readonly<Record<string, { views?: readonly string[] }>>;
   /**
    * The `id` of the page being checked. Its anchors are read from the tree, not from `pages`,
    * so a link from a page to itself sees the ids it has now.
@@ -60,8 +66,8 @@ export type A2uiReferenceStatus = "checked" | "not-run";
 
 export type A2uiValidation =
   // `errors` means exactly what it always meant — blocking issues only, so
-  // `errors.length === 0` ⇔ `ok`. Non-blocking issues (`deprecated-prop`, `deprecated-type`) live
-  // in `warnings` (ADR 0042 §8). A surface naming a deprecated prop is still `ok: true` with
+  // `errors.length === 0` ⇔ `ok`. Non-blocking issues (`deprecated-prop`, `deprecated-type`, and
+  // what a page lacks for its readers, `page.ts`) live in `warnings` (ADR 0042 §8). A surface naming a deprecated prop is still `ok: true` with
   // one entry in `warnings` — never in `errors`.
   //
   // `warnings` is typed optional so a caller that constructs this type itself (a typed test
@@ -164,6 +170,26 @@ function checkLength(value: string, max: number | undefined, path: string, repor
   report({ path, code: "invalid-value", message: `at most ${max} characters; got ${length}` });
 }
 
+/** Rich text: what the subset refuses in it, and the pages and assets its links name. */
+function checkRichText(value: string, path: string, { found, node }: Sink, report: Report): void {
+  const { blocks, problems } = parseA2uiRichText(value);
+  if (problems.length)
+    report({ path, code: "invalid-value", message: `rich text: ${problems.join("; ")}` });
+  const collect = (item: A2uiRichTextInline): void => {
+    if (typeof item === "string") return;
+    if (item.type !== "link") return item.children.forEach(collect);
+    const { page, anchor, asset } = item.to as Record<string, string | undefined>;
+    for (const [kind, name] of [
+      ["page", page],
+      ["anchor", anchor],
+      ["asset", asset],
+    ] as const)
+      if (name !== undefined) found.refs.push({ kind, value: name, beside: { page }, path, node });
+  };
+  for (const block of blocks)
+    (block.type === "list" ? block.items.flat() : block.children).forEach(collect);
+}
+
 /** The containers around the value being checked, innermost first. */
 interface Trail {
   value: unknown;
@@ -185,10 +211,22 @@ function tooDeep(value: unknown, up: Trail | undefined, path: string, report: Re
   return Boolean(message);
 }
 
+/** The references an anchor and a view belong to, out of the same object. */
+interface Beside {
+  page?: unknown;
+  table?: unknown;
+}
+
 /** What the walk collects, to check once the whole tree is known. */
 interface Found {
   ids: { id: string; path: string; node: string }[];
-  refs: { kind: A2uiReferenceKind; value: string; page: unknown; path: string; node: string }[];
+  refs: {
+    kind: A2uiReferenceKind;
+    value: string;
+    beside: Beside;
+    path: string;
+    node: string;
+  }[];
 }
 
 /** Where a value's findings go, plus what a nested node needs. */
@@ -196,8 +234,7 @@ interface Sink {
   /** The path of the node that owns the value. */
   node: string;
   found: Found;
-  /** The value of the page reference beside this one. */
-  page?: unknown;
+  beside: Beside;
   report: Report;
   warn: Report;
   errors: A2uiError[];
@@ -303,13 +340,16 @@ function noMatchErrors(
   );
 }
 
-/** The value of the prop in `schemas` that names a page: the page an anchor beside it is on. */
-function namedPage(
+/** The values of the props in `schemas` that name a page and a table. */
+function namedBeside(
   schemas: Record<string, A2uiPropSchema>,
   values: Record<string, unknown>,
-): unknown {
-  const name = Object.keys(schemas).find((key) => schemas[key]?.refersTo === "page");
-  return name === undefined ? undefined : own(values, name);
+): Beside {
+  const named = (kind: A2uiReferenceKind) => {
+    const name = Object.keys(schemas).find((key) => schemas[key]?.refersTo === kind);
+    return name === undefined ? undefined : own(values, name);
+  };
+  return { page: named("page"), table: named("table") };
 }
 
 function checkValue(
@@ -322,7 +362,7 @@ function checkValue(
   const { report, warn, errors, warnings, catalog, found } = sink;
   if (tooDeep(value, up, path, report)) return;
   if (schema.refersTo && typeof value === "string") {
-    found.refs.push({ kind: schema.refersTo, value, page: sink.page, path, node: sink.node });
+    found.refs.push({ kind: schema.refersTo, value, beside: sink.beside, path, node: sink.node });
   }
   if (schema.enum) {
     if (!schema.enum.includes(value as string | number)) {
@@ -371,11 +411,25 @@ function checkValue(
     case "string":
     case "text":
       if (typeof value !== "string") bad("a string");
-      else if (schema.pattern && !new RegExp(schema.pattern, "u").test(value)) {
+      else if (schema.format === "site-markdown-1") {
+        checkLength(value, schema.maxLength, path, report);
+        checkRichText(value, path, sink, report);
+      } else if (
+        (schema.pattern && !new RegExp(schema.pattern, "u").test(value)) ||
+        (schema.format === "https-url" && !isA2uiHttpsUrl(value))
+      ) {
+        const wanted =
+          schema.format === "https-url"
+            ? "must be a full https:// address, without credentials, a port or spaces"
+            : schema.pattern === A2UI_VISIBLE_TEXT_PATTERN
+              ? "needs text a reader can see"
+              : schema.pattern === A2UI_LANGUAGE_TAG_PATTERN
+                ? 'needs a language tag such as "en" or "pt-BR"'
+                : `must match ${schema.pattern}`;
         report({
           path,
           code: "invalid-value",
-          message: `must match ${schema.pattern}; got ${JSON.stringify(value)}`,
+          message: `${wanted}; got ${JSON.stringify(value)}`,
         });
       } else checkLength(value, schema.maxLength, path, report);
       break;
@@ -422,7 +476,7 @@ function checkValue(
       }
       const { properties, additionalProperties } = schema;
       if (!properties && !additionalProperties) break;
-      const fields: Sink = { ...sink, page: namedPage(properties ?? {}, value) };
+      const fields: Sink = { ...sink, beside: namedBeside(properties ?? {}, value) };
       // A closed set of named sub-fields (e.g. `{ aspect }` / `{ base, medium?, narrow? }`)
       // — an unlisted key is refused, same as the surface's own
       // `additionalProperties: false` — unless the schema types its open keys.
@@ -551,6 +605,9 @@ function checkSlot(
   );
 }
 
+/** The landmarks of a document that occur once. They belong to its frame, never to a block. */
+const FRAME_ROLES = ["banner", "navigation", "main", "contentinfo"];
+
 function checkNode(
   node: unknown,
   path: string,
@@ -627,9 +684,18 @@ function checkNode(
         });
       }
     }
+    for (const [name, { requiredUnless: unless }] of Object.entries(entry.props)) {
+      if (unless === undefined || props?.[name] !== undefined || props?.[unless] === true) continue;
+      report({
+        path: `${path}.props.${name}`,
+        code: "missing-prop",
+        message: `"${node.type}" requires "${name}", unless "${unless}" is true`,
+      });
+    }
+    if (entry.binding) checkBinding(node.type, entry.binding, props ?? {}, path, report);
     if (props) {
-      const page = namedPage(entry.props, props);
-      const sink: Sink = { report, warn, errors, warnings, catalog, node: path, found, page };
+      const beside = namedBeside(entry.props, props);
+      const sink: Sink = { report, warn, errors, warnings, catalog, node: path, found, beside };
       for (const [name, value] of Object.entries(props)) {
         const slot = own(slots, name);
         if (slot) {
@@ -654,6 +720,15 @@ function checkNode(
           continue;
         }
         if (schema.deprecated) warnDeprecated(name, schema, `${path}.props.${name}`, warn);
+        if (name === "role" && typeof value === "string") {
+          const landmark = value.split(/\s+/).find((role) => FRAME_ROLES.includes(role));
+          if (landmark !== undefined)
+            warn({
+              path: `${path}.props.role`,
+              code: "stray-landmark",
+              message: `"${landmark}" is a landmark of the whole document: leave it to the frame around the content`,
+            });
+        }
         checkValue(value, schema, `${path}.props.${name}`, sink, inside);
       }
     }
@@ -722,7 +797,8 @@ function checkReferences(
   const refused = new Set(errors.map((e) => e.path));
   const pages = new Map(context.pages.map((page) => [page.id, page]));
   const here = new Set(ids.map(({ id }) => id));
-  for (const { kind, value, page, path, node } of refs) {
+  for (const { kind, value, beside, path, node } of refs) {
+    const { page, table } = beside;
     if (refused.has(path)) continue;
     const name = show(value);
     const missing = (message: string) =>
@@ -731,6 +807,17 @@ function checkReferences(
       if (!pages.has(value)) missing(`the site has no page ${name}`);
     } else if (kind === "asset") {
       if (!own(context.assets, value)) missing(`there is no asset ${name}`);
+    } else if (kind === "table") {
+      if (!own(context.tables ?? {}, value)) missing(`there is no table ${name}`);
+    } else if (kind === "view") {
+      // Like an anchor: a table that does not exist is reported itself.
+      const target = typeof table === "string" ? own(context.tables ?? {}, table) : undefined;
+      if (table === undefined || (target && !target.views?.includes(value)))
+        missing(
+          table === undefined
+            ? `the view ${name} needs a table beside it`
+            : `table ${show(table)} has no view ${name}`,
+        );
     } else if (page === undefined || page === context.currentPage) {
       if (!here.has(value)) missing(`no element on this page has the id ${name}`);
     } else {
@@ -863,6 +950,8 @@ export function validateA2uiSurface(
   }
   if (roots) checkIds(found, errors);
   if (context) checkReferences(found, context, errors);
+  // A tree that is too deep, or contains itself, may not be walked again.
+  if (!errors.some((e) => e.code === "too-deep")) warnings.push(...pageFindings(input, catalog));
   const references = status(Boolean(context));
   const spec = input as unknown as A2uiSurfaceSpec;
   return errors.length

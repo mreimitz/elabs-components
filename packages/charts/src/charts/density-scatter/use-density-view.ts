@@ -15,7 +15,7 @@
  */
 
 import { useCallback, useEffect, useRef } from "react";
-import { useReducedMotion } from "@elabs-ai/components-tokens";
+import { useReducedMotion } from "../use-reduced-motion";
 import { useControllableState } from "@elabs-ai/components-ui";
 import type { DensityPlotBox, DensityView } from "./types";
 

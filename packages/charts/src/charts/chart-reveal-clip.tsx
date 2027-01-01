@@ -3,7 +3,7 @@
 import type { RefObject } from "react";
 import { useEffect, useState } from "react";
 import type { Transition } from "motion/react";
-import { useReducedMotion } from "@elabs-ai/components-tokens";
+import { useReducedMotion } from "./use-reduced-motion";
 import { motion, useInView } from "motion/react";
 import { type ChartRevealOn, clipRevealTransition } from "./animation";
 

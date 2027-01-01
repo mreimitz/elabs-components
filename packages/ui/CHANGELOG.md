@@ -1,5 +1,43 @@
 # @elabs-ai/components-ui
 
+## 6.4.0
+
+### Patch Changes
+
+- @elabs-ai/components-tokens@6.4.0
+
+## 6.3.0
+
+### Minor Changes
+
+- 481210a: A block of a stored page can name a table of the host application instead of holding its rows. `AutoChart` in the `site-safe` profile takes a `binding` (`table`, `view`, `columns`, `sort`, `limit`) beside `spec`, in place of `spec.data`. Having both is a `binding-conflict`.
+  - `resolveBindings(tree, catalog, resolver, { context })` returns a copy of the tree with the rows inline. The host implements the resolver; no component fetches. What it returns is checked and stays plain text. Equal bindings are asked for once. A block that fails keeps its `binding`, with an error that has its path.
+  - `A2uiSurface` draws a block without its rows as loading while `isStreaming` is set, and as unavailable after that (new message key `ai.a2ui.dataUnavailable`).
+  - A host type of `defineSiteProfile` takes a binding with `binding: { rows, columns, fields }`. Named formats such as `currency:EUR` become the structured column format.
+  - The validator's `context` takes `tables`, and reports `unknown-table` and `unknown-view`.
+  - `diffA2uiProfiles` judges bindings too: a block that gains one while its inline data stays valid is a minor change, and one that loses it is a breaking one.
+
+- 36528af: `Wizard`, `TagInput` and `NumberInput` keep what the user enters.
+  - `Wizard`: an inline `validate` no longer moves focus out of the field on every keystroke. The step takes focus only when the active step changes, so it no longer takes focus on page load.
+  - `TagInput`: pasting `a,b,c,` adds all three tags in one `onValueChange` call. With `name` set, a form now submits one entry per tag; before, it submitted the text still being typed and no tags. Text still in the draft at submit is not submitted unless `addOnBlur` is set, and an empty tag list submits no key under `name`.
+  - `NumberInput`: typed decimals are no longer rounded to the step, so `2.5` stays `2.5` with the default step. A field that relied on the default `step={1}` for whole numbers should set the new `precision={0}`. Without `precision`, the value is rounded to what `formatOptions` can show.
+  - `NumberInput`: it reads back its own percent, currency and unit text. A percent field now takes `60` or `60%` as `0.6`; before, `60` became `6,000%`.
+  - `NumberInput`: leaving the field calls `onValueChange` only when the value changed.
+
+- 2ede10b: `SurfaceTour` tabs take a `hintClassName` that moves the tab's one-time hint when the surface has controls or text in the default top end corner, for example `hintClassName: "top-auto bottom-3"`. The default position is unchanged.
+
+### Patch Changes
+
+- 46d4da4: `AffordanceHint` (and `SurfaceTour`'s `hint`) now starts its delay when the hint's corner is on screen instead of when it mounts, so a hint below the fold is no longer used up unseen. Scrolling away before the delay ends starts the wait over. Without `IntersectionObserver` it still counts from mount.
+- 2e243d4: `CommandTrigger` no longer causes a hydration error when the server runs on another platform than the reader: server HTML shows Ctrl K, and an Apple device switches to ⌘ K right after hydration. Its default label, the default text of `SkipLink` and the description of a narrow `ContextRail` now come from `LocaleProvider` (`ui.commandTrigger.label`, `ui.skipLink.label`, `ui.contextRail.description`).
+- 98d3ba9: `MetricCard`: in a tile too narrow for both, the delta moves below the value in one piece. Before, it broke in the middle or lost its last character at the card's edge. Comparison chips that do not fit side by side now wrap to the next line instead of covering each other's figures.
+- 3214045: `NavigationMenu`: triggers and links styled with `navigationMenuTriggerStyle()` no longer paint a filled plate at rest, so they match ghost buttons on any surface. The hover, focus and open fills are unchanged. A link marked `active` now shows a bar under its label, so the current page can be told apart without colour.
+- 9ca43dc: The default placeholders of the web preview address field and the microphone search end in a real ellipsis ("…") instead of three dots.
+- cc349cd: `ThemeProvider` no longer crashes where browser storage is blocked, `SidebarMenuSkeleton` renders the same width on server and client, and `PromptInput` now calls `onError` once per reason, also when only part of a batch is rejected, without leaking blob URLs under StrictMode. One batch can therefore produce several `onError` calls, and a call no longer means the whole batch was dropped; the two messages now read “Files of an unsupported type were not added.” and “Files over the maximum size were not added.”
+- 8469dcd: The mobile `Sidebar` menu closes on the first Escape. `SidebarMenuButton`'s `tooltip` now opens only while the desktop rail is collapsed; before, it opened invisibly and took the first Escape.
+- Updated dependencies [cc349cd]
+  - @elabs-ai/components-tokens@6.3.0
+
 ## 6.2.0
 
 ### Minor Changes
