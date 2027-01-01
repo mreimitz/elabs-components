@@ -299,3 +299,12 @@ test(`merged text = the document on screen, for ${RUNS} random documents and edi
   expect(cases).toBeGreaterThan(RUNS * 0.7);
   expect(failures.length, failures.slice(0, 8).join("\n\n")).toBe(0);
 }, 120_000);
+
+test("a directive shown as its source text stays deleted when the user deletes it (#688)", () => {
+  const source = "body\n\n::::card\nkeep me\n\n:::broken\nhidden\n:::\n::::\n";
+  const doc = load(source);
+  const unloaded = editor.action((ctx) => ctx.get(unloadedSource.key));
+  expect(doc.textBetween(0, doc.content.size)).toContain("body");
+  expect(screen(source)).toContain("hidden");
+  expect(mergeNormalizedEdit(source, write(doc), "body\n", unloaded)).toBe("body\n");
+});

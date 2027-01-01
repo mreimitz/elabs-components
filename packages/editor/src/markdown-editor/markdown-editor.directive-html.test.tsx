@@ -8,7 +8,12 @@ import { MarkdownEditor, type MarkdownEditorHandle } from "./markdown-editor";
 import { waitForPendingMilkdownTeardown } from "./milkdown-react/use-get-editor";
 import { MarkdownWorkspace, type MarkdownWorkspaceHandle } from "../markdown-workspace";
 
-vi.mock("monaco-editor", () => ({ editor: {}, KeyMod: {}, KeyCode: {} }));
+// The workspace reads the key codes of its shortcuts; its source editor never opens here.
+vi.mock("monaco-editor", () => {
+  const letters = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((letter, i) => [`Key${letter}`, 31 + i]);
+  const KeyCode = { Slash: 85, ...Object.fromEntries(letters) };
+  return { editor: {}, KeyMod: { CtrlCmd: 2048, Shift: 1024, Alt: 512, WinCtrl: 256 }, KeyCode };
+});
 
 // Content the parser cannot build, which no markdown produces today: "throws!"
 // becomes a node nothing handles, "drops!" bare text where only blocks fit, and
