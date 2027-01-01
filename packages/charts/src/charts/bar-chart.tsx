@@ -1303,8 +1303,14 @@ const ChartCore = memo(function ChartCore({
   const primaryYScale = getPrimaryYScale(yScales, valueScale);
 
   // The zero baseline in plot pixels, on whichever axis carries the value —
-  // used by the zero-line hairline below.
-  const zeroBaselineVertical = primaryYScale(0) ?? innerHeight;
+  // used by the zero-line hairline below. With no bar on the left axis the
+  // primary scale is an empty placeholder (0–100), so the line reads the axis
+  // of the first bar instead (issue 686).
+  const barAxisIds = lines.map((line) => normalizeYAxisId(line.yAxisId));
+  const zeroLineAxisId = barAxisIds.includes(DEFAULT_Y_AXIS_ID)
+    ? DEFAULT_Y_AXIS_ID
+    : (barAxisIds[0] ?? DEFAULT_Y_AXIS_ID);
+  const zeroBaselineVertical = (yScales[zeroLineAxisId] ?? primaryYScale)(0) ?? innerHeight;
   const zeroBaselineHorizontal = valueScale(0) ?? 0;
   const showZeroLine = zeroLineSetting ?? hasNegativeValues;
 
