@@ -438,9 +438,7 @@ test.each([
   expect(onChange.mock.lastCall?.[0]).toBe(`Z${source}`);
 });
 
-test("an edit right beside a directive the editor fails to load keeps the directive (#688)", async () => {
-  // Milkdown logs the block it skips.
-  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+test("an edit right beside a directive with raw HTML keeps the directive (#688)", async () => {
   const ref = createRef<MarkdownWorkspaceHandle>();
   const onChange = vi.fn();
   const source = "Before\n\n:::panel\nkeep me\n<div>hi</div>\n:::\n\nAfter\n";
@@ -452,7 +450,6 @@ test("an edit right beside a directive the editor fails to load keeps the direct
   act(() => ref.current!.insertAtCursor("X"));
   await waitFor(() => expect(onChange).toHaveBeenCalled());
   expect(onChange.mock.lastCall?.[0]).toBe(`X${source}`);
-  error.mockRestore();
 });
 
 // ---------------------------------------------------------------------------
@@ -559,29 +556,25 @@ test("#689 unmounting before the editor is ready is silent", async () => {
 
 const PANEL = ":::panel\nkeep me\n<div>hi</div>\n:::\n";
 
+// Until #688 the editor could not load this panel, and an edit moved it out of the
+// block around it. Blocks that still do not load: markdown-editor.directive-html.test.tsx.
 test.each([
+  ["a container", `::::card\nbody\n\n${PANEL}::::\n\nend\n`],
+  // The editor spells an edited list its own way: `*`, and loose throughout.
   [
-    "a container",
-    `::::card\nbody\n\n${PANEL}::::\n\nend\n`,
-    `::::card\nXbody\n::::\n\n${PANEL}\nend\n`,
+    "a list",
+    `- body\n\n${PANEL.replace(/^(?=.)/gm, "  ")}- two\n`,
+    `* Xbody\n\n${PANEL.replace(/^(?=.)/gm, "  ")}\n* two\n`,
   ],
-  ["a list", `- body\n\n${PANEL.replace(/^(?=.)/gm, "  ")}- two\n`, `* Xbody\n\n* two\n\n${PANEL}`],
   [
     "a container with a <br>",
     `:::::card\nbody\n\n::::note\nkeep me\n\n<div>hi</div>\n::::\n\n::::note\na<br>b\n::::\n:::::\n`,
-    `:::::card\nXbody\n\n::::note\na<br>b\n::::\n:::::\n\n::::note\nkeep me\n\n<div>hi</div>\n::::\n`,
   ],
-  [
-    "a file with a byte order mark",
-    `\uFEFF:::::card\nbody\n\n${PANEL}:::::\n`,
-    `\uFEFF:::::card\nXbody\n:::::\n\n${PANEL}`,
-  ],
+  ["a file with a byte order mark", `\uFEFF:::::card\nbody\n\n${PANEL}:::::\n`],
   ["a file with a <br>", `body<br>two\n\n${PANEL}`, `Xbodytwo\n\n${PANEL}`],
 ])(
-  "#684 an edit in %s keeps the directive the editor fails to load",
-  async (_, source, expected) => {
-    // Milkdown logs the block it skips.
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  "#684 an edit in %s keeps the directive with raw HTML in place",
+  async (_, source, expected = source.replace("body", "Xbody")) => {
     const ref = createRef<MarkdownWorkspaceHandle>();
     const onChange = vi.fn();
     const { container } = render(
@@ -593,11 +586,10 @@ test.each([
       />,
     );
     await waitFor(() => expect(container.querySelector(".ProseMirror")).toHaveTextContent("body"));
-    expect(container.querySelector(".ProseMirror")).not.toHaveTextContent("keep me");
+    expect(container.querySelector(".ProseMirror")).toHaveTextContent("keep me");
     act(() => ref.current!.insertAtCursor("X"));
     await waitFor(() => expect(onChange).toHaveBeenCalled());
     expect(onChange.mock.lastCall?.[0]).toBe(expected);
-    error.mockRestore();
   },
 );
 
@@ -659,6 +651,64 @@ test("#684 text typed right before an outside value arrives goes to onChange fir
   await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
   expect(onChange).toHaveBeenCalledTimes(1);
 });
+
+// The usual host: one workspace without a `key` for every file.
+test.each([
+  ["on its own", false, "wysiwyg"],
+  ["in StrictMode", true, "wysiwyg"],
+  ["together with a mode switch", false, "source"],
+] as const)(
+  "#684 switching files right after typing saves the edit to its own file, %s",
+  async (_, strict, nextMode) => {
+    const ref = createRef<MarkdownWorkspaceHandle>();
+    const save = vi.fn();
+    const files = { a: PLAN, b: "Beta\n\nbody\n" };
+    function Host({ id, mode }: { id: "a" | "b"; mode: "wysiwyg" | "source" }) {
+      const [docs, setDocs] = useState(files);
+      return (
+        <MarkdownWorkspace
+          ref={ref}
+          mode={mode}
+          value={docs[id]}
+          onChange={(next) => {
+            save(id, next);
+            setDocs((all) => ({ ...all, [id]: next }));
+          }}
+        />
+      );
+    }
+    const { rerender } = render(<Host id="a" mode="wysiwyg" />, { reactStrictMode: strict });
+    await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+    act(() => ref.current!.insertAtCursor("TYPED"));
+    rerender(<Host id="b" mode={nextMode} />);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(save.mock.calls).toEqual([["a", `TYPED${PLAN}`]]);
+
+    rerender(<Host id="b" mode="wysiwyg" />);
+    await waitFor(() => expect(screen.getByText("Beta")).toBeInTheDocument());
+    expect(screen.queryByText("TYPEDPlan")).toBeNull();
+    act(() => ref.current!.insertAtCursor("MORE"));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect(save.mock.lastCall?.[0]).toBe("b");
+    expect(save.mock.lastCall?.[1]).toContain("MORE");
+  },
+);
+
+test.each(["waiting", "unmounting"])(
+  "#684 a new onChange without a new value gets the pending edit (%s)",
+  async (how) => {
+    const ref = createRef<MarkdownWorkspaceHandle>();
+    const [first, second] = [vi.fn(), vi.fn()];
+    const props = { ref, mode: "wysiwyg" as const, value: PLAN };
+    const { rerender, unmount } = render(<MarkdownWorkspace {...props} onChange={first} />);
+    await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+    act(() => ref.current!.insertAtCursor("TYPED"));
+    rerender(<MarkdownWorkspace {...props} onChange={second} />);
+    if (how === "unmounting") unmount();
+    await waitFor(() => expect(second.mock.calls).toEqual([[`TYPED${PLAN}`]]));
+    expect(first).not.toHaveBeenCalled();
+  },
+);
 
 test("#684 a host that trims or formats the value does not move the caret", async () => {
   const ref = createRef<MarkdownWorkspaceHandle>();

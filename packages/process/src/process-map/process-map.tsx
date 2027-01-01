@@ -102,6 +102,17 @@ import {
 } from "../conformance-overlay/conformance-state";
 import { ConformanceStateMark } from "../conformance-overlay/conformance-legend";
 import {
+  activityDiff,
+  readDiff,
+  transitionDiff,
+  withActivityDiff,
+  withTransitionDiff,
+  type DiffReading,
+  type ProcessMapComparison,
+  type ProcessMapComparisonEntry,
+} from "../process-compare/diff-state";
+import { DiffStateMark } from "../process-compare/diff-legend";
+import {
   abstractObjectCentricGraph,
   objectCentricProcessGraph,
   objectTypeColorScale,
@@ -136,6 +147,7 @@ import {
   ProcessMapHoverContext,
   type ProcessMapHoverState,
 } from "./process-map-context";
+import { ProcessMapViewportBridge } from "./process-map-viewport";
 import {
   PROCESS_MAP_NODE_MOTION_CLASS,
   useProcessLayout,
@@ -246,6 +258,15 @@ export interface ProcessMapProps extends Omit<HTMLAttributes<HTMLDivElement>, "o
    * for today's map, unchanged. Usually reached through `ConformanceOverlay`.
    */
   conformance?: ConformanceResult;
+  /**
+   * A comparison of two graphs to mark on the map (RM-064), where `graph` is their union.
+   * Every node and edge it names carries `data-diff-state="common" | "aOnly" | "bOnly"`: a
+   * glyph plus an outline (nodes) or a line body (edges), the state's words and the change in
+   * the accessible name, and two columns in the table twin. Takes precedence over
+   * `conformance`. Usually reached through `ProcessCompare`. Omit for the map unchanged.
+   * Ignored with `objectCentric`, which draws one line per object type.
+   */
+  comparison?: ProcessMapComparison;
   /**
    * Object-centric — RM-066. An object-centric graph (`discoverObjectCentricGraph`, e.g.
    * over `fromOcel(…).logs`) to draw instead of `graph`/`log` — mutually exclusive with
@@ -366,6 +387,7 @@ export function ProcessMap({
   loading = false,
   colorScale,
   conformance,
+  comparison: comparisonProp,
   objectCentric,
   objectCentricLabels = OBJECT_CENTRIC_MAP_DEFAULT_LABELS,
   label,
@@ -379,7 +401,7 @@ export function ProcessMap({
   // Every user-visible string on this surface goes through the locale seam (ADR 0017);
   // the table twin's headers especially, since that table IS the accessible reading of
   // the canvas — an untranslated header leaves numbers with no measure name.
-  const { t } = useLocale();
+  const { t, formatNumber } = useLocale();
   const mapLabel = label ?? t("process.map.label");
   // The State column's own cell text (#413 review, PRRT_kwDOT6D7ts6gJX2C) — `map-model.ts`
   // has no locale seam of its own, so the render site resolves
@@ -396,6 +418,8 @@ export function ProcessMap({
   // Object-centric — RM-066: abstract per type, flatten for layout, colour from the FULL
   // graph so a type keeps its swatch while the reader abstracts.
   const objectCentricView = useObjectCentricView(objectCentric, abstraction);
+  // A comparison counts one line per pair of activities; here each object type has its own.
+  const comparison = objectCentricView ? undefined : comparisonProp;
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
     if (objectCentric && (graph || log)) {
@@ -537,9 +561,24 @@ export function ProcessMap({
 
   const layoutKey = `${structureKey}::${sizeKey}${typedKey}`;
 
+  const readingOf = useCallback(
+    (entry: ProcessMapComparisonEntry | undefined): DiffReading | undefined =>
+      entry && comparison ? readDiff(entry, comparison, t, formatNumber) : undefined,
+    [comparison, t, formatNumber],
+  );
+  // ELK keeps room for the label pills, so it has to see the change a comparison adds to them.
+  const layoutEdges = useMemo(() => {
+    const source = typedEdges ?? firstPass?.edges ?? EMPTY_EDGES;
+    if (!comparison) return source;
+    return source.map((edge) => {
+      const diff = readingOf(transitionDiff(comparison, edge.source, edge.target));
+      return diff ? withTransitionDiff(edge, diff) : edge;
+    });
+  }, [typedEdges, firstPass, comparison, readingOf]);
+
   const layout: UseProcessLayoutResult = useProcessLayout({
     nodes: layoutNodes,
-    edges: typedEdges ?? firstPass?.edges ?? EMPTY_EDGES,
+    edges: layoutEdges,
     structureKey: layoutKey,
     direction,
     layoutEngine,
@@ -586,16 +625,22 @@ export function ProcessMap({
   // A decoration AFTER the model and the layout, never an input to either: switching the
   // reference model re-inks nodes and edges without re-deriving a metric or moving a node.
   const conformanceStates = useMemo(
-    () => (conformance ? resolveConformanceStates(conformance) : null),
-    [conformance],
+    () => (conformance && !comparison ? resolveConformanceStates(conformance) : null),
+    [conformance, comparison],
   );
-  const canvasNodes = useMemo(
-    () =>
-      conformanceStates
-        ? positionedNodes.map((node) => withActivityConformance(node, conformanceStates))
-        : positionedNodes,
-    [positionedNodes, conformanceStates],
-  );
+  // ── Comparison (RM-064) ───────────────────────────────────────────────────
+  // The same seam: a decoration after the model and the layout.
+  const canvasNodes = useMemo(() => {
+    if (comparison) {
+      return positionedNodes.map((node) => {
+        const diff = readingOf(activityDiff(comparison, node.id));
+        return diff ? withActivityDiff(node, diff) : node;
+      });
+    }
+    return conformanceStates
+      ? positionedNodes.map((node) => withActivityConformance(node, conformanceStates))
+      : positionedNodes;
+  }, [positionedNodes, conformanceStates, comparison, readingOf]);
   // Where the process begins: a clamped opening fit keeps these in view on BOTH axes — in a
   // left-to-right layout the first rank sits at mid-height, not in the top-left corner.
   const startNodeIds = useMemo(
@@ -616,13 +661,17 @@ export function ProcessMap({
       }),
     [model, layout.edgeRoutes],
   );
-  const canvasEdges = useMemo(
-    () =>
-      conformanceStates
-        ? routedEdges.map((edge) => withTransitionConformance(edge, conformanceStates))
-        : routedEdges,
-    [routedEdges, conformanceStates],
-  );
+  const canvasEdges = useMemo(() => {
+    if (comparison) {
+      return routedEdges.map((edge) => {
+        const diff = readingOf(transitionDiff(comparison, edge.source, edge.target));
+        return diff ? withTransitionDiff(edge, diff) : edge;
+      });
+    }
+    return conformanceStates
+      ? routedEdges.map((edge) => withTransitionConformance(edge, conformanceStates))
+      : routedEdges;
+  }, [routedEdges, conformanceStates, comparison, readingOf]);
 
   // ── Hover ─────────────────────────────────────────────────────────────────
   const [hover, setHover] = useState<ProcessMapHoverState>(EMPTY_PROCESS_MAP_HOVER);
@@ -800,6 +849,19 @@ export function ProcessMap({
     );
   }
 
+  const fitKey = `${layoutKey}::${direction}::${layout.layoutRuns}::${refitKey ?? ""}`;
+
+  /** The comparison's two cells for one table row. */
+  const diffCells = (entry: ProcessMapComparisonEntry | undefined) => {
+    const diff = readingOf(entry);
+    return (
+      <>
+        <TableCell>{diff ? <DiffStateMark state={diff.state} word={diff.word} /> : null}</TableCell>
+        <TableCell className="tabular-nums">{diff?.changeText ?? "—"}</TableCell>
+      </>
+    );
+  };
+
   const filterMenu = (
     <DropdownMenu
       // NOT modal: a modal Radix menu calls `hideOthers`, which stamps `aria-hidden` on
@@ -938,6 +1000,14 @@ export function ProcessMap({
               {conformanceStates ? (
                 <TableHead scope="col">{CONFORMANCE_STATE_DEFAULT_LABELS.column}</TableHead>
               ) : null}
+              {comparison ? (
+                <>
+                  <TableHead scope="col">{t("process.compare.legendTitle")}</TableHead>
+                  <TableHead scope="col">
+                    {t("process.compare.columnChange", { label: comparison.aLabel })}
+                  </TableHead>
+                </>
+              ) : null}
               {objectCentricView ? (
                 <TableHead scope="col">{objectCentricLabels.columnObjectTypes}</TableHead>
               ) : null}
@@ -951,6 +1021,7 @@ export function ProcessMap({
                 data-conformance={
                   conformanceStates ? activityConformance(conformanceStates, row.id) : undefined
                 }
+                data-diff-state={comparison ? activityDiff(comparison, row.id)?.state : undefined}
                 // Complementary, colour-only styling hook (step 4): the real channel is the
                 // State cell's text below, which fires for `selected` AND `excluded`; this
                 // only lights up `TableRow`'s existing `data-[state=selected]:bg-accent`.
@@ -970,6 +1041,7 @@ export function ProcessMap({
                     <ConformanceStateMark state={activityConformance(conformanceStates, row.id)} />
                   </TableCell>
                 ) : null}
+                {comparison ? diffCells(activityDiff(comparison, row.id)) : null}
                 {objectCentricView ? <TableCell>{row.objectTypes}</TableCell> : null}
               </TableRow>
             ))}
@@ -994,6 +1066,14 @@ export function ProcessMap({
               {conformanceStates ? (
                 <TableHead scope="col">{CONFORMANCE_STATE_DEFAULT_LABELS.column}</TableHead>
               ) : null}
+              {comparison ? (
+                <>
+                  <TableHead scope="col">{t("process.compare.legendTitle")}</TableHead>
+                  <TableHead scope="col">
+                    {t("process.compare.columnChange", { label: comparison.aLabel })}
+                  </TableHead>
+                </>
+              ) : null}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -1005,6 +1085,9 @@ export function ProcessMap({
                   conformanceStates
                     ? transitionConformance(conformanceStates, row.source, row.target)
                     : undefined
+                }
+                data-diff-state={
+                  comparison ? transitionDiff(comparison, row.source, row.target)?.state : undefined
                 }
                 data-state={row.selectionState === "selected" ? "selected" : undefined}
               >
@@ -1025,6 +1108,7 @@ export function ProcessMap({
                     />
                   </TableCell>
                 ) : null}
+                {comparison ? diffCells(transitionDiff(comparison, row.source, row.target)) : null}
               </TableRow>
             ))}
           </TableBody>
@@ -1065,7 +1149,7 @@ export function ProcessMap({
             // change (or a direction flip) genuinely moves the picture and has to be
             // re-framed; a metric switch is a cache hit, leaves this key alone, and must
             // NOT yank the viewport out from under the reader.
-            fitViewKey={`${layoutKey}::${direction}::${layout.layoutRuns}::${refitKey ?? ""}`}
+            fitViewKey={fitKey}
             fitViewKeyOptions={fitViewOptions}
             fitViewAnchorNodeIds={startNodeIds}
             minZoom={MIN_ZOOM}
@@ -1077,7 +1161,11 @@ export function ProcessMap({
             // before the first node in the shipped fixture. Keys pressed on the pill still
             // reach this component through `ProcessMapEdgeKeyContext`.
             edgesFocusable={false}
-            className={PROCESS_MAP_NODE_MOTION_CLASS}
+            className={cn(
+              PROCESS_MAP_NODE_MOTION_CLASS,
+              // A comparison's pills carry the state, so a card never lies over one.
+              comparison && "[&_[class*=edgelabel-renderer]]:z-10",
+            )}
             aria-label={mapLabel}
             onNodeClick={(_event, node) =>
               applySelection(
@@ -1110,6 +1198,7 @@ export function ProcessMap({
                 bottom corner so a pannable/zoomable minimap never sits on top of them
                 (#350). The top rail (legend + filter trigger) already owns the top. */}
             <ZoomControls position="bottom-left" />
+            <ProcessMapViewportBridge fitKey={fitKey} />
             {showMiniMap ? <FlowMiniMap pannable zoomable /> : null}
           </CanvasShell>
         </ProcessMapEdgeKeyContext>

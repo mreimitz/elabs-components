@@ -64,7 +64,7 @@ export const Default: Story = {
     </Drawer>
   ),
   // Opens the drawer (portalled to body), confirms the title and description
-  // are visible, then presses Escape to dismiss it.
+  // are visible, presses Escape to dismiss it, then reopens it.
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /open drawer/i }));
     const body = within(canvasElement.ownerDocument.body);
@@ -72,5 +72,9 @@ export const Default: Story = {
     await waitFor(() => expect(within(drawer).getByText("Confirm")).toBeVisible());
     await waitFor(() => expect(within(drawer).getByText("Swipe down to dismiss.")).toBeVisible());
     await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
+    // Reopen and stay open, so the axe run after the play checks the contents.
+    await userEvent.click(canvas.getByRole("button", { name: /open drawer/i }));
+    await waitFor(() => expect(body.getByText("Confirm")).toBeVisible());
   },
 };

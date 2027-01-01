@@ -6,7 +6,7 @@
 
 A website gets its frame from the library. New in `@elabs-ai/components-ui`, for use in a `SiteShell`:
 
-- `SiteHeader` and `SiteNav`: brand, links or groups of links, and up to two actions. `current` marks the open page with `aria-current="page"`. Where the bar is too narrow, CSS moves the links into a menu that works by keyboard. New message keys `ui.siteNav.label` and `ui.siteNav.openMenu`.
+- `SiteHeader` and `SiteNav`: brand, links or groups of links, and up to two actions. `current` marks the open page with `aria-current="page"`. Where the bar is too narrow, CSS moves the links into a menu. Groups and the menu are native `<details>`: every link is in static HTML, and they open without JavaScript. New message keys `ui.siteNav.label` and `ui.siteNav.openMenu`.
 - `SiteFooter`: name, columns of links, and a row for legal links and a note. It has no state; its static HTML is complete.
 - `Section`: a band of a page with an optional header, four grounds (`tone`), three widths and three spacings.
 - In a `SiteShell`, `<main>`, a `Section` with an `id` and the elements of a stored page stop below a sticky header when a link leads to them. A `scroll-mt-*` of your own still wins.

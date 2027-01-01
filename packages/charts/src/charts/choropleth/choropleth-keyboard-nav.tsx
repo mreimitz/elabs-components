@@ -31,6 +31,7 @@
  */
 
 import { useCallback, useRef } from "react";
+import { useChartLocale } from "../chart-locale";
 import type { ChoroplethFeature } from "./choropleth-context";
 import { useChoroplethInteraction, useChoroplethStable } from "./choropleth-context";
 
@@ -64,6 +65,7 @@ export function ChoroplethKeyboardNav({
   valueLabel = "Value",
 }: ChoroplethKeyboardNavProps) {
   const { features } = useChoroplethStable();
+  const { formatNumber } = useChartLocale();
   const { focusedFeatureIndex, setFocusedFeatureIndex, setHoveredFeatureIndex, setTooltipData } =
     useChoroplethInteraction();
 
@@ -159,7 +161,11 @@ export function ChoroplethKeyboardNav({
           : (feature.properties?.name ?? `Feature ${index + 1}`);
 
         const rawValue = getFeatureValue?.(feature, index);
-        const valueStr = rawValue !== undefined ? `${valueLabel}: ${rawValue}` : undefined;
+        const valueText =
+          typeof rawValue === "number"
+            ? formatNumber(rawValue, { maximumFractionDigits: 6 })
+            : rawValue;
+        const valueStr = valueText !== undefined ? `${valueLabel}: ${valueText}` : undefined;
 
         const accessibleName = valueStr ? `${name}, ${valueStr}` : name;
         const isActive = focusedFeatureIndex === index;

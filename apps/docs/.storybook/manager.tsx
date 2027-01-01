@@ -6,24 +6,35 @@ import { addons, types, useChannel, useGlobals, useParameter } from "storybook/m
 import { create } from "storybook/theming";
 import { inject } from "@vercel/analytics";
 
+import { showReleaseChanges } from "./release-status";
 import {
   THEME_FAMILIES_EVENT,
   findFamily,
   type ToolbarScheme,
   type ToolbarThemeFamily,
 } from "./theme-toolbar";
+import { RELEASE_NOTES_URL, versionLabel } from "./version-label.mjs";
 
 // Brand the Storybook manager (sidebar header / loading screen) with the brand-ui
 // lockup instead of the default Storybook logo. The image is the same mark the
 // browser-tab favicon uses (apps/docs/public/brand-logo.svg) — a static asset,
 // served from staticDirs at the manager root, so `./brand-logo.svg` resolves the
 // same way `./brand-favicon.svg` does in main.ts's managerHead.
+//
+// The version sits beside it. Without `brandImage` and `brandUrl`, Storybook renders
+// `brandTitle` as HTML, which is what allows two links (styled in main.ts's managerHead).
+const version = versionLabel(
+  process.env.STORYBOOK_LIBRARY_VERSION ?? "",
+  process.env.STORYBOOK_UNRELEASED === "true",
+);
+const versionName = `${version.name}, release notes`;
 const managerTheme = create({
   base: "dark",
-  brandTitle: "brand-ui",
-  brandImage: "./brand-logo.svg",
-  brandUrl: "/",
-  brandTarget: "_self",
+  brandTitle: `<span class="brand-ui-brand">
+    <a href="/" target="_self"><img src="./brand-logo.svg" alt="brand-ui" /></a>
+    <a class="brand-ui-version" href="${RELEASE_NOTES_URL}" target="_blank" rel="noopener noreferrer" aria-label="${versionName}" title="${versionName}">${version.text}</a>
+  </span>`,
+  brandUrl: "",
   // The brand lime for the selected/active sidebar item, replacing Storybook's
   // default blue so the chrome reads on-brand. Hard-coded because the manager
   // renders outside the token stylesheet — keep it equal to --brand-mark-tail.
@@ -31,6 +42,7 @@ const managerTheme = create({
 });
 
 addons.setConfig({ theme: managerTheme });
+void showReleaseChanges().catch((error) => console.warn("No marks for recent changes:", error));
 
 // Storybook composes `document.title` as "<story> - <kind> ⋅ Storybook" and the
 // suffix is hard-coded (storybook/manager: getDescription), so the theme's

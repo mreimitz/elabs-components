@@ -42,7 +42,7 @@ import { ThemeProvider } from "@elabs-ai/components-tokens";
 
 ## What's in it
 
-272 exported components — including `ANALYTIC_DASH`, `ANALYTIC_INK`, `ANALYTIC_MUTED_INK`, `AnalyticSeriesLayer`, `ANNOTATION_ANCHORS`.
+275 exported components — including `ANALYTIC_DASH`, `ANALYTIC_INK`, `ANALYTIC_MUTED_INK`, `AnalyticSeriesLayer`, `ANNOTATION_ANCHORS`.
 
 Don't guess the API — ask the CLI:
 
@@ -80,10 +80,31 @@ MIT
 
 `AutoChart` renders a serializable `ChartSpec` — the shape an LLM tool-call
 emits. Every field is documented where it is declared, with a "when to use"
-paragraph an agent can act on:
+paragraph an agent can act on. Most specs are flat (`data`, `x`, `series`) and may
+leave `type` out. A sankey, a network and a tree are made of connections, so they
+name their `type` and carry their own fields (`nodes` and `links`, or rows with
+`idKey` and `parentKey`); `validateChartSpec` reports a missing node, a duplicate
+id or a loop.
+
+These three are laid out in one go, so each has a largest size. Past it,
+`validateChartSpec` reports `too-large` and `AutoChart` draws its fallback:
+
+| Spec                              | Most nodes | Most links |
+| --------------------------------- | ---------- | ---------- |
+| `sankey`                          | 200        | 400        |
+| `network`, `layout: "force"`      | 100        | 300        |
+| `network`, `"circular"` / `"arc"` | 500        | 1,000      |
+| `tree`                            | 1,000 rows | 200 levels |
+
+Their drawing code loads the first time `AutoChart` meets such a spec. To have it
+in the first load, import `SankeyChart`, `NetworkChart` or `TreeChart` directly. A script
+that renders one to HTML with `react-dom/server` inside `StaticChartPreviewProvider width={…}`
+awaits `preloadStructuredCharts()` first; without a `width` the HTML holds the loading box.
+
+Where to look:
 
 - **The type itself:** `packages/charts/src/auto-chart/chart-spec.ts` (`ChartSpec`,
-  `ChartType`, `AxisSpec`, `ChartLabelsSpec`, `FacetSpec`, …).
+  `AnyChartSpec`, `ChartType`, `AxisSpec`, `ChartLabelsSpec`, `FacetSpec`, …).
 - **From an install:** `pnpm exec brand-ui docs AutoChart` prints the live prop
   table and the full `ChartType` union from source — never guess a field name.
 - **Which field for which picture:** `skills/brand-ui/reference/chart-selection.md`
