@@ -2,6 +2,7 @@ import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AutoChart } from "../auto-chart/auto-chart";
 import { ChartFrame } from "../chart-frame/chart-frame";
+import { measureTitleVsTopTick } from "./axis-title.story-measure";
 import { Bar } from "./bar";
 import { BarChart } from "./bar-chart";
 import { BarXAxis } from "./bar-x-axis";
@@ -403,6 +404,12 @@ export const BarValueDomain: Story = {
   ),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(yLabels(canvasElement).at(-1)).toBe("100"));
+    // #515: "100" sits on the plot's top edge, right under the title.
+    await waitFor(() =>
+      expect(measureTitleVsTopTick(canvasElement)).toEqual([
+        { side: "left", overlap: 0, aboveChart: 0 },
+      ]),
+    );
     await expectKeyboardPath(
       canvasElement,
       "Visitors by region, scale from 0 to 100",
