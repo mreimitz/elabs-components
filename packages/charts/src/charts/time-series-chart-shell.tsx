@@ -676,6 +676,13 @@ export function TimeSeriesNavigatorHost({
   // `null` until the first zoom: the live region then mounts EMPTY on that
   // gesture's first frame, so its commit text is a change AT announces.
   const [zoomAnnouncement, setZoomAnnouncement] = useState<string | null>(null);
+  // Once the host moves the view (#678) the text would name a range no longer shown; what is
+  // shown then is named by `AutoChart`'s own region.
+  const [announcedMove, setAnnouncedMove] = useState(view?.moveId);
+  if (announcedMove !== view?.moveId) {
+    setAnnouncedMove(view?.moveId);
+    setZoomAnnouncement((prev) => prev && "");
+  }
   const describeWindow = useCallback(
     (w: NumericWindow) => {
       const step = times ? medianStep(times) : 0;

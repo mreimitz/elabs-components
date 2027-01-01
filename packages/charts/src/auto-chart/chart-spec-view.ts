@@ -11,6 +11,7 @@ import { type BarSort, orderBarRows } from "../charts/bar-stacking";
 import type { ChartDateOptions } from "../charts/chart-locale-tag";
 import {
   hasTimeOfDay,
+  isCalendarDay,
   isDateOnly,
   isInvalidDate,
   parseDateValue,
@@ -41,7 +42,6 @@ export const VIEW_TYPES: ReadonlySet<ChartType> = new Set([
 const VIEW_BAR_TYPES: ReadonlySet<ChartType> = new Set(["bar", "diverging-bar"]);
 
 const HALF_DAY_MS = 43_200_000;
-const DAY_MS = 86_400_000;
 
 /** The clock on the wall in `timeZone` at `time`, as if it were UTC. */
 function wallClock(time: number, timeZone: string): number {
@@ -62,32 +62,96 @@ function wallClock(time: number, timeZone: string): number {
   return Date.UTC(at("year"), at("month") - 1, at("day"), at("hour"), at("minute"), at("second"));
 }
 
-/**
- * The moment a stored edge stands for. A date without a time starts where the chart's days
- * start: at midnight in its `timeZone`, or the reader's own when it has none.
- */
-function edgeDate(text: string, timeZone: string | undefined): Date {
-  const local = parseDateValue(text);
-  if (!timeZone || !isDateOnly(text) || isInvalidDate(local)) return local;
-  const day = Date.UTC(local.getFullYear(), local.getMonth(), local.getDate());
-  const shifted = (time: number) => day - (wallClock(time, timeZone) - time);
-  // Twice: the clocks may change between UTC midnight and the zone's.
-  return new Date(shifted(shifted(day)));
+/** The first moment of a local `day` on the chart's clock: in its `timeZone`, else the reader's. */
+function dayStart(day: Date, timeZone: string | undefined): number {
+  if (!timeZone) return day.getTime();
+  const wanted = Date.UTC(day.getFullYear(), day.getMonth(), day.getDate());
+  const shifted = (time: number) => wanted - (wallClock(time, timeZone) - time);
+  // Twice: the clocks may change between UTC midnight and the zone's. Where they skip
+  // midnight the second step lands on the day before, and the first was right.
+  const once = shifted(wanted);
+  const twice = shifted(once);
+  return wallClock(twice, timeZone) < wanted ? once : twice;
 }
 
-const startsDay = (time: number, timeZone: string | undefined) =>
-  timeZone ? wallClock(time, timeZone) % DAY_MS === 0 : !hasTimeOfDay(time);
+function startsDay(time: number, timeZone: string | undefined): boolean {
+  if (!timeZone) return !hasTimeOfDay(time);
+  const wall = new Date(wallClock(time, timeZone));
+  const day = new Date(wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate());
+  return dayStart(day, timeZone) === time;
+}
+
+/** How a chart reads the dates of a stored window. */
+export interface ViewDates {
+  /** Every x value of the data is a day without a time. */
+  dateOnly?: boolean;
+  /** The time zone the chart prints in, when it has one. */
+  timeZone?: string;
+}
+
+/** Whether `text` is a date a window can start or end at; `2026-02-30` is none. */
+export function isViewDate(text: unknown): text is string {
+  if (typeof text !== "string" || !/^\d{4}(-|$)/.test(text)) return false;
+  if (/^\d{4}-\d{2}-\d{2}/.test(text) && !isCalendarDay(text.slice(0, 10))) return false;
+  return !isInvalidDate(parseDateValue(text));
+}
+
+/** The moment `text` stands for as the start of a window. */
+function startTime(text: string, { timeZone }: ViewDates): number {
+  const day = parseDateValue(text);
+  return isDateOnly(text) ? dayStart(day, timeZone) : day.getTime();
+}
+
+/**
+ * The moment `text` stands for as the end of a window. A date without a time is included in
+ * full: it ends with the last moment of the day, month or year it names, or at the last day it
+ * names where the data has whole days only.
+ */
+function endTime(text: string, { dateOnly, timeZone }: ViewDates): number {
+  const day = parseDateValue(text);
+  if (!isDateOnly(text)) return day.getTime();
+  const [year, month] = [day.getFullYear(), day.getMonth()];
+  const next = new Date(day);
+  if (text.length === 4) next.setFullYear(year + 1, 0, 1);
+  else if (text.length === 7) next.setFullYear(year, month + 1, 1);
+  else next.setDate(day.getDate() + 1);
+  if (dateOnly) return next.setDate(next.getDate() - 1);
+  next.setHours(0, 0, 0, 0);
+  return dayStart(next, timeZone) - 1;
+}
+
+/** A time window read, with the text of each edge; `null` when an edge is no date. */
+function readTimeWindow(
+  { from, to }: { from: string; to: string },
+  dates: ViewDates,
+): { start: number; end: number; from: string; to: string; reversed: boolean } | null {
+  if (!isViewDate(from) || !isViewDate(to)) return null;
+  const reversed = startTime(from, dates) > endTime(to, dates);
+  const [first, last] = reversed ? [to, from] : [from, to];
+  return {
+    start: startTime(first, dates),
+    end: endTime(last, dates),
+    from: first,
+    to: last,
+    reversed,
+  };
+}
+
+/** Whether the edges of `window` are the wrong way round; the chart swaps them. */
+export function isReversed(window: ChartSpecWindow, dates: ViewDates): boolean {
+  return window.kind === "index"
+    ? window.start > window.end
+    : readTimeWindow(window, dates)?.reversed === true;
+}
 
 /** A stored window as the charts take it; `null` when there is none or it cannot be read. */
 export function toNavigatorWindow(
   window: ChartSpecWindow | undefined,
-  timeZone?: string,
+  dates: ViewDates = {},
 ): NavigatorWindow | null {
   if (window?.kind === "time") {
-    if (typeof window.from !== "string" || typeof window.to !== "string") return null;
-    const start = edgeDate(window.from, timeZone);
-    const end = edgeDate(window.to, timeZone);
-    return isInvalidDate(start) || isInvalidDate(end) ? null : { kind: "time", start, end };
+    const read = readTimeWindow(window, dates);
+    return read && { kind: "time", start: new Date(read.start), end: new Date(read.end) };
   }
   if (window?.kind === "index" && Number.isFinite(window.start) && Number.isFinite(window.end)) {
     return { kind: "index", start: window.start, end: window.end };
@@ -104,25 +168,32 @@ export function windowKey(window: ChartSpecWindow | null | undefined): string {
 
 /**
  * A window the reader moved to, ready to store. In data of whole days (`dateOnly`) an edge goes
- * to the nearest day and is written as one, so it means that day in every time zone. An edge of
- * `stored` the reader left alone keeps its text.
+ * to the nearest day and is written as one, so it means that day in every time zone. An edge
+ * that is where one of the `known` windows has it keeps the text it has there.
  */
 export function toSpecWindow(
   window: NavigatorWindow,
-  dateOnly: boolean,
-  stored: ChartSpecWindow | undefined,
-  timeZone?: string,
+  dates: ViewDates,
+  known: readonly (ChartSpecWindow | undefined)[],
 ): ChartSpecWindow {
   if (window.kind === "index") return { kind: "index", start: window.start, end: window.end };
-  const known = stored?.kind === "time" ? [stored.from, stored.to] : [];
-  const edge = (date: Date, wholeDay: boolean) =>
-    known.find((text) => edgeDate(text, timeZone).getTime() === date.getTime()) ??
-    (wholeDay ? toLocalIsoDay(date.getTime() + HALF_DAY_MS) : date.toISOString());
-  const from = edge(window.start, dateOnly);
-  const to = edge(window.end, dateOnly);
-  return from === to
-    ? { kind: "time", from: edge(window.start, false), to: edge(window.end, false) }
-    : { kind: "time", from, to };
+  const texts = known.flatMap((stored) =>
+    stored?.kind === "time" ? (readTimeWindow(stored, dates) ?? []) : [],
+  );
+  // Zooming in and out again rounds: one millisecond off is the same edge.
+  const same = (time: number, date: Date) => Math.abs(time - date.getTime()) <= 1;
+  const edge = (date: Date, text: string | undefined, wholeDay: boolean) =>
+    text ?? (wholeDay ? toLocalIsoDay(date.getTime() + HALF_DAY_MS) : new Date(date).toISOString());
+  const knownFrom = texts.find((read) => same(read.start, window.start))?.from;
+  const knownTo = texts.find((read) => same(read.end, window.end))?.to;
+  const write = (wholeDay: boolean) => ({
+    kind: "time" as const,
+    from: edge(window.start, knownFrom, wholeDay),
+    to: edge(window.end, knownTo, wholeDay),
+  });
+  const days = write(dates.dateOnly === true);
+  // Two edges that round to one day would hold a single point.
+  return dates.dateOnly && days.from === days.to ? write(false) : days;
 }
 
 /** Whether `type` draws `rows` on a time axis; otherwise a window counts rows. */
@@ -145,7 +216,7 @@ export interface ViewRange {
  * panel's, in a facet); they are put in the order a bar chart draws them.
  */
 export function describeViewRange(
-  window: ChartSpecWindow | undefined,
+  window: NavigatorWindow | null,
   {
     type,
     spec,
@@ -163,41 +234,53 @@ export function describeViewRange(
     dateOptions?: ChartDateOptions;
   },
 ): ViewRange | null {
-  const given = toNavigatorWindow(window, dateOptions?.timeZone);
-  if (!given || rows.length === 0) return null;
+  if (!window || rows.length === 0) return null;
   const { x } = spec;
-  const dates = (span: NumericWindow, options = dateOptions): ViewRange => {
-    const format = getDateFormat(
+  const print = (time: number, asDay: boolean, options = dateOptions) =>
+    getDateFormat(
       locale,
       {
         year: "numeric",
         month: "short",
         day: "numeric",
-        ...(startsDay(span.start, options?.timeZone) && startsDay(span.end, options?.timeZone)
-          ? {}
-          : { hour: "numeric", minute: "2-digit" }),
+        ...(asDay ? {} : { hour: "numeric", minute: "2-digit" }),
       },
       options,
-    );
-    return { start: format.format(span.start), end: format.format(span.end) };
-  };
+    ).format(time);
 
   if (xAxisIsTime(type, x, rows)) {
     const times = rows.map((row) => parseDateValue(row[x]).getTime());
     if (!times.every(Number.isFinite)) return null;
-    if (given.kind === "index") {
-      const span = windowInExtent(given, [0, rows.length]);
+    const timeZone = dateOptions?.timeZone;
+    const isTimed = times.some((time) => !startsDay(time, timeZone));
+    const dates = (span: NumericWindow, asked = span): ViewRange => {
+      const sameDay = (a: number, b: number) => print(a, true) === print(b, true);
+      // An edge is a whole day when it takes in all of that day; cut to data that begins or
+      // ends inside the day asked for, it is still that day. An end AT midnight takes in none
+      // of its day, so it says the time.
+      const startsWhole =
+        startsDay(span.start, timeZone) ||
+        (startsDay(asked.start, timeZone) && sameDay(span.start, asked.start));
+      const endsWhole =
+        startsDay(span.end + 1, timeZone) ||
+        (!isTimed && startsDay(span.end, timeZone)) ||
+        (startsDay(asked.end + 1, timeZone) && sameDay(span.end, asked.end));
+      return { start: print(span.start, startsWhole), end: print(span.end, endsWhole) };
+    };
+    if (window.kind === "index") {
+      const span = windowInExtent(window, [0, rows.length]);
       return span && dates(indexWindowToTimeWindow(span, times));
     }
     // A forecast draws past the last row.
     const last = spec.analytics?.length ? Number.POSITIVE_INFINITY : (times.at(-1) as number);
-    const span = windowInExtent(toNumericWindow(given), [times[0] as number, last]);
-    return span && dates(span);
+    const asked = toNumericWindow(window);
+    const span = windowInExtent(asked, [times[0] as number, last]);
+    return span && dates(span, asked);
   }
 
-  if (given.kind !== "index") return null;
+  if (window.kind !== "index") return null;
   const drawn = VIEW_BAR_TYPES.has(type) ? drawnBarRows(spec, seriesKeys, rows) : rows;
-  const span = windowInExtent(given, [0, drawn.length]);
+  const span = windowInExtent(window, [0, drawn.length]);
   const named = span
     ? drawn
         .slice(Math.round(span.start), Math.round(span.end))
@@ -209,7 +292,7 @@ export function describeViewRange(
     if (!isDateOnly(raw) || raw.length < 10) return String(raw ?? "");
     const day = parseDateValue(raw).getTime();
     // A day named without a time is the same one everywhere.
-    return dates({ start: day, end: day }, { ...dateOptions, timeZone: undefined }).start;
+    return print(day, true, { ...dateOptions, timeZone: undefined });
   };
   return { start: label(named[0]), end: label(named.at(-1)) };
 }

@@ -146,7 +146,6 @@ import type {
   ChartSeriesSpec,
   // Choropleth — RM-124
   ChartSpecView, // View — #678
-  ChartSpecWindow,
   ChartType,
   FacetSpec,
 } from "./chart-spec";
@@ -186,6 +185,7 @@ import {
   waterfallSortOf,
 } from "./chart-spec-highlight";
 // View — #678
+import type { NavigatorWindow } from "../charts/navigator/types";
 import { NavigatorViewProvider } from "../charts/navigator/navigator-view";
 import { describeViewRange, VIEW_TYPES } from "./chart-spec-view";
 import { type ChartSpecViewState, useChartSpecView } from "./use-chart-spec-view";
@@ -1935,6 +1935,9 @@ export interface AutoChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "ti
    * does not store the report puts the reader back. Without it `spec.view` is a start the
    * reader can change, and the chart moves again when `spec.view` changes.
    *
+   * In a `facet` over dates a reader can zoom, and the zoom is reported, when the panels share
+   * one date range; when their ranges differ there is no zoom and nothing is reported.
+   *
    * Never called for a change the host made, so storing every report does not loop. Highlight
    * is not changed by any gesture; it comes back as it was given.
    */
@@ -2696,7 +2699,7 @@ function viewSentence(
   spec: ChartSpec,
   series: readonly NormalizedSeries[],
   rows: Record<string, unknown>[],
-  window: ChartSpecWindow | undefined,
+  window: NavigatorWindow | null,
 ): string | undefined {
   // Each panel counts its own rows, so no row name holds for the whole grid.
   if (window?.kind === "index" && isFacetApplied(spec.facet, type)) return t("charts.view.part");
@@ -2733,7 +2736,7 @@ function MarksNote({
   /** The rows with a mark. */
   rows: readonly Record<string, unknown>[];
   /** View — #678: the stored window the chart rests on. */
-  window: ChartSpecWindow | undefined;
+  window: NavigatorWindow | null;
   /** The title of a highlighted facet panel, when the panel itself is all that is set apart. */
   panel?: string;
   /** Rows drawn under another name than the one in the data. */
@@ -2803,7 +2806,7 @@ function ViewStatus({
   spec: ChartSpec;
   series: readonly NormalizedSeries[];
   drawn: DrawnMarks | null;
-  window: ChartSpecWindow | undefined;
+  window: NavigatorWindow | null;
 }) {
   const { t, locale } = useLocale();
   const chartLocale = useChartLocale();
@@ -2860,7 +2863,7 @@ interface FacetedAutoChartProps {
   copyValueOnActivate: boolean;
   links: AutoChartLinkProps;
   facetLegend?: FacetLegend;
-  window: ChartSpecWindow | undefined;
+  window: NavigatorWindow | null;
 }
 
 const NO_HIDDEN_KEYS: ReadonlySet<string> = new Set();

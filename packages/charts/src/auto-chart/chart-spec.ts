@@ -293,6 +293,8 @@ export interface ChartSpecFillBetween {
  *
  * - `"time"`, for a time axis: ISO dates, both inclusive. A date without a time ("2024-03-01")
  *   is that day in every time zone; in a chart with a `timeZone` it starts at midnight there.
+ *   As the end it is included in full: `to: "2024-03-05"` ends with the last moment of that day,
+ *   `"2024-02"` with the last day of February.
  * - `"index"`, for bars and other categories, and for a time axis too: row numbers from 0,
  *   `end` exclusive, counted in the order the chart draws its rows (after `sort` and `groupBy`).
  *
