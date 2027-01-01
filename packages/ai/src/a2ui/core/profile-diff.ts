@@ -498,7 +498,10 @@ function propsOf(entry: A2uiCatalogTypeSchema): Members {
       ...slots.map(([name, slot]): [string, Member] => [name, { slot }]),
     ]),
     required: new Set(
-      [...Object.entries(entry.props), ...slots].filter(([, s]) => s.required).map(([n]) => n),
+      // With a condition counts as required: an old tree may meet neither half.
+      [...Object.entries(entry.props), ...slots]
+        .filter(([, s]) => s.required || ("requiredUnless" in s && s.requiredUnless))
+        .map(([n]) => n),
     ),
     owners: ownersIn(entry.props),
   };
@@ -715,6 +718,9 @@ const TYPE_KEYS = new Set<string>([
   "idMaxLength",
   "titleMaxLength",
   "stamp",
+  // Both only lead to warnings: the same trees validate.
+  "page",
+  "headings",
 ] satisfies (keyof A2uiCatalogTypeSchema)[]);
 
 /** What may sit in a place of `parent`: the place and the child both have a say. */

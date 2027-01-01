@@ -39,3 +39,4 @@ Import from `@elabs-ai/components-tokens`. Part of brand-ui — see the root `ll
 - useReducedMotion
 - useTasteProfile
 - useTheme
+- useThemeScope

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 import {
   Button,
   DatePicker,
@@ -55,10 +55,24 @@ export const Default: Story = {
   render: () => <Controlled />,
 };
 
-/** With a selection the trigger carries a count badge and the menu gains "Clear filters". */
+/**
+ * With a selection the trigger carries a count badge and the menu gains "Clear
+ * filters". Ends open, so the axe run after the play checks the menu.
+ */
 export const WithSelection: Story = {
   args: { title: "Status", options, selected: ["degraded"], onSelectedChange: () => {} },
+  // The modal menu hides the page behind it from assistive tech but leaves its
+  // controls focusable, which axe reports although Radix keeps focus in the menu.
+  // Leave out that hidden page only; the open menu is checked in full.
+  parameters: { a11y: { context: { exclude: '[data-aria-hidden="true"]' } } },
   render: () => <Controlled initial={["degraded", "down"]} />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /status/i }));
+    const body = within(canvasElement.ownerDocument.body);
+    const down = await body.findByRole("menuitemcheckbox", { name: "Down" });
+    await expect(down).toHaveAttribute("aria-checked", "true");
+    await waitFor(() => expect(body.getByText("Clear filters")).toBeVisible());
+  },
 };
 
 /**

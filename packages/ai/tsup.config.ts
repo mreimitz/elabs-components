@@ -1,7 +1,9 @@
 import { defineConfig } from "tsup";
 import { moduleEntries } from "../../scripts/lib/tsup-modules.mjs";
 
-const PUBLIC = { index: "src/index.ts" };
+// `./a2ui/static` is in the same pass as the barrel: it shares the React context the links read
+// with the bindings a host imports from there.
+const PUBLIC = { index: "src/index.ts", "a2ui-static": "src/a2ui/static.tsx" };
 
 // Two passes, because `banner` applies to every file a pass emits. tsup runs them at the
 // same time, so neither may `clean`: the build script removes `dist` first.

@@ -114,6 +114,14 @@ describe("diffA2uiProfiles", () => {
       ["prop-added Hero.lead"],
     ],
     [
+      "a new prop that is required on a condition",
+      (c) => {
+        hero(c).props.plain = { type: "boolean" };
+        hero(c).props.alt = { type: "text", requiredUnless: "plain" };
+      },
+      ["prop-added Hero.plain", "prop-added Hero.alt"],
+    ],
+    [
       "a prop made required",
       (c) => (prop(c, "tone").required = true),
       ["required-added Hero.tone"],
@@ -409,11 +417,28 @@ describe("diffA2uiProfiles", () => {
     const added = Object.keys(ATLAS_TYPES).sort();
     expect(lines(SITE_SAFE_PROFILE, ATLAS_PROFILE)).toEqual(added.map((t) => `type-added ${t}`));
     const narrow = defineSiteProfile(ATLAS_PROFILE, { allow: ["AssetFrame", "atlas:AtlasChart"] });
-    expect(lines(ATLAS_PROFILE, narrow)).toEqual(
-      ["AutoChart", "atlas:AtlasGallery", "atlas:AtlasStory", "atlas:AtlasTile"].map(
-        (t) => `type-removed ${t}`,
-      ),
-    );
+    expect(lines(ATLAS_PROFILE, narrow)).toEqual([
+      "type-removed Alert",
+      "type-removed AutoChart",
+      "type-removed CTASection",
+      "type-removed Card",
+      "type-removed FeatureGrid",
+      "type-removed Grid",
+      "type-removed Heading",
+      "type-removed Hero",
+      "type-removed Image",
+      "type-removed RichText",
+      "type-removed Section",
+      "type-removed SiteFooter",
+      "type-removed SiteHeader",
+      "type-removed SiteLink",
+      "type-removed Stack",
+      "type-removed StatsBand",
+      "type-removed Text",
+      "type-removed atlas:AtlasGallery",
+      "type-removed atlas:AtlasStory",
+      "type-removed atlas:AtlasTile",
+    ]);
     expect(diffA2uiProfiles(narrow, ATLAS_PROFILE).breaking).toBe(false);
 
     // The stamp does not move with a host's own types, so only the diff shows the break.

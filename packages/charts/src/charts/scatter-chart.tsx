@@ -46,6 +46,7 @@ import { fitTrend, trendDirection, type TrendPoint } from "./trend-line";
 // Analytics — RM-138 / RM-139
 import { mergeScatterTrendAliases, scatterTrendAliases } from "./analytics/scatter-trend-alias";
 import type { ChartAnalytic } from "./analytics/types";
+import { parseDateValue } from "./chart-x-value-utils";
 import type { ChartAnnotation } from "./annotations/annotation-types";
 import { useAnnotatedChart } from "./annotations/with-chart-annotations";
 import { useDefaultChartTooltip } from "./tooltip/default-chart-tooltip";
@@ -279,10 +280,7 @@ function describeScatterTrends(
           const yValue = row[dataKey];
           if (typeof yValue !== "number" || !Number.isFinite(yValue)) continue;
           const rawX = row[xDataKey];
-          const x =
-            xScaleType === "time"
-              ? new Date(rawX as string | number | Date).getTime()
-              : Number(rawX);
+          const x = xScaleType === "time" ? parseDateValue(rawX).getTime() : Number(rawX);
           if (!Number.isFinite(x)) continue;
           points.push({ x, y: yValue });
         }

@@ -56,6 +56,7 @@
  */
 
 import type { ChartSpec, ChartSpecPalette, ChartType } from "./chart-spec";
+import { parseDateValue } from "../charts/chart-x-value-utils";
 // Pie slice cap — RM-126: the SAME fold `AutoChart` hands `PieChart`, so the rule
 // that chose the type and the wedges that get drawn can never disagree.
 import { groupSmallSlices } from "../charts/pie-grouping";
@@ -141,7 +142,7 @@ export function isTemporalField(data: Record<string, unknown>[], key: string): b
       if (!/^\d{4}-\d{2}-\d{2}/.test(v)) {
         return false;
       }
-      const d = new Date(v);
+      const d = parseDateValue(v);
       return !Number.isNaN(d.getTime());
     }
     return false;

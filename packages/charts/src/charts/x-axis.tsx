@@ -11,6 +11,7 @@ import { useChart, useChartStable } from "./chart-context";
 import { useChartFrameSeriesBridge } from "../chart-frame/inline-chip";
 import { makeDateFmtForPreset, makeShortDateFmt, useChartFormatters } from "./chart-formatters";
 import { DEFAULT_Y_DOMAIN_TWEEN_MS } from "./chart-phase";
+import { hasTimeOfDay } from "./chart-x-value-utils";
 import { dateFormatForSpan, finerDateFormatPreset, type DateFormatPreset } from "./date-format";
 import { LINE_LOADING_PULSE_EASE } from "./line-loading-timing";
 import { datePillFits } from "./tooltip/date-pill";
@@ -908,13 +909,18 @@ function chooseCalendarStep(
   targetCount: number,
   plotWidthPx: number,
   resolveDateLabel: (date: Date) => string,
+  dateOnly = false,
 ): { step: CalendarStep; ticks: Date[] } | null {
   const lowerBound = Math.max(2, targetCount - 1);
   const upperBound = Math.min(10, targetCount + 2);
-  const candidates = CALENDAR_STEP_LADDER.map((candidateStep) => ({
-    step: candidateStep,
-    ticks: calendarStepTicks(start, end, candidateStep),
-  })).filter((candidate) => candidate.ticks.length > 0);
+  // Date-only data has nothing between two days, so no clock-time step (#694).
+  const ladder = CALENDAR_STEP_LADDER.filter(({ unit }) => !(dateOnly && unit === "hour"));
+  const candidates = ladder
+    .map((candidateStep) => ({
+      step: candidateStep,
+      ticks: calendarStepTicks(start, end, candidateStep),
+    }))
+    .filter((candidate) => candidate.ticks.length > 0);
 
   if (candidates.length === 0) {
     return null;
@@ -966,8 +972,17 @@ function chooseCalendarTicks(
   targetCount: number,
   plotWidthPx: number,
   resolveDateLabel: (date: Date) => string,
+  dateOnly?: boolean,
 ): Date[] {
-  return chooseCalendarStep(start, end, targetCount, plotWidthPx, resolveDateLabel)?.ticks ?? [];
+  const chosen = chooseCalendarStep(
+    start,
+    end,
+    targetCount,
+    plotWidthPx,
+    resolveDateLabel,
+    dateOnly,
+  );
+  return chosen?.ticks ?? [];
 }
 
 /**
@@ -1005,7 +1020,10 @@ function buildDomainTicks({
   dateFormatFn,
   locale,
   xScale,
+  dateOnly,
 }: {
+  /** No row has a time of day (#694). */
+  dateOnly?: boolean;
   marginLeft: number;
   numTicks: number;
   /**
@@ -1075,7 +1093,7 @@ function buildDomainTicks({
   // otherwise, or if the domain is degenerate (`chooseCalendarTicks` found
   // no candidate at all).
   const dateTicksFromScale = preferCalendarAlignment
-    ? chooseCalendarTicks(startDate, endDate, tickCount, plotWidthPx, resolveDateLabel)
+    ? chooseCalendarTicks(startDate, endDate, tickCount, plotWidthPx, resolveDateLabel, dateOnly)
     : undefined;
   const timeRange = endTime - startTime;
   const candidateDates =
@@ -1241,6 +1259,12 @@ const XAxisInner = memo(function XAxisInner({
   const usesCalendarStepSelection =
     isAutoTickTarget && !isNonTimeScale && tickMode !== "data" && xDomain == null;
 
+  // #694: when no row has a time of day, neither a tick nor the hover label may show one.
+  const dateOnly = useMemo(
+    () => data.length > 0 && !isNonTimeScale && !data.some((row) => hasTimeOfDay(xAccessor(row))),
+    [data, isNonTimeScale, xAccessor],
+  );
+
   // RM-109 date-ladder round (#478), tick-step round: the ladder rung this
   // axis paints, resolved once per render — `dateFormat` as an explicit
   // preset wins outright; a function is honoured as-is (same escape hatch as
@@ -1267,16 +1291,23 @@ const XAxisInner = memo(function XAxisInner({
       return "day";
     }
     if (usesCalendarStepSelection) {
-      const resolved = chooseCalendarStep(start, end, Math.max(2, numTicks), innerWidth, (value) =>
-        shortDateFmt.format(value),
+      const resolved = chooseCalendarStep(
+        start,
+        end,
+        Math.max(2, numTicks),
+        innerWidth,
+        (value) => shortDateFmt.format(value),
+        dateOnly,
       );
       if (resolved) {
         return presetForCalendarStep(resolved.step.unit, cramped);
       }
     }
-    return dateFormatForSpan([start, end], numTicks, locale, { cramped });
+    const preset = dateFormatForSpan([start, end], numTicks, locale, { cramped });
+    return dateOnly && (preset === "hour" || preset === "minute") ? "day" : preset;
   }, [
     dateFormat,
+    dateOnly,
     xScale,
     usesCalendarStepSelection,
     numTicks,
@@ -1404,6 +1435,7 @@ const XAxisInner = memo(function XAxisInner({
 
     return buildDomainTicks({
       dateFormatFn: effectiveDateFormat,
+      dateOnly,
       locale,
       marginLeft: margin.left,
       numTicks,
@@ -1423,6 +1455,7 @@ const XAxisInner = memo(function XAxisInner({
     xDomain,
     isNonTimeScale,
     data,
+    dateOnly,
     dateLabels,
     xAccessor,
     xScale,

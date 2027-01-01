@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/mreimitz/elabs-components/packages/ai/schemas/a2ui-surface.site-safe.v1.schema.json",
-  "title": "A2UI surface v1, site-safe profile 1.0.0 (brand-ui)",
+  "title": "A2UI surface v1, site-safe profile 1.1.0 (brand-ui)",
   "description": "A stored page as data, under the site-safe profile: every type, prop, slot and parent is listed, and nothing else is accepted.",
   "type": "object",
   "properties": {
@@ -15,17 +15,20 @@
     "profileVersion": {
       "type": "string",
       "pattern": "^(?:0|1)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)$",
-      "description": "The version of the profile's rules, MAJOR.MINOR.PATCH. Write \"1.0.0\"; a newer major version is refused."
+      "description": "The version of the profile's rules, MAJOR.MINOR.PATCH. Write \"1.1.0\"; a newer major version is refused."
     },
     "title": {
       "type": "string",
-      "description": "Accessible name of the surface region.",
+      "description": "The title of the page, for its tab and for search results. Every page should have one.",
       "maxLength": 200
     },
     "root": {
       "anyOf": [
         {
           "$ref": "#/$defs/Page"
+        },
+        {
+          "$ref": "#/$defs/SiteFrame"
         }
       ]
     }
@@ -61,15 +64,116 @@
     "element": {
       "oneOf": [
         {
+          "$ref": "#/$defs/Alert"
+        },
+        {
           "$ref": "#/$defs/AssetFrame"
         },
         {
           "$ref": "#/$defs/AutoChart"
         },
         {
+          "$ref": "#/$defs/CTASection"
+        },
+        {
+          "$ref": "#/$defs/Card"
+        },
+        {
+          "$ref": "#/$defs/FeatureGrid"
+        },
+        {
+          "$ref": "#/$defs/Grid"
+        },
+        {
+          "$ref": "#/$defs/Heading"
+        },
+        {
+          "$ref": "#/$defs/Hero"
+        },
+        {
+          "$ref": "#/$defs/Image"
+        },
+        {
           "$ref": "#/$defs/Page"
+        },
+        {
+          "$ref": "#/$defs/RichText"
+        },
+        {
+          "$ref": "#/$defs/Section"
+        },
+        {
+          "$ref": "#/$defs/SiteFooter"
+        },
+        {
+          "$ref": "#/$defs/SiteFrame"
+        },
+        {
+          "$ref": "#/$defs/SiteHeader"
+        },
+        {
+          "$ref": "#/$defs/SiteLink"
+        },
+        {
+          "$ref": "#/$defs/Stack"
+        },
+        {
+          "$ref": "#/$defs/StatsBand"
+        },
+        {
+          "$ref": "#/$defs/Text"
         }
       ]
+    },
+    "Alert": {
+      "type": "object",
+      "description": "A callout: a short note that stands out from the text, with an icon and a colour for its tone.",
+      "properties": {
+        "type": {
+          "const": "Alert"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "description": "A few words that say what the note is about. Not a heading of the page.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 120
+            },
+            "variant": {
+              "description": "The tone. \"destructive\" is for what can cost the reader data, money or access.",
+              "default": "info",
+              "enum": ["info", "success", "warning", "destructive"]
+            }
+          },
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/RichText"
+              },
+              {
+                "$ref": "#/$defs/SiteLink"
+              }
+            ]
+          }
+        }
+      },
+      "required": ["type"],
+      "additionalProperties": false
     },
     "AssetFrame": {
       "type": "object",
@@ -150,6 +254,9 @@
             "anyOf": [
               {
                 "$ref": "#/$defs/AutoChart"
+              },
+              {
+                "$ref": "#/$defs/Image"
               }
             ]
           }
@@ -3573,12 +3680,12 @@
       "required": ["type", "props"],
       "additionalProperties": false
     },
-    "Page": {
+    "CTASection": {
       "type": "object",
-      "description": "One page of the site: its blocks, top to bottom.",
+      "description": "A panel in the theme's primary colour with a heading, a sentence and up to two links: what to do next.",
       "properties": {
         "type": {
-          "const": "Page"
+          "const": "CTASection"
         },
         "id": {
           "type": "string",
@@ -3586,7 +3693,87 @@
         },
         "props": {
           "type": "object",
+          "properties": {
+            "description": {
+              "description": "One or two sentences under the heading.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 500
+            },
+            "title": {
+              "description": "The heading.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 160
+            },
+            "actions": {
+              "description": "Links under the text.",
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/SiteLink"
+                    }
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/SiteLink"
+                      }
+                    ]
+                  },
+                  "maxItems": 2
+                }
+              ]
+            }
+          },
+          "required": ["title"],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
           "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
+      "additionalProperties": false
+    },
+    "Card": {
+      "type": "object",
+      "description": "A raised box around one subject, usually one of several in a Grid.",
+      "properties": {
+        "type": {
+          "const": "Card"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "description": {
+              "description": "One or two quiet sentences under the title.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 300
+            },
+            "level": {
+              "description": "The level of the `title` in the outline of the page. It does not change how it looks.",
+              "default": 3,
+              "enum": [2, 3, 4, 5, 6]
+            },
+            "title": {
+              "description": "The heading of the card.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 120
+            }
+          },
           "additionalProperties": false
         },
         "on": {
@@ -3603,12 +3790,1559 @@
               },
               {
                 "$ref": "#/$defs/AutoChart"
+              },
+              {
+                "$ref": "#/$defs/Image"
+              },
+              {
+                "$ref": "#/$defs/RichText"
+              },
+              {
+                "$ref": "#/$defs/SiteLink"
+              },
+              {
+                "$ref": "#/$defs/Text"
               }
             ]
           }
         }
       },
       "required": ["type"],
+      "additionalProperties": false
+    },
+    "FeatureGrid": {
+      "type": "object",
+      "description": "A grid of short points, each with a title, a sentence and an optional icon. One column on a phone.",
+      "properties": {
+        "type": {
+          "const": "FeatureGrid"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "columns": {
+              "description": "The most columns on a wide screen.",
+              "enum": [2, 3, 4]
+            },
+            "features": {
+              "description": "The points, in reading order.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                    "maxLength": 80
+                  },
+                  "description": {
+                    "type": "string",
+                    "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                    "maxLength": 300
+                  },
+                  "icon": {
+                    "description": "A decorative icon above the title, by name.",
+                    "enum": [
+                      "bell",
+                      "book-open",
+                      "calendar",
+                      "chart-column",
+                      "check",
+                      "clock",
+                      "cloud",
+                      "code",
+                      "credit-card",
+                      "database",
+                      "file-text",
+                      "globe",
+                      "layers",
+                      "lightbulb",
+                      "lock",
+                      "mail",
+                      "map-pin",
+                      "package",
+                      "search",
+                      "settings",
+                      "shield-check",
+                      "trending-up",
+                      "users",
+                      "zap"
+                    ]
+                  }
+                },
+                "required": ["title", "description"],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 12
+            },
+            "ruled": {
+              "description": "Draw dashed lines between the points instead of a gap.",
+              "type": "boolean"
+            }
+          },
+          "required": ["features"],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
+      "additionalProperties": false
+    },
+    "Grid": {
+      "type": "object",
+      "description": "Blocks side by side in equal columns, and one below the other on a phone.",
+      "properties": {
+        "type": {
+          "const": "Grid"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "columns": {
+              "description": "The most columns. A narrow screen has one, a tablet two.",
+              "default": 2,
+              "enum": [1, 2, 3, 4]
+            },
+            "gap": {
+              "description": "The space between the blocks.",
+              "default": "md",
+              "enum": ["sm", "md", "lg"]
+            }
+          },
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Alert"
+              },
+              {
+                "$ref": "#/$defs/AssetFrame"
+              },
+              {
+                "$ref": "#/$defs/AutoChart"
+              },
+              {
+                "$ref": "#/$defs/Card"
+              },
+              {
+                "$ref": "#/$defs/Image"
+              },
+              {
+                "$ref": "#/$defs/RichText"
+              },
+              {
+                "$ref": "#/$defs/Stack"
+              }
+            ]
+          }
+        }
+      },
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "Heading": {
+      "type": "object",
+      "description": "A heading inside a section or between blocks.",
+      "properties": {
+        "type": {
+          "const": "Heading"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "level": {
+              "description": "Its place in the outline of the page, which also sets its size: one more than the heading it belongs under.",
+              "enum": [1, 2, 3, 4, 5, 6]
+            },
+            "text": {
+              "description": "The heading.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 160
+            }
+          },
+          "required": ["level", "text"],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
+      "additionalProperties": false
+    },
+    "Hero": {
+      "type": "object",
+      "description": "The opening of a page: the page's main heading, a sentence or two, up to two links and a picture beside them.",
+      "properties": {
+        "type": {
+          "const": "Hero"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "description": {
+              "description": "One or two sentences under the heading.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 500
+            },
+            "eyebrow": {
+              "description": "A few words above the heading.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 60
+            },
+            "title": {
+              "description": "The main heading of the page.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 160
+            },
+            "actions": {
+              "description": "Links under the text.",
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/SiteLink"
+                    }
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/SiteLink"
+                      }
+                    ]
+                  },
+                  "maxItems": 2
+                }
+              ]
+            },
+            "media": {
+              "description": "Beside the text, and below it on a narrow screen. Without it the text is centred.",
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Image"
+                    },
+                    {
+                      "$ref": "#/$defs/AssetFrame"
+                    }
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/Image"
+                      },
+                      {
+                        "$ref": "#/$defs/AssetFrame"
+                      }
+                    ]
+                  },
+                  "maxItems": 1
+                }
+              ]
+            }
+          },
+          "required": ["title"],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
+      "additionalProperties": false
+    },
+    "Image": {
+      "type": "object",
+      "description": "One image of the site, in a box of a fixed shape that is there before the image loads.",
+      "properties": {
+        "type": {
+          "const": "Image"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "alt": {
+              "description": "What the image shows, for a reader who cannot see it. Leave it out of a decorative image.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 500
+            },
+            "aspectRatio": {
+              "description": "Width divided by height of the box, such as 1.5.",
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 10
+            },
+            "decorative": {
+              "description": "The image says nothing the text does not say. A screen reader skips it, also when it has an `alt`.",
+              "default": false,
+              "type": "boolean"
+            },
+            "fit": {
+              "description": "\"contain\" shows the whole image in the box. \"cover\" fills the box and may cut the edges off.",
+              "default": "contain",
+              "enum": ["contain", "cover"]
+            },
+            "src": {
+              "description": "An image of the host application, by its asset id. Never an address.",
+              "type": "object",
+              "properties": {
+                "asset": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                }
+              },
+              "required": ["asset"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["aspectRatio", "src"],
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "required": ["alt"]
+                },
+                {
+                  "required": ["decorative"],
+                  "properties": {
+                    "decorative": {
+                      "const": true
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
+      "additionalProperties": false
+    },
+    "Page": {
+      "type": "object",
+      "description": "One page of the site: its blocks, top to bottom.",
+      "properties": {
+        "type": {
+          "const": "Page"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "description": {
+              "description": "One or two sentences on the page, for search results and link previews. Not shown on the page.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 300
+            },
+            "image": {
+              "description": "The image of a link preview, by its asset id. Not shown on the page.",
+              "type": "object",
+              "properties": {
+                "asset": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                }
+              },
+              "required": ["asset"],
+              "additionalProperties": false
+            },
+            "lang": {
+              "description": "The language of the text, as a BCP 47 tag: \"en\", \"de\", \"pt-BR\". Every page should have one.",
+              "type": "string",
+              "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?$",
+              "maxLength": 35
+            },
+            "noindex": {
+              "description": "Ask search engines to leave the page out. Without it the host decides; a release that is not public stays out also with false.",
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Alert"
+              },
+              {
+                "$ref": "#/$defs/AssetFrame"
+              },
+              {
+                "$ref": "#/$defs/AutoChart"
+              },
+              {
+                "$ref": "#/$defs/Grid"
+              },
+              {
+                "$ref": "#/$defs/Heading"
+              },
+              {
+                "$ref": "#/$defs/Hero"
+              },
+              {
+                "$ref": "#/$defs/Image"
+              },
+              {
+                "$ref": "#/$defs/RichText"
+              },
+              {
+                "$ref": "#/$defs/Section"
+              },
+              {
+                "$ref": "#/$defs/SiteLink"
+              },
+              {
+                "$ref": "#/$defs/Stack"
+              },
+              {
+                "$ref": "#/$defs/Text"
+              }
+            ]
+          }
+        }
+      },
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "RichText": {
+      "type": "object",
+      "description": "Paragraphs and lists with emphasis and links, written in a small closed subset of Markdown.",
+      "properties": {
+        "type": {
+          "const": "RichText"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "subset": {
+              "description": "The rules the text is written in.",
+              "enum": ["site-markdown-1"]
+            },
+            "text": {
+              "description": "Paragraphs with a blank line between them, *emphasis*, **strong**, lists with - or 1. and links: [text](page:<id>), [text](page:<id>#<anchor>), [text](asset:<id>), [text](https://…), [text](mailto:<address>). No other markup and no HTML.",
+              "type": "string",
+              "pattern": "^(?=[\\s\\S]*?[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0])(?![ \\t]*#{1,6}(?:[ \\t]|(?:[\\r\\n]|$))|[ \\t]*>|[ \\t]*(?:-{3,}|\\*{3,}|_{3,}|={3,})[ \\t]*(?:[\\r\\n]|$)|[ \\t]*\\[[^\\]\\r\\n]*\\]:|(?: {2}|\\t| \\t)[ \\t]*(?:[\\-*+]|[0-9]{1,9}[.)])[ \\t])(?:[^<\\\\\\]!`\\r\\n]|[\\r\\n](?![ \\t]*#{1,6}(?:[ \\t]|(?:[\\r\\n]|$))|[ \\t]*>|[ \\t]*(?:-{3,}|\\*{3,}|_{3,}|={3,})[ \\t]*(?:[\\r\\n]|$)|[ \\t]*\\[[^\\]\\r\\n]*\\]:|(?: {2}|\\t| \\t)[ \\t]*(?:[\\-*+]|[0-9]{1,9}[.)])[ \\t])|\\\\[!-\\/:-@\\[-`\\{-~]|\\\\(?![!-\\/:-@\\[-`\\{-~])|<(?![A-Za-z/!?])|!(?!\\[)|\\](?!\\()|\\]\\((?:page:[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}(?:#\\w[\\w.\\-]{0,127})?|asset:[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}|https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\\"<>()]*)?|mailto:[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59}))\\))*$",
+              "maxLength": 5000
+            }
+          },
+          "required": ["subset", "text"],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
+      "additionalProperties": false
+    },
+    "Section": {
+      "type": "object",
+      "description": "A band of the page: a ground across the full row, with an optional heading and blocks inside a width.",
+      "properties": {
+        "type": {
+          "const": "Section"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "description": {
+              "description": "One or two sentences under the heading. Shown only with a `title`.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 500
+            },
+            "eyebrow": {
+              "description": "A few words above the heading. Shown only with a `title`.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 60
+            },
+            "spacing": {
+              "description": "The space above and below.",
+              "default": "md",
+              "enum": ["sm", "md", "lg"]
+            },
+            "title": {
+              "description": "The heading.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 160
+            },
+            "tone": {
+              "description": "The ground. \"brand\" is the theme's primary colour; the blocks then sit on a panel in the page colour.",
+              "default": "default",
+              "enum": ["default", "surface", "muted", "brand"]
+            },
+            "width": {
+              "description": "How wide the blocks may get: \"prose\" for reading, \"wide\" for a large chart.",
+              "default": "content",
+              "enum": ["prose", "content", "wide"]
+            },
+            "actions": {
+              "description": "Links beside the heading. Shown only with a `title`.",
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/SiteLink"
+                    }
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/SiteLink"
+                      }
+                    ]
+                  },
+                  "maxItems": 2
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Alert"
+              },
+              {
+                "$ref": "#/$defs/AssetFrame"
+              },
+              {
+                "$ref": "#/$defs/AutoChart"
+              },
+              {
+                "$ref": "#/$defs/CTASection"
+              },
+              {
+                "$ref": "#/$defs/Card"
+              },
+              {
+                "$ref": "#/$defs/FeatureGrid"
+              },
+              {
+                "$ref": "#/$defs/Grid"
+              },
+              {
+                "$ref": "#/$defs/Heading"
+              },
+              {
+                "$ref": "#/$defs/Image"
+              },
+              {
+                "$ref": "#/$defs/RichText"
+              },
+              {
+                "$ref": "#/$defs/Stack"
+              },
+              {
+                "$ref": "#/$defs/StatsBand"
+              },
+              {
+                "$ref": "#/$defs/Text"
+              }
+            ]
+          }
+        }
+      },
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "SiteFooter": {
+      "type": "object",
+      "description": "The end of every page: the site's name, columns of links, and a last row for legal links and a note.",
+      "properties": {
+        "type": {
+          "const": "SiteFooter"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "brand": {
+              "description": "The name of the site, and one line on what it is.",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                  "maxLength": 60
+                },
+                "tagline": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              },
+              "required": ["name"],
+              "additionalProperties": false
+            },
+            "columns": {
+              "description": "Lists of links, each with a title.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                    "maxLength": 60
+                  },
+                  "links": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                          "maxLength": 60
+                        },
+                        "to": {
+                          "description": "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+                          "anyOf": [
+                            {
+                              "description": "A page of this site, optionally the element with this id on it.",
+                              "type": "object",
+                              "properties": {
+                                "page": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                                },
+                                "anchor": {
+                                  "type": "string",
+                                  "pattern": "^\\w[\\w.\\-]{0,127}$"
+                                }
+                              },
+                              "required": ["page"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "description": "An asset of the host application.",
+                              "type": "object",
+                              "properties": {
+                                "asset": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                                }
+                              },
+                              "required": ["asset"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "description": "An address outside the site. It opens in a new tab.",
+                              "type": "object",
+                              "properties": {
+                                "external": {
+                                  "description": "A full https:// address.",
+                                  "type": "string",
+                                  "pattern": "^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\\"<>]*)?$",
+                                  "maxLength": 2048
+                                }
+                              },
+                              "required": ["external"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "description": "An e-mail address.",
+                              "type": "object",
+                              "properties": {
+                                "mailto": {
+                                  "description": "One address, without mailto:.",
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                                  "maxLength": 254
+                                }
+                              },
+                              "required": ["mailto"],
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["label", "to"],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 12
+                  }
+                },
+                "required": ["title", "links"],
+                "additionalProperties": false
+              },
+              "maxItems": 6
+            },
+            "legal": {
+              "description": "The links of the last row, such as privacy and terms.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                    "maxLength": 60
+                  },
+                  "to": {
+                    "description": "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+                    "anyOf": [
+                      {
+                        "description": "A page of this site, optionally the element with this id on it.",
+                        "type": "object",
+                        "properties": {
+                          "page": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                          },
+                          "anchor": {
+                            "type": "string",
+                            "pattern": "^\\w[\\w.\\-]{0,127}$"
+                          }
+                        },
+                        "required": ["page"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "description": "An asset of the host application.",
+                        "type": "object",
+                        "properties": {
+                          "asset": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                          }
+                        },
+                        "required": ["asset"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "description": "An address outside the site. It opens in a new tab.",
+                        "type": "object",
+                        "properties": {
+                          "external": {
+                            "description": "A full https:// address.",
+                            "type": "string",
+                            "pattern": "^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\\"<>]*)?$",
+                            "maxLength": 2048
+                          }
+                        },
+                        "required": ["external"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "description": "An e-mail address.",
+                        "type": "object",
+                        "properties": {
+                          "mailto": {
+                            "description": "One address, without mailto:.",
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                            "maxLength": 254
+                          }
+                        },
+                        "required": ["mailto"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": ["label", "to"],
+                "additionalProperties": false
+              },
+              "maxItems": 8
+            },
+            "note": {
+              "description": "The text of the last row, such as the copyright line.",
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "required": ["brand", "columns"],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
+      "additionalProperties": false
+    },
+    "SiteFrame": {
+      "type": "object",
+      "description": "The frame of the site: the header and footer around every page. One tree per site, stored beside the pages.",
+      "properties": {
+        "type": {
+          "const": "SiteFrame"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "header": {
+              "description": "The top of every page.",
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/SiteHeader"
+                    }
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/SiteHeader"
+                      }
+                    ]
+                  },
+                  "maxItems": 1
+                }
+              ]
+            },
+            "footer": {
+              "description": "The end of every page.",
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/SiteFooter"
+                    }
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/SiteFooter"
+                      }
+                    ]
+                  },
+                  "maxItems": 1
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "SiteHeader": {
+      "type": "object",
+      "description": "The top of every page: the site's name and its navigation, which moves into a menu on a phone.",
+      "properties": {
+        "type": {
+          "const": "SiteHeader"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "actions": {
+              "description": "Up to two links that look like buttons. The last one is the main action.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                    "maxLength": 60
+                  },
+                  "to": {
+                    "description": "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+                    "anyOf": [
+                      {
+                        "description": "A page of this site, optionally the element with this id on it.",
+                        "type": "object",
+                        "properties": {
+                          "page": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                          },
+                          "anchor": {
+                            "type": "string",
+                            "pattern": "^\\w[\\w.\\-]{0,127}$"
+                          }
+                        },
+                        "required": ["page"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "description": "An asset of the host application.",
+                        "type": "object",
+                        "properties": {
+                          "asset": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                          }
+                        },
+                        "required": ["asset"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "description": "An address outside the site. It opens in a new tab.",
+                        "type": "object",
+                        "properties": {
+                          "external": {
+                            "description": "A full https:// address.",
+                            "type": "string",
+                            "pattern": "^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\\"<>]*)?$",
+                            "maxLength": 2048
+                          }
+                        },
+                        "required": ["external"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "description": "An e-mail address.",
+                        "type": "object",
+                        "properties": {
+                          "mailto": {
+                            "description": "One address, without mailto:.",
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                            "maxLength": 254
+                          }
+                        },
+                        "required": ["mailto"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": ["label", "to"],
+                "additionalProperties": false
+              },
+              "maxItems": 2
+            },
+            "brand": {
+              "description": "The name of the site, and the page it leads to.",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                  "maxLength": 60
+                },
+                "to": {
+                  "description": "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+                  "anyOf": [
+                    {
+                      "description": "A page of this site, optionally the element with this id on it.",
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                        },
+                        "anchor": {
+                          "type": "string",
+                          "pattern": "^\\w[\\w.\\-]{0,127}$"
+                        }
+                      },
+                      "required": ["page"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "description": "An asset of the host application.",
+                      "type": "object",
+                      "properties": {
+                        "asset": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                        }
+                      },
+                      "required": ["asset"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "description": "An address outside the site. It opens in a new tab.",
+                      "type": "object",
+                      "properties": {
+                        "external": {
+                          "description": "A full https:// address.",
+                          "type": "string",
+                          "pattern": "^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\\"<>]*)?$",
+                          "maxLength": 2048
+                        }
+                      },
+                      "required": ["external"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "description": "An e-mail address.",
+                      "type": "object",
+                      "properties": {
+                        "mailto": {
+                          "description": "One address, without mailto:.",
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                          "maxLength": 254
+                        }
+                      },
+                      "required": ["mailto"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": ["name"],
+              "additionalProperties": false
+            },
+            "items": {
+              "description": "The entries: links, or groups of links one level deep.",
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                        "maxLength": 60
+                      },
+                      "to": {
+                        "description": "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+                        "anyOf": [
+                          {
+                            "description": "A page of this site, optionally the element with this id on it.",
+                            "type": "object",
+                            "properties": {
+                              "page": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                              },
+                              "anchor": {
+                                "type": "string",
+                                "pattern": "^\\w[\\w.\\-]{0,127}$"
+                              }
+                            },
+                            "required": ["page"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "description": "An asset of the host application.",
+                            "type": "object",
+                            "properties": {
+                              "asset": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                              }
+                            },
+                            "required": ["asset"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "description": "An address outside the site. It opens in a new tab.",
+                            "type": "object",
+                            "properties": {
+                              "external": {
+                                "description": "A full https:// address.",
+                                "type": "string",
+                                "pattern": "^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\\"<>]*)?$",
+                                "maxLength": 2048
+                              }
+                            },
+                            "required": ["external"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "description": "An e-mail address.",
+                            "type": "object",
+                            "properties": {
+                              "mailto": {
+                                "description": "One address, without mailto:.",
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                                "maxLength": 254
+                              }
+                            },
+                            "required": ["mailto"],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["label", "to"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                        "maxLength": 60
+                      },
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "label": {
+                              "type": "string",
+                              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                              "maxLength": 60
+                            },
+                            "to": {
+                              "description": "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+                              "anyOf": [
+                                {
+                                  "description": "A page of this site, optionally the element with this id on it.",
+                                  "type": "object",
+                                  "properties": {
+                                    "page": {
+                                      "type": "string",
+                                      "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                                    },
+                                    "anchor": {
+                                      "type": "string",
+                                      "pattern": "^\\w[\\w.\\-]{0,127}$"
+                                    }
+                                  },
+                                  "required": ["page"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "description": "An asset of the host application.",
+                                  "type": "object",
+                                  "properties": {
+                                    "asset": {
+                                      "type": "string",
+                                      "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                                    }
+                                  },
+                                  "required": ["asset"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "description": "An address outside the site. It opens in a new tab.",
+                                  "type": "object",
+                                  "properties": {
+                                    "external": {
+                                      "description": "A full https:// address.",
+                                      "type": "string",
+                                      "pattern": "^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\\"<>]*)?$",
+                                      "maxLength": 2048
+                                    }
+                                  },
+                                  "required": ["external"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "description": "An e-mail address.",
+                                  "type": "object",
+                                  "properties": {
+                                    "mailto": {
+                                      "description": "One address, without mailto:.",
+                                      "type": "string",
+                                      "pattern": "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                                      "maxLength": 254
+                                    }
+                                  },
+                                  "required": ["mailto"],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            }
+                          },
+                          "required": ["label", "to"],
+                          "additionalProperties": false
+                        },
+                        "minItems": 1,
+                        "maxItems": 12
+                      }
+                    },
+                    "required": ["label", "items"],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "maxItems": 8
+            },
+            "sticky": {
+              "description": "Keep the header in view while the page scrolls.",
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          "required": ["brand"],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
+      "additionalProperties": false
+    },
+    "SiteLink": {
+      "type": "object",
+      "description": "A link to a page or an asset of this site, an outside address or an e-mail address, as text or as a button.",
+      "properties": {
+        "type": {
+          "const": "SiteLink"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "description": "The link text: where the link goes. It may not be blank.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 120
+            },
+            "to": {
+              "description": "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+              "anyOf": [
+                {
+                  "description": "A page of this site, optionally the element with this id on it.",
+                  "type": "object",
+                  "properties": {
+                    "page": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                    },
+                    "anchor": {
+                      "type": "string",
+                      "pattern": "^\\w[\\w.\\-]{0,127}$"
+                    }
+                  },
+                  "required": ["page"],
+                  "additionalProperties": false
+                },
+                {
+                  "description": "An asset of the host application.",
+                  "type": "object",
+                  "properties": {
+                    "asset": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                    }
+                  },
+                  "required": ["asset"],
+                  "additionalProperties": false
+                },
+                {
+                  "description": "An address outside the site. It opens in a new tab.",
+                  "type": "object",
+                  "properties": {
+                    "external": {
+                      "description": "A full https:// address.",
+                      "type": "string",
+                      "pattern": "^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\\"<>]*)?$",
+                      "maxLength": 2048
+                    }
+                  },
+                  "required": ["external"],
+                  "additionalProperties": false
+                },
+                {
+                  "description": "An e-mail address.",
+                  "type": "object",
+                  "properties": {
+                    "mailto": {
+                      "description": "One address, without mailto:.",
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                      "maxLength": 254
+                    }
+                  },
+                  "required": ["mailto"],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "variant": {
+              "description": "\"link\" is a text link. The others look like a button; \"default\" is the main action.",
+              "default": "link",
+              "enum": ["default", "secondary", "outline", "ghost", "link"]
+            }
+          },
+          "required": ["label", "to"],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
+      "additionalProperties": false
+    },
+    "Stack": {
+      "type": "object",
+      "description": "Blocks that belong together, one below the other or in a row that wraps.",
+      "properties": {
+        "type": {
+          "const": "Stack"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "direction": {
+              "description": "\"row\" puts the blocks beside each other, and wraps where they do not fit.",
+              "default": "column",
+              "enum": ["column", "row"]
+            },
+            "gap": {
+              "description": "The space between the blocks.",
+              "default": "md",
+              "enum": ["sm", "md", "lg"]
+            }
+          },
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Alert"
+              },
+              {
+                "$ref": "#/$defs/AssetFrame"
+              },
+              {
+                "$ref": "#/$defs/AutoChart"
+              },
+              {
+                "$ref": "#/$defs/Card"
+              },
+              {
+                "$ref": "#/$defs/Heading"
+              },
+              {
+                "$ref": "#/$defs/Image"
+              },
+              {
+                "$ref": "#/$defs/RichText"
+              },
+              {
+                "$ref": "#/$defs/SiteLink"
+              },
+              {
+                "$ref": "#/$defs/Stack"
+              },
+              {
+                "$ref": "#/$defs/Text"
+              }
+            ]
+          }
+        }
+      },
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "StatsBand": {
+      "type": "object",
+      "description": "A band of headline figures, each with a label. One column on a phone, four on a wider screen.",
+      "properties": {
+        "type": {
+          "const": "StatsBand"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "stats": {
+              "description": "The figures, in reading order.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                    "maxLength": 24
+                  },
+                  "label": {
+                    "type": "string",
+                    "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                    "maxLength": 80
+                  }
+                },
+                "required": ["value", "label"],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 8
+            }
+          },
+          "required": ["stats"],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
+      "additionalProperties": false
+    },
+    "Text": {
+      "type": "object",
+      "description": "One plain paragraph that stands apart from the running text: an introduction or small print.",
+      "properties": {
+        "type": {
+          "const": "Text"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "description": "The paragraph, without markup.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 500
+            },
+            "variant": {
+              "description": "\"lead\" is larger than the running text, \"caption\" is small and quiet.",
+              "default": "lead",
+              "enum": ["lead", "caption"]
+            }
+          },
+          "required": ["text"],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
       "additionalProperties": false
     }
   }
