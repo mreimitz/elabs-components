@@ -335,8 +335,8 @@ describe("the known custom-colour routes (#637)", () => {
     ],
     [
       "Card.interactive",
-      { type: "Card", props: { interactive: "true" } },
-      "unknown-type@root.children[0].type",
+      { type: "Section", children: [{ type: "Card", props: { interactive: "true" } }] },
+      "unknown-prop@root.children[0].children[0].props.interactive",
     ],
     ["an open chart spec key", chart({ fill: "#00ff00" }), inSpec("fill")],
     [
