@@ -7,7 +7,8 @@
  *
  * A context, because the parts live in different subtrees (axes, legend,
  * annotation layer, marks). The provider renders no DOM, and with neither
- * callback set every part renders exactly what it rendered without it.
+ * callback set every part renders exactly what it rendered without it. A still
+ * chart (`StaticChartPreviewProvider`) is a picture: its parts see no callbacks.
  */
 
 import {
@@ -20,6 +21,7 @@ import {
   useState,
 } from "react";
 import { useChartInteractionPolicy } from "../chart-config-context";
+import { useStaticChartPreview } from "../static-chart-preview-context";
 import type { AnnotationPosition, ChartAnnotation } from "./annotation-types";
 
 /** A selectable part of a chart, as `onPartSelect` reports it. Serialisable. */
@@ -116,18 +118,20 @@ export function ChartEditingProvider({
   );
 }
 
-/** The part reporter, or `undefined` when nobody listens or the host turned selection off. */
+/** The part reporter, or `undefined` when nobody listens the host turned selection off or the chart is still. */
 export function useChartPartSelect(): ChartPartSelectHandler | undefined {
   const { onPartSelect } = useContext(ChartEditingContext);
   const { select } = useChartInteractionPolicy();
-  return select ? onPartSelect : undefined;
+  const still = useStaticChartPreview();
+  return select && !still ? onPartSelect : undefined;
 }
 
-/** The move reporter, or `undefined` when nobody listens or the host turned manipulation off. */
+/** The move reporter, or `undefined` when nobody listens the host turned manipulation off or the chart is still. */
 export function useAnnotationChange(): AnnotationChangeHandler | undefined {
   const { onAnnotationChange } = useContext(ChartEditingContext);
   const { active } = useChartInteractionPolicy();
-  return active ? onAnnotationChange : undefined;
+  const still = useStaticChartPreview();
+  return active && !still ? onAnnotationChange : undefined;
 }
 
 const noop = () => undefined;

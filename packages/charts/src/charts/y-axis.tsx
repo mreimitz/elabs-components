@@ -9,13 +9,14 @@ import {
   useMemo,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
 import { cn, useLocale } from "@elabs-ai/components-ui";
 import { ChartAxisPart } from "./chart-axis-part";
+import { ChartHtmlLayer, type ChartHtmlTarget, useChartHtmlTarget } from "./chart-html-layer";
 import { AxisTitle, type AxisTitlePlacement, INSIDE_TICK_PADDING_PX } from "./axis-title";
 import { useChartValueSetFormatter } from "./chart-formatters";
 import type { ChartValueFormat } from "./value-format";
 import { useChartConfig } from "./chart-config-context";
+import { useStaticChartPreview } from "./static-chart-preview-context";
 import { useChartStable, useYScale } from "./chart-context";
 import { useChartFrameSeriesBridge } from "../chart-frame/inline-chip";
 import { DEFAULT_Y_DOMAIN_TWEEN_MS } from "./chart-phase";
@@ -163,7 +164,7 @@ export function YAxis(rawProps: YAxisProps) {
     setMounted(true);
   }, []);
 
-  const container = containerRef.current;
+  const container = useChartHtmlTarget(containerRef, mounted);
   // RM-127 (a-4): RM-072's trade reads "drop the VALUE axis, the CATEGORY axis
   // still says what each mark is". A numeric x (`xScaleType: "linear"` — a
   // scatter of spend against conversions) has no category axis: both axes are
@@ -174,11 +175,7 @@ export function YAxis(rawProps: YAxisProps) {
   // RM-072: the value axis is the first furniture a small tile drops — `sm`
   // keeps only the category axis, `xs` keeps none.
   // RM-121: a dual-axis chart keeps both value axes at `sm` (see `DualAxisContext`).
-  if (
-    !(mounted && container) ||
-    density === "xs" ||
-    (density === "sm" && !dualAxis && !quantitativeX)
-  ) {
+  if (!container || density === "xs" || (density === "sm" && !dualAxis && !quantitativeX)) {
     return null;
   }
 
@@ -202,7 +199,8 @@ const YAxisInner = memo(function YAxisInner({
   matchSeriesColor = false,
   sideLabel,
   container,
-}: YAxisProps & { container: HTMLDivElement }) {
+}: YAxisProps & { container: ChartHtmlTarget }) {
+  const still = useStaticChartPreview();
   const { margin, innerWidth, innerHeight, width, height, lines } = useChartStable();
   // RM-121: the one series this axis carries, when there is exactly one.
   const axisKey = normalizeYAxisId(yAxisId);
@@ -298,7 +296,7 @@ const YAxisInner = memo(function YAxisInner({
   return (
     <>
       <ChartAxisPart axis={axisKey === DEFAULT_Y_AXIS_ID ? "y" : "y2"} side={position} />
-      {createPortal(
+      <ChartHtmlLayer target={container}>
         <div
           className="pointer-events-none absolute inset-0"
           data-label-placement={labelPlacement}
@@ -324,7 +322,10 @@ const YAxisInner = memo(function YAxisInner({
                   // lockstep for the whole transition, every frame.
                   top: 0,
                   transform: `translateY(${tick.y}px) ${isInside ? "translateY(-100%)" : "translateY(-50%)"}`,
-                  transition: `transform ${Y_AXIS_POSITION_TWEEN_MS}ms cubic-bezier(${LINE_LOADING_PULSE_EASE.join(", ")})`,
+                  // Still mode (#647): a tick is where it belongs in every frame.
+                  transition: still
+                    ? undefined
+                    : `transform ${Y_AXIS_POSITION_TWEEN_MS}ms cubic-bezier(${LINE_LOADING_PULSE_EASE.join(", ")})`,
                   ...(isInside
                     ? isLeft
                       ? {
@@ -379,9 +380,8 @@ const YAxisInner = memo(function YAxisInner({
               {heading}
             </AxisTitle>
           )}
-        </div>,
-        container,
-      )}
+        </div>
+      </ChartHtmlLayer>
     </>
   );
 });

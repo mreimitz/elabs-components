@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T08:39:58.482Z",
+  "generatedAt": "2027-01-01T10:48:12.546Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -2358,6 +2358,21 @@
       },
       "components": [
         {
+          "name": "A2UI_BINDING_LIMITS",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
+          "name": "A2UI_BOUND_CELLS_SCHEMA",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
+          "name": "A2UI_BOUND_COLUMNS_SCHEMA",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
           "name": "A2UI_CATALOG_SCHEMA",
           "kind": "value",
           "module": "packages/ai/src/a2ui/core/catalog.generated.ts"
@@ -4709,6 +4724,38 @@
           "module": "packages/ai/src/a2ui/a2ui-surface.tsx"
         },
         {
+          "name": "A2uiBinding",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
+          "name": "A2uiBindingData",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiBindingDeclaration",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
+          "name": "A2uiBindingError",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiBindingQuery",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiBindingResolver",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiBindingRule",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2uiBoundColumn",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
           "name": "A2uiCatalog",
           "module": "packages/ai/src/a2ui/ui-catalog.tsx"
         },
@@ -4723,6 +4770,14 @@
         {
           "name": "A2uiCatalogTypeSchema",
           "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2uiCell",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiColumnFormat",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
         },
         {
           "name": "A2uiElement",
@@ -4791,6 +4846,14 @@
         {
           "name": "A2uiReferenceStatus",
           "module": "packages/ai/src/a2ui/core/validate.ts"
+        },
+        {
+          "name": "A2uiResolvedBindings",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiResolveOptions",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
         },
         {
           "name": "A2uiSchemaMeta",
@@ -7101,6 +7164,10 @@
         {
           "name": "optionValue",
           "module": "packages/ai/src/message-form-spec.ts"
+        },
+        {
+          "name": "parseA2uiNamedFormat",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
         },
         {
           "name": "parseSurfaceJson",
@@ -15163,6 +15230,21 @@
         "@elabs-ai/components-ai/a2ui/core": {
           "components": [
             {
+              "name": "A2UI_BINDING_LIMITS",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
+              "name": "A2UI_BOUND_CELLS_SCHEMA",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
+              "name": "A2UI_BOUND_COLUMNS_SCHEMA",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
               "name": "A2UI_CATALOG_SCHEMA",
               "kind": "value",
               "module": "packages/ai/src/a2ui/core/catalog.generated.ts"
@@ -15215,12 +15297,52 @@
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
+              "name": "A2uiBinding",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
+              "name": "A2uiBindingData",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiBindingDeclaration",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
+              "name": "A2uiBindingError",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiBindingQuery",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiBindingResolver",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiBindingRule",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiBoundColumn",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
               "name": "A2uiCatalogSchema",
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
               "name": "A2uiCatalogTypeSchema",
               "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiCell",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiColumnFormat",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
             },
             {
               "name": "A2uiElement",
@@ -15289,6 +15411,14 @@
             {
               "name": "A2uiReferenceStatus",
               "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
+              "name": "A2uiResolvedBindings",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiResolveOptions",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
             },
             {
               "name": "A2uiSchemaMeta",
@@ -15371,6 +15501,10 @@
             {
               "name": "isProfileVersionStepEnough",
               "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+            },
+            {
+              "name": "parseA2uiNamedFormat",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
             },
             {
               "name": "parseSurfaceJson",
@@ -16650,7 +16784,7 @@
         {
           "name": "StaticChartPreviewProvider",
           "kind": "value",
-          "module": "packages/charts/src/charts/static-chart-preview-context.tsx"
+          "module": "packages/charts/src/charts/static-chart-preview-provider.tsx"
         },
         {
           "name": "STRIP_MAX_ROWS_PER_GROUP",
@@ -19315,6 +19449,10 @@
         {
           "name": "SpringConfig",
           "module": "packages/charts/src/charts/chart-config-context.tsx"
+        },
+        {
+          "name": "StaticChartPreviewProviderProps",
+          "module": "packages/charts/src/charts/static-chart-preview-provider.tsx"
         },
         {
           "name": "Status",
@@ -33586,6 +33724,22 @@
             }
           ]
         },
+        "StaticChartPreviewProvider": {
+          "extends": [],
+          "props": [
+            {
+              "name": "children",
+              "optional": false,
+              "type": "ReactNode"
+            },
+            {
+              "name": "width",
+              "optional": true,
+              "type": "number",
+              "description": "The width, in px, every chart inside draws its plot at, without measuring. Set it for output that never hydrates (`react-dom/server` HTML, email, a screenshot). Unset, a chart draws at 640 px until the browser measures its container. The height follows from the chart's own `plotHeight` or aspect ratio."
+            }
+          ]
+        },
         "TreeChart": {
           "extends": [
             "ChartInteractionProps"
@@ -40933,6 +41087,10 @@
           "module": "packages/flow/src/flow-edge-path/flow-edge-path.tsx"
         },
         {
+          "name": "FlowEdgeRoute",
+          "module": "packages/flow/src/flow-edge-path/flow-edge-route.ts"
+        },
+        {
           "name": "FlowEdgeToken",
           "module": "packages/flow/src/flow-edge-tokens/flow-edge-tokens.tsx"
         },
@@ -46594,7 +46752,7 @@
               "name": "layoutEngine",
               "optional": true,
               "type": "\"dagre\" | \"elk\"",
-              "description": "The layout engine. `\"elk\"` lays the map out with `@elabs-ai/components-flow`'s `layoutFlowElk` — elkjs, an optional peer, loaded lazily on first use; when it is not installed the map falls back to dagre with a development-only warning. @default \"dagre\""
+              "description": "The layout engine. `\"elk\"` lays the map out with `@elabs-ai/components-flow`'s `layoutFlowElk` and draws its orthogonal edge routes — elkjs, an optional peer, loaded lazily on first use; when it is not installed the map falls back to dagre with a development-only warning. An object-centric map takes the positions but keeps its curves. @default \"dagre\""
             }
           ]
         },
@@ -55941,13 +56099,13 @@
               "name": "label",
               "optional": true,
               "type": "string",
-              "description": "The visible and announced label. Defaults to \"Search\"."
+              "description": "The visible and announced label. Defaults to the localized \"Search\"."
             },
             {
               "name": "shortcut",
               "optional": true,
               "type": "string",
-              "description": "The shortcut hint. Defaults to the platform-correct ⌘ K / Ctrl K."
+              "description": "The shortcut hint. Defaults to ⌘ K on Apple devices and Ctrl K elsewhere."
             }
           ]
         },

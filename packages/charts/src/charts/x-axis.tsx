@@ -1,10 +1,11 @@
 "use client";
 
 import { memo, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { cn, useLocale } from "@elabs-ai/components-ui";
 import { HairlineFloor } from "../marks/hairline-floor";
 import { ChartAxisPart } from "./chart-axis-part";
+import { ChartHtmlLayer, type ChartHtmlTarget, useChartHtmlTarget } from "./chart-html-layer";
+import { useStaticChartPreview } from "./static-chart-preview-context";
 import { AxisTitle, type AxisTitlePlacement, crosshairLabelOpacity } from "./axis-title";
 import { CHART_DENSITY_SM_MAX_TICKS, useChartConfig } from "./chart-config-context";
 import { useChart, useChartStable } from "./chart-context";
@@ -264,6 +265,8 @@ function XAxisLabel({
   animatePosition,
   orientation,
 }: XAxisLabelProps) {
+  // Still mode (#647): a label is where it belongs in every frame.
+  const still = useStaticChartPreview();
   // RM-188: the one crosshair-label fade (`axis-title.tsx`).
   const opacity = crosshairLabelOpacity({
     x,
@@ -282,9 +285,10 @@ function XAxisLabel({
         width: 0,
         display: "flex",
         justifyContent: "center",
-        transition: animatePosition
-          ? `left ${X_AXIS_POSITION_TWEEN_MS}ms cubic-bezier(${LINE_LOADING_PULSE_EASE.join(", ")})`
-          : undefined,
+        transition:
+          animatePosition && !still
+            ? `left ${X_AXIS_POSITION_TWEEN_MS}ms cubic-bezier(${LINE_LOADING_PULSE_EASE.join(", ")})`
+            : undefined,
       }}
     >
       <span
@@ -1138,10 +1142,10 @@ export function XAxis(rawProps: XAxisProps) {
     setMounted(true);
   }, []);
 
-  const container = containerRef.current;
+  const container = useChartHtmlTarget(containerRef, mounted);
   // RM-072: `xs` draws no tick labels; `sm` keeps this (category) axis at no
   // more than CHART_DENSITY_SM_MAX_TICKS ticks.
-  if (!(mounted && container) || density === "xs") {
+  if (!container || density === "xs") {
     return null;
   }
 
@@ -1183,7 +1187,7 @@ const XAxisInner = memo(function XAxisInner({
   tickValues: tickValuesProp,
   periodTicks = false,
   container,
-}: XAxisProps & { container: HTMLDivElement; maxTickTarget?: number; cramped?: boolean }) {
+}: XAxisProps & { container: ChartHtmlTarget; maxTickTarget?: number; cramped?: boolean }) {
   const {
     xScale,
     margin,
@@ -1511,7 +1515,7 @@ const XAxisInner = memo(function XAxisInner({
   return (
     <>
       <ChartAxisPart axis="x" side={position} />
-      {createPortal(
+      <ChartHtmlLayer target={container}>
         <>
           {periodTickDates && periodTickDates.length > 0 ? (
             <svg
@@ -1578,9 +1582,8 @@ const XAxisInner = memo(function XAxisInner({
               {title}
             </AxisTitle>
           </div>
-        </>,
-        container,
-      )}
+        </>
+      </ChartHtmlLayer>
     </>
   );
 });

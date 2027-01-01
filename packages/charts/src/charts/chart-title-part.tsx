@@ -3,9 +3,10 @@
 import type { ReactNode } from "react";
 import type { ChartPartSelectHandler } from "./annotations/chart-editing-context";
 import { useChartTranslate } from "./chart-messages";
+import { useStaticChartPreview } from "./static-chart-preview-context";
 
 export interface ChartTitlePartProps {
-  /** Unset, the title renders alone, exactly as without this wrapper. */
+  /** Unset, or in a still chart, the title renders alone, exactly as without this wrapper. */
   onPartSelect: ChartPartSelectHandler | undefined;
   /** The title element. */
   children: ReactNode;
@@ -14,7 +15,8 @@ export interface ChartTitlePartProps {
 /** A chart title with its select target: a `<button>` over the text, not around the heading. */
 export function ChartTitlePart({ onPartSelect, children }: ChartTitlePartProps) {
   const t = useChartTranslate();
-  if (!onPartSelect) return <>{children}</>;
+  const still = useStaticChartPreview();
+  if (!onPartSelect || still) return <>{children}</>;
   return (
     <div className="relative">
       {children}

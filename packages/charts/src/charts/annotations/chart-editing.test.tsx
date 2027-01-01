@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { scaleBand, scaleLinear, scaleLog, scaleTime } from "@visx/scale";
 import { type ReactElement, useState } from "react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("../chart-parent-size", () => {
@@ -31,6 +32,7 @@ import { useChartHover } from "../chart-context";
 import { DumbbellChart } from "../dumbbell-chart";
 import { Line } from "../line";
 import { LineChart } from "../line-chart";
+import { StaticChartPreviewProvider } from "../static-chart-preview-provider";
 import { WaterfallChart } from "../waterfall-chart";
 import { XAxis } from "../x-axis";
 import { YAxis } from "../y-axis";
@@ -624,6 +626,30 @@ describe("without the callbacks", () => {
     );
     expect(document.querySelector('[data-slot="chart-annotation-handle"]')).toBeNull();
     expect(document.querySelector('[data-slot="chart-axis-part"]')).toBeNull();
+  });
+
+  it("a still chart is the same picture with both callbacks, and a press on it reports nothing", () => {
+    const callbacks = { onAnnotationChange: vi.fn(), onPartSelect: vi.fn() };
+    const still = (extra: { onPartSelect?: () => void }) => (
+      <StaticChartPreviewProvider width={900}>
+        <ChartFrame onPartSelect={extra.onPartSelect} title="Revenue is up">
+          {chart(true, extra)}
+        </ChartFrame>
+      </StaticChartPreviewProvider>
+    );
+    expect(stable(renderToString(still(callbacks)))).toBe(stable(renderToString(still({}))));
+    const plain = render(still({})).container.innerHTML;
+    cleanup();
+    const { container } = render(still(callbacks));
+    expect(stable(container.innerHTML)).toBe(stable(plain));
+    for (const el of container.querySelectorAll("svg, svg *, button")) {
+      fireEvent.pointerDown(el, { button: 0, clientX: 300, clientY: 200, pointerId: 1 });
+      fireEvent.pointerMove(el, { clientX: 340, clientY: 240, pointerId: 1 });
+      fireEvent.pointerUp(el, { clientX: 340, clientY: 240, pointerId: 1 });
+    }
+    for (const el of container.querySelectorAll("svg, svg *")) fireEvent.click(el);
+    expect(callbacks.onAnnotationChange).not.toHaveBeenCalled();
+    expect(callbacks.onPartSelect).not.toHaveBeenCalled();
   });
 });
 

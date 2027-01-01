@@ -1,11 +1,11 @@
 "use client";
 
 import { ChartAxisPart } from "./chart-axis-part";
+import { ChartHtmlLayer, type ChartHtmlTarget, useChartHtmlTarget } from "./chart-html-layer";
 import { isBarGroupHeaderRow } from "./bar-groups";
 import { motion } from "motion/react";
 import { memo, type ReactNode, useEffect, useMemo, useState } from "react";
 import { AxisTitle, type AxisTitlePlacement } from "./axis-title";
-import { createPortal } from "react-dom";
 import { cn } from "@elabs-ai/components-ui";
 import {
   CATEGORY_AXIS_MEASURE_SLACK,
@@ -123,8 +123,8 @@ export function BarYAxis(props: BarYAxisProps) {
     setMounted(true);
   }, []);
 
-  const container = containerRef.current;
-  if (!(mounted && container)) {
+  const container = useChartHtmlTarget(containerRef, mounted);
+  if (!container) {
     return null;
   }
 
@@ -142,7 +142,7 @@ const BarYAxisInner = memo(function BarYAxisInner({
   title,
   titlePlacement = "outside",
   container,
-}: BarYAxisProps & { container: HTMLDivElement }) {
+}: BarYAxisProps & { container: ChartHtmlTarget }) {
   const {
     barScale,
     bandWidth,
@@ -241,7 +241,7 @@ const BarYAxisInner = memo(function BarYAxisInner({
   return (
     <>
       <ChartAxisPart axis="y" side="left" />
-      {createPortal(
+      <ChartHtmlLayer target={container}>
         <div
           className="pointer-events-none absolute top-0 bottom-0"
           style={{
@@ -276,9 +276,8 @@ const BarYAxisInner = memo(function BarYAxisInner({
           >
             {title}
           </AxisTitle>
-        </div>,
-        container,
-      )}
+        </div>
+      </ChartHtmlLayer>
     </>
   );
 });

@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { ChartAxisPart } from "./chart-axis-part";
+import { ChartHtmlLayer, useChartHtmlTarget } from "./chart-html-layer";
 import { useChart, useChartStable } from "./chart-context";
 import { useChartValueSetFormatter } from "./chart-formatters";
 import {
@@ -64,14 +64,14 @@ export function BarValueAxis(rawProps: BarValueAxisProps) {
   }, [innerWidth, numTicks, tickCount, yScale]);
   const format = useChartValueSetFormatter(ticks, valueFormat);
 
-  const container = containerRef.current;
-  if (!(mounted && container) || orientation !== "horizontal" || innerWidth <= 0) return null;
+  const container = useChartHtmlTarget(containerRef, mounted);
+  if (!container || orientation !== "horizontal" || innerWidth <= 0) return null;
 
   const last = ticks[ticks.length - 1];
   return (
     <>
       <ChartAxisPart axis="x" side={position} />
-      {createPortal(
+      <ChartHtmlLayer target={container}>
         <div
           aria-hidden="true"
           className="pointer-events-none absolute"
@@ -95,9 +95,8 @@ export function BarValueAxis(rawProps: BarValueAxisProps) {
               {title && tick === last ? ` ${title}` : null}
             </span>
           ))}
-        </div>,
-        container,
-      )}
+        </div>
+      </ChartHtmlLayer>
     </>
   );
 }
