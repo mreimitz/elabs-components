@@ -228,7 +228,8 @@ export const StaticHtml: Story = {
     const own = frame.contentDocument!;
     await waitFor(() => {
       expect(own.querySelector("[data-case]")).not.toBeNull();
-      for (const link of own.querySelectorAll("link")) expect(link.sheet).not.toBeNull();
+      for (const link of own.querySelectorAll<HTMLLinkElement>("link[rel=stylesheet]"))
+        expect(link.sheet).not.toBeNull();
     });
     await checkWidths(own, (width) => {
       frame.style.width = `${width}px`;

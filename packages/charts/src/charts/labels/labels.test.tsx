@@ -247,6 +247,32 @@ describe("label engine — series end labels", () => {
     expect(tight.top).toBeGreaterThan(0);
   });
 
+  it("shortens a key name that is wider than the chart, and leaves the others alone", () => {
+    const long = "Donaudampfschifffahrtsgesellschaftskapitänsmütze";
+    const series = [
+      { dataKey: "a", name: long, stroke: "x" },
+      { dataKey: "b", name: "Hamburg", stroke: "y" },
+    ].map((s) => ({
+      ...s,
+      yAxisId: undefined,
+      seriesLabel: undefined,
+      hasDisplayName: true,
+      valueLabels: null,
+    }));
+    const measure = (text: string) => text.length * 6;
+    const { keyItems } = reserveChartLabels(
+      { series, hasLegend: false },
+      "narrow",
+      measure,
+      0,
+      200,
+    );
+    expect(keyItems.map((item) => item.dataKey)).toEqual(["a", "b"]);
+    expect(keyItems[0]?.name).toMatch(/^Donau.*…$/);
+    expect(measure(keyItems[0]?.name ?? "")).toBeLessThan(200);
+    expect(keyItems[1]?.name).toBe("Hamburg");
+  });
+
   it("leaves a stacked AreaChart's bands to labelBands", () => {
     const children = (
       <>
