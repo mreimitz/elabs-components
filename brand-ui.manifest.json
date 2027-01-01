@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T17:32:24.275Z",
+  "generatedAt": "2027-01-01T17:35:02.719Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -22809,7 +22809,7 @@
               "name": "from",
               "optional": true,
               "type": "\"zero\" | number",
-              "description": "Bracket the band between `highKey` and one fixed value instead of a second series: a number (a target, a threshold), or `\"zero\"` for the value-axis zero line. The value axis grows to include it. `lowKey` is ignored when set."
+              "description": "Bracket the band between `highKey` and one fixed value instead of a second series: a number (a target, a threshold), or `\"zero\"` for the value-axis zero line. The value axis grows to include it, except in a `ComposedChart` with `yAxes`, which sets its own axes. `lowKey` is ignored when set."
             },
             {
               "name": "fill",
