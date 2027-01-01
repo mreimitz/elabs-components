@@ -766,6 +766,23 @@ export const INTENT = {
     ],
   },
 
+  RichText: {
+    purpose:
+      "The running text of a stored website page: paragraphs, emphasis, one-level lists and checked links in a small closed Markdown subset. HTML and any other markup come out as plain text.",
+    category: "ai",
+    relationships: {
+      usedInside: ["A2uiSurface"],
+      pairsWith: ["SiteLink", "parseA2uiRichText"],
+    },
+    stateTokens: {
+      unresolved: "a link without an address is its text; A2uiSurface reports it to onError",
+    },
+    antiPatterns: [
+      "Showing what a model wrote in a chat — use MarkdownView or MessageResponse; RichText is for stored page text.",
+      "A heading made of bold text — a page has blocks for its structure.",
+    ],
+  },
+
   A2uiSurface: {
     purpose:
       "The SAFE generative-UI path (D2): renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",

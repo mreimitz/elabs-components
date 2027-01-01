@@ -67,7 +67,13 @@
           "$ref": "#/$defs/AutoChart"
         },
         {
+          "$ref": "#/$defs/Image"
+        },
+        {
           "$ref": "#/$defs/Page"
+        },
+        {
+          "$ref": "#/$defs/RichText"
         },
         {
           "$ref": "#/$defs/SiteLink"
@@ -153,6 +159,9 @@
             "anyOf": [
               {
                 "$ref": "#/$defs/AutoChart"
+              },
+              {
+                "$ref": "#/$defs/Image"
               }
             ]
           }
@@ -3529,6 +3538,84 @@
       "required": ["type", "props"],
       "additionalProperties": false
     },
+    "Image": {
+      "type": "object",
+      "description": "One image of the site, in a box of a fixed shape that is there before the image loads.",
+      "properties": {
+        "type": {
+          "const": "Image"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "alt": {
+              "description": "What the image shows, for a reader who cannot see it. Leave it out of a decorative image.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 500
+            },
+            "aspectRatio": {
+              "description": "Width divided by height of the box, such as 1.5.",
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 10
+            },
+            "decorative": {
+              "description": "The image says nothing the text does not say. A screen reader skips it, also when it has an `alt`.",
+              "default": false,
+              "type": "boolean"
+            },
+            "fit": {
+              "description": "\"contain\" shows the whole image in the box. \"cover\" fills the box and may cut the edges off.",
+              "default": "contain",
+              "enum": ["contain", "cover"]
+            },
+            "src": {
+              "description": "An image of the host application, by its asset id. Never an address.",
+              "type": "object",
+              "properties": {
+                "asset": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                }
+              },
+              "required": ["asset"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["aspectRatio", "src"],
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "required": ["alt"]
+                },
+                {
+                  "required": ["decorative"],
+                  "properties": {
+                    "decorative": {
+                      "const": true
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
+      "additionalProperties": false
+    },
     "Page": {
       "type": "object",
       "description": "One page of the site: its blocks, top to bottom.",
@@ -3561,6 +3648,12 @@
                 "$ref": "#/$defs/AutoChart"
               },
               {
+                "$ref": "#/$defs/Image"
+              },
+              {
+                "$ref": "#/$defs/RichText"
+              },
+              {
                 "$ref": "#/$defs/SiteLink"
               }
             ]
@@ -3568,6 +3661,43 @@
         }
       },
       "required": ["type"],
+      "additionalProperties": false
+    },
+    "RichText": {
+      "type": "object",
+      "description": "Paragraphs and lists with emphasis and links, written in a small closed subset of Markdown.",
+      "properties": {
+        "type": {
+          "const": "RichText"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "subset": {
+              "description": "The rules the text is written in.",
+              "enum": ["site-markdown-1"]
+            },
+            "text": {
+              "description": "Paragraphs with a blank line between them, *emphasis*, **strong**, lists with - or 1. and links: [text](page:<id>), [text](page:<id>#<anchor>), [text](asset:<id>), [text](https://…), [text](mailto:<address>). No other markup and no HTML.",
+              "type": "string",
+              "pattern": "^(?=[\\s\\S]*?[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0])(?![ \\t]*#{1,6}(?:[ \\t]|(?:[\\r\\n]|$))|[ \\t]*>|[ \\t]*(?:-{3,}|\\*{3,}|_{3,}|={3,})[ \\t]*(?:[\\r\\n]|$)|[ \\t]*\\[[^\\]\\r\\n]*\\]:|(?: {2}|\\t| \\t)[ \\t]*(?:[\\-*+]|[0-9]{1,9}[.)])[ \\t])(?:[^<\\\\\\]!`\\r\\n]|[\\r\\n](?![ \\t]*#{1,6}(?:[ \\t]|(?:[\\r\\n]|$))|[ \\t]*>|[ \\t]*(?:-{3,}|\\*{3,}|_{3,}|={3,})[ \\t]*(?:[\\r\\n]|$)|[ \\t]*\\[[^\\]\\r\\n]*\\]:|(?: {2}|\\t| \\t)[ \\t]*(?:[\\-*+]|[0-9]{1,9}[.)])[ \\t])|\\\\[!-\\/:-@\\[-`\\{-~]|\\\\(?![!-\\/:-@\\[-`\\{-~])|<(?![A-Za-z/!?])|!(?!\\[)|\\](?!\\()|\\]\\((?:page:[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}(?:#\\w[\\w.\\-]{0,127})?|asset:[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}|https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\\"<>()]*)?|mailto:[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59}))\\))*$",
+              "maxLength": 5000
+            }
+          },
+          "required": ["subset", "text"],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
       "additionalProperties": false
     },
     "SiteLink": {

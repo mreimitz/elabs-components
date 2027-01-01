@@ -4848,6 +4848,11 @@
           "name": "WebPreviewUrl",
           "kind": "value",
           "module": "packages/ai/src/web-preview.tsx"
+        },
+        {
+          "name": "RichText",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/site-link.tsx"
         }
       ],
       "hooks": [
@@ -13575,6 +13580,19 @@
             "ComponentProps<typeof Input>"
           ],
           "props": []
+        },
+        "RichText": {
+          "props": [
+            {
+              "name": "text",
+              "type": "string"
+            },
+            {
+              "name": "subset",
+              "type": "string"
+            }
+          ],
+          "extends": []
         }
       },
       "intent": {

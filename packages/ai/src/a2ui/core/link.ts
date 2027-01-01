@@ -19,11 +19,26 @@ export type A2uiLinkTarget =
   /** One plain address, without `mailto:` and without header fields. */
   | { mailto: string };
 
+/** An image as stored in a tree: an asset, never an address. */
+export interface A2uiImageSource {
+  asset: string;
+}
+
+/** What the address is for: a link the reader follows, or an image the page draws. */
+export type A2uiAddressUse = "link" | "image";
+
 /**
  * Implemented by the host: the address of a page or an asset, or nothing when it does not know
  * the target. A path (`/pricing`), a relative address or an `https://` URL.
+ *
+ * `use` is `"image"` when the page draws the asset itself (#642): return the image file then,
+ * also where a link to the same asset opens a page about it. A host that has one address per
+ * asset ignores it.
  */
-export type A2uiLinkResolver = (to: A2uiSiteTarget) => { href: string } | null | undefined;
+export type A2uiLinkResolver = (
+  to: A2uiSiteTarget,
+  use: A2uiAddressUse,
+) => { href: string } | null | undefined;
 
 // As in `binding.ts`: an id starts with a letter or digit and has no `#`, `(` or `:`, so it is
 // never a colour value, a CSS function or a link with a scheme.
@@ -36,9 +51,12 @@ const HOST = "(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za
  * every other scheme, `//host`, credentials, a port, an IP address, and whitespace, control
  * characters and backslashes, which a browser drops or rewrites.
  */
-const EXTERNAL = `^https://${HOST}(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\"<>]*)?$`;
+const externalUrl = (not = "") =>
+  `^https://${HOST}(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\"<>${not}]*)?$`;
+const EXTERNAL = externalUrl();
 /** No `?`, `&`, `%`, `,` or line break: nothing that adds a recipient or a header. */
 const MAILTO = `^[A-Za-z0-9_][\\w.+'\\-]{0,63}@${HOST}$`;
+const ANCHOR = "^\\w[\\w.\\-]{0,127}$";
 
 /**
  * At least one character a reader can see. Spaces, control and format characters do not count,
@@ -65,6 +83,26 @@ const closed = (
   ...requiredProperties: string[]
 ): A2uiPropSchema => ({ type: "object", description, properties, requiredProperties });
 
+const ASSET: A2uiPropSchema = { type: "string", pattern: PATH, refersTo: "asset" };
+
+/**
+ * The patterns of a target's parts, for the link syntax inside rich text (`rich-text.ts`). A
+ * parenthesis ends the address there.
+ */
+export const TARGET_PATTERNS = {
+  path: PATH,
+  anchor: ANCHOR,
+  external: externalUrl("()"),
+  mailto: MAILTO,
+};
+
+/** The schema of a prop that takes an `A2uiImageSource`: an asset id, and no address. */
+export const A2UI_IMAGE_SOURCE_SCHEMA: A2uiPropSchema = closed(
+  "An image of the host application, by its asset id. Never an address.",
+  { asset: ASSET },
+  "asset",
+);
+
 /**
  * The schema of a prop that takes an `A2uiLinkTarget`, also for a host's own type. A page, an
  * anchor and an asset are marked `refersTo`, so the validator's `context` reports a missing one.
@@ -78,15 +116,11 @@ export const A2UI_LINK_TARGET_SCHEMA: A2uiPropSchema = {
       "A page of this site, optionally the element with this id on it.",
       {
         page: { type: "string", pattern: PATH, refersTo: "page" },
-        anchor: { type: "string", pattern: "^\\w[\\w.\\-]{0,127}$", refersTo: "anchor" },
+        anchor: { type: "string", pattern: ANCHOR, refersTo: "anchor" },
       },
       "page",
     ),
-    closed(
-      "An asset of the host application.",
-      { asset: { type: "string", pattern: PATH, refersTo: "asset" } },
-      "asset",
-    ),
+    closed("An asset of the host application.", { asset: ASSET }, "asset"),
     closed(
       "An address outside the site. It opens in a new tab.",
       {
@@ -148,16 +182,23 @@ function isSafeHref(href: unknown): href is string {
   return /^https:\/\//i.test(href) || (!SCHEME.test(href) && url.origin === new URL(BASE).origin);
 }
 
+/** There is no address. `reason` is for the host, not for the reader. */
+interface Unresolved {
+  ok: false;
+  reason: string;
+}
+
 export type A2uiResolvedLink =
   | { ok: true; href: string; kind: "page" | "asset" | "external" | "mailto" }
-  /** There is no address to link to. `reason` is for the host, not for the reader. */
-  | { ok: false; reason: string };
+  | Unresolved;
 
-/** The fields of `to` when they fit one shape of the schema, and only then. */
-function readTarget(to: unknown): Record<string, string> | null {
+export type A2uiResolvedImage = { ok: true; src: string } | Unresolved;
+
+/** The fields of `to` when they fit one of `shapes`, and only then. */
+function readFields(to: unknown, shapes: A2uiPropSchema[]): Record<string, string> | null {
   if (typeof to !== "object" || to === null || Array.isArray(to)) return null;
   const fields = Object.entries(to).filter(([, value]) => value !== undefined);
-  const fits = A2UI_LINK_TARGET_SCHEMA.anyOf!.some(
+  const fits = shapes.some(
     ({ properties, requiredProperties }) =>
       requiredProperties!.every((name) => fields.some(([key]) => key === name)) &&
       fields.every(([key, value]) => {
@@ -169,29 +210,25 @@ function readTarget(to: unknown): Record<string, string> | null {
   return fits ? (Object.fromEntries(fields) as Record<string, string>) : null;
 }
 
-/**
- * The `href` of a link target, for any renderer. It checks `to` again, since a stored tree may
- * arrive here without validation, and it checks what `resolveLink` answers. Never throws.
- *
- * A page whose address comes back without a `#` gets the target's anchor (`a2uiElementId`).
- */
-export function resolveA2uiLink(to: unknown, resolveLink?: A2uiLinkResolver): A2uiResolvedLink {
-  const target = readTarget(to);
-  if (!target) return { ok: false, reason: "the link target is not valid" };
-  const { page, anchor, asset, external, mailto } = target;
-  if (external !== undefined)
-    return isA2uiHttpsUrl(external)
-      ? { ok: true, href: new URL(external).href, kind: "external" }
-      : { ok: false, reason: "the address is no valid https address" };
-  if (mailto !== undefined) return { ok: true, href: `mailto:${mailto}`, kind: "mailto" };
+/** Is `to` a target the schema accepts, its address parsed as well? */
+export function isA2uiLinkTarget(to: unknown): to is A2uiLinkTarget {
+  const target = readFields(to, A2UI_LINK_TARGET_SCHEMA.anyOf!);
+  return target !== null && (target.external === undefined || isA2uiHttpsUrl(target.external));
+}
 
-  const kind = page !== undefined ? "page" : "asset";
-  const name = `the ${kind} ${JSON.stringify(page ?? asset)}`;
+/** Asks the host for the address of `target`, and checks the answer. Never throws. */
+function askHost(
+  target: Record<string, string>,
+  use: A2uiAddressUse,
+  resolveLink: A2uiLinkResolver | undefined,
+): { ok: true; href: string } | Unresolved {
+  const { page, asset } = target;
+  const name = `the ${page !== undefined ? "page" : use === "image" ? "image" : "asset"} ${JSON.stringify(page ?? asset)}`;
   if (!resolveLink) return { ok: false, reason: `no "resolveLink" was given to look up ${name}` };
   let href: unknown;
   try {
     // A copy: what the resolver does to it must not change the tree.
-    href = resolveLink({ ...target } as unknown as A2uiSiteTarget)?.href;
+    href = resolveLink({ ...target } as unknown as A2uiSiteTarget, use)?.href;
   } catch (error) {
     const why = error instanceof Error ? `: ${error.message}` : "";
     return { ok: false, reason: `"resolveLink" threw for ${name}${why}` };
@@ -203,9 +240,44 @@ export function resolveA2uiLink(to: unknown, resolveLink?: A2uiLinkResolver): A2
       ok: false,
       reason: `"resolveLink" gave no path or https address for ${name}; got ${typeof href === "string" ? JSON.stringify(href) : typeof href}`,
     };
+  return { ok: true, href };
+}
+
+/**
+ * The address of a stored image, for any renderer: give it to an `<img>`, which runs no script
+ * of an SVG, and never fetch it to write it into the page. Checked like a link, both ways:
+ * `src` names an asset and nothing else, and the host answers with a path or an `https://`
+ * address, so neither `data:` nor `javascript:` gets through. Never throws.
+ */
+export function resolveA2uiImage(src: unknown, resolveLink?: A2uiLinkResolver): A2uiResolvedImage {
+  const source = readFields(src, [A2UI_IMAGE_SOURCE_SCHEMA]);
+  if (!source) return { ok: false, reason: "the image source is not valid" };
+  const answer = askHost(source, "image", resolveLink);
+  return answer.ok ? { ok: true, src: answer.href } : answer;
+}
+
+/**
+ * The `href` of a link target, for any renderer. It checks `to` again, since a stored tree may
+ * arrive here without validation, and it checks what `resolveLink` answers. Never throws.
+ *
+ * A page whose address comes back without a `#` gets the target's anchor (`a2uiElementId`).
+ */
+export function resolveA2uiLink(to: unknown, resolveLink?: A2uiLinkResolver): A2uiResolvedLink {
+  const target = readFields(to, A2UI_LINK_TARGET_SCHEMA.anyOf!);
+  if (!target) return { ok: false, reason: "the link target is not valid" };
+  const { page, anchor, external, mailto } = target;
+  if (external !== undefined)
+    return isA2uiHttpsUrl(external)
+      ? { ok: true, href: new URL(external).href, kind: "external" }
+      : { ok: false, reason: "the address is no valid https address" };
+  if (mailto !== undefined) return { ok: true, href: `mailto:${mailto}`, kind: "mailto" };
+
+  const answer = askHost(target, "link", resolveLink);
+  if (!answer.ok) return answer;
+  const { href } = answer;
   return {
     ok: true,
     href: anchor !== undefined && !href.includes("#") ? `${href}#${a2uiElementId(anchor)}` : href,
-    kind,
+    kind: page !== undefined ? "page" : "asset",
   };
 }
