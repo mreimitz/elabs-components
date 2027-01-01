@@ -76,7 +76,13 @@ const context: A2uiSiteContext = {
   currentPage: "home",
 };
 
-const page = (...children: unknown[]) => ({ a2ui: "1", root: { type: "Page", children } });
+const { profile, profileVersion } = SITE_SAFE_PROFILE;
+const page = (...children: unknown[]) => ({
+  a2ui: "1",
+  profile,
+  profileVersion,
+  root: { type: "Page", children },
+});
 const link = (to: unknown) => ({ type: "Link", props: { to } });
 const found = (result: A2uiValidation) => result.errors.map((e) => `${e.code}@${e.path}`);
 const check = (tree: unknown, over: Partial<A2uiSiteContext> = {}) =>

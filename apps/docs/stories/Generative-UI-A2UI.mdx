@@ -227,6 +227,36 @@ const catalog = createA2uiCatalog(
 <A2uiSurface surface={tree} catalog={catalog} />;
 ```
 
+Every stored tree carries a **stamp**, the rules it was written against:
+
+```json
+{ "a2ui": "1", "profile": "site-safe", "profileVersion": "1.0.0", "root": { "type": "Page" } }
+```
+
+A tree without it is refused as `missing-stamp`. `stampProfileVersion` returns a stamped copy, so
+a host stamps, validates, then writes:
+
+```tsx
+import { stampProfileVersion } from "@elabs-ai/components-ai/a2ui/core";
+
+const stamped = stampProfileVersion(tree, SITE_SAFE_PROFILE);
+const result = validateA2uiSurface(stamped, SITE_SAFE_PROFILE.components);
+if (result.ok) await save(stamped);
+```
+
+`profileVersion` is the version of the profile's rules, not of the package:
+
+| Part  | Goes up when                                                                        |
+| ----- | ----------------------------------------------------------------------------------- |
+| Major | Some tree that validated before no longer does.                                     |
+| Minor | Every tree that validated before still does, and some new ones do too.              |
+| Patch | The same trees validate. Only words changed, such as a description or the guidance. |
+
+A tree with an older stamp is checked against the current rules. A newer major version is refused
+as `unsupported-version`, another profile's name as `wrong-profile`. `stampProfileVersion` leaves
+such a stamp as it is, so it cannot hide the problem. In the general catalog both fields are
+optional and not checked.
+
 The same contract ships as JSON Schema, `@elabs-ai/components-ai/a2ui/site-safe.schema.json`.
 From a terminal, use `brand-ui a2ui catalog --profile site-safe`, and the same flag on `schema`
 and `validate`.

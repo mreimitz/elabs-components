@@ -11,6 +11,8 @@ import {
   type A2uiCatalogTypeSchema,
   type A2uiProfile,
   A2UI_TEXT_CHILD,
+  a2uiReadableVersionPattern,
+  a2uiRequiredStamp,
   a2uiRootTypes,
   a2uiTitleMaxLength,
   type A2uiPropSchema,
@@ -206,6 +208,7 @@ export function buildA2uiSurfaceSchema(
   const types = Object.keys(catalog).sort();
   const roots = a2uiRootTypes(catalog);
   const titleMaxLength = a2uiTitleMaxLength(catalog);
+  const stamp = a2uiRequiredStamp(catalog);
   return {
     $schema: "https://json-schema.org/draft/2020-12/schema",
     $id: meta.id ?? A2UI_SURFACE_SCHEMA_ID,
@@ -216,6 +219,18 @@ export function buildA2uiSurfaceSchema(
     type: "object",
     properties: {
       a2ui: { const: A2UI_VERSION },
+      profile: {
+        ...(stamp ? { const: stamp.profile } : {}),
+        description: "The profile the tree was written against.",
+      },
+      profileVersion: {
+        ...(stamp
+          ? { type: "string", pattern: a2uiReadableVersionPattern(stamp.profileVersion) }
+          : {}),
+        description: stamp
+          ? `The version of the profile's rules, MAJOR.MINOR.PATCH. Write "${stamp.profileVersion}"; a newer major version is refused.`
+          : "The version of that profile's rules, MAJOR.MINOR.PATCH.",
+      },
       title: {
         type: "string",
         description: "Accessible name of the surface region.",
@@ -223,8 +238,10 @@ export function buildA2uiSurfaceSchema(
       },
       root: roots ? nodeOf(roots.sort(), catalog) : { $ref: "#/$defs/node" },
     },
-    required: ["a2ui", "root"],
-    additionalProperties: false,
+    required: ["a2ui", ...(stamp ? ["profile", "profileVersion"] : []), "root"],
+    // Closed for a catalog that declares its roots; otherwise the validator ignores unknown
+    // keys of the envelope, and so does the schema.
+    ...(roots ? { additionalProperties: false } : {}),
     $defs: {
       action: {
         type: "object",
