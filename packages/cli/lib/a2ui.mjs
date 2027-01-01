@@ -46,6 +46,7 @@ const PKG_SHORT = {
   builtin: "builtin",
   "@elabs-ai/components-ui": "ui",
   "@elabs-ai/components-charts": "charts",
+  "@elabs-ai/components-ai": "ai",
 };
 const short = (source) => PKG_SHORT[source] ?? source;
 
@@ -252,11 +253,17 @@ export function contextProblem(context) {
   const isPage = (p) => isRecord(p) && typeof p.id === "string" && isStrings(p.anchors);
   if (!isRecord(context) || !Array.isArray(context.pages) || !context.pages.every(isPage))
     return 'needs "pages": [{ "id": "…", "anchors": ["…"] }]';
-  return isRecord(context.assets) ? null : 'needs "assets": { "<asset id>": {} }';
+  if (!isRecord(context.assets)) return 'needs "assets": { "<asset id>": {} }';
+  const { tables = {} } = context;
+  const isTable = (t) => isRecord(t) && (t.views === undefined || isStrings(t.views));
+  return isRecord(tables) && Object.values(tables).every(isTable)
+    ? null
+    : 'needs "tables": { "<table id>": { "views": ["…"] } }';
 }
 
 const propLine = (name, p) => {
   const bits = [shapeText(p)];
+  if (p.requiredUnless) bits.push(`required unless ${p.requiredUnless}`);
   if (p.default !== undefined) bits.push(`default ${JSON.stringify(p.default)}`);
   return `      ${name}${p.required ? "" : "?"}: ${bits.join(" · ")}${p.description ? ` — ${p.description}` : ""}`;
 };
@@ -287,6 +294,9 @@ export function renderCatalogText(catalog, type, profile) {
     if (entry.guidance) {
       lines.push(`  use: ${entry.guidance.use}`);
       lines.push(`  avoid: ${entry.guidance.avoid.join("; ")}`);
+      for (const rule of entry.guidance.rules ?? []) lines.push(`  rule: ${rule}`);
+      if (entry.guidance.example)
+        lines.push(`  example: ${JSON.stringify(entry.guidance.example)}`);
     }
     if (!entry.builtin && entry.commonProps !== false) {
       lines.push(`  also: ${Object.keys(A2UI_COMMON_PROPS).join(", ")}`);

@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
+import { DATA_PROFILE } from "../binding.fixtures";
 import { ATLAS_PROFILE, ATLAS_TYPES } from "../host-profile.fixtures";
 import { defineSiteProfile } from "./host-profile";
 import { diffA2uiProfiles, isProfileVersionStepEnough } from "./profile-diff";
 import { SITE_SAFE_PROFILE } from "./site-safe.generated";
 import {
+  type A2uiBindingRule,
   A2UI_MAX_DEPTH,
   type A2uiCatalogSchema,
   type A2uiCatalogTypeSchema,
@@ -110,6 +112,14 @@ describe("diffA2uiProfiles", () => {
       "a new required prop",
       (c) => (hero(c).props.lead = { type: "text", required: true }),
       ["prop-added Hero.lead"],
+    ],
+    [
+      "a new prop that is required on a condition",
+      (c) => {
+        hero(c).props.plain = { type: "boolean" };
+        hero(c).props.alt = { type: "text", requiredUnless: "plain" };
+      },
+      ["prop-added Hero.plain", "prop-added Hero.alt"],
     ],
     [
       "a prop made required",
@@ -242,6 +252,125 @@ describe("diffA2uiProfiles", () => {
     expect(changes(edit)).toEqual(["minor", ...expected]);
   });
 
+  describe("a binding in place of inline data (#651)", () => {
+    const rows = { type: "array", items: { type: "array", items: { type: "number" } } } as const;
+    const ref = object(
+      {
+        table: { type: "string", pattern: "^[a-z]+$", refersTo: "table" },
+        view: { type: "string", pattern: "^[a-z]+$", refersTo: "view" },
+      },
+      "table",
+    );
+    /** `base` with a block that has required rows, top level and nested. */
+    const inline = () => {
+      const c = base();
+      c.Data = {
+        ...block,
+        children: false,
+        props: {
+          rows: { ...rows, required: true },
+          head: rows,
+          spec: object({ rows }, "rows"),
+        },
+      };
+      c.Page!.childTypes!.push("Data");
+      return c;
+    };
+    const data = (c: A2uiCatalogSchema) => c.Data!;
+    /** The same block when it takes a binding, as `closedBinding` writes it. */
+    const bind = (c: A2uiCatalogSchema) => {
+      data(c).props.rows = rows;
+      data(c).props.binding = ref;
+      data(c).binding = { rows: "rows", fields: ["a", "b"], required: ["rows"] };
+    };
+    const bound = () => {
+      const c = inline();
+      bind(c);
+      return c;
+    };
+
+    it("added to a block with required data: minor, and the message says why", () => {
+      expect(changes(bind, inline())).toEqual([
+        "minor",
+        "required-removed Data.rows",
+        "prop-added Data.binding",
+      ]);
+      const { changes: found } = diffA2uiProfiles(profile(inline()), profile(bound()));
+      expect(found[0]!.message).toBe('a "binding" may now stand in for it');
+    });
+
+    it("added to a field of a prop: minor", () => {
+      const edit = (c: A2uiCatalogSchema) => {
+        data(c).props.spec = object({ rows });
+        data(c).props.binding = ref;
+        data(c).binding = { rows: "spec.rows", required: ["spec.rows"] };
+      };
+      expect(changes(edit, inline())).toEqual([
+        "minor",
+        "required-removed Data.spec.rows",
+        "prop-added Data.binding",
+      ]);
+    });
+
+    it.each<[string, (c: A2uiCatalogSchema) => void, string[]]>([
+      [
+        "major: removed",
+        (c) => Object.assign(c, { Data: inline().Data }),
+        ["major", "required-added Data.rows", "prop-removed Data.binding"],
+      ],
+      [
+        "major: the data is required beside no binding",
+        (c) => data(c).binding!.required!.push("head"),
+        ["major", "required-added Data.head"],
+      ],
+      [
+        "minor: the data is not required any more",
+        (c) => delete data(c).binding!.required,
+        ["minor", "required-removed Data.rows"],
+      ],
+      [
+        "major: another prop is excluded",
+        (c) => (data(c).binding!.columns = "head"),
+        ["major", "binding-conflict-added Data.head"],
+      ],
+      [
+        "major: the rows go elsewhere",
+        (c) => (data(c).binding!.rows = "head"),
+        ["major", "binding-conflict-added Data.head", "binding-conflict-removed Data.rows"],
+      ],
+      [
+        "major: the fields in another order",
+        (c) => data(c).binding!.fields!.reverse(),
+        ["major", "binding-fields-changed Data.binding"],
+      ],
+      [
+        "minor: one more field at the end",
+        (c) => data(c).binding!.fields!.push("c"),
+        ["minor", "binding-fields-changed Data.binding"],
+      ],
+      [
+        "major: a field of the rule from the future",
+        (c) => Object.assign(data(c).binding!, { join: "x" }),
+        ["major", "unknown-rule Data.binding=join"],
+      ],
+      [
+        "major: the table no longer names what the view belongs to",
+        (c) => delete data(c).props.binding!.properties!.table!.refersTo,
+        ["major", "reference-changed Data.binding.table", "reference-changed Data.binding.table"],
+      ],
+    ])("%s", (_, edit, expected) => {
+      expect(changes(edit, bound())).toEqual(expected);
+    });
+
+    it("a prop that now names a table says so", () => {
+      const to = base();
+      prop(to, "slug").refersTo = "table";
+      expect(diffA2uiProfiles(profile(base()), profile(to)).changes[0]!.message).toMatch(
+        /the name of a table, which may not exist/,
+      );
+    });
+  });
+
   it("patch: words, a deprecation, and a list in another order", () => {
     expect(changes((c) => (hero(c).summary = "The top of a page."))).toEqual([
       "patch",
@@ -289,9 +418,15 @@ describe("diffA2uiProfiles", () => {
     expect(lines(SITE_SAFE_PROFILE, ATLAS_PROFILE)).toEqual(added.map((t) => `type-added ${t}`));
     const narrow = defineSiteProfile(ATLAS_PROFILE, { allow: ["AssetFrame", "atlas:AtlasChart"] });
     expect(lines(ATLAS_PROFILE, narrow)).toEqual(
-      ["AutoChart", "atlas:AtlasGallery", "atlas:AtlasStory", "atlas:AtlasTile"].map(
-        (t) => `type-removed ${t}`,
-      ),
+      [
+        "AutoChart",
+        "Image",
+        "RichText",
+        "SiteLink",
+        "atlas:AtlasGallery",
+        "atlas:AtlasStory",
+        "atlas:AtlasTile",
+      ].map((t) => `type-removed ${t}`),
     );
     expect(diffA2uiProfiles(narrow, ATLAS_PROFILE).breaking).toBe(false);
 
@@ -398,7 +533,7 @@ type Random = ReturnType<typeof random>;
 
 const WORDS = ["", "a", "ab", "abc", "home", "plans", "B1"];
 const PATTERNS = ["^[a-z]+$", "^[a-z]*$", "^a", "^(home|plans)$"];
-const KINDS = ["page", "anchor", "asset"] as const;
+const KINDS = ["page", "anchor", "asset", "table", "view"] as const;
 const NAMES = ["a", "b", "page", "to"];
 
 /** A random value schema; `refersTo` is frequent, since its rules are the subtle ones. */
@@ -440,6 +575,19 @@ function schema(r: Random, depth = 2): A2uiPropSchema {
   };
 }
 
+/** A prop or a field of one, whether or not the type has it. */
+const path = (r: Random) => (r.chance(0.6) ? r.pick(NAMES) : `${r.pick(NAMES)}.${r.pick(NAMES)}`);
+
+function bindingRule(r: Random): A2uiBindingRule {
+  const rows = path(r);
+  return {
+    rows,
+    ...(r.chance(0.4) ? { columns: path(r) } : {}),
+    ...(r.chance(0.4) ? { fields: NAMES.slice(r.int(2)) } : {}),
+    ...(r.chance(0.6) ? { required: r.chance(0.7) ? [rows] : [rows, path(r)] } : {}),
+  };
+}
+
 const TYPES = ["Page", "Card", "Hero", "atlas:Embed"];
 const some = (r: Random, p = 0.6) => TYPES.slice(1).filter(() => r.chance(p));
 
@@ -462,6 +610,10 @@ function randomProfile(r: Random): A2uiProfile {
       ...(r.chance(0.8) ? { commonProps: false as const } : {}),
       ...(r.chance(0.3) ? { idMaxLength: r.int(3) } : {}),
     };
+    if (r.chance(0.5)) {
+      entry.binding = bindingRule(r);
+      if (r.chance(0.9)) entry.props.binding = r.chance(0.5) ? { type: "any" } : schema(r, 1);
+    }
     if (composed) {
       entry.parents = page ? [] : ["Page", ...some(r, 0.4)];
       if (entry.children && r.chance(0.8)) entry.childTypes = ["text", ...some(r)];
@@ -512,10 +664,19 @@ const GAINS: Record<string, (r: Random) => unknown> = {
   childTypes: (r) => ["text", ...some(r)],
   idMaxLength: (r) => r.int(3),
   titleMaxLength: (r) => r.int(3),
+  binding: bindingRule,
+};
+
+/** What a binding rule may gain or swap. */
+const RULE_GAINS: Record<string, (r: Random) => unknown> = {
+  rows: path,
+  columns: path,
+  required: (r) => [path(r), path(r)],
+  fields: (r) => NAMES.slice(r.int(2)),
 };
 
 /** Without these an entry, a schema or a slot is none. */
-const STRUCTURE = ["type", "props", "events", "accepts"];
+const STRUCTURE = ["type", "props", "events", "accepts", "rows"];
 
 /**
  * Changes one random place of the profile as JSON: a key goes, a value or an order changes, a
@@ -555,10 +716,11 @@ function mutate(r: Random, { components }: A2uiProfile): void {
     const entries = Object.entries(at).reverse();
     for (const [name] of entries) delete at[name];
     Object.assign(at, Object.fromEntries(entries));
-  } else if (names) at[r.pick([...NAMES, "click"])] = names();
-  else if (roll === 2) {
-    const gain = r.pick(Object.keys(GAINS));
-    at[gain] = GAINS[gain]!(r);
+  } else if (names) at[r.pick([...NAMES, "click", "binding"])] = names();
+  else if (roll === 2 || typeof at.rows === "string") {
+    const gains = typeof at.rows === "string" ? RULE_GAINS : GAINS;
+    const gain = r.pick(Object.keys(gains));
+    at[gain] = gains[gain]!(r);
   } else if (key in at && typeof at[key] !== "object") at[key] = other(r, at[key]);
 }
 
@@ -609,6 +771,10 @@ function element(r: Random, type: string, catalog: A2uiCatalogSchema, depth = 3)
   const props: Json = {};
   for (const [name, s] of Object.entries(entry.props))
     if (s.required || r.chance(0.5)) props[name] = value(r, s);
+  // Mostly a binding or inline data, not both: together they are refused.
+  if (entry.binding && "binding" in props && r.chance(0.7))
+    for (const target of [entry.binding.rows, entry.binding.columns])
+      if (target !== undefined) delete props[target.split(".")[0]!];
   const nodes = (accepted: string[] | undefined, max: number) =>
     Array.from({ length: r.int(max) }, () => {
       const child = r.pick(accepted?.length ? accepted : ["text", ...TYPES]);
@@ -645,6 +811,7 @@ const CONTEXT: A2uiSiteContext = {
     { id: "a", anchors: ["a"] },
   ],
   assets: { a: {}, home: {}, abc: {} },
+  tables: { a: { views: ["a", "ab"] }, home: { views: ["plans"] }, plans: {} },
 };
 
 /** Trees that validate under one profile and not the other, or `null` for a broken profile. */
@@ -674,7 +841,7 @@ describe("soundness", () => {
     for (let seed = 1; seed <= 6000; seed++) {
       const r = random(seed);
       // Now and then the shipped blocks with the types of a host.
-      const from = seed % 20 ? randomProfile(r) : ATLAS_PROFILE;
+      const from = seed % 20 ? randomProfile(r) : r.pick([ATLAS_PROFILE, DATA_PROFILE]);
       const to = structuredClone(from);
       for (let n = r.int(2); n >= 0; n--) mutate(r, to);
       const found = compare(r, from, to, 12);

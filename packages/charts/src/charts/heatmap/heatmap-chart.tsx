@@ -39,6 +39,7 @@
  */
 
 import { ChartParentSize } from "../chart-parent-size";
+import { useStaticChartPreview } from "../static-chart-preview-context";
 import { scaleBand } from "@visx/scale";
 // Selection gestures — RM-143/144
 import { ChartSelectionGestureHost } from "../selection/chart-gesture-layer";
@@ -681,7 +682,8 @@ function HeatmapBody({
 
   // RM-020: hold the enter stagger until the plot is actually on screen.
   const inView = useInView(containerRef, { amount: 0.3, once: true });
-  const revealed = revealOn === "mount" || inView;
+  const still = useStaticChartPreview();
+  const revealed = still ? "still" : revealOn === "mount" || inView;
   const staggerMs = useMemo(() => getChartStaggerDotMs(containerRef.current), []);
   // #238 — a value label's ink is picked from the cell's RESOLVED fill.
   const inkFor = useOnMarkInk(containerRef);

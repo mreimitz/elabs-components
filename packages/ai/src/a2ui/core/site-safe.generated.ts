@@ -5,7 +5,7 @@ import type { A2uiProfile } from "./spec";
 
 export const SITE_SAFE_PROFILE: A2uiProfile = {
   profile: "site-safe",
-  profileVersion: "1.0.0",
+  profileVersion: "1.1.0",
   components: {
     AssetFrame: {
       status: "approved",
@@ -65,8 +65,49 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
           "A caption that names an asset the reader may not see",
           "A frame around plain text",
         ],
+        rules: [
+          "Put one asset in a frame: the caption, source and date speak for all of its content.",
+          "The caption shows in every state, also when the reader may not see the asset.",
+          "Leave `alt` out around an `AutoChart`: it turns the content into one image and hides the chart's own text from a screen reader.",
+        ],
+        example: {
+          type: "AssetFrame",
+          props: {
+            caption: "Users by plan",
+            state: "ready",
+            source: "Product analytics",
+          },
+          children: [
+            {
+              type: "AutoChart",
+              props: {
+                spec: {
+                  type: "bar",
+                  data: [
+                    {
+                      plan: "Free",
+                      users: 120,
+                    },
+                    {
+                      plan: "Team",
+                      users: 340,
+                    },
+                  ],
+                  x: "plan",
+                  series: [
+                    {
+                      key: "users",
+                      label: "Users",
+                    },
+                  ],
+                  altText: "Team has 340 users, Free has 120.",
+                },
+              },
+            },
+          ],
+        },
       },
-      childTypes: ["AutoChart"],
+      childTypes: ["AutoChart", "Image"],
     },
     AutoChart: {
       status: "approved",
@@ -172,7 +213,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
           type: "object",
           required: true,
           description:
-            "The chart: rows in `data`, the category field in `x`, the value fields in `series`; the mark is picked from the data when `type` is left out.",
+            "The chart: rows in `data` (or a `binding` beside `spec`), the category field in `x`, the value fields in `series`; the mark is picked from the data when `type` is left out.",
           properties: {
             version: {
               type: "number",
@@ -3476,6 +3517,58 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
             },
           },
         },
+        binding: {
+          type: "object",
+          description: "A table of the host application, in place of inline data.",
+          properties: {
+            table: {
+              type: "string",
+              pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+              refersTo: "table",
+            },
+            view: {
+              type: "string",
+              pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+              refersTo: "view",
+            },
+            columns: {
+              type: "array",
+              minItems: 1,
+              maxItems: 50,
+              items: {
+                type: "string",
+                pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+              },
+            },
+            sort: {
+              type: "array",
+              maxItems: 5,
+              items: {
+                type: "object",
+                properties: {
+                  column: {
+                    type: "string",
+                    pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+                  },
+                  dir: {
+                    type: "string",
+                    enum: ["asc", "desc"],
+                  },
+                },
+                requiredProperties: ["column", "dir"],
+              },
+            },
+            limit: {
+              type: "number",
+              minimum: 1,
+              maximum: 1000,
+            },
+          },
+          requiredProperties: ["table", "columns"],
+        },
+      },
+      binding: {
+        rows: "spec.data",
       },
       commonProps: false,
       slots: {},
@@ -3484,8 +3577,125 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       idMaxLength: 128,
       events: {},
       guidance: {
-        use: "Show a comparison or a trend with inline data.",
+        use: "Show a comparison or a trend, with inline data or a `binding` to a table.",
         avoid: ["A single figure", "A chart without `altText` or a title"],
+        rules: [
+          "Put the rows in `spec.data` or name a table in `binding`, never both on one chart.",
+          "`x` and `series` name fields of the rows, spelled as they are there.",
+          "Without rows or without `series` the reader sees an empty state; only a treemap with a `hierarchy` needs neither.",
+          "`title` is drawn above the chart. `altText` says what the chart shows, for a screen reader.",
+          "`notes`, `byline` and `source` are not drawn on a page: name the source on an `AssetFrame` around the chart.",
+        ],
+        example: {
+          type: "AutoChart",
+          props: {
+            spec: {
+              type: "bar",
+              data: [
+                {
+                  plan: "Free",
+                  users: 120,
+                },
+                {
+                  plan: "Team",
+                  users: 340,
+                },
+              ],
+              x: "plan",
+              series: [
+                {
+                  key: "users",
+                  label: "Users",
+                },
+              ],
+              title: "Users by plan",
+            },
+          },
+        },
+      },
+    },
+    Image: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary:
+        "One image of the site, in a box of a fixed shape that is there before the image loads.",
+      rendering: "server",
+      props: {
+        alt: {
+          type: "text",
+          required: false,
+          description:
+            "What the image shows, for a reader who cannot see it. Leave it out of a decorative image.",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          requiredUnless: "decorative",
+          maxLength: 500,
+        },
+        aspectRatio: {
+          type: "number",
+          description: "Width divided by height of the box, such as 1.5.",
+          required: true,
+          minimum: 0.1,
+          maximum: 10,
+        },
+        decorative: {
+          type: "boolean",
+          default: false,
+          description:
+            "The image says nothing the text does not say. A screen reader skips it, also when it has an `alt`.",
+        },
+        fit: {
+          type: "string",
+          enum: ["contain", "cover"],
+          default: "contain",
+          description:
+            '"contain" shows the whole image in the box. "cover" fills the box and may cut the edges off.',
+        },
+        src: {
+          type: "object",
+          description: "An image of the host application, by its asset id. Never an address.",
+          properties: {
+            asset: {
+              type: "string",
+              pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+              refersTo: "asset",
+            },
+          },
+          requiredProperties: ["asset"],
+          required: true,
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Page", "AssetFrame"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Show a photo, a drawing or a screenshot that the site holds.",
+        avoid: [
+          "An image of text",
+          "A picture of a chart where an AutoChart can show the data",
+          'An `alt` that starts with "Image of"',
+        ],
+        rules: [
+          "`src` names an asset of the site. The address of an image somewhere else is refused.",
+          "Say in `alt` what the image shows, or set `decorative` to true when it adds nothing.",
+          "Give `aspectRatio` the shape of the image itself, and the page does not move while it loads.",
+          "Put a caption or a credit on an `AssetFrame` around the image.",
+        ],
+        example: {
+          type: "Image",
+          props: {
+            src: {
+              asset: "ws/team-photo",
+            },
+            alt: "The team at a whiteboard",
+            aspectRatio: 1.5,
+            fit: "cover",
+          },
+        },
       },
     },
     Page: {
@@ -3504,14 +3714,201 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       titleMaxLength: 200,
       stamp: {
         profile: "site-safe",
-        profileVersion: "1.0.0",
+        profileVersion: "1.1.0",
       },
       events: {},
       guidance: {
         use: "The root of every stored page.",
         avoid: ["A page inside another page"],
+        rules: [
+          "Takes no props: the page's name is the `title` beside `root`.",
+          "Use an element `id` once on a page.",
+        ],
+        example: {
+          type: "Page",
+          children: [
+            {
+              type: "AssetFrame",
+              props: {
+                caption: "Users by plan",
+                state: "loading",
+              },
+            },
+          ],
+        },
       },
-      childTypes: ["AssetFrame", "AutoChart"],
+      childTypes: ["AssetFrame", "AutoChart", "Image", "RichText", "SiteLink"],
+    },
+    RichText: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ai",
+      summary:
+        "Paragraphs and lists with emphasis and links, written in a small closed subset of Markdown.",
+      rendering: "server",
+      props: {
+        subset: {
+          type: "string",
+          required: true,
+          description: "The rules the text is written in.",
+          enum: ["site-markdown-1"],
+        },
+        text: {
+          type: "text",
+          required: true,
+          description:
+            "Paragraphs with a blank line between them, *emphasis*, **strong**, lists with - or 1. and links: [text](page:<id>), [text](page:<id>#<anchor>), [text](asset:<id>), [text](https://…), [text](mailto:<address>). No other markup and no HTML.",
+          format: "site-markdown-1",
+          pattern:
+            "^(?=[\\s\\S]*?[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0])(?![ \\t]*#{1,6}(?:[ \\t]|(?:[\\r\\n]|$))|[ \\t]*>|[ \\t]*(?:-{3,}|\\*{3,}|_{3,}|={3,})[ \\t]*(?:[\\r\\n]|$)|[ \\t]*\\[[^\\]\\r\\n]*\\]:|(?: {2}|\\t| \\t)[ \\t]*(?:[\\-*+]|[0-9]{1,9}[.)])[ \\t])(?:[^<\\\\\\]!`\\r\\n]|[\\r\\n](?![ \\t]*#{1,6}(?:[ \\t]|(?:[\\r\\n]|$))|[ \\t]*>|[ \\t]*(?:-{3,}|\\*{3,}|_{3,}|={3,})[ \\t]*(?:[\\r\\n]|$)|[ \\t]*\\[[^\\]\\r\\n]*\\]:|(?: {2}|\\t| \\t)[ \\t]*(?:[\\-*+]|[0-9]{1,9}[.)])[ \\t])|\\\\[!-\\/:-@\\[-`\\{-~]|\\\\(?![!-\\/:-@\\[-`\\{-~])|<(?![A-Za-z/!?])|!(?!\\[)|\\](?!\\()|\\]\\((?:page:[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}(?:#\\w[\\w.\\-]{0,127})?|asset:[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}|https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\\"<>()]*)?|mailto:[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59}))\\))*$",
+          maxLength: 5000,
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Page"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Write the running text of a page.",
+        avoid: ["A heading made of bold text", "A whole article in one block", "HTML of any kind"],
+        rules: [
+          "Leave a blank line between paragraphs. A single line break is a space.",
+          "A link names its target: [pricing](page:pricing), [the plans](page:pricing#plans), [price list](asset:ws/price-list), [the docs](https://example.com/docs) or [sales](mailto:sales@example.com).",
+          "The text of a link is plain: write **[pricing](page:pricing)**, with the emphasis outside.",
+          "A list has one level.",
+          "Put a backslash before a character that should not be markup: \\*, \\<.",
+        ],
+        example: {
+          type: "RichText",
+          props: {
+            subset: "site-markdown-1",
+            text: "Plans start **free**. See [pricing](page:pricing).",
+          },
+        },
+      },
+    },
+    SiteLink: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ai",
+      summary:
+        "A link to a page or an asset of this site, an outside address or an e-mail address, as text or as a button.",
+      rendering: "server",
+      props: {
+        label: {
+          type: "text",
+          required: true,
+          description: "The link text: where the link goes. It may not be blank.",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 120,
+        },
+        to: {
+          type: "object",
+          required: true,
+          description:
+            "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+          anyOf: [
+            {
+              type: "object",
+              description: "A page of this site, optionally the element with this id on it.",
+              properties: {
+                page: {
+                  type: "string",
+                  pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                  refersTo: "page",
+                },
+                anchor: {
+                  type: "string",
+                  pattern: "^\\w[\\w.\\-]{0,127}$",
+                  refersTo: "anchor",
+                },
+              },
+              requiredProperties: ["page"],
+            },
+            {
+              type: "object",
+              description: "An asset of the host application.",
+              properties: {
+                asset: {
+                  type: "string",
+                  pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                  refersTo: "asset",
+                },
+              },
+              requiredProperties: ["asset"],
+            },
+            {
+              type: "object",
+              description: "An address outside the site. It opens in a new tab.",
+              properties: {
+                external: {
+                  type: "string",
+                  pattern:
+                    '^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\"<>]*)?$',
+                  maxLength: 2048,
+                  format: "https-url",
+                  description: "A full https:// address.",
+                },
+              },
+              requiredProperties: ["external"],
+            },
+            {
+              type: "object",
+              description: "An e-mail address.",
+              properties: {
+                mailto: {
+                  type: "string",
+                  pattern:
+                    "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                  maxLength: 254,
+                  description: "One address, without mailto:.",
+                },
+              },
+              requiredProperties: ["mailto"],
+            },
+          ],
+        },
+        variant: {
+          type: "string",
+          enum: ["default", "secondary", "outline", "ghost", "link"],
+          description:
+            '"link" is a text link. The others look like a button; "default" is the main action.',
+          default: "link",
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Page"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Lead a reader to another page, an asset, an outside address or an e-mail address.",
+        avoid: [
+          'Text such as "click here", which does not say where the link goes',
+          'More than one "default" button in a section',
+          "A link on a button that changes something",
+        ],
+        rules: [
+          "Give `to` exactly one of `page`, `asset`, `external` or `mailto`; only `page` takes an `anchor`.",
+          "`anchor` is the `id` of an element on the page that `page` names.",
+          "An `external` address starts with https:// and opens in a new tab: the block says so itself, so leave it out of the label.",
+          "A target the site cannot find shows its label as plain text, so the label must make sense without a link.",
+        ],
+        example: {
+          type: "SiteLink",
+          props: {
+            to: {
+              page: "pricing",
+            },
+            label: "See pricing",
+            variant: "default",
+          },
+        },
+      },
     },
   },
 };

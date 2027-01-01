@@ -71,7 +71,8 @@
         "ChartFrame",
         "ChartMultiples",
         "CanvasLayer",
-        "InView"
+        "InView",
+        "Still"
       ],
       "Chart Parts": [
         "Axes",
@@ -138,6 +139,9 @@
         "A2UI Analytics",
         "A2UI Data Grid",
         "A2UI Agent Ops",
+        "Site Link",
+        "Site Image",
+        "Rich Text",
         "Canvas"
       ],
       "Session": ["ContextPanel", "SessionHeader", "SessionStatusBar", "ModelProviderLogo"],

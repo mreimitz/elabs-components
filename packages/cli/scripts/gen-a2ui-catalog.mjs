@@ -30,7 +30,11 @@
  *                           and a nested field that is deprecated is dropped. A named prop
  *                           still inherits its type, default and description.
  *   "shape": "ChartSpec"    on a prop: its nested, closed schema comes from the TypeScript
- *                           type (chart-spec-schema.mjs), not from this file.
+ *                           type (chart-spec-schema.mjs), not from this file. "LinkTarget"
+ *                           is where a link goes and "VisibleText" is text that is not blank
+ *                           (packages/ai/src/a2ui/core/link.ts, #639). "ImageSource" is an
+ *                           image by its asset id and "RichText" is text in `site-markdown-1`
+ *                           (core/rich-text.ts, #642).
  *
  * PROFILES (#638). `packages/ai/src/a2ui/profiles/<name>.source.json` is a second, stricter
  * catalog over the same manifest: every entry is "listed", and also says where it may sit, what
@@ -38,6 +42,10 @@
  * of that open. A profile lands in core/<name>.generated.ts, in the CLI bundle and in
  * packages/ai/schemas/a2ui-surface.<name>.v1.schema.json, and each version of it stays in
  * packages/ai/schemas/profiles/<name>.<profileVersion>.json (#655).
+ *
+ * The manifest's `sites` section (#646) comes straight from the profile SOURCE (`loadSites` in
+ * lib/core.mjs), never from an output of this script: so there is no loop. This script only
+ * copies it to packages/ai/schemas/sites.json, `@elabs-ai/components-ai/a2ui/sites.json`.
  *
  * Runs AFTER the `manifest` step of `pnpm gen` (it reads the manifest). Prettier-formatted
  * so a rerun on unchanged sources is byte-identical.
@@ -51,10 +59,17 @@ import prettier from "prettier";
 
 import { chartSpecSchema } from "./chart-spec-schema.mjs";
 import {
+  A2UI_IMAGE_SOURCE_SCHEMA,
+  A2UI_LINK_TARGET_SCHEMA,
+  A2UI_RICH_TEXT_SCHEMA,
+  A2UI_VISIBLE_TEXT_PATTERN,
+  checkConditions,
   checkDeclaration,
+  closedBinding,
   closedProp,
   closedSlots,
   composeTypes,
+  copyGuidance,
   TYPE_NAME,
 } from "./profile-rules.mjs";
 
@@ -78,6 +93,8 @@ export const SCHEMA_PATH = "packages/ai/schemas/a2ui-surface.v1.schema.json";
 export const SITE_SAFE_SOURCE_PATH = "packages/ai/src/a2ui/profiles/site-safe.source.json";
 export const SITE_SAFE_TS_PATH = "packages/ai/src/a2ui/core/site-safe.generated.ts";
 export const SITE_SAFE_SCHEMA_PATH = "packages/ai/schemas/a2ui-surface.site-safe.v1.schema.json";
+/** The manifest's `sites` section on its own, so a host need not load the whole manifest (#646). */
+export const SITES_PATH = "packages/ai/schemas/sites.json";
 /**
  * The profile of ONE version as JSON, for `brand-ui a2ui diff`. Gen writes the file of the
  * current version and leaves the others alone, so the released ones stay when it goes up.
@@ -429,7 +446,17 @@ export function variantAxes(extendsList, variants) {
 }
 
 /** What a prop's `"shape"` may name. */
-const SHAPES = { ChartSpec: () => chartSpecSchema() };
+const SHAPES = {
+  ChartSpec: () => chartSpecSchema(),
+  /** Where a link goes (`core/link.ts`): the one schema for every prop that names a target. */
+  LinkTarget: () => structuredClone(A2UI_LINK_TARGET_SCHEMA),
+  /** An image by its asset id, never an address. */
+  ImageSource: () => structuredClone(A2UI_IMAGE_SOURCE_SCHEMA),
+  /** Text in the `site-markdown-1` subset (`core/rich-text.ts`). */
+  RichText: () => structuredClone(A2UI_RICH_TEXT_SCHEMA),
+  /** Text that may not be blank, such as the text of a link. */
+  VisibleText: () => ({ type: "text", pattern: A2UI_VISIBLE_TEXT_PATTERN }),
+};
 
 /** `schema` without its deprecated fields, at every depth (never the schema itself). */
 export function withoutDeprecated(schema) {
@@ -628,7 +655,7 @@ export function buildCatalog(source, manifest, definitions) {
 
 /** Every key a profile entry may use. A typo must not silently drop a rule. */
 const PROFILE_ENTRY_KEYS = new Set(
-  "package builtin status replacedBy phase summary props slots children parents rendering guidance".split(
+  "package builtin status replacedBy phase summary props slots binding children parents rendering guidance".split(
     " ",
   ),
 );
@@ -766,9 +793,12 @@ export function buildProfile(source, manifest, definitions) {
           if (!used.has(key)) refuse(name, `has a range for "${key}", which is no number`);
       }
       entryProps[name] = closedProp(name, freeStringsAsText(schema), refuse, {
-        shape: Boolean(props[name].shape),
+        // Only ChartSpec has a policy of its own; a link target obeys the rules like any prop.
+        shape: props[name].shape === "ChartSpec",
       });
     }
+
+    checkConditions(entryProps, refuse);
 
     const reactNodes = new Set(
       (manifest.packages[src.package ?? UI]?.props?.[type]?.props ?? [])
@@ -787,7 +817,9 @@ export function buildProfile(source, manifest, definitions) {
       source: built.source,
       summary: built.summary,
       rendering: src.rendering,
-      props: entryProps,
+      ...(src.binding !== undefined
+        ? closedBinding(src.binding, entryProps, slots, refuse)
+        : { props: entryProps }),
       commonProps: false,
       slots: closedSlots(slots, props, refuse),
       children: src.children !== false,
@@ -796,7 +828,7 @@ export function buildProfile(source, manifest, definitions) {
       idMaxLength,
       ...(src.parents.length ? {} : { titleMaxLength, stamp }),
       events: {},
-      guidance: { use: src.guidance.use, avoid: src.guidance.avoid },
+      guidance: copyGuidance(src.guidance),
     };
   }
 
@@ -949,6 +981,7 @@ export async function renderA2uiArtifacts() {
     [CATALOG_TS_PATH]: ts,
     [SITE_SAFE_TS_PATH]: siteSafeTs,
     [SITE_SAFE_SCHEMA_PATH]: siteSafeSchema,
+    [SITES_PATH]: await format(`${JSON.stringify(manifest.sites, null, 2)}\n`, SITES_PATH),
     [profileVersionPath(siteSafe)]: await format(
       `${JSON.stringify(siteSafe, null, 2)}\n`,
       profileVersionPath(siteSafe),

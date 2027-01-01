@@ -1,6 +1,6 @@
 {
   "name": "@elabs-ai/components-ai",
-  "version": "6.2.0",
+  "version": "6.4.0",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -24,7 +24,8 @@
       "default": "./src/a2ui/core-entry.ts"
     },
     "./a2ui/schema.json": "./schemas/a2ui-surface.v1.schema.json",
-    "./a2ui/site-safe.schema.json": "./schemas/a2ui-surface.site-safe.v1.schema.json"
+    "./a2ui/site-safe.schema.json": "./schemas/a2ui-surface.site-safe.v1.schema.json",
+    "./a2ui/sites.json": "./schemas/sites.json"
   },
   "publishConfig": {
     "access": "public",
@@ -39,7 +40,8 @@
         "default": "./dist/a2ui-core.js"
       },
       "./a2ui/schema.json": "./schemas/a2ui-surface.v1.schema.json",
-      "./a2ui/site-safe.schema.json": "./schemas/a2ui-surface.site-safe.v1.schema.json"
+      "./a2ui/site-safe.schema.json": "./schemas/a2ui-surface.site-safe.v1.schema.json",
+      "./a2ui/sites.json": "./schemas/sites.json"
     }
   },
   "scripts": {

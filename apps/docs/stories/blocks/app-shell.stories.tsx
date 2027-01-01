@@ -547,6 +547,30 @@ export const JustAboveTheBreakpoint: Story = {
 const helpHandler = fn();
 
 /**
+ * Search works: the top bar's control and ⌘K / Ctrl+K open the same palette over the
+ * navigation routes, and picking one moves the app there.
+ */
+export const Search: Story = {
+  render: () => <AppShellPage activePath="/" />,
+  play: async ({ canvasElement }) => {
+    const trigger = within(canvasElement).getByRole("button", { name: "Search" });
+    await expect(trigger).toBeVisible();
+    trigger.focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(screen.getByRole("dialog", { name: "Search" })).toBeVisible());
+    await userEvent.type(screen.getByRole("combobox"), "compl");
+    await userEvent.click(screen.getByRole("option", { name: "Runs: Completed" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await expect(canvasElement.querySelector('a[href="/runs"]')).toHaveAttribute(
+      "data-active",
+      "true",
+    );
+    await userEvent.keyboard("{Control>}k{/Control}");
+    await waitFor(() => expect(screen.getByRole("dialog", { name: "Search" })).toBeVisible());
+  },
+};
+
+/**
  * The top bar in isolation with `onHelp` supplied. The Help control is opt-in
  * on purpose: it renders only when a consumer wires it, so the shipped block
  * can never hand a copier a button that takes focus and does nothing. This

@@ -18,6 +18,7 @@ import {
   a2uiRequiredStamp,
   a2uiRootTypes,
   a2uiTitleMaxLength,
+  type A2uiBindingRule,
   type A2uiCatalogSchema,
   type A2uiCatalogTypeSchema,
   type A2uiProfile,
@@ -69,6 +70,10 @@ export type A2uiProfileChangeKind =
   | "alternative-removed"
   | "alternatives-changed"
   | "reference-changed"
+  // A `binding` in place of inline data.
+  | "binding-conflict-added"
+  | "binding-conflict-removed"
+  | "binding-fields-changed"
   /** A field this version of the library does not know. */
   | "unknown-rule";
 
@@ -122,6 +127,8 @@ const own = <T>(table: Record<string, T>, key: string): T | undefined =>
   Object.hasOwn(table, key) ? table[key] : undefined;
 const union = (...lists: Iterable<string>[]) => new Set(lists.flatMap((list) => [...list]));
 const q = (value: unknown) => JSON.stringify(value);
+/** A reference kind as a message names it. */
+const aKind = (kind: A2uiReferenceKind) => `${/^a/.test(kind) ? "an" : "a"} ${kind}`;
 
 // ---------------------------------------------------------------------------
 // Values
@@ -236,7 +243,7 @@ function compareValue(a: A2uiPropSchema, b: A2uiPropSchema, prop: string, out: F
       ...(a.refersTo ? { from: a.refersTo } : {}),
       ...(b.refersTo ? { to: b.refersTo } : {}),
       message: b.refersTo
-        ? `a stored value is now looked up as the name of ${b.refersTo === "page" ? "a page" : `an ${b.refersTo}`}, which may not exist`
+        ? `a stored value is now looked up as the name of ${aKind(b.refersTo)}, which may not exist`
         : "the value is no longer looked up",
     });
   }
@@ -387,7 +394,7 @@ function compareAlternatives(a: A2uiPropSchema, b: A2uiPropSchema, prop: string,
       step: "major",
       prop,
       message:
-        "the alternatives changed, and some name a page, an anchor or an asset; nothing proves that an old value is still looked up as the same thing",
+        "the alternatives changed, and some name something that is looked up, such as a page or a table; nothing proves that an old value is still looked up as the same thing",
     });
     return;
   }
@@ -435,6 +442,13 @@ function compareAlternatives(a: A2uiPropSchema, b: A2uiPropSchema, prop: string,
 // Names: the props and slots of a type, the fields of an object
 // ---------------------------------------------------------------------------
 
+/** A reference that others, beside it, belong to. */
+type Owner = "page" | "table";
+const BELONGS = [
+  ["page", "anchor"],
+  ["table", "view"],
+] as const;
+
 interface Member {
   value?: A2uiPropSchema;
   slot?: A2uiSlotSchema;
@@ -445,8 +459,8 @@ interface Members {
   /** What a name that `known` lacks may hold. Absent: nothing. */
   open?: Member;
   required: Set<string>;
-  /** The prop whose value names the page that the anchors beside it are on. */
-  page?: string;
+  /** The props whose values name what the anchors and the views beside them belong to. */
+  owners: Record<Owner, string | undefined>;
 }
 
 /** Builds a record that is safe for a key such as `"__proto__"`. */
@@ -456,9 +470,12 @@ const membersFrom = (entries: [string, Member][]): Record<string, Member> =>
 const values = (schemas: Record<string, A2uiPropSchema>) =>
   Object.entries(schemas).map(([name, value]): [string, Member] => [name, { value }]);
 
-/** The first prop that names a page, as `namedPage` in `validate.ts` picks it. */
-const pageProp = (schemas: Record<string, A2uiPropSchema>) =>
-  Object.keys(schemas).find((name) => schemas[name]?.refersTo === "page");
+/** The first prop that names a page, and a table, as `namedBeside` in `validate.ts` picks them. */
+function ownersIn(schemas: Record<string, A2uiPropSchema>): Members["owners"] {
+  const first = (kind: Owner) =>
+    Object.keys(schemas).find((name) => schemas[name]?.refersTo === kind);
+  return { page: first("page"), table: first("table") };
+}
 
 /** The fields of an object, or nothing when the validator does not look inside. */
 function fieldsOf(s: A2uiPropSchema): Members | undefined {
@@ -467,7 +484,7 @@ function fieldsOf(s: A2uiPropSchema): Members | undefined {
     known: membersFrom(values(s.properties ?? {})),
     ...(s.additionalProperties ? { open: { value: s.additionalProperties } } : {}),
     required: new Set(s.requiredProperties),
-    page: pageProp(s.properties ?? {}),
+    owners: ownersIn(s.properties ?? {}),
   };
 }
 
@@ -481,9 +498,12 @@ function propsOf(entry: A2uiCatalogTypeSchema): Members {
       ...slots.map(([name, slot]): [string, Member] => [name, { slot }]),
     ]),
     required: new Set(
-      [...Object.entries(entry.props), ...slots].filter(([, s]) => s.required).map(([n]) => n),
+      // With a condition counts as required: an old tree may meet neither half.
+      [...Object.entries(entry.props), ...slots]
+        .filter(([, s]) => s.required || ("requiredUnless" in s && s.requiredUnless))
+        .map(([n]) => n),
     ),
-    page: pageProp(entry.props),
+    owners: ownersIn(entry.props),
   };
 }
 
@@ -555,14 +575,123 @@ function compareMembers(a: Members, b: Members, prefix: string, out: Found): voi
       prop: `${prefix}*`,
       message: "names that are not listed are accepted now",
     });
-  const anchors = Object.values(b.known).some((m) => m.value && refers(m.value, "anchor"));
-  if (anchors && a.page !== undefined && a.page !== b.page && (b.known[a.page] ?? b.open))
+  for (const [owner, member] of BELONGS) {
+    const before = a.owners[owner];
+    if (before === undefined || before === b.owners[owner] || !(b.known[before] ?? b.open))
+      continue;
+    if (!Object.values(b.known).some((m) => m.value && refers(m.value, member))) continue;
     out.push({
       kind: "reference-changed",
       step: "major",
-      prop: prefix + a.page,
-      message: "no longer names the page that the anchors beside it are on",
+      prop: prefix + before,
+      message: `no longer names the ${owner} that the ${member}s beside it ${owner === "page" ? "are on" : "belong to"}`,
     });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// A binding in place of inline data
+// ---------------------------------------------------------------------------
+
+const BINDING_KEYS = new Set<string>([
+  "rows",
+  "columns",
+  "fields",
+  "required",
+] satisfies (keyof A2uiBindingRule)[]);
+
+/** The props of a rule that a binding excludes. */
+const targetsOf = (rule: A2uiBindingRule | undefined) =>
+  new Set(rule ? [rule.rows, ...(rule.columns !== undefined ? [rule.columns] : [])] : []);
+
+/** Was the prop, or the field of a prop, required whether or not there is a binding? */
+function alwaysRequired(entry: A2uiCatalogTypeSchema, members: Members, path: string): boolean {
+  const [name, field] = path.split(".") as [string, string?];
+  if (field === undefined) return members.required.has(name);
+  // Without the prop around it, a field is not missed.
+  if (!members.known[name]) return true;
+  const around = own(entry.props, name);
+  return Boolean(
+    around?.type === "object" &&
+    !around.enum &&
+    !around.anyOf &&
+    (around.properties || around.additionalProperties) &&
+    around.requiredProperties?.includes(field),
+  );
+}
+
+/**
+ * The rules between `binding` and the inline data, as `checkBinding` applies them. The `binding`
+ * prop itself, and a data prop that is no longer required, are compared with the other props.
+ */
+function compareBinding(
+  a: A2uiCatalogTypeSchema,
+  b: A2uiCatalogTypeSchema,
+  before: Members,
+  after: Members,
+  out: Found,
+): void {
+  const [x, y] = [a.binding, b.binding];
+  if (x && y) compareUnknown(x, y, BINDING_KEYS, "binding", out);
+
+  // Inline data and a binding on one node. Without the prop before, no old tree has a binding.
+  const couldBind = before.known.binding !== undefined;
+  const canBind = after.known.binding !== undefined;
+  const [excluded, excludes] = [targetsOf(x), targetsOf(y)];
+  for (const prop of excludes)
+    if (!excluded.has(prop) && couldBind && before.known[prop.split(".")[0]!])
+      out.push({
+        kind: "binding-conflict-added",
+        step: "major",
+        prop,
+        message: 'may no longer be set beside a "binding"',
+      });
+  for (const prop of excluded)
+    if (!excludes.has(prop) && couldBind && canBind && after.known[prop.split(".")[0]!])
+      out.push({
+        kind: "binding-conflict-removed",
+        step: "minor",
+        prop,
+        message: 'may now be set beside a "binding"',
+      });
+
+  // One of the two is needed.
+  const [needed, needs] = [new Set(x?.required), new Set(y?.required)];
+  for (const prop of needs) {
+    if (needed.has(prop)) continue;
+    if (!alwaysRequired(a, before, prop)) {
+      out.push({
+        kind: "required-added",
+        step: "major",
+        prop,
+        message: 'is now required, unless there is a "binding"',
+      });
+      continue;
+    }
+    for (const found of out)
+      if (found.kind === "required-removed" && found.prop === prop)
+        found.message = 'a "binding" may now stand in for it';
+  }
+  for (const prop of needed)
+    if (!needs.has(prop) && !alwaysRequired(b, after, prop))
+      out.push({
+        kind: "required-removed",
+        step: "minor",
+        prop,
+        message: 'is now optional, with or without a "binding"',
+      });
+
+  // A stored binding lists its columns by place: another order puts them into other fields.
+  if (!x || !y || !couldBind || same(x.fields, y.fields)) return;
+  const appended = x.fields && y.fields && same(x.fields, y.fields.slice(0, x.fields.length));
+  out.push({
+    kind: "binding-fields-changed",
+    step: appended ? "minor" : "major",
+    prop: "binding",
+    message: appended
+      ? `a further column fills ${y.fields!.slice(x.fields!.length).map(q).join(", ")}`
+      : "the columns of a stored binding now fill other fields",
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -570,6 +699,7 @@ function compareMembers(a: Members, b: Members, prefix: string, out: Found): voi
 // ---------------------------------------------------------------------------
 
 const TYPE_KEYS = new Set<string>([
+  "binding",
   "summary",
   "guidance",
   "phase",
@@ -674,6 +804,7 @@ function compareType(type: string, catalogs: Pair<A2uiCatalogSchema>, out: Found
   compareLimit("idMaxLength", "most", a.idMaxLength, b.idMaxLength, undefined, out);
   const [before, after] = [propsOf(a), propsOf(b)];
   compareMembers(before, after, "", out);
+  compareBinding(a, b, before, after, out);
   for (const name of Object.keys(a.slots ?? {})) {
     const [x, y] = [before.known[name]?.slot, after.known[name]?.slot];
     if (x && y) comparePlace(catalogs, type, { from: x.accepts, to: y.accepts }, name, out);

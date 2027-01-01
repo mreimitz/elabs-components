@@ -18,11 +18,18 @@ const { outputFiles } = buildSync({
 const code = Buffer.from(outputFiles[0].contents).toString("base64");
 
 export const {
+  A2UI_IMAGE_SOURCE_SCHEMA,
+  A2UI_LINK_TARGET_SCHEMA,
+  A2UI_RICH_TEXT_SCHEMA,
+  A2UI_VISIBLE_TEXT_PATTERN,
   PAINT_NAME,
   TYPE_NAME,
+  checkConditions,
   checkDeclaration,
+  closedBinding,
   closedProp,
   closedSlots,
   composeTypes,
+  copyGuidance,
   hasFreeText,
 } = await import(`data:text/javascript;base64,${code}`);

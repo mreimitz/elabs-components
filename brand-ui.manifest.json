@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T09:35:54.067Z",
+  "generatedAt": "2027-01-01T11:43:14.782Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -2164,6 +2164,275 @@
       "template": "templates/settings.tsx"
     }
   ],
+  "sites": {
+    "profile": "site-safe",
+    "profileVersion": "1.1.0",
+    "schema": "@elabs-ai/components-ai/a2ui/site-safe.schema.json",
+    "blocks": {
+      "AssetFrame": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ui",
+        "summary": "A captioned frame around one embedded asset, such as a chart.",
+        "rendering": "server",
+        "slots": {
+          "source": {
+            "accepts": [
+              "text"
+            ],
+            "max": 1,
+            "maxLength": 200,
+            "description": "Where the asset comes from."
+          }
+        },
+        "parents": [
+          "Page"
+        ],
+        "guidance": {
+          "use": "Put a caption, a source or a revision on an embedded asset.",
+          "avoid": [
+            "A caption that names an asset the reader may not see",
+            "A frame around plain text"
+          ],
+          "rules": [
+            "Put one asset in a frame: the caption, source and date speak for all of its content.",
+            "The caption shows in every state, also when the reader may not see the asset.",
+            "Leave `alt` out around an `AutoChart`: it turns the content into one image and hides the chart's own text from a screen reader."
+          ],
+          "example": {
+            "type": "AssetFrame",
+            "props": {
+              "caption": "Users by plan",
+              "state": "ready",
+              "source": "Product analytics"
+            },
+            "children": [
+              {
+                "type": "AutoChart",
+                "props": {
+                  "spec": {
+                    "type": "bar",
+                    "data": [
+                      {
+                        "plan": "Free",
+                        "users": 120
+                      },
+                      {
+                        "plan": "Team",
+                        "users": 340
+                      }
+                    ],
+                    "x": "plan",
+                    "series": [
+                      {
+                        "key": "users",
+                        "label": "Users"
+                      }
+                    ],
+                    "altText": "Team has 340 users, Free has 120."
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "schema": "#/$defs/AssetFrame"
+      },
+      "AutoChart": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-charts",
+        "summary": "One chart from a serializable ChartSpec. Colours come from the theme.",
+        "rendering": "client",
+        "slots": {},
+        "parents": [
+          "Page",
+          "AssetFrame"
+        ],
+        "guidance": {
+          "use": "Show a comparison or a trend, with inline data or a `binding` to a table.",
+          "avoid": [
+            "A single figure",
+            "A chart without `altText` or a title"
+          ],
+          "rules": [
+            "Put the rows in `spec.data` or name a table in `binding`, never both on one chart.",
+            "`x` and `series` name fields of the rows, spelled as they are there.",
+            "Without rows or without `series` the reader sees an empty state; only a treemap with a `hierarchy` needs neither.",
+            "`title` is drawn above the chart. `altText` says what the chart shows, for a screen reader.",
+            "`notes`, `byline` and `source` are not drawn on a page: name the source on an `AssetFrame` around the chart."
+          ],
+          "example": {
+            "type": "AutoChart",
+            "props": {
+              "spec": {
+                "type": "bar",
+                "data": [
+                  {
+                    "plan": "Free",
+                    "users": 120
+                  },
+                  {
+                    "plan": "Team",
+                    "users": 340
+                  }
+                ],
+                "x": "plan",
+                "series": [
+                  {
+                    "key": "users",
+                    "label": "Users"
+                  }
+                ],
+                "title": "Users by plan"
+              }
+            }
+          }
+        },
+        "schema": "#/$defs/AutoChart"
+      },
+      "Image": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ui",
+        "summary": "One image of the site, in a box of a fixed shape that is there before the image loads.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Page",
+          "AssetFrame"
+        ],
+        "guidance": {
+          "use": "Show a photo, a drawing or a screenshot that the site holds.",
+          "avoid": [
+            "An image of text",
+            "A picture of a chart where an AutoChart can show the data",
+            "An `alt` that starts with \"Image of\""
+          ],
+          "rules": [
+            "`src` names an asset of the site. The address of an image somewhere else is refused.",
+            "Say in `alt` what the image shows, or set `decorative` to true when it adds nothing.",
+            "Give `aspectRatio` the shape of the image itself, and the page does not move while it loads.",
+            "Put a caption or a credit on an `AssetFrame` around the image."
+          ],
+          "example": {
+            "type": "Image",
+            "props": {
+              "src": {
+                "asset": "ws/team-photo"
+              },
+              "alt": "The team at a whiteboard",
+              "aspectRatio": 1.5,
+              "fit": "cover"
+            }
+          }
+        },
+        "schema": "#/$defs/Image"
+      },
+      "Page": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "builtin",
+        "summary": "One page of the site: its blocks, top to bottom.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [],
+        "guidance": {
+          "use": "The root of every stored page.",
+          "avoid": [
+            "A page inside another page"
+          ],
+          "rules": [
+            "Takes no props: the page's name is the `title` beside `root`.",
+            "Use an element `id` once on a page."
+          ],
+          "example": {
+            "type": "Page",
+            "children": [
+              {
+                "type": "AssetFrame",
+                "props": {
+                  "caption": "Users by plan",
+                  "state": "loading"
+                }
+              }
+            ]
+          }
+        },
+        "schema": "#/$defs/Page"
+      },
+      "RichText": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ai",
+        "summary": "Paragraphs and lists with emphasis and links, written in a small closed subset of Markdown.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Page"
+        ],
+        "guidance": {
+          "use": "Write the running text of a page.",
+          "avoid": [
+            "A heading made of bold text",
+            "A whole article in one block",
+            "HTML of any kind"
+          ],
+          "rules": [
+            "Leave a blank line between paragraphs. A single line break is a space.",
+            "A link names its target: [pricing](page:pricing), [the plans](page:pricing#plans), [price list](asset:ws/price-list), [the docs](https://example.com/docs) or [sales](mailto:sales@example.com).",
+            "The text of a link is plain: write **[pricing](page:pricing)**, with the emphasis outside.",
+            "A list has one level.",
+            "Put a backslash before a character that should not be markup: \\*, \\<."
+          ],
+          "example": {
+            "type": "RichText",
+            "props": {
+              "subset": "site-markdown-1",
+              "text": "Plans start **free**. See [pricing](page:pricing)."
+            }
+          }
+        },
+        "schema": "#/$defs/RichText"
+      },
+      "SiteLink": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ai",
+        "summary": "A link to a page or an asset of this site, an outside address or an e-mail address, as text or as a button.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Page"
+        ],
+        "guidance": {
+          "use": "Lead a reader to another page, an asset, an outside address or an e-mail address.",
+          "avoid": [
+            "Text such as \"click here\", which does not say where the link goes",
+            "More than one \"default\" button in a section",
+            "A link on a button that changes something"
+          ],
+          "rules": [
+            "Give `to` exactly one of `page`, `asset`, `external` or `mailto`; only `page` takes an `anchor`.",
+            "`anchor` is the `id` of an element on the page that `page` names.",
+            "An `external` address starts with https:// and opens in a new tab: the block says so itself, so leave it out of the label.",
+            "A target the site cannot find shows its label as plain text, so the label must make sense without a link."
+          ],
+          "example": {
+            "type": "SiteLink",
+            "props": {
+              "to": {
+                "page": "pricing"
+              },
+              "label": "See pricing",
+              "variant": "default"
+            }
+          }
+        },
+        "schema": "#/$defs/SiteLink"
+      }
+    }
+  },
   "cliVerbs": [
     {
       "group": "a2ui",
@@ -2358,6 +2627,21 @@
       },
       "components": [
         {
+          "name": "A2UI_BINDING_LIMITS",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
+          "name": "A2UI_BOUND_CELLS_SCHEMA",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
+          "name": "A2UI_BOUND_COLUMNS_SCHEMA",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
           "name": "A2UI_CATALOG_SCHEMA",
           "kind": "value",
           "module": "packages/ai/src/a2ui/core/catalog.generated.ts"
@@ -2373,6 +2657,16 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
+          "name": "A2UI_IMAGE_SOURCE_SCHEMA",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
+          "name": "A2UI_LINK_TARGET_SCHEMA",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
           "name": "A2UI_MAX_DEPTH",
           "kind": "value",
           "module": "packages/ai/src/a2ui/core/spec.ts"
@@ -2381,6 +2675,16 @@
           "name": "A2UI_PROFILE_VERSION_PATTERN",
           "kind": "value",
           "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2UI_RICH_TEXT_SCHEMA",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/rich-text.ts"
+        },
+        {
+          "name": "A2UI_RICH_TEXT_SUBSET",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/rich-text.ts"
         },
         {
           "name": "A2UI_SURFACE_SCHEMA_ID",
@@ -2396,6 +2700,11 @@
           "name": "A2UI_VERSION",
           "kind": "value",
           "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2UI_VISIBLE_TEXT_PATTERN",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/link.ts"
         },
         {
           "name": "A2uiSurface",
@@ -4018,6 +4327,11 @@
           "module": "packages/ai/src/reasoning.tsx"
         },
         {
+          "name": "RichText",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/rich-text.tsx"
+        },
+        {
           "name": "Sandbox",
           "kind": "value",
           "module": "packages/ai/src/sandbox.tsx"
@@ -4146,6 +4460,11 @@
           "name": "SITE_SAFE_UI_BINDINGS",
           "kind": "value",
           "module": "packages/ai/src/a2ui/site-safe-bindings.ts"
+        },
+        {
+          "name": "SiteLink",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/site-link.tsx"
         },
         {
           "name": "Snippet",
@@ -4709,6 +5028,42 @@
           "module": "packages/ai/src/a2ui/a2ui-surface.tsx"
         },
         {
+          "name": "A2uiAddressUse",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
+          "name": "A2uiBinding",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
+          "name": "A2uiBindingData",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiBindingDeclaration",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
+          "name": "A2uiBindingError",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiBindingQuery",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiBindingResolver",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiBindingRule",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2uiBoundColumn",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
           "name": "A2uiCatalog",
           "module": "packages/ai/src/a2ui/ui-catalog.tsx"
         },
@@ -4723,6 +5078,14 @@
         {
           "name": "A2uiCatalogTypeSchema",
           "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2uiCell",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiColumnFormat",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
         },
         {
           "name": "A2uiElement",
@@ -4745,8 +5108,20 @@
           "module": "packages/ai/src/a2ui/core/host-profile.ts"
         },
         {
+          "name": "A2uiImageSource",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
           "name": "A2uiJson",
           "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2uiLinkResolver",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
+          "name": "A2uiLinkTarget",
+          "module": "packages/ai/src/a2ui/core/link.ts"
         },
         {
           "name": "A2uiNode",
@@ -4793,6 +5168,34 @@
           "module": "packages/ai/src/a2ui/core/validate.ts"
         },
         {
+          "name": "A2uiResolvedBindings",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiResolvedImage",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
+          "name": "A2uiResolvedLink",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
+          "name": "A2uiResolveOptions",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+        },
+        {
+          "name": "A2uiRichText",
+          "module": "packages/ai/src/a2ui/core/rich-text.ts"
+        },
+        {
+          "name": "A2uiRichTextBlock",
+          "module": "packages/ai/src/a2ui/core/rich-text.ts"
+        },
+        {
+          "name": "A2uiRichTextInline",
+          "module": "packages/ai/src/a2ui/core/rich-text.ts"
+        },
+        {
           "name": "A2uiSchemaMeta",
           "module": "packages/ai/src/a2ui/core/schema.ts"
         },
@@ -4803,6 +5206,10 @@
         {
           "name": "A2uiSiteProfileOptions",
           "module": "packages/ai/src/a2ui/core/host-profile.ts"
+        },
+        {
+          "name": "A2uiSiteTarget",
+          "module": "packages/ai/src/a2ui/core/link.ts"
         },
         {
           "name": "A2uiSlotSchema",
@@ -6361,6 +6768,10 @@
           "module": "packages/ai/src/message-table.tsx"
         },
         {
+          "name": "RichTextProps",
+          "module": "packages/ai/src/a2ui/rich-text.tsx"
+        },
+        {
           "name": "SandboxContentProps",
           "module": "packages/ai/src/sandbox.tsx"
         },
@@ -6467,6 +6878,10 @@
         {
           "name": "SessionStatusBarProps",
           "module": "packages/ai/src/session-status-bar.tsx"
+        },
+        {
+          "name": "SiteLinkProps",
+          "module": "packages/ai/src/a2ui/site-link.tsx"
         },
         {
           "name": "SnippetAddonProps",
@@ -6895,6 +7310,10 @@
       ],
       "otherExports": [
         {
+          "name": "a2uiElementId",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
           "name": "a2uiReadableVersionPattern",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
@@ -7103,6 +7522,14 @@
           "module": "packages/ai/src/message-form-spec.ts"
         },
         {
+          "name": "parseA2uiNamedFormat",
+          "module": "packages/ai/src/a2ui/core/binding.ts"
+        },
+        {
+          "name": "parseA2uiRichText",
+          "module": "packages/ai/src/a2ui/core/rich-text.ts"
+        },
+        {
           "name": "parseSurfaceJson",
           "module": "packages/ai/src/a2ui/core/complete-json.ts"
         },
@@ -7117,6 +7544,14 @@
         {
           "name": "readSelectionWithin",
           "module": "packages/ai/src/selection-toolbar.tsx"
+        },
+        {
+          "name": "resolveA2uiImage",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
+          "name": "resolveA2uiLink",
+          "module": "packages/ai/src/a2ui/core/link.ts"
         },
         {
           "name": "rollupStatus",
@@ -7250,10 +7685,16 @@
               "description": "No surface yet (fetch-then-show) — forces the skeleton."
             },
             {
+              "name": "resolveLink",
+              "optional": true,
+              "type": "A2uiLinkResolver",
+              "description": "Where the pages and assets of a stored page are: a link asks for the address of a `page` or an `asset`, and an image for that of its file (second argument `\"image\"`). Keep the function stable between renders (`useCallback`)."
+            },
+            {
               "name": "onError",
               "optional": true,
               "type": "(errors: A2uiError[]) => void",
-              "description": "Fires once per settled, invalid surface with the validation errors."
+              "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target, and each image without an address as one `unresolved-image`."
             },
             {
               "name": "skeleton",
@@ -11742,6 +12183,25 @@
             }
           ]
         },
+        "RichText": {
+          "extends": [
+            "Omit<HTMLAttributes<HTMLDivElement>, \"children\">"
+          ],
+          "props": [
+            {
+              "name": "subset",
+              "optional": false,
+              "type": "typeof A2UI_RICH_TEXT_SUBSET",
+              "description": "The rules `text` is written in."
+            },
+            {
+              "name": "text",
+              "optional": false,
+              "type": "string",
+              "description": "Paragraphs, `*emphasis*`, `**strong**`, lists of one level, and links such as `[pricing](page:pricing)`. Anything else, HTML included, is shown as the text it is."
+            }
+          ]
+        },
         "Sandbox": {
           "extends": [
             "ComponentProps<typeof Collapsible>"
@@ -12121,6 +12581,31 @@
               "optional": true,
               "type": "ReactNode",
               "description": "Docks another component alongside the ambient segments — most often `<TokenUsage />` (`@elabs-ai/components-ai`), so token usage/cost keeps its one owner (`token-usage.tsx`, tokenlens) instead of being re-implemented here. Rendered flush to the end of the bar."
+            }
+          ]
+        },
+        "SiteLink": {
+          "extends": [
+            "Omit<\n  AnchorHTMLAttributes<HTMLAnchorElement>,\n  \"href\" | \"target\" | \"rel\" | \"children\"\n>"
+          ],
+          "props": [
+            {
+              "name": "to",
+              "optional": false,
+              "type": "A2uiLinkTarget",
+              "description": "Where the link goes: one of a page, an asset, an https address or an e-mail address."
+            },
+            {
+              "name": "label",
+              "optional": false,
+              "type": "string",
+              "description": "The link text. Say where the link goes, not \"click here\"."
+            },
+            {
+              "name": "variant",
+              "optional": true,
+              "type": "\"default\" | \"secondary\" | \"outline\" | \"ghost\" | \"link\"",
+              "description": "`link` is a text link; the others look like a button."
             }
           ]
         },
@@ -14633,6 +15118,26 @@
             "Surfacing a parse error on half-streamed reasoning — suppress transient errors while isStreaming."
           ]
         },
+        "RichText": {
+          "purpose": "The running text of a stored website page: paragraphs, emphasis, one-level lists and checked links in a small closed Markdown subset. HTML and any other markup come out as plain text.",
+          "category": "ai",
+          "relationships": {
+            "usedInside": [
+              "A2uiSurface"
+            ],
+            "pairsWith": [
+              "SiteLink",
+              "parseA2uiRichText"
+            ]
+          },
+          "stateTokens": {
+            "unresolved": "a link without an address is its text; A2uiSurface reports it to onError"
+          },
+          "antiPatterns": [
+            "Showing what a model wrote in a chat — use MarkdownView or MessageResponse; RichText is for stored page text.",
+            "A heading made of bold text — a page has blocks for its structure."
+          ]
+        },
         "Sandbox": {
           "purpose": "Collapsible, tabbed view of the files/commands a code-running tool worked on.",
           "category": "ai",
@@ -14764,6 +15269,26 @@
             "Using it as a skeleton — a layout-shaped placeholder is `Skeleton`; Shimmer is text-only (conventions.md, Loading & streaming states).",
             "Wrapping non-string children — it takes a string; anything else defeats the per-character sweep.",
             "Adding your own animation on top — the sweep already gates on `useReducedMotion`; a second one will not."
+          ]
+        },
+        "SiteLink": {
+          "purpose": "A link of a stored website page: names a page, an asset, an outside address or an e-mail address, checks it before it is drawn, and shows plain text when the target is unknown.",
+          "category": "ai",
+          "relationships": {
+            "usedInside": [
+              "A2uiSurface"
+            ],
+            "pairsWith": [
+              "resolveA2uiLink"
+            ]
+          },
+          "stateTokens": {
+            "unresolved": "the label as plain text, data-unresolved; A2uiSurface reports it to onError",
+            "external": "ExternalLink icon + sr-only text from the locale seam; opens a new tab"
+          },
+          "antiPatterns": [
+            "Using it in code you write yourself — use Button asChild or ProseLink with your router's link; SiteLink is for stored data.",
+            "A label such as 'click here' — say where the link goes."
           ]
         },
         "Snippet": {
@@ -15151,9 +15676,11 @@
         "PromptInputEffort": "ai-composer-promptinputeffort--docs",
         "PromptInputMode": "ai-composer-promptinputmode--docs",
         "PromptInputSlash": "ai-composer-promptinputslash--docs",
+        "RichText": "ai-rich-text--docs",
         "SelectionToolbar": "ai-selectiontoolbar--docs",
         "SessionHeader": "ai-sessionheader--docs",
         "SessionStatusBar": "ai-sessionstatusbar--docs",
+        "SiteLink": "ai-site-link--docs",
         "Suggestions": "ai-suggestion--docs",
         "TestResults": "ai-testresults--docs",
         "ToolResultCard": "ai-toolresultcard--docs",
@@ -15162,6 +15689,21 @@
       "subpaths": {
         "@elabs-ai/components-ai/a2ui/core": {
           "components": [
+            {
+              "name": "A2UI_BINDING_LIMITS",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
+              "name": "A2UI_BOUND_CELLS_SCHEMA",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
+              "name": "A2UI_BOUND_COLUMNS_SCHEMA",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
             {
               "name": "A2UI_CATALOG_SCHEMA",
               "kind": "value",
@@ -15178,6 +15720,16 @@
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
+              "name": "A2UI_IMAGE_SOURCE_SCHEMA",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
+              "name": "A2UI_LINK_TARGET_SCHEMA",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
               "name": "A2UI_MAX_DEPTH",
               "kind": "value",
               "module": "packages/ai/src/a2ui/core/spec.ts"
@@ -15186,6 +15738,16 @@
               "name": "A2UI_PROFILE_VERSION_PATTERN",
               "kind": "value",
               "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2UI_RICH_TEXT_SCHEMA",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/rich-text.ts"
+            },
+            {
+              "name": "A2UI_RICH_TEXT_SUBSET",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/rich-text.ts"
             },
             {
               "name": "A2UI_SURFACE_SCHEMA_ID",
@@ -15203,6 +15765,11 @@
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
+              "name": "A2UI_VISIBLE_TEXT_PATTERN",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
               "name": "SITE_SAFE_PROFILE",
               "kind": "value",
               "module": "packages/ai/src/a2ui/core/site-safe.generated.ts"
@@ -15215,12 +15782,56 @@
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
+              "name": "A2uiAddressUse",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
+              "name": "A2uiBinding",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
+              "name": "A2uiBindingData",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiBindingDeclaration",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
+              "name": "A2uiBindingError",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiBindingQuery",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiBindingResolver",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiBindingRule",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiBoundColumn",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
               "name": "A2uiCatalogSchema",
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
               "name": "A2uiCatalogTypeSchema",
               "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiCell",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiColumnFormat",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
             },
             {
               "name": "A2uiElement",
@@ -15243,8 +15854,20 @@
               "module": "packages/ai/src/a2ui/core/host-profile.ts"
             },
             {
+              "name": "A2uiImageSource",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
               "name": "A2uiJson",
               "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiLinkResolver",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
+              "name": "A2uiLinkTarget",
+              "module": "packages/ai/src/a2ui/core/link.ts"
             },
             {
               "name": "A2uiNode",
@@ -15291,6 +15914,34 @@
               "module": "packages/ai/src/a2ui/core/validate.ts"
             },
             {
+              "name": "A2uiResolvedBindings",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiResolvedImage",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
+              "name": "A2uiResolvedLink",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
+              "name": "A2uiResolveOptions",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
+            },
+            {
+              "name": "A2uiRichText",
+              "module": "packages/ai/src/a2ui/core/rich-text.ts"
+            },
+            {
+              "name": "A2uiRichTextBlock",
+              "module": "packages/ai/src/a2ui/core/rich-text.ts"
+            },
+            {
+              "name": "A2uiRichTextInline",
+              "module": "packages/ai/src/a2ui/core/rich-text.ts"
+            },
+            {
               "name": "A2uiSchemaMeta",
               "module": "packages/ai/src/a2ui/core/schema.ts"
             },
@@ -15301,6 +15952,10 @@
             {
               "name": "A2uiSiteProfileOptions",
               "module": "packages/ai/src/a2ui/core/host-profile.ts"
+            },
+            {
+              "name": "A2uiSiteTarget",
+              "module": "packages/ai/src/a2ui/core/link.ts"
             },
             {
               "name": "A2uiSlotSchema",
@@ -15324,6 +15979,10 @@
             }
           ],
           "otherExports": [
+            {
+              "name": "a2uiElementId",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
             {
               "name": "a2uiReadableVersionPattern",
               "module": "packages/ai/src/a2ui/core/spec.ts"
@@ -15373,8 +16032,24 @@
               "module": "packages/ai/src/a2ui/core/profile-diff.ts"
             },
             {
+              "name": "parseA2uiNamedFormat",
+              "module": "packages/ai/src/a2ui/core/binding.ts"
+            },
+            {
+              "name": "parseA2uiRichText",
+              "module": "packages/ai/src/a2ui/core/rich-text.ts"
+            },
+            {
               "name": "parseSurfaceJson",
               "module": "packages/ai/src/a2ui/core/complete-json.ts"
+            },
+            {
+              "name": "resolveA2uiImage",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
+              "name": "resolveA2uiLink",
+              "module": "packages/ai/src/a2ui/core/link.ts"
             },
             {
               "name": "stampProfileVersion",
@@ -16650,7 +17325,7 @@
         {
           "name": "StaticChartPreviewProvider",
           "kind": "value",
-          "module": "packages/charts/src/charts/static-chart-preview-context.tsx"
+          "module": "packages/charts/src/charts/static-chart-preview-provider.tsx"
         },
         {
           "name": "STRIP_MAX_ROWS_PER_GROUP",
@@ -19315,6 +19990,10 @@
         {
           "name": "SpringConfig",
           "module": "packages/charts/src/charts/chart-config-context.tsx"
+        },
+        {
+          "name": "StaticChartPreviewProviderProps",
+          "module": "packages/charts/src/charts/static-chart-preview-provider.tsx"
         },
         {
           "name": "Status",
@@ -33583,6 +34262,22 @@
               "from": "ChartA11yProps",
               "kind": "string",
               "group": "a11y"
+            }
+          ]
+        },
+        "StaticChartPreviewProvider": {
+          "extends": [],
+          "props": [
+            {
+              "name": "children",
+              "optional": false,
+              "type": "ReactNode"
+            },
+            {
+              "name": "width",
+              "optional": true,
+              "type": "number",
+              "description": "The width, in px, every chart inside draws its plot at, without measuring. Set it for output that never hydrates (`react-dom/server` HTML, email, a screenshot). Unset, a chart draws at 640 px until the browser measures its container. The height follows from the chart's own `plotHeight` or aspect ratio."
             }
           ]
         },
@@ -55945,13 +56640,13 @@
               "name": "label",
               "optional": true,
               "type": "string",
-              "description": "The visible and announced label. Defaults to \"Search\"."
+              "description": "The visible and announced label. Defaults to the localized \"Search\"."
             },
             {
               "name": "shortcut",
               "optional": true,
               "type": "string",
-              "description": "The shortcut hint. Defaults to the platform-correct ⌘ K / Ctrl K."
+              "description": "The shortcut hint. Defaults to ⌘ K on Apple devices and Ctrl K elsewhere."
             }
           ]
         },

@@ -2,15 +2,16 @@
 
 How to draw a resource-handover (social) network from a raw event log using
 `@elabs-ai/components-flow` alone — no `@elabs-ai/components-process` import anywhere.
-`handover-network.tsx` is the worked file; this README explains the aggregation it runs
+[`handover-network.tsx`](../../../apps/docs/stories/recipes/handover-network.tsx) is the
+worked file, rendered by the story next to it (Flow / Recipes / Handover network); this README explains the aggregation it runs
 and why it is a recipe, not a new component.
 
 ## Why this is "reuse", not a new component
 
 A handover network answers "who hands the case to whom" — a general resource × resource
 graph, not a process-specific shape. `@elabs-ai/components-flow` already draws exactly
-this: `layoutGraph({ algorithm: "force" })` positions an arbitrary graph with a seeded,
-deterministic force simulation, and `FlowWeightedEdge` draws a weighted edge with its
+this: `layoutFlowElk` places the resources so work runs top to bottom and routes every line
+around the boxes, and `FlowWeightedEdge` draws a weighted edge with its
 count as stroke width AND a printed label pill. Both already ship — reusing them, per the
 roadmap finding's own instruction, means this example intentionally adds nothing to
 `packages/process` or `packages/flow`.
@@ -31,8 +32,12 @@ usable in an app that never installs the process package at all.
 ## Drawing it
 
 `HandoverNetwork` turns the pair counts into nodes (one `FlowNode` per resource) and edges
-(one `FlowWeightedEdge` per ordered pair with a count), runs `layoutGraph`'s `"force"`
-algorithm over them, and renders the result inside `CanvasShell`. The count reaches the
+(one `FlowWeightedEdge` per ordered pair with a count), places them with
+`layoutFlowElk`, and renders the result inside `CanvasShell`. elkjs is an optional peer of
+`@elabs-ai/components-flow`; install it to use this recipe. Each edge follows the route the
+layout computed (`data.route`), with room kept for its count, so the busiest handover is
+never hidden behind a box. A handover that goes back to an earlier resource is one of the
+layout's `backEdges`: it gets `variant: "back"`, so it is dashed. The count reaches the
 edge through three channels, in this priority order — width, then the printed pill, then a
 redundant colour tint (`value`/`valueDomain`) — so the reading survives greyscale (WCAG
 1.4.1), the same rule `@elabs-ai/components-process`'s own `ProcessTransitionEdge` follows

@@ -1,10 +1,14 @@
+import type { ComponentProps } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor } from "storybook/test";
+import { Area } from "../area";
+import { AreaChart } from "../area-chart";
 import { AutoChart } from "../../auto-chart";
 import type { ChartSpec } from "../../auto-chart/chart-spec";
 import { Bar } from "../bar";
 import { BarChart } from "../bar-chart";
 import { BarYAxis } from "../bar-y-axis";
+import { ChartConfigProvider } from "../chart-config-context";
 import { DumbbellChart } from "../dumbbell-chart";
 import { Grid } from "../grid";
 import { Line } from "../line";
@@ -448,5 +452,113 @@ export const WaterfallNotes: Story = {
     await waitFor(() =>
       expect(canvasElement.querySelector('[data-slot="chart-annotations-row"]')).not.toBeNull(),
     );
+  },
+};
+
+const DAILY = [12, 18, 15, 22, 19, 26, 24].map((value, i) => ({
+  date: new Date(2026, 0, i + 1),
+  value,
+}));
+
+const DAILY_NOTE: ChartAnnotation[] = [
+  { kind: "text", x: "2026-01-04", y: 22, text: "The spring campaign starts" },
+];
+
+const MEAN_LINE = [{ kind: "line", value: "mean" }] as const;
+
+function DailyChart(props: Partial<ComponentProps<typeof AreaChart>>) {
+  return (
+    <AreaChart accessibleLabel="Daily revenue" animationDuration={0} data={DAILY} {...props}>
+      <Area dataKey="value" />
+      <XAxis />
+    </AreaChart>
+  );
+}
+
+/** The plot root of the chart in a box: the element whose height sizes the drawing. */
+function plotOf(box: HTMLElement): HTMLElement {
+  return box.querySelector<HTMLElement>("[data-chart-breakpoint]:not(ol)")!;
+}
+
+/** No drawn pixel and no key row below the box. */
+function expectInside(box: HTMLElement) {
+  const bottom = box.getBoundingClientRect().bottom;
+  for (const el of box.querySelectorAll("svg, [data-slot=annotation-key]")) {
+    expect(el.getBoundingClientRect().bottom).toBeLessThanOrEqual(bottom + 1);
+  }
+}
+
+/**
+ * A chart that takes its parent's height keeps taking it when annotations or
+ * analytics wrap it, and the narrow-tier key shares that height. A chart sized
+ * by its aspect ratio keeps that size.
+ */
+export const ParentSizedHeight: Story = {
+  args: { annotations: DAILY_NOTE },
+  render: (args) => (
+    <div className="flex flex-col gap-8">
+      <div data-testid="style-height" className="w-full" style={{ maxWidth: 600, height: 240 }}>
+        <DailyChart analytics={MEAN_LINE} style={{ height: "100%" }} />
+      </div>
+      <div data-testid="class-height" className="w-full" style={{ maxWidth: 600, height: 240 }}>
+        <DailyChart analytics={MEAN_LINE} className="h-full" />
+      </div>
+      <div data-testid="narrow-key" className="w-full" style={{ maxWidth: 380, height: 240 }}>
+        <DailyChart annotations={args.annotations} style={{ height: "100%" }} />
+      </div>
+      <div data-testid="fill" className="w-full" style={{ maxWidth: 600, height: 240 }}>
+        <ChartConfigProvider value={{ plotHeight: "fill" }}>
+          <DailyChart analytics={MEAN_LINE} />
+        </ChartConfigProvider>
+      </div>
+      {/* The controls: the same chart with no wrapper, at the same two widths. */}
+      <div data-testid="bare" className="w-full" style={{ maxWidth: 600 }}>
+        <DailyChart />
+      </div>
+      <div data-testid="bare-narrow" className="w-full" style={{ maxWidth: 380 }}>
+        <DailyChart />
+      </div>
+      <div data-testid="ratio" className="w-full" style={{ maxWidth: 600 }}>
+        <DailyChart analytics={MEAN_LINE} />
+      </div>
+      <div
+        data-testid="ratio-in-tall-box"
+        className="w-full"
+        style={{ maxWidth: 600, height: 420 }}
+      >
+        <DailyChart analytics={MEAN_LINE} />
+      </div>
+      <div data-testid="half-height" className="w-full" style={{ maxWidth: 600, height: 480 }}>
+        <DailyChart analytics={MEAN_LINE} style={{ height: "50%" }} />
+      </div>
+      <div data-testid="percent-without-parent-height" className="w-full" style={{ maxWidth: 600 }}>
+        <DailyChart analytics={MEAN_LINE} style={{ height: "100%" }} />
+      </div>
+      <div data-testid="ratio-narrow-key" className="w-full" style={{ maxWidth: 380 }}>
+        <DailyChart annotations={args.annotations} />
+      </div>
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const box = (id: string) => canvas.getByTestId(id);
+    const height = (el: Element) => Math.round(el.getBoundingClientRect().height);
+    await waitFor(() =>
+      expect(box("narrow-key").querySelector("[data-slot=annotation-key-item]")).not.toBeNull(),
+    );
+    await waitFor(() => {
+      for (const id of ["style-height", "class-height", "fill"]) {
+        expect(height(plotOf(box(id)))).toBe(240);
+        expectInside(box(id));
+      }
+      expectInside(box("narrow-key"));
+      expect(height(plotOf(box("narrow-key")))).toBeGreaterThan(150);
+      const bare = height(plotOf(box("bare")));
+      expect(bare).toBeGreaterThan(0);
+      expect(height(plotOf(box("ratio")))).toBe(bare);
+      expect(height(plotOf(box("ratio-in-tall-box")))).toBe(bare);
+      expect(height(plotOf(box("ratio-narrow-key")))).toBe(height(plotOf(box("bare-narrow"))));
+      expect(height(plotOf(box("half-height")))).toBe(240);
+      expect(height(plotOf(box("percent-without-parent-height")))).toBe(bare);
+    });
   },
 };

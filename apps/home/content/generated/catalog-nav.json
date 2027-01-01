@@ -3009,6 +3009,14 @@
   },
   {
     "section": "components",
+    "slug": "rich-text",
+    "name": "Rich Text",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "RichText"
+  },
+  {
+    "section": "components",
     "slug": "ringchart",
     "name": "RingChart",
     "group": "Part to Whole",
@@ -3161,6 +3169,22 @@
   },
   {
     "section": "components",
+    "slug": "site-image",
+    "name": "Site Image",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "SiteImage"
+  },
+  {
+    "section": "components",
+    "slug": "site-link",
+    "name": "Site Link",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "SiteLink"
+  },
+  {
+    "section": "components",
     "slug": "sizelegend",
     "name": "SizeLegend",
     "group": "Chart Parts",
@@ -3270,6 +3294,14 @@
     "group": "Core",
     "package": "ui",
     "component": "StatusBadge"
+  },
+  {
+    "section": "components",
+    "slug": "still",
+    "name": "Still",
+    "group": "Containers and Specs",
+    "package": "charts",
+    "component": null
   },
   {
     "section": "components",

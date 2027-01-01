@@ -106,7 +106,7 @@ export interface MailTopBarProps extends ComponentProps<"header"> {
   trailing?: Crumb;
   /** Closes the open message. Renders the back control below `md` when given. */
   onBack?: () => void;
-  /** Opens the app's command palette. Wire it to your own `CommandDialog`. */
+  /** Opens your `CommandDialog`. The search control renders only when this is supplied. */
   onSearch?: () => void;
   /** Entries in the notifications menu. @default DEMO_NOTIFICATIONS */
   notifications?: NavNotification[];
@@ -196,7 +196,7 @@ export function MailTopBar({
           convenience, so it stands down below `sm`; navigation, search and
           what's-new stay at every width. */}
       <div className="flex shrink-0 items-center gap-1">
-        <CommandTrigger onClick={onSearch} />
+        {onSearch ? <CommandTrigger onClick={onSearch} /> : null}
         {/* `side="bottom" align="end"`, not the component's rail defaults. From a
             trigger at the END of a top bar, `side="right"` has nowhere to go:
             Radix collision-handling flips the menu back across the trigger and

@@ -1,0 +1,132 @@
+"use client";
+
+/**
+ * SiteLink — a link of a stored page (#639): a real `<a href>` from a target that names a page,
+ * an asset, an outside address or an e-mail address. The library renders it and never navigates
+ * (D5); the host says where its pages and assets are (`resolveLink` on `A2uiSurface`).
+ *
+ * A target without an address is drawn as its plain text and reported. A link that goes nowhere,
+ * or a button that does nothing, would promise something the page cannot do.
+ */
+import { Button, ProseLink, useLocale } from "@elabs-ai/components-ui";
+import { cn } from "@elabs-ai/components-ui/lib/cn";
+import { ExternalLink } from "lucide-react";
+import {
+  type AnchorHTMLAttributes,
+  createContext,
+  forwardRef,
+  useContext,
+  useEffect,
+  useMemo,
+} from "react";
+
+import {
+  A2UI_VISIBLE_TEXT_PATTERN,
+  type A2uiLinkResolver,
+  type A2uiLinkTarget,
+  resolveA2uiLink,
+} from "./core/link";
+
+/** What the surface around a link provides. Internal: a host passes `resolveLink` instead. */
+export interface SiteLinkContextValue {
+  resolveLink?: A2uiLinkResolver;
+  /**
+   * Called with the value of the tree itself: the `to` or `src` object, or the rich text a link
+   * is in. Absent while content still arrives.
+   */
+  onUnresolved?: (
+    value: unknown,
+    reason: string,
+    code?: "unresolved-link" | "unresolved-image",
+  ) => void;
+}
+
+export const SiteLinkContext = createContext<SiteLinkContextValue>({});
+
+export interface SiteLinkProps extends Omit<
+  AnchorHTMLAttributes<HTMLAnchorElement>,
+  "href" | "target" | "rel" | "children"
+> {
+  /** Where the link goes: one of a page, an asset, an https address or an e-mail address. */
+  to: A2uiLinkTarget;
+  /** The link text. Say where the link goes, not "click here". */
+  label: string;
+  /** `link` is a text link; the others look like a button. */
+  variant?: "default" | "secondary" | "outline" | "ghost" | "link";
+}
+
+const VISIBLE = new RegExp(A2UI_VISIBLE_TEXT_PATTERN, "u");
+
+/** A long label wraps on a phone, and a column of blocks does not stretch the link. */
+const FIT = "w-fit max-w-full min-w-0 break-words";
+
+export const SiteLink = forwardRef<HTMLAnchorElement, SiteLinkProps>(function SiteLink(
+  { to, label, variant = "link", className, ...props },
+  ref,
+) {
+  const { t } = useLocale();
+  const { resolveLink, onUnresolved } = useContext(SiteLinkContext);
+  const link = useMemo(() => resolveA2uiLink(to, resolveLink), [to, resolveLink]);
+  const named = typeof label === "string" && VISIBLE.test(label);
+  const problem = !named ? "the link has no text" : link.ok ? undefined : link.reason;
+
+  useEffect(() => {
+    if (problem !== undefined) onUnresolved?.(to, problem);
+  }, [to, problem, onUnresolved]);
+
+  if (!named) return null;
+  if (!link.ok)
+    return (
+      <span data-slot="site-link" data-unresolved="" className={cn(FIT, className)}>
+        {label}
+      </span>
+    );
+
+  const external = link.kind === "external";
+  const anchor = {
+    ...props,
+    ref,
+    "data-slot": "site-link",
+    href: link.href,
+    target: external ? "_blank" : undefined,
+    rel: external ? "noopener noreferrer" : undefined,
+  };
+  const content = (
+    <>
+      {label}
+      {external ? (
+        <>
+          <ExternalLink
+            aria-hidden="true"
+            className={cn(
+              "shrink-0",
+              variant === "link" && "ms-1 inline size-3.5 align-[-0.125em]",
+            )}
+          />
+          <span className="sr-only"> {t("ai.siteLink.external")}</span>
+        </>
+      ) : null}
+    </>
+  );
+  if (variant === "link")
+    return (
+      <ProseLink {...anchor} external={external} className={cn(FIT, className)}>
+        {content}
+      </ProseLink>
+    );
+  return (
+    <Button
+      asChild
+      variant={variant}
+      className={cn(
+        FIT,
+        "h-auto min-h-[calc(var(--spacing)*var(--control-size))] py-1 text-center whitespace-normal",
+        className,
+      )}
+    >
+      <a {...anchor}>{content}</a>
+    </Button>
+  );
+});
+
+SiteLink.displayName = "SiteLink";

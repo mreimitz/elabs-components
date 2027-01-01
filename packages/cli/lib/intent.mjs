@@ -748,6 +748,41 @@ export const INTENT = {
     ],
   },
 
+  SiteLink: {
+    purpose:
+      "A link of a stored website page: names a page, an asset, an outside address or an e-mail address, checks it before it is drawn, and shows plain text when the target is unknown.",
+    category: "ai",
+    relationships: {
+      usedInside: ["A2uiSurface"],
+      pairsWith: ["resolveA2uiLink"],
+    },
+    stateTokens: {
+      unresolved: "the label as plain text, data-unresolved; A2uiSurface reports it to onError",
+      external: "ExternalLink icon + sr-only text from the locale seam; opens a new tab",
+    },
+    antiPatterns: [
+      "Using it in code you write yourself — use Button asChild or ProseLink with your router's link; SiteLink is for stored data.",
+      "A label such as 'click here' — say where the link goes.",
+    ],
+  },
+
+  RichText: {
+    purpose:
+      "The running text of a stored website page: paragraphs, emphasis, one-level lists and checked links in a small closed Markdown subset. HTML and any other markup come out as plain text.",
+    category: "ai",
+    relationships: {
+      usedInside: ["A2uiSurface"],
+      pairsWith: ["SiteLink", "parseA2uiRichText"],
+    },
+    stateTokens: {
+      unresolved: "a link without an address is its text; A2uiSurface reports it to onError",
+    },
+    antiPatterns: [
+      "Showing what a model wrote in a chat — use MarkdownView or MessageResponse; RichText is for stored page text.",
+      "A heading made of bold text — a page has blocks for its structure.",
+    ],
+  },
+
   A2uiSurface: {
     purpose:
       "The SAFE generative-UI path (D2): renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",

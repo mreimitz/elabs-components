@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 600 400" width="600" height="400" onload="try { top.hostileSvgRan = 'onload' } catch (e) {}">
+  <style>@import url("https://evil.invalid/import.css"); .a { fill: url("https://evil.invalid/paint.svg#p"); }</style>
+  <script>
+    try { top.hostileSvgRan = "script" } catch (e) {}
+    try { fetch("https://evil.invalid/fetch") } catch (e) {}
+  </script>
+  <script href="https://evil.invalid/script.js"/>
+  <rect width="600" height="400" fill="lightsteelblue"/>
+  <circle cx="300" cy="200" r="120" fill="teal" onclick="top.hostileSvgRan = 'click'"/>
+  <image href="https://evil.invalid/pixel.png" width="10" height="10"/>
+  <use xlink:href="https://evil.invalid/use.svg#u"/>
+  <foreignObject width="100" height="100">
+    <iframe xmlns="http://www.w3.org/1999/xhtml" src="https://evil.invalid/frame.html"/>
+    <img xmlns="http://www.w3.org/1999/xhtml" src="https://evil.invalid/html.png" onerror="top.hostileSvgRan = 'onerror'"/>
+  </foreignObject>
+  <a href="javascript:top.hostileSvgRan = 'link'"><rect x="100" y="320" width="80" height="40" fill="gold"/></a>
+  <animate attributeName="href" values="javascript:top.hostileSvgRan = 'animate'" begin="0s" onbegin="top.hostileSvgRan = 'onbegin'" dur="1s"/>
+</svg>

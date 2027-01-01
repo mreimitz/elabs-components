@@ -1,5 +1,8 @@
 import { Canvas, Meta } from "@storybook/addon-docs/blocks";
 import * as A2uiStories from "../../../packages/ai/src/a2ui/a2ui-surface.stories";
+import * as SiteLinkStories from "../../../packages/ai/src/a2ui/site-link.stories";
+import * as RichTextStories from "../../../packages/ai/src/a2ui/rich-text.stories";
+import * as SiteImageStories from "../../../packages/ai/src/a2ui/site-image.stories";
 import * as Analytics from "./a2ui-analytics.stories";
 
 <Meta title="Docs/Generative UI (A2UI)" />
@@ -230,7 +233,7 @@ const catalog = createA2uiCatalog(
 Every stored tree carries a **stamp**, the rules it was written against:
 
 ```json
-{ "a2ui": "1", "profile": "site-safe", "profileVersion": "1.0.0", "root": { "type": "Page" } }
+{ "a2ui": "1", "profile": "site-safe", "profileVersion": "1.1.0", "root": { "type": "Page" } }
 ```
 
 A tree without it is refused as `missing-stamp`. `stampProfileVersion` returns a stamped copy, so
@@ -260,6 +263,35 @@ optional and not checked.
 The same contract ships as JSON Schema, `@elabs-ai/components-ai/a2ui/site-safe.schema.json`.
 From a terminal, use `brand-ui a2ui catalog --profile site-safe`, and the same flag on `schema`
 and `validate`.
+
+### The approved blocks, for an assistant
+
+`@elabs-ai/components-ai/a2ui/sites.json` lists every block in the profile with its `status`
+(`approved` or `deprecated`), `phase`, `slots`, `parents` and `guidance`: when to use it, when not,
+how to compose it, and one valid example. It is the `sites` section of `brand-ui.manifest.json`, as
+a small file of its own. Give an assistant the names first, and a schema when it asks:
+
+```js
+import sites from "@elabs-ai/components-ai/a2ui/sites.json" with { type: "json" };
+import schema from "@elabs-ai/components-ai/a2ui/site-safe.schema.json" with { type: "json" };
+
+// 1. Names, each with one line.
+const names = Object.entries(sites.blocks)
+  .filter(([, block]) => block.status === "approved")
+  .map(([type, block]) => ({ type, use: block.guidance.use }));
+
+// 2. One block: its guidance, and its props and children as JSON Schema.
+const { guidance, slots, parents } = sites.blocks.AssetFrame;
+const props = schema.$defs.AssetFrame; // sites.blocks.AssetFrame.schema is "#/$defs/AssetFrame"
+```
+
+- **A `$ref` points into the whole document.** A block's schema names the blocks inside it as
+  `#/$defs/…`, so send those along, or check the finished page with `validateA2uiSurface`.
+- **What a prop may name**, such as a page or an asset, is in that prop's schema, not in the
+  guidance. `SITE_SAFE_PROFILE.components` marks it with `refersTo`.
+- **Your own types are not in this file.** It lists the library's blocks only. Merge the types you
+  add with `defineSiteProfile` yourself; their `guidance` takes `rules` and an `example` too. The
+  library does not check that example.
 
 ### Your own block types
 
@@ -355,8 +387,8 @@ It exits with 1 when something breaks, and `--json` prints the list as data. In 
 ### Links and assets that do not exist
 
 The tree alone cannot show that it points at a deleted page. Pass what exists as `context`, and
-the validator reports a missing target with its path: `unknown-page`, `unknown-anchor` or
-`unknown-asset`.
+the validator reports a missing target with its path: `unknown-page`, `unknown-anchor`,
+`unknown-asset`, `unknown-table` or `unknown-view`.
 
 ```ts
 const result = validateA2uiSurface(tree, SITE_SAFE_PROFILE.components, {
@@ -367,6 +399,7 @@ const result = validateA2uiSurface(tree, SITE_SAFE_PROFILE.components, {
       { id: "pricing", route: "/pricing", anchors: ["plans"] },
     ],
     assets: { "ws/pass-rate": { kind: "chart" } },
+    tables: { "ws/plans": { views: ["public"] } },
   },
 });
 result.references; // "checked", or "not-run" without a context
@@ -378,13 +411,229 @@ result.references; // "checked", or "not-run" without a context
   formed, not that the links work.
 - **Two elements with the same `id`** are a `duplicate-id` error, with or without a context.
 - **Existing is not the same as allowed.** Whether a reader may see an asset is your app's call.
-- **Marking a prop.** A catalog prop says what it names with `refersTo: "page"`, `"anchor"` or
-  `"asset"`. An anchor belongs to the page prop beside it, in the same object, or else to the page
-  being checked. The blocks in the profile today name no page or asset, so the checks have nothing
-  to report until a block does.
+- **List every table** when a page has bindings. Without `tables`, no table exists.
+- **Marking a prop.** A catalog prop says what it names with `refersTo: "page"`, `"anchor"`,
+  `"asset"`, `"table"` or `"view"`. An anchor belongs to the page prop beside it, in the same
+  object, or else to the page being checked.
 
 JSON Schema cannot express these rules; only the validator checks them. From a terminal, put the
 same object in a file: `brand-ui a2ui validate page.json --profile site-safe --context site.json`.
+
+### Links
+
+`SiteLink` is a text link, or a link that looks like a button. Its `to` names exactly one target.
+There is no raw `href`.
+
+```json
+{
+  "type": "SiteLink",
+  "props": {
+    "to": { "page": "pricing", "anchor": "plans" },
+    "label": "See pricing",
+    "variant": "default"
+  }
+}
+```
+
+| `to`                                | Goes to                                                                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------ |
+| `{ "page": "pricing" }`             | A page of this site. `anchor` adds the `id` of an element on it.                     |
+| `{ "asset": "ws/price-list" }`      | An asset of your app.                                                                |
+| `{ "external": "https://…" }`       | An address outside the site, in a new tab. A marker and its text alternative say so. |
+| `{ "mailto": "sales@example.com" }` | One e-mail address, without `mailto:`, a subject or a second recipient.              |
+
+The library does not know your routes. Your app gives the address of a page or an asset, and
+`A2uiSurface` renders a real `<a href>`, on the server too. It never navigates.
+
+```tsx
+// Outside the component, or in useCallback.
+const resolveLink = (to) => {
+  const href = "page" in to ? routes[to.page] : assetUrls[to.asset];
+  return href ? { href } : null;
+};
+
+<A2uiSurface surface={tree} catalog={catalog} resolveLink={resolveLink} onError={log} />;
+```
+
+- **Return a path**, such as `/pricing`. It also works in development, where
+  `http://localhost:3000/pricing` is refused. A relative address and an `https://` URL are fine too;
+  anything else counts as no address.
+- **An anchor points at `site-<id>`.** `A2uiSurface` writes the `id` of an element to the document
+  with that prefix, so a stored id cannot take one that your app uses. The `anchor` is added for you
+  when the address has no `#` of its own. Use `a2uiElementId(id)` where you build such a link
+  yourself, as in a table of contents.
+- **A target without an address** is drawn as its plain text, not as a dead link or button. `onError`
+  gets an `unresolved-link` with the path of the target. Check the tree with a `context` before you
+  save it, and a reader never sees that.
+- **`external` is `https` only**, with a public host name. Any other scheme (`http:`, `javascript:`,
+  `data:`), `//host`, credentials, a port and an IP address are refused. Write a host name with other
+  letters in its `xn--` form.
+- **`label` may not be blank.** Say where the link goes.
+- **On a card**, put a `SiteLink` into one of the card's slots. No card is one large link: a screen
+  reader would read all of it as the link text, and it could hold no second link.
+
+<Canvas of={SiteLinkStories.Targets} />
+
+In your own block type, use the same schema for a target, `to: { ...A2UI_LINK_TARGET_SCHEMA,
+required: true }`, and render it with `SiteLink`. Without React, `resolveA2uiLink(to, resolveLink)`
+returns the checked `href`, or a reason.
+
+### Images
+
+`Image` shows one image of your app. `src` names an asset, never an address, so a stored page
+cannot load anything from somewhere else.
+
+```json
+{
+  "type": "Image",
+  "props": {
+    "src": { "asset": "ws/team-photo" },
+    "alt": "The team at a whiteboard",
+    "aspectRatio": 1.5,
+    "fit": "cover"
+  }
+}
+```
+
+- **`alt` says what the image shows.** Only an image with `"decorative": true` may leave it out.
+- **`aspectRatio` is required**, from 0.1 to 10. The box has its shape before the image loads, so
+  the page does not move.
+- **The address** comes from the same `resolveLink`, with `"image"` as its second argument. Return
+  the image file there, also when a link to the same asset opens a page about it. The answer is
+  checked like that of a link: a path, a relative address or `https://`, so no `data:` and no `blob:`.
+- **An image without an address** keeps its box and its `alt`, and `onError` gets one
+  `unresolved-image`. A file that does not load looks the same, and is not reported.
+- **A caption or a credit** comes from an `AssetFrame` around the image.
+
+<Canvas of={SiteImageStories.WithCaption} />
+
+An SVG is always drawn in an `<img>`. There a browser runs none of its scripts and loads nothing it
+refers to. That holds only for the `<img>`: opened by its own address, an SVG is a document that can
+run scripts. So serve uploaded files from another origin, or with
+`Content-Security-Policy: sandbox`, before you link to one.
+
+### Rich text
+
+`RichText` is the running text of a page, in a small closed subset of Markdown. `subset` names the
+rules, so a later set of rules cannot change what a stored text means.
+
+```json
+{
+  "type": "RichText",
+  "props": {
+    "subset": "site-markdown-1",
+    "text": "Plans start **free**. See [pricing](page:pricing)."
+  }
+}
+```
+
+| In the subset            | Written as                                                                               |
+| ------------------------ | ---------------------------------------------------------------------------------------- |
+| Paragraphs               | A blank line between them. A single line break is a space.                               |
+| Emphasis and strong text | `*one*` or `_one_`, `**two**` or `__two__`                                               |
+| A list of one level      | `- item` or `1. item`                                                                    |
+| A link                   | `[text](page:pricing#plans)`, `(asset:ws/list)`, `(https://…)` or `(mailto:a@b.example)` |
+| A plain character        | A backslash before it: `\*`, `\<`                                                        |
+
+- **Everything else that reads like markup is refused**: HTML, images, headings, quotes, code,
+  nested lists, link definitions and any other kind of link. Use a block for those.
+- **What is drawn cannot hold HTML.** The validator and the component share one parser, whose result
+  has no place for markup or a raw address. A text that was never checked shows its tags as text.
+- **Links** follow the rules of `SiteLink`: the same targets, the same `resolveLink`, the same
+  `unresolved-link`. With a `context` the validator looks up the pages and assets they name.
+- **The text of a link is plain.** Put emphasis around the link: `**[pricing](page:pricing)**`.
+
+<Canvas of={RichTextStories.Everything} />
+
+JSON Schema checks the text with one regular expression, which cannot parse. It lets through a few
+texts that the validator refuses: a link whose own text has emphasis in it or is blank, text that is
+nothing but markup, and an address that a URL parser refuses or that is too long. They are harmless
+when drawn. Run the validator before you save a page.
+
+In your own block type, use `text: { ...A2UI_RICH_TEXT_SCHEMA, maxLength: 500, required: true }` and
+`src: { ...A2UI_IMAGE_SOURCE_SCHEMA, required: true }`. Without React, `parseA2uiRichText(text)`
+returns the parts of a text, and `resolveA2uiImage(src, resolveLink)` the checked address.
+
+### Data from your own tables
+
+A block with inline data can take a `binding` instead: a reference to a table your app owns. In the
+profile today that is `AutoChart`. Inline data and a `binding` exclude each other, and one of them
+satisfies a required data prop.
+
+```json
+{
+  "type": "AutoChart",
+  "props": {
+    "spec": { "x": "plan", "series": ["seats"] },
+    "binding": {
+      "table": "ws/plans",
+      "view": "public",
+      "columns": ["plan", "seats"],
+      "sort": [{ "column": "seats", "dir": "desc" }],
+      "limit": 12
+    }
+  }
+}
+```
+
+No component fetches. Your app implements a resolver, and `resolveBindings` puts the rows into a
+copy of the tree before it renders, on the server or in the browser:
+
+```tsx
+import { SITE_SAFE_PROFILE, resolveBindings } from "@elabs-ai/components-ai/a2ui/core";
+
+const result = await resolveBindings(
+  tree,
+  SITE_SAFE_PROFILE.components,
+  {
+    resolve: ({ table, view, columns, sort, limit }) =>
+      readTable(table, { view, columns, sort, limit }),
+  },
+  { context }, // optional: a table that is not listed is not asked for
+);
+// readTable returns { columns: [{ key, label }], rows: [{ plan: "Team", seats: 120 }] }
+
+<A2uiSurface surface={result.tree ?? tree} catalog={catalog} />;
+```
+
+- **Equal bindings are asked for once** per call.
+- **The answer is checked.** Only the columns asked for are copied. A cell is a text, a number, a
+  boolean or `null`, and text stays text. Permissions are your resolver's job.
+- **A block that fails keeps its `binding`.** `errors` names it with a path: `unknown-table`,
+  `unknown-view`, `resolver-failed` or `invalid-result`. The other blocks have their rows. A message
+  may quote a cell, so log it and do not show it.
+- **`tree` is `null`** when the input does not validate. Nothing is asked then.
+- **Not ready.** `A2uiSurface` draws a block that still has its `binding` as loading while
+  `isStreaming` is set, and as unavailable after that. So pass the unresolved tree with
+  `isStreaming` while you wait.
+- **No silent cut.** With a `limit`, further rows are dropped. Without one, more rows than the block
+  takes, or more than 1000, are an `invalid-result`.
+
+<Canvas of={A2uiStories.BoundData} />
+
+Your own block type declares a `binding` with the props the data goes to. `rows` names the list, or
+a list inside an object (`"spec.data"`). How a row looks follows from the schema of its items:
+
+| Items of the list                  | A row becomes                                                              |
+| ---------------------------------- | -------------------------------------------------------------------------- |
+| An object with fixed keys          | That object. `fields` says which key each column of the binding fills.     |
+| A list (`A2UI_BOUND_CELLS_SCHEMA`) | One cell per column. Add `columns` to get `{ key, label, format? }[]` too. |
+
+```ts
+"atlas:Table": {
+  props: {
+    columns: { ...A2UI_BOUND_COLUMNS_SCHEMA, required: true },
+    rows: { ...A2UI_BOUND_CELLS_SCHEMA, required: true },
+  },
+  binding: { rows: "rows", columns: "columns" },
+  // parents, rendering and guidance as usual
+},
+```
+
+A block that takes `columns` with a `format` also accepts named formats in its binding:
+`"format": [{ "column": "price", "format": "currency:EUR" }]`. The names are `number`, `percent` and
+`currency:<ISO code>`, each with an optional `:<decimals>` from 0 to 6. They arrive as the column
+format of the data grid, `{ style, currency, decimals, abbreviate: false }`.
 
 ## Extend it with your own types
 
