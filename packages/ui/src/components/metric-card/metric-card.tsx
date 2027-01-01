@@ -210,8 +210,9 @@ function MetricCardComparisonChip({
     <span
       className={cn(
         // Chips share the row equally (up to a sensible width), so a narrow
-        // tile gets two even chips and a wide one does not stretch them.
-        "flex min-w-0 flex-1 basis-0 items-center justify-between gap-1 rounded-md border bg-muted px-1.5 py-0.5 max-w-40",
+        // tile gets two even chips and a wide one does not stretch them. A chip is never
+        // narrower than its text: one that does not fit moves to the next line.
+        "flex min-w-fit flex-1 basis-0 items-center justify-between gap-1 rounded-md border bg-muted px-1.5 py-0.5 max-w-40",
         // Bad news also differs by SHAPE, so the row reads in greyscale.
         polarity === "bad" ? "border-dashed border-destructive" : "border-transparent",
       )}

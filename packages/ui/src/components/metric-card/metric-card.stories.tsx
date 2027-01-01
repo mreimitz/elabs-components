@@ -163,6 +163,29 @@ export const Comparisons: Story = {
   },
 };
 
+/** In a narrow tile the chips that do not fit move to the next line; no figure is cut off. */
+export const ComparisonsNarrow: Story = {
+  args: Comparisons.args,
+  decorators: [
+    (Story) => (
+      <div className="flex flex-wrap items-start gap-3">
+        {["w-36", "w-52", "w-80"].map((width) => (
+          <div key={width} className={width}>
+            <Story />
+          </div>
+        ))}
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const chips = canvasElement.querySelectorAll<HTMLElement>(
+      '[data-slot="metric-card-comparison"]',
+    );
+    await expect(chips).toHaveLength(9);
+    for (const chip of chips) await expect(chip.scrollWidth).toBeLessThanOrEqual(chip.clientWidth);
+  },
+};
+
 export const Neutral: Story = {
   args: {
     label: "Sessions",
