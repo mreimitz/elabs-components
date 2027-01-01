@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * One shared watch on the document's theme attributes (RM-241).
+ * One shared watch on the page's theme attributes (RM-241).
  *
  * Every mark that reads a token in JS (`useOnMarkInk`, `useResolvedRadius`,
  * `useHighDecoration`, `useTextMeasurer`) has to notice a theme switch. Each
@@ -16,8 +16,10 @@
  */
 import { useSyncExternalStore } from "react";
 
-/** The attributes on `<html>` that can move a token value. */
-const THEME_ATTRIBUTES = ["data-theme", "data-density", "data-decoration", "class", "style"];
+/** The dials a scope (`[data-theme]`, `DecorationProvider`) or `<html>` carries. */
+const SCOPE_ATTRIBUTES = ["data-theme", "data-density", "data-decoration"];
+/** `<html>` alone also themes by class or inline token; elsewhere those are everyday writes. */
+const ROOT_ATTRIBUTES = [...SCOPE_ATTRIBUTES, "class", "style"];
 
 const listeners = new Set<() => void>();
 let observer: MutationObserver | null = null;
@@ -25,8 +27,9 @@ let observer: MutationObserver | null = null;
 let revision = 0;
 
 /**
- * Calls `onChange` after every theme attribute write on `<html>`. Use this
- * where the subscriber re-reads a value and re-renders only if it moved.
+ * Calls `onChange` after every theme attribute write on `<html>` or on a scope
+ * below it. Use this where the subscriber re-reads a value and re-renders only
+ * if it moved.
  */
 export function subscribeToThemeChange(onChange: () => void): () => void {
   if (typeof document === "undefined" || typeof MutationObserver === "undefined") {
@@ -34,6 +37,9 @@ export function subscribeToThemeChange(onChange: () => void): () => void {
   }
   listeners.add(onChange);
   if (!observer) {
+    // Nobody watched until now, so what a returning hook memoised (a hidden
+    // `Activity` shown again) may predate a switch.
+    revision += 1;
     observer = new MutationObserver(() => {
       revision += 1;
       // A copy: a listener may subscribe or unsubscribe others as it runs.
@@ -41,7 +47,13 @@ export function subscribeToThemeChange(onChange: () => void): () => void {
     });
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: THEME_ATTRIBUTES,
+      attributeFilter: ROOT_ATTRIBUTES,
+    });
+    // Same observer, second target: a scope that switches on its own.
+    observer.observe(document, {
+      attributes: true,
+      subtree: true,
+      attributeFilter: SCOPE_ATTRIBUTES,
     });
   }
   return () => {
@@ -56,7 +68,14 @@ export function subscribeToThemeChange(onChange: () => void): () => void {
 const getRevision = () => revision;
 const getServerRevision = () => 0;
 
+/** React compares snapshots on a change only, so ask once: the theme may have moved before this. */
+function subscribeRevision(onChange: () => void): () => void {
+  const unsubscribe = subscribeToThemeChange(onChange);
+  onChange();
+  return unsubscribe;
+}
+
 /** A number that moves with every theme change, for work memoised per theme. */
 export function useThemeRevision(): number {
-  return useSyncExternalStore(subscribeToThemeChange, getRevision, getServerRevision);
+  return useSyncExternalStore(subscribeRevision, getRevision, getServerRevision);
 }

@@ -1,12 +1,15 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
-import { type ReactNode, useRef, useState } from "react";
+import { Activity, type ReactNode, useRef, useState } from "react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AutoChart } from "../auto-chart/auto-chart";
 import { ChartFrame } from "../chart-frame/chart-frame";
 import { Bar } from "./bar";
 import { BarChart } from "./bar-chart";
 import { BarXAxis } from "./bar-x-axis";
 import { BarYAxis } from "./bar-y-axis";
 import { HeatmapChart } from "./heatmap";
+import { subscribeToThemeChange, useThemeRevision } from "./theme-change-store";
 import { useHighDecorationOf } from "./use-high-decoration";
 import { useOnMarkInk } from "./use-on-mark-ink";
 
@@ -178,6 +181,27 @@ describe("theme reads keep their own scope (RM-241)", () => {
     expect(shown()).toEqual(["false", "false", "true"]);
   });
 
+  it("re-reads when only the scope switches", async () => {
+    stubScopedStyles();
+    const scopes = (theme: string, level: number) => (
+      <>
+        <Probe id="document" />
+        <div data-theme={theme}>
+          <Probe id="themed" />
+        </div>
+        <div data-decoration={level}>
+          <Probe id="decorated" />
+        </div>
+      </>
+    );
+    const shown = () =>
+      ["document", "themed", "decorated"].map((id) => screen.getByTestId(id).textContent);
+    const { rerender } = render(scopes("light", 0));
+    expect(shown()).toEqual(["false", "false", "false"]);
+    await act(async () => rerender(scopes("blueprint", 10)));
+    expect(shown()).toEqual(["false", "true", "true"]);
+  });
+
   it("gives `useOnMarkInk` a new resolver per document flip, and only then", async () => {
     const seen = new Set<unknown>();
     function Ink() {
@@ -192,6 +216,58 @@ describe("theme reads keep their own scope (RM-241)", () => {
     expect(seen.size).toBe(mounted);
     await flip("dark");
     expect(seen.size).toBe(mounted + 1);
+  });
+});
+
+describe("the store's lifetime (RM-241)", () => {
+  it("disconnects with the last subscriber and reconnects with the next", async () => {
+    const heard = vi.fn();
+    const first = subscribeToThemeChange(() => {});
+    const second = subscribeToThemeChange(() => {});
+    expect(onDocument()).toBe(1);
+    first();
+    expect(onDocument()).toBe(1);
+    second();
+    expect(live()).toHaveLength(0);
+
+    const third = subscribeToThemeChange(heard);
+    expect(onDocument()).toBe(1);
+    await flip("dark");
+    expect(heard).toHaveBeenCalledTimes(1);
+    third();
+    expect(live()).toHaveLength(0);
+  });
+
+  it("drops a memoised read when the theme moved while nothing was watching", async () => {
+    const seen = new Set<number>();
+    function Revision() {
+      seen.add(useThemeRevision());
+      return null;
+    }
+    const page = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <Revision />
+      </Activity>
+    );
+    const { rerender } = render(page("visible"));
+    await act(async () => rerender(page("hidden")));
+    expect(live()).toHaveLength(0);
+    await flip("dark");
+    const before = seen.size;
+    await act(async () => rerender(page("visible")));
+    expect(seen.size).toBeGreaterThan(before);
+  });
+
+  it("renders on a server, where there is no document", () => {
+    vi.stubGlobal("document", undefined);
+    vi.stubGlobal("window", undefined);
+    vi.stubGlobal("MutationObserver", undefined);
+    try {
+      expect(subscribeToThemeChange(() => {})).not.toThrow();
+      expect(renderToString(<Dashboard revision={0} />)).toContain("Chart 29");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
@@ -238,6 +314,28 @@ describe("the frame still sees a chart body that changes later (RM-241)", () => 
     await waitFor(() => expect(exportable()).toBe(false));
     rerender(frame(false, <svg />));
     await waitFor(() => expect(exportable()).toBe(true));
+  });
+
+  it("follows an AutoChart that swaps its chart type, with the same observer", async () => {
+    const frame = (type: "bar" | "pie") => (
+      <ChartFrame title="Auto" altText="Auto summary" features={["export-svg"]}>
+        <AutoChart spec={{ type, data: bars, x: "region", series: ["revenue"] }} />
+      </ChartFrame>
+    );
+    const { container, rerender } = render(frame("bar"));
+    await waitFor(() => expect(exportable()).toBe(true));
+    const drawing = () => container.querySelector('svg:not([data-slot="card-header"] svg)');
+    const barDrawing = drawing();
+    const watching = () =>
+      live().filter((r) => [...r.targets].some((t) => t !== document && container.contains(t)));
+    const before = watching();
+    expect(before).toHaveLength(1);
+
+    rerender(frame("pie"));
+    await waitFor(() => expect(drawing()).not.toBe(barDrawing));
+    await waitFor(() => expect(exportable()).toBe(true));
+    expect(screen.getByRole("figure")).toHaveAccessibleDescription("Auto summary");
+    expect(watching()).toEqual(before);
   });
 
   it("keeps watching after the chrome swaps the whole body box", async () => {
