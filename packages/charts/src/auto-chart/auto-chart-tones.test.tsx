@@ -206,7 +206,7 @@ describe("negative has a cue beside its hue, and its key shows the same cue", ()
 
   it("radar: a dashed outline and a dashed key", () => {
     const { container } = render(<AutoChart spec={both("radar")} />);
-    const dashed = container.querySelectorAll('path[stroke-dasharray="6,4"]');
+    const dashed = container.querySelectorAll('path[stroke-dasharray="4 3"]');
     expect([...dashed].map((el) => el.getAttribute("stroke"))).toEqual([chartCssVars.signNegative]);
     expect(keyOf(container, "Lost").querySelector(DASHED)).not.toBeNull();
     expect(keyOf(container, "Won").querySelector(DASHED)).toBeNull();

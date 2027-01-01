@@ -1140,6 +1140,7 @@ function renderChart(
               key={s.key}
               colorBy={spec.colorBy}
               dataKey={s.key}
+              name={s.label}
               fill={s.color}
               // #675: no ring, so a small diamond does not read as a round dot.
               {...(s.isNegative ? { shape: "diamond" as const, strokeWidth: 0 } : {})}
