@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, waitFor } from "storybook/test";
 import { AutoChart } from "../auto-chart";
 import type { ChartSpec } from "../auto-chart";
-import { StaticChartPreviewProvider } from "./static-chart-preview-context";
+import { StaticChartPreviewProvider } from "./static-chart-preview-provider";
 
 const revenue = [
   { month: "2024-01-01", revenue: 42, cost: 30 },

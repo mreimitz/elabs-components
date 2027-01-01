@@ -8,7 +8,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { StaticChartPreviewProvider } from "../charts";
-import { STILL_ELEMENTS, STILL_SPECS } from "../test/still-fixtures";
+import { STILL_ELEMENTS, STILL_SPECS } from "./still-charts.fixtures";
 import { AutoChart } from "./auto-chart";
 
 // Motion takes `requestAnimationFrame` when it is imported, so the fake clock must be in

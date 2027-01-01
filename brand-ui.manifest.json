@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T09:07:12.321Z",
+  "generatedAt": "2027-01-01T10:01:36.707Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -16650,7 +16650,7 @@
         {
           "name": "StaticChartPreviewProvider",
           "kind": "value",
-          "module": "packages/charts/src/charts/static-chart-preview-context.tsx"
+          "module": "packages/charts/src/charts/static-chart-preview-provider.tsx"
         },
         {
           "name": "STRIP_MAX_ROWS_PER_GROUP",
@@ -19318,7 +19318,7 @@
         },
         {
           "name": "StaticChartPreviewProviderProps",
-          "module": "packages/charts/src/charts/static-chart-preview-context.tsx"
+          "module": "packages/charts/src/charts/static-chart-preview-provider.tsx"
         },
         {
           "name": "Status",

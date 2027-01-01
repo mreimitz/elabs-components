@@ -1,6 +1,6 @@
 /** Fixtures for the still-mode tests (#647): one per `ChartType`, plus the explicit-only charts. */
 import type { ReactElement } from "react";
-import type { ChartSpec, ChartType } from "../auto-chart/chart-spec";
+import type { ChartSpec, ChartType } from "./chart-spec";
 import {
   Bar,
   BarChart,
