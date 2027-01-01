@@ -59,6 +59,14 @@ describe("layoutFlowElk", () => {
     expect(lr.nodes[0]!.targetPosition).toBe("left");
   });
 
+  it("reports dagre's back edges when the nodes come in another order than the flow", async () => {
+    const [a, b, c] = chainNodes();
+    const nodes = [b!, a!, c!];
+    const elk = await layoutFlowElk(nodes, reworkEdges());
+    expect(elk.backEdges).toEqual(["e-cb"]);
+    expect(elk.backEdges).toEqual(layoutFlow(nodes, reworkEdges()).backEdges);
+  });
+
   it("round-trips groups to parentId + relative positions, sizing the group", async () => {
     const nodes: Node[] = [
       { id: "g", type: "group", position: { x: 0, y: 0 }, data: {} },
@@ -94,6 +102,121 @@ describe("layoutFlowElk", () => {
       loadEngine: async () => ({ layout: () => Promise.reject(new Error("bad graph")) }),
     });
     expect(result.engine).toBe("dagre");
+  });
+});
+
+describe("layoutFlowElk — edgeRoutes", () => {
+  const center = (node: Node) => ({ x: node.position.x + 86, y: node.position.y + 20 });
+
+  it("returns an orthogonal route for every edge, from handle dot to handle dot", async () => {
+    for (const direction of ["TB", "LR"] as const) {
+      const { nodes, edges, edgeRoutes } = await layoutFlowElk(chainNodes(), reworkEdges(), {
+        direction,
+        edgeRouting: "orthogonal",
+      });
+      const byId = new Map(nodes.map((node) => [node.id, node]));
+      expect(Object.keys(edgeRoutes).sort()).toEqual(edges.map((edge) => edge.id).sort());
+      for (const edge of edges) {
+        const { points, kind } = edgeRoutes[edge.id]!;
+        expect(kind).toBe("orthogonal");
+        const source = center(byId.get(edge.source)!);
+        const target = center(byId.get(edge.target)!);
+        expect(points[0]).toEqual(
+          direction === "TB"
+            ? { x: source.x, y: source.y + 20 }
+            : { x: source.x + 86, y: source.y },
+        );
+        expect(points.at(-1)).toEqual(
+          direction === "TB"
+            ? { x: target.x, y: target.y - 20 }
+            : { x: target.x - 86, y: target.y },
+        );
+        for (let i = 1; i < points.length; i += 1) {
+          const a = points[i - 1]!;
+          const b = points[i]!;
+          expect(a.x === b.x || a.y === b.y).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("gives routes inside a group in absolute coordinates", async () => {
+    const nodes: Node[] = [
+      { id: "g", type: "group", position: { x: 0, y: 0 }, data: {} },
+      ...chainNodes(),
+    ];
+    const result = await layoutFlowElk(nodes, reworkEdges(), {
+      edgeRouting: "orthogonal",
+      groups: [{ id: "g", children: ["b", "c"] }],
+    });
+    const byId = new Map(result.nodes.map((node) => [node.id, node]));
+    const group = byId.get("g")!.position;
+    const b = center(byId.get("b")!);
+    expect(result.edgeRoutes["e-bc"]!.points[0]).toEqual({
+      x: group.x + b.x,
+      y: group.y + b.y + 20,
+    });
+  });
+
+  it("keeps the labels it made room for off the nodes and off each other", async () => {
+    const size = { width: 60, height: 24 };
+    const { nodes, edgeRoutes } = await layoutFlowElk(chainNodes(), reworkEdges(), {
+      edgeRouting: "orthogonal",
+      edgeLabelSize: size,
+    });
+    const boxes = [
+      ...nodes.map((node) => ({ ...node.position, width: 172, height: 40 })),
+      ...Object.values(edgeRoutes).map(({ label }) => ({
+        x: label!.x - size.width / 2,
+        y: label!.y - size.height / 2,
+        ...size,
+      })),
+    ];
+    expect(boxes).toHaveLength(7);
+    boxes.forEach((a, i) => {
+      for (const b of boxes.slice(i + 1)) {
+        const apart =
+          a.x + a.width <= b.x ||
+          b.x + b.width <= a.x ||
+          a.y + a.height <= b.y ||
+          b.y + b.height <= a.y;
+        expect(apart).toBe(true);
+      }
+    });
+  });
+
+  it("returns no routes when dagre answered, or when a backbone moved nodes off them", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const fallback = await layoutFlowElk(chainNodes(), reworkEdges(), {
+      loadEngine: () => Promise.reject(new Error("missing")),
+    });
+    expect(fallback.edgeRoutes).toEqual({});
+
+    const engine = (bY: number) => async () => ({
+      layout: async () => ({
+        id: "root",
+        children: [
+          { id: "a", x: 0, y: 0, width: 172, height: 40 },
+          { id: "b", x: 300, y: bY, width: 172, height: 40 },
+        ],
+        edges: [
+          {
+            id: "e-ab",
+            sources: ["a"],
+            targets: ["b"],
+            sections: [{ startPoint: { x: 172, y: 20 }, endPoint: { x: 300, y: bY + 20 } }],
+          },
+        ],
+      }),
+    });
+    const run = (bY: number) =>
+      layoutFlowElk(chainNodes(), reworkEdges(), {
+        direction: "LR",
+        backbone: { nodeIds: ["a", "b"], edgeIds: ["e-ab"] },
+        loadEngine: engine(bY),
+      });
+    expect(Object.keys((await run(0)).edgeRoutes)).toEqual(["e-ab"]);
+    expect((await run(30)).edgeRoutes).toEqual({});
   });
 });
 
