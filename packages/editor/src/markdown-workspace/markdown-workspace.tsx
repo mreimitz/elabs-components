@@ -113,6 +113,15 @@ export interface MarkdownWorkspaceHandle extends EditorContentAccess {
   getElement(): HTMLDivElement | null;
 }
 
+/**
+ * What the iteration dialogs need on top of the public handle. Internal: not
+ * re-exported from `./index`.
+ */
+export interface MarkdownWorkspaceSessionHandle extends MarkdownWorkspaceHandle {
+  /** Send a WYSIWYG edit `onChange` has not seen yet, and return the newest text. */
+  flush(): string;
+}
+
 export interface MarkdownWorkspaceProps extends Omit<
   HTMLAttributes<HTMLDivElement>,
   "onChange" | "defaultValue"
@@ -588,7 +597,7 @@ export const MarkdownWorkspace = forwardRef<MarkdownWorkspaceHandle, MarkdownWor
     // The root <div> gets rootRef; getElement() returns rootRef.current.
     const rootRef = useRef<HTMLDivElement | null>(null);
 
-    useImperativeHandle(
+    useImperativeHandle<MarkdownWorkspaceHandle, MarkdownWorkspaceSessionHandle>(
       ref,
       () => {
         const revealLine = (n: number, opts?: { center?: boolean }) => {
@@ -638,6 +647,10 @@ export const MarkdownWorkspace = forwardRef<MarkdownWorkspaceHandle, MarkdownWor
           scrollToHeading,
           getEditor: () => monaco,
           getElement: () => rootRef.current,
+          flush: () => {
+            wysiwygRef.current?.reportPendingEdit();
+            return lastKnown.current;
+          },
 
           // EditorContentAccess — read/write delegate to the active engine at call
           // time (the AI acts after mount, so a call-time snapshot is correct here).
