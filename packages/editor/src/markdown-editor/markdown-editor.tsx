@@ -146,6 +146,8 @@ export interface MarkdownEditorSessionHandle extends MarkdownEditorHandle {
    * Safe while booting: the engine then starts with it.
    */
   load: (markdown: string) => void;
+  /** Send an edit `onChange` has not seen yet now, instead of up to 200 ms late. */
+  reportPendingEdit: () => void;
 }
 
 export interface MarkdownEditorProps extends Omit<
@@ -593,6 +595,7 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
 
         // For MarkdownWorkspace only (MarkdownEditorSessionHandle).
         loaded: () => loadedRef.current,
+        reportPendingEdit,
         load: (markdown: string) => {
           const editor = getInstance();
           // Still booting: the `mounted` listener picks up `lastMarkdown`.
