@@ -373,3 +373,42 @@ test("#299 selecting the run-only command strips the trigger and calls runInSour
   expect(runInSource).toHaveBeenCalledTimes(1);
   expect(runInSource.mock.calls[0]?.[0]?.editor).toBe(editor);
 });
+
+// ---------------------------------------------------------------------------
+// #684 — one WYSIWYG edit must not delete or repeat other text
+// ---------------------------------------------------------------------------
+
+test.each([
+  ["a CRLF file", "para one\r\n\r\npara two\r\n\r\npara three\r\n"],
+  ["an LF file without blank lines", "para one\n- a\n- b\n"],
+])("#684 a WYSIWYG edit in %s changes only the edited line", async (_name, source) => {
+  const ref = createRef<MarkdownWorkspaceHandle>();
+  const onChange = vi.fn();
+  render(
+    <MarkdownWorkspace ref={ref} defaultMode="wysiwyg" defaultValue={source} onChange={onChange} />,
+  );
+  await waitFor(() => expect(screen.getByText("para one")).toBeInTheDocument());
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+
+  // The caret starts at the top of the document: this types into the first line.
+  act(() => ref.current!.insertAtCursor("Z"));
+  await waitFor(() => expect(onChange).toHaveBeenCalled());
+  expect(onChange.mock.lastCall?.[0]).toBe(`Z${source}`);
+});
+
+test("an edit right beside a directive the editor fails to load keeps the directive (#688)", async () => {
+  // Milkdown logs the block it skips.
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  const ref = createRef<MarkdownWorkspaceHandle>();
+  const onChange = vi.fn();
+  const source = "Before\n\n:::panel\nkeep me\n<div>hi</div>\n:::\n\nAfter\n";
+  render(
+    <MarkdownWorkspace ref={ref} defaultMode="wysiwyg" defaultValue={source} onChange={onChange} />,
+  );
+  await waitFor(() => expect(screen.getByText("Before")).toBeInTheDocument());
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+  act(() => ref.current!.insertAtCursor("X"));
+  await waitFor(() => expect(onChange).toHaveBeenCalled());
+  expect(onChange.mock.lastCall?.[0]).toBe(`X${source}`);
+  error.mockRestore();
+});
