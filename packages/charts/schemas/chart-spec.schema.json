@@ -313,7 +313,7 @@
               "type": "object",
               "properties": {
                 "position": {
-                  "description": "Where the legend mounts, relative to the plot. Never `left`/`right` at `narrow`.",
+                  "description": "Where the legend mounts, relative to the plot. Never `left`/`right` at `narrow`.\n\nOne value for every tier, or per-tier values. `T` must never be an object type with its own `base` key (that key marks the per-tier form). Read a `Responsive` prop only through `resolveResponsive` / `useResponsiveValue` (`chart-breakpoint.ts`) — `pnpm check --rule charts-responsive`.",
                   "anyOf": [
                     { "type": "string", "enum": ["bottom", "left", "none", "right", "top"] },
                     {
@@ -342,7 +342,7 @@
                   ]
                 },
                 "layout": {
-                  "description": "`row`: one line, wraps. `stack`: one item per line.",
+                  "description": "`row`: one line, wraps. `stack`: one item per line.\n\nOne value for every tier, or per-tier values. `T` must never be an object type with its own `base` key (that key marks the per-tier form). Read a `Responsive` prop only through `resolveResponsive` / `useResponsiveValue` (`chart-breakpoint.ts`) — `pnpm check --rule charts-responsive`.",
                   "anyOf": [
                     { "type": "string", "enum": ["row", "split", "stack"] },
                     {
@@ -391,7 +391,7 @@
           ]
         },
         "valueFormat": {
-          "description": "How to format numeric values in labels/tooltips. Default: `\"compact\"` — a chart in a chat bubble or a dashboard tile has no room for `50012102.632741`, and the exact value stays one click away. Pass `\"number\"` to keep every digit in place.",
+          "description": "How to format numeric values in labels/tooltips. Default: `\"compact\"` — a chart in a chat bubble or a dashboard tile has no room for `50012102.632741`, and the exact value stays one click away. Pass `\"number\"` to keep every digit in place.\n\nHow to format numeric values in labels and tooltips.\n\nThe union now lives in `charts/value-format.ts` alongside the rule that reads it, so the spec and the axis cannot drift apart; `ValueFormat` stays the public name a spec author writes. This is a type-only re-export — the module stays free of runtime code, as its header promises.",
           "anyOf": [
             { "type": "string", "enum": ["compact", "currency", "number", "percent"] },
             {
@@ -799,7 +799,7 @@
           "additionalProperties": false
         },
         "groupSmall": {
-          "description": "Fold small `type: \"pie\"` slices into one \"Other\" slice — the serialisable subset of `PieGroupSmallOptions` (`../charts/pie-grouping.ts`).",
+          "description": "Fold small `type: \"pie\"` slices into an \"Other\" slice. See `ChartSpecPieGroupSmall`. Ignored elsewhere.\n\nWHEN TO USE. Whenever a share table has a long tail. A pie stops reading as a comparison past ~5 wedges, so `{ max: 4 }` (four real slices plus \"Other\") is the usual setting — and it is what lets INFERENCE choose a pie at all for more than five rows: without a fold, a long tail falls through to a bar chart.\n\nFold small `type: \"pie\"` slices into one \"Other\" slice — the serialisable subset of `PieGroupSmallOptions` (`../charts/pie-grouping.ts`).",
           "type": "object",
           "properties": {
             "threshold": {
@@ -823,11 +823,11 @@
           "type": "boolean"
         },
         "labels": {
-          "description": "The serialisable label-engine subset. Every field is optional and off by default, so a spec without `labels` renders exactly as before.",
+          "description": "Series end labels / key fallback, automatic value labels and scatter point labels — see `ChartLabelsSpec`.\n\nWHEN TO USE. Direct labels first, a legend second: `labels.series: \"end\"` names each line where the eye already is, and falls back to a key when the ends collide. `labels.values` for the few numbers that carry the finding (`\"peaks\"`, `\"last\"`) — never `\"all\"`, which turns the plot into a table. `labels.points` when a handful of scatter dots deserve names.\n\nThe serialisable label-engine subset. Every field is optional and off by default, so a spec without `labels` renders exactly as before.",
           "type": "object",
           "properties": {
             "series": {
-              "description": "line / area: where each series names itself — `\"end\"` | `\"key\"` | `\"none\"`, or `{ base, medium?, narrow? }`.",
+              "description": "line / area: where each series names itself — `\"end\"` | `\"key\"` | `\"none\"`, or `{ base, medium?, narrow? }`.\n\nOne value for every tier, or per-tier values. `T` must never be an object type with its own `base` key (that key marks the per-tier form). Read a `Responsive` prop only through `resolveResponsive` / `useResponsiveValue` (`chart-breakpoint.ts`) — `pnpm check --rule charts-responsive`.",
               "anyOf": [
                 { "type": "string", "enum": ["end", "key", "none"] },
                 {
@@ -856,7 +856,7 @@
               ]
             },
             "values": {
-              "description": "Automatic value labels for one series (`Line` / `Area` `valueLabels`).",
+              "description": "line / area / bar / diverging-bar: automatic value labels on every series — `{ placement: \"first\" | \"last\" | \"all\" | \"peaks\", count?, minGap?, outline?, matchColor?, format? }`. A heatmap or calendar reads `placement: \"all\"` only, which prints every cell's value. On bars `\"first\"` / `\"last\"` count in drawn order, `minGap` defaults to 1, `format` defaults to the chart's `valueFormat`, and `outline` / `matchColor` are ignored.\n\nWHEN TO USE. On bars, `\"all\"` is right for up to about ten bars and replaces reading the axis; past that label only the `\"peaks\"`.\n\nAutomatic value labels for one series (`Line` / `Area` `valueLabels`).",
               "type": "object",
               "properties": {
                 "placement": {
@@ -881,7 +881,7 @@
                   "type": "boolean"
                 },
                 "format": {
-                  "description": "Number format for the labels (one notation across the series' labelled set). Default: the chart default (`\"compact\"`).",
+                  "description": "Number format for the labels (one notation across the series' labelled set). Default: the chart default (`\"compact\"`).\n\nHow a numeric value is rendered — a preset string (the common case, matches every existing call site) or a `ChartValueFormatSpec` object for decimals/sign/prefix/suffix/abbreviation control. Every consumer (`YAxis`, `ChartLegend`, `MetricCard`, …) resolves either shape through `makeValueFmt`/`valueFormatOptionsForSet`, so axis, labels, tooltip and legend agree on one answer for the same format.",
                   "anyOf": [
                     { "type": "string", "enum": ["compact", "currency", "number", "percent"] },
                     {
@@ -920,7 +920,7 @@
               "additionalProperties": false
             },
             "slices": {
-              "description": "Slice labels for `type: \"pie\"` — the serialisable subset of `PieChartLabelsConfig` (`../charts/pie-chart.tsx`). Reached via `ChartLabelsSpec.slices` below.",
+              "description": "pie/donut: slice labels — see `ChartSpecPieLabels`. Ignored elsewhere.\n\nSlice labels for `type: \"pie\"` — the serialisable subset of `PieChartLabelsConfig` (`../charts/pie-chart.tsx`). Reached via `ChartLabelsSpec.slices` below.",
               "type": "object",
               "properties": {
                 "placement": {
@@ -946,7 +946,7 @@
               "additionalProperties": false
             },
             "steps": {
-              "description": "Value-label control for every row: which totals and which differences it prints. Given at all, it REPLACES the plain `labels` flag's own default label text/placement (default rendering, `labels` unset, is unaffected — every published story keeps its byte-identical output).",
+              "description": "waterfall: which steps print a value, and how — `{ totals: \"all\" | \"totalsOnly\", differences?: \"absolute\" | \"percent\" | \"none\", placement?: \"inside\" | \"outside\", matchColor? }`. Unset: every step prints its signed value.\n\nValue-label control for every row: which totals and which differences it prints. Given at all, it REPLACES the plain `labels` flag's own default label text/placement (default rendering, `labels` unset, is unaffected — every published story keeps its byte-identical output).",
               "type": "object",
               "properties": {
                 "totals": {
@@ -979,7 +979,7 @@
               "enum": ["difference", "none", "value"]
             },
             "places": {
-              "description": "`labels` on `ChoroplethChart`.",
+              "description": "choropleth: region names — `{ key?, max? (≤ 30), priority?, collision? }`, laid out through the label solver and dropped at `narrow`.\n\n`labels` on `ChoroplethChart`.",
               "type": "object",
               "properties": {
                 "key": {
@@ -1033,7 +1033,7 @@
                     "type": "number"
                   },
                   "connector": {
-                    "description": "A connector from the note to the point it is about.",
+                    "description": "A leader line from the note to a point.\n\nA connector from the note to the point it is about.",
                     "type": "object",
                     "properties": {
                       "to": {
@@ -1076,7 +1076,7 @@
                     "type": "number"
                   },
                   "showAt": {
-                    "description": "Whether the note shows at a tier. `false` hides the note AND its narrow marker (nothing is keyed); the figure description keeps it. Default `true`.",
+                    "description": "Whether the note shows at a tier. `false` hides the note AND its narrow marker (nothing is keyed); the figure description keeps it. Default `true`.\n\nOne value for every tier, or per-tier values. `T` must never be an object type with its own `base` key (that key marks the per-tier form). Read a `Responsive` prop only through `resolveResponsive` / `useResponsiveValue` (`chart-breakpoint.ts`) — `pnpm check --rule charts-responsive`.",
                     "anyOf": [
                       { "type": "boolean" },
                       {
@@ -1097,6 +1097,10 @@
                         "additionalProperties": false
                       }
                     ]
+                  },
+                  "id": {
+                    "description": "A stable, serialisable name for this annotation, unique within its chart. It is what `onAnnotationChange` and `onPartSelect` report. An annotation without an `id` still paints, but it cannot be moved or selected: an array index would name a different annotation after an insert or a re-sort.",
+                    "type": "string"
                   }
                 },
                 "required": ["kind", "x", "y", "text"],
@@ -1132,7 +1136,7 @@
                     "type": "number"
                   },
                   "analytic": {
-                    "description": "Where a computed annotation came from — painted as data attributes for tests and tools.",
+                    "description": "Set by `analytics[{ kind: \"band\" }]`: the analytic's id and the computed `[from, to]`, painted as `data-analytic` / `data-value`. Leave unset.\n\nWhere a computed annotation came from — painted as data attributes for tests and tools.",
                     "type": "object",
                     "properties": {
                       "id": { "type": "string" },
@@ -1150,6 +1154,10 @@
                     },
                     "required": ["id", "value"],
                     "additionalProperties": false
+                  },
+                  "id": {
+                    "description": "A stable, serialisable name for this annotation, unique within its chart. It is what `onAnnotationChange` and `onPartSelect` report. An annotation without an `id` still paints, but it cannot be moved or selected: an array index would name a different annotation after an insert or a re-sort.",
+                    "type": "string"
                   },
                   "x1": { "anyOf": [{ "type": "string" }, { "type": "number" }] },
                   "x2": { "anyOf": [{ "type": "string" }, { "type": "number" }] }
@@ -1187,7 +1195,7 @@
                     "type": "number"
                   },
                   "analytic": {
-                    "description": "Where a computed annotation came from — painted as data attributes for tests and tools.",
+                    "description": "Set by `analytics[{ kind: \"band\" }]`: the analytic's id and the computed `[from, to]`, painted as `data-analytic` / `data-value`. Leave unset.\n\nWhere a computed annotation came from — painted as data attributes for tests and tools.",
                     "type": "object",
                     "properties": {
                       "id": { "type": "string" },
@@ -1205,6 +1213,10 @@
                     },
                     "required": ["id", "value"],
                     "additionalProperties": false
+                  },
+                  "id": {
+                    "description": "A stable, serialisable name for this annotation, unique within its chart. It is what `onAnnotationChange` and `onPartSelect` report. An annotation without an `id` still paints, but it cannot be moved or selected: an array index would name a different annotation after an insert or a re-sort.",
+                    "type": "string"
                   },
                   "y1": { "anyOf": [{ "type": "string" }, { "type": "number" }] },
                   "y2": { "anyOf": [{ "type": "string" }, { "type": "number" }] }
@@ -1236,7 +1248,7 @@
                     "enum": ["foreground", "furniture"]
                   },
                   "analytic": {
-                    "description": "Where a computed annotation came from — painted as data attributes for tests and tools.",
+                    "description": "Set by `analytics[{ kind: \"line\" }]`. Leave unset.\n\nWhere a computed annotation came from — painted as data attributes for tests and tools.",
                     "type": "object",
                     "properties": {
                       "id": { "type": "string" },
@@ -1254,6 +1266,10 @@
                     },
                     "required": ["id", "value"],
                     "additionalProperties": false
+                  },
+                  "id": {
+                    "description": "A stable, serialisable name for this annotation, unique within its chart. It is what `onAnnotationChange` and `onPartSelect` report. An annotation without an `id` still paints, but it cannot be moved or selected: an array index would name a different annotation after an insert or a re-sort.",
+                    "type": "string"
                   },
                   "x": { "anyOf": [{ "type": "string" }, { "type": "number" }] }
                 },
@@ -1284,7 +1300,7 @@
                     "enum": ["foreground", "furniture"]
                   },
                   "analytic": {
-                    "description": "Where a computed annotation came from — painted as data attributes for tests and tools.",
+                    "description": "Set by `analytics[{ kind: \"line\" }]`. Leave unset.\n\nWhere a computed annotation came from — painted as data attributes for tests and tools.",
                     "type": "object",
                     "properties": {
                       "id": { "type": "string" },
@@ -1302,6 +1318,10 @@
                     },
                     "required": ["id", "value"],
                     "additionalProperties": false
+                  },
+                  "id": {
+                    "description": "A stable, serialisable name for this annotation, unique within its chart. It is what `onAnnotationChange` and `onPartSelect` report. An annotation without an `id` still paints, but it cannot be moved or selected: an array index would name a different annotation after an insert or a re-sort.",
+                    "type": "string"
                   },
                   "y": { "anyOf": [{ "type": "string" }, { "type": "number" }] }
                 },
@@ -1329,6 +1349,10 @@
                         "pattern": "^var\\(--[a-z][a-z0-9-]*\\)$"
                       }
                     ]
+                  },
+                  "id": {
+                    "description": "A stable, serialisable name for this annotation, unique within its chart. It is what `onAnnotationChange` and `onPartSelect` report. An annotation without an `id` still paints, but it cannot be moved or selected: an array index would name a different annotation after an insert or a re-sort.",
+                    "type": "string"
                   }
                 },
                 "required": ["kind", "category", "text"],
@@ -1372,6 +1396,7 @@
                     "type": "string"
                   },
                   "value": {
+                    "description": "An `AnalyticValue` a spec can carry: everything except a reducer function.",
                     "anyOf": [
                       { "type": "string", "enum": ["max", "mean", "median", "min", "sum"] },
                       { "type": "number" },
@@ -1475,6 +1500,7 @@
                     "type": "number"
                   },
                   "from": {
+                    "description": "An `AnalyticValue` a spec can carry: everything except a reducer function.",
                     "anyOf": [
                       { "type": "string", "enum": ["max", "mean", "median", "min", "sum"] },
                       { "type": "number" },
@@ -1497,6 +1523,7 @@
                     ]
                   },
                   "to": {
+                    "description": "An `AnalyticValue` a spec can carry: everything except a reducer function.",
                     "anyOf": [
                       { "type": "string", "enum": ["max", "mean", "median", "min", "sum"] },
                       { "type": "number" },
@@ -1668,7 +1695,7 @@
           }
         },
         "selection": {
-          "description": "`ChartSpec.selection`: which gestures select, and how they commit.",
+          "description": "Selection gestures on the chart — see `ChartSpecSelection`. Bar, line, area, scatter, heatmap and the distribution families; the host receives intents through `AutoChart`'s `onSelectionIntent` (nothing mounts without it).\n\nWHEN TO USE. When the chart is a filter for something else on the screen: \"a bar chart with range and lasso selection\" → `{ gestures: [\"range\", \"lasso\"] }`. `confirm: \"explicit\"` previews the selection until the reader confirms it (✓ / Enter), for a host whose every selection is expensive.\n\n`ChartSpec.selection`: which gestures select, and how they commit.",
           "type": "object",
           "properties": {
             "gestures": {
@@ -1690,7 +1717,7 @@
           "additionalProperties": false
         },
         "highlight": {
-          "description": "The marks a chart sets apart (`ChartSpec.highlight`). Each list names one dimension; a mark is highlighted when it is in EVERY list that is given. Always lists, also for a single mark, so a stored view, a heatmap cell and one hero bar share this shape.",
+          "description": "The mark or marks the chart is about: they keep their paint, the rest step back — see `ChartSpecHighlight`. `{ categories: [\"Q3\"] }` sets one bar (or one group) apart, `{ series: [\"b\"] }` one series, both together the one bar where they cross. `bar` and `diverging-bar` read both lists; `line`, `area` and `stream` read `series`. A `waterfall` step and a `dumbbell` row are `categories`. A `heatmap` reads `categories` (its columns) and `rows`, and outlines instead of dimming, because its shade is the value: one list outlines whole columns or rows, both together the cells where they cross. With `facet`, `panels` sets whole panels apart. A name that is not in the data highlights nothing.\n\nWHEN TO USE. When the title makes a claim about one mark (\"Q3 was the best quarter\"): highlight that mark and let the others be context. One or two marks, never half the chart. It is a fixed emphasis, not a filter: for what a reader picked, use the host's `selectionStates`, which wins while something is selected. The chart's accessible description names the highlighted marks when the spec has a `title`; it does not say why they matter, so put the finding in the `title`.\n\nThe marks a chart sets apart (`ChartSpec.highlight`). Each list names one dimension; a mark is highlighted when it is in EVERY list that is given. Always lists, also for a single mark, so a stored view, a heatmap cell and one hero bar share this shape.",
           "type": "object",
           "properties": {
             "series": {
@@ -1732,11 +1759,11 @@
           ]
         },
         "view": {
-          "description": "What a chart is focused on (`ChartSpec.view`): plain JSON, so it can be stored.",
+          "description": "What the chart is focused on: a visible `window` of the x axis and the `highlight`ed marks, for one step of a walkthrough or a zoom a reader wants back. The window is honoured by `line`, `area`, `stream`, `bar`, `diverging-bar` and `dual-axis`, also in every panel of a `facet`; the highlight by every type that reads `highlight`.\n\nA changed `view` moves a mounted chart from the old window to the new one (at once under reduced motion). The value axis keeps fitting ALL rows, so steps can be compared.\n\nWith `AutoChart onViewChange` the view is CONTROLLED: the chart shows what the spec says, and a reader's zoom is reported for the host to store. Without it the view is a start the reader can change, until the spec's `view` changes again.\n\nWith both `highlight` and `view.highlight`, the one in `view` is used: `highlight` belongs to the chart, `view` to the moment. `view.highlight: {}` turns it off for one step.\n\nWHEN TO USE. To tell a story in steps over ONE chart (\"focus on series B, 2024 to 2032\"), or to restore what a reader saw. To leave rows out for good, filter `data`.\n\nWhat a chart is focused on (`ChartSpec.view`): plain JSON, so it can be stored.",
           "type": "object",
           "properties": {
             "window": {
-              "description": "The visible part of the x axis. Unset: all of it.",
+              "description": "The visible part of the x axis. Unset: all of it.\n\nThe part of the x axis a chart shows (`ChartSpecView.window`).\n\n- `\"time\"`, for a time axis: ISO dates, both inclusive. A date without a time (\"2024-03-01\") is that day in every time zone; in a chart with a `timeZone` it starts at midnight there. As the end it is included in full: `to: \"2024-03-05\"` ends with the last moment of that day, `\"2024-02\"` with the last day of February.\n- `\"index\"`, for bars and other categories, and for a time axis too: row numbers from 0, `end` exclusive, counted in the order the chart draws its rows (after `sort` and `groupBy`).\n\nReversed edges are swapped and a part outside the data is cut off. A window that fits nothing (outside the data, empty, or time on categories) shows the whole chart.",
               "anyOf": [
                 {
                   "type": "object",
@@ -1762,7 +1789,7 @@
               "x-chart-types": ["line", "area", "stream", "bar", "diverging-bar", "dual-axis"]
             },
             "highlight": {
-              "description": "The marks a chart sets apart (`ChartSpec.highlight`). Each list names one dimension; a mark is highlighted when it is in EVERY list that is given. Always lists, also for a single mark, so a stored view, a heatmap cell and one hero bar share this shape.",
+              "description": "The marks set apart. Replaces `ChartSpec.highlight` while set; `{}` highlights nothing.\n\nThe marks a chart sets apart (`ChartSpec.highlight`). Each list names one dimension; a mark is highlighted when it is in EVERY list that is given. Always lists, also for a single mark, so a stored view, a heatmap cell and one hero bar share this shape.",
               "type": "object",
               "properties": {
                 "series": {
@@ -1885,7 +1912,7 @@
           "type": "string"
         },
         "sort": {
-          "description": "One row/slice order field, narrowed per chart family in `auto-chart.tsx` (orchestrator ruling — one `sort` on `ChartSpec`, never a `pieSort`/ `barSort` per family). Bar: `\"asc\"`/`\"desc\"` by value (stack total when stacked) or `{ by, dir }` — see `BarSort`. Dumbbell (`type: \"dumbbell\"`): its own `DumbbellSortBy` (`\"start\"|\"end\"| \"delta\"|\"deltaPercent\"|\"data\"|\"label\"|\"none\"`, default `\"none\"` — spreadsheet order). Pie/donut: only the string literals `\"desc\"` (largest first) or `\"none\"` (data order, the default — matches `PieChart`'s own default, kept so an existing spec renders byte-identical wedges) are honoured; any other value (an object form, `\"asc\"`, a dumbbell literal) is ignored for pie. Waterfall (`type: \"waterfall\"`): its own `WaterfallSort` (`\"data\"|\"increasesFirst\"| \"decreasesFirst\"`, default `\"data\"` — spreadsheet order, within each subtotal group). The union covers every family; `auto-chart.tsx` narrows before handing it to a component's own `sort`/`sortBy` prop.\n\nWHEN TO USE. Sort by the INTERESTING value, not alphabetically — a reader scanning a bar chart reads the order as a ranking whether you meant one or not. Keep the data order (`\"none\"`/`\"data\"`) only when the rows already carry their own meaning: a time sequence, a survey's answer order, a funnel's stages.",
+          "description": "The order of the rows or slices. Each chart family reads its own values. Bar: `\"asc\"`/`\"desc\"` by value (stack total when stacked) or `{ by, dir }` — see `BarSort`. Dumbbell (`type: \"dumbbell\"`): its own `DumbbellSortBy` (`\"start\"|\"end\"| \"delta\"|\"deltaPercent\"|\"data\"|\"label\"|\"none\"`, default `\"none\"` — spreadsheet order). Pie/donut: only the string literals `\"desc\"` (largest first) or `\"none\"` (data order, the default — matches `PieChart`'s own default, kept so an existing spec renders byte-identical wedges) are honoured; any other value (an object form, `\"asc\"`, a dumbbell literal) is ignored for pie. Waterfall (`type: \"waterfall\"`): its own `WaterfallSort` (`\"data\"|\"increasesFirst\"| \"decreasesFirst\"`, default `\"data\"` — spreadsheet order, within each subtotal group).\n\nWHEN TO USE. Sort by the INTERESTING value, not alphabetically — a reader scanning a bar chart reads the order as a ranking whether you meant one or not. Keep the data order (`\"none\"`/`\"data\"`) only when the rows already carry their own meaning: a time sequence, a survey's answer order, a funnel's stages.",
           "anyOf": [
             {
               "type": "string",
@@ -1919,7 +1946,7 @@
           "type": "string"
         },
         "colorBy": {
-          "description": "Colour bars by ANOTHER column instead of by series. `scale` picks the family: `\"categorical\"` (default) gives one hue per distinct value, `\"sequential\"`/`\"diverging\"` bucket a numeric column into `steps` ramp steps (default 5).",
+          "description": "Colour marks by another column (categorical ≤ 6 hues, or a sequential / diverging ramp) — `\"bar\"`'s per-bar colour AND `\"scatter\"`'s per-point colour both read this one field; the two families' `ChartColorBy` shape is identical, so there is no need for a second.\n\nWHEN TO USE. Only when colour carries a FACT the position does not — a category the reader groups by, a value a ramp restates. Cap categorical hues at about six; past that, group the tail or switch to small multiples. Colour that merely repeats the bar's own length is ink for nothing, and a colour that carries meaning needs a second channel (a label, a shape) to survive greyscale.\n\nColour bars by ANOTHER column instead of by series. `scale` picks the family: `\"categorical\"` (default) gives one hue per distinct value, `\"sequential\"`/`\"diverging\"` bucket a numeric column into `steps` ramp steps (default 5).",
           "type": "object",
           "properties": {
             "key": { "type": "string" },
@@ -1973,7 +2000,7 @@
           }
         },
         "comparison": {
-          "description": "A muted prior-period column painted behind each main column.",
+          "description": "A muted prior-period column behind each bar; `labels.comparison` picks its grey label.\n\nWHEN TO USE. When \"compared with what?\" is the reader's next question — last year, the plan, the peer group. It is the cheapest way to add the context rule (\"always add comparison context\") without a second chart. Set `labels.comparison: \"difference\"` when the DELTA is the story rather than the two levels.\n\nA muted prior-period column painted behind each main column.",
           "type": "object",
           "properties": { "key": { "type": "string" }, "label": { "type": "string" } },
           "required": ["key"],
@@ -2010,7 +2037,7 @@
           "type": "string"
         },
         "tooltip": {
-          "description": "`ChartSpec.tooltip` — the serialisable subset of `ChartTooltip`'s `variant` / `focus` / `pin` props.",
+          "description": "`ChartTooltip`'s own preset, forwarded 1:1 to the `<ChartTooltip>` `AutoChart` already renders for every line/area/scatter/bar family — see `ChartSpecTooltip`. Unset keeps today's default box.\n\nWHEN TO USE. The tooltip is where the EXACT value lives once the axis has been abbreviated, so set it whenever the chart compacts its numbers. `focus: true` when several series overlap and the reader needs one of them isolated on hover; `pin: true` when the facts are long enough to read rather than glance at.\n\n`ChartSpec.tooltip` — the serialisable subset of `ChartTooltip`'s `variant` / `focus` / `pin` props.",
           "type": "object",
           "properties": {
             "variant": {
@@ -2030,7 +2057,7 @@
           "additionalProperties": false
         },
         "facet": {
-          "description": "Small multiples — the serialisable subset of `ChartMultiples`, honoured by `line`, `area`, `bar`, `pie` and `dumbbell` specs (ignored elsewhere; a dumbbell splits by a column only, since a panel needs both its measures). The value-domain pin is the existing `axes.y.domain`.\n\nPresets:\n- **Split bars** — one panel per measure: `{ type: \"bar\", orientation: \"horizontal\", facet: { by: { series: true }, scales: { y: \"independent\" } } }`.\n- **Multiple pies** — one pie per group: `{ type: \"pie\", facet: { by: \"region\" } }`.",
+          "description": "Small multiples for `line`/`area`/`bar`/`pie`/`dumbbell`: one panel per `by` column value, or per series with `{ series: true }` — see `FacetSpec`.\n\nWHEN TO USE. The moment a line chart turns into spaghetti — from about six series up, `AutoChart` logs a hint saying so. Keep `scales.y: \"shared\"` so the panels are comparable, and say so in the caption when you switch to `\"independent\"`; `sort` the panels by the fact the reader came for (`\"end\"`, `\"delta\"`), and use `baseline` to repeat the whole behind each one.\n\nSmall multiples — the serialisable subset of `ChartMultiples`, honoured by `line`, `area`, `bar`, `pie` and `dumbbell` specs (ignored elsewhere; a dumbbell splits by a column only, since a panel needs both its measures). The value-domain pin is the existing `axes.y.domain`.\n\nPresets:\n- **Split bars** — one panel per measure: `{ type: \"bar\", orientation: \"horizontal\", facet: { by: { series: true }, scales: { y: \"independent\" } } }`.\n- **Multiple pies** — one pie per group: `{ type: \"pie\", facet: { by: \"region\" } }`.",
           "type": "object",
           "properties": {
             "by": {
@@ -2046,7 +2073,7 @@
               ]
             },
             "columns": {
-              "description": "Panels per row, per breakpoint. Default `{ base: \"auto\", narrow: 1 }`.",
+              "description": "Panels per row, per breakpoint. Default `{ base: \"auto\", narrow: 1 }`.\n\nOne value for every tier, or per-tier values. `T` must never be an object type with its own `base` key (that key marks the per-tier form). Read a `Responsive` prop only through `resolveResponsive` / `useResponsiveValue` (`chart-breakpoint.ts`) — `pnpm check --rule charts-responsive`.",
               "anyOf": [
                 { "type": "string", "enum": ["auto"] },
                 { "type": "number" },
@@ -2104,7 +2131,7 @@
               ]
             },
             "panelHeight": {
-              "description": "Each panel's plot height (px or `{ aspect }`), per breakpoint. Default 200.",
+              "description": "Each panel's plot height (px or `{ aspect }`), per breakpoint. Default 200.\n\nOne value for every tier, or per-tier values. `T` must never be an object type with its own `base` key (that key marks the per-tier form). Read a `Responsive` prop only through `resolveResponsive` / `useResponsiveValue` (`chart-breakpoint.ts`) — `pnpm check --rule charts-responsive`.",
               "anyOf": [
                 { "type": "number" },
                 {
@@ -2207,6 +2234,7 @@
                   "default": "hovered"
                 },
                 "format": {
+                  "description": "How to format numeric values in labels and tooltips.\n\nThe union now lives in `charts/value-format.ts` alongside the rule that reads it, so the spec and the axis cannot drift apart; `ValueFormat` stays the public name a spec author writes. This is a type-only re-export — the module stays free of runtime code, as its header promises.",
                   "anyOf": [
                     { "type": "string", "enum": ["compact", "currency", "number", "percent"] },
                     {
@@ -2252,7 +2280,7 @@
           "x-chart-types": ["waterfall"]
         },
         "stepTones": {
-          "description": "The theme role of each kind of waterfall step (`ChartSpec.stepTones`).",
+          "description": "`type: \"waterfall\"` only: the theme role each kind of step is painted in. A kind in the `\"negative\"` tone is also hatched, so a loss reads apart without colour. Unset kinds keep the chart's own colours.\n\nWHEN TO USE. `{ increase: \"positive\", decrease: \"negative\" }` when up is good and down is bad. Leave it out when a step has no such meaning.\n\nThe theme role of each kind of waterfall step (`ChartSpec.stepTones`).",
           "type": "object",
           "properties": {
             "increase": {
@@ -2328,7 +2356,7 @@
           "x-chart-types": ["waterfall"]
         },
         "start": {
-          "description": "Show or rename the chart's own first (`start`) or last (`end`) row.",
+          "description": "`type: \"waterfall\"` only: rename the first column, or hide it with `show: false`.\n\nShow or rename the chart's own first (`start`) or last (`end`) row.",
           "type": "object",
           "properties": {
             "show": {
@@ -2344,7 +2372,7 @@
           "x-chart-types": ["waterfall"]
         },
         "end": {
-          "description": "Show or rename the chart's own first (`start`) or last (`end`) row.",
+          "description": "`type: \"waterfall\"` only: rename the last column, or hide it with `show: false`.\n\nShow or rename the chart's own first (`start`) or last (`end`) row.",
           "type": "object",
           "properties": {
             "show": {
@@ -2402,7 +2430,7 @@
           "type": "number"
         },
         "scale": {
-          "description": "Colour scale (`type: \"choropleth\"` only): `{ key?, type: \"continuous\" | \"stepped\", method?, steps?, domain?, palette? }` — see `colorScaleFor`. `key` defaults to the first series key.",
+          "description": "Colour scale (`type: \"choropleth\"` only): `{ key?, type: \"continuous\" | \"stepped\", method?, steps?, domain?, palette? }` — see `colorScaleFor`. `key` defaults to the first series key.\n\n`scale` on `ChoroplethChart`: a `colorScaleFor` spec plus the feature property it reads.",
           "anyOf": [
             {
               "type": "object",
@@ -2418,7 +2446,7 @@
                   "type": "number"
                 },
                 "domain": {
-                  "description": "Fixed ends instead of the data's own min / max, so two maps share one scale. A middle entry is the CENTRE: the value that paints the ramp's middle colour.",
+                  "description": "Fixed ends instead of the data's own min / max, so two maps share one scale. A middle entry is the CENTRE: the value that paints the ramp's middle colour.\n\n`[min, max]`, or `[min, center, max]` to pin the ramp's middle colour.",
                   "anyOf": [
                     {
                       "type": "array",
@@ -2461,7 +2489,7 @@
                   "items": { "type": "number" }
                 },
                 "domain": {
-                  "description": "Fixed ends instead of the data's own min / max, so two maps share one scale. A middle entry is the CENTRE: the value that paints the ramp's middle colour.",
+                  "description": "Fixed ends instead of the data's own min / max, so two maps share one scale. A middle entry is the CENTRE: the value that paints the ramp's middle colour.\n\n`[min, max]`, or `[min, center, max]` to pin the ramp's middle colour.",
                   "anyOf": [
                     {
                       "type": "array",
@@ -2488,7 +2516,7 @@
           ]
         },
         "geo": {
-          "description": "`type: \"choropleth\"` only: the map. One of\n\n- `\"world\"`: countries, Natural Earth 1:110m. Region key `id`: the ISO 3166-1 NUMERIC code as three digits (`\"040\"`, not `\"AT\"` or `\"AUT\"`); also `name`.\n- `\"us-states-schematic\"`: a square near each of the 50 states' positions, not their borders. Region key `id`: the two-letter postal code (`\"CA\"`); also `name`.\n- `\"us-states\"`: the same schematic drawing, kept for stored charts. An app can register real boundaries under this name.\n- a name the app registered through `ChartConfigProvider`'s `geo`;\n- an inline GeoJSON `FeatureCollection`, exterior rings clockwise.\n\nWHEN TO USE. Name a set whenever one exists. Inline GeoJSON is for a one-off map: it is repeated in every chart that is stored.",
+          "description": "`type: \"choropleth\"` only: the map. One of\n\n- `\"world\"`: countries, Natural Earth 1:110m. Region key `id`: the ISO 3166-1 NUMERIC code as three digits (`\"040\"`, not `\"AT\"` or `\"AUT\"`); also `name`.\n- `\"us-states-schematic\"`: a square near each of the 50 states' positions, not their borders. Region key `id`: the two-letter postal code (`\"CA\"`); also `name`.\n- `\"us-states\"`: the same schematic drawing, kept for stored charts. An app can register real boundaries under this name.\n- a name the app registered through `ChartConfigProvider`'s `geo`;\n- an inline GeoJSON `FeatureCollection`, exterior rings clockwise.\n\nWHEN TO USE. Name a set whenever one exists. Inline GeoJSON is for a one-off map: it is repeated in every chart that is stored.\n\nA choropleth's regions: inline GeoJSON, a bundled set, or a set registered by name.",
           "anyOf": [
             { "type": "string" },
             {
@@ -2791,7 +2819,7 @@
           ]
         },
         "match": {
-          "description": "How a choropleth row finds its region: `row[row] === feature.properties[feature]`.",
+          "description": "`type: \"choropleth\"` only: joins a data row to a region — `row` names the row field, `feature` the region property (`\"id\"`, `\"name\"`, …). Values are compared as text, case and leading zeros included. A row that finds no region is left out of the map; `AutoChart` reports it through `onUnmatchedRows` and a development warning, and rows that name a region twice through `onDuplicateRows` (the last one is drawn).\n\nHow a choropleth row finds its region: `row[row] === feature.properties[feature]`.",
           "type": "object",
           "properties": {
             "row": { "description": "The field of a data row.", "type": "string" },
@@ -2885,6 +2913,7 @@
             "required": ["type", "data"]
           },
           "then": {
+            "required": ["series"],
             "properties": {
               "series": {
                 "allOf": [
@@ -3020,7 +3049,7 @@
           "maxItems": 400
         },
         "valueFormat": {
-          "description": "How the node and tooltip values are written. Default `\"compact\"`.\n\nWHEN TO USE. When the flow is money (`\"currency\"`), or every digit matters (`\"number\"`).",
+          "description": "How the node and tooltip values are written. Default `\"compact\"`.\n\nWHEN TO USE. When the flow is money (`\"currency\"`), or every digit matters (`\"number\"`).\n\nHow to format numeric values in labels and tooltips.\n\nThe union now lives in `charts/value-format.ts` alongside the rule that reads it, so the spec and the axis cannot drift apart; `ValueFormat` stays the public name a spec author writes. This is a type-only re-export — the module stays free of runtime code, as its header promises.",
           "anyOf": [
             { "type": "string", "enum": ["compact", "currency", "number", "percent"] },
             {
@@ -3160,7 +3189,7 @@
           "default": "force"
         },
         "valueFormat": {
-          "description": "How node values are written in the tooltip. Default `\"compact\"`. WHEN TO USE: as on `ChartSpec`.",
+          "description": "How node values are written in the tooltip. Default `\"compact\"`. WHEN TO USE: as on `ChartSpec`.\n\nHow to format numeric values in labels and tooltips.\n\nThe union now lives in `charts/value-format.ts` alongside the rule that reads it, so the spec and the axis cannot drift apart; `ValueFormat` stays the public name a spec author writes. This is a type-only re-export — the module stays free of runtime code, as its header promises.",
           "anyOf": [
             { "type": "string", "enum": ["compact", "currency", "number", "percent"] },
             {

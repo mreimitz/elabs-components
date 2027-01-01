@@ -9,9 +9,15 @@ import { groupRows } from "./group-rows";
 /** Marks a synthetic group-header row; its value is the group name. */
 export const BAR_GROUP_HEADER_KEY = "__barGroupHeader";
 
+const HEADER_CATEGORY_PREFIX = "⁣group:";
+
 /** The category value a header row carries — unique, and never a real label. */
 export function barGroupHeaderCategory(name: string): string {
-  return `⁣group:${name}`;
+  return `${HEADER_CATEGORY_PREFIX}${name}`;
+}
+
+export function isBarGroupHeaderCategory(category: string): boolean {
+  return category.startsWith(HEADER_CATEGORY_PREFIX);
 }
 
 export function isBarGroupHeaderRow(row: Record<string, unknown> | undefined): boolean {

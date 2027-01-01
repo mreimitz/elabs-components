@@ -16,6 +16,8 @@ interface ViewState {
   /** The spec's window and highlight this state belongs to. */
   windowKey: string;
   highlightKey: string;
+  /** The window the host set last: an edge the reader zooms back to gets its text again. */
+  given: ChartSpecWindow | undefined;
   /** The gesture going on right now. */
   draft: { window: NavigatorWindow | null } | null;
   /** Uncontrolled: where the reader went since the spec last spoke. */
@@ -33,7 +35,7 @@ export interface ChartSpecViewState {
   /** For `NavigatorViewProvider`. */
   navigatorView: NavigatorView;
   /** The window the chart rests on, for its description. */
-  window: ChartSpecWindow | undefined;
+  window: NavigatorWindow | null;
   /** Goes up each time the HOST changes the view: the moment to announce it. */
   changes: number;
 }
@@ -63,6 +65,7 @@ export function useChartSpecView({
   const [state, setState] = useState<ViewState>({
     windowKey: key,
     highlightKey,
+    given: specWindow,
     draft: null,
     reader: null,
     reported: null,
@@ -79,6 +82,7 @@ export function useChartSpecView({
     current = {
       windowKey: key,
       highlightKey,
+      given: moved ? specWindow : state.given,
       draft: windowChanged ? null : state.draft,
       reader: windowChanged ? null : state.reader,
       reported: windowChanged ? null : state.reported,
@@ -89,7 +93,7 @@ export function useChartSpecView({
     };
     setState(current);
   }
-  const { draft, reader, moves, changes } = current;
+  const { draft, given, reader, moves, changes } = current;
   const held = current.held && supported;
   const rested = !controlled && reader ? reader.window : specWindow;
 
@@ -99,7 +103,7 @@ export function useChartSpecView({
         setState((prev) => ({ ...prev, draft: { window: next } }));
         return;
       }
-      const window = next ? toSpecWindow(next, dateOnly, rested, timeZone) : undefined;
+      const window = next ? toSpecWindow(next, { dateOnly, timeZone }, [rested, given]) : undefined;
       if (!onViewChange) {
         setState((prev) => ({ ...prev, draft: null, reader: { window } }));
         return;
@@ -111,18 +115,21 @@ export function useChartSpecView({
       const { window: _old, ...rest } = view ?? {};
       onViewChange(window ? { ...rest, window } : rest);
     },
-    [dateOnly, key, onViewChange, rested, timeZone, view],
+    [dateOnly, given, key, onViewChange, rested, timeZone, view],
   );
 
   const restedKey = windowKey(rested);
-  // By key: a spec parsed anew on every render keeps the chart's window identity.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const restedWindow = useMemo(() => toNavigatorWindow(rested, timeZone), [restedKey, timeZone]);
+  const restedWindow = useMemo(
+    () => toNavigatorWindow(rested, { dateOnly, timeZone }),
+    // By key: a spec parsed anew on every render keeps the chart's window identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [restedKey, dateOnly, timeZone],
+  );
   const navigatorView = useMemo<NavigatorView>(() => ({ held, moveId: moves }), [held, moves]);
   return {
     windowProps: held ? { window: draft ? draft.window : restedWindow, onWindowChange } : undefined,
     navigatorView,
-    window: held ? rested : undefined,
+    window: held ? restedWindow : null,
     changes,
   };
 }

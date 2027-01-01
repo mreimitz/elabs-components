@@ -634,8 +634,8 @@ const NetworkChartUnscoped = forwardRef<HTMLDivElement, NetworkChartProps>(
 /**
  * `NetworkChart` — a node-link graph in three layouts.
  *
- * Token-driven, theme-safe, deterministic and keyboard-operable. See the module
- * header for the three decisions that shape it: the force layout is SOLVED, not
+ * Token-driven, theme-safe, deterministic and keyboard-operable. Three
+ * decisions shape it: the force layout is SOLVED, not
  * animated; the keyboard path lives outside the `aria-hidden` SVG; adjacency
  * emphasis is a CSS class driven by one piece of state.
  *

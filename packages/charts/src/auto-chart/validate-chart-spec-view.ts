@@ -9,16 +9,20 @@
 import type { SpecIssue } from "@elabs-ai/components-ui/definition";
 import { sharedDateOptions } from "../charts/chart-locale-tag";
 import { splitFacetRows } from "../multiples/facet-layout";
-import { dateOnlyX, isInvalidDate, parseDateValue } from "../charts/chart-x-value-utils";
+import { dateOnlyX } from "../charts/chart-x-value-utils";
 import type { AnyChartType, ChartSpec, ChartSpecWindow, ChartType } from "./chart-spec";
 import { isFacetApplied } from "./chart-spec-facet";
 import { HIGHLIGHT_TYPES } from "./chart-spec-highlight";
-import { describeViewRange, toNavigatorWindow, VIEW_TYPES, xAxisIsTime } from "./chart-spec-view";
+import {
+  describeViewRange,
+  isReversed,
+  isViewDate,
+  toNavigatorWindow,
+  VIEW_TYPES,
+  xAxisIsTime,
+} from "./chart-spec-view";
 
 const WINDOW_FIELDS = { time: ["from", "to"], index: ["start", "end"] } as const;
-
-/** How the edge of a time window starts: with its year. Whether the day exists is read later. */
-export const ISO_DATE_START = /^\d{4}(-|$)/;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -54,12 +58,7 @@ export function malformedView(view: unknown): SpecIssue | null {
   }
   for (const field of WINDOW_FIELDS[kind]) {
     const value = window[field];
-    const ok =
-      kind === "index"
-        ? Number.isInteger(value)
-        : typeof value === "string" &&
-          ISO_DATE_START.test(value) &&
-          !isInvalidDate(parseDateValue(value));
+    const ok = kind === "index" ? Number.isInteger(value) : isViewDate(value);
     if (!ok) {
       return error(
         `view.window.${field}`,
@@ -123,22 +122,23 @@ function windowMisfit(
     );
   }
   // As the chart does: a day without a time has no time zone.
-  const dateOptions =
-    dateOnlyX(spec.data, spec.x) === "none" ? sharedDateOptions(spec.dateFormat) : undefined;
-  const numeric = toNavigatorWindow(window, dateOptions?.timeZone);
+  const wholeDays = dateOnlyX(spec.data, spec.x);
+  const dateOptions = wholeDays === "none" ? sharedDateOptions(spec.dateFormat) : undefined;
+  const dates = { dateOnly: wholeDays === "all", timeZone: dateOptions?.timeZone };
+  const numeric = toNavigatorWindow(window, dates);
   if (!numeric) return null;
   const [start, end] = [Number(numeric.start), Number(numeric.end)];
   if (start === end) {
     return warning("view.window", "empty", `"view.window" is empty, so the whole chart is shown`);
   }
-  if (!describeViewRange(window, { type, spec, seriesKeys, rows, locale: "en", dateOptions })) {
+  if (!describeViewRange(numeric, { type, spec, seriesKeys, rows, locale: "en", dateOptions })) {
     return warning(
       "view.window",
       "outside-data",
       `"view.window" holds none of the data, so the whole chart is shown`,
     );
   }
-  return start > end
+  return isReversed(window, dates)
     ? warning(
         "view.window",
         "reversed",

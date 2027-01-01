@@ -580,6 +580,14 @@ describe("validateChartSpec — never throws", () => {
     expect(validateChartSpec(spec).ok).toBe(false);
   });
 
+  it("accepts annotations with an id, without a warning (#673)", () => {
+    const result = validateChartSpec({
+      ...CHART_TYPE_FIXTURES.line,
+      annotations: [{ id: "launch", kind: "line", y: 110, label: "Goal" }],
+    });
+    expect(result).toMatchObject({ ok: true, issues: [] });
+  });
+
   it("reports ok:false for every one of them", () => {
     for (const input of garbageInputs) {
       expect(validateChartSpec(input).ok).toBe(false);
@@ -775,6 +783,8 @@ describe("validateChartSpec — view (#678)", () => {
     ["view.window.kind invalid-value", { window: { kind: "rows", start: 0, end: 3 } }],
     ["view.window.from invalid-value", time("soon", "2026-01-03")],
     ["view.window.from invalid-value", time("5", "2026-01-03")],
+    ["view.window.to invalid-value", time("2026-01-02", "2026-02-30")],
+    ["view.window.from invalid-value", time("2026-02-30T10:00:00Z", "2026-03-03")],
     ["view.window.to invalid-value", time("2026-01-02", undefined)],
     ["view.window.start invalid-value", rows("0", 3)],
     ["view.window.end invalid-value", rows(0, 2.5)],
@@ -866,8 +876,9 @@ describe("validateChartSpec — view (#678)", () => {
       v: hour,
     }));
     const spec = { ...line, data, dateFormat: { hour: "numeric", timeZone: "America/New_York" } };
-    // 2 January starts at 05:00 UTC there, so the day before ends where the data starts.
-    expect(found(spec, time("2026-01-01", "2026-01-02"))).toEqual([
+    // 2 January starts at 05:00 UTC there, so the day before ends just before the data.
+    expect(found(spec, time("2026-01-02", "2026-01-02"))).toEqual([true]);
+    expect(found(spec, time("2026-01-01", "2026-01-01"))).toEqual([
       true,
       "view.window outside-data",
     ]);

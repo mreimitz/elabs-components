@@ -915,7 +915,7 @@ const TreemapChartUnscoped = forwardRef<HTMLDivElement, TreemapChartProps>(
  *
  * Token-driven, theme-safe, keyboard-operable: leaves register as
  * `ChartDatapointLayer` targets when `onDatapointClick`/`copyValueOnActivate`
- * is set (the shared cross-family interaction contract, #349); the optional
+ * is set (the contract all chart families share); the optional
  * `drilldown` zoom is a SEPARATE, real-`<button>` affordance on each group's
  * title band, so a static chart never gains a click handler beyond
  * `onDatapointClick`.

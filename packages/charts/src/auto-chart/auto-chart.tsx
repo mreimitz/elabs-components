@@ -19,6 +19,13 @@
  * - `"use client"` — uses hooks and relies on ResizeObserver internally.
  */
 
+import {
+  type AnnotationChangeHandler,
+  ChartEditingProvider,
+  type ChartPartSelectHandler,
+  useChartPartSelect,
+} from "../charts/annotations/chart-editing-context";
+import { ChartTitlePart } from "../charts/chart-title-part";
 import type { ScatterLabels } from "../charts/labels/point-labels";
 import { hasDisplayName, resolveSeriesLabelMode } from "../charts/labels/use-chart-labels";
 import {
@@ -146,7 +153,6 @@ import type {
   ChartSeriesSpec,
   // Choropleth — RM-124
   ChartSpecView, // View — #678
-  ChartSpecWindow,
   ChartType,
   FacetSpec,
 } from "./chart-spec";
@@ -186,6 +192,7 @@ import {
   waterfallSortOf,
 } from "./chart-spec-highlight";
 // View — #678
+import type { NavigatorWindow } from "../charts/navigator/types";
 import { NavigatorViewProvider } from "../charts/navigator/navigator-view";
 import { describeViewRange, VIEW_TYPES } from "./chart-spec-view";
 import { type ChartSpecViewState, useChartSpecView } from "./use-chart-spec-view";
@@ -1935,10 +1942,31 @@ export interface AutoChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "ti
    * does not store the report puts the reader back. Without it `spec.view` is a start the
    * reader can change, and the chart moves again when `spec.view` changes.
    *
+   * In a `facet` over dates a reader can zoom, and the zoom is reported, when the panels share
+   * one date range; when their ranges differ there is no zoom and nothing is reported.
+   *
    * Never called for a change the host made, so storing every report does not loop. Highlight
    * is not changed by any gesture; it comes back as it was given.
    */
   onViewChange?: (view: ChartSpecView) => void;
+  /**
+   * Lets the reader move every `spec.annotations` entry that has an `id`, on
+   * the families that draw annotations, except `choropleth`: a note on a map can
+   * neither be moved nor selected. Write the position back into the spec:
+   * `{ ...annotation, ...position }`.
+   */
+  onAnnotationChange?: AnnotationChangeHandler;
+  /**
+   * Reports which part was selected: an axis, a series, a legend entry, an
+   * annotation with an `id`, or the title `AutoChart` draws itself. A title a
+   * `ChartFrame` draws is reported by the frame's own `onPartSelect`. With
+   * `spec.facet`, a part inside a panel also names its `panel`. These types report
+   * their title only: `sankey`, `network`, `tree`, `parallel`, `heatmap`,
+   * `calendar`, `unit`, `histogram`, `box`, `choropleth` and `funnel` (plus its
+   * legend entry when it shows a legend). A `strip` adds its series, a `bump` one
+   * series per entity, keyed by the entity's name.
+   */
+  onPartSelect?: ChartPartSelectHandler;
   /**
    * `type: "choropleth"` only: the data rows that matched no region (#682). The map can
    * only leave them out, so this is where a host learns that numbers are missing from it.
@@ -2012,6 +2040,15 @@ function resolveSpecSelection(
   };
 }
 
+/** The title `AutoChart` draws outside a frame, selectable when a host listens. */
+function AutoChartTitle({ children }: { children: ReactNode }) {
+  return (
+    <ChartTitlePart onPartSelect={useChartPartSelect()}>
+      <p className="mb-1 text-subtitle text-foreground">{children}</p>
+    </ChartTitlePart>
+  );
+}
+
 /** What the flat-spec hooks read while a structured spec is on screen (#681). */
 const NO_FLAT_SPEC: ChartSpec = { data: [], x: "", series: [] };
 
@@ -2053,6 +2090,8 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
     onDatapointClick,
     onSelectionIntent,
     onViewChange,
+    onAnnotationChange,
+    onPartSelect,
     onUnmatchedRows,
     onDuplicateRows,
     ...props
@@ -2242,7 +2281,9 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
         {...props}
       >
         {structured.title && !showsChromeTitle ? (
-          <p className="mb-1 text-subtitle text-foreground">{structured.title}</p>
+          <ChartEditingProvider onPartSelect={onPartSelect}>
+            <AutoChartTitle>{structured.title}</AutoChartTitle>
+          </ChartEditingProvider>
         ) : null}
         <AutoChartErrorBoundary
           fallback={<ChartFallback message="Unable to display this chart" style={fallbackStyle} />}
@@ -2565,46 +2606,46 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
     </AutoChartErrorBoundary>
   );
   return (
-    <div
-      ref={ref}
-      className={cn("flex w-full flex-col", fillsFrame && "h-full min-h-0", className)}
-      {...props}
-    >
-      {/* Outside a frame, with no frame yet drawing this title as its
+    <ChartEditingProvider onAnnotationChange={onAnnotationChange} onPartSelect={onPartSelect}>
+      <div
+        ref={ref}
+        className={cn("flex w-full flex-col", fillsFrame && "h-full min-h-0", className)}
+        {...props}
+      >
+        {/* Outside a frame, with no frame yet drawing this title as its
           own header (bare, a tile with `headerSlot`, an explicit frame
           title, first paint before the frame confirms), or during SSR — this
           paragraph is the title. Once the frame confirms it draws the same
           title, this yields to it, never the other way around. */}
-      {title && !showsChromeTitle ? (
-        <p className="mb-1 text-subtitle text-foreground">{title}</p>
-      ) : null}
-      {showLegend && AUTO_LEGEND_FALLBACK_TYPES.has(type) ? (
-        <AutoLegend series={legendItems} title={legendConfig?.title} />
-      ) : null}
-      {spec.annotations?.length && ANNOTATED_CHART_TYPES.has(type) ? (
-        // Annotations — RM-111: one layout scope for the plot and its key, so
-        // the key lists the notes the layer had to demote to a marker.
-        <AnnotationLayoutProvider>
-          {chartBody}
-          <AnnotationKey annotations={spec.annotations} />
-        </AnnotationLayoutProvider>
-      ) : (
-        chartBody
-      )}
-      {usesView || view.changes > 0 ? (
-        // Reads the same spec as the chart, so it may fail where the chart does.
-        <AutoChartErrorBoundary fallback={null}>
-          <ViewStatus
-            changes={view.changes}
-            type={type}
-            spec={spec}
-            series={series}
-            drawn={drawn}
-            window={view.window}
-          />
-        </AutoChartErrorBoundary>
-      ) : null}
-    </div>
+        {title && !showsChromeTitle ? <AutoChartTitle>{title}</AutoChartTitle> : null}
+        {showLegend && AUTO_LEGEND_FALLBACK_TYPES.has(type) ? (
+          <AutoLegend series={legendItems} title={legendConfig?.title} />
+        ) : null}
+        {spec.annotations?.length && ANNOTATED_CHART_TYPES.has(type) ? (
+          // Annotations — RM-111: one layout scope for the plot and its key, so
+          // the key lists the notes the layer had to demote to a marker.
+          <AnnotationLayoutProvider>
+            {chartBody}
+            <AnnotationKey annotations={spec.annotations} />
+          </AnnotationLayoutProvider>
+        ) : (
+          chartBody
+        )}
+        {usesView || view.changes > 0 ? (
+          // Reads the same spec as the chart, so it may fail where the chart does.
+          <AutoChartErrorBoundary fallback={null}>
+            <ViewStatus
+              changes={view.changes}
+              type={type}
+              spec={spec}
+              series={series}
+              drawn={drawn}
+              window={view.window}
+            />
+          </AutoChartErrorBoundary>
+        ) : null}
+      </div>
+    </ChartEditingProvider>
   );
 });
 
@@ -2696,7 +2737,7 @@ function viewSentence(
   spec: ChartSpec,
   series: readonly NormalizedSeries[],
   rows: Record<string, unknown>[],
-  window: ChartSpecWindow | undefined,
+  window: NavigatorWindow | null,
 ): string | undefined {
   // Each panel counts its own rows, so no row name holds for the whole grid.
   if (window?.kind === "index" && isFacetApplied(spec.facet, type)) return t("charts.view.part");
@@ -2733,7 +2774,7 @@ function MarksNote({
   /** The rows with a mark. */
   rows: readonly Record<string, unknown>[];
   /** View — #678: the stored window the chart rests on. */
-  window: ChartSpecWindow | undefined;
+  window: NavigatorWindow | null;
   /** The title of a highlighted facet panel, when the panel itself is all that is set apart. */
   panel?: string;
   /** Rows drawn under another name than the one in the data. */
@@ -2803,7 +2844,7 @@ function ViewStatus({
   spec: ChartSpec;
   series: readonly NormalizedSeries[];
   drawn: DrawnMarks | null;
-  window: ChartSpecWindow | undefined;
+  window: NavigatorWindow | null;
 }) {
   const { t, locale } = useLocale();
   const chartLocale = useChartLocale();
@@ -2860,7 +2901,7 @@ interface FacetedAutoChartProps {
   copyValueOnActivate: boolean;
   links: AutoChartLinkProps;
   facetLegend?: FacetLegend;
-  window: ChartSpecWindow | undefined;
+  window: NavigatorWindow | null;
 }
 
 const NO_HIDDEN_KEYS: ReadonlySet<string> = new Set();
@@ -2893,6 +2934,7 @@ function FacetedAutoChart({
   facetLegend,
   window,
 }: FacetedAutoChartProps) {
+  const onPartSelect = useChartPartSelect();
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [hiddenKeys, setHiddenKeys] = useState<ReadonlySet<string>>(NO_HIDDEN_KEYS);
   const interactive = facetLegend?.interactive ?? "none";
@@ -3023,6 +3065,12 @@ function FacetedAutoChart({
         onHover={interactive === "none" ? undefined : setHoveredIndex}
         hiddenKeys={interactive === "toggle" ? hiddenKeys : undefined}
         onToggleKey={interactive === "toggle" ? toggleKey : undefined}
+        toggleControl={interactive === "toggle" && onPartSelect ? "checkbox" : undefined}
+        onItemClick={
+          onPartSelect
+            ? (item) => onPartSelect({ kind: "legend-item", key: item.key ?? item.label })
+            : undefined
+        }
       />
       <SharedLegendHoverProvider hoveredKey={sharedHoveredKey}>{grid}</SharedLegendHoverProvider>
     </div>

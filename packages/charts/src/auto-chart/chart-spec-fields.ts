@@ -22,7 +22,7 @@ import {
   HIGHLIGHT_SERIES_TYPES,
   HIGHLIGHT_TYPES,
 } from "./chart-spec-highlight";
-import { VIEW_TYPES } from "./chart-spec-view";
+import { ISO_DATE_START, VIEW_TYPES } from "./chart-spec-view";
 import { CHART_TYPES } from "./infer-chart-type";
 import { DEFAULT_NETWORK_LAYOUT, STRUCTURED_SPEC_LIMITS } from "./structured-spec";
 import {
@@ -37,7 +37,6 @@ import {
   UNDER_MIN_SERIES_IS_WARNING_ONLY,
   Y2_APPLICABLE_SPEC_TYPES,
 } from "./validate-chart-spec";
-import { ISO_DATE_START } from "./validate-chart-spec-view";
 
 type Types = ReadonlySet<ChartType>;
 const union = (...sets: Types[]): Types => new Set(sets.flatMap((set) => [...set]));

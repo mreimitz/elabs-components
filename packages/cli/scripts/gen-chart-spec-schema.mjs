@@ -108,6 +108,7 @@ function flatRules({ hierarchyTypes, minSeries, candlestickSeries, paletteType }
         required: ["type", "data"],
       },
       then: {
+        required: ["series"],
         properties: {
           series: {
             allOf: candlestickSeries.map((name) => {

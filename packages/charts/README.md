@@ -135,12 +135,17 @@ List the fields of a chart type:
 ```js
 import schema from "@elabs-ai/components-charts/chart-spec.schema.json" with { type: "json" };
 
+// Each `$defs` entry of a spec names its own types: a sankey has `nodes`, a bar has `series`.
+const specOf = (type) =>
+  Object.values(schema.$defs).find((spec) => spec.properties?.type?.enum?.includes(type));
+
 const fieldsOf = (type) =>
-  Object.entries(schema.$defs.ChartSpec.properties)
+  Object.entries(specOf(type).properties)
     .filter(([, field]) => field["x-chart-types"]?.includes(type) ?? true)
     .map(([name, field]) => ({ name, description: field.description }));
 
 fieldsOf("waterfall"); // has `stepTones`, has no `xOrder`
+fieldsOf("sankey"); // has `nodes` and `links`, has no `series`
 ```
 
 Validate a stored spec, here with [Ajv](https://ajv.js.org). `strict: false` lets it pass over
@@ -167,13 +172,16 @@ the shape of a stored spec, and `validateChartSpec` once its rows are there.
 
 Only `validateChartSpec` refuses what depends on the values:
 
-- a series, `x` or `group` that names a column no row has, and a heatmap, calendar or bump
-  chart without a second label column;
-- in a sankey, network or tree: a link to a missing node, a duplicate id, a loop, a sankey in
-  which nothing flows, a second root, or more than 200 levels;
+- a series, `x`, `group`, or a tree's `idKey`, `parentKey` or `labelKey` that names a column no
+  row has, and a heatmap, calendar or bump chart without a second label column;
+- rows with neither a `type` nor a series;
+- in a sankey, network or tree: a link to a missing node, a duplicate id, a tree row without
+  an id, a loop, a sankey in which nothing flows, a second root, or more than 200 levels;
 - `fillBetween` from a series to itself;
-- a date in `view.window` that does not exist, a time zone or a combination of date options
-  that `Intl` refuses, and a `geo` name when it is called with the names the app registered.
+- a date in `view.window` that does not exist, such as `2026-02-30`;
+- a `locale` that is built like a language tag but is none, such as `zh-cmn-Hans-CN`;
+- a time zone or a combination of date options that `Intl` refuses;
+- an unknown `geo` name, when it is called with the names the app registered.
 
 It also warns, without refusing, about a field the chart type ignores. The schema lets such a
 field pass; `x-chart-types` has the list.
@@ -182,7 +190,7 @@ Only the schema refuses what `AutoChart` passes over and draws without:
 
 - a field that does not exist, or an option of the flat charts on a sankey, network or tree;
 - a value of the wrong type in a field that `validateChartSpec` does not check, such as a
-  number as `title`;
+  number as `title`, or a missing required key there, such as an `analytics` entry without `kind`;
 - a `version` other than 1;
 - a list or an object as a value inside a row.
 

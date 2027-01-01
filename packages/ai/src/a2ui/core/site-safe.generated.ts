@@ -1541,6 +1541,9 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                           },
                         ],
                       },
+                      id: {
+                        type: "text",
+                      },
                     },
                     requiredProperties: ["kind", "x", "y", "text"],
                   },
@@ -1589,6 +1592,9 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                           },
                         },
                         requiredProperties: ["id", "value"],
+                      },
+                      id: {
+                        type: "text",
                       },
                       x1: {
                         type: "any",
@@ -1660,6 +1666,9 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                           },
                         },
                         requiredProperties: ["id", "value"],
+                      },
+                      id: {
+                        type: "text",
                       },
                       y1: {
                         type: "any",
@@ -1733,6 +1742,9 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                         },
                         requiredProperties: ["id", "value"],
                       },
+                      id: {
+                        type: "text",
+                      },
                       x: {
                         type: "any",
                         anyOf: [
@@ -1794,6 +1806,9 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                         },
                         requiredProperties: ["id", "value"],
                       },
+                      id: {
+                        type: "text",
+                      },
                       y: {
                         type: "any",
                         anyOf: [
@@ -1824,6 +1839,9 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                       color: {
                         type: "string",
                         pattern: "^(muted|series:.+)$",
+                      },
+                      id: {
+                        type: "text",
                       },
                     },
                     requiredProperties: ["kind", "category", "text"],

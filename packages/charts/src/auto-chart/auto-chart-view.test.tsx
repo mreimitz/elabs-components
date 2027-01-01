@@ -104,6 +104,20 @@ beforeAll(() => {
     }
   } as unknown as typeof IntersectionObserver;
 });
+// jsdom has no PointerEvent: a MouseEvent with the fields a drag reads.
+beforeAll(() => {
+  globalThis.PointerEvent ??= class extends MouseEvent {
+    pointerId: number;
+    pointerType: string;
+    isPrimary: boolean;
+    constructor(type: string, init: PointerEventInit = {}) {
+      super(type, init);
+      this.pointerId = init.pointerId ?? 0;
+      this.pointerType = init.pointerType ?? "";
+      this.isPrimary = init.isPrimary ?? false;
+    }
+  } as unknown as typeof PointerEvent;
+});
 beforeEach(() => {
   painted.all = [];
   tweens.held = [];
@@ -527,6 +541,97 @@ describe("onViewChange", () => {
     expect(shown().x).toEqual(range("2024-01-05", "2024-01-20"));
   });
 
+  it("zooming in and out again reports the stored days, not moments (hourly data)", () => {
+    const hours = Array.from({ length: 24 * 8 }, (_, i) => ({
+      date: new Date(2024, 2, 1, i).toISOString(),
+      a: i,
+    }));
+    const log = vi.fn();
+    const view: ChartSpecView = { window: { kind: "time", from: "2024-03-03", to: "2024-03-05" } };
+    const { container } = render(
+      <Host spec={{ ...LINE, data: hours, series: ["a"], view }} log={log} />,
+    );
+    const whole = shown().x;
+    expect(whole).toEqual([local("2024-03-03"), local("2024-03-06") - 1]);
+    press(container, "+");
+    press(container, "+");
+    press(container, "-");
+    press(container, "-");
+    expect(log.mock.lastCall?.[0]).toEqual(view);
+    expect(shown().x).toEqual(whole);
+  });
+
+  it("one day of hourly data shows that day; months of daily data show all their days", () => {
+    const hours = Array.from({ length: 24 * 8 }, (_, i) => ({
+      date: new Date(2024, 2, 1, i).toISOString(),
+      a: i,
+    }));
+    const window = (from: string, to: string): ChartSpecView => ({
+      window: { kind: "time", from, to },
+    });
+    const day = window("2024-03-05", "2024-03-05");
+    const one = render(<AutoChart spec={{ ...LINE, data: hours, series: ["a"], view: day }} />);
+    expect(shown().x).toEqual([local("2024-03-05"), local("2024-03-06") - 1]);
+    expect(description(one.container)).toContain("Showing Mar 5, 2024.");
+    const year = Array.from({ length: 366 }, (_, i) => ({
+      date: new Date(Date.UTC(2024, 0, 1 + i)).toISOString().slice(0, 10),
+      a: i,
+    }));
+    const months = window("2024-02", "2024-03");
+    const two = render(<AutoChart spec={{ ...LINE, data: year, series: ["a"], view: months }} />);
+    expect(shown().x).toEqual(range("2024-02-01", "2024-03-31"));
+    expect(description(two.container)).toContain("Showing Feb 1, 2024 to Mar 31, 2024.");
+  });
+
+  it("a host move takes away the text of the reader's last zoom", () => {
+    const { container, rerender } = render(<AutoChart spec={{ ...LINE, view: WINDOW }} />);
+    press(container, "+");
+    expect(statuses(container)).toHaveLength(1);
+    rerender(<AutoChart spec={{ ...LINE, view: LATER }} />);
+    expect(statuses(container)).toEqual(["Showing Jan 15, 2024 to Jan 30, 2024."]);
+    finishAll();
+    press(container, "+");
+    expect(statuses(container)).toHaveLength(1);
+    expect(statuses(container)[0]).not.toContain("Jan 30");
+  });
+
+  const pinch = (root: ParentNode) =>
+    act(() => {
+      fireEvent.wheel(figure(root), { ctrlKey: true, deltaY: -60, clientX: 280 });
+      vi.advanceTimersByTime(20);
+    });
+  const withRect = (root: ParentNode) =>
+    vi
+      .spyOn(figure(root), "getBoundingClientRect")
+      .mockReturnValue({ left: 0, width: 560 } as DOMRect);
+
+  it("a host change in the middle of a gesture moves the chart there", () => {
+    vi.useFakeTimers();
+    const { container, rerender } = render(<AutoChart spec={{ ...LINE, view: WINDOW }} />);
+    withRect(container);
+    pinch(container);
+    expect(shown().x).not.toEqual(range("2024-01-05", "2024-01-20"));
+    rerender(<AutoChart spec={{ ...LINE, view: LATER }} />);
+    finishAll();
+    expect(shown().x).toEqual(range("2024-01-15", "2024-01-30"));
+    vi.useRealTimers();
+  });
+
+  it("a gesture stops a running move", () => {
+    vi.useFakeTimers();
+    const { container, rerender } = render(<AutoChart spec={{ ...LINE, view: WINDOW }} />);
+    withRect(container);
+    rerender(<AutoChart spec={{ ...LINE, view: LATER }} />);
+    const move = tweens.held[0] as HeldTween;
+    act(() => move.frame(0.5));
+    pinch(container);
+    const mine = shown().x;
+    expect(move.stopped).toBe(true);
+    act(() => move.frame(0.9));
+    expect(shown().x).toEqual(mine);
+    vi.useRealTimers();
+  });
+
   it("without it the view is a start: the reader moves on, and a new view still wins", () => {
     const { container, rerender } = render(<AutoChart spec={{ ...LINE, view: WINDOW }} />);
     press(container, "-");
@@ -682,7 +787,8 @@ describe("with the other spec options", () => {
       dateFormat: { day: "numeric", month: "short", timeZone: "America/New_York" },
       view: { window: { kind: "time", from: "2024-01-02", to: "2024-01-03" } },
     };
-    const midnights = [Date.UTC(2024, 0, 2, 5), Date.UTC(2024, 0, 3, 5)];
+    // Both days in full: 2 January 00:00 to 3 January 24:00 in New York.
+    const midnights = [Date.UTC(2024, 0, 2, 5), Date.UTC(2024, 0, 4, 5) - 1];
 
     it("a day starts at midnight in the zone, and is printed as that day", () => {
       const { container } = render(<AutoChart spec={ZONED} />);
@@ -710,5 +816,110 @@ describe("with the other spec options", () => {
       render(<AutoChart spec={{ ...ZONED, view }} />);
       expect(shown().x).toEqual(reported);
     });
+  });
+});
+
+// #673: what an editor does with the chart leaves the reader's view alone, and the other way round.
+describe("moving a note and selecting a part in a chart with a window", () => {
+  const spec: ChartSpec = {
+    ...LINE,
+    view: WINDOW,
+    annotations: [{ id: "launch", kind: "line", x: "2024-01-10", label: "Launch" }],
+  };
+  const setup = () => {
+    const calls = { onViewChange: vi.fn(), onAnnotationChange: vi.fn(), onPartSelect: vi.fn() };
+    const chart = (next: ChartSpec) => <AutoChart spec={next} {...calls} />;
+    const { container, rerender } = render(chart(spec));
+    const part = (selector: string) => container.querySelector(selector) as HTMLElement;
+    return {
+      ...calls,
+      container,
+      show: (view: ChartSpecView) => rerender(chart({ ...spec, view })),
+      note: () => part('[data-annotation-id="launch"]'),
+      xAxis: () =>
+        [...container.querySelectorAll<HTMLElement>("button")].find((button) =>
+          /select x axis/i.test(button.getAttribute("aria-label") ?? ""),
+        ) as HTMLElement,
+    };
+  };
+  const plotWidth = (note: HTMLElement) =>
+    Number.parseFloat((note.parentElement as HTMLElement).style.width);
+  const at = (x: number, pointerType: string) => ({
+    button: 0,
+    clientX: x,
+    clientY: 50,
+    pointerId: 1,
+    pointerType,
+    isPrimary: true,
+  });
+
+  it.each(["mouse", "touch"])("a %s drag moves the note by the days drawn, not the view", (by) => {
+    const { note, onViewChange, onAnnotationChange } = setup();
+    // The window is 15 days wide.
+    const threeDays = (plotWidth(note()) / 15) * 3;
+    expect(threeDays).toBeGreaterThan(0);
+    fireEvent.pointerDown(note(), at(100, by));
+    fireEvent.pointerMove(note(), at(100 + threeDays / 2, by));
+    fireEvent.pointerMove(note(), at(100 + threeDays, by));
+    expect(shown().x).toEqual(range("2024-01-05", "2024-01-20"));
+    fireEvent.pointerUp(note(), at(100 + threeDays, by));
+    fireEvent.click(note(), { detail: 1 });
+    expect(onAnnotationChange.mock.calls).toEqual([["launch", { x: "2024-01-13" }]]);
+    expect(shown().x).toEqual(range("2024-01-05", "2024-01-20"));
+    expect(onViewChange).not.toHaveBeenCalled();
+  });
+
+  it("selecting a part reports the part and no view, and the keys of a part do not zoom", () => {
+    const { note, xAxis, onViewChange, onPartSelect } = setup();
+    fireEvent.click(xAxis());
+    fireEvent.click(note());
+    expect(onPartSelect.mock.calls).toEqual([
+      [{ kind: "axis", key: "x" }],
+      [{ kind: "annotation", key: "launch" }],
+    ]);
+    for (const part of [xAxis(), note()]) {
+      for (const key of ["+", "-", "0"]) fireEvent.keyDown(part, { key });
+    }
+    expect(onViewChange).not.toHaveBeenCalled();
+    expect(shown().x).toEqual(range("2024-01-05", "2024-01-20"));
+  });
+
+  it("the selected part keeps the focus while the view moves, and is not selected again", () => {
+    const { xAxis, show, onPartSelect, onViewChange } = setup();
+    const button = xAxis();
+    button.focus();
+    fireEvent.click(button);
+    show(LATER);
+    act(() => tweens.held.forEach((tween) => tween.frame(0.5)));
+    expect(document.activeElement).toBe(button);
+    finishAll();
+    expect(shown().x).toEqual(range("2024-01-15", "2024-01-30"));
+    expect(xAxis()).toBe(button);
+    expect(document.activeElement).toBe(button);
+    expect(onPartSelect).toHaveBeenCalledTimes(1);
+    expect(onViewChange).not.toHaveBeenCalled();
+  });
+
+  it("a note held with the keys while the view moves is placed on its day", () => {
+    const { note, show, onAnnotationChange } = setup();
+    const handle = note();
+    handle.focus();
+    fireEvent.keyDown(handle, { key: "ArrowRight" });
+    show({ window: { kind: "time", from: "2024-01-08", to: "2024-01-25" } });
+    finishAll();
+    expect(note()).toBe(handle);
+    fireEvent.keyDown(handle, { key: "ArrowRight" });
+    fireEvent.keyDown(handle, { key: "Enter" });
+    expect(onAnnotationChange.mock.calls).toEqual([["launch", { x: "2024-01-12" }]]);
+  });
+
+  it("a note outside the window has no handle, and gets it back with the view", () => {
+    const { note, show } = setup();
+    show(LATER);
+    finishAll();
+    expect(note()).toBeNull();
+    show(WINDOW);
+    finishAll();
+    expect(note()).not.toBeNull();
   });
 });

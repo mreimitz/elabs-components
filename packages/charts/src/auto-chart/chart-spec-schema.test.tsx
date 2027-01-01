@@ -230,8 +230,21 @@ describe("the schema and the type", () => {
         expect(field.description, `${def}.${name}`).toBeTruthy();
       }
     }
-    expect(JSON.stringify(schema)).not.toMatch(/RM-\d|ADR \d|\(#\d+\)|\{@link/);
   });
+  it("says what a field and its type say: the days a window takes in", () => {
+    const text = at("view.window")[0]?.description;
+    expect(text).toContain("The visible part of the x axis");
+    expect(text).toContain("As the end it is included in full");
+  });
+  it.each(["chart-spec.schema.json", "chart-definitions.json"])(
+    "%s has no reference to this repository",
+    (file) => {
+      const text = JSON.stringify(readJson(`schemas/${file}`));
+      const internal =
+        /.{0,40}(RM-\d|ADR[ -]\d|#\d{2,}\b(?!["\w])|\bF\d{2}\b|\{@link|ruling|orchestrator|module header|pnpm |\.tsx?\b|\.md\b).{0,20}/gi;
+      expect(text.match(internal) ?? []).toEqual([]);
+    },
+  );
   it("carries the version of its package", () => {
     expect(schema["x-package-version"]).toBe(pkg.version);
     expect(readJson("schemas/chart-definitions.json").version).toBe(pkg.version);
@@ -357,6 +370,21 @@ const SHARED: [name: string, valid: boolean, spec: unknown][] = [
   // Types with needs of their own
   ["a treemap", true, { type: "treemap", hierarchy: deep(1) }],
   ["a treemap of twenty levels", true, { type: "treemap", hierarchy: deep(20) }],
+  [
+    "a heatmap with a hierarchy and no rows",
+    true,
+    { type: "heatmap", hierarchy: deep(1), series: ["v"] },
+  ],
+  [
+    "a candlestick with a hierarchy and no series",
+    false,
+    { type: "candlestick", hierarchy: deep(1), data: ohlc, x: "d" },
+  ],
+  [
+    "a view by a year and a month",
+    true,
+    line({ view: { window: { kind: "time", from: "2025", to: "2026-02" } } }),
+  ],
   ["a treemap without a hierarchy", false, flat({ type: "treemap" })],
   ["a hierarchy without a type", true, { hierarchy: deep(1), palette: "mono" }],
   ["a palette on a treemap", true, { type: "treemap", hierarchy: deep(1), palette: "categorical" }],
@@ -423,6 +451,15 @@ const DATA_FACTS: [name: string, spec: unknown][] = [
     "a day that does not exist",
     line({ view: { window: { kind: "time", from: "2026-99-01", to: "2027" } } }),
   ],
+  [
+    "a day its month does not have",
+    line({ view: { window: { kind: "time", from: "2026-01-01", to: "2026-02-30" } } }),
+  ],
+  ["a locale of the right shape that is none", flat({ locale: "zh-cmn-Hans-CN" })],
+  ["rows without a type or a series", flat({ type: undefined, series: [] })],
+  ["a tree whose id column no row has", tree({ idKey: "nope" })],
+  ["a tree whose label column no row has", tree({ labelKey: "nope" })],
+  ["a tree row without an id", tree({ data: [{ id: "", up: null }] })],
   ["date options Intl refuses", flat({ dateFormat: { timeZone: "Mars/Base" } })],
   ["a link to a missing node", network({ links: [{ source: "a", target: "z" }] })],
   ["two nodes with one id", network({ nodes: [nodes[0], nodes[0]], links: [] })],
@@ -447,6 +484,7 @@ const DATA_FACTS: [name: string, spec: unknown][] = [
 const SCHEMA_ONLY: [name: string, spec: unknown][] = [
   ["a field that does not exist", flat({ colour: "red" })],
   ["a field of the wrong type that the validator does not check", flat({ title: 5 })],
+  ["an analytic without a kind", line({ analytics: [{}] })],
   ["an option of flat charts on a sankey", sankey({ facet: { by: "m" } })],
   ["a later version", flat({ version: 2 })],
   ["a list inside a row", flat({ data: [{ m: "A", v: 1, tags: ["x"] }] })],

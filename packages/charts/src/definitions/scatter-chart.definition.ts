@@ -19,6 +19,7 @@ import {
   analyticsCommons,
   selectionCommons,
   selectionGestureCommons,
+  editingCommons,
 } from "../charts/props/commons";
 import { frameSizeGroup } from "../charts/props/frame-size";
 import { legendGroup } from "../charts/props/legend";
@@ -73,6 +74,7 @@ export const SCATTER_CHART = /* @__PURE__ */ defineChart<ScatterChartProps>()({
     tooltip: tooltipGroup.fields.tooltip,
   },
   codeOnly: [
+    ...editingCommons.codeOnly,
     "children",
     "onPhaseChange",
     ...selectionCommons.codeOnly,

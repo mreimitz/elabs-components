@@ -155,6 +155,25 @@ function readSchema(file, typeName, annotated) {
     return { ...(description ? { description } : {}), ...(tag ? { deprecated: true } : {}) };
   }
 
+  /**
+   * `annotated`: the text of a field. What the field says comes first, then what its type says:
+   * the schema's own text, or that of the alias a union was declared by (the checker drops it).
+   */
+  function fieldDocs(prop, schema) {
+    if (!annotated) return {};
+    const own = docs(prop);
+    const declared = prop.valueDeclaration?.type;
+    let alias;
+    if (declared && ts.isTypeReferenceNode(declared) && schema.anyOf) {
+      alias = checker.getSymbolAtLocation(declared.typeName);
+      if (alias && alias.flags & ts.SymbolFlags.Alias) alias = checker.getAliasedSymbol(alias);
+      if (alias?.declarations?.some((d) => d.getSourceFile().isDeclarationFile)) alias = undefined;
+    }
+    const ofType = schema.description ?? docs(alias).description;
+    const description = [...new Set([own.description, ofType].filter(Boolean))].join("\n\n");
+    return { ...own, ...(description ? { description } : {}) };
+  }
+
   /** A type → its schema, or `null` when JSON cannot carry it (a function, a `Date`, `never`). */
   function toSchema(type, path, seen) {
     if (type.isUnion()) return unionSchema(type, path, seen);
@@ -265,7 +284,9 @@ function readSchema(file, typeName, annotated) {
           );
       }
       if (!schema) continue;
-      properties[prop.name] = { ...docs(prop), ...schema };
+      properties[prop.name] = PAINT_POLICY[propPath]
+        ? { ...docs(prop), ...schema }
+        : { ...schema, ...fieldDocs(prop, schema) };
       if (!(prop.flags & ts.SymbolFlags.Optional)) requiredProperties.push(prop.name);
     }
     if (!Object.keys(properties).length && !additionalProperties)

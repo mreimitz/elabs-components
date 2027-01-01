@@ -188,12 +188,33 @@ function InlineEdit({ value, onCommit, ariaLabel, placeholder, className }: Inli
 /** `:::name` block directives → live @brand component with an editable body. */
 function ContainerDirectiveView() {
   const { t } = useLocale();
-  const { contentRef } = useNodeViewContext();
+  const { contentRef, node } = useNodeViewContext();
   const { name, attributes, update } = useDirectiveAttrs();
   const customView = useDirectiveView(name);
 
   // The editable ProseMirror content (the directive body) mounts here.
   const body = <div className="brand-directive__body" ref={contentRef} />;
+
+  // Unknown container directive, or one whose content could not be built (#688):
+  // surface it, but never drop the body content.
+  // `role="note"` (not Alert's default assertive `role="alert"`): this is a
+  // PERSISTENT block that re-renders on every re-parse, so an assertive live region
+  // would re-announce on each keystroke (#37). The title is a label, not a heading.
+  const unknown = (
+    <Alert
+      role="note"
+      variant="destructive"
+      className="brand-directive brand-directive--unknown"
+      data-brand-directive={name}
+    >
+      <div className="mb-1 font-medium leading-none tracking-tight">
+        {t("editor.directiveViews.unknownBlock", { name })}
+      </div>
+      <AlertDescription>{body}</AlertDescription>
+    </Alert>
+  );
+
+  if (node.attrs.unsupported) return unknown;
 
   if (customView) return <CustomDirectiveView view={customView}>{body}</CustomDirectiveView>;
 
@@ -253,23 +274,7 @@ function ContainerDirectiveView() {
     return <IterationDirectiveView />;
   }
 
-  // Unknown container directive — surface it, but never drop the body content.
-  // `role="note"` (not Alert's default assertive `role="alert"`): this is a
-  // PERSISTENT block that re-renders on every re-parse, so an assertive live region
-  // would re-announce on each keystroke (#37). The title is a label, not a heading.
-  return (
-    <Alert
-      role="note"
-      variant="destructive"
-      className="brand-directive brand-directive--unknown"
-      data-brand-directive={name}
-    >
-      <div className="mb-1 font-medium leading-none tracking-tight">
-        {t("editor.directiveViews.unknownBlock", { name })}
-      </div>
-      <AlertDescription>{body}</AlertDescription>
-    </Alert>
-  );
+  return unknown;
 }
 
 /* ------------------------------------------------------------------ */

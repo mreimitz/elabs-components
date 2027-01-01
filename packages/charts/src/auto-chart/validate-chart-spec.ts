@@ -451,11 +451,7 @@ function optionWarnings(s: ChartSpec, type: ChartType, rows: readonly unknown[])
       }
     }
   }
-  // Read for a heatmap only: a treemap may come without `data` and `series`.
-  const columns = {
-    xOrder: s.x,
-    yOrder: type === "heatmap" ? secondCategoricalField(s) : undefined,
-  };
+  const columns = { xOrder: s.x, yOrder: secondCategoricalField(s) };
   for (const key of ["xOrder", "yOrder"] as const) {
     const order = s[key];
     const column = columns[key];
