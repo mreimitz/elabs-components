@@ -53,13 +53,13 @@ describe("still charts in react-dom/server", () => {
     "%s prints in its own locale, as under an app of that locale (#676)",
     (type) => {
       const spec = STILL_SPECS[type];
-      const own = still(<AutoChart spec={{ ...spec, locale: "de-DE" }} />);
-      const app = still(
-        <LocaleProvider locale="de-DE">
-          <AutoChart spec={spec} />
-        </LocaleProvider>,
-      );
-      expect(own).toBe(app);
+      const inApp = (app: string, own?: string) =>
+        still(
+          <LocaleProvider locale={app}>
+            <AutoChart spec={{ ...spec, locale: own }} />
+          </LocaleProvider>,
+        );
+      expect(inApp("en-US", "de-DE")).toBe(inApp("de-DE"));
     },
   );
 
@@ -82,7 +82,7 @@ describe("still charts in react-dom/server", () => {
       />,
     );
     expect(html).toContain(">30. September<");
-    expect(html).not.toMatch(/1\. Oktober|October/);
+    expect(html).not.toMatch(/\b1\. Oktober|October/);
     expect(html).toMatch(/>\d\.000</);
   });
 

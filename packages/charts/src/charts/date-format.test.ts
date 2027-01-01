@@ -159,6 +159,6 @@ describe("an hour axis in the chart's own time zone (#676)", () => {
   it("names the day at that zone's midnight, not at another", () => {
     const format = makeDateFmtForPreset("en-US", "hour", { timeZone: "America/New_York" });
     expect(format(new Date("2024-10-01T04:00:00Z"))).toBe("Oct 1");
-    expect(format(new Date("2024-10-01T00:00:00Z"))).toMatch(/8/);
+    expect(format(new Date("2024-10-01T00:00:00Z"))).toBe("20:00");
   });
 });
