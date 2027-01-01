@@ -609,6 +609,13 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   "charts.view.one": "Showing {item}.",
   "charts.view.part": "Showing part of each panel.",
   "charts.view.all": "Showing all data.",
+  // ChartSpec.fillBetween (#680), said in the same place. `{target}` is a series name, a
+  // formatted value, or `labelledTarget` when the target has a name.
+  "charts.fillBetween.hatchedBelow":
+    "The area between {series} and {target} is shaded, with a hatch where {series} is below.",
+  "charts.fillBetween.hatchedAbove":
+    "The area between {series} and {target} is shaded, with a hatch where {series} is above.",
+  "charts.fillBetween.labelledTarget": "{label} ({value})",
   "charts.legend.label": "Chart legend",
   // ChartLegend `toggleControl="checkbox"`: the per-entry show/hide checkbox.
   "charts.legend.showItem": "Show {label}",
@@ -1808,6 +1815,10 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   "process.compare.legendTitle": "Comparison",
   "process.compare.diffSuffixCommon": "common",
   "process.compare.diffSuffixOnly": "{label} only",
+  // `{change}` is a formatted signed percentage ("+180%"); `{label}` is side A.
+  "process.compare.changeName": "{change} compared with {label}",
+  "process.compare.columnChange": "Change from {label}",
+  "process.compare.changeNote": "Percentages show the change from {aLabel} to {bLabel}.",
   "process.compare.cases": "{label} — cases",
   "process.compare.medianThroughput": "{label} — median throughput",
 };

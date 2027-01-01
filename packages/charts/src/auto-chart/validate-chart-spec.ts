@@ -49,6 +49,7 @@ import type {
   AnyChartType,
   ChartSeriesSpec,
   ChartSpec,
+  ChartSpecHighlight,
   ChartType,
   StructuredChartSpec,
 } from "./chart-spec";
@@ -61,11 +62,42 @@ import {
   isStructuredChartType,
   secondCategoricalField,
   STRUCTURED_CHART_TYPES,
+  WATERFALL_ROW_KINDS,
 } from "./infer-chart-type";
 import { malformedView, viewNotApplicable, viewWarnings } from "./validate-chart-spec-view"; // View — #678
+import { FILL_BETWEEN_TYPES, replacedSeriesKeys } from "./chart-spec-fill";
+import {
+  chartDateFormatProblem,
+  chartLocaleStatus,
+  sharedDateOptions,
+} from "../charts/chart-locale-tag";
+import { dateOnlyX, mixedDatesMessage } from "../charts/chart-x-value-utils";
+import {
+  type ChartGeoCollection,
+  joinGeoRows,
+  knownGeoNames,
+  unknownGeoMessage,
+  duplicateRowsMessage,
+  unmatchedRowsMessage,
+} from "../charts/choropleth/geo-sets";
+import { VIEW_TYPES } from "./chart-spec-view";
 import { parallelSpecIssue, parallelSpecWarnings } from "./parallel-spec";
 import { structuredSpecIssue } from "./structured-spec";
-import { HIGHLIGHT_CATEGORY_TYPES, HIGHLIGHT_SERIES_TYPES } from "./chart-spec-highlight";
+import {
+  drawnMarks,
+  drawnSteps,
+  HIGHLIGHT_CATEGORY_TYPES,
+  HIGHLIGHT_ROW_TYPES,
+  HIGHLIGHT_SERIES_TYPES,
+  HIGHLIGHT_TYPES,
+} from "./chart-spec-highlight";
+import {
+  FACET_TITLE_VALUES,
+  FACETED_CHART_TYPES,
+  drawablePanelKeys,
+  facetPanelKeys,
+  isFacetApplied,
+} from "./chart-spec-facet";
 import { CHART_TONES, isChartSeriesToken, isChartTone } from "../charts/chart-tone";
 import { CHART_DEFINITIONS } from "../definitions/registry";
 import type { AnyChartDefinition } from "../definitions/define-chart";
@@ -189,6 +221,15 @@ function isPlainRow(row: unknown): row is Record<string, unknown> {
   return typeof row === "object" && row !== null && !Array.isArray(row);
 }
 
+export interface ValidateChartSpecOptions {
+  /**
+   * The region sets the app registers through `ChartConfigProvider`'s `geo`
+   * (`Object.keys(geo)`). With it, a `geo` name that is neither bundled nor listed is an
+   * error. Without it the name can only be a warning: this function cannot see the app.
+   */
+  geoNames?: readonly string[];
+}
+
 /** Spec types that draw a series as bars, so `series[].fillStyle` can hatch it (#674). */
 const FILL_STYLE_SPEC_TYPES: ReadonlySet<ChartType> = new Set([
   "bar",
@@ -196,38 +237,44 @@ const FILL_STYLE_SPEC_TYPES: ReadonlySet<ChartType> = new Set([
   "dual-axis",
 ]);
 
-/** The first defect in the SHAPE of a mark field (#674): `highlight`, `series[].fillStyle`. */
-function malformedMarkField(s: ChartSpec): SpecIssue | null {
-  const highlight: unknown = s.highlight;
+const isText = (value: unknown) => typeof value === "string";
+const isName = (value: unknown) => typeof value === "string" || typeof value === "number";
+
+/** The lists `highlight` has: what an entry may be, and what it names. */
+const HIGHLIGHT_LISTS = {
+  series: { holds: isText, lists: "series keys" },
+  categories: { holds: isName, lists: `values of the "x" field` },
+  rows: { holds: isName, lists: "row values of the heatmap" },
+  panels: { holds: isText, lists: "facet panels" },
+} as const;
+
+/** The first defect in the SHAPE of a highlight: the spec's own (#674) or its view's (#678). */
+function malformedHighlight(
+  highlight: unknown,
+  path: "highlight" | "view.highlight",
+): SpecIssue | null {
   if (highlight !== undefined) {
     if (!isPlainRow(highlight)) {
       return issue(
-        "highlight",
+        path,
         "wrong-type",
-        `"highlight" must be an object: { series?: string[], categories?: (string | number)[] }`,
+        `"${path}" must be an object: { series?: string[], categories?: (string | number)[], rows?: (string | number)[], panels?: string[] }`,
       );
     }
-    const { series, categories } = highlight;
-    if (
-      series !== undefined &&
-      !(Array.isArray(series) && series.every((v) => typeof v === "string"))
-    ) {
-      return issue("highlight.series", "wrong-type", `"highlight.series" must list series keys`);
-    }
-    if (
-      categories !== undefined &&
-      !(
-        Array.isArray(categories) &&
-        categories.every((v) => typeof v === "string" || typeof v === "number")
-      )
-    ) {
-      return issue(
-        "highlight.categories",
-        "wrong-type",
-        `"highlight.categories" must list values of the "x" field`,
-      );
+    for (const [key, { holds, lists }] of Object.entries(HIGHLIGHT_LISTS)) {
+      const names = highlight[key];
+      if (names !== undefined && !(Array.isArray(names) && names.every(holds))) {
+        return issue(`${path}.${key}`, "wrong-type", `"${path}.${key}" must list ${lists}`);
+      }
     }
   }
+  return null;
+}
+
+/** The first defect in the SHAPE of a mark field (#674): `highlight`, `series[].fillStyle`. */
+function malformedMarkField(s: ChartSpec): SpecIssue | null {
+  const malformed = malformedHighlight(s.highlight, "highlight");
+  if (malformed) return malformed;
   for (const [i, entry] of (Array.isArray(s.series) ? s.series : []).entries()) {
     const fillStyle: unknown = isPlainRow(entry) ? entry.fillStyle : undefined;
     if (fillStyle !== undefined && fillStyle !== "solid" && fillStyle !== "hatch") {
@@ -241,20 +288,307 @@ function malformedMarkField(s: ChartSpec): SpecIssue | null {
   return null;
 }
 
-// View — #678: `view.highlight` is a `highlight`, so the checks of one serve the other.
-const withViewHighlight = (s: ChartSpec): ChartSpec => ({
-  ...s,
-  highlight: s.view?.highlight,
-  series: [],
-});
-const inView = (found: SpecIssue): SpecIssue => ({
-  ...found,
-  path: `view.${found.path}`,
-  message: found.message.replaceAll('"highlight', '"view.highlight'),
-});
-function malformedViewHighlight(s: ChartSpec): SpecIssue | null {
-  const found = malformedMarkField(withViewHighlight(s));
-  return found && inView(found);
+const STEP_TONE_KEYS = ["increase", "decrease", "total"] as const;
+const STEP_LABEL_VALUES: Record<string, readonly unknown[]> = {
+  totals: ["all", "totalsOnly"],
+  differences: ["absolute", "percent", "none"],
+  placement: ["inside", "outside"],
+  matchColor: [true, false],
+};
+
+/** The first defect in the SHAPE of a waterfall or heatmap option (#679). */
+function malformedOption(s: ChartSpec): SpecIssue | null {
+  if (s.kindKey !== undefined && typeof s.kindKey !== "string") {
+    return issue("kindKey", "wrong-type", `"kindKey" must name a column of "data"`);
+  }
+  for (const key of ["xOrder", "yOrder"] as const) {
+    const order: unknown = s[key];
+    if (order !== undefined && !(Array.isArray(order) && order.every(isText))) {
+      return issue(key, "wrong-type", `"${key}" must list labels, as text`);
+    }
+  }
+  for (const key of ["start", "end"] as const) {
+    const column: unknown = s[key];
+    if (column === undefined) continue;
+    if (
+      !isPlainRow(column) ||
+      !["undefined", "boolean"].includes(typeof column.show) ||
+      !["undefined", "string"].includes(typeof column.label)
+    ) {
+      return issue(key, "wrong-type", `"${key}" must be { show?: boolean, label?: string }`);
+    }
+  }
+  const callouts: unknown = s.callouts;
+  if (
+    callouts !== undefined &&
+    !(
+      Array.isArray(callouts) &&
+      callouts.every((c) => isPlainRow(c) && isText(c.label) && isText(c.note))
+    )
+  ) {
+    return issue("callouts", "wrong-type", `"callouts" must list { label: string, note: string }`);
+  }
+  const connectors: unknown = s.connectors;
+  if (connectors !== undefined && ![true, false, "thin", "thick"].some((v) => v === connectors)) {
+    return issue(
+      "connectors",
+      "invalid-value",
+      `"connectors" must be true | false | "thin" | "thick" — got ${JSON.stringify(connectors)}`,
+    );
+  }
+  const steps: unknown = isPlainRow(s.labels) ? s.labels.steps : undefined;
+  if (steps !== undefined) {
+    if (!isPlainRow(steps)) {
+      return issue("labels.steps", "wrong-type", `"labels.steps" must be an object`);
+    }
+    for (const [key, values] of Object.entries(STEP_LABEL_VALUES)) {
+      const value = steps[key];
+      if (value === undefined ? key === "totals" : !values.some((known) => known === value)) {
+        return issue(
+          `labels.steps.${key}`,
+          "invalid-value",
+          `"labels.steps.${key}" must be ${values.join(" | ")} — got ${JSON.stringify(value)}`,
+        );
+      }
+    }
+  }
+  const tones: unknown = s.stepTones;
+  if (tones !== undefined && !isPlainRow(tones)) {
+    return issue(
+      "stepTones",
+      "wrong-type",
+      `"stepTones" must be an object: { ${STEP_TONE_KEYS.join(", ")} }`,
+    );
+  }
+  for (const [key, tone] of Object.entries(isPlainRow(tones) ? tones : {})) {
+    if (!STEP_TONE_KEYS.some((known) => known === key)) {
+      return issue(
+        `stepTones.${key}`,
+        "unknown-field",
+        `"stepTones" has no "${key}": it reads ${STEP_TONE_KEYS.join(", ")}`,
+      );
+    }
+    if (tone !== undefined && !isChartTone(tone)) {
+      return issue(
+        `stepTones.${key}`,
+        "invalid-value",
+        `"stepTones.${key}" is refused: it must be one of ${CHART_TONES.join(" | ")} — got ${JSON.stringify(tone)}`,
+      );
+    }
+  }
+  return null;
+}
+
+/** Warnings for a well-formed option (#679) that `type` ignores, or that names nothing here. */
+function optionWarnings(s: ChartSpec, type: ChartType, rows: readonly unknown[]): SpecIssue[] {
+  const out: SpecIssue[] = [];
+  const { kindKey } = s;
+  const onlyOn = (path: string, value: unknown, owner: ChartType) => {
+    if (value === undefined || type === owner) return;
+    out.push(
+      issue(
+        path,
+        "not-applicable",
+        `"${path}" is honoured by a ${owner} spec only — a "${type}" ignores it`,
+        "warning",
+      ),
+    );
+  };
+  for (const key of ["kindKey", "stepTones", "connectors", "start", "end", "callouts"] as const) {
+    onlyOn(key, s[key], "waterfall");
+  }
+  onlyOn("labels.steps", s.labels?.steps, "waterfall");
+  if (type === "waterfall" && s.callouts?.length) {
+    const names = drawnSteps({ ...s, data: rows.filter(isPlainRow) }).map((step) => step.name);
+    if (s.orientation === "horizontal") {
+      out.push(
+        issue(
+          "callouts",
+          "not-applicable",
+          `"callouts" are not drawn on a horizontal waterfall`,
+          "warning",
+        ),
+      );
+    } else if (names.length > 0) {
+      for (const [i, { label }] of s.callouts.entries()) {
+        if (names.includes(label)) {
+          if (s.callouts.findIndex((other) => other.label === label) === i) continue;
+          out.push(
+            issue(
+              `callouts[${i}].label`,
+              "not-applicable",
+              `${JSON.stringify(label)} already has a note, and this one is drawn on top of it`,
+              "warning",
+            ),
+          );
+          continue;
+        }
+        out.push(
+          issue(
+            `callouts[${i}].label`,
+            "unknown-category",
+            `no step is called ${JSON.stringify(label)}, so this note is not drawn`,
+            "warning",
+          ),
+        );
+      }
+    }
+  }
+  const columns = { xOrder: s.x, yOrder: secondCategoricalField(s) };
+  for (const key of ["xOrder", "yOrder"] as const) {
+    const order = s[key];
+    const column = columns[key];
+    onlyOn(key, order, "heatmap");
+    if (type !== "heatmap" || !order || !column) continue;
+    const missing = rows
+      .filter(isPlainRow)
+      .map((row) => String(row[column]))
+      .find((label) => !order.includes(label));
+    if (missing !== undefined) {
+      out.push(
+        issue(
+          key,
+          "incomplete-order",
+          `"${key}" leaves out ${JSON.stringify(missing)}, so it is not drawn`,
+          "warning",
+        ),
+      );
+    }
+  }
+  const placement = s.labels?.values?.placement;
+  if ((type === "heatmap" || type === "calendar") && placement && placement !== "all") {
+    out.push(
+      issue(
+        "labels.values.placement",
+        "not-applicable",
+        `a "${type}" prints every value or none: use "all" — "${placement}" prints none`,
+        "warning",
+      ),
+    );
+  }
+  if (kindKey !== undefined && type === "waterfall") {
+    const cells = rows.filter(isPlainRow).map((row) => row[kindKey]);
+    const other = cells.find(
+      (cell) => cell != null && cell !== "" && !WATERFALL_ROW_KINDS.some((kind) => kind === cell),
+    );
+    if (rows.length > 0 && cells.every((cell) => cell === undefined)) {
+      out.push(
+        issue(
+          "kindKey",
+          "unknown-column",
+          `"kindKey" names a column that no row has, so every row is a step`,
+          "warning",
+        ),
+      );
+    } else if (other !== undefined) {
+      out.push(
+        issue(
+          "kindKey",
+          "invalid-value",
+          `"${kindKey}" holds ${JSON.stringify(other)}, which reads as a step — use ${WATERFALL_ROW_KINDS.join(" | ")}`,
+          "warning",
+        ),
+      );
+    }
+  }
+  return out;
+}
+
+/** One boolean, or one per width tier. */
+function isResponsiveFlag(value: unknown): boolean {
+  if (typeof value === "boolean") return true;
+  if (!isPlainRow(value) || typeof value.base !== "boolean") return false;
+  return [value.medium, value.narrow].every((v) => v === undefined || typeof v === "boolean");
+}
+
+/** The first defect in the SHAPE of `facet` (#482). */
+function malformedFacet(facet: unknown): SpecIssue | null {
+  if (facet === undefined || facet === null) return null;
+  if (!isPlainRow(facet)) return issue("facet", "wrong-type", `"facet" must be an object`);
+  const { by, minPanelWidth, showAt, panelTitle } = facet;
+  if (typeof by !== "string" && !(isPlainRow(by) && by.series === true)) {
+    return issue("facet.by", "wrong-type", `"facet.by" must name a column, or be { series: true }`);
+  }
+  if (
+    minPanelWidth !== undefined &&
+    !(typeof minPanelWidth === "number" && Number.isFinite(minPanelWidth) && minPanelWidth > 0)
+  ) {
+    return issue(
+      "facet.minPanelWidth",
+      "invalid-value",
+      `"facet.minPanelWidth" must be a width in px above 0 — got ${JSON.stringify(minPanelWidth)}`,
+    );
+  }
+  for (const key of ["reverse", "syncHover"] as const) {
+    if (facet[key] !== undefined && typeof facet[key] !== "boolean") {
+      return issue(`facet.${key}`, "wrong-type", `"facet.${key}" must be true or false`);
+    }
+  }
+  if (
+    showAt !== undefined &&
+    !(isPlainRow(showAt) && Object.values(showAt).every(isResponsiveFlag))
+  ) {
+    return issue(
+      "facet.showAt",
+      "wrong-type",
+      `"facet.showAt" must give each panel key true, false or { base, medium?, narrow? }`,
+    );
+  }
+  if (panelTitle === undefined) return null;
+  if (!isPlainRow(panelTitle)) {
+    return issue(
+      "facet.panelTitle",
+      "wrong-type",
+      `"facet.panelTitle" must be { value?, format? }`,
+    );
+  }
+  const { value } = panelTitle;
+  return value === undefined || FACET_TITLE_VALUES.some((known) => known === value)
+    ? null
+    : issue(
+        "facet.panelTitle.value",
+        "invalid-value",
+        `"facet.panelTitle.value" must be ${FACET_TITLE_VALUES.join(" | ")} — got ${JSON.stringify(value)}`,
+      );
+}
+
+/** Warnings for a well-formed `facet` (#482) that is ignored, or that names no panel. */
+function facetWarnings(
+  s: ChartSpec,
+  type: ChartType,
+  seriesKeys: readonly unknown[],
+  rows: readonly unknown[],
+): SpecIssue[] {
+  const { facet } = s;
+  if (!facet) return [];
+  if (!isFacetApplied(facet, type)) {
+    const message = FACETED_CHART_TYPES.has(type)
+      ? `a "${type}" splits by a column only, so one chart is drawn — name a column in "facet.by"`
+      : `"facet" is honoured by a ${[...FACETED_CHART_TYPES].join("/")} spec only — a "${type}" ignores it and draws one chart`;
+    return [issue("facet", "not-applicable", message, "warning")];
+  }
+  if (rows.length === 0) return [];
+  const panels = facetPanelKeys(facet, seriesKeys.map(String), rows.filter(isPlainRow));
+  if (panels.length === 0) {
+    return [
+      issue(
+        "facet.by",
+        "unknown-column",
+        `no row has a value in ${JSON.stringify(facet.by)}, so no panel is drawn`,
+        "warning",
+      ),
+    ];
+  }
+  return Object.keys(facet.showAt ?? {})
+    .filter((key) => !panels.includes(key))
+    .map((key) =>
+      issue(
+        `facet.showAt.${key}`,
+        "unknown-panel",
+        `there is no panel ${JSON.stringify(key)}, so this rule hides nothing`,
+        "warning",
+      ),
+    );
 }
 
 /** Chart types that paint a series in its `tone`. */
@@ -323,15 +657,269 @@ function toneWarnings(s: ChartSpec, type: ChartType): SpecIssue[] {
   );
 }
 
+// Fill to a target — #680
+/** The first defect in the SHAPE of `fillBetween`. */
+function malformedFillBetween(s: ChartSpec): SpecIssue | null {
+  const entries: unknown = s.fillBetween;
+  if (entries === undefined) return null;
+  if (!Array.isArray(entries)) {
+    return issue(
+      "fillBetween",
+      "wrong-type",
+      `"fillBetween" must be a list: [{ series, to: number | { series }, above?, below?, label? }]`,
+    );
+  }
+  for (const [i, entry] of entries.entries()) {
+    const path = `fillBetween[${i}]`;
+    if (!isPlainRow(entry)) {
+      return issue(path, "wrong-type", `"${path}" must be an object: { series, to }`);
+    }
+    if (typeof entry.series !== "string") {
+      return issue(`${path}.series`, "wrong-type", `"${path}.series" must be a series key`);
+    }
+    const other = isPlainRow(entry.to) ? entry.to.series : undefined;
+    if (!Number.isFinite(entry.to) && typeof other !== "string") {
+      return issue(
+        `${path}.to`,
+        "invalid-value",
+        `"${path}.to" must be a finite number or { series: string }`,
+      );
+    }
+    if (other === entry.series) {
+      return issue(
+        `${path}.to`,
+        "invalid-value",
+        `"${entry.series}" is filled to itself: "to" must name another series, or a value`,
+      );
+    }
+    for (const side of ["above", "below"] as const) {
+      if (entry[side] !== undefined && !isChartTone(entry[side])) {
+        return issue(
+          `${path}.${side}`,
+          "invalid-value",
+          `"${side}" must be one of ${CHART_TONES.join(" | ")} — got ${JSON.stringify(entry[side])}`,
+        );
+      }
+    }
+    if (entry.label !== undefined && typeof entry.label !== "string") {
+      return issue(`${path}.label`, "wrong-type", `"${path}.label" must be text`);
+    }
+  }
+  return null;
+}
+
+/** Warnings for a well-formed `fillBetween` that draws nothing, or not all of itself. */
+function fillBetweenWarnings(
+  s: ChartSpec,
+  type: ChartType,
+  seriesKeys: readonly unknown[],
+): SpecIssue[] {
+  if (!s.fillBetween?.length) return [];
+  const types = [...FILL_BETWEEN_TYPES].join("/");
+  if (!FILL_BETWEEN_TYPES.has(type) || (type === "area" && s.stacked)) {
+    const chart = FILL_BETWEEN_TYPES.has(type) ? `stacked "${type}"` : `"${type}"`;
+    return [
+      issue(
+        "fillBetween",
+        "not-applicable",
+        `"fillBetween" is honoured by a ${types} spec that is not stacked — a ${chart} ignores it`,
+        "warning",
+      ),
+    ];
+  }
+  const { scale, domain } = s.axes?.y ?? {};
+  const [lo, hi] = Array.isArray(domain) ? domain : [];
+  const isPanelPerSeries = typeof s.facet?.by === "object";
+  const replaced = replacedSeriesKeys(
+    s,
+    seriesKeys.filter((key) => typeof key === "string"),
+  );
+  return s.fillBetween.flatMap(({ series, to }, i): SpecIssue[] => {
+    const warn = (field: string, code: string, message: string) =>
+      issue(`fillBetween[${i}].${field}`, code, message, "warning");
+    const unknown = (field: string, key: string) =>
+      warn(field, "unknown-series", `"${key}" is not a series of this chart: nothing is shaded`);
+    const notDrawn = (field: string, key: string) =>
+      warn(
+        field,
+        "not-applicable",
+        `a moving average with "replace" stands in for "${key}": nothing is shaded`,
+      );
+    if (!seriesKeys.includes(series)) return [unknown("series", series)];
+    if (replaced.has(series)) return [notDrawn("series", series)];
+    if (typeof to !== "number") {
+      if (!seriesKeys.includes(to.series)) return [unknown("to", to.series)];
+      if (replaced.has(to.series)) return [notDrawn("to", to.series)];
+      return isPanelPerSeries
+        ? [warn("to", "not-applicable", "each panel draws one series, so there is no second one")]
+        : [];
+    }
+    if (scale === "log" && to <= 0) {
+      return [
+        warn("to", "not-applicable", `a log axis starts above 0: nothing is shaded to ${to}`),
+      ];
+    }
+    if ((typeof lo === "number" && to < lo) || (typeof hi === "number" && to > hi)) {
+      return [
+        warn(
+          "to",
+          "not-applicable",
+          `${to} is outside "axes.y.domain", so the target itself is not visible`,
+        ),
+      ];
+    }
+    return [];
+  });
+}
+
 /** The warning for a `highlight` on a type that has no mark to set apart (#674). */
 function highlightNotApplicable(type: AnyChartType): SpecIssue {
   return issue(
     "highlight",
     "not-applicable",
-    `"highlight" is honoured by a ${[...HIGHLIGHT_SERIES_TYPES].join("/")} spec only — a "${type}" ignores it`,
+    `"highlight" is honoured by a ${[...HIGHLIGHT_TYPES].join("/")} spec only — a "${type}" ignores it`,
     "warning",
   );
 }
+
+/** Warnings for a well-formed `highlight` (#674, #679) that is ignored, or that names no mark. */
+function highlightWarnings(
+  s: ChartSpec,
+  highlight: ChartSpecHighlight,
+  type: ChartType,
+  seriesKeys: readonly unknown[],
+  rows: readonly unknown[],
+): SpecIssue[] {
+  const out: SpecIssue[] = Object.keys(highlight).flatMap((key) =>
+    Object.hasOwn(HIGHLIGHT_LISTS, key)
+      ? []
+      : issue(
+          `highlight.${key}`,
+          "unknown-field",
+          `"highlight" has no "${key}": it reads ${Object.keys(HIGHLIGHT_LISTS).join(", ")}`,
+          "warning",
+        ),
+  );
+  const facet = isFacetApplied(s.facet, type) ? s.facet : null;
+  if (!HIGHLIGHT_TYPES.has(type) && !(facet && highlight.panels)) {
+    out.push(highlightNotApplicable(type));
+    return out;
+  }
+  const rowKey = HIGHLIGHT_ROW_TYPES.has(type) ? secondCategoricalField(s) : null;
+  const plainRows = rows.filter(isPlainRow);
+  // What the chart draws: a hidden column cannot be highlighted.
+  const drawn = plainRows.length > 0 ? drawnMarks({ ...s, data: plainRows }, type, rowKey) : null;
+  /** One list: does `type` read it, which names exist, and what to say when one does not. */
+  const check = (
+    key: keyof typeof HIGHLIGHT_LISTS,
+    readBy: string | null,
+    known: readonly unknown[],
+    unknownCode: string,
+    missing: (name: string) => string,
+  ) => {
+    const names: readonly (string | number)[] | undefined = highlight[key];
+    if (!names?.length) return;
+    if (readBy !== null) {
+      out.push(
+        issue(
+          `highlight.${key}`,
+          "not-applicable",
+          `"highlight.${key}" is honoured by ${readBy} only — a "${type}" ignores it`,
+          "warning",
+        ),
+      );
+      return;
+    }
+    if (known.length === 0) return;
+    for (const [i, name] of names.entries()) {
+      if (!known.includes(String(name))) {
+        out.push(
+          issue(
+            `highlight.${key}[${i}]`,
+            unknownCode,
+            `${missing(JSON.stringify(name))}, so it highlights nothing`,
+            "warning",
+          ),
+        );
+      }
+    }
+  };
+  const only = (types: ReadonlySet<ChartType>) =>
+    types.has(type) ? null : `a ${[...types].join("/")} spec`;
+  check(
+    "series",
+    only(HIGHLIGHT_SERIES_TYPES),
+    seriesKeys,
+    "unknown-series",
+    (name) => `${name} is not a series of this chart`,
+  );
+  check(
+    "categories",
+    only(HIGHLIGHT_CATEGORY_TYPES),
+    [...(drawn?.categories ?? [])],
+    "unknown-category",
+    (name) => `no row has ${name} in "${s.x}"`,
+  );
+  check(
+    "rows",
+    only(HIGHLIGHT_ROW_TYPES),
+    [...(drawn?.gridRows ?? [])],
+    "unknown-category",
+    (name) => `no row has ${name} in "${rowKey}"`,
+  );
+  check(
+    "panels",
+    facet ? null : `a spec with a "facet"`,
+    facet ? drawablePanelKeys(facet, seriesKeys.map(String), plainRows) : [],
+    "unknown-panel",
+    (name) => `no panel ${name} is drawn`,
+  );
+  return out;
+}
+
+// View — #678
+/**
+ * Warnings for a well-formed `view`. Its two halves apply to different chart types, so each is
+ * reported by itself; a type that reads neither gets one warning for the whole view.
+ */
+function viewIssues(
+  s: ChartSpec,
+  type: ChartType,
+  seriesKeys: readonly unknown[],
+  rows: readonly unknown[],
+): SpecIssue[] {
+  const { view } = s;
+  if (!view) return [];
+  if (!VIEW_TYPES.has(type) && !HIGHLIGHT_TYPES.has(type) && !isFacetApplied(s.facet, type)) {
+    return [viewNotApplicable(type)];
+  }
+  const keys = seriesKeys.filter((key): key is string => typeof key === "string");
+  return [
+    ...viewWarnings(s, type, keys, rows.filter(isPlainRow)),
+    // The same checks as for `highlight`, under the path of this one.
+    ...(view.highlight ? highlightWarnings(s, view.highlight, type, seriesKeys, rows) : []).map(
+      (found) => ({
+        ...found,
+        path: `view.${found.path}`,
+        message: found.message.replaceAll('"highlight', '"view.highlight'),
+      }),
+    ),
+  ];
+}
+
+/** The options of a flat spec (#482, #679) that a sankey, a network or a tree never reads. */
+const FLAT_OPTION_KEYS = [
+  "fillBetween",
+  "facet",
+  "kindKey",
+  "stepTones",
+  "connectors",
+  "start",
+  "end",
+  "callouts",
+  "xOrder",
+  "yOrder",
+] as const satisfies readonly (keyof ChartSpec)[];
 
 /** Warnings for a well-formed mark field (#674) that `type` ignores, or that names no mark. */
 function markFieldWarnings(
@@ -341,59 +929,7 @@ function markFieldWarnings(
   rows: readonly unknown[],
 ): SpecIssue[] {
   const out: SpecIssue[] = [...toneWarnings(s, type)];
-  const { highlight } = s;
-  for (const key of Object.keys(highlight ?? {})) {
-    if (key !== "series" && key !== "categories") {
-      out.push(
-        issue(
-          `highlight.${key}`,
-          "unknown-field",
-          `"highlight" has no "${key}": it reads "series" and "categories"`,
-          "warning",
-        ),
-      );
-    }
-  }
-  if (highlight && !HIGHLIGHT_SERIES_TYPES.has(type)) {
-    out.push(highlightNotApplicable(type));
-  } else if (highlight) {
-    for (const [i, key] of (highlight.series ?? []).entries()) {
-      if (!seriesKeys.includes(key)) {
-        out.push(
-          issue(
-            `highlight.series[${i}]`,
-            "unknown-series",
-            `"${key}" is not a series of this chart, so it highlights nothing`,
-            "warning",
-          ),
-        );
-      }
-    }
-    if (highlight.categories?.length && !HIGHLIGHT_CATEGORY_TYPES.has(type)) {
-      out.push(
-        issue(
-          "highlight.categories",
-          "not-applicable",
-          `"highlight.categories" is honoured by a ${[...HIGHLIGHT_CATEGORY_TYPES].join("/")} spec only — a "${type}" reads "highlight.series"`,
-          "warning",
-        ),
-      );
-    } else if (highlight.categories && rows.length > 0) {
-      const known = new Set(rows.filter(isPlainRow).map((row) => String(row[s.x])));
-      for (const [i, category] of highlight.categories.entries()) {
-        if (!known.has(String(category))) {
-          out.push(
-            issue(
-              `highlight.categories[${i}]`,
-              "unknown-category",
-              `no row has ${JSON.stringify(category)} in "${s.x}", so it highlights nothing`,
-              "warning",
-            ),
-          );
-        }
-      }
-    }
-  }
+  if (s.highlight) out.push(...highlightWarnings(s, s.highlight, type, seriesKeys, rows));
   if (!FILL_STYLE_SPEC_TYPES.has(type)) {
     for (const [i, entry] of (Array.isArray(s.series) ? s.series : []).entries()) {
       if (typeof entry === "object" && entry?.fillStyle !== undefined) {
@@ -480,12 +1016,24 @@ function refusedConnectionColor(spec: StructuredChartSpec): SpecIssue | null {
  * link to a missing node, two nodes with one id, or a loop is an issue here,
  * and the reason `AutoChart` would draw its fallback.
  */
-export function validateChartSpec(spec: ChartSpec): ValidationResult<ChartSpec>;
-export function validateChartSpec(spec: StructuredChartSpec): ValidationResult<StructuredChartSpec>;
-export function validateChartSpec(spec: unknown): ValidationResult<AnyChartSpec>;
-export function validateChartSpec(spec: unknown): ValidationResult<AnyChartSpec> {
+export function validateChartSpec(
+  spec: ChartSpec,
+  options?: ValidateChartSpecOptions,
+): ValidationResult<ChartSpec>;
+export function validateChartSpec(
+  spec: StructuredChartSpec,
+  options?: ValidateChartSpecOptions,
+): ValidationResult<StructuredChartSpec>;
+export function validateChartSpec(
+  spec: unknown,
+  options?: ValidateChartSpecOptions,
+): ValidationResult<AnyChartSpec>;
+export function validateChartSpec(
+  spec: unknown,
+  options: ValidateChartSpecOptions = {},
+): ValidationResult<AnyChartSpec> {
   try {
-    return validateChartSpecInner(spec);
+    return validateChartSpecInner(spec, options);
   } catch {
     // An unexpected throw — e.g. a row whose getter itself throws, reached
     // through a helper this module does not fully control (`explainChartType`,
@@ -497,7 +1045,32 @@ export function validateChartSpec(spec: unknown): ValidationResult<AnyChartSpec>
   }
 }
 
-function validateChartSpecInner(spec: unknown): ValidationResult<AnyChartSpec> {
+/** What is wrong with a spec's `locale` (#676), flat or structured. */
+function localeIssue(locale: unknown): SpecIssue | null {
+  if (locale === undefined) return null;
+  const status = chartLocaleStatus(locale);
+  if (status === "malformed") {
+    return issue(
+      "locale",
+      "invalid-value",
+      `"locale" must be a BCP 47 language tag such as "de-AT" (a hyphen, not an underscore)`,
+    );
+  }
+  if (status === "unsupported") {
+    return issue(
+      "locale",
+      "unsupported-value",
+      `this runtime has no formatting data for locale ${JSON.stringify(locale)} — the surrounding locale is used`,
+      "warning",
+    );
+  }
+  return null;
+}
+
+function validateChartSpecInner(
+  spec: unknown,
+  { geoNames }: ValidateChartSpecOptions,
+): ValidationResult<AnyChartSpec> {
   const issues: SpecIssue[] = [];
 
   if (typeof spec !== "object" || spec === null) {
@@ -528,10 +1101,23 @@ function validateChartSpecInner(spec: unknown): ValidationResult<AnyChartSpec> {
     const problem = structuredSpecIssue(structured);
     const refused = problem ?? refusedConnectionColor(structured);
     if (refused) return { ok: false, issues: [...issues, refused] };
+    const locale = localeIssue(structured.locale);
+    if (locale) issues.push(locale);
+    if (locale && locale.severity !== "warning") return { ok: false, issues };
     if (s.highlight !== undefined) issues.push(highlightNotApplicable(structured.type));
     // View — #678
-    const ignoredView = s.view !== undefined && viewNotApplicable(structured.type);
-    if (ignoredView) issues.push(ignoredView);
+    if (s.view !== undefined) issues.push(viewNotApplicable(structured.type));
+    for (const key of FLAT_OPTION_KEYS) {
+      if (s[key] === undefined || s[key] === null) continue;
+      issues.push(
+        issue(
+          key,
+          "not-applicable",
+          `"${key}" is not read by a "${structured.type}" spec, which ignores it`,
+          "warning",
+        ),
+      );
+    }
     return { ok: true, value: structured, issues };
   }
 
@@ -545,6 +1131,19 @@ function validateChartSpecInner(spec: unknown): ValidationResult<AnyChartSpec> {
       ),
     );
     return { ok: false, issues };
+  }
+
+  // Locale — #676. `AutoChart` falls back to the surrounding locale / the automatic
+  // labels rather than throw, so nothing on screen says the field was dropped.
+  const locale = localeIssue(s.locale);
+  if (locale) issues.push(locale);
+  if (locale && locale.severity !== "warning") return { ok: false, issues };
+  if (s.dateFormat !== undefined) {
+    const problem = chartDateFormatProblem(s.dateFormat);
+    if (problem) {
+      issues.push(issue("dateFormat", "invalid-value", `"dateFormat" ${problem}`));
+      return { ok: false, issues };
+    }
   }
 
   const hasHierarchy = Boolean(s.hierarchy);
@@ -563,6 +1162,9 @@ function validateChartSpecInner(spec: unknown): ValidationResult<AnyChartSpec> {
   }
 
   const rows = Array.isArray(s.data) ? s.data : [];
+  if (sharedDateOptions(s.dateFormat)?.timeZone && dateOnlyX(rows, s.x) === "some") {
+    issues.push(issue("dateFormat", "time-zone-ignored", mixedDatesMessage(s.x), "warning"));
+  }
   const seriesKeys = (Array.isArray(s.series) ? s.series : []).map((entry) =>
     typeof entry === "string" ? entry : entry?.key,
   );
@@ -608,7 +1210,13 @@ function validateChartSpecInner(spec: unknown): ValidationResult<AnyChartSpec> {
   }
 
   // Mark fields (#674): a wrong shape is an error; a mark that is not there only warns, below.
-  const malformed = malformedMarkField(s) ?? malformedView(s.view) ?? malformedViewHighlight(s);
+  const malformed =
+    malformedMarkField(s) ??
+    malformedFillBetween(s) ??
+    malformedOption(s) ??
+    malformedFacet(s.facet) ??
+    malformedView(s.view) ??
+    malformedHighlight(s.view?.highlight, "view.highlight");
   if (malformed) {
     issues.push(malformed);
     return { ok: false, issues };
@@ -734,6 +1342,63 @@ function validateChartSpecInner(spec: unknown): ValidationResult<AnyChartSpec> {
     }
   }
 
+  // Region sets — #682.
+  if (type === "choropleth" && typeof s.geo === "string") {
+    if (!knownGeoNames(geoNames).includes(s.geo)) {
+      const message = unknownGeoMessage(s.geo, geoNames);
+      if (geoNames) {
+        issues.push(issue("geo", "unknown-geo", message));
+        return { ok: false, issues };
+      }
+      issues.push(
+        issue(
+          "geo",
+          "unknown-geo",
+          `${message} unless the app registers it through ChartConfigProvider`,
+          "warning",
+        ),
+      );
+    }
+  } else if (type === "choropleth" && Array.isArray((s.geo as ChartGeoCollection)?.features)) {
+    // A named set loads on demand, so only an inline map can be joined here; `AutoChart`
+    // reports the same through `onUnmatchedRows` once a named one arrived.
+    const { unmatched, duplicates, bare } = joinGeoRows(
+      s.geo as ChartGeoCollection,
+      rows.filter(isPlainRow),
+      s.match?.row ?? s.x,
+      s.match?.feature ?? "id",
+    );
+    if (unmatched.rows.length > 0) {
+      issues.push(
+        issue("data", "unmatched-rows", unmatchedRowsMessage(unmatched, rows.length), "warning"),
+      );
+    }
+    if (duplicates.rows.length > 0) {
+      issues.push(
+        issue("data", "duplicate-rows", duplicateRowsMessage(duplicates, rows.length), "warning"),
+      );
+    }
+    // An inline map may carry its values on purpose, so it is drawn as given. With a `match`
+    // the rows are the data, and a number from the file beside them is worth a question.
+    const valueKey = s.scale?.key ?? seriesKeys[0];
+    const own =
+      s.match && valueKey !== undefined
+        ? bare.filter((region) => Number.isFinite(region.properties?.[valueKey]))
+        : [];
+    if (own.length > 0) {
+      issues.push(
+        issue(
+          "geo",
+          "region-own-values",
+          `${own.length} ${own.length === 1 ? "region has" : "regions have"} no data row and ` +
+            `${own.length === 1 ? "shows" : "show"} the number in the map's own ${JSON.stringify(valueKey)} ` +
+            "property as data. Remove that property from the map, or add the rows",
+          "warning",
+        ),
+      );
+    }
+  }
+
   // Parallel coordinates — #681
   if (type === "parallel") {
     const problem = parallelSpecIssue(s);
@@ -772,18 +1437,13 @@ function validateChartSpecInner(spec: unknown): ValidationResult<AnyChartSpec> {
     );
   }
 
-  if (type !== undefined) issues.push(...markFieldWarnings(s, type, seriesKeys, rows));
-  // View — #678
-  if (type !== undefined && s.view !== undefined) {
-    const ignored = viewNotApplicable(type);
-    const keys = seriesKeys.filter((key): key is string => typeof key === "string");
+  if (type !== undefined) {
     issues.push(
-      ...(ignored
-        ? [ignored]
-        : [
-            ...viewWarnings(s, type, keys, rows.filter(isPlainRow)),
-            ...markFieldWarnings(withViewHighlight(s), type, seriesKeys, rows).map(inView),
-          ]),
+      ...markFieldWarnings(s, type, seriesKeys, rows),
+      ...fillBetweenWarnings(s, type, seriesKeys),
+      ...optionWarnings(s, type, rows),
+      ...facetWarnings(s, type, seriesKeys, rows),
+      ...viewIssues(s, type, seriesKeys, rows),
     );
   }
 

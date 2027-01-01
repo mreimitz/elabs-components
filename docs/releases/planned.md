@@ -9,3 +9,6 @@ the end if it has one:
 
 Take the line out when the work is finished: its changeset then shows it under "Coming next".
 -->
+
+- Long labels on a chart's axis get the room they need (#514)
+- Stored pages move to a newer version in a controlled way (#655)

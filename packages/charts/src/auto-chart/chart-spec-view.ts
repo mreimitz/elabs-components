@@ -8,7 +8,7 @@
 
 import { arrangeBarGroups, isBarGroupHeaderRow } from "../charts/bar-groups";
 import { type BarSort, orderBarRows } from "../charts/bar-stacking";
-import { getDateFormat } from "../charts/chart-formatters";
+import type { ChartDateOptions } from "../charts/chart-locale-tag";
 import {
   hasTimeOfDay,
   isDateOnly,
@@ -16,6 +16,7 @@ import {
   parseDateValue,
   toLocalIsoDay,
 } from "../charts/chart-x-value-utils";
+import { getDateFormat } from "../charts/intl-cache";
 import {
   indexWindowToTimeWindow,
   type NumericWindow,
@@ -40,13 +41,52 @@ export const VIEW_TYPES: ReadonlySet<ChartType> = new Set([
 const VIEW_BAR_TYPES: ReadonlySet<ChartType> = new Set(["bar", "diverging-bar"]);
 
 const HALF_DAY_MS = 43_200_000;
+const DAY_MS = 86_400_000;
+
+/** The clock on the wall in `timeZone` at `time`, as if it were UTC. */
+function wallClock(time: number, timeZone: string): number {
+  const parts = getDateFormat("en-US", {
+    timeZone,
+    calendar: "gregory",
+    numberingSystem: "latn",
+    hourCycle: "h23",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    second: "numeric",
+  }).formatToParts(time);
+  const at = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((part) => part.type === type)?.value);
+  return Date.UTC(at("year"), at("month") - 1, at("day"), at("hour"), at("minute"), at("second"));
+}
+
+/**
+ * The moment a stored edge stands for. A date without a time starts where the chart's days
+ * start: at midnight in its `timeZone`, or the reader's own when it has none.
+ */
+function edgeDate(text: string, timeZone: string | undefined): Date {
+  const local = parseDateValue(text);
+  if (!timeZone || !isDateOnly(text) || isInvalidDate(local)) return local;
+  const day = Date.UTC(local.getFullYear(), local.getMonth(), local.getDate());
+  const shifted = (time: number) => day - (wallClock(time, timeZone) - time);
+  // Twice: the clocks may change between UTC midnight and the zone's.
+  return new Date(shifted(shifted(day)));
+}
+
+const startsDay = (time: number, timeZone: string | undefined) =>
+  timeZone ? wallClock(time, timeZone) % DAY_MS === 0 : !hasTimeOfDay(time);
 
 /** A stored window as the charts take it; `null` when there is none or it cannot be read. */
-export function toNavigatorWindow(window: ChartSpecWindow | undefined): NavigatorWindow | null {
+export function toNavigatorWindow(
+  window: ChartSpecWindow | undefined,
+  timeZone?: string,
+): NavigatorWindow | null {
   if (window?.kind === "time") {
     if (typeof window.from !== "string" || typeof window.to !== "string") return null;
-    const start = parseDateValue(window.from);
-    const end = parseDateValue(window.to);
+    const start = edgeDate(window.from, timeZone);
+    const end = edgeDate(window.to, timeZone);
     return isInvalidDate(start) || isInvalidDate(end) ? null : { kind: "time", start, end };
   }
   if (window?.kind === "index" && Number.isFinite(window.start) && Number.isFinite(window.end)) {
@@ -71,11 +111,12 @@ export function toSpecWindow(
   window: NavigatorWindow,
   dateOnly: boolean,
   stored: ChartSpecWindow | undefined,
+  timeZone?: string,
 ): ChartSpecWindow {
   if (window.kind === "index") return { kind: "index", start: window.start, end: window.end };
   const known = stored?.kind === "time" ? [stored.from, stored.to] : [];
   const edge = (date: Date, wholeDay: boolean) =>
-    known.find((text) => parseDateValue(text).getTime() === date.getTime()) ??
+    known.find((text) => edgeDate(text, timeZone).getTime() === date.getTime()) ??
     (wholeDay ? toLocalIsoDay(date.getTime() + HALF_DAY_MS) : date.toISOString());
   const from = edge(window.start, dateOnly);
   const to = edge(window.end, dateOnly);
@@ -111,26 +152,33 @@ export function describeViewRange(
     seriesKeys,
     rows,
     locale,
+    dateOptions,
   }: {
     type: ChartType;
     spec: ChartSpec;
     seriesKeys: readonly string[];
     rows: Record<string, unknown>[];
     locale: string;
+    /** The time zone and calendar the chart prints in. */
+    dateOptions?: ChartDateOptions;
   },
 ): ViewRange | null {
-  const given = toNavigatorWindow(window);
+  const given = toNavigatorWindow(window, dateOptions?.timeZone);
   if (!given || rows.length === 0) return null;
   const { x } = spec;
-  const dates = (span: NumericWindow): ViewRange => {
-    const format = getDateFormat(locale, {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      ...(hasTimeOfDay(span.start) || hasTimeOfDay(span.end)
-        ? { hour: "numeric", minute: "2-digit" }
-        : {}),
-    });
+  const dates = (span: NumericWindow, options = dateOptions): ViewRange => {
+    const format = getDateFormat(
+      locale,
+      {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        ...(startsDay(span.start, options?.timeZone) && startsDay(span.end, options?.timeZone)
+          ? {}
+          : { hour: "numeric", minute: "2-digit" }),
+      },
+      options,
+    );
     return { start: format.format(span.start), end: format.format(span.end) };
   };
 
@@ -160,7 +208,8 @@ export function describeViewRange(
     const raw = row?.[x];
     if (!isDateOnly(raw) || raw.length < 10) return String(raw ?? "");
     const day = parseDateValue(raw).getTime();
-    return dates({ start: day, end: day }).start;
+    // A day named without a time is the same one everywhere.
+    return dates({ start: day, end: day }, { ...dateOptions, timeZone: undefined }).start;
   };
   return { start: label(named[0]), end: label(named.at(-1)) };
 }

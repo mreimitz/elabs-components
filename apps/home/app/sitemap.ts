@@ -37,6 +37,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${HOSTED_DOCS_URL}/agents`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${HOSTED_DOCS_URL}/llms.txt`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${HOSTED_DOCS_URL}/llms/templates`, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${HOSTED_DOCS_URL}/releases.md`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${HOSTED_DOCS_URL}/storybook/`, changeFrequency: "weekly", priority: 0.6 },
   ];
 }

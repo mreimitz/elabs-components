@@ -7,9 +7,9 @@ import {
   RELEASES,
   componentHref,
   readNext,
+  type NextRelease,
   type Release,
   type ReleaseNote,
-  type Upcoming,
 } from "../../lib/releases";
 import { parseBlocks } from "./note-text";
 import { ReleaseHistory } from "./release-history";
@@ -34,7 +34,8 @@ const release = (version: string, over: Partial<Release> = {}): Release => ({
   notes: [note("a")],
   ...over,
 });
-const NOTHING: Upcoming = {
+const NOTHING: NextRelease = {
+  asOf: "2027-01-05",
   version: null,
   title: null,
   summary: null,
@@ -62,7 +63,8 @@ test("a release without words still has a heading", () => {
 test("with nothing waiting the page says so, and shows no list and no later heading", () => {
   render(<ReleaseHistory releases={[release("6.4.0")]} next={NOTHING} />);
   const next = within(screen.getByRole("article", { name: "Coming next" }));
-  expect(next.getByText(/version after 6\.4\.0/)).toBeTruthy();
+  expect(next.getByText(/Nothing is waiting/)).toBeTruthy();
+  expect(next.getByText("As of 5 January 2027.")).toBeTruthy();
   expect(next.queryByRole("list")).toBeNull();
   expect(screen.queryByText("Later, without a date")).toBeNull();
 });
@@ -110,9 +112,9 @@ test("the text of a note keeps its lists, headings and joined lines", () => {
   ]);
 });
 
-test("the real data renders, and every component it names has a page on this site", () => {
+test("the real data renders, and every component it names has a page on this site", async () => {
   expect(LATEST_RELEASE.version).toBe(cliPackageJson.version);
-  const next = readNext();
+  const next = await readNext();
   const named = [...RELEASES, next].flatMap((entry) => entry.notes.flatMap((n) => n.components));
   expect(named.filter((component) => !componentHref(component))).toEqual([]);
   const { container } = render(<ReleaseHistory releases={RELEASES} next={next} />);

@@ -56,6 +56,16 @@ test("/llms/templates lists every template as text and is linked from the hub", 
   expect(text).toContain("--template ");
 });
 
+test("/releases.md is the release notes as text and is linked from the hub", async ({
+  request,
+}) => {
+  expect(await (await request.get("/llms.txt")).text()).toContain("/releases.md");
+  const res = await request.get("/releases.md");
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toContain("text/markdown");
+  expect(await res.text()).toMatch(/^## Coming next[\s\S]*^## 6\.0\.0/m);
+});
+
 test("/.well-known/mcp.json names the hosted server", async ({ request }) => {
   const res = await request.get("/.well-known/mcp.json");
   expect(res.status()).toBe(200);

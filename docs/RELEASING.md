@@ -38,6 +38,11 @@ a short summary and a `## What to do` list in `docs/releases/next.md`. Without t
 the version number and the notes. `docs/releases/planned.md` holds the hand-picked "Later, without
 a date" list.
 
+The website is deployed at a release, when nothing waits, so the page reads "Coming next" online: the
+coming release from the Version PR's branch, the later list from `main`. It looks again at most once
+an hour, and only when somebody visits. Without a usable answer from GitHub it shows the copy it was
+built with (`apps/home/lib/releases-live.ts`). `/releases.md` is the same text for coding agents.
+
 `pnpm check` (its version-sync rule) fails when those sites drift from the packages.
 
 CI does **not** start on its own for this PR. GitHub holds workflow runs triggered by the

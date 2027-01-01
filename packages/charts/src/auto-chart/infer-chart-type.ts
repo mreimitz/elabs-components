@@ -248,7 +248,7 @@ function secondCategoricalKey(spec: ChartSpec, seriesKeys: string[]): string | n
     // MEASURE, not a second axis — don't fall back to guessing.
     return null;
   }
-  const taken = new Set([x, ...seriesKeys]);
+  const taken = new Set([x, ...seriesKeys, ...(spec.kindKey ? [spec.kindKey] : [])]);
   const candidates = rowFieldNames(data).filter(
     (k) => !taken.has(k) && isCategoricalField(data, k) && distinctCount(data, k) >= 2,
   );
@@ -330,6 +330,24 @@ const TOTAL_LABEL_RE = /\b(total|net|gross|subtotal)\b/i;
  */
 export function readsAsTotalRow(label: string): boolean {
   return TOTAL_LABEL_RE.test(label);
+}
+
+/** What a waterfall row can be, as `ChartSpec.kindKey` spells it. */
+export const WATERFALL_ROW_KINDS = ["step", "total", "subtotal"] as const;
+
+/**
+ * What one waterfall row is: the value of its `kindKey` column (anything but `"total"` and
+ * `"subtotal"` is a step), or the guess from its label when the spec names no column.
+ */
+export function waterfallRowKind(
+  spec: Pick<ChartSpec, "kindKey" | "x">,
+  row: Record<string, unknown>,
+): (typeof WATERFALL_ROW_KINDS)[number] {
+  if (spec.kindKey === undefined) {
+    return readsAsTotalRow(String(row[spec.x] ?? "")) ? "total" : "step";
+  }
+  const kind = row[spec.kindKey];
+  return kind === "total" || kind === "subtotal" ? kind : "step";
 }
 
 /** A measure name that IS a rank rather than a magnitude. */
@@ -589,7 +607,7 @@ export function explainChartType(spec: ChartSpec): ChartTypeExplanation {
   //    first would leave this one unreachable.
   if (categoricalX && singleSeries) {
     const declaredSteps = kind === "steps";
-    const hasCheckpoint = data.some((row) => TOTAL_LABEL_RE.test(String(row[x] ?? "")));
+    const hasCheckpoint = data.some((row) => waterfallRowKind(spec, row) !== "step");
     if (declaredSteps || hasCheckpoint) {
       return pick(
         "waterfall",

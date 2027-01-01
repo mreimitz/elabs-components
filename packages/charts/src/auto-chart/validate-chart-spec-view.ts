@@ -7,8 +7,12 @@
  */
 
 import type { SpecIssue } from "@elabs-ai/components-ui/definition";
-import { isInvalidDate, parseDateValue } from "../charts/chart-x-value-utils";
+import { sharedDateOptions } from "../charts/chart-locale-tag";
+import { splitFacetRows } from "../multiples/facet-layout";
+import { dateOnlyX, isInvalidDate, parseDateValue } from "../charts/chart-x-value-utils";
 import type { AnyChartType, ChartSpec, ChartSpecWindow, ChartType } from "./chart-spec";
+import { isFacetApplied } from "./chart-spec-facet";
+import { HIGHLIGHT_TYPES } from "./chart-spec-highlight";
 import { describeViewRange, toNavigatorWindow, VIEW_TYPES, xAxisIsTime } from "./chart-spec-view";
 
 const WINDOW_FIELDS = { time: ["from", "to"], index: ["start", "end"] } as const;
@@ -86,9 +90,18 @@ export function viewWarnings(
   unknown("view", view, ["window", "highlight"]);
   const { window } = view;
   if (!window) return out;
+  if (!VIEW_TYPES.has(type)) {
+    const types = [...VIEW_TYPES].join("/");
+    const message = `"view.window" is honoured by a ${types} spec only — a "${type}" ignores it`;
+    return [...out, warning("view.window", "not-applicable", message)];
+  }
   unknown("view.window", window, ["kind", ...WINDOW_FIELDS[window.kind]]);
   if (rows.length === 0) return out;
-  const misfit = windowMisfit(window, s, type, seriesKeys, rows);
+  // Every panel of a facet has its own rows; the window is fine when it fits one of them.
+  const by = isFacetApplied(s.facet, type) ? s.facet.by : undefined;
+  const charts = typeof by === "string" ? splitFacetRows(rows, by).map((g) => g.rows) : [rows];
+  const misfits = charts.map((own) => windowMisfit(window, s, type, seriesKeys, own));
+  const misfit = misfits.every(Boolean) ? misfits[0] : null;
   return misfit ? [...out, misfit] : out;
 }
 
@@ -106,13 +119,16 @@ function windowMisfit(
       `"${spec.x}" is not a time axis here, so a "time" window is ignored: use { kind: "index", start, end }`,
     );
   }
-  const numeric = toNavigatorWindow(window);
+  // As the chart does: a day without a time has no time zone.
+  const dateOptions =
+    dateOnlyX(spec.data, spec.x) === "none" ? sharedDateOptions(spec.dateFormat) : undefined;
+  const numeric = toNavigatorWindow(window, dateOptions?.timeZone);
   if (!numeric) return null;
   const [start, end] = [Number(numeric.start), Number(numeric.end)];
   if (start === end) {
     return warning("view.window", "empty", `"view.window" is empty, so the whole chart is shown`);
   }
-  if (!describeViewRange(window, { type, spec, seriesKeys, rows, locale: "en" })) {
+  if (!describeViewRange(window, { type, spec, seriesKeys, rows, locale: "en", dateOptions })) {
     return warning(
       "view.window",
       "outside-data",
@@ -128,13 +144,12 @@ function windowMisfit(
     : null;
 }
 
-/** Whether `type` has a view at all; otherwise the one warning to give. */
-export function viewNotApplicable(type: AnyChartType): SpecIssue | null {
-  return (VIEW_TYPES as ReadonlySet<AnyChartType>).has(type)
-    ? null
-    : warning(
-        "view",
-        "not-applicable",
-        `"view" is honoured by a ${[...VIEW_TYPES].join("/")} spec only — a "${type}" ignores it`,
-      );
+/** The one warning for a type that has neither a window nor a highlight. */
+export function viewNotApplicable(type: AnyChartType): SpecIssue {
+  const types = [...new Set([...VIEW_TYPES, ...HIGHLIGHT_TYPES])].join("/");
+  return warning(
+    "view",
+    "not-applicable",
+    `"view" is honoured by a ${types} spec only — a "${type}" ignores it`,
+  );
 }

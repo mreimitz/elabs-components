@@ -2081,7 +2081,7 @@
     "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
     "question": "",
     "block": null,
-    "stories": 55,
+    "stories": 69,
     "first": "charts-autochart--line-inferred",
     "featured": 0
   },
@@ -4111,7 +4111,7 @@
     "summary": "Trend over a continuous (usually time) axis.",
     "question": "",
     "block": null,
-    "stories": 33,
+    "stories": 34,
     "first": "charts-linechart--default",
     "featured": 2
   },
@@ -5021,7 +5021,7 @@
     "summary": "Two process maps compared, side by side or superimposed, e.g. before and after.",
     "question": "",
     "block": null,
-    "stories": 6,
+    "stories": 8,
     "first": "process-processcompare--side-by-side",
     "featured": 6
   },

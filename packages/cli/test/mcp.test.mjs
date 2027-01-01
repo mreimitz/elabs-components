@@ -58,6 +58,11 @@ test("tools/call info|search|docs|tokens read real ground truth from the engine"
   if (!root) return t.skip("not inside the brand-ui monorepo");
   const info = call("tools/call", { name: "info", arguments: {} });
   assert.match(info.result.content[0].text, /packages \(\d+\)/, "info lists the package count");
+  assert.match(
+    info.result.content[0].text,
+    /^version: \d+\.\d+\.\d+ · .*https:\/\/elabs-ai\.com\/releases\.md$/m,
+    "info names its version and where the release notes are",
+  );
   // `endpoints:` is hosted-only (RM-100) — local/stdio info never prints it.
   assert.doesNotMatch(info.result.content[0].text, /^endpoints:/m);
 

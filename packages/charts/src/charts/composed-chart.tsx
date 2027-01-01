@@ -872,7 +872,7 @@ const ComposedChartPlot = forwardRef<HTMLDivElement, ComposedChartPlotProps>(fun
   },
   forwardedRef,
 ) {
-  const accessibleDescription = useDescriptionWithNote(authoredDescription, accessibleLabel);
+  const accessibleDescription = useDescriptionWithNote(accessibleLabel, authoredDescription);
   const hoverLinked = hoverCategory !== undefined || onHoverCategory !== undefined;
   const internalRef = useRef<HTMLDivElement>(null);
   const margin = resolveChartMargin(marginProp, DEFAULT_CARTESIAN_MARGIN);

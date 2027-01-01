@@ -224,6 +224,57 @@ describe.each([
     expect(model.format(model.fromPixel(evening))).toBe("Nov 2, 2026");
   });
 
+  // #676 lets a chart name a time zone. A date without a time has none to convert.
+  describe.each(["Pacific/Pago_Pago", "America/New_York", "Pacific/Kiritimati"])(
+    "with dateFormat.timeZone %s",
+    (timeZone) => {
+      const days = { day: "numeric", month: "short", year: "numeric" } as const;
+
+      it.each(["line, first of the month", "area, three days", "scatter", "candlestick"])(
+        "%s: the same text as without it",
+        (name) => {
+          const spec = SPECS[name] as ChartSpec;
+          const text = readout(draw({ ...spec, dateFormat: { ...days, timeZone } }));
+          expect(text.join(" | ")).toContain("Jul 1, 2026");
+          expect(text.join(" | ")).not.toContain("Jun 30");
+          expect(text).toEqual(readout(draw({ ...spec, dateFormat: days })));
+        },
+      );
+
+      it("a hand-composed chart: the same text as without it", () => {
+        const { ChartConfigProvider, Line, LineChart, StaticChartPreviewProvider, XAxis } =
+          kit.charts;
+        const drawLine = (zone?: string) =>
+          readout(
+            render(
+              <StaticChartPreviewProvider width={640}>
+                <ChartConfigProvider value={{ dateOptions: { timeZone: zone } }}>
+                  <LineChart
+                    accessibleLabel="Deliveries"
+                    data={MONTHS.map((on, v) => ({ on, v }))}
+                    onDatapointClick={() => {}}
+                    xDataKey="on"
+                  >
+                    <Line dataKey="v" />
+                    <XAxis dateFormat={{ ...days, timeZone: zone }} />
+                  </LineChart>
+                </ChartConfigProvider>
+              </StaticChartPreviewProvider>,
+            ).container,
+          );
+        const text = drawLine(timeZone);
+        expect(text.join(" | ")).toContain("Jul 1, 2026");
+        expect(text).toEqual(drawLine());
+      });
+    },
+  );
+
+  it("data with a time follows dateFormat.timeZone", () => {
+    const spec = line(["2026-07-01T02:00:00Z", "2026-07-01T05:00:00Z", "2026-07-01T08:00:00Z"]);
+    const dateFormat = { day: "numeric", month: "short", timeZone: "America/New_York" } as const;
+    expect(readout(draw({ ...spec, dateFormat })).join(" | ")).toContain("Jun 30, 2026, 10:00 PM");
+  });
+
   it("still names the time of data that has one", () => {
     const text = readout(
       draw(line(["2026-07-01T09:00", "2026-07-01T12:30", "2026-07-01T15:00"])),

@@ -43,6 +43,7 @@ export function useChartSpecView({
   onViewChange,
   supported,
   dateOnly,
+  timeZone,
 }: {
   view: ChartSpecView | undefined;
   onViewChange: ((view: ChartSpecView) => void) | undefined;
@@ -50,6 +51,8 @@ export function useChartSpecView({
   supported: boolean;
   /** Every x value of the data is a day without a time. */
   dateOnly: boolean;
+  /** The time zone the chart prints in, when it has one. */
+  timeZone: string | undefined;
 }): ChartSpecViewState {
   const specWindow = view?.window ?? undefined;
   const key = windowKey(specWindow);
@@ -80,7 +83,7 @@ export function useChartSpecView({
       reader: windowChanged ? null : state.reader,
       reported: windowChanged ? null : state.reported,
       moves: state.moves + (moved ? 1 : 0),
-      changes: state.changes + (moved || highlightChanged ? 1 : 0),
+      changes: state.changes + ((moved && supported) || highlightChanged ? 1 : 0),
       // Kept once true: taking the view away again moves the chart back to all of its data.
       held: state.held || used,
     };
@@ -96,7 +99,7 @@ export function useChartSpecView({
         setState((prev) => ({ ...prev, draft: { window: next } }));
         return;
       }
-      const window = next ? toSpecWindow(next, dateOnly, rested) : undefined;
+      const window = next ? toSpecWindow(next, dateOnly, rested, timeZone) : undefined;
       if (!onViewChange) {
         setState((prev) => ({ ...prev, draft: null, reader: { window } }));
         return;
@@ -108,13 +111,13 @@ export function useChartSpecView({
       const { window: _old, ...rest } = view ?? {};
       onViewChange(window ? { ...rest, window } : rest);
     },
-    [dateOnly, key, onViewChange, rested, view],
+    [dateOnly, key, onViewChange, rested, timeZone, view],
   );
 
   const restedKey = windowKey(rested);
   // By key: a spec parsed anew on every render keeps the chart's window identity.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const restedWindow = useMemo(() => toNavigatorWindow(rested), [restedKey]);
+  const restedWindow = useMemo(() => toNavigatorWindow(rested, timeZone), [restedKey, timeZone]);
   const navigatorView = useMemo<NavigatorView>(() => ({ held, moveId: moves }), [held, moves]);
   return {
     windowProps: held ? { window: draft ? draft.window : restedWindow, onWindowChange } : undefined,
