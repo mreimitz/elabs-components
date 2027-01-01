@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { ATLAS_PROFILE, ATLAS_TYPES } from "../host-profile.fixtures";
+import { defineSiteProfile } from "./host-profile";
 import { diffA2uiProfiles, isProfileVersionStepEnough } from "./profile-diff";
 import { SITE_SAFE_PROFILE } from "./site-safe.generated";
 import {
@@ -280,6 +282,36 @@ describe("diffA2uiProfiles", () => {
     });
   });
 
+  it("compares a profile that a host extended or narrowed", () => {
+    const lines = (from: A2uiProfile, to: A2uiProfile) =>
+      diffA2uiProfiles(from, to).changes.map((c) => `${c.kind} ${c.type}`);
+    const added = Object.keys(ATLAS_TYPES).sort();
+    expect(lines(SITE_SAFE_PROFILE, ATLAS_PROFILE)).toEqual(added.map((t) => `type-added ${t}`));
+    const narrow = defineSiteProfile(ATLAS_PROFILE, { allow: ["AssetFrame", "atlas:AtlasChart"] });
+    expect(lines(ATLAS_PROFILE, narrow)).toEqual(
+      ["AutoChart", "atlas:AtlasGallery", "atlas:AtlasStory", "atlas:AtlasTile"].map(
+        (t) => `type-removed ${t}`,
+      ),
+    );
+    expect(diffA2uiProfiles(narrow, ATLAS_PROFILE).breaking).toBe(false);
+
+    // The stamp does not move with a host's own types, so only the diff shows the break.
+    const edited = structuredClone(ATLAS_PROFILE);
+    edited.components["atlas:AtlasChart"]!.props.ref!.properties!.revision!.enum = ["pinned"];
+    expect(diffA2uiProfiles(ATLAS_PROFILE, edited)).toMatchObject({
+      requiredStep: "major",
+      versionStep: "none",
+      changes: [
+        {
+          kind: "enum-value-removed",
+          type: "atlas:AtlasChart",
+          prop: "ref.revision",
+          value: "following",
+        },
+      ],
+    });
+  });
+
   it("says whether the version went up far enough", () => {
     const narrower = base();
     delete narrower.Hero;
@@ -552,7 +584,11 @@ function value(r: Random, s: A2uiPropSchema): unknown {
     case "array":
       return Array.from({ length: r.int(3) }, () => value(r, s.items ?? { type: "any" }));
     case "object": {
-      const names = NAMES.filter((n) => s.requiredProperties?.includes(n) || r.chance(0.5));
+      const known = [...new Set([...NAMES, ...Object.keys(s.properties ?? {})])];
+      // A chart has dozens of fields: a few at a time, or no tree would be valid.
+      const names = known.filter(
+        (n) => s.requiredProperties?.includes(n) || r.chance(Math.min(0.5, 3 / known.length)),
+      );
       return Object.fromEntries(
         names.flatMap((name) => {
           const sub = s.properties?.[name] ?? s.additionalProperties;
@@ -592,12 +628,12 @@ function element(r: Random, type: string, catalog: A2uiCatalogSchema, depth = 3)
   };
 }
 
-function surface(r: Random, catalog: A2uiCatalogSchema): unknown {
+function surface(r: Random, { components, ...stamp }: A2uiProfile): unknown {
   return {
     a2ui: "1",
-    ...(r.chance(0.9) ? { profile: "test", profileVersion: "1.0.0" } : {}),
+    ...(r.chance(0.9) ? stamp : {}),
     ...(r.chance(0.3) ? { title: r.pick(WORDS) } : {}),
-    root: element(r, r.pick(a2uiRootTypes(catalog) ?? TYPES), catalog),
+    root: element(r, r.pick(a2uiRootTypes(components) ?? TYPES), components),
   };
 }
 
@@ -616,7 +652,7 @@ function compare(r: Random, from: A2uiProfile, to: A2uiProfile, trees: number) {
   let [broke, opened]: unknown[] = [];
   try {
     for (let i = 0; i < trees; i++) {
-      const tree = surface(r, (i % 2 ? from : to).components);
+      const tree = surface(r, i % 2 ? from : to);
       for (const context of [undefined, CONTEXT]) {
         const [before, after] = [from, to].map(
           (p) => validateA2uiSurface(tree, p.components, { context }).ok,
@@ -637,7 +673,8 @@ describe("soundness", () => {
     const seen = { broke: 0, opened: 0, safe: 0 };
     for (let seed = 1; seed <= 6000; seed++) {
       const r = random(seed);
-      const from = randomProfile(r);
+      // Now and then the shipped blocks with the types of a host.
+      const from = seed % 20 ? randomProfile(r) : ATLAS_PROFILE;
       const to = structuredClone(from);
       for (let n = r.int(2); n >= 0; n--) mutate(r, to);
       const found = compare(r, from, to, 12);

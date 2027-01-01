@@ -17,14 +17,15 @@ import {
   validateA2uiSurface,
 } from "./core-entry";
 import { A2UI_CATALOG_SCHEMA, type A2uiSurfaceSpec } from "./core";
+import { ATLAS_PROFILE } from "./host-profile.fixtures";
 import { SITE_SAFE_UI_BINDINGS } from "./site-safe-bindings";
 import { ENVELOPES } from "./surface-envelopes.fixtures.json";
 import { createA2uiCatalog, defineA2uiType } from "./ui-catalog";
 
 /**
  * The `site-safe` profile (#638): a stored page holds only listed blocks, props, slots and
- * parents. The property test below generates trees from a profile; a host's own types go
- * through it by adding their catalog to `PROFILES`.
+ * parents. The property test below generates trees from every catalog in `PROFILES`, a host's
+ * own types (#657) included.
  */
 const SITE = SITE_SAFE_PROFILE.components;
 
@@ -65,6 +66,7 @@ const SLOTS: A2uiCatalogSchema = {
 const PROFILES: [string, A2uiCatalogSchema][] = [
   ["site-safe", SITE],
   ["a profile with slots", SLOTS],
+  ["site-safe with host types", ATLAS_PROFILE.components],
 ];
 
 const ENVELOPE = { a2ui: "1", profile: "site-safe", profileVersion: "1.0.0" };
@@ -99,7 +101,7 @@ type Random = ReturnType<typeof random>;
 const COLOURS = ["#ff0000", "#f00", "red", "rgb(255,0,0)", "oklch(0.7 0.2 20)", "var(--chart-2)"];
 /** Text may read like a colour: it is shown, never drawn with. */
 const WORDS = ["Pass rate", "team", "v", "", "#ff0000", "<b>x</b>", "Ünïcode 🙂"];
-const PATTERN_WORDS = ["muted", "series:v", "page:pricing", "1:2", "50%", "7d"];
+const PATTERN_WORDS = ["muted", "series:v", "page:pricing", "1:2", "50%", "7d", "ws/a-1"];
 
 /** Every place a mutation can break a tree, collected while the tree is drawn. */
 interface Places {
