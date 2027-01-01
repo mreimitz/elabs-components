@@ -33,7 +33,8 @@ streaming|error"`; empty (no text/attachments) never submits. ADR 0022: running 
   is derived (never hand-edit); every non-builtin type needs a binding in `ui-catalog.tsx`
   (a test asserts the key sets match). A stored website page uses the stricter `site-safe`
   profile: one entry in `profiles/site-safe.source.json` per block (its `$comment` is the
-  recipe). A surface never carries `className`/`style`/code.
+  recipe); what counts as open is `core/profile-rules.ts`, shared with a host's own types
+  (`defineSiteProfile`). A surface never carries `className`/`style`/code.
 - Media (ADR 0041): `AudioPlayer*` are presets over ui `MediaPlayer*` and emit the shared
   `media-player*` slots (no `audio-player*` selectors); `GeneratedImage` renders AI-SDK output, ui `Image` everything else —
   the `Image` alias is `@deprecated` and stays in specifier form (`ui-reuse`). A file that

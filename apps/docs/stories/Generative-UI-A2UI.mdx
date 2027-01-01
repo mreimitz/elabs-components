@@ -261,6 +261,70 @@ The same contract ships as JSON Schema, `@elabs-ai/components-ai/a2ui/site-safe.
 From a terminal, use `brand-ui a2ui catalog --profile site-safe`, and the same flag on `schema`
 and `validate`.
 
+### Your own block types
+
+An app that embeds its own assets adds block types under its own prefix, `<host>:<Type>`. No
+shipped type has a colon in its name, so the two never clash. `defineSiteProfile` returns a new
+profile; `SITE_SAFE_PROFILE` stays as it is.
+
+```tsx
+import { SITE_SAFE_PROFILE, defineSiteProfile } from "@elabs-ai/components-ai/a2ui/core";
+
+const profile = defineSiteProfile(SITE_SAFE_PROFILE, {
+  hostNamespace: "atlas:",
+  hostTypes: {
+    "atlas:AtlasChart": {
+      props: {
+        asset: { type: "string", pattern: "^ws/[a-z0-9-]+$", required: true, refersTo: "asset" },
+        frame: { type: "string", enum: ["card", "plain"] },
+        alt: { type: "text", maxLength: 500, required: true },
+      },
+      parents: ["Page", "AssetFrame"],
+      rendering: "server",
+      guidance: { use: "Show a chart the workspace owns.", avoid: ["A chart with inline data"] },
+    },
+  },
+});
+
+// On the server.
+validateA2uiSurface(tree, profile.components);
+
+// In the editor: one component per host type.
+const catalog = createA2uiCatalog(
+  { ...SITE_SAFE_UI_BINDINGS, ...CHARTS_A2UI_BINDINGS, "atlas:AtlasChart": AtlasChart },
+  profile.components,
+);
+```
+
+A host type obeys the rules of a shipped block. `defineSiteProfile` throws, with the type and prop
+named, when one is broken:
+
+- **Props are closed at every depth.** No `any`, no array without `items`, no object without
+  `properties`. Data with free keys becomes a list of pairs.
+- **Text has a limit.** Text a reader sees is `type: "text"` with a `maxLength`. Any other string is
+  an `enum`, or a `type: "string"` with a `pattern`. Anchor the pattern with `^` and `$`.
+- **No paint.** No `className`, no `style`, no colour value, no free text in a prop that is named
+  like one. A closed list of words, such as `tone: "muted" | "brand"`, is fine.
+- **A place in the tree.** `parents` names at least one type that takes children. That parent then
+  takes the new type as a child, and nothing else about it changes. A host adds no second root.
+- **Slots do not mix.** A shipped slot never takes a host type: put the host type in an
+  `AssetFrame`, and the frame in the slot. A host type's own slots and children hold host types, and
+  its slots also text with a `maxLength`.
+
+A prop may be called `ref` only with React 19. React 18 does not pass it on.
+
+To **narrow** the profile, for example to what an organization approved, pass `allow`. It lists the
+types that stay, shipped and your own. The root type always stays. It also works on a profile you
+extended before:
+
+```ts
+const approved = defineSiteProfile(profile, { allow: ["AssetFrame", "atlas:AtlasChart"] });
+```
+
+The stamp stays `site-safe` with the library's version. It says nothing about your own types, so a
+change to one of them that breaks stored trees is yours to track. To publish the JSON Schema, give
+it your own address: `buildA2uiProfileSchema(profile, { id: "https://…/page.schema.json" })`.
+
 ### Links and assets that do not exist
 
 The tree alone cannot show that it points at a deleted page. Pass what exists as `context`, and

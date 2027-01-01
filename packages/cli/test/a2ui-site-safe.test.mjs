@@ -134,6 +134,7 @@ test("an entry that leaves something open or contradictory stops the build", () 
     [{ rendering: undefined }, /"Hero" needs "rendering"/],
     [{ guidance: { use: "x", avoid: [] } }, /"Hero" needs "guidance"/],
     [{ children: undefined }, /"Hero" needs "children"/],
+    [{ props: { title: { type: "text" } } }, /"Hero\.title" is text without a "maxLength"/],
     [{ status: "planned" }, /"Hero" needs "status": "approved"/],
     [{ omit: ["animate"] }, /"Hero" has unknown key "omit"/],
     [{ props: { title: {} } }, /"Hero\.title" is open \(node\)/],
@@ -185,6 +186,59 @@ test("an entry that leaves something open or contradictory stops the build", () 
       message,
       JSON.stringify(extra),
     );
+});
+
+test("a host's own type is refused for the same reasons as a shipped block (#657)", async () => {
+  const core = await loadCore();
+  const text = { type: "text", maxLength: 9 };
+  const { guidance, rendering, parents } = hero();
+  const reason = (run) => {
+    try {
+      run();
+    } catch (error) {
+      return error.message.replace(/^.*?"(atlas:)?Hero/, '"Hero');
+    }
+    return undefined;
+  };
+  const host = (extra) =>
+    core.defineSiteProfile(core.SITE_SAFE_PROFILE, {
+      hostNamespace: "atlas:",
+      hostTypes: { "atlas:Hero": { guidance, rendering, parents, ...extra } },
+    });
+  for (const extra of [
+    { rendering: undefined },
+    { parents: undefined },
+    { parents: ["Nope"] },
+    { parents: ["AutoChart"] },
+    { guidance: { use: "x", avoid: [] } },
+    { props: { p: { type: "any" } } },
+    { props: { p: { type: "array" } } },
+    { props: { p: { type: "object" } } },
+    { props: { p: { type: "object", additionalProperties: text } } },
+    { props: { p: { type: "text" } } },
+    { props: { p: { type: "string", pattern: ".*" } } },
+    { props: { p: { type: "array", items: { type: "object", properties: { fill: text } } } } },
+    { props: { p: { type: "object", properties: { className: text } } } },
+    { props: { href: text } },
+    { props: { inkColor: text } },
+    { props: { children: text } },
+    { props: { p: { type: "string", enum: ["#ff0000"] } } },
+    { slots: { media: { accepts: ["AutoChart"] } } },
+    { slots: { media: { accepts: ["text"] } } },
+  ]) {
+    const shipped = reason(() => build({ Hero: hero({ slots: {}, props: {}, ...extra }) }));
+    assert.ok(shipped, JSON.stringify(extra));
+    assert.equal(
+      reason(() => host(extra)),
+      shipped,
+      JSON.stringify(extra),
+    );
+  }
+  assert.equal(host({ props: { p: text } }).components["atlas:Hero"].props.p.maxLength, 9);
+  assert.throws(
+    () => build({ "atlas:Hero": hero() }),
+    /a colon is reserved for a host's own types/,
+  );
 });
 
 test("brand-ui a2ui --profile site-safe: schema, catalog and validate", () => {
@@ -264,7 +318,8 @@ test("brand-ui a2ui --profile site-safe: schema, catalog and validate", () => {
   }
 });
 
-test("@elabs-ai/components-ai/a2ui/core runs in Node with nothing installed beside it", async () => {
+/** The React-free entry, bundled as a server would load it. */
+async function loadCore() {
   const { exports } = readJson("packages/ai/package.json");
   const entry = join("packages/ai", exports["./a2ui/core"].default);
   const result = await bundle({
@@ -282,7 +337,11 @@ test("@elabs-ai/components-ai/a2ui/core runs in Node with nothing installed besi
     [],
   );
   const code = result.outputFiles[0].text;
-  const core = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
+  return import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
+}
+
+test("@elabs-ai/components-ai/a2ui/core runs in Node with nothing installed beside it", async () => {
+  const core = await loadCore();
   const { components } = core.SITE_SAFE_PROFILE;
   const check = (root) => core.validateA2uiSurface({ ...STAMP, root }, components);
   assert.equal(check({ type: "Page" }).ok, true);
