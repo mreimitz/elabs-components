@@ -240,6 +240,30 @@ export interface ChartSpecHighlight {
   categories?: (string | number)[];
 }
 
+// View — #678
+/**
+ * The part of the x axis a chart shows (`ChartSpecView.window`).
+ *
+ * - `"time"`, for a time axis: ISO dates, both inclusive. A date without a time ("2024-03-01")
+ *   is that day in every time zone.
+ * - `"index"`, for bars and other categories, and for a time axis too: row numbers from 0,
+ *   `end` exclusive, counted in the order the chart draws its rows (after `sort` and `groupBy`).
+ *
+ * Reversed edges are swapped and a part outside the data is cut off. A window that fits
+ * nothing (outside the data, empty, or time on categories) shows the whole chart.
+ */
+export type ChartSpecWindow =
+  | { kind: "time"; from: string; to: string }
+  | { kind: "index"; start: number; end: number };
+
+/** What a chart is focused on (`ChartSpec.view`): plain JSON, so it can be stored. */
+export interface ChartSpecView {
+  /** The visible part of the x axis. Unset: all of it. */
+  window?: ChartSpecWindow;
+  /** The marks set apart. Replaces `ChartSpec.highlight` while set; `{}` highlights nothing. */
+  highlight?: ChartSpecHighlight;
+}
+
 export interface ChartSpec {
   /**
    * The spec shape's version. Optional — an absent `version` reads as `1`,
@@ -620,6 +644,28 @@ export interface ChartSpec {
    * spec has a `title`; it does not say why they matter, so put the finding in the `title`.
    */
   highlight?: ChartSpecHighlight;
+
+  // View — #678
+  /**
+   * What the chart is focused on: a visible `window` of the x axis and the `highlight`ed
+   * marks, for one step of a walkthrough or a zoom a reader wants back. Honoured by `line`,
+   * `area`, `stream`, `bar`, `diverging-bar` and `dual-axis`; a `dual-axis` reads the window
+   * only.
+   *
+   * A changed `view` moves a mounted chart from the old window to the new one (at once under
+   * reduced motion). The value axis keeps fitting ALL rows, so steps can be compared.
+   *
+   * With `AutoChart onViewChange` the view is CONTROLLED: the chart shows what the spec says,
+   * and a reader's zoom is reported for the host to store. Without it the view is a start the
+   * reader can change, until the spec's `view` changes again.
+   *
+   * With both `highlight` and `view.highlight`, the one in `view` is used: `highlight` belongs
+   * to the chart, `view` to the moment. `view.highlight: {}` turns it off for one step.
+   *
+   * WHEN TO USE. To tell a story in steps over ONE chart ("focus on series B, 2024 to 2032"),
+   * or to restore what a reader saw. To leave rows out for good, filter `data`.
+   */
+  view?: ChartSpecView;
 
   // BarChart — RM-113
   /** `stacked: "diverging"`: the series centred on the zero line (a Likert "Neutral"). */

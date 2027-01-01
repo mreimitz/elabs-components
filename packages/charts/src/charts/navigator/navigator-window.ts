@@ -120,6 +120,17 @@ export function clampWindow(
   return { start, end };
 }
 
+/**
+ * The part of a window that lies inside `extent` (reversed edges are swapped), or `null` when
+ * nothing of it does: it is outside, empty or not a number. Unlike `clampWindow` it never
+ * moves or widens the window, so a stored range shows what it says (#678).
+ */
+export function windowInExtent(window: NumericWindow, extent: NumericExtent): NumericWindow | null {
+  const start = Math.max(Math.min(window.start, window.end), extent[0]);
+  const end = Math.min(Math.max(window.start, window.end), extent[1]);
+  return end > start ? { start, end } : null;
+}
+
 /** Move the window by `delta`, keeping its span, stopping at the extent. */
 export function shiftWindow(
   window: NumericWindow,

@@ -596,6 +596,12 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // `{series}` and `{categories}` are lists in the reader's language.
   "charts.highlight.marks": "Highlighted: {marks}.",
   "charts.highlight.marksIn": "Highlighted: {series} in {categories}.",
+  // ChartSpec.view (#678): which part of the data is in focus, in the chart's description and
+  // said once when the host moves to another view.
+  "charts.view.window": "Showing {start} to {end}.",
+  "charts.view.one": "Showing {item}.",
+  "charts.view.part": "Showing part of each panel.",
+  "charts.view.all": "Showing all data.",
   "charts.legend.label": "Chart legend",
   // ChartLegend `toggleControl="checkbox"`: the per-entry show/hide checkbox.
   "charts.legend.showItem": "Show {label}",

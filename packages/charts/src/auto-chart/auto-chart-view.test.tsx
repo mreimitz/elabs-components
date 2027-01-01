@@ -2,7 +2,7 @@
  * `ChartSpec.view` and `AutoChart onViewChange` (#678): a stored window and highlight, moving
  * between two of them on a mounted chart, and the round trip of what a reader zoomed to.
  */
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { type ReactNode, useState } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -74,7 +74,8 @@ vi.mock("../charts/chart-context", async (importOriginal) => {
         lines: { dataKey: string }[];
       };
       painted.all.push({
-        x: xScale.domain().map(Number),
+        // A bar chart's own x scale is unused and starts at the clock.
+        x: barScale ? undefined : xScale.domain().map(Number),
         y: yScale.domain(),
         bars: barScale?.domain(),
         panel: lines.map((line) => line.dataKey).join(),
@@ -277,6 +278,7 @@ describe("facets and still charts", () => {
     for (const spec of [
       { ...LINE, view: WINDOW },
       { ...BAR, view: ROWS },
+      { ...BAR, orientation: "horizontal" as const, view: ROWS },
     ]) {
       painted.all = [];
       const html = renderToStaticMarkup(
@@ -287,6 +289,7 @@ describe("facets and still charts", () => {
       if (spec.type === "line") expect(shown().x).toEqual(range("2024-01-05", "2024-01-20"));
       else expect(shown().bars).toHaveLength(5);
       expect(html).not.toContain("chart-zoom-controls");
+      expect(html).not.toContain("chart-navigator");
     }
   });
 });
@@ -428,7 +431,7 @@ describe("onViewChange", () => {
   it.each([...TIME_SPECS, ["bar", BAR], ["line over categories", { ...BAR, type: "line" }]] as [
     string,
     ChartSpec,
-  ][])("%s: a hand zoom comes back as the same picture", (_name, spec) => {
+  ][])("%s: a hand zoom comes back as the same picture", async (_name, spec) => {
     const log = vi.fn();
     const { container } = render(<Host spec={spec} log={log} />);
     press(container, "+");
@@ -436,12 +439,13 @@ describe("onViewChange", () => {
     expect(log).toHaveBeenCalledTimes(2);
     expect(tweens.held).toHaveLength(0);
     const live = shown();
-    const drawn = picture(container);
     const view = JSON.parse(JSON.stringify(log.mock.lastCall?.[0])) as ChartSpecView;
-    cleanup();
     const again = render(<AutoChart spec={{ ...spec, view }} />);
     expect(shown()).toEqual(live);
-    expect(picture(again.container)).toBe(drawn);
+    // Bars grow in on a clock of their own.
+    await waitFor(() => expect(picture(again.container)).toBe(picture(container)), {
+      timeout: 4000,
+    });
   });
 
   it("a wheel pinch reports once, when it ends", () => {
@@ -458,6 +462,8 @@ describe("onViewChange", () => {
     act(() => {
       fireEvent.wheel(figure(container), { ctrlKey: true, deltaY: -60, clientX: 280 });
     });
+    // The frame that draws the gesture, well before the wheel counts as quiet.
+    act(() => void vi.advanceTimersByTime(20));
     const moved = shown().x;
     expect(moved[1] - moved[0]).toBeLessThan(39 * 86_400_000);
     expect(log).not.toHaveBeenCalled();

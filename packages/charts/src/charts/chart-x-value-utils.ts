@@ -38,11 +38,16 @@ const DATE_ONLY = /^\d{4}(-\d{2}(-\d{2})?)?$/;
 export function parseDateValue(value: unknown): Date {
   if (value instanceof Date) return value;
   const date = new Date(value as string | number);
-  if (typeof value !== "string" || !DATE_ONLY.test(value)) return date;
+  if (!isDateOnly(value)) return date;
   const local = new Date(0);
   local.setFullYear(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
   local.setHours(0, 0, 0, 0);
   return local;
+}
+
+/** Whether `value` is a date text that names a day, a month or a year and no time. */
+export function isDateOnly(value: unknown): value is string {
+  return typeof value === "string" && DATE_ONLY.test(value);
 }
 
 /**

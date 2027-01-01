@@ -42,7 +42,12 @@ import { type ChartAnnotation } from "./annotations/annotation-types";
 import type { ChartAnalytic } from "./analytics/types"; // Analytics — RM-138
 import { useAnnotatedChart } from "./annotations/with-chart-annotations";
 import { useDefaultChartTooltip } from "./tooltip/default-chart-tooltip";
-import { ChartA11yLabel, type ChartA11yProps, useChartA11yContainerProps } from "./chart-a11y";
+import {
+  ChartA11yLabel,
+  type ChartA11yProps,
+  useChartA11yContainerProps,
+  useDescriptionWithNote,
+} from "./chart-a11y";
 import {
   applySeriesPalette,
   type ChartPalette,
@@ -838,7 +843,7 @@ const ComposedChartPlot = forwardRef<HTMLDivElement, ComposedChartPlotProps>(fun
     datapointLabel,
     maxInteractiveDatapoints,
     accessibleLabel,
-    accessibleDescription,
+    accessibleDescription: authoredDescription,
     hoverCategory,
     onHoverCategory,
     selectionStates,
@@ -867,6 +872,7 @@ const ComposedChartPlot = forwardRef<HTMLDivElement, ComposedChartPlotProps>(fun
   },
   forwardedRef,
 ) {
+  const accessibleDescription = useDescriptionWithNote(authoredDescription, accessibleLabel);
   const hoverLinked = hoverCategory !== undefined || onHoverCategory !== undefined;
   const internalRef = useRef<HTMLDivElement>(null);
   const margin = resolveChartMargin(marginProp, DEFAULT_CARTESIAN_MARGIN);

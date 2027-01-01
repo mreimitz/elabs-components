@@ -376,6 +376,15 @@ function appendSentence(text: string | undefined, note: string): string {
   return `${lead}${/[.!?…。]$/.test(lead) ? "" : "."} ${note}`;
 }
 
+/** An authored description with the {@link ChartDescriptionNoteContext} sentence after it. */
+export function useDescriptionWithNote(
+  description: string | undefined,
+  accessibleLabel: string | undefined,
+): string | undefined {
+  const note = use(ChartDescriptionNoteContext);
+  return note && (accessibleLabel || description) ? appendSentence(description, note) : description;
+}
+
 /**
  * The chart's description: the caller's `accessibleDescription`, else — on a
  * labelled chart (`role="figure"`) — the enclosing frame's `altText`, else the
@@ -390,7 +399,6 @@ export function useChartAutoSummary(
   const { locale } = useLocale();
   const { accessibleLabel, accessibleDescription, data, children, xDataKey, graph } = input;
   const frameAltText = use(ChartFrameAltTextContext);
-  const note = use(ChartDescriptionNoteContext);
   const authored = accessibleDescription || (accessibleLabel ? frameAltText : undefined);
   const wanted = Boolean(accessibleLabel) && !authored;
   const summary = useMemo(() => {
@@ -422,5 +430,5 @@ export function useChartAutoSummary(
     });
   }, [wanted, data, kind, children, xDataKey, locale, graph]);
   const description = authored || summary;
-  return note && (accessibleLabel || description) ? appendSentence(description, note) : description;
+  return useDescriptionWithNote(description, accessibleLabel);
 }
