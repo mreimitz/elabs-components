@@ -9503,6 +9503,12 @@
             "optional": true,
             "type": "ChartSelectionIntentHandler",
             "description": "Selection intents from the gestures `spec.selection.gestures` enables (RM-145, ADR 0040 §3) — on bar, line, area, scatter, heatmap and the distribution families. With `spec.selection` unset nothing mounts."
+          },
+          {
+            "name": "onViewChange",
+            "optional": true,
+            "type": "(view: ChartSpecView) => void",
+            "description": "Called when the reader changes what the chart shows, once per zoom or pan when it ends, with the whole `view` to store: put it in `spec.view` and the chart draws the same picture again, also after `JSON.stringify`. Back at all of the data the view has no `window`. Setting it makes the view CONTROLLED: the chart always shows `spec.view`, so a host that does not store the report puts the reader back. Without it `spec.view` is a start the reader can change, and the chart moves again when `spec.view` changes. Never called for a change the host made, so storing every report does not loop. Highlight is not changed by any gesture; it comes back as it was given."
           }
         ],
         "variants": null,
@@ -9744,6 +9750,11 @@
         "id": "charts-autochart--bar-hatched-plan",
         "name": "Bar Hatched Plan",
         "description": "`fillStyle: \"hatch\"` marks numbers of another kind — here a plan beside the actuals."
+      },
+      {
+        "id": "charts-autochart--view-walkthrough",
+        "name": "View Walkthrough",
+        "description": "One chart told in three steps: a series, a time range, back to everything. Each step is a `spec.view`; the host keeps the view, so what you zoom to by hand (`+` and `-` on the focused chart, or a pinch) is stored the same way, as the JSON under the chart."
       }
     ],
     "block": null,

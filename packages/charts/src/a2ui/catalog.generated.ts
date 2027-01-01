@@ -2118,6 +2118,73 @@ export const CHARTS_A2UI_CATALOG_SCHEMA: ChartsA2uiCatalogSchema = {
               },
             },
           },
+          view: {
+            type: "object",
+            properties: {
+              window: {
+                type: "object",
+                anyOf: [
+                  {
+                    type: "object",
+                    properties: {
+                      kind: {
+                        type: "string",
+                        enum: ["time"],
+                      },
+                      from: {
+                        type: "string",
+                      },
+                      to: {
+                        type: "string",
+                      },
+                    },
+                    requiredProperties: ["kind", "from", "to"],
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      kind: {
+                        type: "string",
+                        enum: ["index"],
+                      },
+                      start: {
+                        type: "number",
+                      },
+                      end: {
+                        type: "number",
+                      },
+                    },
+                    requiredProperties: ["kind", "start", "end"],
+                  },
+                ],
+              },
+              highlight: {
+                type: "object",
+                properties: {
+                  series: {
+                    type: "array",
+                    items: {
+                      type: "string",
+                    },
+                  },
+                  categories: {
+                    type: "array",
+                    items: {
+                      type: "any",
+                      anyOf: [
+                        {
+                          type: "string",
+                        },
+                        {
+                          type: "number",
+                        },
+                      ],
+                    },
+                  },
+                },
+              },
+            },
+          },
           divergingCenter: {
             type: "string",
           },

@@ -2081,7 +2081,7 @@
     "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart.",
     "question": "",
     "block": null,
-    "stories": 47,
+    "stories": 48,
     "first": "charts-autochart--line-inferred",
     "featured": 0
   },

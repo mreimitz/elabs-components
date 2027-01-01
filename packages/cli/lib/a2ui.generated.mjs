@@ -4408,6 +4408,73 @@ var SITE_SAFE_PROFILE = {
                 },
               },
             },
+            view: {
+              type: "object",
+              properties: {
+                window: {
+                  type: "object",
+                  anyOf: [
+                    {
+                      type: "object",
+                      properties: {
+                        kind: {
+                          type: "string",
+                          enum: ["time"],
+                        },
+                        from: {
+                          type: "text",
+                        },
+                        to: {
+                          type: "text",
+                        },
+                      },
+                      requiredProperties: ["kind", "from", "to"],
+                    },
+                    {
+                      type: "object",
+                      properties: {
+                        kind: {
+                          type: "string",
+                          enum: ["index"],
+                        },
+                        start: {
+                          type: "number",
+                        },
+                        end: {
+                          type: "number",
+                        },
+                      },
+                      requiredProperties: ["kind", "start", "end"],
+                    },
+                  ],
+                },
+                highlight: {
+                  type: "object",
+                  properties: {
+                    series: {
+                      type: "array",
+                      items: {
+                        type: "text",
+                      },
+                    },
+                    categories: {
+                      type: "array",
+                      items: {
+                        type: "any",
+                        anyOf: [
+                          {
+                            type: "text",
+                          },
+                          {
+                            type: "number",
+                          },
+                        ],
+                      },
+                    },
+                  },
+                },
+              },
+            },
             divergingCenter: {
               type: "text",
             },
@@ -11049,6 +11116,73 @@ var CHARTS_A2UI_CATALOG_SCHEMA = {
                       type: "number",
                     },
                   ],
+                },
+              },
+            },
+          },
+          view: {
+            type: "object",
+            properties: {
+              window: {
+                type: "object",
+                anyOf: [
+                  {
+                    type: "object",
+                    properties: {
+                      kind: {
+                        type: "string",
+                        enum: ["time"],
+                      },
+                      from: {
+                        type: "string",
+                      },
+                      to: {
+                        type: "string",
+                      },
+                    },
+                    requiredProperties: ["kind", "from", "to"],
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      kind: {
+                        type: "string",
+                        enum: ["index"],
+                      },
+                      start: {
+                        type: "number",
+                      },
+                      end: {
+                        type: "number",
+                      },
+                    },
+                    requiredProperties: ["kind", "start", "end"],
+                  },
+                ],
+              },
+              highlight: {
+                type: "object",
+                properties: {
+                  series: {
+                    type: "array",
+                    items: {
+                      type: "string",
+                    },
+                  },
+                  categories: {
+                    type: "array",
+                    items: {
+                      type: "any",
+                      anyOf: [
+                        {
+                          type: "string",
+                        },
+                        {
+                          type: "number",
+                        },
+                      ],
+                    },
+                  },
                 },
               },
             },
