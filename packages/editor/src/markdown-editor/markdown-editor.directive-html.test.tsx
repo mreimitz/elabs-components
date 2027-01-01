@@ -5,9 +5,10 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import type { DirectiveViewProps } from "./custom-directive-view";
 import type * as HeadingIds from "./heading-ids";
 import { MarkdownEditor, type MarkdownEditorHandle } from "./markdown-editor";
+import { waitForPendingMilkdownTeardown } from "./milkdown-react/use-get-editor";
 import { MarkdownWorkspace, type MarkdownWorkspaceHandle } from "../markdown-workspace";
 
-vi.mock("monaco-editor", () => ({ editor: {} }));
+vi.mock("monaco-editor", () => ({ editor: {}, KeyMod: {}, KeyCode: {} }));
 
 // Content the parser cannot build, which no markdown produces today: "throws!"
 // becomes a node nothing handles, "drops!" bare text where only blocks fit, and
@@ -33,8 +34,9 @@ vi.mock("./heading-ids", async (importOriginal) => {
   return { ...actual, headingIdPlugins: [...actual.headingIdPlugins, ...unbuildable] };
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await waitForPendingMilkdownTeardown();
   vi.restoreAllMocks();
 });
 

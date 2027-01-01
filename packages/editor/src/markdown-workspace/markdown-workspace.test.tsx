@@ -560,7 +560,12 @@ const PANEL = ":::panel\nkeep me\n<div>hi</div>\n:::\n";
 // block around it. Blocks that still do not load: markdown-editor.directive-html.test.tsx.
 test.each([
   ["a container", `::::card\nbody\n\n${PANEL}::::\n\nend\n`],
-  ["a list", `- body\n\n${PANEL.replace(/^(?=.)/gm, "  ")}- two\n`],
+  // The editor spells an edited list its own way: `*`, and loose throughout.
+  [
+    "a list",
+    `- body\n\n${PANEL.replace(/^(?=.)/gm, "  ")}- two\n`,
+    `* Xbody\n\n${PANEL.replace(/^(?=.)/gm, "  ")}\n* two\n`,
+  ],
   [
     "a container with a <br>",
     `:::::card\nbody\n\n::::note\nkeep me\n\n<div>hi</div>\n::::\n\n::::note\na<br>b\n::::\n:::::\n`,
