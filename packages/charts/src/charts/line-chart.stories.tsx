@@ -55,6 +55,54 @@ export const Default: Story = {
   ),
 };
 
+/** Quiet days, then a peak far above them. */
+const lateSpikeData = Array.from({ length: 24 }, (_, day) => ({
+  date: new Date(2024, 0, day + 1),
+  users: day < 12 ? 10 + (day % 4) : 900 - Math.abs(day - 17) * 60,
+}));
+
+const valueLabels = (root: HTMLElement) =>
+  Array.from(root.querySelectorAll('[data-slot="y-axis"] span')).map((n) => n.textContent ?? "");
+
+/**
+ * Zooming (pinch, Ctrl + wheel, `+` and `0`) moves the x axis only. The value
+ * axis keeps the range of all rows, so no pan can push the line off the plot.
+ */
+export const ZoomKeepsTheValueAxis: Story = {
+  render: () => (
+    <div className="h-72 w-full max-w-[560px]">
+      <LineChart
+        accessibleLabel="Users per day"
+        animationDuration={0}
+        aspectRatio={undefined}
+        data={lateSpikeData}
+      >
+        <Grid horizontal />
+        <Line dataKey="users" stroke="var(--chart-1)" />
+        <XAxis />
+        <YAxis />
+        <ChartTooltip />
+      </LineChart>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(valueLabels(canvasElement).length).toBeGreaterThan(2));
+    const before = valueLabels(canvasElement);
+    const root = canvasElement.querySelector<HTMLElement>("[data-chart-breakpoint]")!;
+    root.focus();
+    await userEvent.keyboard("++");
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-slot="chart-zoom-controls"]')).not.toBeNull(),
+    );
+    // Longer than the axis tween, so a move would show.
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    await expect(valueLabels(canvasElement)).toEqual(before);
+    root.focus();
+    await userEvent.keyboard("0");
+    await expect(valueLabels(canvasElement)).toEqual(before);
+  },
+};
+
 /**
  * A labelled threshold on the series’ own y-scale — a target, a budget, an
  * SLA. Drawn in `--chart-foreground` with a dash (meaning, not gridline) and a

@@ -294,6 +294,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                 "heatmap",
                 "histogram",
                 "line",
+                "parallel",
                 "pie",
                 "radar",
                 "scatter",

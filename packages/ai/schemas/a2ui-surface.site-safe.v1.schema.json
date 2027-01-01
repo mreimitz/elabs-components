@@ -395,6 +395,7 @@
                     "heatmap",
                     "histogram",
                     "line",
+                    "parallel",
                     "pie",
                     "radar",
                     "scatter",

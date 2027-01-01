@@ -57,7 +57,11 @@ import {
 } from "./contract";
 import { resetWarnOnce } from "@elabs-ai/components-ui/definition";
 import { CHART_DEFINITIONS } from "../definitions/registry";
-import { CHART_SPEC_PALETTES, CHART_TYPES } from "../auto-chart/infer-chart-type";
+import {
+  CHART_SPEC_PALETTES,
+  CHART_TYPES,
+  STRUCTURED_CHART_TYPES,
+} from "../auto-chart/infer-chart-type";
 import { validateChartSpec } from "../auto-chart/validate-chart-spec";
 import type {
   AreaChartProps,
@@ -446,7 +450,7 @@ describe("TreeChart double — a membership tree, no values", () => {
 describe("AutoChart's spec contract", () => {
   it("throws for a `type` outside the ChartType union", () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the whole point
-    const outsideTheUnion = "sankey" as any;
+    const outsideTheUnion = "chord" as any;
     expect(() =>
       render(
         <AutoChart
@@ -454,6 +458,18 @@ describe("AutoChart's spec contract", () => {
         />,
       ),
     ).toThrow(/"type" must be one of/);
+  });
+
+  it("takes a sound structured spec and names the field of a broken one (#681)", () => {
+    const sankey = (target: string) => ({
+      type: "sankey" as const,
+      nodes: [{ id: "a" }, { id: "b" }],
+      links: [{ source: "a", target, value: 1 }],
+    });
+    expect(() => render(<AutoChart spec={sankey("b")} />)).not.toThrow();
+    expect(() => render(<AutoChart spec={sankey("c")} />)).toThrow(
+      /prop "spec\.links\[0\]\.target".*received: "c"/,
+    );
   });
 
   it("throws when a declared series names a column no row has", () => {
@@ -566,7 +582,7 @@ describe("AutoChart's spec contract", () => {
 // `CHART_TYPES`/`CHART_SPEC_PALETTES` — the wording around the list is
 // pinned, the list's OWN membership is allowed to legitimately grow.
 describe("assertChartSpecContract — message/prop/received (pinned against base e5f37e50)", () => {
-  const typeList = CHART_TYPES.join(" | ");
+  const typeList = [...CHART_TYPES, ...STRUCTURED_CHART_TYPES].join(" | ");
   const paletteList = CHART_SPEC_PALETTES.join(" | ");
 
   const cases: Array<{

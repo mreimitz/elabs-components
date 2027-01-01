@@ -31,6 +31,24 @@ export type {
   ChartSpecPieLabels,
 } from "./chart-spec";
 
+// Structured specs (sankey, network, tree) — #681
+export type {
+  AnyChartSpec,
+  AnyChartType,
+  NetworkChartSpec,
+  NetworkSpecLink,
+  NetworkSpecNode,
+  SankeyChartSpec,
+  SankeySpecLink,
+  SankeySpecNode,
+  StructuredChartSpec,
+  StructuredChartSpecBase,
+  StructuredChartType,
+  TreeChartSpec,
+} from "./chart-spec";
+
+export { preloadStructuredCharts } from "./structured-chart-loader";
+
 // Inference utilities (useful for pre-validation, debug panels or testing)
 export {
   CALENDAR_MIN_ROWS,
@@ -43,9 +61,12 @@ export {
   isChartSpecPalette,
   isChartType,
   isNumericField,
+  isStructuredChartSpec,
+  isStructuredChartType,
   isTemporalField,
   readsAsBeforeAfterPair,
   STRIP_MAX_ROWS_PER_GROUP,
+  STRUCTURED_CHART_TYPES,
 } from "./infer-chart-type";
 
 // Spec validation — never throws; see `../test/contract.ts`'s

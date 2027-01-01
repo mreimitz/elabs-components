@@ -232,6 +232,42 @@ describe("AreaBand against a target (#680)", () => {
     warn.mockRestore();
   });
 
+  it("keeps the target on the axis when it moves, and through a zoom", () => {
+    const day = (n: number) => new Date(2026, 0, n);
+    const data = [5, 15, 8, 6, 12].map((v, i) => ({ day: day(i + 1), v }));
+    const chart = (target: number, xDomain?: [Date, Date]) => (
+      <LineChart data={data} xDataKey="day" xDomain={xDomain} yDomainTween={false}>
+        <AreaBand fill="var(--chart-1)" from={target} highKey="v" negativeFill="var(--chart-2)" />
+        <ReferenceLine value={target} />
+        <Line dataKey="v" />
+      </LineChart>
+    );
+    const { container, rerender } = render(chart(40));
+    const settle = () => act(() => void vi.advanceTimersByTime(2000));
+    settle();
+    // A reference line draws only inside the axis, so it shows the axis the reader sees.
+    const ruleY = () =>
+      Number(
+        container.querySelector('[data-slot="chart-reference-line"] line')?.getAttribute("y1"),
+      );
+    const edgeY = () =>
+      Number(container.querySelector('clipPath[id^="area-band-below"] rect')?.getAttribute("y"));
+    const check = () => {
+      expect(edgeY()).toBeGreaterThan(0);
+      expect(edgeY()).toBeCloseTo(ruleY(), 3);
+    };
+    check();
+    rerender(chart(900));
+    settle();
+    check();
+    rerender(chart(900, [day(2), day(4)]));
+    settle();
+    check();
+    rerender(chart(40, [day(2), day(4)]));
+    settle();
+    check();
+  });
+
   it("hatches the lower side, so the two read apart without colour", () => {
     const root = draw(rowsOf([5, 15]), parts(10, "linear"));
     const paint = (name: "above" | "below") =>

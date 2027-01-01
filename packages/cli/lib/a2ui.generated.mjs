@@ -2521,6 +2521,7 @@ var SITE_SAFE_PROFILE = {
                 "heatmap",
                 "histogram",
                 "line",
+                "parallel",
                 "pie",
                 "radar",
                 "scatter",
@@ -9106,87 +9107,2055 @@ var CHARTS_A2UI_CATALOG_SCHEMA = {
       spec: {
         type: "object",
         required: true,
-        description: `{ data: row[], x: string, series: string[] | { key, label?, tone?: series-1..series-12|positive|negative|neutral (a named theme role; a free colour is refused; negative is also hatched, dashed or a diamond), axis?: left|right, mark?: line|area|column, fillStyle?: solid|hatch (bar, diverging-bar and dual-axis columns: hatch a forecast or a plan) }[] (type: "dual-axis" only: default axis left, mark line; needs \u22651 line series; a column may sit on either axis), type?: line|area|bar|pie|scatter|radar|funnel|candlestick|heatmap|calendar|waterfall|dumbbell|unit|treemap|histogram|box|strip|bump|stream|diverging-bar|dual-axis|choropleth, xType?: time|category|number, y2?, axes?: { y2?: { align?: independent|ticks, proportional?: boolean, zero?: both|auto } } (type: "dual-axis" only, right axis vs left; default align ticks, zero auto), group?, title?, description?, stacked?: boolean|percent|diverging, orientation?: vertical|horizontal, donut?, legend?: boolean | { position?: top|bottom|left|right|none, layout?: row|stack|split, interactive?: hover|toggle|none (default hover: hovering an item dims the other series; toggle: items hide/show a series), values?: boolean (show each item's value), title?: string } (default: shown when 2+ series are not all end-labelled; candlestick: only when asked), valueFormat?: number|compact|currency|percent, currency?, palette?: mono|sequential|categorical, emphasis?: analytical|editorial, kind?: steps|records|ranking|change (change: a two-measure spec reads as a before/after move, for dumbbell), nulls?: gap|zero|connect (line/area/stream non-numeric sample, default gap), curve?: linear|monotone|natural|step|step-before|step-after (line/area/stream, default monotone), symbols?: { placement?: all|ends|first|last, shape?: circle|square|triangle|diamond|cross|star|plus|hexagon, style?: filled|hollow, size? } (line/area/stream point markers), size?: { key, range?: [lo,hi] } (scatter bubble size), shapeBy?: { key, shapes?: marker-shape[] } (scatter shape by category), trend?: linear|log (scatter trend line), shapes?: [{ kind: line|path, \u2026 }] (scatter reference lines/areas), variant?: dumbbell|slope|arrow|dots (dumbbell only, default dumbbell), valueKeys?: string[] (dumbbell variant dots only: one dot per key, in order, and one legend entry each; default the two measures), delta?: { show, mode: absolute|percent } (dumbbell delta label), groupSmall?: { threshold?, max?, label? } (pie: fold small slices into an Other slice), half?: boolean (pie half-donut, default false), labels?: { series?: end|key|none, values?: { placement: first|last|all|peaks, count?, minGap?, outline?, matchColor?, format? } (line/area/bar/diverging-bar), points?: { key, mode?: auto|all, priorityKey? }, slices?: { placement?: inside|outside|none, show: (label|value|percent)[], matchColor?, minAngle? }, comparison?: value|difference|none } (label engine), annotations?: [{ kind: text|range|line|row, \u2026 }] (notes, bands, reference lines, row notes in data units), analytics?: [{ kind: line|band|trend|window|forecast|errorBars, of?: series|all, \u2026 }] (computed overlays \u2014 line: { value: mean|median|min|max|sum|number|{ percentile }|{ stddev, around? }, axis?: x|y, label?: none|value|computation|text, ifOverflow?: clip|extend }; band: { from, to } | { spread: { percentiles: [lo,hi] }|{ stddev }|{ ci } }; trend: { model?: linear|log|exp|pow|{ poly: 2..6 }|{ loess }, ci?, extent?: data|domain }; window: { k, reduce?: mean|median|sum|min|max|ewm, replace? }; forecast: { horizon, season?, interval? }; errorBars: { low: field|{ percent }, high?, band? }), selection?: { gestures: (range|rect|lasso|radial)[], confirm?: immediate|explicit, field? } (bar/line/area/scatter/heatmap/histogram/box/strip selection gestures with a toolbar \u2014 a bar chart with range and lasso selection is { gestures: [range, lasso] }; explicit previews until the reader confirms; intents arrive as the selectionIntent event), highlight?: { series?: string[], categories?: (string|number)[] } (the marks the chart is about keep their paint, the rest step back; bar/diverging-bar read both lists, line/area/stream read series), divergingCenter?: string (neutral series when stacked is diverging), sort?: asc|desc|none|{by,dir} (bar) | start|end|delta|deltaPercent|data|label|none (dumbbell) | desc|none (pie) | data|increasesFirst|decreasesFirst (waterfall, default data), groupBy?: string (bar/dumbbell row grouping; waterfall: a subtotal after each group), colorBy?: { key, scale?: categorical|sequential|diverging, steps? } (bar per-bar / scatter per-point colour), overlays?: [{ kind: value|range, \u2026 }] (bar value markers, range spans), comparison?: { key, label? } (bar muted prior-period column), notes?: string (italic notes under an enclosing ChartFrame), byline?: { kind?: chart|map|table, author } (ChartFrame footer: kind + author), source?: string | { name, href? } (ChartFrame footer attribution), altText?: string (image text alternative, default: description), tooltip?: { variant?: rows|table|inline, focus?: boolean, pin?: boolean } (forwarded to ChartTooltip, default rows), facet?: { by: string | { series: true }, columns?, scales?: { y?: shared|independent, rangeRounding? }, sort?: start|end|delta|deltaPercent|range|title|data, baseline?: { key } | { series }, panelHeight? } (line/area/bar/pie small multiples), dataFormat?: differences|runningTotals (waterfall only, default differences), zoomToDifferences?: boolean (waterfall only, default false), scrollbar?: miniChart|bar|auto|none (bar/diverging-bar/heatmap/calendar and line/area on a category x: an overview strip that scrolls the categories; default none, or auto when maxVisibleItems is set), maxVisibleItems?: number (categories shown at once, the rest scroll behind the strip and the value axis keeps the full domain; for > 30 categories set maxVisibleItems), geo?: GeoJSON FeatureCollection | world|us-states (type: "choropleth" only: the map \u2014 a bundled fixture name, or inline GeoJSON), match?: { row, feature } (type: "choropleth" only: joins a data row to a region \u2014 row[row] === feature.properties[feature]), scale?: { key?, type: continuous|stepped, method?, steps?, domain?, palette? } (type: "choropleth" only: the colour scale; key defaults to the first series key) }`,
-        properties: {
-          version: {
-            type: "number",
-            enum: [1],
-          },
-          type: {
-            type: "string",
-            enum: [
-              "area",
-              "bar",
-              "box",
-              "bump",
-              "calendar",
-              "candlestick",
-              "choropleth",
-              "diverging-bar",
-              "dual-axis",
-              "dumbbell",
-              "funnel",
-              "heatmap",
-              "histogram",
-              "line",
-              "pie",
-              "radar",
-              "scatter",
-              "stream",
-              "strip",
-              "treemap",
-              "unit",
-              "waterfall",
-            ],
-          },
-          data: {
-            type: "array",
-            items: {
-              type: "object",
-              additionalProperties: {
+        description: `{ data: row[], x: string, series: string[] | { key, label?, tone?: series-1..series-12|positive|negative|neutral (a named theme role; a free colour is refused; negative is also hatched, dashed or a diamond), axis?: left|right, mark?: line|area|column, fillStyle?: solid|hatch (bar, diverging-bar and dual-axis columns: hatch a forecast or a plan) }[] (type: "dual-axis" only: default axis left, mark line; needs \u22651 line series; a column may sit on either axis), type?: line|area|bar|pie|scatter|radar|funnel|candlestick|heatmap|calendar|waterfall|dumbbell|unit|treemap|histogram|box|strip|bump|stream|diverging-bar|dual-axis|choropleth|parallel|sankey|network|tree (name parallel, sankey, network and tree yourself, they are never picked for you; parallel: x is the entity, 3 to 6 series are the axes; sankey, network and tree take the shapes at the end instead of data/x/series), xType?: time|category|number, y2?, axes?: { y2?: { align?: independent|ticks, proportional?: boolean, zero?: both|auto } } (type: "dual-axis" only, right axis vs left; default align ticks, zero auto), group?, title?, description?, stacked?: boolean|percent|diverging, orientation?: vertical|horizontal, donut?, legend?: boolean | { position?: top|bottom|left|right|none, layout?: row|stack|split, interactive?: hover|toggle|none (default hover: hovering an item dims the other series; toggle: items hide/show a series), values?: boolean (show each item's value), title?: string } (default: shown when 2+ series are not all end-labelled; candlestick: only when asked), valueFormat?: number|compact|currency|percent, currency?, palette?: mono|sequential|categorical, emphasis?: analytical|editorial, kind?: steps|records|ranking|change (change: a two-measure spec reads as a before/after move, for dumbbell), nulls?: gap|zero|connect (line/area/stream non-numeric sample, default gap), curve?: linear|monotone|natural|step|step-before|step-after (line/area/stream, default monotone), symbols?: { placement?: all|ends|first|last, shape?: circle|square|triangle|diamond|cross|star|plus|hexagon, style?: filled|hollow, size? } (line/area/stream point markers), size?: { key, range?: [lo,hi] } (scatter bubble size), shapeBy?: { key, shapes?: marker-shape[] } (scatter shape by category), trend?: linear|log (scatter trend line), shapes?: [{ kind: line|path, \u2026 }] (scatter reference lines/areas), variant?: dumbbell|slope|arrow|dots (dumbbell only, default dumbbell), valueKeys?: string[] (dumbbell variant dots only: one dot per key, in order, and one legend entry each; default the two measures), delta?: { show, mode: absolute|percent } (dumbbell delta label), groupSmall?: { threshold?, max?, label? } (pie: fold small slices into an Other slice), half?: boolean (pie half-donut, default false), labels?: { series?: end|key|none, values?: { placement: first|last|all|peaks, count?, minGap?, outline?, matchColor?, format? } (line/area/bar/diverging-bar), points?: { key, mode?: auto|all, priorityKey? }, slices?: { placement?: inside|outside|none, show: (label|value|percent)[], matchColor?, minAngle? }, comparison?: value|difference|none } (label engine), annotations?: [{ kind: text|range|line|row, \u2026 }] (notes, bands, reference lines, row notes in data units), analytics?: [{ kind: line|band|trend|window|forecast|errorBars, of?: series|all, \u2026 }] (computed overlays \u2014 line: { value: mean|median|min|max|sum|number|{ percentile }|{ stddev, around? }, axis?: x|y, label?: none|value|computation|text, ifOverflow?: clip|extend }; band: { from, to } | { spread: { percentiles: [lo,hi] }|{ stddev }|{ ci } }; trend: { model?: linear|log|exp|pow|{ poly: 2..6 }|{ loess }, ci?, extent?: data|domain }; window: { k, reduce?: mean|median|sum|min|max|ewm, replace? }; forecast: { horizon, season?, interval? }; errorBars: { low: field|{ percent }, high?, band? }), selection?: { gestures: (range|rect|lasso|radial)[], confirm?: immediate|explicit, field? } (bar/line/area/scatter/heatmap/histogram/box/strip selection gestures with a toolbar \u2014 a bar chart with range and lasso selection is { gestures: [range, lasso] }; explicit previews until the reader confirms; intents arrive as the selectionIntent event), highlight?: { series?: string[], categories?: (string|number)[] } (the marks the chart is about keep their paint, the rest step back; bar/diverging-bar read both lists, line/area/stream read series), divergingCenter?: string (neutral series when stacked is diverging), fillBetween?: { series: string, to: number | { series: string }, above?: tone, below?: tone, label? }[] (line and unstacked area: shades a series against a target or another series, above and below in different tones, one side hatched), sort?: asc|desc|none|{by,dir} (bar) | start|end|delta|deltaPercent|data|label|none (dumbbell) | desc|none (pie) | data|increasesFirst|decreasesFirst (waterfall, default data), groupBy?: string (bar/dumbbell row grouping; waterfall: a subtotal after each group), colorBy?: { key, scale?: categorical|sequential|diverging, steps? } (bar per-bar / scatter per-point colour), overlays?: [{ kind: value|range, \u2026 }] (bar value markers, range spans), comparison?: { key, label? } (bar muted prior-period column), notes?: string (italic notes under an enclosing ChartFrame), byline?: { kind?: chart|map|table, author } (ChartFrame footer: kind + author), source?: string | { name, href? } (ChartFrame footer attribution), altText?: string (image text alternative, default: description), tooltip?: { variant?: rows|table|inline, focus?: boolean, pin?: boolean } (forwarded to ChartTooltip, default rows), facet?: { by: string | { series: true }, columns?, scales?: { y?: shared|independent, rangeRounding? }, sort?: start|end|delta|deltaPercent|range|title|data, baseline?: { key } | { series }, panelHeight? } (line/area/bar/pie small multiples), dataFormat?: differences|runningTotals (waterfall only, default differences), zoomToDifferences?: boolean (waterfall only, default false), scrollbar?: miniChart|bar|auto|none (bar/diverging-bar/heatmap/calendar and line/area on a category x: an overview strip that scrolls the categories; default none, or auto when maxVisibleItems is set), maxVisibleItems?: number (categories shown at once, the rest scroll behind the strip and the value axis keeps the full domain; for > 30 categories set maxVisibleItems), geo?: GeoJSON FeatureCollection | world|us-states (type: "choropleth" only: the map \u2014 a bundled fixture name, or inline GeoJSON), match?: { row, feature } (type: "choropleth" only: joins a data row to a region \u2014 row[row] === feature.properties[feature]), scale?: { key?, type: continuous|stepped, method?, steps?, domain?, palette? } (type: "choropleth" only: the colour scale; key defaults to the first series key) } \u2014 or, for connections: { type: sankey, nodes: { id, label? }[], links: { source, target, value }[] (node ids; value \u2265 0; no loops; at most 200 nodes, 400 links), valueFormat?, currency? } | { type: network, nodes: { id, label?, value?, group? }[], links: { source, target, value? }[] (node ids; loops are fine), layout?: force|circular|arc (default force: at most 100 nodes, 300 links; circular and arc: 500 and 1000), valueFormat? } | { type: tree, data: row[], idKey, parentKey (empty on the one root row), labelKey? (at most 1000 rows, 200 levels) }; each also takes title?, description?, altText?, notes?, byline?, source?`,
+        anyOf: [
+          {
+            type: "object",
+            properties: {
+              version: {
+                type: "number",
+                enum: [1],
+              },
+              type: {
+                type: "string",
+                enum: [
+                  "area",
+                  "bar",
+                  "box",
+                  "bump",
+                  "calendar",
+                  "candlestick",
+                  "choropleth",
+                  "diverging-bar",
+                  "dual-axis",
+                  "dumbbell",
+                  "funnel",
+                  "heatmap",
+                  "histogram",
+                  "line",
+                  "parallel",
+                  "pie",
+                  "radar",
+                  "scatter",
+                  "stream",
+                  "strip",
+                  "treemap",
+                  "unit",
+                  "waterfall",
+                ],
+              },
+              data: {
+                type: "array",
+                items: {
+                  type: "object",
+                  additionalProperties: {
+                    type: "any",
+                    anyOf: [
+                      {
+                        type: "string",
+                      },
+                      {
+                        type: "number",
+                      },
+                      {
+                        type: "boolean",
+                      },
+                      {
+                        type: "null",
+                      },
+                    ],
+                  },
+                },
+              },
+              x: {
+                type: "string",
+              },
+              xType: {
+                type: "string",
+                enum: ["category", "number", "time"],
+              },
+              series: {
+                type: "array",
+                items: {
+                  type: "any",
+                  anyOf: [
+                    {
+                      type: "string",
+                    },
+                    {
+                      type: "object",
+                      properties: {
+                        key: {
+                          type: "string",
+                        },
+                        label: {
+                          type: "string",
+                        },
+                        tone: {
+                          type: "string",
+                          enum: [
+                            "negative",
+                            "neutral",
+                            "positive",
+                            "series-1",
+                            "series-10",
+                            "series-11",
+                            "series-12",
+                            "series-2",
+                            "series-3",
+                            "series-4",
+                            "series-5",
+                            "series-6",
+                            "series-7",
+                            "series-8",
+                            "series-9",
+                          ],
+                        },
+                        fillStyle: {
+                          type: "string",
+                          enum: ["hatch", "solid"],
+                        },
+                        color: {
+                          type: "string",
+                          pattern: "^var\\(--chart-(?:[1-9]|1[0-2])\\)$",
+                          deprecated: true,
+                          description:
+                            'Deprecated \u2014 name a theme role in `tone` ("series-3", "positive"), or leave it out: series take the theme\'s chart colours in order. Until 7.0.0 a theme token such as `var(--chart-2)` is still read; a colour value is refused.',
+                        },
+                        axis: {
+                          type: "string",
+                          enum: ["left", "right"],
+                        },
+                        mark: {
+                          type: "string",
+                          enum: ["area", "column", "line"],
+                        },
+                      },
+                      requiredProperties: ["key"],
+                    },
+                  ],
+                },
+              },
+              y2: {
+                type: "string",
+              },
+              group: {
+                type: "string",
+              },
+              hierarchy: {
+                type: "object",
+                properties: {
+                  name: {
+                    type: "string",
+                  },
+                  value: {
+                    type: "number",
+                  },
+                  children: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      properties: {
+                        name: {
+                          type: "string",
+                        },
+                        value: {
+                          type: "number",
+                        },
+                        children: {
+                          type: "array",
+                          items: {
+                            type: "object",
+                            properties: {
+                              name: {
+                                type: "string",
+                              },
+                              value: {
+                                type: "number",
+                              },
+                              children: {
+                                type: "array",
+                                items: {
+                                  type: "object",
+                                  properties: {
+                                    name: {
+                                      type: "string",
+                                    },
+                                    value: {
+                                      type: "number",
+                                    },
+                                    children: {
+                                      type: "array",
+                                      items: {
+                                        type: "object",
+                                        properties: {
+                                          name: {
+                                            type: "string",
+                                          },
+                                          value: {
+                                            type: "number",
+                                          },
+                                          children: {
+                                            type: "array",
+                                            items: {
+                                              type: "object",
+                                              properties: {
+                                                name: {
+                                                  type: "string",
+                                                },
+                                                value: {
+                                                  type: "number",
+                                                },
+                                                children: {
+                                                  type: "array",
+                                                  items: {
+                                                    type: "object",
+                                                    properties: {
+                                                      name: {
+                                                        type: "string",
+                                                      },
+                                                      value: {
+                                                        type: "number",
+                                                      },
+                                                      children: {
+                                                        type: "array",
+                                                        items: {
+                                                          type: "object",
+                                                          properties: {
+                                                            name: {
+                                                              type: "string",
+                                                            },
+                                                            value: {
+                                                              type: "number",
+                                                            },
+                                                          },
+                                                          requiredProperties: ["name"],
+                                                        },
+                                                      },
+                                                    },
+                                                    requiredProperties: ["name"],
+                                                  },
+                                                },
+                                              },
+                                              requiredProperties: ["name"],
+                                            },
+                                          },
+                                        },
+                                        requiredProperties: ["name"],
+                                      },
+                                    },
+                                  },
+                                  requiredProperties: ["name"],
+                                },
+                              },
+                            },
+                            requiredProperties: ["name"],
+                          },
+                        },
+                      },
+                      requiredProperties: ["name"],
+                    },
+                  },
+                },
+                requiredProperties: ["name"],
+              },
+              palette: {
+                type: "string",
+                enum: ["categorical", "mono", "sequential"],
+              },
+              kind: {
+                type: "string",
+                enum: ["change", "ranking", "records", "steps"],
+              },
+              emphasis: {
+                type: "string",
+                enum: ["analytical", "editorial"],
+              },
+              title: {
+                type: "string",
+              },
+              description: {
+                type: "string",
+              },
+              stacked: {
                 type: "any",
                 anyOf: [
                   {
                     type: "string",
-                  },
-                  {
-                    type: "number",
+                    enum: ["diverging", "percent"],
                   },
                   {
                     type: "boolean",
                   },
+                ],
+              },
+              nulls: {
+                type: "string",
+                enum: ["connect", "gap", "zero"],
+              },
+              curve: {
+                type: "string",
+                enum: ["linear", "monotone", "natural", "step", "step-after", "step-before"],
+              },
+              symbols: {
+                type: "object",
+                anyOf: [
                   {
-                    type: "null",
+                    type: "object",
+                    properties: {
+                      placement: {
+                        type: "string",
+                        enum: ["all", "ends", "first", "last"],
+                      },
+                      shape: {
+                        type: "string",
+                        enum: [
+                          "circle",
+                          "cross",
+                          "diamond",
+                          "hexagon",
+                          "plus",
+                          "square",
+                          "star",
+                          "triangle",
+                        ],
+                      },
+                      style: {
+                        type: "string",
+                        enum: ["filled", "hollow"],
+                      },
+                      size: {
+                        type: "number",
+                      },
+                    },
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      key: {
+                        type: "string",
+                      },
+                      sizeKey: {
+                        type: "string",
+                      },
+                      shape: {
+                        type: "string",
+                        enum: [
+                          "circle",
+                          "cross",
+                          "diamond",
+                          "hexagon",
+                          "plus",
+                          "spike",
+                          "square",
+                          "star",
+                          "triangle",
+                        ],
+                      },
+                      colorBy: {
+                        type: "string",
+                      },
+                      maxSize: {
+                        type: "number",
+                      },
+                      points: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          properties: {
+                            lon: {
+                              type: "number",
+                            },
+                            lat: {
+                              type: "number",
+                            },
+                            name: {
+                              type: "string",
+                            },
+                          },
+                          requiredProperties: ["lon", "lat"],
+                          additionalProperties: {
+                            type: "any",
+                            anyOf: [
+                              {
+                                type: "string",
+                              },
+                              {
+                                type: "number",
+                              },
+                              {
+                                type: "boolean",
+                              },
+                              {
+                                type: "null",
+                              },
+                            ],
+                          },
+                        },
+                      },
+                    },
                   },
                 ],
               },
-            },
-          },
-          x: {
-            type: "string",
-          },
-          xType: {
-            type: "string",
-            enum: ["category", "number", "time"],
-          },
-          series: {
-            type: "array",
-            items: {
-              type: "any",
-              anyOf: [
-                {
+              orientation: {
+                type: "string",
+                enum: ["horizontal", "vertical"],
+              },
+              donut: {
+                type: "boolean",
+              },
+              legend: {
+                type: "any",
+                anyOf: [
+                  {
+                    type: "boolean",
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      position: {
+                        type: "any",
+                        anyOf: [
+                          {
+                            type: "string",
+                            enum: ["bottom", "left", "none", "right", "top"],
+                          },
+                          {
+                            type: "object",
+                            properties: {
+                              base: {
+                                type: "string",
+                                enum: ["bottom", "left", "none", "right", "top"],
+                              },
+                              medium: {
+                                type: "string",
+                                enum: ["bottom", "left", "none", "right", "top"],
+                              },
+                              narrow: {
+                                type: "string",
+                                enum: ["bottom", "left", "none", "right", "top"],
+                              },
+                            },
+                            requiredProperties: ["base"],
+                          },
+                        ],
+                      },
+                      layout: {
+                        type: "any",
+                        anyOf: [
+                          {
+                            type: "string",
+                            enum: ["row", "split", "stack"],
+                          },
+                          {
+                            type: "object",
+                            properties: {
+                              base: {
+                                type: "string",
+                                enum: ["row", "split", "stack"],
+                              },
+                              medium: {
+                                type: "string",
+                                enum: ["row", "split", "stack"],
+                              },
+                              narrow: {
+                                type: "string",
+                                enum: ["row", "split", "stack"],
+                              },
+                            },
+                            requiredProperties: ["base"],
+                          },
+                        ],
+                      },
+                      interactive: {
+                        type: "string",
+                        enum: ["hover", "none", "toggle"],
+                      },
+                      toggleControl: {
+                        type: "string",
+                        enum: ["checkbox", "item"],
+                      },
+                      values: {
+                        type: "boolean",
+                      },
+                      title: {
+                        type: "string",
+                      },
+                    },
+                  },
+                ],
+              },
+              valueFormat: {
+                type: "any",
+                anyOf: [
+                  {
+                    type: "string",
+                    enum: ["compact", "currency", "number", "percent"],
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      style: {
+                        type: "string",
+                        enum: ["currency", "number", "percent"],
+                      },
+                      decimals: {
+                        type: "number",
+                      },
+                      optionalDecimals: {
+                        type: "boolean",
+                      },
+                      abbreviate: {
+                        type: "any",
+                        anyOf: [
+                          {
+                            type: "string",
+                            enum: ["auto"],
+                          },
+                          {
+                            type: "boolean",
+                          },
+                        ],
+                      },
+                      sign: {
+                        type: "string",
+                        enum: ["always", "auto", "parens"],
+                      },
+                      prefix: {
+                        type: "string",
+                      },
+                      suffix: {
+                        type: "string",
+                      },
+                      grouping: {
+                        type: "boolean",
+                      },
+                      currency: {
+                        type: "string",
+                      },
+                    },
+                  },
+                ],
+              },
+              currency: {
+                type: "string",
+              },
+              axes: {
+                type: "object",
+                properties: {
+                  x: {
+                    type: "object",
+                    properties: {
+                      domain: {
+                        type: "array",
+                        items: {
+                          type: "any",
+                          anyOf: [
+                            {
+                              type: "string",
+                              enum: ["auto"],
+                            },
+                            {
+                              type: "number",
+                            },
+                          ],
+                        },
+                        minItems: 2,
+                        maxItems: 2,
+                      },
+                      ticks: {
+                        type: "array",
+                        items: {
+                          type: "any",
+                          anyOf: [
+                            {
+                              type: "string",
+                            },
+                            {
+                              type: "number",
+                            },
+                          ],
+                        },
+                      },
+                      scale: {
+                        type: "string",
+                        enum: ["linear", "log", "sqrt"],
+                      },
+                      title: {
+                        type: "string",
+                      },
+                      titlePlacement: {
+                        type: "string",
+                        enum: ["inside", "outside"],
+                      },
+                      gridMode: {
+                        type: "string",
+                        enum: ["lines", "off", "ticks"],
+                      },
+                      position: {
+                        type: "string",
+                        enum: ["bottom", "left", "right", "top"],
+                      },
+                    },
+                  },
+                  y: {
+                    type: "object",
+                    properties: {
+                      domain: {
+                        type: "array",
+                        items: {
+                          type: "any",
+                          anyOf: [
+                            {
+                              type: "string",
+                              enum: ["auto"],
+                            },
+                            {
+                              type: "number",
+                            },
+                          ],
+                        },
+                        minItems: 2,
+                        maxItems: 2,
+                      },
+                      ticks: {
+                        type: "array",
+                        items: {
+                          type: "any",
+                          anyOf: [
+                            {
+                              type: "string",
+                            },
+                            {
+                              type: "number",
+                            },
+                          ],
+                        },
+                      },
+                      scale: {
+                        type: "string",
+                        enum: ["linear", "log", "sqrt"],
+                      },
+                      title: {
+                        type: "string",
+                      },
+                      titlePlacement: {
+                        type: "string",
+                        enum: ["inside", "outside"],
+                      },
+                      gridMode: {
+                        type: "string",
+                        enum: ["lines", "off", "ticks"],
+                      },
+                      position: {
+                        type: "string",
+                        enum: ["bottom", "left", "right", "top"],
+                      },
+                    },
+                  },
+                  y2: {
+                    type: "object",
+                    properties: {
+                      domain: {
+                        type: "array",
+                        items: {
+                          type: "any",
+                          anyOf: [
+                            {
+                              type: "string",
+                              enum: ["auto"],
+                            },
+                            {
+                              type: "number",
+                            },
+                          ],
+                        },
+                        minItems: 2,
+                        maxItems: 2,
+                      },
+                      ticks: {
+                        type: "array",
+                        items: {
+                          type: "any",
+                          anyOf: [
+                            {
+                              type: "string",
+                            },
+                            {
+                              type: "number",
+                            },
+                          ],
+                        },
+                      },
+                      scale: {
+                        type: "string",
+                        enum: ["linear", "log", "sqrt"],
+                      },
+                      title: {
+                        type: "string",
+                      },
+                      titlePlacement: {
+                        type: "string",
+                        enum: ["inside", "outside"],
+                      },
+                      gridMode: {
+                        type: "string",
+                        enum: ["lines", "off", "ticks"],
+                      },
+                      position: {
+                        type: "string",
+                        enum: ["bottom", "left", "right", "top"],
+                      },
+                      align: {
+                        type: "string",
+                        enum: ["independent", "ticks"],
+                      },
+                      proportional: {
+                        type: "boolean",
+                      },
+                      zero: {
+                        type: "string",
+                        enum: ["auto", "both"],
+                      },
+                    },
+                  },
+                },
+              },
+              dateFormat: {
+                type: "string",
+                enum: ["day", "hour", "minute", "month", "weekday", "year", "yearShort"],
+              },
+              fields: {
+                type: "object",
+                properties: {
+                  category: {
+                    type: "string",
+                  },
+                  series: {
+                    type: "string",
+                  },
+                },
+              },
+              size: {
+                type: "object",
+                properties: {
+                  key: {
+                    type: "string",
+                  },
+                  range: {
+                    type: "array",
+                    items: {
+                      type: "number",
+                    },
+                    minItems: 2,
+                    maxItems: 2,
+                  },
+                },
+                requiredProperties: ["key"],
+              },
+              shapeBy: {
+                type: "object",
+                properties: {
+                  key: {
+                    type: "string",
+                  },
+                  shapes: {
+                    type: "array",
+                    items: {
+                      type: "string",
+                      enum: [
+                        "circle",
+                        "cross",
+                        "diamond",
+                        "hexagon",
+                        "plus",
+                        "square",
+                        "star",
+                        "triangle",
+                      ],
+                    },
+                  },
+                },
+                requiredProperties: ["key"],
+              },
+              trend: {
+                type: "string",
+                enum: ["linear", "log"],
+              },
+              shapes: {
+                type: "array",
+                items: {
+                  type: "object",
+                  anyOf: [
+                    {
+                      type: "object",
+                      properties: {
+                        kind: {
+                          type: "string",
+                          enum: ["line"],
+                        },
+                        y: {
+                          type: "number",
+                        },
+                        label: {
+                          type: "string",
+                        },
+                        style: {
+                          type: "object",
+                          properties: {
+                            dashed: {
+                              type: "boolean",
+                            },
+                            color: {
+                              type: "string",
+                              pattern: "^var\\(--[a-z][a-z0-9-]*\\)$",
+                              deprecated: true,
+                              description:
+                                "Deprecated \u2014 leave it out: a shape takes the theme's muted ink. Until 7.0.0 a theme token such as `var(--chart-2)` is still read; a colour value is refused.",
+                            },
+                            strokeWidth: {
+                              type: "number",
+                            },
+                          },
+                        },
+                      },
+                      requiredProperties: ["kind", "y"],
+                    },
+                    {
+                      type: "object",
+                      properties: {
+                        kind: {
+                          type: "string",
+                          enum: ["line"],
+                        },
+                        x: {
+                          type: "number",
+                        },
+                        label: {
+                          type: "string",
+                        },
+                        style: {
+                          type: "object",
+                          properties: {
+                            dashed: {
+                              type: "boolean",
+                            },
+                            color: {
+                              type: "string",
+                              pattern: "^var\\(--[a-z][a-z0-9-]*\\)$",
+                              deprecated: true,
+                              description:
+                                "Deprecated \u2014 leave it out: a shape takes the theme's muted ink. Until 7.0.0 a theme token such as `var(--chart-2)` is still read; a colour value is refused.",
+                            },
+                            strokeWidth: {
+                              type: "number",
+                            },
+                          },
+                        },
+                      },
+                      requiredProperties: ["kind", "x"],
+                    },
+                    {
+                      type: "object",
+                      properties: {
+                        kind: {
+                          type: "string",
+                          enum: ["path"],
+                        },
+                        points: {
+                          type: "array",
+                          items: {
+                            type: "array",
+                            items: {
+                              type: "number",
+                            },
+                            minItems: 2,
+                            maxItems: 2,
+                          },
+                        },
+                        closed: {
+                          type: "boolean",
+                        },
+                        label: {
+                          type: "string",
+                        },
+                        style: {
+                          type: "object",
+                          properties: {
+                            dashed: {
+                              type: "boolean",
+                            },
+                            color: {
+                              type: "string",
+                              pattern: "^var\\(--[a-z][a-z0-9-]*\\)$",
+                              deprecated: true,
+                              description:
+                                "Deprecated \u2014 leave it out: a shape takes the theme's muted ink. Until 7.0.0 a theme token such as `var(--chart-2)` is still read; a colour value is refused.",
+                            },
+                            strokeWidth: {
+                              type: "number",
+                            },
+                          },
+                        },
+                      },
+                      requiredProperties: ["kind", "points"],
+                    },
+                  ],
+                },
+              },
+              variant: {
+                type: "string",
+                enum: ["arrow", "dots", "dumbbell", "slope"],
+              },
+              valueKeys: {
+                type: "array",
+                items: {
                   type: "string",
                 },
-                {
+              },
+              delta: {
+                type: "object",
+                properties: {
+                  show: {
+                    type: "boolean",
+                  },
+                  mode: {
+                    type: "string",
+                    enum: ["absolute", "percent"],
+                  },
+                },
+                requiredProperties: ["show", "mode"],
+              },
+              groupSmall: {
+                type: "object",
+                properties: {
+                  threshold: {
+                    type: "number",
+                  },
+                  max: {
+                    type: "number",
+                  },
+                  label: {
+                    type: "string",
+                  },
+                },
+              },
+              half: {
+                type: "boolean",
+              },
+              labels: {
+                type: "object",
+                properties: {
+                  series: {
+                    type: "any",
+                    anyOf: [
+                      {
+                        type: "string",
+                        enum: ["end", "key", "none"],
+                      },
+                      {
+                        type: "object",
+                        properties: {
+                          base: {
+                            type: "string",
+                            enum: ["end", "key", "none"],
+                          },
+                          medium: {
+                            type: "string",
+                            enum: ["end", "key", "none"],
+                          },
+                          narrow: {
+                            type: "string",
+                            enum: ["end", "key", "none"],
+                          },
+                        },
+                        requiredProperties: ["base"],
+                      },
+                    ],
+                  },
+                  values: {
+                    type: "object",
+                    properties: {
+                      placement: {
+                        type: "string",
+                        enum: ["all", "first", "last", "peaks"],
+                      },
+                      count: {
+                        type: "number",
+                      },
+                      minGap: {
+                        type: "number",
+                      },
+                      outline: {
+                        type: "boolean",
+                      },
+                      matchColor: {
+                        type: "boolean",
+                      },
+                      format: {
+                        type: "any",
+                        anyOf: [
+                          {
+                            type: "string",
+                            enum: ["compact", "currency", "number", "percent"],
+                          },
+                          {
+                            type: "object",
+                            properties: {
+                              style: {
+                                type: "string",
+                                enum: ["currency", "number", "percent"],
+                              },
+                              decimals: {
+                                type: "number",
+                              },
+                              optionalDecimals: {
+                                type: "boolean",
+                              },
+                              abbreviate: {
+                                type: "any",
+                                anyOf: [
+                                  {
+                                    type: "string",
+                                    enum: ["auto"],
+                                  },
+                                  {
+                                    type: "boolean",
+                                  },
+                                ],
+                              },
+                              sign: {
+                                type: "string",
+                                enum: ["always", "auto", "parens"],
+                              },
+                              prefix: {
+                                type: "string",
+                              },
+                              suffix: {
+                                type: "string",
+                              },
+                              grouping: {
+                                type: "boolean",
+                              },
+                              currency: {
+                                type: "string",
+                              },
+                            },
+                          },
+                        ],
+                      },
+                    },
+                    requiredProperties: ["placement"],
+                  },
+                  points: {
+                    type: "object",
+                    properties: {
+                      key: {
+                        type: "string",
+                      },
+                      mode: {
+                        type: "string",
+                        enum: ["all", "auto"],
+                      },
+                      priorityKey: {
+                        type: "string",
+                      },
+                    },
+                    requiredProperties: ["key"],
+                  },
+                  slices: {
+                    type: "object",
+                    properties: {
+                      placement: {
+                        type: "string",
+                        enum: ["inside", "none", "outside"],
+                      },
+                      show: {
+                        type: "array",
+                        items: {
+                          type: "string",
+                          enum: ["label", "percent", "value"],
+                        },
+                      },
+                      matchColor: {
+                        type: "boolean",
+                      },
+                      minAngle: {
+                        type: "number",
+                      },
+                    },
+                    requiredProperties: ["show"],
+                  },
+                  comparison: {
+                    type: "string",
+                    enum: ["difference", "none", "value"],
+                  },
+                  places: {
+                    type: "object",
+                    properties: {
+                      key: {
+                        type: "string",
+                      },
+                      max: {
+                        type: "number",
+                      },
+                      priority: {
+                        type: "string",
+                      },
+                      collision: {
+                        type: "boolean",
+                      },
+                    },
+                  },
+                },
+              },
+              annotations: {
+                type: "array",
+                items: {
+                  type: "object",
+                  anyOf: [
+                    {
+                      type: "object",
+                      properties: {
+                        kind: {
+                          type: "string",
+                          enum: ["text"],
+                        },
+                        x: {
+                          type: "any",
+                          anyOf: [
+                            {
+                              type: "string",
+                            },
+                            {
+                              type: "number",
+                            },
+                          ],
+                        },
+                        y: {
+                          type: "any",
+                          anyOf: [
+                            {
+                              type: "string",
+                            },
+                            {
+                              type: "number",
+                            },
+                          ],
+                        },
+                        text: {
+                          type: "string",
+                        },
+                        anchor: {
+                          type: "string",
+                          enum: ["center", "e", "n", "ne", "nw", "s", "se", "sw", "w"],
+                        },
+                        width: {
+                          type: "number",
+                        },
+                        connector: {
+                          type: "object",
+                          properties: {
+                            to: {
+                              type: "object",
+                              properties: {
+                                x: {
+                                  type: "any",
+                                  anyOf: [
+                                    {
+                                      type: "string",
+                                    },
+                                    {
+                                      type: "number",
+                                    },
+                                  ],
+                                },
+                                y: {
+                                  type: "any",
+                                  anyOf: [
+                                    {
+                                      type: "string",
+                                    },
+                                    {
+                                      type: "number",
+                                    },
+                                  ],
+                                },
+                              },
+                              requiredProperties: ["x", "y"],
+                            },
+                            arrow: {
+                              type: "boolean",
+                            },
+                            kind: {
+                              type: "string",
+                              enum: ["curve", "elbow"],
+                            },
+                          },
+                          requiredProperties: ["to"],
+                        },
+                        color: {
+                          type: "string",
+                          anyOf: [
+                            {
+                              type: "string",
+                              pattern: "^(muted|series:.+)$",
+                            },
+                            {
+                              type: "string",
+                              pattern: "^var\\(--[a-z][a-z0-9-]*\\)$",
+                              deprecated: true,
+                              description:
+                                'Deprecated \u2014 use "muted" or "series:<key>". Until 7.0.0 a theme token such as `var(--chart-2)` is still read; a colour value is refused.',
+                            },
+                          ],
+                        },
+                        priority: {
+                          type: "number",
+                        },
+                        showAt: {
+                          type: "any",
+                          anyOf: [
+                            {
+                              type: "boolean",
+                            },
+                            {
+                              type: "object",
+                              properties: {
+                                base: {
+                                  type: "boolean",
+                                },
+                                medium: {
+                                  type: "boolean",
+                                },
+                                narrow: {
+                                  type: "boolean",
+                                },
+                              },
+                              requiredProperties: ["base"],
+                            },
+                          ],
+                        },
+                      },
+                      requiredProperties: ["kind", "x", "y", "text"],
+                    },
+                    {
+                      type: "object",
+                      properties: {
+                        kind: {
+                          type: "string",
+                          enum: ["range"],
+                        },
+                        label: {
+                          type: "string",
+                        },
+                        pattern: {
+                          type: "string",
+                          enum: ["solid", "stripes"],
+                        },
+                        color: {
+                          type: "string",
+                          anyOf: [
+                            {
+                              type: "string",
+                              pattern: "^(muted|series:.+)$",
+                            },
+                            {
+                              type: "string",
+                              pattern: "^var\\(--[a-z][a-z0-9-]*\\)$",
+                              deprecated: true,
+                              description:
+                                'Deprecated \u2014 use "muted" or "series:<key>". Until 7.0.0 a theme token such as `var(--chart-2)` is still read; a colour value is refused.',
+                            },
+                          ],
+                        },
+                        opacity: {
+                          type: "number",
+                        },
+                        analytic: {
+                          type: "object",
+                          properties: {
+                            id: {
+                              type: "string",
+                            },
+                            value: {
+                              type: "any",
+                              anyOf: [
+                                {
+                                  type: "number",
+                                },
+                                {
+                                  type: "array",
+                                  items: {
+                                    type: "number",
+                                  },
+                                  minItems: 2,
+                                  maxItems: 2,
+                                },
+                              ],
+                            },
+                          },
+                          requiredProperties: ["id", "value"],
+                        },
+                        x1: {
+                          type: "any",
+                          anyOf: [
+                            {
+                              type: "string",
+                            },
+                            {
+                              type: "number",
+                            },
+                          ],
+                        },
+                        x2: {
+                          type: "any",
+                          anyOf: [
+                            {
+                              type: "string",
+                            },
+                            {
+                              type: "number",
+                            },
+                          ],
+                        },
+                      },
+                      requiredProperties: ["kind", "x1", "x2"],
+                    },
+                    {
+                      type: "object",
+                      properties: {
+                        kind: {
+                          type: "string",
+                          enum: ["range"],
+                        },
+                        label: {
+                          type: "string",
+                        },
+                        pattern: {
+                          type: "string",
+                          enum: ["solid", "stripes"],
+                        },
+                        color: {
+                          type: "string",
+                          anyOf: [
+                            {
+                              type: "string",
+                              pattern: "^(muted|series:.+)$",
+                            },
+                            {
+                              type: "string",
+                              pattern: "^var\\(--[a-z][a-z0-9-]*\\)$",
+                              deprecated: true,
+                              description:
+                                'Deprecated \u2014 use "muted" or "series:<key>". Until 7.0.0 a theme token such as `var(--chart-2)` is still read; a colour value is refused.',
+                            },
+                          ],
+                        },
+                        opacity: {
+                          type: "number",
+                        },
+                        analytic: {
+                          type: "object",
+                          properties: {
+                            id: {
+                              type: "string",
+                            },
+                            value: {
+                              type: "any",
+                              anyOf: [
+                                {
+                                  type: "number",
+                                },
+                                {
+                                  type: "array",
+                                  items: {
+                                    type: "number",
+                                  },
+                                  minItems: 2,
+                                  maxItems: 2,
+                                },
+                              ],
+                            },
+                          },
+                          requiredProperties: ["id", "value"],
+                        },
+                        y1: {
+                          type: "any",
+                          anyOf: [
+                            {
+                              type: "string",
+                            },
+                            {
+                              type: "number",
+                            },
+                          ],
+                        },
+                        y2: {
+                          type: "any",
+                          anyOf: [
+                            {
+                              type: "string",
+                            },
+                            {
+                              type: "number",
+                            },
+                          ],
+                        },
+                      },
+                      requiredProperties: ["kind", "y1", "y2"],
+                    },
+                    {
+                      type: "object",
+                      properties: {
+                        kind: {
+                          type: "string",
+                          enum: ["line"],
+                        },
+                        label: {
+                          type: "string",
+                        },
+                        style: {
+                          type: "string",
+                          enum: ["dashed", "dotted", "solid"],
+                        },
+                        width: {
+                          type: "number",
+                          enum: [1, 2, 3],
+                        },
+                        ink: {
+                          type: "string",
+                          enum: ["foreground", "furniture"],
+                        },
+                        analytic: {
+                          type: "object",
+                          properties: {
+                            id: {
+                              type: "string",
+                            },
+                            value: {
+                              type: "any",
+                              anyOf: [
+                                {
+                                  type: "number",
+                                },
+                                {
+                                  type: "array",
+                                  items: {
+                                    type: "number",
+                                  },
+                                  minItems: 2,
+                                  maxItems: 2,
+                                },
+                              ],
+                            },
+                          },
+                          requiredProperties: ["id", "value"],
+                        },
+                        x: {
+                          type: "any",
+                          anyOf: [
+                            {
+                              type: "string",
+                            },
+                            {
+                              type: "number",
+                            },
+                          ],
+                        },
+                      },
+                      requiredProperties: ["kind", "x"],
+                    },
+                    {
+                      type: "object",
+                      properties: {
+                        kind: {
+                          type: "string",
+                          enum: ["line"],
+                        },
+                        label: {
+                          type: "string",
+                        },
+                        style: {
+                          type: "string",
+                          enum: ["dashed", "dotted", "solid"],
+                        },
+                        width: {
+                          type: "number",
+                          enum: [1, 2, 3],
+                        },
+                        ink: {
+                          type: "string",
+                          enum: ["foreground", "furniture"],
+                        },
+                        analytic: {
+                          type: "object",
+                          properties: {
+                            id: {
+                              type: "string",
+                            },
+                            value: {
+                              type: "any",
+                              anyOf: [
+                                {
+                                  type: "number",
+                                },
+                                {
+                                  type: "array",
+                                  items: {
+                                    type: "number",
+                                  },
+                                  minItems: 2,
+                                  maxItems: 2,
+                                },
+                              ],
+                            },
+                          },
+                          requiredProperties: ["id", "value"],
+                        },
+                        y: {
+                          type: "any",
+                          anyOf: [
+                            {
+                              type: "string",
+                            },
+                            {
+                              type: "number",
+                            },
+                          ],
+                        },
+                      },
+                      requiredProperties: ["kind", "y"],
+                    },
+                    {
+                      type: "object",
+                      properties: {
+                        kind: {
+                          type: "string",
+                          enum: ["row"],
+                        },
+                        category: {
+                          type: "string",
+                        },
+                        text: {
+                          type: "string",
+                        },
+                        color: {
+                          type: "string",
+                          anyOf: [
+                            {
+                              type: "string",
+                              pattern: "^(muted|series:.+)$",
+                            },
+                            {
+                              type: "string",
+                              pattern: "^var\\(--[a-z][a-z0-9-]*\\)$",
+                              deprecated: true,
+                              description:
+                                'Deprecated \u2014 use "muted" or "series:<key>". Until 7.0.0 a theme token such as `var(--chart-2)` is still read; a colour value is refused.',
+                            },
+                          ],
+                        },
+                      },
+                      requiredProperties: ["kind", "category", "text"],
+                    },
+                  ],
+                },
+              },
+              analytics: {
+                type: "array",
+                items: {
+                  type: "object",
+                  anyOf: [
+                    {
+                      type: "object",
+                      properties: {
+                        label: {
+                          type: "string",
+                        },
+                        kind: {
+                          type: "string",
+                          enum: ["line"],
+                        },
+                        axis: {
+                          type: "string",
+                          enum: ["x", "y"],
+                        },
+                        style: {
+                          type: "string",
+                          enum: ["dashed", "dotted", "solid"],
+                        },
+                        width: {
+                          type: "number",
+                          enum: [1, 2, 3],
+                        },
+                        ifOverflow: {
+                          type: "string",
+                          enum: ["clip", "extend"],
+                        },
+                        of: {
+                          type: "string",
+                        },
+                        id: {
+                          type: "string",
+                        },
+                        value: {
+                          type: "any",
+                          anyOf: [
+                            {
+                              type: "string",
+                              enum: ["max", "mean", "median", "min", "sum"],
+                            },
+                            {
+                              type: "number",
+                            },
+                            {
+                              type: "object",
+                              properties: {
+                                percentile: {
+                                  type: "number",
+                                },
+                              },
+                              requiredProperties: ["percentile"],
+                            },
+                            {
+                              type: "object",
+                              properties: {
+                                stddev: {
+                                  type: "number",
+                                },
+                                around: {
+                                  type: "string",
+                                  enum: ["mean", "median"],
+                                },
+                                sample: {
+                                  type: "boolean",
+                                },
+                              },
+                              requiredProperties: ["stddev"],
+                            },
+                          ],
+                        },
+                      },
+                      requiredProperties: ["kind", "value"],
+                    },
+                    {
+                      type: "object",
+                      properties: {
+                        label: {
+                          type: "string",
+                        },
+                        kind: {
+                          type: "string",
+                          enum: ["band"],
+                        },
+                        axis: {
+                          type: "string",
+                          enum: ["x", "y"],
+                        },
+                        ifOverflow: {
+                          type: "string",
+                          enum: ["clip", "extend"],
+                        },
+                        of: {
+                          type: "string",
+                        },
+                        id: {
+                          type: "string",
+                        },
+                        pattern: {
+                          type: "string",
+                          enum: ["solid", "stripes"],
+                        },
+                        opacity: {
+                          type: "number",
+                        },
+                        spread: {
+                          type: "object",
+                          anyOf: [
+                            {
+                              type: "object",
+                              properties: {
+                                percentiles: {
+                                  type: "array",
+                                  items: {
+                                    type: "number",
+                                  },
+                                  minItems: 2,
+                                  maxItems: 2,
+                                },
+                              },
+                              requiredProperties: ["percentiles"],
+                            },
+                            {
+                              type: "object",
+                              properties: {
+                                stddev: {
+                                  type: "number",
+                                },
+                                around: {
+                                  type: "string",
+                                  enum: ["mean", "median"],
+                                },
+                                sample: {
+                                  type: "boolean",
+                                },
+                              },
+                              requiredProperties: ["stddev"],
+                            },
+                            {
+                              type: "object",
+                              properties: {
+                                ci: {
+                                  type: "number",
+                                },
+                              },
+                              requiredProperties: ["ci"],
+                            },
+                          ],
+                        },
+                      },
+                      requiredProperties: ["kind", "spread"],
+                    },
+                    {
+                      type: "object",
+                      properties: {
+                        label: {
+                          type: "string",
+                        },
+                        kind: {
+                          type: "string",
+                          enum: ["band"],
+                        },
+                        axis: {
+                          type: "string",
+                          enum: ["x", "y"],
+                        },
+                        ifOverflow: {
+                          type: "string",
+                          enum: ["clip", "extend"],
+                        },
+                        of: {
+                          type: "string",
+                        },
+                        id: {
+                          type: "string",
+                        },
+                        pattern: {
+                          type: "string",
+                          enum: ["solid", "stripes"],
+                        },
+                        opacity: {
+                          type: "number",
+                        },
+                        from: {
+                          type: "any",
+                          anyOf: [
+                            {
+                              type: "string",
+                              enum: ["max", "mean", "median", "min", "sum"],
+                            },
+                            {
+                              type: "number",
+                            },
+                            {
+                              type: "object",
+                              properties: {
+                                percentile: {
+                                  type: "number",
+                                },
+                              },
+                              requiredProperties: ["percentile"],
+                            },
+                            {
+                              type: "object",
+                              properties: {
+                                stddev: {
+                                  type: "number",
+                                },
+                                around: {
+                                  type: "string",
+                                  enum: ["mean", "median"],
+                                },
+                                sample: {
+                                  type: "boolean",
+                                },
+                              },
+                              requiredProperties: ["stddev"],
+                            },
+                          ],
+                        },
+                        to: {
+                          type: "any",
+                          anyOf: [
+                            {
+                              type: "string",
+                              enum: ["max", "mean", "median", "min", "sum"],
+                            },
+                            {
+                              type: "number",
+                            },
+                            {
+                              type: "object",
+                              properties: {
+                                percentile: {
+                                  type: "number",
+                                },
+                              },
+                              requiredProperties: ["percentile"],
+                            },
+                            {
+                              type: "object",
+                              properties: {
+                                stddev: {
+                                  type: "number",
+                                },
+                                around: {
+                                  type: "string",
+                                  enum: ["mean", "median"],
+                                },
+                                sample: {
+                                  type: "boolean",
+                                },
+                              },
+                              requiredProperties: ["stddev"],
+                            },
+                          ],
+                        },
+                      },
+                      requiredProperties: ["kind", "from", "to"],
+                    },
+                    {
+                      type: "object",
+                      properties: {
+                        label: {
+                          type: "string",
+                        },
+                        kind: {
+                          type: "string",
+                          enum: ["trend"],
+                        },
+                        of: {
+                          type: "string",
+                        },
+                        id: {
+                          type: "string",
+                        },
+                        model: {
+                          type: "any",
+                          anyOf: [
+                            {
+                              type: "string",
+                              enum: ["exp", "linear", "log", "pow"],
+                            },
+                            {
+                              type: "object",
+                              properties: {
+                                poly: {
+                                  type: "number",
+                                  enum: [2, 3, 4, 5, 6],
+                                },
+                              },
+                              requiredProperties: ["poly"],
+                            },
+                            {
+                              type: "object",
+                              properties: {
+                                loess: {
+                                  type: "number",
+                                },
+                              },
+                              requiredProperties: ["loess"],
+                            },
+                          ],
+                        },
+                        ci: {
+                          type: "number",
+                        },
+                        extent: {
+                          type: "string",
+                          enum: ["data", "domain"],
+                        },
+                      },
+                      requiredProperties: ["kind"],
+                    },
+                    {
+                      type: "object",
+                      properties: {
+                        label: {
+                          type: "string",
+                        },
+                        kind: {
+                          type: "string",
+                          enum: ["window"],
+                        },
+                        of: {
+                          type: "string",
+                        },
+                        id: {
+                          type: "string",
+                        },
+                        k: {
+                          type: "number",
+                        },
+                        reduce: {
+                          type: "string",
+                          enum: ["ewm", "max", "mean", "median", "min", "sum"],
+                        },
+                        anchor: {
+                          type: "string",
+                          enum: ["end", "middle", "start"],
+                        },
+                        strict: {
+                          type: "boolean",
+                        },
+                        replace: {
+                          type: "boolean",
+                        },
+                      },
+                      requiredProperties: ["kind", "k"],
+                    },
+                    {
+                      type: "object",
+                      properties: {
+                        label: {
+                          type: "string",
+                        },
+                        kind: {
+                          type: "string",
+                          enum: ["forecast"],
+                        },
+                        of: {
+                          type: "string",
+                        },
+                        id: {
+                          type: "string",
+                        },
+                        horizon: {
+                          type: "number",
+                        },
+                        season: {
+                          type: "number",
+                        },
+                        interval: {
+                          type: "number",
+                        },
+                      },
+                      requiredProperties: ["kind", "horizon"],
+                    },
+                    {
+                      type: "object",
+                      properties: {
+                        kind: {
+                          type: "string",
+                          enum: ["errorBars"],
+                        },
+                        of: {
+                          type: "string",
+                        },
+                        id: {
+                          type: "string",
+                        },
+                        low: {
+                          type: "any",
+                          anyOf: [
+                            {
+                              type: "string",
+                            },
+                            {
+                              type: "object",
+                              properties: {
+                                percent: {
+                                  type: "number",
+                                },
+                              },
+                              requiredProperties: ["percent"],
+                            },
+                          ],
+                        },
+                        high: {
+                          type: "string",
+                        },
+                        band: {
+                          type: "boolean",
+                        },
+                      },
+                      requiredProperties: ["kind", "low"],
+                    },
+                  ],
+                },
+              },
+              selection: {
+                type: "object",
+                properties: {
+                  gestures: {
+                    type: "array",
+                    items: {
+                      type: "string",
+                      enum: ["lasso", "radial", "range", "rect"],
+                    },
+                  },
+                  confirm: {
+                    type: "string",
+                    enum: ["explicit", "immediate"],
+                  },
+                  field: {
+                    type: "string",
+                  },
+                },
+                requiredProperties: ["gestures"],
+              },
+              highlight: {
+                type: "object",
+                properties: {
+                  series: {
+                    type: "array",
+                    items: {
+                      type: "string",
+                    },
+                  },
+                  categories: {
+                    type: "array",
+                    items: {
+                      type: "any",
+                      anyOf: [
+                        {
+                          type: "string",
+                        },
+                        {
+                          type: "number",
+                        },
+                      ],
+                    },
+                  },
+                },
+              },
+              fillBetween: {
+                type: "array",
+                items: {
                   type: "object",
                   properties: {
-                    key: {
+                    series: {
                       type: "string",
                     },
-                    label: {
-                      type: "string",
+                    to: {
+                      type: "any",
+                      anyOf: [
+                        {
+                          type: "number",
+                        },
+                        {
+                          type: "object",
+                          properties: {
+                            series: {
+                              type: "string",
+                            },
+                          },
+                          requiredProperties: ["series"],
+                        },
+                      ],
                     },
-                    tone: {
+                    above: {
                       type: "string",
                       enum: [
                         "negative",
@@ -9206,401 +11175,240 @@ var CHARTS_A2UI_CATALOG_SCHEMA = {
                         "series-9",
                       ],
                     },
-                    fillStyle: {
+                    below: {
                       type: "string",
-                      enum: ["hatch", "solid"],
+                      enum: [
+                        "negative",
+                        "neutral",
+                        "positive",
+                        "series-1",
+                        "series-10",
+                        "series-11",
+                        "series-12",
+                        "series-2",
+                        "series-3",
+                        "series-4",
+                        "series-5",
+                        "series-6",
+                        "series-7",
+                        "series-8",
+                        "series-9",
+                      ],
                     },
-                    color: {
+                    label: {
                       type: "string",
-                      pattern: "^var\\(--chart-(?:[1-9]|1[0-2])\\)$",
-                      deprecated: true,
-                      description:
-                        'Deprecated \u2014 name a theme role in `tone` ("series-3", "positive"), or leave it out: series take the theme\'s chart colours in order. Until 7.0.0 a theme token such as `var(--chart-2)` is still read; a colour value is refused.',
-                    },
-                    axis: {
-                      type: "string",
-                      enum: ["left", "right"],
-                    },
-                    mark: {
-                      type: "string",
-                      enum: ["area", "column", "line"],
                     },
                   },
-                  requiredProperties: ["key"],
-                },
-              ],
-            },
-          },
-          y2: {
-            type: "string",
-          },
-          group: {
-            type: "string",
-          },
-          hierarchy: {
-            type: "object",
-            properties: {
-              name: {
-                type: "string",
-              },
-              value: {
-                type: "number",
-              },
-              children: {
-                type: "array",
-                items: {
-                  type: "object",
-                  properties: {
-                    name: {
-                      type: "string",
-                    },
-                    value: {
-                      type: "number",
-                    },
-                    children: {
-                      type: "array",
-                      items: {
-                        type: "object",
-                        properties: {
-                          name: {
-                            type: "string",
-                          },
-                          value: {
-                            type: "number",
-                          },
-                          children: {
-                            type: "array",
-                            items: {
-                              type: "object",
-                              properties: {
-                                name: {
-                                  type: "string",
-                                },
-                                value: {
-                                  type: "number",
-                                },
-                                children: {
-                                  type: "array",
-                                  items: {
-                                    type: "object",
-                                    properties: {
-                                      name: {
-                                        type: "string",
-                                      },
-                                      value: {
-                                        type: "number",
-                                      },
-                                      children: {
-                                        type: "array",
-                                        items: {
-                                          type: "object",
-                                          properties: {
-                                            name: {
-                                              type: "string",
-                                            },
-                                            value: {
-                                              type: "number",
-                                            },
-                                            children: {
-                                              type: "array",
-                                              items: {
-                                                type: "object",
-                                                properties: {
-                                                  name: {
-                                                    type: "string",
-                                                  },
-                                                  value: {
-                                                    type: "number",
-                                                  },
-                                                  children: {
-                                                    type: "array",
-                                                    items: {
-                                                      type: "object",
-                                                      properties: {
-                                                        name: {
-                                                          type: "string",
-                                                        },
-                                                        value: {
-                                                          type: "number",
-                                                        },
-                                                      },
-                                                      requiredProperties: ["name"],
-                                                    },
-                                                  },
-                                                },
-                                                requiredProperties: ["name"],
-                                              },
-                                            },
-                                          },
-                                          requiredProperties: ["name"],
-                                        },
-                                      },
-                                    },
-                                    requiredProperties: ["name"],
-                                  },
-                                },
-                              },
-                              requiredProperties: ["name"],
-                            },
-                          },
-                        },
-                        requiredProperties: ["name"],
-                      },
-                    },
-                  },
-                  requiredProperties: ["name"],
+                  requiredProperties: ["series", "to"],
                 },
               },
-            },
-            requiredProperties: ["name"],
-          },
-          palette: {
-            type: "string",
-            enum: ["categorical", "mono", "sequential"],
-          },
-          kind: {
-            type: "string",
-            enum: ["change", "ranking", "records", "steps"],
-          },
-          emphasis: {
-            type: "string",
-            enum: ["analytical", "editorial"],
-          },
-          title: {
-            type: "string",
-          },
-          description: {
-            type: "string",
-          },
-          stacked: {
-            type: "any",
-            anyOf: [
-              {
+              divergingCenter: {
                 type: "string",
-                enum: ["diverging", "percent"],
               },
-              {
-                type: "boolean",
-              },
-            ],
-          },
-          nulls: {
-            type: "string",
-            enum: ["connect", "gap", "zero"],
-          },
-          curve: {
-            type: "string",
-            enum: ["linear", "monotone", "natural", "step", "step-after", "step-before"],
-          },
-          symbols: {
-            type: "object",
-            anyOf: [
-              {
-                type: "object",
-                properties: {
-                  placement: {
-                    type: "string",
-                    enum: ["all", "ends", "first", "last"],
-                  },
-                  shape: {
+              sort: {
+                type: "any",
+                anyOf: [
+                  {
                     type: "string",
                     enum: [
-                      "circle",
-                      "cross",
-                      "diamond",
-                      "hexagon",
-                      "plus",
-                      "square",
-                      "star",
-                      "triangle",
+                      "asc",
+                      "data",
+                      "decreasesFirst",
+                      "delta",
+                      "deltaPercent",
+                      "desc",
+                      "end",
+                      "increasesFirst",
+                      "label",
+                      "none",
+                      "start",
                     ],
                   },
-                  style: {
-                    type: "string",
-                    enum: ["filled", "hollow"],
+                  {
+                    type: "object",
+                    properties: {
+                      by: {
+                        type: "string",
+                      },
+                      dir: {
+                        type: "string",
+                        enum: ["asc", "desc"],
+                      },
+                    },
+                    requiredProperties: ["by", "dir"],
                   },
-                  size: {
-                    type: "number",
-                  },
-                },
+                ],
               },
-              {
+              groupBy: {
+                type: "string",
+              },
+              colorBy: {
                 type: "object",
                 properties: {
                   key: {
                     type: "string",
                   },
-                  sizeKey: {
+                  scale: {
                     type: "string",
+                    enum: ["categorical", "diverging", "sequential"],
                   },
-                  shape: {
-                    type: "string",
-                    enum: [
-                      "circle",
-                      "cross",
-                      "diamond",
-                      "hexagon",
-                      "plus",
-                      "spike",
-                      "square",
-                      "star",
-                      "triangle",
-                    ],
-                  },
-                  colorBy: {
-                    type: "string",
-                  },
-                  maxSize: {
+                  steps: {
                     type: "number",
                   },
-                  points: {
-                    type: "array",
-                    items: {
+                  colors: {
+                    type: "object",
+                    additionalProperties: {
+                      type: "string",
+                      pattern: "^var\\(--[a-z][a-z0-9-]*\\)$",
+                    },
+                    deprecated: true,
+                    description:
+                      "Deprecated \u2014 leave it out: categories take the theme's chart colours in order. Until 7.0.0 a theme token such as `var(--chart-2)` is still read; a colour value is refused.",
+                  },
+                },
+                requiredProperties: ["key"],
+              },
+              overlays: {
+                type: "array",
+                items: {
+                  type: "object",
+                  anyOf: [
+                    {
                       type: "object",
                       properties: {
-                        lon: {
-                          type: "number",
+                        kind: {
+                          type: "string",
+                          enum: ["value"],
                         },
-                        lat: {
-                          type: "number",
-                        },
-                        name: {
+                        key: {
                           type: "string",
                         },
+                        label: {
+                          type: "string",
+                        },
+                        marker: {
+                          type: "string",
+                          enum: ["dot", "tick"],
+                        },
                       },
-                      requiredProperties: ["lon", "lat"],
-                      additionalProperties: {
-                        type: "any",
-                        anyOf: [
-                          {
-                            type: "string",
-                          },
-                          {
-                            type: "number",
-                          },
-                          {
-                            type: "boolean",
-                          },
-                          {
-                            type: "null",
-                          },
-                        ],
+                      requiredProperties: ["kind", "key"],
+                    },
+                    {
+                      type: "object",
+                      properties: {
+                        kind: {
+                          type: "string",
+                          enum: ["range"],
+                        },
+                        lowKey: {
+                          type: "string",
+                        },
+                        highKey: {
+                          type: "string",
+                        },
+                        label: {
+                          type: "string",
+                        },
+                        pattern: {
+                          type: "string",
+                          enum: ["solid", "stripes"],
+                        },
+                        opacity: {
+                          type: "number",
+                        },
+                      },
+                      requiredProperties: ["kind", "lowKey", "highKey"],
+                    },
+                  ],
+                },
+              },
+              comparison: {
+                type: "object",
+                properties: {
+                  key: {
+                    type: "string",
+                  },
+                  label: {
+                    type: "string",
+                  },
+                },
+                requiredProperties: ["key"],
+              },
+              notes: {
+                type: "string",
+              },
+              byline: {
+                type: "object",
+                properties: {
+                  kind: {
+                    type: "string",
+                    enum: ["chart", "map", "table"],
+                  },
+                  author: {
+                    type: "string",
+                  },
+                },
+                requiredProperties: ["author"],
+              },
+              source: {
+                type: "any",
+                anyOf: [
+                  {
+                    type: "string",
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      name: {
+                        type: "string",
+                      },
+                      href: {
+                        type: "string",
                       },
                     },
+                    requiredProperties: ["name"],
                   },
-                },
+                ],
               },
-            ],
-          },
-          orientation: {
-            type: "string",
-            enum: ["horizontal", "vertical"],
-          },
-          donut: {
-            type: "boolean",
-          },
-          legend: {
-            type: "any",
-            anyOf: [
-              {
-                type: "boolean",
-              },
-              {
-                type: "object",
-                properties: {
-                  position: {
-                    type: "any",
-                    anyOf: [
-                      {
-                        type: "string",
-                        enum: ["bottom", "left", "none", "right", "top"],
-                      },
-                      {
-                        type: "object",
-                        properties: {
-                          base: {
-                            type: "string",
-                            enum: ["bottom", "left", "none", "right", "top"],
-                          },
-                          medium: {
-                            type: "string",
-                            enum: ["bottom", "left", "none", "right", "top"],
-                          },
-                          narrow: {
-                            type: "string",
-                            enum: ["bottom", "left", "none", "right", "top"],
-                          },
-                        },
-                        requiredProperties: ["base"],
-                      },
-                    ],
-                  },
-                  layout: {
-                    type: "any",
-                    anyOf: [
-                      {
-                        type: "string",
-                        enum: ["row", "split", "stack"],
-                      },
-                      {
-                        type: "object",
-                        properties: {
-                          base: {
-                            type: "string",
-                            enum: ["row", "split", "stack"],
-                          },
-                          medium: {
-                            type: "string",
-                            enum: ["row", "split", "stack"],
-                          },
-                          narrow: {
-                            type: "string",
-                            enum: ["row", "split", "stack"],
-                          },
-                        },
-                        requiredProperties: ["base"],
-                      },
-                    ],
-                  },
-                  interactive: {
-                    type: "string",
-                    enum: ["hover", "none", "toggle"],
-                  },
-                  toggleControl: {
-                    type: "string",
-                    enum: ["checkbox", "item"],
-                  },
-                  values: {
-                    type: "boolean",
-                  },
-                  title: {
-                    type: "string",
-                  },
-                },
-              },
-            ],
-          },
-          valueFormat: {
-            type: "any",
-            anyOf: [
-              {
+              altText: {
                 type: "string",
-                enum: ["compact", "currency", "number", "percent"],
               },
-              {
+              tooltip: {
                 type: "object",
                 properties: {
-                  style: {
+                  variant: {
                     type: "string",
-                    enum: ["currency", "number", "percent"],
+                    enum: ["inline", "rows", "table"],
                   },
-                  decimals: {
-                    type: "number",
-                  },
-                  optionalDecimals: {
+                  focus: {
                     type: "boolean",
                   },
-                  abbreviate: {
+                  pin: {
+                    type: "boolean",
+                  },
+                },
+              },
+              facet: {
+                type: "object",
+                properties: {
+                  by: {
+                    type: "any",
+                    anyOf: [
+                      {
+                        type: "string",
+                      },
+                      {
+                        type: "object",
+                        properties: {
+                          series: {
+                            type: "boolean",
+                          },
+                        },
+                        requiredProperties: ["series"],
+                      },
+                    ],
+                  },
+                  columns: {
                     type: "any",
                     anyOf: [
                       {
@@ -9608,506 +11416,12 @@ var CHARTS_A2UI_CATALOG_SCHEMA = {
                         enum: ["auto"],
                       },
                       {
-                        type: "boolean",
-                      },
-                    ],
-                  },
-                  sign: {
-                    type: "string",
-                    enum: ["always", "auto", "parens"],
-                  },
-                  prefix: {
-                    type: "string",
-                  },
-                  suffix: {
-                    type: "string",
-                  },
-                  grouping: {
-                    type: "boolean",
-                  },
-                  currency: {
-                    type: "string",
-                  },
-                },
-              },
-            ],
-          },
-          currency: {
-            type: "string",
-          },
-          axes: {
-            type: "object",
-            properties: {
-              x: {
-                type: "object",
-                properties: {
-                  domain: {
-                    type: "array",
-                    items: {
-                      type: "any",
-                      anyOf: [
-                        {
-                          type: "string",
-                          enum: ["auto"],
-                        },
-                        {
-                          type: "number",
-                        },
-                      ],
-                    },
-                    minItems: 2,
-                    maxItems: 2,
-                  },
-                  ticks: {
-                    type: "array",
-                    items: {
-                      type: "any",
-                      anyOf: [
-                        {
-                          type: "string",
-                        },
-                        {
-                          type: "number",
-                        },
-                      ],
-                    },
-                  },
-                  scale: {
-                    type: "string",
-                    enum: ["linear", "log", "sqrt"],
-                  },
-                  title: {
-                    type: "string",
-                  },
-                  titlePlacement: {
-                    type: "string",
-                    enum: ["inside", "outside"],
-                  },
-                  gridMode: {
-                    type: "string",
-                    enum: ["lines", "off", "ticks"],
-                  },
-                  position: {
-                    type: "string",
-                    enum: ["bottom", "left", "right", "top"],
-                  },
-                },
-              },
-              y: {
-                type: "object",
-                properties: {
-                  domain: {
-                    type: "array",
-                    items: {
-                      type: "any",
-                      anyOf: [
-                        {
-                          type: "string",
-                          enum: ["auto"],
-                        },
-                        {
-                          type: "number",
-                        },
-                      ],
-                    },
-                    minItems: 2,
-                    maxItems: 2,
-                  },
-                  ticks: {
-                    type: "array",
-                    items: {
-                      type: "any",
-                      anyOf: [
-                        {
-                          type: "string",
-                        },
-                        {
-                          type: "number",
-                        },
-                      ],
-                    },
-                  },
-                  scale: {
-                    type: "string",
-                    enum: ["linear", "log", "sqrt"],
-                  },
-                  title: {
-                    type: "string",
-                  },
-                  titlePlacement: {
-                    type: "string",
-                    enum: ["inside", "outside"],
-                  },
-                  gridMode: {
-                    type: "string",
-                    enum: ["lines", "off", "ticks"],
-                  },
-                  position: {
-                    type: "string",
-                    enum: ["bottom", "left", "right", "top"],
-                  },
-                },
-              },
-              y2: {
-                type: "object",
-                properties: {
-                  domain: {
-                    type: "array",
-                    items: {
-                      type: "any",
-                      anyOf: [
-                        {
-                          type: "string",
-                          enum: ["auto"],
-                        },
-                        {
-                          type: "number",
-                        },
-                      ],
-                    },
-                    minItems: 2,
-                    maxItems: 2,
-                  },
-                  ticks: {
-                    type: "array",
-                    items: {
-                      type: "any",
-                      anyOf: [
-                        {
-                          type: "string",
-                        },
-                        {
-                          type: "number",
-                        },
-                      ],
-                    },
-                  },
-                  scale: {
-                    type: "string",
-                    enum: ["linear", "log", "sqrt"],
-                  },
-                  title: {
-                    type: "string",
-                  },
-                  titlePlacement: {
-                    type: "string",
-                    enum: ["inside", "outside"],
-                  },
-                  gridMode: {
-                    type: "string",
-                    enum: ["lines", "off", "ticks"],
-                  },
-                  position: {
-                    type: "string",
-                    enum: ["bottom", "left", "right", "top"],
-                  },
-                  align: {
-                    type: "string",
-                    enum: ["independent", "ticks"],
-                  },
-                  proportional: {
-                    type: "boolean",
-                  },
-                  zero: {
-                    type: "string",
-                    enum: ["auto", "both"],
-                  },
-                },
-              },
-            },
-          },
-          dateFormat: {
-            type: "string",
-            enum: ["day", "hour", "minute", "month", "weekday", "year", "yearShort"],
-          },
-          fields: {
-            type: "object",
-            properties: {
-              category: {
-                type: "string",
-              },
-              series: {
-                type: "string",
-              },
-            },
-          },
-          size: {
-            type: "object",
-            properties: {
-              key: {
-                type: "string",
-              },
-              range: {
-                type: "array",
-                items: {
-                  type: "number",
-                },
-                minItems: 2,
-                maxItems: 2,
-              },
-            },
-            requiredProperties: ["key"],
-          },
-          shapeBy: {
-            type: "object",
-            properties: {
-              key: {
-                type: "string",
-              },
-              shapes: {
-                type: "array",
-                items: {
-                  type: "string",
-                  enum: [
-                    "circle",
-                    "cross",
-                    "diamond",
-                    "hexagon",
-                    "plus",
-                    "square",
-                    "star",
-                    "triangle",
-                  ],
-                },
-              },
-            },
-            requiredProperties: ["key"],
-          },
-          trend: {
-            type: "string",
-            enum: ["linear", "log"],
-          },
-          shapes: {
-            type: "array",
-            items: {
-              type: "object",
-              anyOf: [
-                {
-                  type: "object",
-                  properties: {
-                    kind: {
-                      type: "string",
-                      enum: ["line"],
-                    },
-                    y: {
-                      type: "number",
-                    },
-                    label: {
-                      type: "string",
-                    },
-                    style: {
-                      type: "object",
-                      properties: {
-                        dashed: {
-                          type: "boolean",
-                        },
-                        color: {
-                          type: "string",
-                          pattern: "^var\\(--[a-z][a-z0-9-]*\\)$",
-                          deprecated: true,
-                          description:
-                            "Deprecated \u2014 leave it out: a shape takes the theme's muted ink. Until 7.0.0 a theme token such as `var(--chart-2)` is still read; a colour value is refused.",
-                        },
-                        strokeWidth: {
-                          type: "number",
-                        },
-                      },
-                    },
-                  },
-                  requiredProperties: ["kind", "y"],
-                },
-                {
-                  type: "object",
-                  properties: {
-                    kind: {
-                      type: "string",
-                      enum: ["line"],
-                    },
-                    x: {
-                      type: "number",
-                    },
-                    label: {
-                      type: "string",
-                    },
-                    style: {
-                      type: "object",
-                      properties: {
-                        dashed: {
-                          type: "boolean",
-                        },
-                        color: {
-                          type: "string",
-                          pattern: "^var\\(--[a-z][a-z0-9-]*\\)$",
-                          deprecated: true,
-                          description:
-                            "Deprecated \u2014 leave it out: a shape takes the theme's muted ink. Until 7.0.0 a theme token such as `var(--chart-2)` is still read; a colour value is refused.",
-                        },
-                        strokeWidth: {
-                          type: "number",
-                        },
-                      },
-                    },
-                  },
-                  requiredProperties: ["kind", "x"],
-                },
-                {
-                  type: "object",
-                  properties: {
-                    kind: {
-                      type: "string",
-                      enum: ["path"],
-                    },
-                    points: {
-                      type: "array",
-                      items: {
-                        type: "array",
-                        items: {
-                          type: "number",
-                        },
-                        minItems: 2,
-                        maxItems: 2,
-                      },
-                    },
-                    closed: {
-                      type: "boolean",
-                    },
-                    label: {
-                      type: "string",
-                    },
-                    style: {
-                      type: "object",
-                      properties: {
-                        dashed: {
-                          type: "boolean",
-                        },
-                        color: {
-                          type: "string",
-                          pattern: "^var\\(--[a-z][a-z0-9-]*\\)$",
-                          deprecated: true,
-                          description:
-                            "Deprecated \u2014 leave it out: a shape takes the theme's muted ink. Until 7.0.0 a theme token such as `var(--chart-2)` is still read; a colour value is refused.",
-                        },
-                        strokeWidth: {
-                          type: "number",
-                        },
-                      },
-                    },
-                  },
-                  requiredProperties: ["kind", "points"],
-                },
-              ],
-            },
-          },
-          variant: {
-            type: "string",
-            enum: ["arrow", "dots", "dumbbell", "slope"],
-          },
-          valueKeys: {
-            type: "array",
-            items: {
-              type: "string",
-            },
-          },
-          delta: {
-            type: "object",
-            properties: {
-              show: {
-                type: "boolean",
-              },
-              mode: {
-                type: "string",
-                enum: ["absolute", "percent"],
-              },
-            },
-            requiredProperties: ["show", "mode"],
-          },
-          groupSmall: {
-            type: "object",
-            properties: {
-              threshold: {
-                type: "number",
-              },
-              max: {
-                type: "number",
-              },
-              label: {
-                type: "string",
-              },
-            },
-          },
-          half: {
-            type: "boolean",
-          },
-          labels: {
-            type: "object",
-            properties: {
-              series: {
-                type: "any",
-                anyOf: [
-                  {
-                    type: "string",
-                    enum: ["end", "key", "none"],
-                  },
-                  {
-                    type: "object",
-                    properties: {
-                      base: {
-                        type: "string",
-                        enum: ["end", "key", "none"],
-                      },
-                      medium: {
-                        type: "string",
-                        enum: ["end", "key", "none"],
-                      },
-                      narrow: {
-                        type: "string",
-                        enum: ["end", "key", "none"],
-                      },
-                    },
-                    requiredProperties: ["base"],
-                  },
-                ],
-              },
-              values: {
-                type: "object",
-                properties: {
-                  placement: {
-                    type: "string",
-                    enum: ["all", "first", "last", "peaks"],
-                  },
-                  count: {
-                    type: "number",
-                  },
-                  minGap: {
-                    type: "number",
-                  },
-                  outline: {
-                    type: "boolean",
-                  },
-                  matchColor: {
-                    type: "boolean",
-                  },
-                  format: {
-                    type: "any",
-                    anyOf: [
-                      {
-                        type: "string",
-                        enum: ["compact", "currency", "number", "percent"],
+                        type: "number",
                       },
                       {
                         type: "object",
                         properties: {
-                          style: {
-                            type: "string",
-                            enum: ["currency", "number", "percent"],
-                          },
-                          decimals: {
-                            type: "number",
-                          },
-                          optionalDecimals: {
-                            type: "boolean",
-                          },
-                          abbreviate: {
+                          base: {
                             type: "any",
                             anyOf: [
                               {
@@ -10115,1820 +11429,341 @@ var CHARTS_A2UI_CATALOG_SCHEMA = {
                                 enum: ["auto"],
                               },
                               {
-                                type: "boolean",
+                                type: "number",
                               },
                             ],
                           },
-                          sign: {
-                            type: "string",
-                            enum: ["always", "auto", "parens"],
+                          medium: {
+                            type: "any",
+                            anyOf: [
+                              {
+                                type: "string",
+                                enum: ["auto"],
+                              },
+                              {
+                                type: "number",
+                              },
+                            ],
                           },
-                          prefix: {
-                            type: "string",
+                          narrow: {
+                            type: "any",
+                            anyOf: [
+                              {
+                                type: "string",
+                                enum: ["auto"],
+                              },
+                              {
+                                type: "number",
+                              },
+                            ],
                           },
-                          suffix: {
-                            type: "string",
-                          },
-                          grouping: {
-                            type: "boolean",
-                          },
-                          currency: {
+                        },
+                        requiredProperties: ["base"],
+                      },
+                    ],
+                  },
+                  scales: {
+                    type: "object",
+                    properties: {
+                      y: {
+                        type: "string",
+                        enum: ["independent", "shared"],
+                      },
+                      rangeRounding: {
+                        type: "boolean",
+                      },
+                    },
+                  },
+                  sort: {
+                    type: "string",
+                    enum: ["data", "delta", "deltaPercent", "end", "range", "start", "title"],
+                  },
+                  baseline: {
+                    type: "object",
+                    anyOf: [
+                      {
+                        type: "object",
+                        properties: {
+                          key: {
                             type: "string",
                           },
                         },
+                        requiredProperties: ["key"],
+                      },
+                      {
+                        type: "object",
+                        properties: {
+                          series: {
+                            type: "string",
+                          },
+                        },
+                        requiredProperties: ["series"],
+                      },
+                    ],
+                  },
+                  panelHeight: {
+                    type: "any",
+                    anyOf: [
+                      {
+                        type: "number",
+                      },
+                      {
+                        type: "object",
+                        properties: {
+                          aspect: {
+                            type: "number",
+                          },
+                        },
+                        requiredProperties: ["aspect"],
+                      },
+                      {
+                        type: "object",
+                        properties: {
+                          base: {
+                            type: "any",
+                            anyOf: [
+                              {
+                                type: "number",
+                              },
+                              {
+                                type: "object",
+                                properties: {
+                                  aspect: {
+                                    type: "number",
+                                  },
+                                },
+                                requiredProperties: ["aspect"],
+                              },
+                            ],
+                          },
+                          medium: {
+                            type: "any",
+                            anyOf: [
+                              {
+                                type: "number",
+                              },
+                              {
+                                type: "object",
+                                properties: {
+                                  aspect: {
+                                    type: "number",
+                                  },
+                                },
+                                requiredProperties: ["aspect"],
+                              },
+                            ],
+                          },
+                          narrow: {
+                            type: "any",
+                            anyOf: [
+                              {
+                                type: "number",
+                              },
+                              {
+                                type: "object",
+                                properties: {
+                                  aspect: {
+                                    type: "number",
+                                  },
+                                },
+                                requiredProperties: ["aspect"],
+                              },
+                            ],
+                          },
+                        },
+                        requiredProperties: ["base"],
                       },
                     ],
                   },
                 },
-                requiredProperties: ["placement"],
+                requiredProperties: ["by"],
               },
-              points: {
-                type: "object",
-                properties: {
-                  key: {
-                    type: "string",
-                  },
-                  mode: {
-                    type: "string",
-                    enum: ["all", "auto"],
-                  },
-                  priorityKey: {
-                    type: "string",
-                  },
-                },
-                requiredProperties: ["key"],
-              },
-              slices: {
-                type: "object",
-                properties: {
-                  placement: {
-                    type: "string",
-                    enum: ["inside", "none", "outside"],
-                  },
-                  show: {
-                    type: "array",
-                    items: {
-                      type: "string",
-                      enum: ["label", "percent", "value"],
-                    },
-                  },
-                  matchColor: {
-                    type: "boolean",
-                  },
-                  minAngle: {
-                    type: "number",
-                  },
-                },
-                requiredProperties: ["show"],
-              },
-              comparison: {
+              dataFormat: {
                 type: "string",
-                enum: ["difference", "none", "value"],
+                enum: ["differences", "runningTotals"],
               },
-              places: {
-                type: "object",
-                properties: {
-                  key: {
-                    type: "string",
-                  },
-                  max: {
-                    type: "number",
-                  },
-                  priority: {
-                    type: "string",
-                  },
-                  collision: {
-                    type: "boolean",
-                  },
-                },
+              zoomToDifferences: {
+                type: "boolean",
               },
-            },
-          },
-          annotations: {
-            type: "array",
-            items: {
-              type: "object",
-              anyOf: [
-                {
-                  type: "object",
-                  properties: {
-                    kind: {
-                      type: "string",
-                      enum: ["text"],
-                    },
-                    x: {
-                      type: "any",
-                      anyOf: [
-                        {
-                          type: "string",
-                        },
-                        {
-                          type: "number",
-                        },
-                      ],
-                    },
-                    y: {
-                      type: "any",
-                      anyOf: [
-                        {
-                          type: "string",
-                        },
-                        {
-                          type: "number",
-                        },
-                      ],
-                    },
-                    text: {
-                      type: "string",
-                    },
-                    anchor: {
-                      type: "string",
-                      enum: ["center", "e", "n", "ne", "nw", "s", "se", "sw", "w"],
-                    },
-                    width: {
-                      type: "number",
-                    },
-                    connector: {
-                      type: "object",
-                      properties: {
-                        to: {
-                          type: "object",
-                          properties: {
-                            x: {
-                              type: "any",
-                              anyOf: [
-                                {
-                                  type: "string",
-                                },
-                                {
-                                  type: "number",
-                                },
-                              ],
-                            },
-                            y: {
-                              type: "any",
-                              anyOf: [
-                                {
-                                  type: "string",
-                                },
-                                {
-                                  type: "number",
-                                },
-                              ],
-                            },
-                          },
-                          requiredProperties: ["x", "y"],
-                        },
-                        arrow: {
-                          type: "boolean",
-                        },
-                        kind: {
-                          type: "string",
-                          enum: ["curve", "elbow"],
-                        },
-                      },
-                      requiredProperties: ["to"],
-                    },
-                    color: {
-                      type: "string",
-                      anyOf: [
-                        {
-                          type: "string",
-                          pattern: "^(muted|series:.+)$",
-                        },
-                        {
-                          type: "string",
-                          pattern: "^var\\(--[a-z][a-z0-9-]*\\)$",
-                          deprecated: true,
-                          description:
-                            'Deprecated \u2014 use "muted" or "series:<key>". Until 7.0.0 a theme token such as `var(--chart-2)` is still read; a colour value is refused.',
-                        },
-                      ],
-                    },
-                    priority: {
-                      type: "number",
-                    },
-                    showAt: {
-                      type: "any",
-                      anyOf: [
-                        {
-                          type: "boolean",
-                        },
-                        {
-                          type: "object",
-                          properties: {
-                            base: {
-                              type: "boolean",
-                            },
-                            medium: {
-                              type: "boolean",
-                            },
-                            narrow: {
-                              type: "boolean",
-                            },
-                          },
-                          requiredProperties: ["base"],
-                        },
-                      ],
-                    },
-                  },
-                  requiredProperties: ["kind", "x", "y", "text"],
-                },
-                {
-                  type: "object",
-                  properties: {
-                    kind: {
-                      type: "string",
-                      enum: ["range"],
-                    },
-                    label: {
-                      type: "string",
-                    },
-                    pattern: {
-                      type: "string",
-                      enum: ["solid", "stripes"],
-                    },
-                    color: {
-                      type: "string",
-                      anyOf: [
-                        {
-                          type: "string",
-                          pattern: "^(muted|series:.+)$",
-                        },
-                        {
-                          type: "string",
-                          pattern: "^var\\(--[a-z][a-z0-9-]*\\)$",
-                          deprecated: true,
-                          description:
-                            'Deprecated \u2014 use "muted" or "series:<key>". Until 7.0.0 a theme token such as `var(--chart-2)` is still read; a colour value is refused.',
-                        },
-                      ],
-                    },
-                    opacity: {
-                      type: "number",
-                    },
-                    analytic: {
-                      type: "object",
-                      properties: {
-                        id: {
-                          type: "string",
-                        },
-                        value: {
-                          type: "any",
-                          anyOf: [
-                            {
-                              type: "number",
-                            },
-                            {
-                              type: "array",
-                              items: {
-                                type: "number",
-                              },
-                              minItems: 2,
-                              maxItems: 2,
-                            },
-                          ],
-                        },
-                      },
-                      requiredProperties: ["id", "value"],
-                    },
-                    x1: {
-                      type: "any",
-                      anyOf: [
-                        {
-                          type: "string",
-                        },
-                        {
-                          type: "number",
-                        },
-                      ],
-                    },
-                    x2: {
-                      type: "any",
-                      anyOf: [
-                        {
-                          type: "string",
-                        },
-                        {
-                          type: "number",
-                        },
-                      ],
-                    },
-                  },
-                  requiredProperties: ["kind", "x1", "x2"],
-                },
-                {
-                  type: "object",
-                  properties: {
-                    kind: {
-                      type: "string",
-                      enum: ["range"],
-                    },
-                    label: {
-                      type: "string",
-                    },
-                    pattern: {
-                      type: "string",
-                      enum: ["solid", "stripes"],
-                    },
-                    color: {
-                      type: "string",
-                      anyOf: [
-                        {
-                          type: "string",
-                          pattern: "^(muted|series:.+)$",
-                        },
-                        {
-                          type: "string",
-                          pattern: "^var\\(--[a-z][a-z0-9-]*\\)$",
-                          deprecated: true,
-                          description:
-                            'Deprecated \u2014 use "muted" or "series:<key>". Until 7.0.0 a theme token such as `var(--chart-2)` is still read; a colour value is refused.',
-                        },
-                      ],
-                    },
-                    opacity: {
-                      type: "number",
-                    },
-                    analytic: {
-                      type: "object",
-                      properties: {
-                        id: {
-                          type: "string",
-                        },
-                        value: {
-                          type: "any",
-                          anyOf: [
-                            {
-                              type: "number",
-                            },
-                            {
-                              type: "array",
-                              items: {
-                                type: "number",
-                              },
-                              minItems: 2,
-                              maxItems: 2,
-                            },
-                          ],
-                        },
-                      },
-                      requiredProperties: ["id", "value"],
-                    },
-                    y1: {
-                      type: "any",
-                      anyOf: [
-                        {
-                          type: "string",
-                        },
-                        {
-                          type: "number",
-                        },
-                      ],
-                    },
-                    y2: {
-                      type: "any",
-                      anyOf: [
-                        {
-                          type: "string",
-                        },
-                        {
-                          type: "number",
-                        },
-                      ],
-                    },
-                  },
-                  requiredProperties: ["kind", "y1", "y2"],
-                },
-                {
-                  type: "object",
-                  properties: {
-                    kind: {
-                      type: "string",
-                      enum: ["line"],
-                    },
-                    label: {
-                      type: "string",
-                    },
-                    style: {
-                      type: "string",
-                      enum: ["dashed", "dotted", "solid"],
-                    },
-                    width: {
-                      type: "number",
-                      enum: [1, 2, 3],
-                    },
-                    ink: {
-                      type: "string",
-                      enum: ["foreground", "furniture"],
-                    },
-                    analytic: {
-                      type: "object",
-                      properties: {
-                        id: {
-                          type: "string",
-                        },
-                        value: {
-                          type: "any",
-                          anyOf: [
-                            {
-                              type: "number",
-                            },
-                            {
-                              type: "array",
-                              items: {
-                                type: "number",
-                              },
-                              minItems: 2,
-                              maxItems: 2,
-                            },
-                          ],
-                        },
-                      },
-                      requiredProperties: ["id", "value"],
-                    },
-                    x: {
-                      type: "any",
-                      anyOf: [
-                        {
-                          type: "string",
-                        },
-                        {
-                          type: "number",
-                        },
-                      ],
-                    },
-                  },
-                  requiredProperties: ["kind", "x"],
-                },
-                {
-                  type: "object",
-                  properties: {
-                    kind: {
-                      type: "string",
-                      enum: ["line"],
-                    },
-                    label: {
-                      type: "string",
-                    },
-                    style: {
-                      type: "string",
-                      enum: ["dashed", "dotted", "solid"],
-                    },
-                    width: {
-                      type: "number",
-                      enum: [1, 2, 3],
-                    },
-                    ink: {
-                      type: "string",
-                      enum: ["foreground", "furniture"],
-                    },
-                    analytic: {
-                      type: "object",
-                      properties: {
-                        id: {
-                          type: "string",
-                        },
-                        value: {
-                          type: "any",
-                          anyOf: [
-                            {
-                              type: "number",
-                            },
-                            {
-                              type: "array",
-                              items: {
-                                type: "number",
-                              },
-                              minItems: 2,
-                              maxItems: 2,
-                            },
-                          ],
-                        },
-                      },
-                      requiredProperties: ["id", "value"],
-                    },
-                    y: {
-                      type: "any",
-                      anyOf: [
-                        {
-                          type: "string",
-                        },
-                        {
-                          type: "number",
-                        },
-                      ],
-                    },
-                  },
-                  requiredProperties: ["kind", "y"],
-                },
-                {
-                  type: "object",
-                  properties: {
-                    kind: {
-                      type: "string",
-                      enum: ["row"],
-                    },
-                    category: {
-                      type: "string",
-                    },
-                    text: {
-                      type: "string",
-                    },
-                    color: {
-                      type: "string",
-                      anyOf: [
-                        {
-                          type: "string",
-                          pattern: "^(muted|series:.+)$",
-                        },
-                        {
-                          type: "string",
-                          pattern: "^var\\(--[a-z][a-z0-9-]*\\)$",
-                          deprecated: true,
-                          description:
-                            'Deprecated \u2014 use "muted" or "series:<key>". Until 7.0.0 a theme token such as `var(--chart-2)` is still read; a colour value is refused.',
-                        },
-                      ],
-                    },
-                  },
-                  requiredProperties: ["kind", "category", "text"],
-                },
-              ],
-            },
-          },
-          analytics: {
-            type: "array",
-            items: {
-              type: "object",
-              anyOf: [
-                {
-                  type: "object",
-                  properties: {
-                    label: {
-                      type: "string",
-                    },
-                    kind: {
-                      type: "string",
-                      enum: ["line"],
-                    },
-                    axis: {
-                      type: "string",
-                      enum: ["x", "y"],
-                    },
-                    style: {
-                      type: "string",
-                      enum: ["dashed", "dotted", "solid"],
-                    },
-                    width: {
-                      type: "number",
-                      enum: [1, 2, 3],
-                    },
-                    ifOverflow: {
-                      type: "string",
-                      enum: ["clip", "extend"],
-                    },
-                    of: {
-                      type: "string",
-                    },
-                    id: {
-                      type: "string",
-                    },
-                    value: {
-                      type: "any",
-                      anyOf: [
-                        {
-                          type: "string",
-                          enum: ["max", "mean", "median", "min", "sum"],
-                        },
-                        {
-                          type: "number",
-                        },
-                        {
-                          type: "object",
-                          properties: {
-                            percentile: {
-                              type: "number",
-                            },
-                          },
-                          requiredProperties: ["percentile"],
-                        },
-                        {
-                          type: "object",
-                          properties: {
-                            stddev: {
-                              type: "number",
-                            },
-                            around: {
-                              type: "string",
-                              enum: ["mean", "median"],
-                            },
-                            sample: {
-                              type: "boolean",
-                            },
-                          },
-                          requiredProperties: ["stddev"],
-                        },
-                      ],
-                    },
-                  },
-                  requiredProperties: ["kind", "value"],
-                },
-                {
-                  type: "object",
-                  properties: {
-                    label: {
-                      type: "string",
-                    },
-                    kind: {
-                      type: "string",
-                      enum: ["band"],
-                    },
-                    axis: {
-                      type: "string",
-                      enum: ["x", "y"],
-                    },
-                    ifOverflow: {
-                      type: "string",
-                      enum: ["clip", "extend"],
-                    },
-                    of: {
-                      type: "string",
-                    },
-                    id: {
-                      type: "string",
-                    },
-                    pattern: {
-                      type: "string",
-                      enum: ["solid", "stripes"],
-                    },
-                    opacity: {
-                      type: "number",
-                    },
-                    spread: {
-                      type: "object",
-                      anyOf: [
-                        {
-                          type: "object",
-                          properties: {
-                            percentiles: {
-                              type: "array",
-                              items: {
-                                type: "number",
-                              },
-                              minItems: 2,
-                              maxItems: 2,
-                            },
-                          },
-                          requiredProperties: ["percentiles"],
-                        },
-                        {
-                          type: "object",
-                          properties: {
-                            stddev: {
-                              type: "number",
-                            },
-                            around: {
-                              type: "string",
-                              enum: ["mean", "median"],
-                            },
-                            sample: {
-                              type: "boolean",
-                            },
-                          },
-                          requiredProperties: ["stddev"],
-                        },
-                        {
-                          type: "object",
-                          properties: {
-                            ci: {
-                              type: "number",
-                            },
-                          },
-                          requiredProperties: ["ci"],
-                        },
-                      ],
-                    },
-                  },
-                  requiredProperties: ["kind", "spread"],
-                },
-                {
-                  type: "object",
-                  properties: {
-                    label: {
-                      type: "string",
-                    },
-                    kind: {
-                      type: "string",
-                      enum: ["band"],
-                    },
-                    axis: {
-                      type: "string",
-                      enum: ["x", "y"],
-                    },
-                    ifOverflow: {
-                      type: "string",
-                      enum: ["clip", "extend"],
-                    },
-                    of: {
-                      type: "string",
-                    },
-                    id: {
-                      type: "string",
-                    },
-                    pattern: {
-                      type: "string",
-                      enum: ["solid", "stripes"],
-                    },
-                    opacity: {
-                      type: "number",
-                    },
-                    from: {
-                      type: "any",
-                      anyOf: [
-                        {
-                          type: "string",
-                          enum: ["max", "mean", "median", "min", "sum"],
-                        },
-                        {
-                          type: "number",
-                        },
-                        {
-                          type: "object",
-                          properties: {
-                            percentile: {
-                              type: "number",
-                            },
-                          },
-                          requiredProperties: ["percentile"],
-                        },
-                        {
-                          type: "object",
-                          properties: {
-                            stddev: {
-                              type: "number",
-                            },
-                            around: {
-                              type: "string",
-                              enum: ["mean", "median"],
-                            },
-                            sample: {
-                              type: "boolean",
-                            },
-                          },
-                          requiredProperties: ["stddev"],
-                        },
-                      ],
-                    },
-                    to: {
-                      type: "any",
-                      anyOf: [
-                        {
-                          type: "string",
-                          enum: ["max", "mean", "median", "min", "sum"],
-                        },
-                        {
-                          type: "number",
-                        },
-                        {
-                          type: "object",
-                          properties: {
-                            percentile: {
-                              type: "number",
-                            },
-                          },
-                          requiredProperties: ["percentile"],
-                        },
-                        {
-                          type: "object",
-                          properties: {
-                            stddev: {
-                              type: "number",
-                            },
-                            around: {
-                              type: "string",
-                              enum: ["mean", "median"],
-                            },
-                            sample: {
-                              type: "boolean",
-                            },
-                          },
-                          requiredProperties: ["stddev"],
-                        },
-                      ],
-                    },
-                  },
-                  requiredProperties: ["kind", "from", "to"],
-                },
-                {
-                  type: "object",
-                  properties: {
-                    label: {
-                      type: "string",
-                    },
-                    kind: {
-                      type: "string",
-                      enum: ["trend"],
-                    },
-                    of: {
-                      type: "string",
-                    },
-                    id: {
-                      type: "string",
-                    },
-                    model: {
-                      type: "any",
-                      anyOf: [
-                        {
-                          type: "string",
-                          enum: ["exp", "linear", "log", "pow"],
-                        },
-                        {
-                          type: "object",
-                          properties: {
-                            poly: {
-                              type: "number",
-                              enum: [2, 3, 4, 5, 6],
-                            },
-                          },
-                          requiredProperties: ["poly"],
-                        },
-                        {
-                          type: "object",
-                          properties: {
-                            loess: {
-                              type: "number",
-                            },
-                          },
-                          requiredProperties: ["loess"],
-                        },
-                      ],
-                    },
-                    ci: {
-                      type: "number",
-                    },
-                    extent: {
-                      type: "string",
-                      enum: ["data", "domain"],
-                    },
-                  },
-                  requiredProperties: ["kind"],
-                },
-                {
-                  type: "object",
-                  properties: {
-                    label: {
-                      type: "string",
-                    },
-                    kind: {
-                      type: "string",
-                      enum: ["window"],
-                    },
-                    of: {
-                      type: "string",
-                    },
-                    id: {
-                      type: "string",
-                    },
-                    k: {
-                      type: "number",
-                    },
-                    reduce: {
-                      type: "string",
-                      enum: ["ewm", "max", "mean", "median", "min", "sum"],
-                    },
-                    anchor: {
-                      type: "string",
-                      enum: ["end", "middle", "start"],
-                    },
-                    strict: {
-                      type: "boolean",
-                    },
-                    replace: {
-                      type: "boolean",
-                    },
-                  },
-                  requiredProperties: ["kind", "k"],
-                },
-                {
-                  type: "object",
-                  properties: {
-                    label: {
-                      type: "string",
-                    },
-                    kind: {
-                      type: "string",
-                      enum: ["forecast"],
-                    },
-                    of: {
-                      type: "string",
-                    },
-                    id: {
-                      type: "string",
-                    },
-                    horizon: {
-                      type: "number",
-                    },
-                    season: {
-                      type: "number",
-                    },
-                    interval: {
-                      type: "number",
-                    },
-                  },
-                  requiredProperties: ["kind", "horizon"],
-                },
-                {
-                  type: "object",
-                  properties: {
-                    kind: {
-                      type: "string",
-                      enum: ["errorBars"],
-                    },
-                    of: {
-                      type: "string",
-                    },
-                    id: {
-                      type: "string",
-                    },
-                    low: {
-                      type: "any",
-                      anyOf: [
-                        {
-                          type: "string",
-                        },
-                        {
-                          type: "object",
-                          properties: {
-                            percent: {
-                              type: "number",
-                            },
-                          },
-                          requiredProperties: ["percent"],
-                        },
-                      ],
-                    },
-                    high: {
-                      type: "string",
-                    },
-                    band: {
-                      type: "boolean",
-                    },
-                  },
-                  requiredProperties: ["kind", "low"],
-                },
-              ],
-            },
-          },
-          selection: {
-            type: "object",
-            properties: {
-              gestures: {
-                type: "array",
-                items: {
-                  type: "string",
-                  enum: ["lasso", "radial", "range", "rect"],
-                },
-              },
-              confirm: {
+              scrollbar: {
                 type: "string",
-                enum: ["explicit", "immediate"],
+                enum: ["auto", "bar", "miniChart", "none"],
               },
-              field: {
-                type: "string",
-              },
-            },
-            requiredProperties: ["gestures"],
-          },
-          highlight: {
-            type: "object",
-            properties: {
-              series: {
-                type: "array",
-                items: {
-                  type: "string",
-                },
-              },
-              categories: {
-                type: "array",
-                items: {
-                  type: "any",
-                  anyOf: [
-                    {
-                      type: "string",
-                    },
-                    {
-                      type: "number",
-                    },
-                  ],
-                },
-              },
-            },
-          },
-          fillBetween: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                series: {
-                  type: "string",
-                },
-                to: {
-                  type: "any",
-                  anyOf: [
-                    {
-                      type: "number",
-                    },
-                    {
-                      type: "object",
-                      properties: {
-                        series: {
-                          type: "string",
-                        },
-                      },
-                      requiredProperties: ["series"],
-                    },
-                  ],
-                },
-                above: {
-                  type: "string",
-                  enum: [
-                    "negative",
-                    "neutral",
-                    "positive",
-                    "series-1",
-                    "series-10",
-                    "series-11",
-                    "series-12",
-                    "series-2",
-                    "series-3",
-                    "series-4",
-                    "series-5",
-                    "series-6",
-                    "series-7",
-                    "series-8",
-                    "series-9",
-                  ],
-                },
-                below: {
-                  type: "string",
-                  enum: [
-                    "negative",
-                    "neutral",
-                    "positive",
-                    "series-1",
-                    "series-10",
-                    "series-11",
-                    "series-12",
-                    "series-2",
-                    "series-3",
-                    "series-4",
-                    "series-5",
-                    "series-6",
-                    "series-7",
-                    "series-8",
-                    "series-9",
-                  ],
-                },
-                label: {
-                  type: "string",
-                },
-              },
-              requiredProperties: ["series", "to"],
-            },
-          },
-          divergingCenter: {
-            type: "string",
-          },
-          sort: {
-            type: "any",
-            anyOf: [
-              {
-                type: "string",
-                enum: [
-                  "asc",
-                  "data",
-                  "decreasesFirst",
-                  "delta",
-                  "deltaPercent",
-                  "desc",
-                  "end",
-                  "increasesFirst",
-                  "label",
-                  "none",
-                  "start",
-                ],
-              },
-              {
-                type: "object",
-                properties: {
-                  by: {
-                    type: "string",
-                  },
-                  dir: {
-                    type: "string",
-                    enum: ["asc", "desc"],
-                  },
-                },
-                requiredProperties: ["by", "dir"],
-              },
-            ],
-          },
-          groupBy: {
-            type: "string",
-          },
-          colorBy: {
-            type: "object",
-            properties: {
-              key: {
-                type: "string",
-              },
-              scale: {
-                type: "string",
-                enum: ["categorical", "diverging", "sequential"],
-              },
-              steps: {
+              maxVisibleItems: {
                 type: "number",
               },
-              colors: {
-                type: "object",
-                additionalProperties: {
-                  type: "string",
-                  pattern: "^var\\(--[a-z][a-z0-9-]*\\)$",
-                },
-                deprecated: true,
-                description:
-                  "Deprecated \u2014 leave it out: categories take the theme's chart colours in order. Until 7.0.0 a theme token such as `var(--chart-2)` is still read; a colour value is refused.",
-              },
-            },
-            requiredProperties: ["key"],
-          },
-          overlays: {
-            type: "array",
-            items: {
-              type: "object",
-              anyOf: [
-                {
-                  type: "object",
-                  properties: {
-                    kind: {
-                      type: "string",
-                      enum: ["value"],
-                    },
-                    key: {
-                      type: "string",
-                    },
-                    label: {
-                      type: "string",
-                    },
-                    marker: {
-                      type: "string",
-                      enum: ["dot", "tick"],
-                    },
-                  },
-                  requiredProperties: ["kind", "key"],
-                },
-                {
-                  type: "object",
-                  properties: {
-                    kind: {
-                      type: "string",
-                      enum: ["range"],
-                    },
-                    lowKey: {
-                      type: "string",
-                    },
-                    highKey: {
-                      type: "string",
-                    },
-                    label: {
-                      type: "string",
-                    },
-                    pattern: {
-                      type: "string",
-                      enum: ["solid", "stripes"],
-                    },
-                    opacity: {
-                      type: "number",
-                    },
-                  },
-                  requiredProperties: ["kind", "lowKey", "highKey"],
-                },
-              ],
-            },
-          },
-          comparison: {
-            type: "object",
-            properties: {
-              key: {
-                type: "string",
-              },
-              label: {
-                type: "string",
-              },
-            },
-            requiredProperties: ["key"],
-          },
-          notes: {
-            type: "string",
-          },
-          byline: {
-            type: "object",
-            properties: {
-              kind: {
-                type: "string",
-                enum: ["chart", "map", "table"],
-              },
-              author: {
-                type: "string",
-              },
-            },
-            requiredProperties: ["author"],
-          },
-          source: {
-            type: "any",
-            anyOf: [
-              {
-                type: "string",
-              },
-              {
-                type: "object",
-                properties: {
-                  name: {
-                    type: "string",
-                  },
-                  href: {
-                    type: "string",
-                  },
-                },
-                requiredProperties: ["name"],
-              },
-            ],
-          },
-          altText: {
-            type: "string",
-          },
-          tooltip: {
-            type: "object",
-            properties: {
-              variant: {
-                type: "string",
-                enum: ["inline", "rows", "table"],
-              },
-              focus: {
-                type: "boolean",
-              },
-              pin: {
-                type: "boolean",
-              },
-            },
-          },
-          facet: {
-            type: "object",
-            properties: {
-              by: {
-                type: "any",
-                anyOf: [
-                  {
-                    type: "string",
-                  },
-                  {
-                    type: "object",
-                    properties: {
-                      series: {
-                        type: "boolean",
-                      },
-                    },
-                    requiredProperties: ["series"],
-                  },
-                ],
-              },
-              columns: {
-                type: "any",
-                anyOf: [
-                  {
-                    type: "string",
-                    enum: ["auto"],
-                  },
-                  {
-                    type: "number",
-                  },
-                  {
-                    type: "object",
-                    properties: {
-                      base: {
-                        type: "any",
-                        anyOf: [
-                          {
-                            type: "string",
-                            enum: ["auto"],
-                          },
-                          {
-                            type: "number",
-                          },
-                        ],
-                      },
-                      medium: {
-                        type: "any",
-                        anyOf: [
-                          {
-                            type: "string",
-                            enum: ["auto"],
-                          },
-                          {
-                            type: "number",
-                          },
-                        ],
-                      },
-                      narrow: {
-                        type: "any",
-                        anyOf: [
-                          {
-                            type: "string",
-                            enum: ["auto"],
-                          },
-                          {
-                            type: "number",
-                          },
-                        ],
-                      },
-                    },
-                    requiredProperties: ["base"],
-                  },
-                ],
-              },
-              scales: {
-                type: "object",
-                properties: {
-                  y: {
-                    type: "string",
-                    enum: ["independent", "shared"],
-                  },
-                  rangeRounding: {
-                    type: "boolean",
-                  },
-                },
-              },
-              sort: {
-                type: "string",
-                enum: ["data", "delta", "deltaPercent", "end", "range", "start", "title"],
-              },
-              baseline: {
+              scale: {
                 type: "object",
                 anyOf: [
                   {
                     type: "object",
                     properties: {
+                      type: {
+                        type: "string",
+                        enum: ["continuous"],
+                      },
+                      method: {
+                        type: "string",
+                        enum: ["deciles", "linear", "median", "natural", "quartiles", "quintiles"],
+                      },
+                      steps: {
+                        type: "number",
+                      },
+                      domain: {
+                        type: "array",
+                        anyOf: [
+                          {
+                            type: "array",
+                            items: {
+                              type: "number",
+                            },
+                            minItems: 2,
+                            maxItems: 2,
+                          },
+                          {
+                            type: "array",
+                            items: {
+                              type: "number",
+                            },
+                            minItems: 3,
+                            maxItems: 3,
+                          },
+                        ],
+                      },
+                      palette: {
+                        type: "string",
+                        enum: ["categorical", "diverging", "sequential"],
+                      },
                       key: {
                         type: "string",
                       },
                     },
-                    requiredProperties: ["key"],
+                    requiredProperties: ["type"],
                   },
                   {
                     type: "object",
                     properties: {
-                      series: {
+                      type: {
+                        type: "string",
+                        enum: ["stepped"],
+                      },
+                      method: {
+                        type: "string",
+                        enum: ["custom", "equidistant", "jenks", "quantile", "rounded"],
+                      },
+                      steps: {
+                        type: "number",
+                      },
+                      breaks: {
+                        type: "array",
+                        items: {
+                          type: "number",
+                        },
+                      },
+                      domain: {
+                        type: "array",
+                        anyOf: [
+                          {
+                            type: "array",
+                            items: {
+                              type: "number",
+                            },
+                            minItems: 2,
+                            maxItems: 2,
+                          },
+                          {
+                            type: "array",
+                            items: {
+                              type: "number",
+                            },
+                            minItems: 3,
+                            maxItems: 3,
+                          },
+                        ],
+                      },
+                      palette: {
+                        type: "string",
+                        enum: ["categorical", "diverging", "sequential"],
+                      },
+                      key: {
                         type: "string",
                       },
                     },
-                    requiredProperties: ["series"],
+                    requiredProperties: ["type"],
                   },
                 ],
               },
-              panelHeight: {
+              geo: {
                 type: "any",
                 anyOf: [
                   {
-                    type: "number",
+                    type: "string",
+                    enum: ["us-states", "world"],
                   },
                   {
                     type: "object",
                     properties: {
-                      aspect: {
-                        type: "number",
+                      type: {
+                        type: "string",
+                        enum: ["FeatureCollection"],
                       },
-                    },
-                    requiredProperties: ["aspect"],
-                  },
-                  {
-                    type: "object",
-                    properties: {
-                      base: {
-                        type: "any",
-                        anyOf: [
-                          {
-                            type: "number",
-                          },
-                          {
-                            type: "object",
-                            properties: {
-                              aspect: {
-                                type: "number",
-                              },
-                            },
-                            requiredProperties: ["aspect"],
-                          },
-                        ],
-                      },
-                      medium: {
-                        type: "any",
-                        anyOf: [
-                          {
-                            type: "number",
-                          },
-                          {
-                            type: "object",
-                            properties: {
-                              aspect: {
-                                type: "number",
-                              },
-                            },
-                            requiredProperties: ["aspect"],
-                          },
-                        ],
-                      },
-                      narrow: {
-                        type: "any",
-                        anyOf: [
-                          {
-                            type: "number",
-                          },
-                          {
-                            type: "object",
-                            properties: {
-                              aspect: {
-                                type: "number",
-                              },
-                            },
-                            requiredProperties: ["aspect"],
-                          },
-                        ],
-                      },
-                    },
-                    requiredProperties: ["base"],
-                  },
-                ],
-              },
-            },
-            requiredProperties: ["by"],
-          },
-          dataFormat: {
-            type: "string",
-            enum: ["differences", "runningTotals"],
-          },
-          zoomToDifferences: {
-            type: "boolean",
-          },
-          scrollbar: {
-            type: "string",
-            enum: ["auto", "bar", "miniChart", "none"],
-          },
-          maxVisibleItems: {
-            type: "number",
-          },
-          scale: {
-            type: "object",
-            anyOf: [
-              {
-                type: "object",
-                properties: {
-                  type: {
-                    type: "string",
-                    enum: ["continuous"],
-                  },
-                  method: {
-                    type: "string",
-                    enum: ["deciles", "linear", "median", "natural", "quartiles", "quintiles"],
-                  },
-                  steps: {
-                    type: "number",
-                  },
-                  domain: {
-                    type: "array",
-                    anyOf: [
-                      {
+                      features: {
                         type: "array",
                         items: {
-                          type: "number",
-                        },
-                        minItems: 2,
-                        maxItems: 2,
-                      },
-                      {
-                        type: "array",
-                        items: {
-                          type: "number",
-                        },
-                        minItems: 3,
-                        maxItems: 3,
-                      },
-                    ],
-                  },
-                  palette: {
-                    type: "string",
-                    enum: ["categorical", "diverging", "sequential"],
-                  },
-                  key: {
-                    type: "string",
-                  },
-                },
-                requiredProperties: ["type"],
-              },
-              {
-                type: "object",
-                properties: {
-                  type: {
-                    type: "string",
-                    enum: ["stepped"],
-                  },
-                  method: {
-                    type: "string",
-                    enum: ["custom", "equidistant", "jenks", "quantile", "rounded"],
-                  },
-                  steps: {
-                    type: "number",
-                  },
-                  breaks: {
-                    type: "array",
-                    items: {
-                      type: "number",
-                    },
-                  },
-                  domain: {
-                    type: "array",
-                    anyOf: [
-                      {
-                        type: "array",
-                        items: {
-                          type: "number",
-                        },
-                        minItems: 2,
-                        maxItems: 2,
-                      },
-                      {
-                        type: "array",
-                        items: {
-                          type: "number",
-                        },
-                        minItems: 3,
-                        maxItems: 3,
-                      },
-                    ],
-                  },
-                  palette: {
-                    type: "string",
-                    enum: ["categorical", "diverging", "sequential"],
-                  },
-                  key: {
-                    type: "string",
-                  },
-                },
-                requiredProperties: ["type"],
-              },
-            ],
-          },
-          geo: {
-            type: "any",
-            anyOf: [
-              {
-                type: "string",
-                enum: ["us-states", "world"],
-              },
-              {
-                type: "object",
-                properties: {
-                  type: {
-                    type: "string",
-                    enum: ["FeatureCollection"],
-                  },
-                  features: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: {
-                        type: {
-                          type: "string",
-                          enum: ["Feature"],
-                        },
-                        geometry: {
                           type: "object",
-                          anyOf: [
-                            {
-                              type: "object",
-                              properties: {
-                                type: {
-                                  type: "string",
-                                  enum: ["Point"],
-                                },
-                                coordinates: {
-                                  type: "array",
-                                  items: {
-                                    type: "number",
-                                  },
-                                },
-                                bbox: {
-                                  type: "array",
-                                  anyOf: [
-                                    {
-                                      type: "array",
-                                      items: {
-                                        type: "number",
-                                      },
-                                      minItems: 4,
-                                      maxItems: 4,
-                                    },
-                                    {
-                                      type: "array",
-                                      items: {
-                                        type: "number",
-                                      },
-                                      minItems: 6,
-                                      maxItems: 6,
-                                    },
-                                  ],
-                                },
-                              },
-                              requiredProperties: ["type", "coordinates"],
+                          properties: {
+                            type: {
+                              type: "string",
+                              enum: ["Feature"],
                             },
-                            {
+                            geometry: {
                               type: "object",
-                              properties: {
-                                type: {
-                                  type: "string",
-                                  enum: ["MultiPoint"],
-                                },
-                                coordinates: {
-                                  type: "array",
-                                  items: {
-                                    type: "array",
-                                    items: {
-                                      type: "number",
+                              anyOf: [
+                                {
+                                  type: "object",
+                                  properties: {
+                                    type: {
+                                      type: "string",
+                                      enum: ["Point"],
+                                    },
+                                    coordinates: {
+                                      type: "array",
+                                      items: {
+                                        type: "number",
+                                      },
+                                    },
+                                    bbox: {
+                                      type: "array",
+                                      anyOf: [
+                                        {
+                                          type: "array",
+                                          items: {
+                                            type: "number",
+                                          },
+                                          minItems: 4,
+                                          maxItems: 4,
+                                        },
+                                        {
+                                          type: "array",
+                                          items: {
+                                            type: "number",
+                                          },
+                                          minItems: 6,
+                                          maxItems: 6,
+                                        },
+                                      ],
                                     },
                                   },
+                                  requiredProperties: ["type", "coordinates"],
                                 },
-                                bbox: {
-                                  type: "array",
-                                  anyOf: [
-                                    {
-                                      type: "array",
-                                      items: {
-                                        type: "number",
-                                      },
-                                      minItems: 4,
-                                      maxItems: 4,
+                                {
+                                  type: "object",
+                                  properties: {
+                                    type: {
+                                      type: "string",
+                                      enum: ["MultiPoint"],
                                     },
-                                    {
-                                      type: "array",
-                                      items: {
-                                        type: "number",
-                                      },
-                                      minItems: 6,
-                                      maxItems: 6,
-                                    },
-                                  ],
-                                },
-                              },
-                              requiredProperties: ["type", "coordinates"],
-                            },
-                            {
-                              type: "object",
-                              properties: {
-                                type: {
-                                  type: "string",
-                                  enum: ["LineString"],
-                                },
-                                coordinates: {
-                                  type: "array",
-                                  items: {
-                                    type: "array",
-                                    items: {
-                                      type: "number",
-                                    },
-                                  },
-                                },
-                                bbox: {
-                                  type: "array",
-                                  anyOf: [
-                                    {
-                                      type: "array",
-                                      items: {
-                                        type: "number",
-                                      },
-                                      minItems: 4,
-                                      maxItems: 4,
-                                    },
-                                    {
-                                      type: "array",
-                                      items: {
-                                        type: "number",
-                                      },
-                                      minItems: 6,
-                                      maxItems: 6,
-                                    },
-                                  ],
-                                },
-                              },
-                              requiredProperties: ["type", "coordinates"],
-                            },
-                            {
-                              type: "object",
-                              properties: {
-                                type: {
-                                  type: "string",
-                                  enum: ["MultiLineString"],
-                                },
-                                coordinates: {
-                                  type: "array",
-                                  items: {
-                                    type: "array",
-                                    items: {
-                                      type: "array",
-                                      items: {
-                                        type: "number",
-                                      },
-                                    },
-                                  },
-                                },
-                                bbox: {
-                                  type: "array",
-                                  anyOf: [
-                                    {
-                                      type: "array",
-                                      items: {
-                                        type: "number",
-                                      },
-                                      minItems: 4,
-                                      maxItems: 4,
-                                    },
-                                    {
-                                      type: "array",
-                                      items: {
-                                        type: "number",
-                                      },
-                                      minItems: 6,
-                                      maxItems: 6,
-                                    },
-                                  ],
-                                },
-                              },
-                              requiredProperties: ["type", "coordinates"],
-                            },
-                            {
-                              type: "object",
-                              properties: {
-                                type: {
-                                  type: "string",
-                                  enum: ["Polygon"],
-                                },
-                                coordinates: {
-                                  type: "array",
-                                  items: {
-                                    type: "array",
-                                    items: {
-                                      type: "array",
-                                      items: {
-                                        type: "number",
-                                      },
-                                    },
-                                  },
-                                },
-                                bbox: {
-                                  type: "array",
-                                  anyOf: [
-                                    {
-                                      type: "array",
-                                      items: {
-                                        type: "number",
-                                      },
-                                      minItems: 4,
-                                      maxItems: 4,
-                                    },
-                                    {
-                                      type: "array",
-                                      items: {
-                                        type: "number",
-                                      },
-                                      minItems: 6,
-                                      maxItems: 6,
-                                    },
-                                  ],
-                                },
-                              },
-                              requiredProperties: ["type", "coordinates"],
-                            },
-                            {
-                              type: "object",
-                              properties: {
-                                type: {
-                                  type: "string",
-                                  enum: ["MultiPolygon"],
-                                },
-                                coordinates: {
-                                  type: "array",
-                                  items: {
-                                    type: "array",
-                                    items: {
+                                    coordinates: {
                                       type: "array",
                                       items: {
                                         type: "array",
@@ -11937,259 +11772,259 @@ var CHARTS_A2UI_CATALOG_SCHEMA = {
                                         },
                                       },
                                     },
-                                  },
-                                },
-                                bbox: {
-                                  type: "array",
-                                  anyOf: [
-                                    {
+                                    bbox: {
                                       type: "array",
-                                      items: {
-                                        type: "number",
-                                      },
-                                      minItems: 4,
-                                      maxItems: 4,
-                                    },
-                                    {
-                                      type: "array",
-                                      items: {
-                                        type: "number",
-                                      },
-                                      minItems: 6,
-                                      maxItems: 6,
-                                    },
-                                  ],
-                                },
-                              },
-                              requiredProperties: ["type", "coordinates"],
-                            },
-                            {
-                              type: "object",
-                              properties: {
-                                type: {
-                                  type: "string",
-                                  enum: ["GeometryCollection"],
-                                },
-                                geometries: {
-                                  type: "array",
-                                  items: {
-                                    type: "object",
-                                    anyOf: [
-                                      {
-                                        type: "object",
-                                        properties: {
-                                          type: {
-                                            type: "string",
-                                            enum: ["Point"],
+                                      anyOf: [
+                                        {
+                                          type: "array",
+                                          items: {
+                                            type: "number",
                                           },
-                                          coordinates: {
+                                          minItems: 4,
+                                          maxItems: 4,
+                                        },
+                                        {
+                                          type: "array",
+                                          items: {
+                                            type: "number",
+                                          },
+                                          minItems: 6,
+                                          maxItems: 6,
+                                        },
+                                      ],
+                                    },
+                                  },
+                                  requiredProperties: ["type", "coordinates"],
+                                },
+                                {
+                                  type: "object",
+                                  properties: {
+                                    type: {
+                                      type: "string",
+                                      enum: ["LineString"],
+                                    },
+                                    coordinates: {
+                                      type: "array",
+                                      items: {
+                                        type: "array",
+                                        items: {
+                                          type: "number",
+                                        },
+                                      },
+                                    },
+                                    bbox: {
+                                      type: "array",
+                                      anyOf: [
+                                        {
+                                          type: "array",
+                                          items: {
+                                            type: "number",
+                                          },
+                                          minItems: 4,
+                                          maxItems: 4,
+                                        },
+                                        {
+                                          type: "array",
+                                          items: {
+                                            type: "number",
+                                          },
+                                          minItems: 6,
+                                          maxItems: 6,
+                                        },
+                                      ],
+                                    },
+                                  },
+                                  requiredProperties: ["type", "coordinates"],
+                                },
+                                {
+                                  type: "object",
+                                  properties: {
+                                    type: {
+                                      type: "string",
+                                      enum: ["MultiLineString"],
+                                    },
+                                    coordinates: {
+                                      type: "array",
+                                      items: {
+                                        type: "array",
+                                        items: {
+                                          type: "array",
+                                          items: {
+                                            type: "number",
+                                          },
+                                        },
+                                      },
+                                    },
+                                    bbox: {
+                                      type: "array",
+                                      anyOf: [
+                                        {
+                                          type: "array",
+                                          items: {
+                                            type: "number",
+                                          },
+                                          minItems: 4,
+                                          maxItems: 4,
+                                        },
+                                        {
+                                          type: "array",
+                                          items: {
+                                            type: "number",
+                                          },
+                                          minItems: 6,
+                                          maxItems: 6,
+                                        },
+                                      ],
+                                    },
+                                  },
+                                  requiredProperties: ["type", "coordinates"],
+                                },
+                                {
+                                  type: "object",
+                                  properties: {
+                                    type: {
+                                      type: "string",
+                                      enum: ["Polygon"],
+                                    },
+                                    coordinates: {
+                                      type: "array",
+                                      items: {
+                                        type: "array",
+                                        items: {
+                                          type: "array",
+                                          items: {
+                                            type: "number",
+                                          },
+                                        },
+                                      },
+                                    },
+                                    bbox: {
+                                      type: "array",
+                                      anyOf: [
+                                        {
+                                          type: "array",
+                                          items: {
+                                            type: "number",
+                                          },
+                                          minItems: 4,
+                                          maxItems: 4,
+                                        },
+                                        {
+                                          type: "array",
+                                          items: {
+                                            type: "number",
+                                          },
+                                          minItems: 6,
+                                          maxItems: 6,
+                                        },
+                                      ],
+                                    },
+                                  },
+                                  requiredProperties: ["type", "coordinates"],
+                                },
+                                {
+                                  type: "object",
+                                  properties: {
+                                    type: {
+                                      type: "string",
+                                      enum: ["MultiPolygon"],
+                                    },
+                                    coordinates: {
+                                      type: "array",
+                                      items: {
+                                        type: "array",
+                                        items: {
+                                          type: "array",
+                                          items: {
                                             type: "array",
                                             items: {
                                               type: "number",
                                             },
                                           },
-                                          bbox: {
-                                            type: "array",
-                                            anyOf: [
-                                              {
-                                                type: "array",
-                                                items: {
-                                                  type: "number",
-                                                },
-                                                minItems: 4,
-                                                maxItems: 4,
-                                              },
-                                              {
-                                                type: "array",
-                                                items: {
-                                                  type: "number",
-                                                },
-                                                minItems: 6,
-                                                maxItems: 6,
-                                              },
-                                            ],
-                                          },
                                         },
-                                        requiredProperties: ["type", "coordinates"],
                                       },
-                                      {
-                                        type: "object",
-                                        properties: {
-                                          type: {
-                                            type: "string",
-                                            enum: ["MultiPoint"],
+                                    },
+                                    bbox: {
+                                      type: "array",
+                                      anyOf: [
+                                        {
+                                          type: "array",
+                                          items: {
+                                            type: "number",
                                           },
-                                          coordinates: {
-                                            type: "array",
-                                            items: {
-                                              type: "array",
-                                              items: {
-                                                type: "number",
+                                          minItems: 4,
+                                          maxItems: 4,
+                                        },
+                                        {
+                                          type: "array",
+                                          items: {
+                                            type: "number",
+                                          },
+                                          minItems: 6,
+                                          maxItems: 6,
+                                        },
+                                      ],
+                                    },
+                                  },
+                                  requiredProperties: ["type", "coordinates"],
+                                },
+                                {
+                                  type: "object",
+                                  properties: {
+                                    type: {
+                                      type: "string",
+                                      enum: ["GeometryCollection"],
+                                    },
+                                    geometries: {
+                                      type: "array",
+                                      items: {
+                                        type: "object",
+                                        anyOf: [
+                                          {
+                                            type: "object",
+                                            properties: {
+                                              type: {
+                                                type: "string",
+                                                enum: ["Point"],
+                                              },
+                                              coordinates: {
+                                                type: "array",
+                                                items: {
+                                                  type: "number",
+                                                },
+                                              },
+                                              bbox: {
+                                                type: "array",
+                                                anyOf: [
+                                                  {
+                                                    type: "array",
+                                                    items: {
+                                                      type: "number",
+                                                    },
+                                                    minItems: 4,
+                                                    maxItems: 4,
+                                                  },
+                                                  {
+                                                    type: "array",
+                                                    items: {
+                                                      type: "number",
+                                                    },
+                                                    minItems: 6,
+                                                    maxItems: 6,
+                                                  },
+                                                ],
                                               },
                                             },
+                                            requiredProperties: ["type", "coordinates"],
                                           },
-                                          bbox: {
-                                            type: "array",
-                                            anyOf: [
-                                              {
-                                                type: "array",
-                                                items: {
-                                                  type: "number",
-                                                },
-                                                minItems: 4,
-                                                maxItems: 4,
+                                          {
+                                            type: "object",
+                                            properties: {
+                                              type: {
+                                                type: "string",
+                                                enum: ["MultiPoint"],
                                               },
-                                              {
-                                                type: "array",
-                                                items: {
-                                                  type: "number",
-                                                },
-                                                minItems: 6,
-                                                maxItems: 6,
-                                              },
-                                            ],
-                                          },
-                                        },
-                                        requiredProperties: ["type", "coordinates"],
-                                      },
-                                      {
-                                        type: "object",
-                                        properties: {
-                                          type: {
-                                            type: "string",
-                                            enum: ["LineString"],
-                                          },
-                                          coordinates: {
-                                            type: "array",
-                                            items: {
-                                              type: "array",
-                                              items: {
-                                                type: "number",
-                                              },
-                                            },
-                                          },
-                                          bbox: {
-                                            type: "array",
-                                            anyOf: [
-                                              {
-                                                type: "array",
-                                                items: {
-                                                  type: "number",
-                                                },
-                                                minItems: 4,
-                                                maxItems: 4,
-                                              },
-                                              {
-                                                type: "array",
-                                                items: {
-                                                  type: "number",
-                                                },
-                                                minItems: 6,
-                                                maxItems: 6,
-                                              },
-                                            ],
-                                          },
-                                        },
-                                        requiredProperties: ["type", "coordinates"],
-                                      },
-                                      {
-                                        type: "object",
-                                        properties: {
-                                          type: {
-                                            type: "string",
-                                            enum: ["MultiLineString"],
-                                          },
-                                          coordinates: {
-                                            type: "array",
-                                            items: {
-                                              type: "array",
-                                              items: {
-                                                type: "array",
-                                                items: {
-                                                  type: "number",
-                                                },
-                                              },
-                                            },
-                                          },
-                                          bbox: {
-                                            type: "array",
-                                            anyOf: [
-                                              {
-                                                type: "array",
-                                                items: {
-                                                  type: "number",
-                                                },
-                                                minItems: 4,
-                                                maxItems: 4,
-                                              },
-                                              {
-                                                type: "array",
-                                                items: {
-                                                  type: "number",
-                                                },
-                                                minItems: 6,
-                                                maxItems: 6,
-                                              },
-                                            ],
-                                          },
-                                        },
-                                        requiredProperties: ["type", "coordinates"],
-                                      },
-                                      {
-                                        type: "object",
-                                        properties: {
-                                          type: {
-                                            type: "string",
-                                            enum: ["Polygon"],
-                                          },
-                                          coordinates: {
-                                            type: "array",
-                                            items: {
-                                              type: "array",
-                                              items: {
-                                                type: "array",
-                                                items: {
-                                                  type: "number",
-                                                },
-                                              },
-                                            },
-                                          },
-                                          bbox: {
-                                            type: "array",
-                                            anyOf: [
-                                              {
-                                                type: "array",
-                                                items: {
-                                                  type: "number",
-                                                },
-                                                minItems: 4,
-                                                maxItems: 4,
-                                              },
-                                              {
-                                                type: "array",
-                                                items: {
-                                                  type: "number",
-                                                },
-                                                minItems: 6,
-                                                maxItems: 6,
-                                              },
-                                            ],
-                                          },
-                                        },
-                                        requiredProperties: ["type", "coordinates"],
-                                      },
-                                      {
-                                        type: "object",
-                                        properties: {
-                                          type: {
-                                            type: "string",
-                                            enum: ["MultiPolygon"],
-                                          },
-                                          coordinates: {
-                                            type: "array",
-                                            items: {
-                                              type: "array",
-                                              items: {
+                                              coordinates: {
                                                 type: "array",
                                                 items: {
                                                   type: "array",
@@ -12198,259 +12033,259 @@ var CHARTS_A2UI_CATALOG_SCHEMA = {
                                                   },
                                                 },
                                               },
-                                            },
-                                          },
-                                          bbox: {
-                                            type: "array",
-                                            anyOf: [
-                                              {
+                                              bbox: {
                                                 type: "array",
-                                                items: {
-                                                  type: "number",
-                                                },
-                                                minItems: 4,
-                                                maxItems: 4,
-                                              },
-                                              {
-                                                type: "array",
-                                                items: {
-                                                  type: "number",
-                                                },
-                                                minItems: 6,
-                                                maxItems: 6,
-                                              },
-                                            ],
-                                          },
-                                        },
-                                        requiredProperties: ["type", "coordinates"],
-                                      },
-                                      {
-                                        type: "object",
-                                        properties: {
-                                          type: {
-                                            type: "string",
-                                            enum: ["GeometryCollection"],
-                                          },
-                                          geometries: {
-                                            type: "array",
-                                            items: {
-                                              type: "object",
-                                              anyOf: [
-                                                {
-                                                  type: "object",
-                                                  properties: {
-                                                    type: {
-                                                      type: "string",
-                                                      enum: ["Point"],
+                                                anyOf: [
+                                                  {
+                                                    type: "array",
+                                                    items: {
+                                                      type: "number",
                                                     },
-                                                    coordinates: {
+                                                    minItems: 4,
+                                                    maxItems: 4,
+                                                  },
+                                                  {
+                                                    type: "array",
+                                                    items: {
+                                                      type: "number",
+                                                    },
+                                                    minItems: 6,
+                                                    maxItems: 6,
+                                                  },
+                                                ],
+                                              },
+                                            },
+                                            requiredProperties: ["type", "coordinates"],
+                                          },
+                                          {
+                                            type: "object",
+                                            properties: {
+                                              type: {
+                                                type: "string",
+                                                enum: ["LineString"],
+                                              },
+                                              coordinates: {
+                                                type: "array",
+                                                items: {
+                                                  type: "array",
+                                                  items: {
+                                                    type: "number",
+                                                  },
+                                                },
+                                              },
+                                              bbox: {
+                                                type: "array",
+                                                anyOf: [
+                                                  {
+                                                    type: "array",
+                                                    items: {
+                                                      type: "number",
+                                                    },
+                                                    minItems: 4,
+                                                    maxItems: 4,
+                                                  },
+                                                  {
+                                                    type: "array",
+                                                    items: {
+                                                      type: "number",
+                                                    },
+                                                    minItems: 6,
+                                                    maxItems: 6,
+                                                  },
+                                                ],
+                                              },
+                                            },
+                                            requiredProperties: ["type", "coordinates"],
+                                          },
+                                          {
+                                            type: "object",
+                                            properties: {
+                                              type: {
+                                                type: "string",
+                                                enum: ["MultiLineString"],
+                                              },
+                                              coordinates: {
+                                                type: "array",
+                                                items: {
+                                                  type: "array",
+                                                  items: {
+                                                    type: "array",
+                                                    items: {
+                                                      type: "number",
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                              bbox: {
+                                                type: "array",
+                                                anyOf: [
+                                                  {
+                                                    type: "array",
+                                                    items: {
+                                                      type: "number",
+                                                    },
+                                                    minItems: 4,
+                                                    maxItems: 4,
+                                                  },
+                                                  {
+                                                    type: "array",
+                                                    items: {
+                                                      type: "number",
+                                                    },
+                                                    minItems: 6,
+                                                    maxItems: 6,
+                                                  },
+                                                ],
+                                              },
+                                            },
+                                            requiredProperties: ["type", "coordinates"],
+                                          },
+                                          {
+                                            type: "object",
+                                            properties: {
+                                              type: {
+                                                type: "string",
+                                                enum: ["Polygon"],
+                                              },
+                                              coordinates: {
+                                                type: "array",
+                                                items: {
+                                                  type: "array",
+                                                  items: {
+                                                    type: "array",
+                                                    items: {
+                                                      type: "number",
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                              bbox: {
+                                                type: "array",
+                                                anyOf: [
+                                                  {
+                                                    type: "array",
+                                                    items: {
+                                                      type: "number",
+                                                    },
+                                                    minItems: 4,
+                                                    maxItems: 4,
+                                                  },
+                                                  {
+                                                    type: "array",
+                                                    items: {
+                                                      type: "number",
+                                                    },
+                                                    minItems: 6,
+                                                    maxItems: 6,
+                                                  },
+                                                ],
+                                              },
+                                            },
+                                            requiredProperties: ["type", "coordinates"],
+                                          },
+                                          {
+                                            type: "object",
+                                            properties: {
+                                              type: {
+                                                type: "string",
+                                                enum: ["MultiPolygon"],
+                                              },
+                                              coordinates: {
+                                                type: "array",
+                                                items: {
+                                                  type: "array",
+                                                  items: {
+                                                    type: "array",
+                                                    items: {
                                                       type: "array",
                                                       items: {
                                                         type: "number",
                                                       },
                                                     },
-                                                    bbox: {
-                                                      type: "array",
-                                                      anyOf: [
-                                                        {
-                                                          type: "array",
-                                                          items: {
-                                                            type: "number",
-                                                          },
-                                                          minItems: 4,
-                                                          maxItems: 4,
-                                                        },
-                                                        {
-                                                          type: "array",
-                                                          items: {
-                                                            type: "number",
-                                                          },
-                                                          minItems: 6,
-                                                          maxItems: 6,
-                                                        },
-                                                      ],
-                                                    },
                                                   },
-                                                  requiredProperties: ["type", "coordinates"],
                                                 },
-                                                {
-                                                  type: "object",
-                                                  properties: {
-                                                    type: {
-                                                      type: "string",
-                                                      enum: ["MultiPoint"],
+                                              },
+                                              bbox: {
+                                                type: "array",
+                                                anyOf: [
+                                                  {
+                                                    type: "array",
+                                                    items: {
+                                                      type: "number",
                                                     },
-                                                    coordinates: {
-                                                      type: "array",
-                                                      items: {
-                                                        type: "array",
-                                                        items: {
-                                                          type: "number",
+                                                    minItems: 4,
+                                                    maxItems: 4,
+                                                  },
+                                                  {
+                                                    type: "array",
+                                                    items: {
+                                                      type: "number",
+                                                    },
+                                                    minItems: 6,
+                                                    maxItems: 6,
+                                                  },
+                                                ],
+                                              },
+                                            },
+                                            requiredProperties: ["type", "coordinates"],
+                                          },
+                                          {
+                                            type: "object",
+                                            properties: {
+                                              type: {
+                                                type: "string",
+                                                enum: ["GeometryCollection"],
+                                              },
+                                              geometries: {
+                                                type: "array",
+                                                items: {
+                                                  type: "object",
+                                                  anyOf: [
+                                                    {
+                                                      type: "object",
+                                                      properties: {
+                                                        type: {
+                                                          type: "string",
+                                                          enum: ["Point"],
+                                                        },
+                                                        coordinates: {
+                                                          type: "array",
+                                                          items: {
+                                                            type: "number",
+                                                          },
+                                                        },
+                                                        bbox: {
+                                                          type: "array",
+                                                          anyOf: [
+                                                            {
+                                                              type: "array",
+                                                              items: {
+                                                                type: "number",
+                                                              },
+                                                              minItems: 4,
+                                                              maxItems: 4,
+                                                            },
+                                                            {
+                                                              type: "array",
+                                                              items: {
+                                                                type: "number",
+                                                              },
+                                                              minItems: 6,
+                                                              maxItems: 6,
+                                                            },
+                                                          ],
                                                         },
                                                       },
+                                                      requiredProperties: ["type", "coordinates"],
                                                     },
-                                                    bbox: {
-                                                      type: "array",
-                                                      anyOf: [
-                                                        {
-                                                          type: "array",
-                                                          items: {
-                                                            type: "number",
-                                                          },
-                                                          minItems: 4,
-                                                          maxItems: 4,
+                                                    {
+                                                      type: "object",
+                                                      properties: {
+                                                        type: {
+                                                          type: "string",
+                                                          enum: ["MultiPoint"],
                                                         },
-                                                        {
-                                                          type: "array",
-                                                          items: {
-                                                            type: "number",
-                                                          },
-                                                          minItems: 6,
-                                                          maxItems: 6,
-                                                        },
-                                                      ],
-                                                    },
-                                                  },
-                                                  requiredProperties: ["type", "coordinates"],
-                                                },
-                                                {
-                                                  type: "object",
-                                                  properties: {
-                                                    type: {
-                                                      type: "string",
-                                                      enum: ["LineString"],
-                                                    },
-                                                    coordinates: {
-                                                      type: "array",
-                                                      items: {
-                                                        type: "array",
-                                                        items: {
-                                                          type: "number",
-                                                        },
-                                                      },
-                                                    },
-                                                    bbox: {
-                                                      type: "array",
-                                                      anyOf: [
-                                                        {
-                                                          type: "array",
-                                                          items: {
-                                                            type: "number",
-                                                          },
-                                                          minItems: 4,
-                                                          maxItems: 4,
-                                                        },
-                                                        {
-                                                          type: "array",
-                                                          items: {
-                                                            type: "number",
-                                                          },
-                                                          minItems: 6,
-                                                          maxItems: 6,
-                                                        },
-                                                      ],
-                                                    },
-                                                  },
-                                                  requiredProperties: ["type", "coordinates"],
-                                                },
-                                                {
-                                                  type: "object",
-                                                  properties: {
-                                                    type: {
-                                                      type: "string",
-                                                      enum: ["MultiLineString"],
-                                                    },
-                                                    coordinates: {
-                                                      type: "array",
-                                                      items: {
-                                                        type: "array",
-                                                        items: {
-                                                          type: "array",
-                                                          items: {
-                                                            type: "number",
-                                                          },
-                                                        },
-                                                      },
-                                                    },
-                                                    bbox: {
-                                                      type: "array",
-                                                      anyOf: [
-                                                        {
-                                                          type: "array",
-                                                          items: {
-                                                            type: "number",
-                                                          },
-                                                          minItems: 4,
-                                                          maxItems: 4,
-                                                        },
-                                                        {
-                                                          type: "array",
-                                                          items: {
-                                                            type: "number",
-                                                          },
-                                                          minItems: 6,
-                                                          maxItems: 6,
-                                                        },
-                                                      ],
-                                                    },
-                                                  },
-                                                  requiredProperties: ["type", "coordinates"],
-                                                },
-                                                {
-                                                  type: "object",
-                                                  properties: {
-                                                    type: {
-                                                      type: "string",
-                                                      enum: ["Polygon"],
-                                                    },
-                                                    coordinates: {
-                                                      type: "array",
-                                                      items: {
-                                                        type: "array",
-                                                        items: {
-                                                          type: "array",
-                                                          items: {
-                                                            type: "number",
-                                                          },
-                                                        },
-                                                      },
-                                                    },
-                                                    bbox: {
-                                                      type: "array",
-                                                      anyOf: [
-                                                        {
-                                                          type: "array",
-                                                          items: {
-                                                            type: "number",
-                                                          },
-                                                          minItems: 4,
-                                                          maxItems: 4,
-                                                        },
-                                                        {
-                                                          type: "array",
-                                                          items: {
-                                                            type: "number",
-                                                          },
-                                                          minItems: 6,
-                                                          maxItems: 6,
-                                                        },
-                                                      ],
-                                                    },
-                                                  },
-                                                  requiredProperties: ["type", "coordinates"],
-                                                },
-                                                {
-                                                  type: "object",
-                                                  properties: {
-                                                    type: {
-                                                      type: "string",
-                                                      enum: ["MultiPolygon"],
-                                                    },
-                                                    coordinates: {
-                                                      type: "array",
-                                                      items: {
-                                                        type: "array",
-                                                        items: {
+                                                        coordinates: {
                                                           type: "array",
                                                           items: {
                                                             type: "array",
@@ -12459,104 +12294,257 @@ var CHARTS_A2UI_CATALOG_SCHEMA = {
                                                             },
                                                           },
                                                         },
+                                                        bbox: {
+                                                          type: "array",
+                                                          anyOf: [
+                                                            {
+                                                              type: "array",
+                                                              items: {
+                                                                type: "number",
+                                                              },
+                                                              minItems: 4,
+                                                              maxItems: 4,
+                                                            },
+                                                            {
+                                                              type: "array",
+                                                              items: {
+                                                                type: "number",
+                                                              },
+                                                              minItems: 6,
+                                                              maxItems: 6,
+                                                            },
+                                                          ],
+                                                        },
                                                       },
+                                                      requiredProperties: ["type", "coordinates"],
                                                     },
-                                                    bbox: {
-                                                      type: "array",
-                                                      anyOf: [
-                                                        {
+                                                    {
+                                                      type: "object",
+                                                      properties: {
+                                                        type: {
+                                                          type: "string",
+                                                          enum: ["LineString"],
+                                                        },
+                                                        coordinates: {
                                                           type: "array",
                                                           items: {
-                                                            type: "number",
+                                                            type: "array",
+                                                            items: {
+                                                              type: "number",
+                                                            },
                                                           },
-                                                          minItems: 4,
-                                                          maxItems: 4,
                                                         },
-                                                        {
+                                                        bbox: {
+                                                          type: "array",
+                                                          anyOf: [
+                                                            {
+                                                              type: "array",
+                                                              items: {
+                                                                type: "number",
+                                                              },
+                                                              minItems: 4,
+                                                              maxItems: 4,
+                                                            },
+                                                            {
+                                                              type: "array",
+                                                              items: {
+                                                                type: "number",
+                                                              },
+                                                              minItems: 6,
+                                                              maxItems: 6,
+                                                            },
+                                                          ],
+                                                        },
+                                                      },
+                                                      requiredProperties: ["type", "coordinates"],
+                                                    },
+                                                    {
+                                                      type: "object",
+                                                      properties: {
+                                                        type: {
+                                                          type: "string",
+                                                          enum: ["MultiLineString"],
+                                                        },
+                                                        coordinates: {
                                                           type: "array",
                                                           items: {
-                                                            type: "number",
+                                                            type: "array",
+                                                            items: {
+                                                              type: "array",
+                                                              items: {
+                                                                type: "number",
+                                                              },
+                                                            },
                                                           },
-                                                          minItems: 6,
-                                                          maxItems: 6,
                                                         },
-                                                      ],
+                                                        bbox: {
+                                                          type: "array",
+                                                          anyOf: [
+                                                            {
+                                                              type: "array",
+                                                              items: {
+                                                                type: "number",
+                                                              },
+                                                              minItems: 4,
+                                                              maxItems: 4,
+                                                            },
+                                                            {
+                                                              type: "array",
+                                                              items: {
+                                                                type: "number",
+                                                              },
+                                                              minItems: 6,
+                                                              maxItems: 6,
+                                                            },
+                                                          ],
+                                                        },
+                                                      },
+                                                      requiredProperties: ["type", "coordinates"],
                                                     },
+                                                    {
+                                                      type: "object",
+                                                      properties: {
+                                                        type: {
+                                                          type: "string",
+                                                          enum: ["Polygon"],
+                                                        },
+                                                        coordinates: {
+                                                          type: "array",
+                                                          items: {
+                                                            type: "array",
+                                                            items: {
+                                                              type: "array",
+                                                              items: {
+                                                                type: "number",
+                                                              },
+                                                            },
+                                                          },
+                                                        },
+                                                        bbox: {
+                                                          type: "array",
+                                                          anyOf: [
+                                                            {
+                                                              type: "array",
+                                                              items: {
+                                                                type: "number",
+                                                              },
+                                                              minItems: 4,
+                                                              maxItems: 4,
+                                                            },
+                                                            {
+                                                              type: "array",
+                                                              items: {
+                                                                type: "number",
+                                                              },
+                                                              minItems: 6,
+                                                              maxItems: 6,
+                                                            },
+                                                          ],
+                                                        },
+                                                      },
+                                                      requiredProperties: ["type", "coordinates"],
+                                                    },
+                                                    {
+                                                      type: "object",
+                                                      properties: {
+                                                        type: {
+                                                          type: "string",
+                                                          enum: ["MultiPolygon"],
+                                                        },
+                                                        coordinates: {
+                                                          type: "array",
+                                                          items: {
+                                                            type: "array",
+                                                            items: {
+                                                              type: "array",
+                                                              items: {
+                                                                type: "array",
+                                                                items: {
+                                                                  type: "number",
+                                                                },
+                                                              },
+                                                            },
+                                                          },
+                                                        },
+                                                        bbox: {
+                                                          type: "array",
+                                                          anyOf: [
+                                                            {
+                                                              type: "array",
+                                                              items: {
+                                                                type: "number",
+                                                              },
+                                                              minItems: 4,
+                                                              maxItems: 4,
+                                                            },
+                                                            {
+                                                              type: "array",
+                                                              items: {
+                                                                type: "number",
+                                                              },
+                                                              minItems: 6,
+                                                              maxItems: 6,
+                                                            },
+                                                          ],
+                                                        },
+                                                      },
+                                                      requiredProperties: ["type", "coordinates"],
+                                                    },
+                                                  ],
+                                                },
+                                              },
+                                              bbox: {
+                                                type: "array",
+                                                anyOf: [
+                                                  {
+                                                    type: "array",
+                                                    items: {
+                                                      type: "number",
+                                                    },
+                                                    minItems: 4,
+                                                    maxItems: 4,
                                                   },
-                                                  requiredProperties: ["type", "coordinates"],
-                                                },
-                                              ],
+                                                  {
+                                                    type: "array",
+                                                    items: {
+                                                      type: "number",
+                                                    },
+                                                    minItems: 6,
+                                                    maxItems: 6,
+                                                  },
+                                                ],
+                                              },
                                             },
+                                            requiredProperties: ["type", "geometries"],
                                           },
-                                          bbox: {
-                                            type: "array",
-                                            anyOf: [
-                                              {
-                                                type: "array",
-                                                items: {
-                                                  type: "number",
-                                                },
-                                                minItems: 4,
-                                                maxItems: 4,
-                                              },
-                                              {
-                                                type: "array",
-                                                items: {
-                                                  type: "number",
-                                                },
-                                                minItems: 6,
-                                                maxItems: 6,
-                                              },
-                                            ],
+                                        ],
+                                      },
+                                    },
+                                    bbox: {
+                                      type: "array",
+                                      anyOf: [
+                                        {
+                                          type: "array",
+                                          items: {
+                                            type: "number",
                                           },
+                                          minItems: 4,
+                                          maxItems: 4,
                                         },
-                                        requiredProperties: ["type", "geometries"],
-                                      },
-                                    ],
+                                        {
+                                          type: "array",
+                                          items: {
+                                            type: "number",
+                                          },
+                                          minItems: 6,
+                                          maxItems: 6,
+                                        },
+                                      ],
+                                    },
                                   },
+                                  requiredProperties: ["type", "geometries"],
                                 },
-                                bbox: {
-                                  type: "array",
-                                  anyOf: [
-                                    {
-                                      type: "array",
-                                      items: {
-                                        type: "number",
-                                      },
-                                      minItems: 4,
-                                      maxItems: 4,
-                                    },
-                                    {
-                                      type: "array",
-                                      items: {
-                                        type: "number",
-                                      },
-                                      minItems: 6,
-                                      maxItems: 6,
-                                    },
-                                  ],
-                                },
-                              },
-                              requiredProperties: ["type", "geometries"],
-                            },
-                          ],
-                        },
-                        id: {
-                          type: "any",
-                          anyOf: [
-                            {
-                              type: "string",
-                            },
-                            {
-                              type: "number",
-                            },
-                          ],
-                        },
-                        properties: {
-                          type: "object",
-                          properties: {
-                            name: {
-                              type: "string",
+                              ],
                             },
                             id: {
                               type: "any",
@@ -12569,89 +12557,500 @@ var CHARTS_A2UI_CATALOG_SCHEMA = {
                                 },
                               ],
                             },
-                          },
-                          additionalProperties: {
-                            type: "any",
-                            anyOf: [
-                              {
-                                type: "string",
+                            properties: {
+                              type: "object",
+                              properties: {
+                                name: {
+                                  type: "string",
+                                },
+                                id: {
+                                  type: "any",
+                                  anyOf: [
+                                    {
+                                      type: "string",
+                                    },
+                                    {
+                                      type: "number",
+                                    },
+                                  ],
+                                },
                               },
-                              {
-                                type: "number",
+                              additionalProperties: {
+                                type: "any",
+                                anyOf: [
+                                  {
+                                    type: "string",
+                                  },
+                                  {
+                                    type: "number",
+                                  },
+                                  {
+                                    type: "boolean",
+                                  },
+                                  {
+                                    type: "null",
+                                  },
+                                ],
                               },
-                              {
-                                type: "boolean",
-                              },
-                              {
-                                type: "null",
-                              },
-                            ],
-                          },
-                        },
-                        bbox: {
-                          type: "array",
-                          anyOf: [
-                            {
-                              type: "array",
-                              items: {
-                                type: "number",
-                              },
-                              minItems: 4,
-                              maxItems: 4,
                             },
-                            {
+                            bbox: {
                               type: "array",
-                              items: {
-                                type: "number",
-                              },
-                              minItems: 6,
-                              maxItems: 6,
+                              anyOf: [
+                                {
+                                  type: "array",
+                                  items: {
+                                    type: "number",
+                                  },
+                                  minItems: 4,
+                                  maxItems: 4,
+                                },
+                                {
+                                  type: "array",
+                                  items: {
+                                    type: "number",
+                                  },
+                                  minItems: 6,
+                                  maxItems: 6,
+                                },
+                              ],
                             },
-                          ],
+                          },
+                          requiredProperties: ["type", "geometry", "properties"],
                         },
                       },
-                      requiredProperties: ["type", "geometry", "properties"],
+                      bbox: {
+                        type: "array",
+                        anyOf: [
+                          {
+                            type: "array",
+                            items: {
+                              type: "number",
+                            },
+                            minItems: 4,
+                            maxItems: 4,
+                          },
+                          {
+                            type: "array",
+                            items: {
+                              type: "number",
+                            },
+                            minItems: 6,
+                            maxItems: 6,
+                          },
+                        ],
+                      },
+                    },
+                    requiredProperties: ["type", "features"],
+                  },
+                ],
+              },
+              match: {
+                type: "object",
+                properties: {
+                  row: {
+                    type: "string",
+                  },
+                  feature: {
+                    type: "string",
+                  },
+                },
+                requiredProperties: ["row", "feature"],
+              },
+            },
+          },
+          {
+            type: "object",
+            properties: {
+              type: {
+                type: "string",
+                enum: ["sankey"],
+              },
+              nodes: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    id: {
+                      type: "string",
+                    },
+                    label: {
+                      type: "string",
                     },
                   },
-                  bbox: {
-                    type: "array",
+                  requiredProperties: ["id"],
+                },
+              },
+              links: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    source: {
+                      type: "string",
+                    },
+                    target: {
+                      type: "string",
+                    },
+                    value: {
+                      type: "number",
+                    },
+                  },
+                  requiredProperties: ["source", "target", "value"],
+                },
+              },
+              valueFormat: {
+                type: "any",
+                anyOf: [
+                  {
+                    type: "string",
+                    enum: ["compact", "currency", "number", "percent"],
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      style: {
+                        type: "string",
+                        enum: ["currency", "number", "percent"],
+                      },
+                      decimals: {
+                        type: "number",
+                      },
+                      optionalDecimals: {
+                        type: "boolean",
+                      },
+                      abbreviate: {
+                        type: "any",
+                        anyOf: [
+                          {
+                            type: "string",
+                            enum: ["auto"],
+                          },
+                          {
+                            type: "boolean",
+                          },
+                        ],
+                      },
+                      sign: {
+                        type: "string",
+                        enum: ["always", "auto", "parens"],
+                      },
+                      prefix: {
+                        type: "string",
+                      },
+                      suffix: {
+                        type: "string",
+                      },
+                      grouping: {
+                        type: "boolean",
+                      },
+                      currency: {
+                        type: "string",
+                      },
+                    },
+                  },
+                ],
+              },
+              currency: {
+                type: "string",
+              },
+              title: {
+                type: "string",
+              },
+              version: {
+                type: "number",
+                enum: [1],
+              },
+              description: {
+                type: "string",
+              },
+              altText: {
+                type: "string",
+              },
+              notes: {
+                type: "string",
+              },
+              byline: {
+                type: "object",
+                properties: {
+                  kind: {
+                    type: "string",
+                    enum: ["chart", "map", "table"],
+                  },
+                  author: {
+                    type: "string",
+                  },
+                },
+                requiredProperties: ["author"],
+              },
+              source: {
+                type: "any",
+                anyOf: [
+                  {
+                    type: "string",
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      name: {
+                        type: "string",
+                      },
+                      href: {
+                        type: "string",
+                      },
+                    },
+                    requiredProperties: ["name"],
+                  },
+                ],
+              },
+            },
+            requiredProperties: ["type"],
+          },
+          {
+            type: "object",
+            properties: {
+              type: {
+                type: "string",
+                enum: ["network"],
+              },
+              nodes: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    id: {
+                      type: "string",
+                    },
+                    label: {
+                      type: "string",
+                    },
+                    value: {
+                      type: "number",
+                    },
+                    group: {
+                      type: "string",
+                    },
+                  },
+                  requiredProperties: ["id"],
+                },
+              },
+              links: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    source: {
+                      type: "string",
+                    },
+                    target: {
+                      type: "string",
+                    },
+                    value: {
+                      type: "number",
+                    },
+                  },
+                  requiredProperties: ["source", "target"],
+                },
+              },
+              layout: {
+                type: "string",
+                enum: ["arc", "circular", "force"],
+              },
+              valueFormat: {
+                type: "any",
+                anyOf: [
+                  {
+                    type: "string",
+                    enum: ["compact", "currency", "number", "percent"],
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      style: {
+                        type: "string",
+                        enum: ["currency", "number", "percent"],
+                      },
+                      decimals: {
+                        type: "number",
+                      },
+                      optionalDecimals: {
+                        type: "boolean",
+                      },
+                      abbreviate: {
+                        type: "any",
+                        anyOf: [
+                          {
+                            type: "string",
+                            enum: ["auto"],
+                          },
+                          {
+                            type: "boolean",
+                          },
+                        ],
+                      },
+                      sign: {
+                        type: "string",
+                        enum: ["always", "auto", "parens"],
+                      },
+                      prefix: {
+                        type: "string",
+                      },
+                      suffix: {
+                        type: "string",
+                      },
+                      grouping: {
+                        type: "boolean",
+                      },
+                      currency: {
+                        type: "string",
+                      },
+                    },
+                  },
+                ],
+              },
+              title: {
+                type: "string",
+              },
+              version: {
+                type: "number",
+                enum: [1],
+              },
+              description: {
+                type: "string",
+              },
+              altText: {
+                type: "string",
+              },
+              notes: {
+                type: "string",
+              },
+              byline: {
+                type: "object",
+                properties: {
+                  kind: {
+                    type: "string",
+                    enum: ["chart", "map", "table"],
+                  },
+                  author: {
+                    type: "string",
+                  },
+                },
+                requiredProperties: ["author"],
+              },
+              source: {
+                type: "any",
+                anyOf: [
+                  {
+                    type: "string",
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      name: {
+                        type: "string",
+                      },
+                      href: {
+                        type: "string",
+                      },
+                    },
+                    requiredProperties: ["name"],
+                  },
+                ],
+              },
+            },
+            requiredProperties: ["type"],
+          },
+          {
+            type: "object",
+            properties: {
+              type: {
+                type: "string",
+                enum: ["tree"],
+              },
+              data: {
+                type: "array",
+                items: {
+                  type: "object",
+                  additionalProperties: {
+                    type: "any",
                     anyOf: [
                       {
-                        type: "array",
-                        items: {
-                          type: "number",
-                        },
-                        minItems: 4,
-                        maxItems: 4,
+                        type: "string",
                       },
                       {
-                        type: "array",
-                        items: {
-                          type: "number",
-                        },
-                        minItems: 6,
-                        maxItems: 6,
+                        type: "number",
+                      },
+                      {
+                        type: "boolean",
+                      },
+                      {
+                        type: "null",
                       },
                     ],
                   },
                 },
-                requiredProperties: ["type", "features"],
               },
-            ],
-          },
-          match: {
-            type: "object",
-            properties: {
-              row: {
+              idKey: {
                 type: "string",
               },
-              feature: {
+              parentKey: {
                 type: "string",
+              },
+              labelKey: {
+                type: "string",
+              },
+              title: {
+                type: "string",
+              },
+              version: {
+                type: "number",
+                enum: [1],
+              },
+              description: {
+                type: "string",
+              },
+              altText: {
+                type: "string",
+              },
+              notes: {
+                type: "string",
+              },
+              byline: {
+                type: "object",
+                properties: {
+                  kind: {
+                    type: "string",
+                    enum: ["chart", "map", "table"],
+                  },
+                  author: {
+                    type: "string",
+                  },
+                },
+                requiredProperties: ["author"],
+              },
+              source: {
+                type: "any",
+                anyOf: [
+                  {
+                    type: "string",
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      name: {
+                        type: "string",
+                      },
+                      href: {
+                        type: "string",
+                      },
+                    },
+                    requiredProperties: ["name"],
+                  },
+                ],
               },
             },
-            requiredProperties: ["row", "feature"],
+            requiredProperties: ["type"],
           },
-        },
+        ],
       },
     },
     events: {
@@ -13165,7 +13564,7 @@ var DATA_A2UI_CATALOG_SCHEMA = {
         type: "object",
         required: true,
         description:
-          "{ rows: object[], columns?: { key, label?, type?: text|number|date|boolean, format?: { style?: number|currency|percent, decimals?, currency?, abbreviate?, sign?: auto|always|parens, prefix?, suffix? }, aggregate?: sum|mean|median|min|max|count|uniqueCount, width?, pinned?: left|right, filter?: text|number|date|set|boolean|false, visual?: { kind: bar|heatmap, \u2026 } }[] (inferred from rows when absent), idKey?, title?, view?: GridState { version: 1, sorting?: {id,desc}[], columnFilters?: {id, value: {type:text|number|date, conditions:[{op, value?, to?, preset?}], join?} | {type:set, values:string[]} | {type:boolean, value}}[], columnVisibility?, grouping?: string[], columnPinning?: {left?, right?} }, mode?: grid|table, totals?: boolean, groupBy?: string[], floatingFilters?: boolean, height?: number }",
+          "{ rows: object[], columns?: { key, label?, type?: text|number|date|boolean, format?: { style?: number|currency|percent, decimals?, currency?, abbreviate?, sign?: auto|always|parens, prefix?, suffix? }, aggregate?: sum|mean|median|min|max|count|uniqueCount, width?, pinned?: left|right, filter?: text|number|date|set|boolean|false, visual?: { kind: bar|heatmap, \u2026 } | { kind: bullet, targetKey: string (row key of the target, drawn as a tick), bands?: { to, label }[], range?: column|[min,max] } }[] (inferred from rows when absent), idKey?, title?, view?: GridState { version: 1, sorting?: {id,desc}[], columnFilters?: {id, value: {type:text|number|date, conditions:[{op, value?, to?, preset?}], join?} | {type:set, values:string[]} | {type:boolean, value}}[], columnVisibility?, grouping?: string[], columnPinning?: {left?, right?} }, mode?: grid|table, totals?: boolean, groupBy?: string[], floatingFilters?: boolean, height?: number }",
       },
     },
     events: {
