@@ -46,6 +46,11 @@ const twMerge = extendTailwindMerge({
       h: [{ h: ["control", "control-sm", "control-lg", "header"] }],
       size: [{ size: ["control", "control-sm", "control-lg"] }],
       "min-w": [{ "min-w": ["control", "control-sm", "control-lg"] }],
+      // tailwind-merge 3 knows only `bg-linear-*` / `bg-radial` / `bg-conic` as
+      // background images; Tailwind 4 still emits the older `bg-gradient-to-*`,
+      // which would otherwise fall through to the colour group and knock out
+      // `bg-card` (RM-207 review).
+      "bg-image": [{ "bg-gradient-to": ["t", "tr", "r", "br", "b", "bl", "l", "tl"] }],
     },
   },
 });

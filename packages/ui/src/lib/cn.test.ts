@@ -112,4 +112,17 @@ describe("cn", () => {
       "text-caption text-foreground",
     );
   });
+
+  // tailwind-merge 3 dropped `bg-gradient-to-*` from its background-image group,
+  // so the class fell through to background colour and removed `bg-card` (the hero
+  // BentoGridItem). `cn.ts` registers it again; colour and gradient must coexist.
+  it("keeps a background colour beside a legacy bg-gradient-to-* class (RM-207)", () => {
+    expect(cn("bg-card", "bg-gradient-to-br")).toBe("bg-card bg-gradient-to-br");
+    expect(cn("bg-gradient-to-br from-primary/8", "bg-muted")).toBe(
+      "bg-gradient-to-br from-primary/8 bg-muted",
+    );
+    expect(cn("bg-gradient-to-r", "bg-gradient-to-br")).toBe("bg-gradient-to-br");
+    expect(cn("bg-gradient-to-r", "bg-linear-to-br")).toBe("bg-linear-to-br");
+    expect(cn("bg-gradient-to-r", "bg-none")).toBe("bg-none");
+  });
 });
