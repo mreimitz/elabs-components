@@ -2695,8 +2695,7 @@
       "dependencies": [
         "@elabs-ai/components-icons",
         "@elabs-ai/components-tokens",
-        "@elabs-ai/components-ui",
-        "lucide-react"
+        "@elabs-ai/components-ui"
       ],
       "files": [
         {

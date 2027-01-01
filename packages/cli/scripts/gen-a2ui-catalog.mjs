@@ -447,7 +447,33 @@ const SHAPES = {
   LinkTarget: () => structuredClone(A2UI_LINK_TARGET_SCHEMA),
   /** Text that may not be blank, such as the text of a link. */
   VisibleText: () => ({ type: "text", pattern: A2UI_VISIBLE_TEXT_PATTERN }),
+  /** One entry of a list of links, as in a navigation: its text and where it goes. */
+  LabelledLink: () => ({
+    type: "object",
+    properties: {
+      label: { ...SHAPES.VisibleText(), maxLength: 60 },
+      to: SHAPES.LinkTarget(),
+    },
+    requiredProperties: ["label", "to"],
+  }),
 };
+
+/** `schema` with every `"shape"` in it, at any depth, replaced by the schema it names. */
+function withShapes({ shape, ...schema }, at) {
+  if (shape !== undefined && !Object.hasOwn(SHAPES, shape))
+    throw new Error(`catalog.source.json: "${at}" names unknown shape "${shape}"`);
+  const out = { ...schema };
+  if (schema.items) out.items = withShapes(schema.items, `${at}[]`);
+  if (schema.anyOf) out.anyOf = schema.anyOf.map((alt) => withShapes(alt, at));
+  if (schema.properties)
+    out.properties = Object.fromEntries(
+      Object.entries(schema.properties).map(([name, sub]) => [
+        name,
+        withShapes(sub, `${at}.${name}`),
+      ]),
+    );
+  return shape === undefined ? out : { ...SHAPES[shape](), ...out };
+}
 
 /** `schema` without its deprecated fields, at every depth (never the schema itself). */
 export function withoutDeprecated(schema) {
@@ -603,11 +629,11 @@ function buildEntry(type, src, { manifest, definitions, responsiveFieldShapes })
     if (purpose) entry.summary = purpose;
   }
   // Source overrides win per prop (they are the curated, agent-facing truth).
-  for (const [name, { shape, ...override }] of Object.entries(src.props || {})) {
+  for (const [name, { shape, ...own }] of Object.entries(src.props || {})) {
     const base = entry.props[name] || {};
-    if (shape !== undefined && !Object.hasOwn(SHAPES, shape))
-      throw new Error(`catalog.source.json: "${type}.${name}" names unknown shape "${shape}"`);
-    const nested = shape === undefined ? {} : SHAPES[shape]();
+    const at = `${type}.${name}`;
+    const override = withShapes(own, at);
+    const nested = shape === undefined ? {} : withShapes({ shape }, at);
     entry.props[name] = {
       ...base,
       ...(listed ? withoutDeprecated(nested) : nested),

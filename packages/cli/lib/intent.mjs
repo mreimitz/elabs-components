@@ -2304,6 +2304,68 @@ export const INTENT = {
     ],
   },
 
+  SiteHeader: {
+    purpose:
+      "The header of a website: brand, navigation and up to two actions, in the one banner of a SiteShell. On a phone the navigation is a menu.",
+    category: "layout",
+    relationships: {
+      usedInside: ["SiteShell"],
+      contains: ["SiteNav"],
+      pairsWith: ["SiteFooter", "Section"],
+      avoidNextTo: ["another SiteHeader"],
+    },
+    stateTokens: { current: "aria-current=page on the link whose href equals `current`" },
+    antiPatterns: [
+      "Using it for the top bar of an app — that is AppHeader in an AppShell.",
+      "A header per page — keep one and change only `current`.",
+    ],
+  },
+
+  SiteNav: {
+    purpose:
+      "A website's navigation bar: brand, links or groups one level deep, and actions; collapses into a menu by CSS, from its own width.",
+    category: "layout",
+    relationships: { usedInside: ["SiteHeader", "SiteShellHeader"], contains: ["Sheet"] },
+    stateTokens: {
+      current: "aria-current=page on the link whose href equals `current`",
+      unresolved: "a link without href is plain text, data-unresolved",
+    },
+    antiPatterns: [
+      "More than about six entries without groups — they take a second row.",
+      "Choosing between links and menu in JavaScript — the static HTML is then wrong at one width.",
+    ],
+  },
+
+  SiteFooter: {
+    purpose:
+      "The end of every page of a website: name and tagline, columns of links, and a last row for legal links and a note. No state.",
+    category: "layout",
+    relationships: { usedInside: ["SiteShell"], pairsWith: ["SiteHeader"] },
+    stateTokens: { unresolved: "a link without href is plain text, data-unresolved" },
+    antiPatterns: [
+      "A call to action in the footer — put it in a Section or CTASection above.",
+      "A column with one link — merge it into another.",
+    ],
+  },
+
+  Section: {
+    purpose:
+      "A band of a web page: a ground across the full row, an optional header, and content inside a width.",
+    category: "layout",
+    relationships: {
+      usedInside: ["SiteShellMain"],
+      contains: ["SectionHeader"],
+      avoidNextTo: ["another Section with tone=brand"],
+    },
+    stateTokens: {
+      tone: "default bg-background · surface bg-card · muted bg-surface-muted · brand bg-primary",
+    },
+    antiPatterns: [
+      "A Section inside a Section — use a Card or a SectionHeader.",
+      "Grouping panels in an app screen with it — SectionHeader and Card do that; Section is for web pages.",
+    ],
+  },
+
   // ── @elabs-ai/components-icons ───────────────────────────────────
   // Sourced from .claude/rules/conventions.md (Icons: Lucide is the default; this package is
   // for brand/product vocabulary) + the AppIcon convention.

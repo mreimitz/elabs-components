@@ -17,7 +17,7 @@ import {
   stampProfileVersion,
   validateA2uiSurface,
 } from "./core-entry";
-import { A2UI_CATALOG_SCHEMA, type A2uiSurfaceSpec } from "./core";
+import { A2UI_CATALOG_SCHEMA, a2uiRootTypes, type A2uiSurfaceSpec } from "./core";
 import { ATLAS_PROFILE } from "./host-profile.fixtures";
 import { SITE_SAFE_UI_BINDINGS } from "./site-safe-bindings";
 import { ENVELOPES } from "./surface-envelopes.fixtures.json";
@@ -276,17 +276,18 @@ function forbidden(v: unknown, path = "", inData = false): string[] {
 
 describe.each(PROFILES)("random trees: %s", (_name, catalog) => {
   const accepts = compile(catalog);
-  const draw = (seed: number) => {
+  const draw = (seed: number, root = "Page") => {
     const r = random(seed);
     const places: Places = { closed: [], strict: [] };
-    const tree: Obj = { ...ENVELOPE, title: "T", root: element("Page", catalog, r, places) };
+    const tree: Obj = { ...ENVELOPE, title: "T", root: element(root, catalog, r, places) };
     places.closed.push(tree);
     return { r, places, tree };
   };
 
   it("accepts every tree drawn from the profile, and none carries paint or an unknown key", () => {
-    for (let seed = 1; seed <= 300; seed++) {
-      const { tree } = draw(seed);
+    const roots = a2uiRootTypes(catalog)!;
+    for (let seed = 1; seed <= 300 * roots.length; seed++) {
+      const { tree } = draw(seed, roots[seed % roots.length]);
       const result = validateA2uiSurface(tree, catalog);
       expect(result.errors, `seed ${seed}`).toEqual([]);
       expect(forbidden(tree), `seed ${seed}`).toEqual([]);
@@ -534,11 +535,11 @@ describe("sizes", () => {
 });
 
 describe("a profile a host narrowed", () => {
-  const without = (type: string) =>
-    Object.fromEntries(Object.entries(SITE).filter(([name]) => name !== type));
+  const without = (...types: string[]) =>
+    Object.fromEntries(Object.entries(SITE).filter(([name]) => !types.includes(name)));
 
-  it("without its root type, refuses every tree", () => {
-    const narrowed = without("Page");
+  it("without its root types, refuses every tree", () => {
+    const narrowed = without("Page", "SiteFrame");
     const accepts = compile(narrowed);
     for (const root of ["text", { type: "AssetFrame", props: { caption: "c", state: "ready" } }]) {
       const tree = { a2ui: "1", root };

@@ -61,7 +61,14 @@ describe("what a host may add", () => {
   it("a type in its namespace, as a child of the parents it names, and nothing else", () => {
     expect(HOSTED.Page).toEqual({
       ...SHIPPED.Page,
-      childTypes: ["AssetFrame", "AutoChart", "SiteLink", "atlas:AtlasChart", "atlas:AtlasGallery"],
+      childTypes: [
+        "AssetFrame",
+        "AutoChart",
+        "Section",
+        "SiteLink",
+        "atlas:AtlasChart",
+        "atlas:AtlasGallery",
+      ],
     });
     expect(HOSTED.AssetFrame).toEqual({
       ...SHIPPED.AssetFrame,
@@ -359,9 +366,14 @@ describe("what a host may not do", () => {
 });
 
 describe("an allow list", () => {
-  it("leaves the root and the listed types, and no mention of the others", () => {
+  it("leaves the roots and the listed types, and no mention of the others", () => {
     const { components } = define(ATLAS_TYPES, { allow: ["AssetFrame", "atlas:AtlasChart"] });
-    expect(Object.keys(components).sort()).toEqual(["AssetFrame", "Page", "atlas:AtlasChart"]);
+    expect(Object.keys(components).sort()).toEqual([
+      "AssetFrame",
+      "Page",
+      "SiteFrame",
+      "atlas:AtlasChart",
+    ]);
     expect(components.Page!.childTypes).toEqual(["AssetFrame", "atlas:AtlasChart"]);
     const accepts = compile(components);
     expect(problems(page(frame(chart())), components)).toEqual([]);
@@ -385,7 +397,7 @@ describe("an allow list", () => {
 
   it("narrows an extended profile again, for one organization", () => {
     const org = defineSiteProfile(ATLAS_PROFILE, { allow: ["atlas:AtlasChart"] });
-    expect(Object.keys(org.components).sort()).toEqual(["Page", "atlas:AtlasChart"]);
+    expect(Object.keys(org.components).sort()).toEqual(["Page", "SiteFrame", "atlas:AtlasChart"]);
     // What one list left out cannot come back through a second one.
     expect(() => defineSiteProfile(org, { allow: ["AutoChart"] })).toThrow(/"AutoChart" is in/);
   });

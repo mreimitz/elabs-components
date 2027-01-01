@@ -77,6 +77,18 @@
             "description": "Where the pages and assets of a stored page are: `SiteLink` asks for the address of a `to` with a `page` or an `asset`. Keep the function stable between renders (`useCallback`)."
           },
           {
+            "name": "page",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "For a surface whose root is a `SiteFrame`: the page to draw in its `<main>`, usually an `A2uiSurface` of its own. It shows also when the frame itself cannot be drawn."
+          },
+          {
+            "name": "currentPage",
+            "optional": true,
+            "type": "string",
+            "description": "For a surface whose root is a `SiteFrame`: the `id` of the page the reader is on. Its link in the navigation gets `aria-current=\"page\"`."
+          },
+          {
             "name": "onError",
             "optional": true,
             "type": "(errors: A2uiError[]) => void",
@@ -184,6 +196,18 @@
             "optional": true,
             "type": "A2uiLinkResolver",
             "description": "Where the pages and assets of a stored page are: `SiteLink` asks for the address of a `to` with a `page` or an `asset`. Keep the function stable between renders (`useCallback`)."
+          },
+          {
+            "name": "page",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "For a surface whose root is a `SiteFrame`: the page to draw in its `<main>`, usually an `A2uiSurface` of its own. It shows also when the frame itself cannot be drawn."
+          },
+          {
+            "name": "currentPage",
+            "optional": true,
+            "type": "string",
+            "description": "For a surface whose root is a `SiteFrame`: the `id` of the page the reader is on. Its link in the navigation gets `aria-current=\"page\"`."
           },
           {
             "name": "onError",
@@ -320,6 +344,18 @@
             "description": "Where the pages and assets of a stored page are: `SiteLink` asks for the address of a `to` with a `page` or an `asset`. Keep the function stable between renders (`useCallback`)."
           },
           {
+            "name": "page",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "For a surface whose root is a `SiteFrame`: the page to draw in its `<main>`, usually an `A2uiSurface` of its own. It shows also when the frame itself cannot be drawn."
+          },
+          {
+            "name": "currentPage",
+            "optional": true,
+            "type": "string",
+            "description": "For a surface whose root is a `SiteFrame`: the `id` of the page the reader is on. Its link in the navigation gets `aria-current=\"page\"`."
+          },
+          {
             "name": "onError",
             "optional": true,
             "type": "(errors: A2uiError[]) => void",
@@ -422,6 +458,18 @@
             "optional": true,
             "type": "A2uiLinkResolver",
             "description": "Where the pages and assets of a stored page are: `SiteLink` asks for the address of a `to` with a `page` or an `asset`. Keep the function stable between renders (`useCallback`)."
+          },
+          {
+            "name": "page",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "For a surface whose root is a `SiteFrame`: the page to draw in its `<main>`, usually an `A2uiSurface` of its own. It shows also when the frame itself cannot be drawn."
+          },
+          {
+            "name": "currentPage",
+            "optional": true,
+            "type": "string",
+            "description": "For a surface whose root is a `SiteFrame`: the `id` of the page the reader is on. Its link in the navigation gets `aria-current=\"page\"`."
           },
           {
             "name": "onError",
@@ -6244,6 +6292,137 @@
         "id": "ai-sessionstatusbar--empty",
         "name": "Empty",
         "description": "No segment supplied — the bar renders nothing at all, not an empty shell."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/ai/site-frame": {
+    "section": "components",
+    "slug": "site-frame",
+    "name": "Site Frame",
+    "title": "AI/Site Frame",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "A2uiSurface",
+    "importFrom": "@elabs-ai/components-ai",
+    "docsId": "ai-site-frame--docs",
+    "file": "packages/ai/src/a2ui/site-frame.stories.tsx",
+    "summary": "The SAFE generative-UI path: renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "The SAFE generative-UI path (D2): renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
+      "category": "ai",
+      "relationships": {
+        "usedInside": ["Message", "ToolOutput", "Artifact"],
+        "pairsWith": ["uiCatalog", "createA2uiCatalog", "validateA2uiSurface"],
+        "avoidNextTo": [
+          "JSXPreview for the same surface — pick the data path or the escape hatch, not both"
+        ]
+      },
+      "stateTokens": {
+        "loading": "layout-shaped Skeleton + role=status live region until the first node paints",
+        "streaming": "isStreaming → the JSON prefix is completed, valid nodes draw, invalid-yet nodes are pruned; no error until the input settles",
+        "error": "settled + invalid → role=alert listing every problem with its path; onError once"
+      },
+      "antiPatterns": [
+        "Letting the agent emit className, style or code — a surface is data; the validator rejects anything outside `brand-ui a2ui catalog`.",
+        "Resolving actions inside the surface — `on.<event>` names a host verb; the app's onAction decides what it means (D5).",
+        "Reaching for A2UI for a chat that only shows messages — that is a conversation (UIMessage); A2UI is for screens the agent designs.",
+        "Extending the catalog with a component that owns its own colours — every catalog type renders on semantic tokens so a surface inherits the app's theme."
+      ]
+    },
+    "api": [
+      {
+        "name": "A2uiSurface",
+        "extends": ["Omit<ComponentProps<\"div\">, \"children\" | \"onError\">"],
+        "props": [
+          {
+            "name": "surface",
+            "optional": false,
+            "type": "A2uiSurfaceSpec | string | null | undefined",
+            "description": "The agent's surface: a parsed spec, or its JSON text (may be a streaming prefix)."
+          },
+          {
+            "name": "catalog",
+            "optional": true,
+            "type": "A2uiCatalog",
+            "description": "Which types render, and how. Defaults to the shipped `uiCatalog`."
+          },
+          {
+            "name": "onAction",
+            "optional": true,
+            "type": "A2uiActionHandler",
+            "description": "Receives every `on.<event>` binding the user triggers."
+          },
+          {
+            "name": "isStreaming",
+            "optional": true,
+            "type": "boolean",
+            "description": "Content is arriving incrementally — build up, suppress transient errors."
+          },
+          {
+            "name": "loading",
+            "optional": true,
+            "type": "boolean",
+            "description": "No surface yet (fetch-then-show) — forces the skeleton."
+          },
+          {
+            "name": "resolveLink",
+            "optional": true,
+            "type": "A2uiLinkResolver",
+            "description": "Where the pages and assets of a stored page are: `SiteLink` asks for the address of a `to` with a `page` or an `asset`. Keep the function stable between renders (`useCallback`)."
+          },
+          {
+            "name": "page",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "For a surface whose root is a `SiteFrame`: the page to draw in its `<main>`, usually an `A2uiSurface` of its own. It shows also when the frame itself cannot be drawn."
+          },
+          {
+            "name": "currentPage",
+            "optional": true,
+            "type": "string",
+            "description": "For a surface whose root is a `SiteFrame`: the `id` of the page the reader is on. Its link in the navigation gets `aria-current=\"page\"`."
+          },
+          {
+            "name": "onError",
+            "optional": true,
+            "type": "(errors: A2uiError[]) => void",
+            "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target."
+          },
+          {
+            "name": "skeleton",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Replace the default skeleton (shown before the first paint while pending)."
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "ai-site-frame--default",
+        "name": "Default",
+        "description": "The frame and a page, both from stored data."
+      },
+      {
+        "id": "ai-site-frame--two-pages",
+        "name": "Two Pages",
+        "description": "The same stored frame around two pages: a change of the navigation is a change of both."
+      },
+      {
+        "id": "ai-site-frame--unknown-target",
+        "name": "Unknown Target",
+        "description": "A page was deleted: its entry is plain text, and the app gets the path of the target."
+      },
+      {
+        "id": "ai-site-frame--phone-menu",
+        "name": "Phone Menu",
+        "description": "In a narrow pane the navigation is in the menu. A link in it closes it."
       }
     ],
     "block": null,
@@ -46251,6 +46430,182 @@
     "block": null,
     "template": null
   },
+  "components/ui/section": {
+    "section": "components",
+    "slug": "section",
+    "name": "Section",
+    "title": "Layout/Section",
+    "group": "Layout",
+    "package": "ui",
+    "component": "Section",
+    "importFrom": "@elabs-ai/components-ui",
+    "docsId": "layout-section--docs",
+    "file": "packages/ui/src/components/section/section.stories.tsx",
+    "summary": "A band of a web page: a ground across the full row, an optional header, and content inside a width.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "A band of a web page: a ground across the full row, an optional header, and content inside a width.",
+      "category": "layout",
+      "relationships": {
+        "usedInside": ["SiteShellMain"],
+        "contains": ["SectionHeader"],
+        "avoidNextTo": ["another Section with tone=brand"]
+      },
+      "stateTokens": {
+        "tone": "default bg-background · surface bg-card · muted bg-surface-muted · brand bg-primary"
+      },
+      "antiPatterns": [
+        "A Section inside a Section — use a Card or a SectionHeader.",
+        "Grouping panels in an app screen with it — SectionHeader and Card do that; Section is for web pages."
+      ]
+    },
+    "api": [
+      {
+        "name": "Section",
+        "extends": ["Omit<HTMLAttributes<HTMLElement>, \"title\">"],
+        "props": [
+          {
+            "name": "title",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "The heading. Without it there is no header: the next three show only together with it."
+          },
+          {
+            "name": "description",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "One or two sentences under the heading."
+          },
+          {
+            "name": "eyebrow",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "A few words above the heading."
+          },
+          {
+            "name": "actions",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Links or buttons beside the heading. On `tone=\"brand\"` use one with a surface of its own."
+          },
+          {
+            "name": "titleAs",
+            "optional": true,
+            "type": "SectionHeaderProps[\"as\"]",
+            "description": "The level of the heading. @default \"h2\""
+          },
+          {
+            "name": "tone",
+            "optional": true,
+            "type": "\"default\" | \"surface\" | \"muted\" | \"brand\"",
+            "description": "The ground. `\"brand\"` is the theme's primary colour behind the header; the content then sits on a panel in the page colour, so that every block keeps the contrast it was made for. @default \"default\""
+          },
+          {
+            "name": "width",
+            "optional": true,
+            "type": "\"prose\" | \"content\" | \"wide\"",
+            "description": "How wide the content may get; the ground always fills the row. @default \"content\""
+          },
+          {
+            "name": "spacing",
+            "optional": true,
+            "type": "\"sm\" | \"md\" | \"lg\"",
+            "description": "The space above and below. @default \"md\""
+          }
+        ],
+        "variants": {
+          "tone": ["default", "surface", "muted", "brand"],
+          "spacing": ["sm", "md", "lg"]
+        },
+        "defaultVariants": {
+          "tone": "default",
+          "spacing": "md"
+        }
+      },
+      {
+        "name": "SectionHeader",
+        "extends": [],
+        "props": [
+          {
+            "name": "title",
+            "optional": false,
+            "type": "ReactNode"
+          },
+          {
+            "name": "description",
+            "optional": true,
+            "type": "ReactNode"
+          },
+          {
+            "name": "actions",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Right-aligned actions (buttons, menus)."
+          },
+          {
+            "name": "eyebrow",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Optional element rendered above the title (eyebrow / breadcrumbs)."
+          },
+          {
+            "name": "as",
+            "optional": true,
+            "type": "\"h1\" | \"h2\" | \"h3\" | \"h4\" | \"h5\" | \"h6\"",
+            "description": "The heading LEVEL the title contributes to the document outline. The visual is identical for every value — pick the level the page's structure calls for, not the size you want (WCAG 1.3.1); the size is `size`. Use `as=\"h1\"` when this header titles the PAGE (a screen whose route it names); leave it at the default when it titles a section INSIDE a page that already has an `<h1>` elsewhere. @default \"h2\""
+          },
+          {
+            "name": "size",
+            "optional": true,
+            "type": "\"default\" | \"lg\"",
+            "description": "Title size: `\"default\"` (`text-title`) for a section inside a screen; `\"lg\"` (`text-display`, description at a readable measure) for the sections of a LONG page a reader scans by its headings — a landing page, a docs overview. Visual only: it never changes the heading level (`as`). @default \"default\""
+          },
+          {
+            "name": "className",
+            "optional": true,
+            "type": "string"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "layout-section--default",
+        "name": "Default",
+        "description": ""
+      },
+      {
+        "id": "layout-section--tones",
+        "name": "Tones",
+        "description": "The four grounds. On `brand` the content sits on a panel in the page colour."
+      },
+      {
+        "id": "layout-section--brand-header-only",
+        "name": "Brand Header Only",
+        "description": "A brand band with a header only, such as a closing call to action."
+      },
+      {
+        "id": "layout-section--slim",
+        "name": "Slim",
+        "description": "The raised ground with little space, for one short statement between two sections."
+      },
+      {
+        "id": "layout-section--widths",
+        "name": "Widths",
+        "description": ""
+      },
+      {
+        "id": "layout-section--spacings",
+        "name": "Spacings",
+        "description": ""
+      }
+    ],
+    "block": null,
+    "template": null
+  },
   "components/ui/sectionheader": {
     "section": "components",
     "slug": "sectionheader",
@@ -46492,6 +46847,327 @@
         "id": "layout-sidedock--in-sidebar",
         "name": "In Sidebar",
         "description": "`containerPosition=\"inset\"` (#432): nested inside a `Sidebar` + `SidebarInset` host layout — mirroring the real composition (`DashboardAssetPanel` on the left, `DashboardPropertiesPanel` on the right of a sheet inside an app `Sidebar`) — `side=\"left\"` would otherwise race the Sidebar's own `fixed left-0` container for the SAME viewport edge — the later-mounted dock wins the paint and hides the app's own nav (`wave-4-review-visual.md` P0-1). The play function proves the fix geometrically for BOTH edges: the Sidebar's nav stays visible, and neither dock's rect ever intersects the Sidebar's or the canvas's."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/ui/sitefooter": {
+    "section": "components",
+    "slug": "sitefooter",
+    "name": "SiteFooter",
+    "title": "Layout/SiteFooter",
+    "group": "Layout",
+    "package": "ui",
+    "component": "SiteFooter",
+    "importFrom": "@elabs-ai/components-ui",
+    "docsId": "layout-sitefooter--docs",
+    "file": "packages/ui/src/components/site-footer/site-footer.stories.tsx",
+    "summary": "The end of every page of a website: name and tagline, columns of links, and a last row for legal links and a note.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "The end of every page of a website: name and tagline, columns of links, and a last row for legal links and a note. No state.",
+      "category": "layout",
+      "relationships": {
+        "usedInside": ["SiteShell"],
+        "pairsWith": ["SiteHeader"]
+      },
+      "stateTokens": {
+        "unresolved": "a link without href is plain text, data-unresolved"
+      },
+      "antiPatterns": [
+        "A call to action in the footer — put it in a Section or CTASection above.",
+        "A column with one link — merge it into another."
+      ]
+    },
+    "api": [
+      {
+        "name": "SiteFooter",
+        "extends": ["Omit<HTMLAttributes<HTMLElement>, \"children\">"],
+        "props": [
+          {
+            "name": "brand",
+            "optional": false,
+            "type": "{ name: string; tagline?: string; logo?: ReactNode }",
+            "description": "Who the site belongs to. `logo` is drawn in place of the name, which is still read."
+          },
+          {
+            "name": "columns",
+            "optional": false,
+            "type": "SiteFooterColumn[]",
+            "description": "Lists of links, each with a title."
+          },
+          {
+            "name": "legal",
+            "optional": true,
+            "type": "SiteNavLink[]",
+            "description": "The links of the last row, such as privacy and terms."
+          },
+          {
+            "name": "note",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "The text of the last row, such as the copyright line."
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "layout-sitefooter--default",
+        "name": "Default",
+        "description": ""
+      },
+      {
+        "id": "layout-sitefooter--narrow",
+        "name": "Narrow",
+        "description": "On a phone the columns stack."
+      },
+      {
+        "id": "layout-sitefooter--long-content",
+        "name": "Long Content",
+        "description": "Six columns, long words and a missing target. Nothing leaves the page, at any width."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/ui/siteheader": {
+    "section": "components",
+    "slug": "siteheader",
+    "name": "SiteHeader",
+    "title": "Layout/SiteHeader",
+    "group": "Layout",
+    "package": "ui",
+    "component": "SiteHeader",
+    "importFrom": "@elabs-ai/components-ui",
+    "docsId": "layout-siteheader--docs",
+    "file": "packages/ui/src/components/site-header/site-header.stories.tsx",
+    "summary": "The header of a website: brand, navigation and up to two actions, in the one banner of a SiteShell. On a phone the navigation is a menu.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "The header of a website: brand, navigation and up to two actions, in the one banner of a SiteShell. On a phone the navigation is a menu.",
+      "category": "layout",
+      "relationships": {
+        "usedInside": ["SiteShell"],
+        "contains": ["SiteNav"],
+        "pairsWith": ["SiteFooter", "Section"],
+        "avoidNextTo": ["another SiteHeader"]
+      },
+      "stateTokens": {
+        "current": "aria-current=page on the link whose href equals `current`"
+      },
+      "antiPatterns": [
+        "Using it for the top bar of an app — that is AppHeader in an AppShell.",
+        "A header per page — keep one and change only `current`."
+      ]
+    },
+    "api": [
+      {
+        "name": "SiteHeader",
+        "extends": ["Omit<SiteShellHeaderProps, \"asChild\">"],
+        "props": [
+          {
+            "name": "brand",
+            "optional": false,
+            "type": "SiteNavBrand",
+            "description": "Who the site belongs to: the home link."
+          },
+          {
+            "name": "items",
+            "optional": false,
+            "type": "(SiteNavLink | SiteNavGroup)[]",
+            "description": "The entries: links, or groups of links one level deep."
+          },
+          {
+            "name": "actions",
+            "optional": true,
+            "type": "SiteNavLink[]",
+            "description": "Up to two links that look like buttons; the last one is the main action."
+          },
+          {
+            "name": "current",
+            "optional": true,
+            "type": "string",
+            "description": "The `href` of the page the reader is on. Its link gets `aria-current=\"page\"`."
+          },
+          {
+            "name": "sticky",
+            "optional": true,
+            "type": "boolean",
+            "description": "Keep the header in view while the page scrolls. @default true"
+          },
+          {
+            "name": "children",
+            "optional": true,
+            "type": "SiteNavProps[\"children\"]",
+            "description": "Other controls in the bar, before the actions, such as a theme switcher."
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "SiteNav",
+        "extends": ["Omit<HTMLAttributes<HTMLElement>, \"children\">"],
+        "props": [
+          {
+            "name": "brand",
+            "optional": false,
+            "type": "SiteNavBrand"
+          },
+          {
+            "name": "items",
+            "optional": false,
+            "type": "(SiteNavLink | SiteNavGroup)[]",
+            "description": "The entries: links, or groups of links one level deep."
+          },
+          {
+            "name": "actions",
+            "optional": true,
+            "type": "SiteNavLink[]",
+            "description": "Up to two links that look like buttons. The last one is the main action and stays visible at every width; one before it moves into the menu on a phone."
+          },
+          {
+            "name": "current",
+            "optional": true,
+            "type": "string",
+            "description": "The `href` of the page the reader is on. Its link gets `aria-current=\"page\"`."
+          },
+          {
+            "name": "children",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Other controls in the bar, before the actions, such as a theme switcher."
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "layout-siteheader--default",
+        "name": "Default",
+        "description": "A whole page: one skip link, and each landmark once."
+      },
+      {
+        "id": "layout-siteheader--anchor-target",
+        "name": "Anchor Target",
+        "description": "The target of an anchor stops below the sticky header."
+      },
+      {
+        "id": "layout-siteheader--list-inside-page",
+        "name": "List Inside Page",
+        "description": "Only the targets of anchors keep clear of the header. A list with a scroller of its own, whose rows have an `id`, scrolls a row to its very top; a `scroll-mt-*` of your own wins."
+      },
+      {
+        "id": "layout-siteheader--not-sticky",
+        "name": "Not Sticky",
+        "description": "`sticky={false}`: the header scrolls away with the page."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/ui/sitenav": {
+    "section": "components",
+    "slug": "sitenav",
+    "name": "SiteNav",
+    "title": "Layout/SiteNav",
+    "group": "Layout",
+    "package": "ui",
+    "component": "SiteNav",
+    "importFrom": "@elabs-ai/components-ui",
+    "docsId": "layout-sitenav--docs",
+    "file": "packages/ui/src/components/site-nav/site-nav.stories.tsx",
+    "summary": "A website's navigation bar: brand, links or groups one level deep, and actions; collapses into a menu by CSS, from its own width.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "A website's navigation bar: brand, links or groups one level deep, and actions; collapses into a menu by CSS, from its own width.",
+      "category": "layout",
+      "relationships": {
+        "usedInside": ["SiteHeader", "SiteShellHeader"],
+        "contains": ["Sheet"]
+      },
+      "stateTokens": {
+        "current": "aria-current=page on the link whose href equals `current`",
+        "unresolved": "a link without href is plain text, data-unresolved"
+      },
+      "antiPatterns": [
+        "More than about six entries without groups — they take a second row.",
+        "Choosing between links and menu in JavaScript — the static HTML is then wrong at one width."
+      ]
+    },
+    "api": [
+      {
+        "name": "SiteNav",
+        "extends": ["Omit<HTMLAttributes<HTMLElement>, \"children\">"],
+        "props": [
+          {
+            "name": "brand",
+            "optional": false,
+            "type": "SiteNavBrand"
+          },
+          {
+            "name": "items",
+            "optional": false,
+            "type": "(SiteNavLink | SiteNavGroup)[]",
+            "description": "The entries: links, or groups of links one level deep."
+          },
+          {
+            "name": "actions",
+            "optional": true,
+            "type": "SiteNavLink[]",
+            "description": "Up to two links that look like buttons. The last one is the main action and stays visible at every width; one before it moves into the menu on a phone."
+          },
+          {
+            "name": "current",
+            "optional": true,
+            "type": "string",
+            "description": "The `href` of the page the reader is on. Its link gets `aria-current=\"page\"`."
+          },
+          {
+            "name": "children",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Other controls in the bar, before the actions, such as a theme switcher."
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "layout-sitenav--default",
+        "name": "Default",
+        "description": ""
+      },
+      {
+        "id": "layout-sitenav--current-in-group",
+        "name": "Current In Group",
+        "description": "The current page is in a group: the group carries the bar, its link `aria-current`."
+      },
+      {
+        "id": "layout-sitenav--menu",
+        "name": "Menu",
+        "description": "In a narrow bar the links move into the menu. Enter opens it, Escape closes it."
+      },
+      {
+        "id": "layout-sitenav--missing-target",
+        "name": "Missing Target",
+        "description": "A target the app cannot find is plain text, not a link that goes nowhere."
+      },
+      {
+        "id": "layout-sitenav--long-content",
+        "name": "Long Content",
+        "description": "Long names and many entries take a second row. Nothing leaves the bar, at any width."
       }
     ],
     "block": null,
@@ -58838,8 +59514,7 @@
       "dependencies": [
         "@elabs-ai/components-icons",
         "@elabs-ai/components-tokens",
-        "@elabs-ai/components-ui",
-        "lucide-react"
+        "@elabs-ai/components-ui"
       ],
       "registryDependencies": []
     },

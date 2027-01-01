@@ -3065,6 +3065,14 @@
   },
   {
     "section": "components",
+    "slug": "section",
+    "name": "Section",
+    "group": "Layout",
+    "package": "ui",
+    "component": "Section"
+  },
+  {
+    "section": "components",
     "slug": "sectionheader",
     "name": "SectionHeader",
     "group": "Layout",
@@ -3161,11 +3169,43 @@
   },
   {
     "section": "components",
+    "slug": "site-frame",
+    "name": "Site Frame",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "A2uiSurface"
+  },
+  {
+    "section": "components",
     "slug": "site-link",
     "name": "Site Link",
     "group": "Generative UI",
     "package": "ai",
     "component": "SiteLink"
+  },
+  {
+    "section": "components",
+    "slug": "sitefooter",
+    "name": "SiteFooter",
+    "group": "Layout",
+    "package": "ui",
+    "component": "SiteFooter"
+  },
+  {
+    "section": "components",
+    "slug": "siteheader",
+    "name": "SiteHeader",
+    "group": "Layout",
+    "package": "ui",
+    "component": "SiteHeader"
+  },
+  {
+    "section": "components",
+    "slug": "sitenav",
+    "name": "SiteNav",
+    "group": "Layout",
+    "package": "ui",
+    "component": "SiteNav"
   },
   {
     "section": "components",

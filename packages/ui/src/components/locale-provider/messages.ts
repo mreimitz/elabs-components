@@ -169,6 +169,9 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   "ui.contextRail.description": "Displays the context rail’s expanded content.",
   "ui.commandTrigger.label": "Search",
   "ui.skipLink.label": "Skip to main content",
+  // SiteNav: the name of the navigation landmark, and its menu button on a narrow screen.
+  "ui.siteNav.label": "Main",
+  "ui.siteNav.openMenu": "Open the menu",
   // SideDock's resize handle — its sr-only label and its live width readout.
   "ui.sideDock.resize": "Resize",
   "ui.sideDock.widthValue": { one: "{size} pixel", other: "{size} pixels" },

@@ -13,7 +13,7 @@
  * `onError`. Interaction is data too: a node's `on.<event>` names a host action
  * that arrives at `onAction` — the app decides what "approve" means (D5).
  */
-import { Skeleton, StatePanel, useLocale } from "@elabs-ai/components-ui";
+import { SiteShell, SiteShellMain, Skeleton, StatePanel, useLocale } from "@elabs-ai/components-ui";
 import { cn } from "@elabs-ai/components-ui/lib/cn";
 import { AlertCircle } from "lucide-react";
 import type { ComponentProps, ReactNode, SyntheticEvent } from "react";
@@ -44,6 +44,7 @@ import {
   isA2uiElement,
   validateA2uiSurface,
 } from "./core/validate";
+import { SiteFrame, SitePageContext } from "./site-frame";
 import { SiteLinkContext, type SiteLinkContextValue } from "./site-link";
 import { catalogSchema, uiCatalog, type A2uiCatalog } from "./ui-catalog";
 
@@ -78,6 +79,16 @@ export type A2uiSurfaceProps = Omit<ComponentProps<"div">, "children" | "onError
    * with a `page` or an `asset`. Keep the function stable between renders (`useCallback`).
    */
   resolveLink?: A2uiLinkResolver;
+  /**
+   * For a surface whose root is a `SiteFrame`: the page to draw in its `<main>`, usually an
+   * `A2uiSurface` of its own. It shows also when the frame itself cannot be drawn.
+   */
+  page?: ReactNode;
+  /**
+   * For a surface whose root is a `SiteFrame`: the `id` of the page the reader is on. Its link in
+   * the navigation gets `aria-current="page"`.
+   */
+  currentPage?: string;
   /**
    * Fires once per settled, invalid surface with the validation errors. A valid one reports each
    * link it had to draw as plain text, as one `unresolved-link` with the path of its target.
@@ -123,6 +134,8 @@ function builtinClass(type: string, props: Record<string, unknown>): string {
   }
   return cn(
     "flex min-w-0",
+    // Sections are bands with a space of their own; a gap would show the ground between two.
+    type === "Page" && "has-[>[data-slot=section]]:gap-0",
     props.direction === "row" ? "flex-row" : "flex-col",
     props.wrap ? "flex-wrap" : "",
     ALIGN[String(props.align ?? "stretch")],
@@ -219,6 +232,9 @@ function renderNode(node: A2uiNode, path: string, ctx: RenderCtx): ReactNode {
   const children = entry.schema.children
     ? (node.children ?? []).map((child, i) => renderNode(child, `${path}.children[${i}]`, ctx))
     : undefined;
+  if (entry.schema.builtin && node.type === "SiteFrame") {
+    return <SiteFrame key={key} {...props} {...dataAttrs} />;
+  }
   if (entry.schema.builtin) {
     return createElement(
       "div",
@@ -301,6 +317,8 @@ export const A2uiSurface = forwardRef<HTMLDivElement, A2uiSurfaceProps>(function
     catalog = uiCatalog,
     onAction,
     resolveLink,
+    page,
+    currentPage,
     isStreaming = false,
     loading = false,
     onError,
@@ -389,6 +407,7 @@ export const A2uiSurface = forwardRef<HTMLDivElement, A2uiSurfaceProps>(function
   const links = useMemo<SiteLinkContextValue>(
     () => ({
       resolveLink,
+      currentPage,
       ...(pending
         ? {}
         : {
@@ -404,7 +423,7 @@ export const A2uiSurface = forwardRef<HTMLDivElement, A2uiSurfaceProps>(function
             },
           }),
     }),
-    [resolveLink, pending, shownRoot],
+    [resolveLink, currentPage, pending, shownRoot],
   );
 
   const showSkeleton = status === "pending" && !shown;
@@ -442,13 +461,15 @@ export const A2uiSurface = forwardRef<HTMLDivElement, A2uiSurfaceProps>(function
       ) : null}
       {shown ? (
         <SiteLinkContext.Provider value={links}>
-          <SurfaceTree
-            spec={shown.spec}
-            catalog={shown.catalog}
-            invalid={shown.invalid}
-            onAction={onAction}
-            pending={pending}
-          />
+          <SitePageContext.Provider value={page}>
+            <SurfaceTree
+              spec={shown.spec}
+              catalog={shown.catalog}
+              invalid={shown.invalid}
+              onAction={onAction}
+              pending={pending}
+            />
+          </SitePageContext.Provider>
         </SiteLinkContext.Provider>
       ) : null}
       {status === "error" && validation && !validation.ok ? (
@@ -474,6 +495,12 @@ export const A2uiSurface = forwardRef<HTMLDivElement, A2uiSurfaceProps>(function
             </ul>
           </div>
         </div>
+      ) : null}
+      {page !== undefined && !shown ? (
+        // Without its frame, the page still has its landmark and its skip link.
+        <SiteShell>
+          <SiteShellMain>{page}</SiteShellMain>
+        </SiteShell>
       ) : null}
     </div>
   );

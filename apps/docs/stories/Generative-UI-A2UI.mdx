@@ -1,5 +1,6 @@
 import { Canvas, Meta } from "@storybook/addon-docs/blocks";
 import * as A2uiStories from "../../../packages/ai/src/a2ui/a2ui-surface.stories";
+import * as SiteFrameStories from "../../../packages/ai/src/a2ui/site-frame.stories";
 import * as SiteLinkStories from "../../../packages/ai/src/a2ui/site-link.stories";
 import * as Analytics from "./a2ui-analytics.stories";
 
@@ -475,6 +476,64 @@ const resolveLink = (to) => {
 In your own block type, use the same schema for a target, `to: { ...A2UI_LINK_TARGET_SCHEMA,
 required: true }`, and render it with `SiteLink`. Without React, `resolveA2uiLink(to, resolveLink)`
 returns the checked `href`, or a reason.
+
+### The header and footer of the site
+
+Every page of a site has the same header and footer. Store them once, in a tree of their own with
+the root `SiteFrame`, beside the pages:
+
+```json
+{
+  "a2ui": "1",
+  "profile": "site-safe",
+  "profileVersion": "1.1.0",
+  "root": {
+    "type": "SiteFrame",
+    "props": {
+      "header": {
+        "type": "SiteHeader",
+        "props": {
+          "brand": { "name": "Harbourline", "to": { "page": "home" } },
+          "items": [{ "label": "Pricing", "to": { "page": "pricing" } }]
+        }
+      },
+      "footer": {
+        "type": "SiteFooter",
+        "props": { "brand": { "name": "Harbourline" }, "columns": [], "note": "© 2027 Harbourline" }
+      }
+    }
+  }
+}
+```
+
+Draw the page inside it:
+
+```tsx
+<A2uiSurface
+  surface={frameTree}
+  catalog={catalog}
+  resolveLink={resolveLink}
+  currentPage="pricing"
+  page={<A2uiSurface surface={pageTree} catalog={catalog} resolveLink={resolveLink} />}
+/>
+```
+
+- **One change, every page.** No page stores the navigation, so none can have an old one.
+- **The landmarks are in the frame**: the skip link, the banner, the navigation, the one `<main>` and
+  the footer. Do not put a second `<main>` around the page.
+- **`currentPage`** is the `id` of the open page. Its link gets `aria-current="page"`.
+- **A phone** gets the navigation as a menu. CSS decides that, so static HTML is right at every width.
+- **Check the root.** `Page` and `SiteFrame` are both valid roots. Where you save a page, also check
+  that `tree.root.type` is `"Page"`, and where you save a frame, that it is `"SiteFrame"`.
+- **A frame that is not valid** shows its error above the page; the page itself stays readable.
+
+<Canvas of={SiteFrameStories.Default} />
+
+In a page, `Section` is the band that holds blocks: a heading, a ground (`tone`), a width and the space
+around it. Its `id` is the `anchor` of a link, and the sticky header does not cover it.
+
+In code you write yourself, use the same parts from `@elabs-ai/components-ui` with plain addresses:
+`SiteHeader`, `SiteNav`, `SiteFooter` and `Section`, in a `SiteShell`.
 
 ### Data from your own tables
 

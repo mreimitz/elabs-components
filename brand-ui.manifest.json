@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T11:03:16.436Z",
+  "generatedAt": "2027-01-01T11:51:03.025Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -2186,7 +2186,8 @@
           }
         },
         "parents": [
-          "Page"
+          "Page",
+          "Section"
         ],
         "guidance": {
           "use": "Put a caption, a source or a revision on an embedded asset.",
@@ -2247,6 +2248,7 @@
         "slots": {},
         "parents": [
           "Page",
+          "Section",
           "AssetFrame"
         ],
         "guidance": {
@@ -2323,6 +2325,269 @@
         },
         "schema": "#/$defs/Page"
       },
+      "Section": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ui",
+        "summary": "A band of the page: a ground across the full row, with an optional heading and blocks inside a width.",
+        "rendering": "server",
+        "slots": {
+          "actions": {
+            "accepts": [
+              "SiteLink"
+            ],
+            "max": 2,
+            "description": "Links beside the heading. Shown only with a `title`."
+          }
+        },
+        "parents": [
+          "Page"
+        ],
+        "guidance": {
+          "use": "Divide a page into parts, each with one subject.",
+          "avoid": [
+            "A section for a single link",
+            "More than one \"brand\" section on a page",
+            "A section inside a section"
+          ],
+          "rules": [
+            "Give a section a `title` unless it only continues the one before.",
+            "`description`, `eyebrow` and `actions` show only together with a `title`.",
+            "Give it an `id` when a link should lead to it: that is the `anchor` of the link's target.",
+            "On \"brand\", make a link in `actions` a \"secondary\" or \"outline\" button, which has a surface of its own.",
+            "Change the `tone` between neighbours to set them apart; do not use a tone for its meaning."
+          ],
+          "example": {
+            "type": "Section",
+            "id": "plans",
+            "props": {
+              "title": "Plans",
+              "description": "Every plan starts with a free month.",
+              "tone": "muted",
+              "actions": [
+                {
+                  "type": "SiteLink",
+                  "props": {
+                    "to": {
+                      "page": "pricing"
+                    },
+                    "label": "See pricing",
+                    "variant": "outline"
+                  }
+                }
+              ]
+            },
+            "children": [
+              {
+                "type": "AssetFrame",
+                "props": {
+                  "caption": "Users by plan",
+                  "state": "loading"
+                }
+              }
+            ]
+          }
+        },
+        "schema": "#/$defs/Section"
+      },
+      "SiteFooter": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ui",
+        "summary": "The end of every page: the site's name, columns of links, and a last row for legal links and a note.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "SiteFrame"
+        ],
+        "guidance": {
+          "use": "List the pages a reader looks for at the end, and the legal ones.",
+          "avoid": [
+            "A column with one link",
+            "A call to action, which belongs on the page"
+          ],
+          "rules": [
+            "Give each column a title that says what its links have in common.",
+            "Put privacy, terms and an imprint in `legal`, not in a column."
+          ],
+          "example": {
+            "type": "SiteFooter",
+            "props": {
+              "brand": {
+                "name": "Harbourline",
+                "tagline": "Arrival times you can plan with."
+              },
+              "columns": [
+                {
+                  "title": "Product",
+                  "links": [
+                    {
+                      "label": "Pricing",
+                      "to": {
+                        "page": "pricing"
+                      }
+                    },
+                    {
+                      "label": "Customers",
+                      "to": {
+                        "page": "customers"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "legal": [
+                {
+                  "label": "Privacy",
+                  "to": {
+                    "page": "privacy"
+                  }
+                }
+              ],
+              "note": "© 2027 Harbourline"
+            }
+          }
+        },
+        "schema": "#/$defs/SiteFooter"
+      },
+      "SiteFrame": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "builtin",
+        "summary": "The frame of the site: the header and footer around every page. One tree per site, stored beside the pages.",
+        "rendering": "client",
+        "slots": {
+          "header": {
+            "accepts": [
+              "SiteHeader"
+            ],
+            "max": 1,
+            "description": "The top of every page."
+          },
+          "footer": {
+            "accepts": [
+              "SiteFooter"
+            ],
+            "max": 1,
+            "description": "The end of every page."
+          }
+        },
+        "parents": [],
+        "guidance": {
+          "use": "The root of the one frame tree of a site.",
+          "avoid": [
+            "A frame per page",
+            "A page inside the frame tree: the host puts it there"
+          ],
+          "rules": [
+            "Change the navigation or the footer here, and every page of the site has the change.",
+            "The frame brings the skip link and the main region of the document; no page has its own."
+          ],
+          "example": {
+            "type": "SiteFrame",
+            "props": {
+              "header": {
+                "type": "SiteHeader",
+                "props": {
+                  "brand": {
+                    "name": "Harbourline",
+                    "to": {
+                      "page": "home"
+                    }
+                  },
+                  "items": [
+                    {
+                      "label": "Pricing",
+                      "to": {
+                        "page": "pricing"
+                      }
+                    }
+                  ]
+                }
+              },
+              "footer": {
+                "type": "SiteFooter",
+                "props": {
+                  "brand": {
+                    "name": "Harbourline"
+                  },
+                  "columns": [],
+                  "note": "© 2027 Harbourline"
+                }
+              }
+            }
+          }
+        },
+        "schema": "#/$defs/SiteFrame"
+      },
+      "SiteHeader": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ui",
+        "summary": "The top of every page: the site's name and its navigation, which moves into a menu on a phone.",
+        "rendering": "client",
+        "slots": {},
+        "parents": [
+          "SiteFrame"
+        ],
+        "guidance": {
+          "use": "Name the site and lead to its main pages.",
+          "avoid": [
+            "An entry for every page of the site",
+            "The same page twice"
+          ],
+          "rules": [
+            "Keep a label to one or two words: eight long ones take a second row.",
+            "Group entries only when there are more than about six.",
+            "Do not mark the current page: the host says which page is open, and its link is marked."
+          ],
+          "example": {
+            "type": "SiteHeader",
+            "props": {
+              "brand": {
+                "name": "Harbourline",
+                "to": {
+                  "page": "home"
+                }
+              },
+              "items": [
+                {
+                  "label": "Pricing",
+                  "to": {
+                    "page": "pricing"
+                  }
+                },
+                {
+                  "label": "Resources",
+                  "items": [
+                    {
+                      "label": "Documentation",
+                      "to": {
+                        "external": "https://example.com/docs"
+                      }
+                    },
+                    {
+                      "label": "Customers",
+                      "to": {
+                        "page": "customers"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "actions": [
+                {
+                  "label": "Start free",
+                  "to": {
+                    "page": "sign-up"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "schema": "#/$defs/SiteHeader"
+      },
       "SiteLink": {
         "status": "approved",
         "phase": "mvp",
@@ -2331,7 +2596,8 @@
         "rendering": "server",
         "slots": {},
         "parents": [
-          "Page"
+          "Page",
+          "Section"
         ],
         "guidance": {
           "use": "Lead a reader to another page, an asset, an outside address or an e-mail address.",
@@ -7561,6 +7827,18 @@
               "optional": true,
               "type": "A2uiLinkResolver",
               "description": "Where the pages and assets of a stored page are: `SiteLink` asks for the address of a `to` with a `page` or an `asset`. Keep the function stable between renders (`useCallback`)."
+            },
+            {
+              "name": "page",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "For a surface whose root is a `SiteFrame`: the page to draw in its `<main>`, usually an `A2uiSurface` of its own. It shows also when the frame itself cannot be drawn."
+            },
+            {
+              "name": "currentPage",
+              "optional": true,
+              "type": "string",
+              "description": "For a surface whose root is a `SiteFrame`: the `id` of the page the reader is on. Its link in the navigation gets `aria-current=\"page\"`."
             },
             {
               "name": "onError",
@@ -52018,6 +52296,11 @@
           "module": "packages/ui/src/components/scroll-area/scroll-area.tsx"
         },
         {
+          "name": "Section",
+          "kind": "value",
+          "module": "packages/ui/src/components/section/section.tsx"
+        },
+        {
           "name": "SectionHeader",
           "kind": "value",
           "module": "packages/ui/src/components/section-header/section-header.tsx"
@@ -52236,6 +52519,21 @@
           "name": "SideDock",
           "kind": "value",
           "module": "packages/ui/src/components/side-dock/side-dock.tsx"
+        },
+        {
+          "name": "SiteFooter",
+          "kind": "value",
+          "module": "packages/ui/src/components/site-footer/site-footer.tsx"
+        },
+        {
+          "name": "SiteHeader",
+          "kind": "value",
+          "module": "packages/ui/src/components/site-header/site-header.tsx"
+        },
+        {
+          "name": "SiteNav",
+          "kind": "value",
+          "module": "packages/ui/src/components/site-nav/site-nav.tsx"
         },
         {
           "name": "SiteShell",
@@ -53811,6 +54109,10 @@
           "module": "packages/ui/src/components/section-header/section-header.tsx"
         },
         {
+          "name": "SectionProps",
+          "module": "packages/ui/src/components/section/section.tsx"
+        },
+        {
           "name": "SegmentedFieldOption",
           "module": "packages/ui/src/components/segmented-field/segmented-field.tsx"
         },
@@ -53857,6 +54159,34 @@
         {
           "name": "SideDockProps",
           "module": "packages/ui/src/components/side-dock/side-dock.tsx"
+        },
+        {
+          "name": "SiteFooterColumn",
+          "module": "packages/ui/src/components/site-footer/site-footer.tsx"
+        },
+        {
+          "name": "SiteFooterProps",
+          "module": "packages/ui/src/components/site-footer/site-footer.tsx"
+        },
+        {
+          "name": "SiteHeaderProps",
+          "module": "packages/ui/src/components/site-header/site-header.tsx"
+        },
+        {
+          "name": "SiteNavBrand",
+          "module": "packages/ui/src/components/site-nav/site-nav.tsx"
+        },
+        {
+          "name": "SiteNavGroup",
+          "module": "packages/ui/src/components/site-nav/site-nav-link.tsx"
+        },
+        {
+          "name": "SiteNavLink",
+          "module": "packages/ui/src/components/site-nav/site-nav-link.tsx"
+        },
+        {
+          "name": "SiteNavProps",
+          "module": "packages/ui/src/components/site-nav/site-nav.tsx"
         },
         {
           "name": "SiteShellFooterProps",
@@ -54661,6 +54991,10 @@
           "module": "packages/ui/src/components/token-spotlight/token-spotlight.tsx"
         },
         {
+          "name": "sectionVariants",
+          "module": "packages/ui/src/components/section/section.tsx"
+        },
+        {
           "name": "serializeMentions",
           "module": "packages/ui/src/components/mention-input/mention-value.ts"
         },
@@ -55070,6 +55404,26 @@
             "density": "comfortable"
           },
           "source": "revisionTimelineVariants"
+        },
+        "Section": {
+          "variants": {
+            "tone": [
+              "default",
+              "surface",
+              "muted",
+              "brand"
+            ],
+            "spacing": [
+              "sm",
+              "md",
+              "lg"
+            ]
+          },
+          "defaultVariants": {
+            "tone": "default",
+            "spacing": "md"
+          },
+          "source": "sectionVariants"
         },
         "SidebarMenuButton": {
           "variants": {
@@ -59823,6 +60177,61 @@
           ],
           "props": []
         },
+        "Section": {
+          "extends": [
+            "Omit<HTMLAttributes<HTMLElement>, \"title\">"
+          ],
+          "props": [
+            {
+              "name": "title",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "The heading. Without it there is no header: the next three show only together with it."
+            },
+            {
+              "name": "description",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "One or two sentences under the heading."
+            },
+            {
+              "name": "eyebrow",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "A few words above the heading."
+            },
+            {
+              "name": "actions",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "Links or buttons beside the heading. On `tone=\"brand\"` use one with a surface of its own."
+            },
+            {
+              "name": "titleAs",
+              "optional": true,
+              "type": "SectionHeaderProps[\"as\"]",
+              "description": "The level of the heading. @default \"h2\""
+            },
+            {
+              "name": "tone",
+              "optional": true,
+              "type": "\"default\" | \"surface\" | \"muted\" | \"brand\"",
+              "description": "The ground. `\"brand\"` is the theme's primary colour behind the header; the content then sits on a panel in the page colour, so that every block keeps the contrast it was made for. @default \"default\""
+            },
+            {
+              "name": "width",
+              "optional": true,
+              "type": "\"prose\" | \"content\" | \"wide\"",
+              "description": "How wide the content may get; the ground always fills the row. @default \"content\""
+            },
+            {
+              "name": "spacing",
+              "optional": true,
+              "type": "\"sm\" | \"md\" | \"lg\"",
+              "description": "The space above and below. @default \"md\""
+            }
+          ]
+        },
         "SectionHeader": {
           "extends": [],
           "props": [
@@ -60347,6 +60756,116 @@
               "optional": true,
               "type": "number",
               "description": "Viewport width in px below which the dock renders as an overlay `Sheet` instead of a column. Default `1100`. Deliberately ABOVE the library's 768px mobile breakpoint: a 400px dock at 768px leaves ~360px of content. This is the switch point for the column-only sizing props above — the overlay presentation ignores them entirely."
+            }
+          ]
+        },
+        "SiteFooter": {
+          "extends": [
+            "Omit<HTMLAttributes<HTMLElement>, \"children\">"
+          ],
+          "props": [
+            {
+              "name": "brand",
+              "optional": false,
+              "type": "{ name: string; tagline?: string; logo?: ReactNode }",
+              "description": "Who the site belongs to. `logo` is drawn in place of the name, which is still read."
+            },
+            {
+              "name": "columns",
+              "optional": false,
+              "type": "SiteFooterColumn[]",
+              "description": "Lists of links, each with a title."
+            },
+            {
+              "name": "legal",
+              "optional": true,
+              "type": "SiteNavLink[]",
+              "description": "The links of the last row, such as privacy and terms."
+            },
+            {
+              "name": "note",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "The text of the last row, such as the copyright line."
+            }
+          ]
+        },
+        "SiteHeader": {
+          "extends": [
+            "Omit<SiteShellHeaderProps, \"asChild\">"
+          ],
+          "props": [
+            {
+              "name": "brand",
+              "optional": false,
+              "type": "SiteNavBrand",
+              "description": "Who the site belongs to: the home link."
+            },
+            {
+              "name": "items",
+              "optional": false,
+              "type": "(SiteNavLink | SiteNavGroup)[]",
+              "description": "The entries: links, or groups of links one level deep."
+            },
+            {
+              "name": "actions",
+              "optional": true,
+              "type": "SiteNavLink[]",
+              "description": "Up to two links that look like buttons; the last one is the main action."
+            },
+            {
+              "name": "current",
+              "optional": true,
+              "type": "string",
+              "description": "The `href` of the page the reader is on. Its link gets `aria-current=\"page\"`."
+            },
+            {
+              "name": "sticky",
+              "optional": true,
+              "type": "boolean",
+              "description": "Keep the header in view while the page scrolls. @default true"
+            },
+            {
+              "name": "children",
+              "optional": true,
+              "type": "SiteNavProps[\"children\"]",
+              "description": "Other controls in the bar, before the actions, such as a theme switcher."
+            }
+          ]
+        },
+        "SiteNav": {
+          "extends": [
+            "Omit<HTMLAttributes<HTMLElement>, \"children\">"
+          ],
+          "props": [
+            {
+              "name": "brand",
+              "optional": false,
+              "type": "SiteNavBrand"
+            },
+            {
+              "name": "items",
+              "optional": false,
+              "type": "(SiteNavLink | SiteNavGroup)[]",
+              "description": "The entries: links, or groups of links one level deep."
+            },
+            {
+              "name": "actions",
+              "optional": true,
+              "type": "SiteNavLink[]",
+              "description": "Up to two links that look like buttons. The last one is the main action and stays visible at every width; one before it moves into the menu on a phone."
+            },
+            {
+              "name": "current",
+              "optional": true,
+              "type": "string",
+              "description": "The `href` of the page the reader is on. Its link gets `aria-current=\"page\"`."
+            },
+            {
+              "name": "children",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "Other controls in the bar, before the actions, such as a theme switcher."
             }
           ]
         },
@@ -62457,6 +62976,28 @@
           "category": "layout",
           "antiPatterns": []
         },
+        "Section": {
+          "purpose": "A band of a web page: a ground across the full row, an optional header, and content inside a width.",
+          "category": "layout",
+          "relationships": {
+            "usedInside": [
+              "SiteShellMain"
+            ],
+            "contains": [
+              "SectionHeader"
+            ],
+            "avoidNextTo": [
+              "another Section with tone=brand"
+            ]
+          },
+          "stateTokens": {
+            "tone": "default bg-background · surface bg-card · muted bg-surface-muted · brand bg-primary"
+          },
+          "antiPatterns": [
+            "A Section inside a Section — use a Card or a SectionHeader.",
+            "Grouping panels in an app screen with it — SectionHeader and Card do that; Section is for web pages."
+          ]
+        },
         "Select": {
           "purpose": "Single-choice dropdown from a known set of options.",
           "category": "input",
@@ -62537,6 +63078,72 @@
             "Rebuilding the Sidebar -> SidebarHeader -> SidebarContent -> SidebarFooter skeleton by hand — that skeleton IS AppSidebar, which takes typed header/footer slots.",
             "Rendering it outside SidebarProvider — the open state, the keyboard shortcut and the cookie persistence all live on the provider.",
             "Conditionally mounting it to collapse it — the collapse is a width tween on an always-mounted rail; a conditional mount cannot animate."
+          ]
+        },
+        "SiteFooter": {
+          "purpose": "The end of every page of a website: name and tagline, columns of links, and a last row for legal links and a note. No state.",
+          "category": "layout",
+          "relationships": {
+            "usedInside": [
+              "SiteShell"
+            ],
+            "pairsWith": [
+              "SiteHeader"
+            ]
+          },
+          "stateTokens": {
+            "unresolved": "a link without href is plain text, data-unresolved"
+          },
+          "antiPatterns": [
+            "A call to action in the footer — put it in a Section or CTASection above.",
+            "A column with one link — merge it into another."
+          ]
+        },
+        "SiteHeader": {
+          "purpose": "The header of a website: brand, navigation and up to two actions, in the one banner of a SiteShell. On a phone the navigation is a menu.",
+          "category": "layout",
+          "relationships": {
+            "usedInside": [
+              "SiteShell"
+            ],
+            "contains": [
+              "SiteNav"
+            ],
+            "pairsWith": [
+              "SiteFooter",
+              "Section"
+            ],
+            "avoidNextTo": [
+              "another SiteHeader"
+            ]
+          },
+          "stateTokens": {
+            "current": "aria-current=page on the link whose href equals `current`"
+          },
+          "antiPatterns": [
+            "Using it for the top bar of an app — that is AppHeader in an AppShell.",
+            "A header per page — keep one and change only `current`."
+          ]
+        },
+        "SiteNav": {
+          "purpose": "A website's navigation bar: brand, links or groups one level deep, and actions; collapses into a menu by CSS, from its own width.",
+          "category": "layout",
+          "relationships": {
+            "usedInside": [
+              "SiteHeader",
+              "SiteShellHeader"
+            ],
+            "contains": [
+              "Sheet"
+            ]
+          },
+          "stateTokens": {
+            "current": "aria-current=page on the link whose href equals `current`",
+            "unresolved": "a link without href is plain text, data-unresolved"
+          },
+          "antiPatterns": [
+            "More than about six entries without groups — they take a second row.",
+            "Choosing between links and menu in JavaScript — the static HTML is then wrong at one width."
           ]
         },
         "StatusBadge": {
@@ -62833,12 +63440,16 @@
         "RevisionTimeline": "data-revisiontimeline--docs",
         "SchemaForm": "forms-schemaform--docs",
         "ScrollArea": "display-scrollarea--docs",
+        "Section": "layout-section--docs",
         "SectionHeader": "layout-sectionheader--docs",
         "SegmentedField": "forms-segmentedfield--docs",
         "Select": "forms-select--docs",
         "Separator": "display-separator--docs",
         "Sheet": "overlays-sheet--docs",
         "SideDock": "layout-sidedock--docs",
+        "SiteFooter": "layout-sitefooter--docs",
+        "SiteHeader": "layout-siteheader--docs",
+        "SiteNav": "layout-sitenav--docs",
         "Skeleton": "states-skeleton--docs",
         "SkipLink": "navigation-skiplink--docs",
         "Slider": "forms-slider--docs",

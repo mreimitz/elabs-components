@@ -1,8 +1,9 @@
 "use client";
 
-import { AssetFrame } from "@elabs-ai/components-ui";
+import { AssetFrame, Section } from "@elabs-ai/components-ui";
 import type { ComponentType } from "react";
 
+import { SiteFooterBlock, SiteHeaderBlock } from "./site-frame";
 import { SiteLink } from "./site-link";
 
 /**
@@ -25,5 +26,8 @@ export const SITE_SAFE_UI_BINDINGS: Record<
   ComponentType<any>
 > = {
   AssetFrame,
+  Section,
+  SiteFooter: SiteFooterBlock,
+  SiteHeader: SiteHeaderBlock,
   SiteLink,
 };

@@ -17,7 +17,7 @@
           "description": "Where the asset comes from."
         }
       },
-      "parents": ["Page"],
+      "parents": ["Page", "Section"],
       "guidance": {
         "use": "Put a caption, a source or a revision on an embedded asset.",
         "avoid": [
@@ -75,7 +75,7 @@
       "summary": "One chart from a serializable ChartSpec. Colours come from the theme.",
       "rendering": "client",
       "slots": {},
-      "parents": ["Page", "AssetFrame"],
+      "parents": ["Page", "Section", "AssetFrame"],
       "guidance": {
         "use": "Show a comparison or a trend, with inline data or a `binding` to a table.",
         "avoid": ["A single figure", "A chart without `altText` or a title"],
@@ -145,6 +145,248 @@
       },
       "schema": "#/$defs/Page"
     },
+    "Section": {
+      "status": "approved",
+      "phase": "mvp",
+      "source": "@elabs-ai/components-ui",
+      "summary": "A band of the page: a ground across the full row, with an optional heading and blocks inside a width.",
+      "rendering": "server",
+      "slots": {
+        "actions": {
+          "accepts": ["SiteLink"],
+          "max": 2,
+          "description": "Links beside the heading. Shown only with a `title`."
+        }
+      },
+      "parents": ["Page"],
+      "guidance": {
+        "use": "Divide a page into parts, each with one subject.",
+        "avoid": [
+          "A section for a single link",
+          "More than one \"brand\" section on a page",
+          "A section inside a section"
+        ],
+        "rules": [
+          "Give a section a `title` unless it only continues the one before.",
+          "`description`, `eyebrow` and `actions` show only together with a `title`.",
+          "Give it an `id` when a link should lead to it: that is the `anchor` of the link's target.",
+          "On \"brand\", make a link in `actions` a \"secondary\" or \"outline\" button, which has a surface of its own.",
+          "Change the `tone` between neighbours to set them apart; do not use a tone for its meaning."
+        ],
+        "example": {
+          "type": "Section",
+          "id": "plans",
+          "props": {
+            "title": "Plans",
+            "description": "Every plan starts with a free month.",
+            "tone": "muted",
+            "actions": [
+              {
+                "type": "SiteLink",
+                "props": {
+                  "to": {
+                    "page": "pricing"
+                  },
+                  "label": "See pricing",
+                  "variant": "outline"
+                }
+              }
+            ]
+          },
+          "children": [
+            {
+              "type": "AssetFrame",
+              "props": {
+                "caption": "Users by plan",
+                "state": "loading"
+              }
+            }
+          ]
+        }
+      },
+      "schema": "#/$defs/Section"
+    },
+    "SiteFooter": {
+      "status": "approved",
+      "phase": "mvp",
+      "source": "@elabs-ai/components-ui",
+      "summary": "The end of every page: the site's name, columns of links, and a last row for legal links and a note.",
+      "rendering": "server",
+      "slots": {},
+      "parents": ["SiteFrame"],
+      "guidance": {
+        "use": "List the pages a reader looks for at the end, and the legal ones.",
+        "avoid": ["A column with one link", "A call to action, which belongs on the page"],
+        "rules": [
+          "Give each column a title that says what its links have in common.",
+          "Put privacy, terms and an imprint in `legal`, not in a column."
+        ],
+        "example": {
+          "type": "SiteFooter",
+          "props": {
+            "brand": {
+              "name": "Harbourline",
+              "tagline": "Arrival times you can plan with."
+            },
+            "columns": [
+              {
+                "title": "Product",
+                "links": [
+                  {
+                    "label": "Pricing",
+                    "to": {
+                      "page": "pricing"
+                    }
+                  },
+                  {
+                    "label": "Customers",
+                    "to": {
+                      "page": "customers"
+                    }
+                  }
+                ]
+              }
+            ],
+            "legal": [
+              {
+                "label": "Privacy",
+                "to": {
+                  "page": "privacy"
+                }
+              }
+            ],
+            "note": "© 2027 Harbourline"
+          }
+        }
+      },
+      "schema": "#/$defs/SiteFooter"
+    },
+    "SiteFrame": {
+      "status": "approved",
+      "phase": "mvp",
+      "source": "builtin",
+      "summary": "The frame of the site: the header and footer around every page. One tree per site, stored beside the pages.",
+      "rendering": "client",
+      "slots": {
+        "header": {
+          "accepts": ["SiteHeader"],
+          "max": 1,
+          "description": "The top of every page."
+        },
+        "footer": {
+          "accepts": ["SiteFooter"],
+          "max": 1,
+          "description": "The end of every page."
+        }
+      },
+      "parents": [],
+      "guidance": {
+        "use": "The root of the one frame tree of a site.",
+        "avoid": ["A frame per page", "A page inside the frame tree: the host puts it there"],
+        "rules": [
+          "Change the navigation or the footer here, and every page of the site has the change.",
+          "The frame brings the skip link and the main region of the document; no page has its own."
+        ],
+        "example": {
+          "type": "SiteFrame",
+          "props": {
+            "header": {
+              "type": "SiteHeader",
+              "props": {
+                "brand": {
+                  "name": "Harbourline",
+                  "to": {
+                    "page": "home"
+                  }
+                },
+                "items": [
+                  {
+                    "label": "Pricing",
+                    "to": {
+                      "page": "pricing"
+                    }
+                  }
+                ]
+              }
+            },
+            "footer": {
+              "type": "SiteFooter",
+              "props": {
+                "brand": {
+                  "name": "Harbourline"
+                },
+                "columns": [],
+                "note": "© 2027 Harbourline"
+              }
+            }
+          }
+        }
+      },
+      "schema": "#/$defs/SiteFrame"
+    },
+    "SiteHeader": {
+      "status": "approved",
+      "phase": "mvp",
+      "source": "@elabs-ai/components-ui",
+      "summary": "The top of every page: the site's name and its navigation, which moves into a menu on a phone.",
+      "rendering": "client",
+      "slots": {},
+      "parents": ["SiteFrame"],
+      "guidance": {
+        "use": "Name the site and lead to its main pages.",
+        "avoid": ["An entry for every page of the site", "The same page twice"],
+        "rules": [
+          "Keep a label to one or two words: eight long ones take a second row.",
+          "Group entries only when there are more than about six.",
+          "Do not mark the current page: the host says which page is open, and its link is marked."
+        ],
+        "example": {
+          "type": "SiteHeader",
+          "props": {
+            "brand": {
+              "name": "Harbourline",
+              "to": {
+                "page": "home"
+              }
+            },
+            "items": [
+              {
+                "label": "Pricing",
+                "to": {
+                  "page": "pricing"
+                }
+              },
+              {
+                "label": "Resources",
+                "items": [
+                  {
+                    "label": "Documentation",
+                    "to": {
+                      "external": "https://example.com/docs"
+                    }
+                  },
+                  {
+                    "label": "Customers",
+                    "to": {
+                      "page": "customers"
+                    }
+                  }
+                ]
+              }
+            ],
+            "actions": [
+              {
+                "label": "Start free",
+                "to": {
+                  "page": "sign-up"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "schema": "#/$defs/SiteHeader"
+    },
     "SiteLink": {
       "status": "approved",
       "phase": "mvp",
@@ -152,7 +394,7 @@
       "summary": "A link to a page or an asset of this site, an outside address or an e-mail address, as text or as a button.",
       "rendering": "server",
       "slots": {},
-      "parents": ["Page"],
+      "parents": ["Page", "Section"],
       "guidance": {
         "use": "Lead a reader to another page, an asset, an outside address or an e-mail address.",
         "avoid": [

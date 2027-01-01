@@ -15,7 +15,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | --- | --- | --: | --: | --- |
 | `@elabs-ai/components-tokens` | packages/tokens | 19 | 6 | Semantic CSS-variable themes + ThemeProvider/useTheme. |
 | `@elabs-ai/components-icons` | packages/icons | 32 | 0 | Brand/product-vocabulary icons + BrandLogo (generic glyphs use lucide-react). |
-| `@elabs-ai/components-ui` | packages/ui | 438 | 20 | Foundation + app UI (Button, Card, Dialog, Tabs, AppShell, …). |
+| `@elabs-ai/components-ui` | packages/ui | 442 | 20 | Foundation + app UI (Button, Card, Dialog, Tabs, AppShell, …). |
 | `@elabs-ai/components-data` | packages/data | 27 | 1 | TanStack DataTable, FilterBar, SearchInput, FacetFilter, ColumnPicker. |
 | `@elabs-ai/components-ai` | packages/ai | 459 | 14 | ChatShell, Conversation, Message, PromptInput, Tool, Reasoning, citations. |
 | `@elabs-ai/components-flow` | packages/flow | 49 | 8 | Branded React Flow canvas, nodes, edges, controls, inspector. |
@@ -421,6 +421,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | SchemaFormTitle | component |  | `@elabs-ai/components-ui` |  |
 | ScrollArea | component |  | `@elabs-ai/components-ui` | A scroll container with themed, overlay scrollbars that stay consistent across platforms. |
 | ScrollBar | component |  | `@elabs-ai/components-ui` |  |
+| Section | component | tone=default*\|surface\|muted\|brand · spacing=sm\|md*\|lg | `@elabs-ai/components-ui` | A band of a web page: a ground across the full row, an optional header, and content inside a width. |
 | SectionHeader | component |  | `@elabs-ai/components-ui` |  |
 | SegmentedField | component |  | `@elabs-ai/components-ui` |  |
 | Select | component |  | `@elabs-ai/components-ui` | Single-choice dropdown from a known set of options. |
@@ -465,6 +466,9 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | SidebarSeparator | component |  | `@elabs-ai/components-ui` |  |
 | SidebarTrigger | component |  | `@elabs-ai/components-ui` |  |
 | SideDock | component |  | `@elabs-ai/components-ui` |  |
+| SiteFooter | component |  | `@elabs-ai/components-ui` | The end of every page of a website: name and tagline, columns of links, and a last row for legal links and a note. No state. |
+| SiteHeader | component |  | `@elabs-ai/components-ui` | The header of a website: brand, navigation and up to two actions, in the one banner of a SiteShell. On a phone the navigation is a menu. |
+| SiteNav | component |  | `@elabs-ai/components-ui` | A website's navigation bar: brand, links or groups one level deep, and actions; collapses into a menu by CSS, from its own width. |
 | SiteShell | component |  | `@elabs-ai/components-ui` |  |
 | SiteShellFooter | component |  | `@elabs-ai/components-ui` |  |
 | SiteShellHeader | component |  | `@elabs-ai/components-ui` |  |

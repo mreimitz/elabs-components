@@ -140,6 +140,7 @@
         "A2UI Data Grid",
         "A2UI Agent Ops",
         "Site Link",
+        "Site Frame",
         "Canvas"
       ],
       "Session": ["ContextPanel", "SessionHeader", "SessionStatusBar", "ModelProviderLogo"],
