@@ -32,6 +32,7 @@ import {
 } from "./analytics-label";
 import { isFiniteNumber, resolveAnalyticValue, spreadBand } from "./stats";
 import type { AnalyticBand, AnalyticLine, AnalyticRow, ChartAnalytic } from "./types";
+import { toLocalIsoDay } from "../chart-x-value-utils";
 
 /** The synthetic key of the pooled (`of: "all"`) value set. */
 export const POOLED_KEY = "__analytics_all__";
@@ -185,7 +186,7 @@ export function resolveAnalytics(
     const format = (v: number): string => {
       if (!source.isX) return ctx.format(v);
       if (ctx.formatX) return ctx.formatX(timeX ? new Date(v) : v);
-      return timeX ? new Date(v).toISOString().slice(0, 10) : ctx.format(v);
+      return timeX ? toLocalIsoDay(v) : ctx.format(v);
     };
     const position = (v: number): number | Date => (source.isX && timeX ? new Date(v) : v);
 

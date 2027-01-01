@@ -85,6 +85,10 @@ export const AREA_PART = /* @__PURE__ */ definePart<AreaProps>()({
     }),
     markers: markersField,
     symbols: symbolsField,
+    dimmed: field.boolean({
+      tier: "advanced",
+      description: "Draw the series as quiet context around another one.",
+    }),
     dashFromIndex: field.number({
       tier: "advanced",
       description: "Draw the area dashed from this row on, as a projection.",

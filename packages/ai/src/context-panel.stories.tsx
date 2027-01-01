@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, waitFor, within } from "storybook/test";
 import { AssetPreview } from "./asset-preview";
 import {
   ContextPanel,
@@ -138,8 +139,17 @@ export const Collapsed: Story = {
   render: () => <WorkspaceDemo defaultOpen={false} />,
 };
 
-/** Below the mobile breakpoint the same state drives a Sheet (research 09 §B.4). */
+/**
+ * Below the mobile breakpoint the same state drives a Sheet (research 09 §B.4). Ends
+ * open, so the axe run after the play checks the sheet.
+ */
 export const Mobile: Story = {
   globals: { viewport: { value: "mobile1", isRotated: false } },
   render: () => <WorkspaceDemo />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Toggle context panel" }));
+    const body = within(canvasElement.ownerDocument.body);
+    const sheet = await body.findByRole("dialog", { name: "Context panel" });
+    await waitFor(() => expect(within(sheet).getByText("Produced assets")).toBeVisible());
+  },
 };

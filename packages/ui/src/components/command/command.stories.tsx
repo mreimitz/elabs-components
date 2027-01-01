@@ -172,6 +172,14 @@ function CommandPaletteDemo() {
 export const Palette: Story = {
   name: "Command Dialog (⌘K)",
   render: () => <CommandPaletteDemo />,
+  // Ends open, so the axe run after the play checks the palette itself.
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Open command palette" }));
+    const body = within(canvasElement.ownerDocument.body);
+    const palette = await body.findByRole("dialog", { name: "Command palette" });
+    await waitFor(() => expect(within(palette).getAllByRole("option")).toHaveLength(6));
+    await waitFor(() => expect(within(palette).getByText("Search emoji")).toBeVisible());
+  },
 };
 
 /* -------------------------------------------------------------------------- */

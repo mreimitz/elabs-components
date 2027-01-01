@@ -16,7 +16,9 @@ export {
   useDecoration,
   useDensity,
   useTasteProfile,
+  useThemeScope,
   type ThemeProviderProps,
+  type ThemeScope,
 } from "./theme-provider";
 
 export { DecorationProvider, type DecorationProviderProps } from "./decoration-provider";

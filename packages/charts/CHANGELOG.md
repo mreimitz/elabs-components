@@ -1,5 +1,17 @@
 # @elabs-ai/components-charts
 
+## 6.4.0
+
+### Minor Changes
+
+- 1aae895: `StaticChartPreviewProvider` is now a full still mode: every chart inside draws its final state in the first render, with no animation, so `react-dom/server` output contains the finished SVG and axis labels. New `width` prop sets the drawing width for output that never hydrates.
+
+### Patch Changes
+
+- 585b07f: A chart with `annotations` or `analytics` now follows a height given by its parent. With `style={{ height: "100%" }}`, `h-full` or `size-full` it used to ignore the box, size itself from its width and draw over whatever came next; now the plot and the annotation key share that height. A percentage or fraction (`height: "50%"`, `h-1/2`) is taken of the parent, not of the wrapper around the plot. Charts sized by their aspect ratio, `plotHeight`, a px height or a filling host are unchanged. This covers Line, Area, Bar, Composed, Scatter, Candlestick, Dumbbell and Choropleth charts.
+- @elabs-ai/components-tokens@6.4.0
+  - @elabs-ai/components-ui@6.4.0
+
 ## 6.3.0
 
 ### Patch Changes

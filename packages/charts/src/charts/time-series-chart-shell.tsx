@@ -110,7 +110,7 @@ import {
   isChartInteractionPhase,
 } from "./chart-phase";
 import { type ChartRevealOn, ChartRevealClipView } from "./chart-reveal-clip";
-import { isInvalidDate } from "./chart-x-value-utils";
+import { hasTimeOfDay, isInvalidDate, parseDateValue } from "./chart-x-value-utils";
 import { decimateTimeSeries, maxRenderPointsForWidth } from "./decimate-time-series";
 import { filterDataByXDomain } from "./filter-data-by-x-domain";
 import {
@@ -467,7 +467,8 @@ const EMPTY_NAVIGATOR_PROPS: ChartNavigatorProps = {};
 
 function coerceTime(value: unknown): number {
   if (value instanceof Date) return value.getTime();
-  if (typeof value === "number" || typeof value === "string") return new Date(value).getTime();
+  if (typeof value === "number" || typeof value === "string")
+    return parseDateValue(value).getTime();
   return Number.NaN;
 }
 
@@ -652,7 +653,9 @@ export function TimeSeriesNavigatorHost({
         year: "numeric",
         month: "short",
         day: "numeric",
-        ...(step > 0 && step < 86_400_000 ? { hour: "2-digit", minute: "2-digit" } : {}),
+        ...(step > 0 && step < 86_400_000 && times?.some(hasTimeOfDay)
+          ? { hour: "2-digit", minute: "2-digit" }
+          : {}),
       });
       return t("charts.navigator.announce", {
         start: fmt.format(new Date(w.start)),

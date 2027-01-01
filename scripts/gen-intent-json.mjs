@@ -40,7 +40,8 @@ const OUT = join(REPO_ROOT, "apps/docs/.storybook/intent.generated.json");
  * 2026-09-23 when the 349 pages sat 29 bytes under 192 KB and DensityScatterChart
  * (a docs page and a block) could not land; ~2 KB more gzipped. Lifted to 212 KB on
  * 2026-09-26 when the Pages template family (27 website routes, each a docs page with
- * a lead) pushed 203 KB; ~3 KB more gzipped.
+ * a lead) pushed 203 KB; ~3 KB more gzipped. Full again on 2027-01-01: the story id of
+ * every page went out instead (18 KB), because the block never reads it.
  */
 const MAX_BYTES = 212 * 1024;
 
@@ -92,17 +93,16 @@ export function buildIntentIndex(manifest, pages) {
     const importPathOf = {};
     for (const [importPath, sub] of Object.entries(info.subpaths || {}))
       for (const c of sub.components || []) importPathOf[c.name] = importPath;
-    for (const [name, storyId] of Object.entries(info.stories || {})) {
+    for (const name of Object.keys(info.stories || {})) {
       byComponent[name] = {
         pkg: importPathOf[name] || pkg,
-        storyId,
         intent: info.intent?.[name],
       };
     }
     // A component with authored intent but no story of its own still matters:
     // its record is reachable from a page that documents it under another title.
     for (const name of Object.keys(info.intent || {})) {
-      if (!byComponent[name]) byComponent[name] = { pkg, storyId: "", intent: info.intent[name] };
+      if (!byComponent[name]) byComponent[name] = { pkg, intent: info.intent[name] };
     }
   }
 
@@ -112,7 +112,6 @@ export function buildIntentIndex(manifest, pages) {
     const record = compact({
       name: page.component || "",
       package: found?.pkg || "",
-      storyId: page.storyId,
       purpose: intent.purpose || "",
       category: intent.category || "",
       relationships: intent.relationships || {},
@@ -123,22 +122,19 @@ export function buildIntentIndex(manifest, pages) {
       dataShapes: intent.dataShapes || [],
       avoidWhen: intent.avoidWhen || "",
     });
-    if (Object.keys(record).length > 1) byTitle[page.title] = record;
+    if (Object.keys(record).length > 0) byTitle[page.title] = record;
   }
 
   // The template pages document a COMPOSITION, not an export — their purpose
   // lives in `manifest.templates`, which is why those pages showed their
   // description below the first preview instead of above it.
-  const pageByTitle = Object.fromEntries(pages.map((page) => [page.title, page]));
   for (const template of manifest.templates || []) {
     if (!template.title) continue;
     const existing = byTitle[template.title] || {};
     byTitle[template.title] = compact({
       ...existing,
-      storyId: existing.storyId || pageByTitle[template.title]?.storyId || "",
       purpose: existing.purpose || visitorFacing(template.description),
       packages: template.packages || [],
-      templateFile: template.file || "",
     });
   }
 

@@ -1,0 +1,2002 @@
+{
+  "releases": [
+    {
+      "version": "6.4.0",
+      "date": "2027-01-01",
+      "title": "Stored website pages, and forms that keep what you type",
+      "summary": "New is `site-safe`, a strict format for website pages that an app stores. Its charts can read a table of your app, and you can add block types of your own. `Wizard`, `TagInput` and `NumberInput` keep what a person enters, and `FileTree` works from the keyboard.",
+      "todo": [
+        "`NumberInput`: a field that relied on the default `step={1}` for whole numbers should set the new `precision={0}`.",
+        "`PromptInput`: `onError` can now be called several times for one batch of files, and a call no longer means that the whole batch was dropped."
+      ],
+      "includes": ["6.3.0"],
+      "added": [],
+      "notes": [
+        {
+          "id": "97c358f",
+          "kind": "new",
+          "lead": "`ProcessMap layoutEngine=\"elk\"` draws the edges the way ELK routed them: orthogonal, around the activities, with room kept for every count.",
+          "detail": "Before, ELK placed the activities but the edges were still the default curves. The dagre default does not change. An object-centric map keeps its curves.\n\n- `layoutFlowElk` returns `edgeRoutes`, the route of every edge by edge id. Put one in an edge's `data.route` and `FlowWeightedEdge` or `FlowSelfLoopEdge` draws the line, label, tokens and hit area along it. When a node is dragged away, its edges go back to their usual path.\n- `layoutFlowElk` takes `edgeLabelSize` to keep room for a label on every edge.\n- ELK now finds the same backward edges as dagre, whatever order the nodes come in. Before, a map could start in its middle and dash its first transition.\n- ELK attaches edges to the handle dots and keeps a wider gap between edges and nodes, so its node positions differ from before.",
+          "packages": ["flow", "process"],
+          "components": [
+            {
+              "name": "ProcessMap",
+              "docsId": "process-processmap--docs"
+            }
+          ]
+        },
+        {
+          "id": "2ede10b",
+          "kind": "new",
+          "lead": "`SurfaceTour` tabs take a `hintClassName` that moves the tab's one-time hint when the surface has controls or text in the default top end corner, for example `hintClassName: \"top-auto bottom-3\"`.",
+          "detail": "The default position is unchanged.",
+          "packages": ["ui"],
+          "components": [
+            {
+              "name": "SurfaceTour",
+              "docsId": "layout-surfacetour--docs"
+            }
+          ]
+        },
+        {
+          "id": "a520e01",
+          "kind": "new",
+          "lead": "`brand-ui a2ui diff <from> <to>` says what a new version of the `site-safe` profile breaks in stored pages.",
+          "detail": "It lists every change between two profile versions, each marked breaking or not, and the version step they need. It exits with 1 when something breaks; `--json` prints the list as data. Each side is a profile file or `site-safe`, the profile in the CLI.\n\n- `diffA2uiProfiles(from, to)` in `@elabs-ai/components-ai/a2ui/core` is the same comparison as a function. A change that it cannot prove harmless, such as another pattern, counts as breaking and says why.\n- The ai package ships each profile version as a file, starting with `schemas/profiles/site-safe.1.0.0.json`.\n- A catalog type can be `status: \"deprecated\"` with a `replacedBy`. It stays valid and drawn; `validateA2uiSurface` adds a `deprecated-type` warning that names the replacement. Nothing in `site-safe` is deprecated today.",
+          "packages": ["ai", "cli"],
+          "components": []
+        },
+        {
+          "id": "4886547",
+          "kind": "new",
+          "lead": "`site-safe`: a stricter A2UI profile for stored website pages.",
+          "detail": "A tree may hold only the blocks, props, slots and parents the profile lists, so no `className`, `style`, colour or free link reaches the page. The first blocks are `Page` (the root), `AssetFrame` and `AutoChart`; more follow.\n\n- `@elabs-ai/components-ai/a2ui/core` is a new entry for servers: the validator, the schema builder and `SITE_SAFE_PROFILE`, without React. `validateA2uiSurface(tree, SITE_SAFE_PROFILE.components)` checks a page.\n- `@elabs-ai/components-ai/a2ui/site-safe.schema.json` is the same contract as JSON Schema (draft 2020-12).\n- `SITE_SAFE_UI_BINDINGS` renders the profile's ui blocks: `createA2uiCatalog({ ...SITE_SAFE_UI_BINDINGS, ...CHARTS_A2UI_BINDINGS }, SITE_SAFE_PROFILE.components)`.\n- `brand-ui a2ui catalog`, `schema` and `validate` take `--profile site-safe`.\n\nA catalog type can now declare `slots`, `parents`, `childTypes`, `rendering`, `status`, `phase` and `guidance`, and a prop can be `text` with a `maxLength`. Broken composition is reported as `parent-violation`, `slot-violation` or `too-many-in-slot`. The general catalog declares none of these and gets no new limits on its values.\n\nThe profile also limits an element's `id`, the page title, a frame's source line, `aspectRatio` and `plotHeight`.\n\nAlso fixed:\n- `validateA2uiSurface` no longer throws on a surface that nests thousands of levels or contains itself: past 256 levels it reports `too-deep` and stops there. JSON Schema cannot express this limit.\n- `brand-ui a2ui` refuses a flag it does not know. A mistyped `--profile` used to answer for the general catalog.\n- A value with thousands of unknown keys is refused in linear time.",
+          "packages": ["ai", "cli"],
+          "components": []
+        },
+        {
+          "id": "0248924",
+          "kind": "new",
+          "lead": "`validateA2uiSurface` can report references to things that do not exist.",
+          "detail": "A third, optional argument takes the site's pages and assets as plain data: `validateA2uiSurface(tree, catalog, { context })`. A missing target is reported with its path as `unknown-page`, `unknown-anchor` or `unknown-asset`. Calls with two arguments work as before.\n\n- A catalog prop says what it names with `refersTo: \"page\" | \"anchor\" | \"asset\"`. No shipped block has such a prop yet; link and image blocks follow.\n- The result has a new optional field, `references`: `\"checked\"`, or `\"not-run\"` when a profile is checked without a context.\n- Under a profile, two elements with the same `id` are a `duplicate-id` error.\n- `brand-ui a2ui validate <file> --profile site-safe --context <file>` reads the context from a JSON file.",
+          "packages": ["ai", "cli"],
+          "components": []
+        },
+        {
+          "id": "481210a",
+          "kind": "new",
+          "lead": "A block of a stored page can name a table of the host application instead of holding its rows.",
+          "detail": "`AutoChart` in the `site-safe` profile takes a `binding` (`table`, `view`, `columns`, `sort`, `limit`) beside `spec`, in place of `spec.data`. Having both is a `binding-conflict`.\n\n- `resolveBindings(tree, catalog, resolver, { context })` returns a copy of the tree with the rows inline. The host implements the resolver; no component fetches. What it returns is checked and stays plain text. Equal bindings are asked for once. A block that fails keeps its `binding`, with an error that has its path.\n- `A2uiSurface` draws a block without its rows as loading while `isStreaming` is set, and as unavailable after that (new message key `ai.a2ui.dataUnavailable`).\n- A host type of `defineSiteProfile` takes a binding with `binding: { rows, columns, fields }`. Named formats such as `currency:EUR` become the structured column format.\n- The validator's `context` takes `tables`, and reports `unknown-table` and `unknown-view`.\n- `diffA2uiProfiles` judges bindings too: a block that gains one while its inline data stays valid is a minor change, and one that loses it is a breaking one.",
+          "packages": ["ai", "cli", "ui"],
+          "components": []
+        },
+        {
+          "id": "662759a",
+          "kind": "new",
+          "lead": "A host application can add its own block types to the `site-safe` profile, under its own prefix.",
+          "detail": "`defineSiteProfile(SITE_SAFE_PROFILE, { hostNamespace: \"atlas:\", hostTypes, allow })` returns a new profile for the validator, the schema builder and `stampProfileVersion`.\n\n- A host type such as `atlas:AtlasChart` obeys the rules of a shipped block: closed props, a limit on every text, no `className`, `style` or colour, and declared parents, rendering and guidance. Anything else throws, with the type and prop named. So does a change to a shipped type.\n- `allow` narrows the profile to a list of types, for example for one organization. The root type always stays.\n- `buildA2uiProfileSchema(profile, { id })` takes an id, title and description for a profile of your own.\n\nAlso fixed: the JSON Schema of a catalog in which a type declares `parents` now refuses that type under any other parent, as `validateA2uiSurface` does. The published schemas do not change.",
+          "packages": ["ai", "cli"],
+          "components": []
+        },
+        {
+          "id": "36528af",
+          "kind": "improved",
+          "lead": "`Wizard`, `TagInput` and `NumberInput` keep what the user enters.",
+          "detail": "- `Wizard`: an inline `validate` no longer moves focus out of the field on every keystroke. The step takes focus only when the active step changes, so it no longer takes focus on page load.\n- `TagInput`: pasting `a,b,c,` adds all three tags in one `onValueChange` call. With `name` set, a form now submits one entry per tag; before, it submitted the text still being typed and no tags. Text still in the draft at submit is not submitted unless `addOnBlur` is set, and an empty tag list submits no key under `name`.\n- `NumberInput`: typed decimals are no longer rounded to the step, so `2.5` stays `2.5` with the default step. A field that relied on the default `step={1}` for whole numbers should set the new `precision={0}`. Without `precision`, the value is rounded to what `formatOptions` can show.\n- `NumberInput`: it reads back its own percent, currency and unit text. A percent field now takes `60` or `60%` as `0.6`; before, `60` became `6,000%`.\n- `NumberInput`: leaving the field calls `onValueChange` only when the value changed.",
+          "packages": ["ui"],
+          "components": [
+            {
+              "name": "Wizard",
+              "docsId": "navigation-wizard--docs"
+            },
+            {
+              "name": "TagInput",
+              "docsId": "forms-taginput--docs"
+            },
+            {
+              "name": "NumberInput",
+              "docsId": "forms-numberinput--docs"
+            }
+          ]
+        },
+        {
+          "id": "1aae895",
+          "kind": "improved",
+          "lead": "`StaticChartPreviewProvider` is now a full still mode: every chart inside draws its final state in the first render, with no animation, so `react-dom/server` output contains the finished SVG and axis labels.",
+          "detail": "New `width` prop sets the drawing width for output that never hydrates.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "ab104ac",
+          "kind": "improved",
+          "lead": "Every tree stored under the `site-safe` profile now carries a stamp: `\"profile\": \"site-safe\"` and `\"profileVersion\": \"1.0.0\"` beside `a2ui` and `root`.",
+          "detail": "It records the rules the tree was written against.\n\n- `validateA2uiSurface`, the published `site-safe` schema and `brand-ui a2ui validate --profile site-safe` refuse a tree without the stamp (`missing-stamp`), with another profile's name (`wrong-profile`), with a malformed version (`invalid-value`) or with a newer major version than the library knows (`unsupported-version`). An older stamp is checked against the current rules.\n- `stampProfileVersion(tree, SITE_SAFE_PROFILE)` returns a stamped copy, for a host to validate and write.\n- `profileVersion` is semver of the rules: a major version means that some tree which validated before no longer does.\n\nThe general surface schema (`@elabs-ai/components-ai/a2ui/schema.json`) no longer refuses unknown keys beside `root`. The validator always ignored them, so the two now agree and no tree that validated before is refused. Both stamp fields are optional there and not checked. Inside a node, unknown keys are still refused.",
+          "packages": ["ai", "cli"],
+          "components": []
+        },
+        {
+          "id": "46d4da4",
+          "kind": "fixed",
+          "lead": "`AffordanceHint` (and `SurfaceTour`'s `hint`) now starts its delay when the hint's corner is on screen instead of when it mounts, so a hint below the fold is no longer used up unseen.",
+          "detail": "Scrolling away before the delay ends starts the wait over. Without `IntersectionObserver` it still counts from mount.",
+          "packages": ["ui"],
+          "components": [
+            {
+              "name": "SurfaceTour",
+              "docsId": "layout-surfacetour--docs"
+            }
+          ]
+        },
+        {
+          "id": "2e243d4",
+          "kind": "fixed",
+          "lead": "`CommandTrigger` no longer causes a hydration error when the server runs on another platform than the reader: server HTML shows Ctrl K, and an Apple device switches to ⌘ K right after hydration.",
+          "detail": "Its default label, the default text of `SkipLink` and the description of a narrow `ContextRail` now come from `LocaleProvider` (`ui.commandTrigger.label`, `ui.skipLink.label`, `ui.contextRail.description`).",
+          "packages": ["ui"],
+          "components": [
+            {
+              "name": "CommandTrigger",
+              "docsId": "navigation-commandtrigger--docs"
+            }
+          ]
+        },
+        {
+          "id": "65ef410",
+          "kind": "fixed",
+          "lead": "`ComposedChart`: bars that are wider than their slot no longer cover the value-axis labels.",
+          "detail": "This happened with an explicit `barSize` on many points, and with several grouped series over dense data. The first and last bar group now end at the plot edge. A chart whose bars fit their slots draws exactly as before. A bar group wider than half the plot still runs past the edges, so that the data points always keep at least half the plot width.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "ComposedChart",
+              "docsId": "charts-composedchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "7b6590f",
+          "kind": "fixed",
+          "lead": "`FileTree` is now an operable tree: one tab stop, arrow keys, Home/End, typeahead, Enter/Space to select, `aria-expanded`/`aria-selected` on its rows and a visible focus ring.",
+          "detail": "Folder rows are named by the folder alone, and their inner buttons are no longer separate tab stops.",
+          "packages": ["ai"],
+          "components": [
+            {
+              "name": "FileTree",
+              "docsId": "ai-filetree--docs"
+            }
+          ]
+        },
+        {
+          "id": "98d3ba9",
+          "kind": "fixed",
+          "lead": "`MetricCard`: in a tile too narrow for both, the delta moves below the value in one piece.",
+          "detail": "Before, it broke in the middle or lost its last character at the card's edge. Comparison chips that do not fit side by side now wrap to the next line instead of covering each other's figures.",
+          "packages": ["ui"],
+          "components": [
+            {
+              "name": "MetricCard",
+              "docsId": "core-metriccard--docs"
+            }
+          ]
+        },
+        {
+          "id": "3214045",
+          "kind": "fixed",
+          "lead": "`NavigationMenu`: triggers and links styled with `navigationMenuTriggerStyle()` no longer paint a filled plate at rest, so they match ghost buttons on any surface.",
+          "detail": "The hover, focus and open fills are unchanged. A link marked `active` now shows a bar under its label, so the current page can be told apart without colour.",
+          "packages": ["ui"],
+          "components": [
+            {
+              "name": "NavigationMenu",
+              "docsId": "navigation-navigationmenu--docs"
+            }
+          ]
+        },
+        {
+          "id": "98d3ba9-2",
+          "kind": "fixed",
+          "lead": "`PerformanceSpectrum` repaints when a case in the middle of a row changes.",
+          "detail": "Before, it repainted only when the number of cases, the first start or the last end changed.",
+          "packages": ["process"],
+          "components": [
+            {
+              "name": "PerformanceSpectrum",
+              "docsId": "process-performancespectrum--docs"
+            }
+          ]
+        },
+        {
+          "id": "cc349cd",
+          "kind": "fixed",
+          "lead": "`ThemeProvider` no longer crashes where browser storage is blocked, `SidebarMenuSkeleton` renders the same width on server and client, and `PromptInput` now calls `onError` once per reason, also when only part of a batch is rejected, without leaking blob URLs under StrictMode.",
+          "detail": "One batch can therefore produce several `onError` calls, and a call no longer means the whole batch was dropped; the two messages now read “Files of an unsupported type were not added.” and “Files over the maximum size were not added.”",
+          "packages": ["ai", "tokens", "ui"],
+          "components": [
+            {
+              "name": "PromptInput",
+              "docsId": "ai-composer-promptinput--docs"
+            }
+          ]
+        },
+        {
+          "id": "a2d694b",
+          "kind": "fixed",
+          "lead": "Charts share one theme observer per page, and each `ChartFrame` keeps one observer that survives re-renders.",
+          "detail": "A dashboard of 30 framed charts used to hold 180 of them and rebuild the frame ones on every parent render. Charts drawn on a canvas and the density scatter still keep their own. Theme, density and decoration switches repaint as before, and a chart inside a `data-theme` or `DecorationProvider` subtree now also re-reads its tokens when only that subtree switches. `ChartFrame`'s `altText` no longer overwrites a description the chart sets on itself later. In that case the frame's `altText` is not announced at all; the chart's own description is.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "ChartFrame",
+              "docsId": "charts-chartframe--docs"
+            }
+          ]
+        },
+        {
+          "id": "f7d3b8a",
+          "kind": "fixed",
+          "lead": "`brand-ui search` finds the process-mining components by the words people use: \"process mining\", \"event log\", \"token replay\", \"conformance checking\", \"object-centric\" and \"dfg\" now lead with the matching view, and nine more process components carry a description.",
+          "detail": "",
+          "packages": ["cli"],
+          "components": []
+        },
+        {
+          "id": "f871031",
+          "kind": "fixed",
+          "lead": "`Line`: a line chart with one series no longer gets a marker on every point at decoration 8 or higher, which hid the line.",
+          "detail": "Charts with several lines keep the marker shapes that tell the lines apart without colour, now spaced out so they do not overlap when there are many points. An explicit `showMarkers`, `symbols`, `markerStyle` or marker shape always wins, including `showMarkers={false}`.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "98d3ba9-3",
+          "kind": "fixed",
+          "lead": "`SandboxHeader`: a long title is shortened with an ellipsis and the status badge stays whole.",
+          "detail": "Before, the badge was cut at the card's edge.",
+          "packages": ["ai"],
+          "components": []
+        },
+        {
+          "id": "585b07f",
+          "kind": "fixed",
+          "lead": "A chart with `annotations` or `analytics` now follows a height given by its parent.",
+          "detail": "With `style={{ height: \"100%\" }}`, `h-full` or `size-full` it used to ignore the box, size itself from its width and draw over whatever came next; now the plot and the annotation key share that height. A percentage or fraction (`height: \"50%\"`, `h-1/2`) is taken of the parent, not of the wrapper around the plot. Charts sized by their aspect ratio, `plotHeight`, a px height or a filling host are unchanged. This covers Line, Area, Bar, Composed, Scatter, Candlestick, Dumbbell and Choropleth charts.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "00918c5",
+          "kind": "fixed",
+          "lead": "A value-axis title no longer prints over the axis' top tick label when the chart has a thin top margin or paints its tick labels inside the plot.",
+          "detail": "The title moves up while there is room above the label; when a custom top margin leaves none, it sits just inside the plot, under the top grid line. Charts with the default margin and outside labels look the same as before.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "7150b0c",
+          "kind": "fixed",
+          "lead": "Keyboard and touch users can now see and hit the remove and queue action buttons.",
+          "detail": "Small close, menu, marker and inline text targets have a 24 px hit area, and completed, upcoming and internal text is no longer alpha-dimmed. Past transcription words now use full text ink. The queue item action button is now 24px (was 20px), so a row holding it can be slightly taller, and transcription words and stack-trace file links show the focus ring.",
+          "packages": ["ai", "editor", "maps"],
+          "components": []
+        },
+        {
+          "id": "9ca43dc",
+          "kind": "fixed",
+          "lead": "The default placeholders of the web preview address field and the microphone search end in a real ellipsis (\"…\") instead of three dots.",
+          "detail": "",
+          "packages": ["ui"],
+          "components": []
+        },
+        {
+          "id": "8469dcd",
+          "kind": "fixed",
+          "lead": "The mobile `Sidebar` menu closes on the first Escape.",
+          "detail": "`SidebarMenuButton`'s `tooltip` now opens only while the desktop rail is collapsed; before, it opened invisibly and took the first Escape.",
+          "packages": ["ui"],
+          "components": []
+        },
+        {
+          "id": "3939ea5",
+          "kind": "fixed",
+          "lead": "The source editor's slash menu stays inside the window: it opens above the caret line when there is no room below, limits its height and scrolls when neither side fits, and no longer runs past the right edge.",
+          "detail": "",
+          "packages": ["editor"],
+          "components": []
+        },
+        {
+          "id": "3d98516",
+          "kind": "fixed",
+          "lead": "Time-series charts: moving the keyboard focus to the first or last point of a dense or narrow chart shows that point's tooltip.",
+          "detail": "It showed a neighbour's date and value, because the focus box is pushed back into the plot there.",
+          "packages": ["charts"],
+          "components": []
+        }
+      ]
+    },
+    {
+      "version": "6.2.0",
+      "date": "2027-01-01",
+      "title": "Charts that draw stacks right, and a frame for embedded assets",
+      "summary": "Stacked bar charts are drawn to the right height, also below zero, and the legends of `AutoChart` share one look. New is `AssetFrame`, a captioned frame for an embedded asset. Markdown headings can keep a fixed id, so links to them survive a rename.",
+      "todo": [
+        "If you render `A2uiSurface` from a model or another untrusted source, update: versions 5.0.0 to 6.1.0 could draw parts that validation had refused.",
+        "Stored chart specs: remove unknown keys and colour values such as `#ff0000`. They are now refused.",
+        "Stored surfaces: theme tokens in the colour fields of charts, five fill props of `Gauge` and `Slider.thumbProps` are deprecated and leave the catalog in 7.0.0. Drop them and the theme picks the colours."
+      ],
+      "includes": [],
+      "added": [
+        {
+          "name": "AssetFrame",
+          "docsId": "display-assetframe--docs"
+        }
+      ],
+      "notes": [
+        {
+          "id": "bebde07",
+          "kind": "new",
+          "lead": "Add `onEnter` to `RevealOnEnter`: called once, the first time the content is on screen, so an app can start a preload without its own `IntersectionObserver`.",
+          "detail": "It fires under reduced motion too, and shortly after mount for content already in view.",
+          "packages": ["ui"],
+          "components": [
+            {
+              "name": "RevealOnEnter",
+              "docsId": "display-revealonenter--docs"
+            }
+          ]
+        },
+        {
+          "id": "4961fbc",
+          "kind": "new",
+          "lead": "Added `AssetFrame`: a captioned, presentational frame for an embedded asset, with a source and revision note, an optional reserved aspect ratio, and `ready`, `loading`, `unavailable` and `not-permitted` states.",
+          "detail": "Content is mounted for `ready` only.",
+          "packages": ["ui"],
+          "components": [
+            {
+              "name": "AssetFrame",
+              "docsId": "display-assetframe--docs"
+            }
+          ]
+        },
+        {
+          "id": "4a36dcc",
+          "kind": "new",
+          "lead": "Add the opt-in `@elabs-ai/components-editor/monaco-environment-url` import, which starts Monaco's web workers in Next.js and webpack apps (`./monaco-environment` stays the Vite one).",
+          "detail": "An app that already sets `MonacoEnvironment.getWorker` or `getWorkerUrl` keeps its own.",
+          "packages": ["editor"],
+          "components": []
+        },
+        {
+          "id": "01d9e8b",
+          "kind": "new",
+          "lead": "`AutoChart` shows one legend look for every chart type.",
+          "detail": "Candlestick, waterfall, histogram, box, strip and bump specs now draw their legend as the same row above the plot the other types use, and honour `legend.title`; the old list below the chart is gone.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "AutoChart",
+              "docsId": "charts-autochart--docs"
+            }
+          ]
+        },
+        {
+          "id": "ec22f12",
+          "kind": "new",
+          "lead": "`LinkPreviewCard` (and its alias `LinkPreview`) takes an `actions` slot for buttons such as Preview and Open.",
+          "detail": "The actions sit in their own row above the stretched link, so they can be clicked and reached by keyboard, and the row is kept while `loading`. The card now shows its focus ring only while the title link has keyboard focus. A click on the thumbnail now opens the link.",
+          "packages": ["ui"],
+          "components": [
+            {
+              "name": "LinkPreviewCard",
+              "docsId": "core-linkpreviewcard--docs"
+            }
+          ]
+        },
+        {
+          "id": "ec937c0",
+          "kind": "new",
+          "lead": "`MarkdownEditor` and `MarkdownWorkspace` take `directiveViews`: your own React views for markdown directives in the WYSIWYG editor, by name.",
+          "detail": "A view gets the directive's `attributes`, `label` and editable `children`, and changes it with `updateAttributes`. Names without a view keep the built-in view or the \"unknown block\" alert.\n\nThe WYSIWYG editor now writes a `:::` or `::` directive that nobody edited back exactly as it was, including quoting and attribute order, and no longer drops the `[label]` of a leaf directive.",
+          "packages": ["editor"],
+          "components": [
+            {
+              "name": "MarkdownEditor",
+              "docsId": "editor-markdowneditor--docs"
+            },
+            {
+              "name": "MarkdownWorkspace",
+              "docsId": "editor-markdownworkspace--docs"
+            }
+          ]
+        },
+        {
+          "id": "3165ea6",
+          "kind": "new",
+          "lead": "`MarkdownWorkspace` takes `extensions`, `resolveWikilink` and `resolveTransclusion` and passes them to the preview in split mode, so custom directives, wikilinks and embeds render there as they do in `MarkdownPreview`.",
+          "detail": "",
+          "packages": ["editor"],
+          "components": [
+            {
+              "name": "MarkdownWorkspace",
+              "docsId": "editor-markdownworkspace--docs"
+            },
+            {
+              "name": "MarkdownPreview",
+              "docsId": "editor-markdownpreview--docs"
+            }
+          ]
+        },
+        {
+          "id": "a3986f9",
+          "kind": "new",
+          "lead": "`brand-ui chart-for` and the `chart_for` MCP tool also list copy-own registry blocks whose data shape matches, such as `kpi-movers-01` for \"monthly retention by cohort\".",
+          "detail": "Blocks have their own section with the install command (`blocks` in `--json`, `kind: \"block\"`); chart `candidates` keep their order and scores and gain `kind: \"component\"`.",
+          "packages": ["cli"],
+          "components": []
+        },
+        {
+          "id": "878bd7d",
+          "kind": "new",
+          "lead": "Markdown headings can carry an explicit id: `## Costs {#budget}`.",
+          "detail": "The id stays the same when the heading is renamed, so links to it keep working. The outline, `MarkdownPreview`, its table of contents and `scrollToHeading` all use it, and the `{#budget}` text is not shown. The WYSIWYG editor keeps the id while the heading text or level is edited. Headings without an id keep their slug.\n\nTo show a heading that literally ends in `{#word}`, escape it (`\\{#word}`) or put it in a code span. The WYSIWYG editor does not keep that escape: after a save there, `\\{#word}` is an id.",
+          "packages": ["editor"],
+          "components": []
+        },
+        {
+          "id": "6577c5e",
+          "kind": "improved",
+          "lead": "`AutoChart` no longer adds an open/high/low/close legend to a candlestick chart by default: candles are coloured by direction, so those colours never appeared in the plot.",
+          "detail": "Set `legend: true` (or a legend config) to show it.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "AutoChart",
+              "docsId": "charts-autochart--docs"
+            }
+          ]
+        },
+        {
+          "id": "f1fcf93",
+          "kind": "improved",
+          "lead": "Deprecated in the A2UI catalog: `Slider.thumbProps` and `Gauge`'s `activeFill`, `inactiveFill`, `activeFillOpacity`, `inactiveFillOpacity` and `useGradient`.",
+          "detail": "A stored surface that names one still validates and renders, now with a `deprecated-prop` warning; all six leave the catalog in 7.0.0. Drop them: a surface takes its colours from the theme. The React components keep these props.",
+          "packages": ["ai", "charts", "cli"],
+          "components": [
+            {
+              "name": "Slider",
+              "docsId": "forms-slider--docs"
+            },
+            {
+              "name": "Gauge",
+              "docsId": "charts-gauge--docs"
+            }
+          ]
+        },
+        {
+          "id": "697f925",
+          "kind": "improved",
+          "lead": "A stored chart can no longer carry its own paint.",
+          "detail": "`AutoChart.spec` in the A2UI catalog is now a closed schema generated from the `ChartSpec` type, so `validateA2uiSurface`, `brand-ui a2ui validate` and the published JSON Schema refuse, with the exact path:\n\n- a key `ChartSpec` does not have, at any depth;\n- a colour value (`#ff0000`, `red`, `rgb(…)`) in `series[].color`, `colorBy.colors`, `annotations[].color` or `shapes[].style.color`;\n- an object or array inside a data cell.\n\n**Migrating a stored spec:** remove unknown keys and colour values. No shipped example, story or block needed a change.\n\nDeprecated: those colour fields still accept a theme token such as `var(--chart-2)`, now with a `deprecated-prop` warning. They leave the catalog in 7.0.0. Drop the field and the theme picks the colour. `annotations[].color` keeps its named roles (`muted`, `series:<key>`). The React `AutoChart` component is unchanged.\n\nAlso in the A2UI catalog:\n- An entry in `catalog.source.json` can set `\"propsMode\": \"listed\"`, so only the props it names exist. Without it nothing changes.\n- `A2uiPropSchema` can describe nested shapes: `items`, `minItems`, `maxItems`, `pattern`, `additionalProperties` and the `\"null\"` type.\n- The validator reports every unknown key instead of the first, and names such as `constructor` no longer pass as a prop or type.",
+          "packages": ["ai", "charts", "cli"],
+          "components": []
+        },
+        {
+          "id": "44e977b",
+          "kind": "fixed",
+          "lead": "`A2uiSurface` no longer draws nodes that validation refused when the next frame of a pending surface cannot be read, is empty, or sets `loading`.",
+          "detail": "The last frame that painted now stays on screen exactly as it was pruned, also when the next frame's root does not validate yet, and is checked again if `catalog` changes. Versions 5.0.0 to 6.1.0 are affected; update if you render surfaces from a model or another untrusted source.",
+          "packages": ["ai"],
+          "components": [
+            {
+              "name": "A2uiSurface",
+              "docsId": "ai-a2ui-agent-ops--docs"
+            }
+          ]
+        },
+        {
+          "id": "caac6e2",
+          "kind": "fixed",
+          "lead": "`AutoChart`: a waterfall now paints `selectionStates` and honours `dimExcluded`, like the other chart types.",
+          "detail": "",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "AutoChart",
+              "docsId": "charts-autochart--docs"
+            }
+          ]
+        },
+        {
+          "id": "bcd7b35",
+          "kind": "fixed",
+          "lead": "`BarChart`: a plain `stacked` chart now uses the same layout as every other stack mode.",
+          "detail": "Lying (`orientation=\"horizontal\"`) parts are as long as their value, a negative value hangs below the zero line without moving its neighbours, and each `labels` value stands in the middle of its own part (a part shorter than 24 px stays unlabelled). A stack whose series name two value axes is drawn on one scale. An ordinary standing, positive, unlabelled stack looks the same as before.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "BarChart",
+              "docsId": "charts-barchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "de6f3ce",
+          "kind": "fixed",
+          "lead": "`BarChart`: a plain vertical `stacked` chart no longer draws its taller stacks above the plot.",
+          "detail": "The value axis was sized from the largest single segment; it is now sized from the stack totals, with or without a `YAxis domain`.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "BarChart",
+              "docsId": "charts-barchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "a8cee43",
+          "kind": "fixed",
+          "lead": "`DataTable`: large client-side tables mount faster and use less memory.",
+          "detail": "Rows create their filter and grouping lookups only when something filters or groups, and a selection column's select-all checkbox no longer builds per-row state for every row.",
+          "packages": ["data"],
+          "components": [
+            {
+              "name": "DataTable",
+              "docsId": "data-datatable--docs"
+            }
+          ]
+        },
+        {
+          "id": "90ff67b",
+          "kind": "fixed",
+          "lead": "`DumbbellChart`: a chart with `groupBy` and its own `aspectRatio`, or inside a host or frame that makes it fill, no longer grows taller without end.",
+          "detail": "It settles at its ratio plus room for the group headers, or at exactly the height it is given.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "DumbbellChart",
+              "docsId": "charts-dumbbellchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "1684d92",
+          "kind": "fixed",
+          "lead": "`DumbbellChart`: with `groupBy` set, a `row` annotation (and any annotation placed by category) now sits on its own row instead of drifting up by the height of the group headers above it.",
+          "detail": "",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "DumbbellChart",
+              "docsId": "charts-dumbbellchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "86fa956",
+          "kind": "fixed",
+          "lead": "`LinkPreviewCard`: an `actions` value with nothing to show (an empty list, `false`, `null`) no longer leaves an empty row, and a click in the gap between two actions now opens the link.",
+          "detail": "",
+          "packages": ["ui"],
+          "components": [
+            {
+              "name": "LinkPreviewCard",
+              "docsId": "core-linkpreviewcard--docs"
+            }
+          ]
+        },
+        {
+          "id": "19687da",
+          "kind": "fixed",
+          "lead": "`SurfaceTour` with a `hashKey` now follows `#<hashKey>=<id>` after the page has loaded, so in-page links and the browser's Back and Forward buttons switch the tab.",
+          "detail": "An empty hash returns to the first-shown tab; an unknown id or an unrelated hash is ignored, and a malformed one no longer throws.",
+          "packages": ["ui"],
+          "components": [
+            {
+              "name": "SurfaceTour",
+              "docsId": "layout-surfacetour--docs"
+            }
+          ]
+        },
+        {
+          "id": "d438592",
+          "kind": "fixed",
+          "lead": "`SurfaceTour`'s tab strip no longer paints a solid band over a decorated ground: it is transparent at rest and turns opaque only while it is stuck (marked with `data-stuck`), in a page or a scrolling container.",
+          "detail": "On narrow screens its end edge now fades only while tabs are cut off there, on any ground.",
+          "packages": ["ui"],
+          "components": [
+            {
+              "name": "SurfaceTour",
+              "docsId": "layout-surfacetour--docs"
+            }
+          ]
+        },
+        {
+          "id": "bae4455",
+          "kind": "fixed",
+          "lead": "`WaterfallChart`: a running total that drops below zero is no longer drawn over the step names.",
+          "detail": "The value axis now counts the lower end of every bar, standing or lying, and `zoomToDifferences` handles a bridge that runs wholly below zero, with a zero line only when the zoomed axis holds zero.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "WaterfallChart",
+              "docsId": "charts-waterfallchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "ec23bb4",
+          "kind": "fixed",
+          "lead": "An area series in a dual-axis `AutoChart` is now named by its label in the legend and tooltip, not by its data key.",
+          "detail": "",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "AutoChart",
+              "docsId": "charts-autochart--docs"
+            }
+          ]
+        },
+        {
+          "id": "d079283",
+          "kind": "fixed",
+          "lead": "Currency values in charts and `MetricCard`: a whole amount no longer shows a trailing `.0`, so a tooltip reads `$1,102,900` instead of `$1,102,900.0`.",
+          "detail": "Amounts with a fraction keep it, and `optionalDecimals: false` still prints a fixed number of decimals. The same holds for a `DataTable` currency column that sets no `decimals`; a column with `decimals: 2` still shows `$12.00`.",
+          "packages": ["charts", "data", "ui"],
+          "components": [
+            {
+              "name": "MetricCard",
+              "docsId": "core-metriccard--docs"
+            }
+          ]
+        },
+        {
+          "id": "c7a6ee4",
+          "kind": "fixed",
+          "lead": "Keyboard focus on a stacked `ComposedChart` column now lands on that column and opens its tooltip.",
+          "detail": "In a `stacked=\"percent\"` chart the focus targets used to sit far outside the plot.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "ComposedChart",
+              "docsId": "charts-composedchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "9065534",
+          "kind": "fixed",
+          "lead": "The shared legend title of a faceted `AutoChart` and the values in the `UnitChart` waffle legend now use the same type size as every other chart legend, and follow the density setting.",
+          "detail": "",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "AutoChart",
+              "docsId": "charts-autochart--docs"
+            },
+            {
+              "name": "UnitChart",
+              "docsId": "charts-unitchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "f342a51",
+          "kind": "fixed",
+          "lead": "`Scatter`: the `trend` prop now documents that `\"log\"` is an approximation on an `xScale=\"linear\"` chart, and points to `analytics={[{ kind: \"trend\", model: \"log\" }]}`, which fits the raw x values.",
+          "detail": "",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "895ad9f",
+          "kind": "fixed",
+          "lead": "A chart axis that shows hours now names the day where each day starts (`Jan 2`) instead of repeating `00:00`.",
+          "detail": "",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "36d8f7f",
+          "kind": "fixed",
+          "lead": "A narrow (or `density=\"sm\"`) chart now paints at most four x-axis ticks.",
+          "detail": "The cap used to be a target the tick generator could exceed, so some date axes painted five. An axis title placed inside the plot now takes its size from the same type role as the tick labels and the outside title, so it follows the density setting.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "a1c7b56",
+          "kind": "fixed",
+          "lead": "Chart annotations: a numbered note marker no longer covers the label of a reference line or a range, another marker or a painted note.",
+          "detail": "It steps aside to the nearest free spot.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "b02e1c5",
+          "kind": "fixed",
+          "lead": "Text no longer jumps when the Inter web font finishes loading.",
+          "detail": "Until it arrives, the light and dark themes show the installed Arial, Liberation Sans or Arimo, resized to take the same room as Inter. The new `Inter Fallback` font family needs no download. If your own theme names Inter in `--font-sans` or `--font-display`, add `\"Inter Fallback\"` straight after it to get the same result.",
+          "packages": ["tokens"],
+          "components": []
+        }
+      ]
+    },
+    {
+      "version": "6.1.0",
+      "date": "2026-10-07",
+      "title": "Fixed colours in the density scatter chart",
+      "summary": "`DensityScatterChart` can give each value of its shape column a colour of its own. This is the only change.",
+      "todo": [],
+      "includes": [],
+      "added": [],
+      "notes": [
+        {
+          "id": "075db21",
+          "kind": "new",
+          "lead": "`DensityScatterChart`: `shapeBy.colors` hard-sets a colour per value of the shape column, overriding `colorBy` for those points — its own legend class, or a recoloured category class when colour and shape share the column.",
+          "detail": "`dealShapes` entries carry the fixed `color`.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "DensityScatterChart",
+              "docsId": "charts-densityscatterchart--docs"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "6.0.0",
+      "date": "2026-10-01",
+      "title": "One set of prop names for every chart, and a grid that works like a spreadsheet",
+      "summary": "Charts now share the same names for size, loading, legend, axes and colours. The old names keep working until 7.0.0 and warn in development. New is `DataGrid`, a table with cell ranges, copying and full keyboard use, and `DataTable` needs less memory for large tables.",
+      "todo": [
+        "Upgrade every installed `@elabs-ai/components-*` package together, then run your typecheck and tests.",
+        "Charts: move to the new prop names before 7.0.0. The first change below lists the steps and a command that shows a plan.",
+        "Charts now show a tooltip on hover by default. If your own component renders `ChartTooltip` inside a chart, pass `tooltip={false}` to that chart, or two tooltips appear.",
+        "Flow nodes and groups: use `tone=\"neutral\"` in place of `tone=\"default\"`, and `emphasis=\"featured\"` in place of `tone=\"accent\"`.",
+        "`DataTable`: code that pins columns on the TanStack table of the `toolbar` now uses `\"start\"` and `\"end\"`, not `\"left\"` and `\"right\"`."
+      ],
+      "includes": [],
+      "added": [
+        {
+          "name": "AutoGrid",
+          "docsId": "data-autogrid--docs"
+        },
+        {
+          "name": "DataGrid",
+          "docsId": "data-datagrid--docs"
+        },
+        {
+          "name": "FlowEdgeLabel",
+          "docsId": "flow-flowedgelabel--docs"
+        },
+        {
+          "name": "FlowNodeCard",
+          "docsId": "flow-flownodecard--docs"
+        },
+        {
+          "name": "FlowPort",
+          "docsId": "flow-flowport--docs"
+        },
+        {
+          "name": "FlowToneIndicator",
+          "docsId": "flow-flowtoneindicator--docs"
+        }
+      ],
+      "notes": [
+        {
+          "id": "13e6983",
+          "kind": "breaking",
+          "lead": "Start the 6.0 major line for the lockstep component suite.",
+          "detail": "This release brings the accumulated chart prop, definition, responsive sizing, and interaction contract changes into one coordinated version. The chart and flow aliases introduced here remain supported through 6.x; their removal target is 7.0.0 because there was no published 5.6 warning release.\n\n### Migrate to 6.0\n1. Upgrade every installed `@elabs-ai/components-*` package together to `6.0.0` and run your app's typecheck and tests.\n2. Adopt the canonical chart props now. The old names still render and warn in development. Review `packages/cli/lib/chart-codemod-map.generated.json`, or run `brand-ui codemod packages/cli/lib/chart-codemod-map.generated.json` to see a read-only migration plan. The planner does not edit files.\n3. For flow nodes and groups, use `tone=\"neutral\"` in place of `tone=\"default\"`, and `emphasis=\"featured\"` in place of `tone=\"accent\"`. Use `FlowPlaceholderNode`'s `title` in place of `label`.\n4. Replace `height` on `WaterfallChart`, `ChartFrame`, and `AutoChart` with `plotHeight`, and replace `<Scatter trend>` with `ScatterChart`'s `analytics` trend. These legacy paths remain available in 6.x and are scheduled for removal in 7.0.0.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "3ad62fe",
+          "kind": "new",
+          "lead": "New `DataGrid` — the spreadsheet-grade preset of `DataTable` (`interaction=\"grid\"`).",
+          "detail": "- **WAI-ARIA grid:** one tab stop; arrow keys across header and body cells (mirrored under RTL), Home / End, Ctrl/⌘+Home / End, Page Up / Down (virtualized rows scroll into view), ↑ from the first row to the header, Enter / Space on a header sorts, Enter on a cell activates the row, Space toggles row selection.\n- **Cell ranges:** drag, Shift+click / Shift+arrows to extend, Ctrl/⌘+click to add (or carve out of) a range, Ctrl/⌘+A, Escape; Ctrl/⌘+C copies what the cells display as tab-separated text. Ranges are a controllable `cellSelection` slice keyed by row / column id.\n- **Columns:** a column menu (sort, pin, move, auto-size, fit, hide, reset, custom items; Alt+↓ opens it), drag-to-reorder and Shift+←/→ (`columnOrder` slice), Alt+←/→ resize, double-click-free auto-size to content, and `autoSizeStrategy=\"fit\"`.\n- **Context menu** on cells: Copy, Copy with headers, Export to CSV, custom items. **Status bar**: row / filtered / selected counts and Count / Sum / Average / Min / Max of the range.\n- `DataTable` gains the same capabilities as opt-in props (`interaction`, `enableColumnMenu`, `enableColumnReorder`, `enableContextMenu`, `showStatusBar`, `autoSizeStrategy`, `columnOrder`, `cellSelection`); a table that opts into none renders exactly as before. Row checkboxes select a run with Shift+click.\n- New `tableToCsv(table)` exports what a table shows (filtered, sorted, visible columns, labels; raw numbers by default).",
+          "packages": ["data", "ui"],
+          "components": [
+            {
+              "name": "DataGrid",
+              "docsId": "data-datagrid--docs"
+            },
+            {
+              "name": "DataTable",
+              "docsId": "data-datatable--docs"
+            }
+          ]
+        },
+        {
+          "id": "15d5023",
+          "kind": "new",
+          "lead": "`DensityScatterChart` axes and zoom.",
+          "detail": "- **Auto gutters**: unless `margin.left` / `margin.right` / `margin.bottom` are given (a single `margin` number pins every side), the left gutter fits the widest y tick label plus the y title, the right gutter fits half of the last x label, and the bottom gutter shrinks when labels or the title are off. Long numbers are no longer clipped, and the y title no longer sits on the tick labels.\n- **`xAxis` / `yAxis`**: `{ labels?: boolean; tickSpacing?: number }`. Hide the tick labels (the grid stays), or set how far apart ticks and grid lines are.\n- **Zoom controls**: `+` / `−` / reset buttons (`ChartZoomControls`, the package convention) appear while the chart is zoomed.\n- **Minimap**: while zoomed, a small overview in the plot's bottom-right corner shows every point at the home window and the current window as a frame. Drag in it to pan. Turn it off with `minimap={false}`.\n- **Re-homing**: an uncontrolled window resets to the new home when the home window changes (`domain`, or the data's extent). Before, a zoom made before a selection could leave the new data off-screen.\n- **Steady zoom**: fitted gutters snap to 8 px steps and only grow while zoomed, so the plot, the zoom controls and the minimap no longer shake as labels change width.\n- **Axis ranges, BI-suite style**: dragging along an axis draws a strip on the axis, an edge line across the plot at each bound, and a bound bubble at each edge (theme it with `--chart-range`). The grey band over the plot is gone.\n- **Sizes**: `sizeKey` + `sizeRange` scale each dot by a value column (by area), on WebGL and the Canvas-2D fallback.\n- **Visibility**: `pointOpacity` multiplies the dots' opacity; `densityFloor` sets how light a lone dot may get (raise it to keep sparse and outside dots visible).\n- **Host tools**: `selectionTool` controls the active tool (for a host with its own selection toolbar); `onPointClick(index)` reports a click on a dot; `selection.points` picks rows one by one, unioned with the other constraints.\n\nFix: the wheel-zoom listener now follows the plot element. Before, a plot that re-mounted after the first render (for example when the selection toolbar or legend wrapper appeared later) lost wheel zoom.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "DensityScatterChart",
+              "docsId": "charts-densityscatterchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "4e1790b",
+          "kind": "new",
+          "lead": "`DensityScatterChart` gives host apps more control.",
+          "detail": "- `zoomControlsPlacement=\"bottom-end\"` stacks the zoom buttons above the minimap, clear of a host's own hover menu. The default is still `\"top-end\"`.\n- `showLassoShape={false}` removes the lasso outline once the selection is committed.\n- `onBackgroundClick` fires when you click the plot without hitting a point, so a host can open its own selection mode.\n- `describePoint` adds rows to the hover tooltip for the point under the pointer.\n- An envelope zone with an open end no longer collapses to half its height on that side. It keeps the full band.\n- Zone outlines keep their slope while you zoom in. A slanted edge that ran far outside the window used to bend as the view narrowed.\n- Axis-range value bubbles sit on their edge lines: x bubbles along the plot's top, y bubbles along its far side, as BI suites draw them.\n- Zone tags stay a few pixels inside the plot, so they no longer blink in and out at the plot edge while you zoom.\n- `statLines` draws average, median and standard-deviation lines, over all points or one per zone or category. Each line is tagged in the plot and restated in the chart's description.\n- `legend={{ toggleControl: \"checkbox\" }}` puts a small checkbox after each legend entry. It shows on hover or focus and hides or shows the class; a click on the entry itself selects the zone, or goes to the new `onLegendItemClick` when the host sets it. The option works on every container legend with `interactive: \"toggle\"`.\n- Legends no longer flicker while the pointer moves between entries. Hover now clears when the pointer leaves the legend, not each entry.\n- The minimap stays blank instead of throwing when the canvas context has no pixel access.\n\n`@elabs-ai/components-ui` adds the `charts.legend.showItem` message (\"Show {label}\").\n- `categories` also takes a column that is already encoded, `{ codes: Uint16Array, labels }`. The chart uses it as it is, so a host that streams a million rows no longer builds a million strings per update.\n- Pan and zoom cost less at large point counts. The per-point density pass now reads the cell each point landed in, instead of projecting every point a second time (about 40 ms down to 4 ms per frame at 1M points). Zone classification is also faster.\n- Without WebGL (graphics acceleration off, or a locked-down browser), dots are now rasterised into one pixel buffer instead of one canvas call per point. Points on the same pixel are stamped once. Zooming 1M points goes from over a second per frame to well under 100 ms.",
+          "packages": ["charts", "ui"],
+          "components": [
+            {
+              "name": "DensityScatterChart",
+              "docsId": "charts-densityscatterchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "c29339e",
+          "kind": "new",
+          "lead": "`DensityScatterChart` zones can take more shapes, and hosts can draw on top of the plot.",
+          "detail": "- **Polygon zones**: `bounds: { polygon: [[x, y], …] }` accepts any closed shape.\n- **Line zones**: `bounds: { line, side: \"above\" | \"below\" }` covers everything on one side of a polyline.\n- **Open ends**: `extend: { start, end }` on an envelope or a line lets it continue past its first or last vertex without end, instead of stopping there. A rectangle does the same with `x: [-Infinity, max]`.\n- **Negative zones**: `invert: true` makes a zone cover everything outside its shape. Its outline is drawn dashed. First match still wins, inner to outer.\n- **Outside class**: `outside={{ legend: false }}` leaves it out of the legend, and `outside={{ selectable: false }}` stops a legend modifier-click from picking it.\n- **`zoneTags={false}`** hides the in-plot zone tags.\n- **`renderOverlay(ctx)`** mounts a host layer over the plot, such as a zone editor. `ctx` carries the current view, the plot box, and the `toPixel` / `toData` projections.\n\nFix: the WebGL points renderer now follows the `<canvas>` element itself. Before, when the plot re-mounted (for example when a legend appeared after changing `zones` or `colorBy` once the data was loaded), the dots disappeared.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "DensityScatterChart",
+              "docsId": "charts-densityscatterchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "87a460a",
+          "kind": "new",
+          "lead": "`HeatmapChart` and `DensityScatterChart` take the shared `xDataKey`/`yDataKey` names for their data columns, `RadarChart` takes the shared motion names, `ComposedChart` takes `groupGap` for the pixel gap between grouped bars, and `series`/curve props widen without a name change.",
+          "detail": "- `HeatmapChart`: `x` → `xDataKey`, `y` → `yDataKey`. The old names keep compiling and working,\n  unchanged, for the rest of this major (`docs/DEPRECATION.md` §2) — passing neither `xDataKey`\n  nor `x` (or neither `yDataKey` nor `y`) now warns once in development, naming the new prop,\n  instead of failing to compile; it never throws. `x`/`y` themselves went from required to\n  optional (`string | undefined`): code that reads `props.x` straight as a `string` — through a\n  `HeatmapChartProps` type, not a JSX prop — now needs a guard (`TS18048`/`TS2322`).\n  `xDataKey`/`yDataKey` were already optional.\n- `DensityScatterChart`: `xKey` → `xDataKey`, `yKey` → `yDataKey`.\n- `RadarChart`: `enterDurationMs` → `animationDuration`, `staggerScale` → `enterStaggerScale`,\n  `motionReplayKey` → `revealSignature` — the same three names every other animated family\n  already uses.\n- `ComposedChart`: `barGap` → `groupGap`, the pixel gap between grouped bars (the Bar part\n  already called it `groupGap`). `BarChart`'s own `barGap` — a 0–1 band fraction, a different\n  prop entirely — is unchanged.\n\nAll four: units and defaults are unchanged, the old name keeps working exactly as before, logs\none warning in development naming the replacement, and never warns in production; when a caller\nsets both, the new name wins.\n\n### Type changes without a rename (no alias, no warning — ADR 0042 §A.7)\n- `Bar` and `Scatter` gain `name`, falling back to `dataKey` when unset — the same\n  legend/tooltip label the `Line`, `Area` and `SeriesBar` parts already had.\n- `Area`'s `labelPeaks` widens from `boolean` to `Line`'s `number | { count; minGap? }` shape\n  (`boolean` still works).\n- `PatternArea`, `ProfitLossLine` and `LiveLine`'s `curve` widens from a raw `CurveFactory` to\n  also accept the named `CurveAlias` vocabulary (`\"linear\"` / `\"monotone\"` / `\"natural\"` /\n  `\"step\"` / `\"step-before\"` / `\"step-after\"`) `Line`/`Area` already take — a factory keeps\n  working unchanged.\n\n### Candlestick\n\n`CandlestickChartProps` redeclares the inherited `maxVisibleItems` and `windowDomain` as\n`@deprecated` — they have no effect on `CandlestickChart` (it never read them) and the TSDoc\nsays to remove the prop. This one is TSDoc-only, on purpose: neither prop is read anywhere in\nthe component, so there is no runtime path left to warn from (the same shape as `Scatter`'s\nalready-deprecated `trend`).\n\nThis is the last item of the rename wave: the codemod map (`chart-codemod-map.generated.json`)\nnow holds all 39 rows of ADR 0042 Appendix A.\n\n### Deprecated\n- `HeatmapChart` `x` → `xDataKey`.\n- `HeatmapChart` `y` → `yDataKey`.\n- `DensityScatterChart` `xKey` → `xDataKey`.\n- `DensityScatterChart` `yKey` → `yDataKey`.\n- `RadarChart` `enterDurationMs` → `animationDuration`.\n- `RadarChart` `staggerScale` → `enterStaggerScale`.\n- `RadarChart` `motionReplayKey` → `revealSignature`.\n- `ComposedChart` `barGap` → `groupGap`.\n- `CandlestickChart` `maxVisibleItems` — has no effect, remove the prop.\n- `CandlestickChart` `windowDomain` — has no effect, remove the prop.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "HeatmapChart",
+              "docsId": "charts-heatmapchart--docs"
+            },
+            {
+              "name": "DensityScatterChart",
+              "docsId": "charts-densityscatterchart--docs"
+            },
+            {
+              "name": "RadarChart",
+              "docsId": "charts-radarchart--docs"
+            },
+            {
+              "name": "ComposedChart",
+              "docsId": "charts-composedchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "0e6bc36",
+          "kind": "new",
+          "lead": "`TreemapChart`, `TreeChart`, `SankeyChart`, `NetworkChart` and `ParallelCoordinatesChart` all gain `status=\"loading\"` for the skeleton, the same as the rest of the package.",
+          "detail": "`TreemapChart`, `SankeyChart`, `NetworkChart` and `ParallelCoordinatesChart` also gain `empty={{ title, message, action }}` for the nothing-to-plot state (`TreeChart` has no such state: its `data` is always one real root node, never an empty list). `TreeChart` also gains `plotHeight` (a fixed or responsive plot height, matching the other families) and its tooltip now keeps clear of the hovered node the same way every other chart's tooltip does.\n\n`SankeyChart` gains `accessibleLabel` and `accessibleDescription`: set a label with no description and the chart announces a generated summary (\"Sankey diagram, 5 nodes, 8 links\") through the same screen-reader seam `LineChart`, `AreaChart`, `BarChart`, `ScatterChart` and `PieChart` already use, so a Sankey diagram is no longer silent to assistive technology.\n\nNo default values changed. Two behaviours did change, new props or not: an empty `Treemap`/`Sankey`/`Network`/`ParallelCoordinates` now shows a \"No data\" panel where it used to render blank (pass `empty` to override its title and message; `TreeChart` has no `empty` state — a tree's root is always one real node, never \"nothing to plot\"), and `TreeChart`'s tooltip now moves off the hovered node instead of covering it.\n\nA `TreemapChart` counts as empty only when its data has no positive value to draw, decided from the data rather than the drawn layout: a one-level hierarchy at the default `depth` of 2 still draws its top-level groups, as before, and a root with `children: []` shows the \"No data\" panel instead of throwing a development error. While `status=\"loading\"`, a `TreeChart` with no `plotHeight` reserves the shared default plot box (2:1, 1.25:1 when narrow) for its skeleton instead of collapsing to no height. Inside a `ChartFrame` it reserves nothing of its own: the frame's usual bounded body holds the skeleton, so the frame keeps the same height when the data arrives.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "TreemapChart",
+              "docsId": "charts-treemapchart--docs"
+            },
+            {
+              "name": "TreeChart",
+              "docsId": "charts-treechart--docs"
+            },
+            {
+              "name": "SankeyChart",
+              "docsId": "charts-sankeychart--docs"
+            },
+            {
+              "name": "NetworkChart",
+              "docsId": "charts-networkchart--docs"
+            },
+            {
+              "name": "ParallelCoordinatesChart",
+              "docsId": "charts-parallelcoordinateschart--docs"
+            }
+          ]
+        },
+        {
+          "id": "d3acf28",
+          "kind": "new",
+          "lead": "Bar charts can now title their axes: `BarXAxis` and `BarYAxis` accept `title` and `titlePlacement`, drawn the same way `XAxis` and `YAxis` draw theirs.",
+          "detail": "Reference lines, trend fits and computed lines are now drawn by one shared painter with one set of dash patterns, so they look the same on every chart. Nothing changes on screen.\n\n`ScatterChart` and `CandlestickChart` now declare the `annotations` prop they already honoured, so it is typed and documented.\n\n`CandlestickChart`, `DumbbellChart` and `DistributionChart` now honour `ifOverflow: \"extend\"` on their analytics: a computed line outside the data grows the value axis to include it, as it already did on bar and line charts. The default (`\"clip\"`) is unchanged. `CandlestickChart` also now widens its price axis to fit its derived series — a trend, moving window, forecast or error bars (including their upper and lower bounds) — so a fit that runs past the highest high or lowest low is no longer cut off at the plot edge.\n\nEvery zoomable chart now draws its zoom buttons with one shared component. A zoomed time series, `ChoroplethChart`, `TreeChart` and `Gantt` each keep their own look, and every button is a real button with a spoken name, reached with Tab and pressed with Enter or Space. Choropleth's buttons are now announced as a labelled \"Chart zoom\" group. TreeChart's and Gantt's zoom buttons are now left out of exported images, as the time-series and Choropleth zoom buttons already were, and TreeChart's focus ring is no longer clipped by the button pill.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "YAxis",
+              "docsId": "charts-axes--docs"
+            }
+          ]
+        },
+        {
+          "id": "523cb20",
+          "kind": "new",
+          "lead": "`ChartSpec` gains an optional `version` field (`1` today; absent reads as `1`) and a new `validateChartSpec(spec)` export that checks an untrusted spec — an agent's tool-call JSON, a saved dashboard tile — the way `@elabs-ai/components-ui/definition`'s `validateProps` checks component props: it never throws, and returns `{ ok, value, issues }` with the shared `SpecIssue` shape.",
+          "detail": "A spec whose `version` this build does not recognise still validates, with a `\"warning\"` issue, instead of failing outright.\n\n`AutoChart` inside a `ChartFrame` now hands its spec's `title` up to the frame's own header (through `useChartFrameChrome`, alongside the existing `notes`/`byline`/`source`); its own in-plot title paragraph yields to the frame's ONLY where the frame is actually the one drawing it (a `chrome=\"card\"`, or a `chrome=\"tile\"` with no `headerSlot`) — a bare frame, a tile with a `headerSlot`, and an explicit `ChartFrame.title` (which keeps both) still see `AutoChart`'s own title too. Most legends now come from a container's own shared legend engine (`useContainerLegend`) instead of the old internal `AutoLegend` list; `AutoLegend` itself stays as the fallback for the six container families with no legend engine of their own (candlestick, waterfall, histogram, box, strip, bump).\n\n`validateChartSpec` also warns (never fails) when an optional field is set on a `type` that never reads it — `group` outside a histogram/box/strip spec, `y2` outside a heatmap/calendar/bump/dumbbell one (a dumbbell's own `y2` doubles as its second measure, standing in for a second `series` entry). Field applicability and the minimum series count are both derived from the chart definition registry itself — with one hand-kept addition, `dumbbell`, whose `y2` names a second measure rather than a second categorical dimension and so is not a member of the registry-derived set — so a spec with fewer series than its type needs is flagged too (a warning, not a failure, for the one family that still draws something real below its minimum), and a dumbbell's `y2` counts toward that total when `series` alone is short. `legend: true` no longer adds a second list on `heatmap`/`calendar`/`choropleth`/`unit`, since each already draws its own in-container key. `AutoChart` does not synthesise a generic `accessibleDescription` fallback for a family with no data-driven summary of its own: box/histogram/strip keep their own five-number (median/IQR) description, and every other family falls back to `spec.description`/`spec.altText` only, unchanged from before.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "2951367",
+          "kind": "new",
+          "lead": "`configureChartTestDouble` gains a `deprecatedProps` option: `\"ignore\"` (default, unchanged), `\"warn\"` (reports every deprecated prop found on a render via `console.warn`, once per prop name), or `\"throw\"` (fails the render), for a test double that receives a chart prop mid-rename.",
+          "detail": "`resetChartTestDoubleConfig` resets it back to `\"ignore\"`. Until a prop's rename lands, this has no effect on any chart.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "3dcc396",
+          "kind": "new",
+          "lead": "A new entry point, `@elabs-ai/components-ui/definition`, describes a component's props as plain data.",
+          "detail": "It has no React in it, so it works in a server component, a Node script or a build step.\n\nWith it you can:\n- list a component's props with `field.*` (text, numbers with limits and units, choices, colours, per-breakpoint values, objects, lists), group shared props with `definePropGroup`, and declare the whole component with `defineComponent`. The compiler checks the list against the component's props type.\n- fill in defaults with `resolveProps`, keep renamed props working with `applyAliases`, and check untrusted input (an agent's JSON, a saved spec) with `validateProps`, which reports problems instead of throwing.\n- turn a definition into JSON Schema with `toJsonSchema`, or into a stable JSON snapshot with `toSnapshot`.\n- share the ready-made `header` (title, subtitle, description), `a11y` (accessible label and description) and `status` (tone) groups.\n\nNothing existing changes. `STATUS_TONES` and `StatusTone` are still exported from the main entry.",
+          "packages": ["ui"],
+          "components": []
+        },
+        {
+          "id": "fcb884f",
+          "kind": "new",
+          "lead": "Chart tooltips never cover the pointer or the thing you are looking at.",
+          "detail": "- `ChartTooltipBox` places itself with a keep-out engine instead of flip-then-clamp. The box is always placed wholly beside the pointer (or a keyboard-focused target) and the hovered mark, never clamped back over them. On a chart too small to hold it (a small multiple, a sparkline-sized panel) it steps outside the chart, beside it, over nearby page content, and stays there while you scrub. If nothing fits, it hides rather than cover the pointer. A finger gets the box above it. It follows reading direction (right-to-left starts on the left).\n- The box renders in the browser's top layer (`popover=\"manual\"`), so a `ChartFrame`, `Card` or dialog that clips its overflow no longer cuts it off. It stays in the chart's own DOM (theme, `data-slot`, export exclusion unchanged). `Esc` hides it until the hover moves on. Under reduced motion the box jumps instead of sliding and has no entrance animation (it used to replay its scale-in on every hover). A side change never slides across the pointer.\n- New optional `ChartTooltipBox` props: `avoid` (the hovered mark(s) to keep clear of: a rect, an element or a ref), `track` (`\"x\"` crosshair, `\"y\"` rows, `\"free\"`) and `pinned`. `left`/`top`/`flipped` are deprecated: they bypass placement and keep the old behaviour. `ChartTooltip` and every chart family with its own box (dumbbell, bump, unit, network, heatmap, treemap, density scatter, sankey, choropleth, distribution, canvas layer, parallel coordinates) pass their hovered mark.\n- The crosshair date pill (and the live chart's time pill) shows only when it fits in the gutter under the plot (bottom margin ≥ 36px); the x-axis labels no longer fade for a pill that is not there. `showDatePill` still forces it either way.\n- `Sparkline`'s readout uses the same placement, above the line first. `ChartTooltip variant=\"inline\"` moves its label below the point when the pointer sits where the label would be.\n- `ChartMultiples` matches a numeric x value to the label a non-time panel reports, so synced panel titles show the hovered reading on a linear or band x axis.\n- The `infographic-small-multiples-01` block plots its weeks as \"Week 1\"…\"Week 13\" (the tooltip title read \"Thu, Jan 1\" before) and shows the tooltip value as a percentage, like the panel title.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "aab37a5",
+          "kind": "new",
+          "lead": "Charts on the shared measurement path measure their size, pace their redraws during a resize and decide on reduced motion the same way.",
+          "detail": "`TreeChart`, `Sparkline` and `Gantt` still measure themselves and keep their old timing. With no new props set, every chart draws at the same size as before.\n\n- `LineChartLoading` and `AreaChartLoading` gain `plotHeight`: pixels, `{ aspect }`, or a value per breakpoint, as on the chart they stand in for. It wins over `aspectRatio`, so the placeholder holds the box the loaded chart will fill.\n- A `DumbbellChart` with `groupBy` inside a `ChartFrame` or host with a fixed plot height now starts from that plot height and adds the room its group headers need, instead of starting from the default 2:1 box. The chart is therefore taller than the plot height by its header rows.\n- Charts redraw as soon as their box first changes size. While it keeps changing, such as while dragging a panel edge, they redraw with the newest size at most every 100 ms, and the final size lands within 100 ms after the resize stops. `AreaChart`, `BarChart` and `RadarChart` used to keep the size of the first step until 100 ms after a drag paused, and `SankeyChart` until 300 ms after; they now follow the drag. Every other chart on the shared measurement path, including `CanvasLayer` and `DensityScatterChart`, used to follow each step of a drag within about 10 ms and now redraws at most every 100 ms.\n- `NetworkChart` nodes, the chart reveal clip and `LiveLineChart` now follow the person's motion setting from the theme before the operating system's, like the other charts.\n- A non-default `enterStaggerScale` on `PieChart`, `RingChart` and `Gauge` now only changes the gap between items. It no longer stretches the delay before the first item starts. The defaults are unchanged.\n- `RadarChart` changes only with a non-default `enterDurationMs`: the wait before the series appear now grows once with the duration, not twice. At the default duration nothing changes, whatever `staggerScale` is.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "382acd3-3",
+          "kind": "new",
+          "lead": "Charts show a tooltip on hover by default.",
+          "detail": "`LineChart`, `AreaChart`, `BarChart`, `ScatterChart`, `ComposedChart` and `CandlestickChart` used to show one only when you added a `<ChartTooltip />` child. Now a chart without one adds a default `<ChartTooltip />` itself. A `<ChartTooltip>` child you pass (for `variant`, `rows`, `content`, …) still replaces the default, and `tooltip={false}` turns it off. If your own component renders `<ChartTooltip>` inside it, pass `tooltip={false}` next to it, or you will see two tooltips. `ChartFrame`/`ChartConfigProvider` `interactions={{ passive: false }}` still silences all hover feedback.\n\nA `BarChart`'s default tooltip also lists its `overlays` and `comparison` column: a range reads as \"lo–hi\", a value marker as one figure, each with its legend colour. Before this, a chart drawn only in overlays (a range plot) hovered to an empty box.\n\n`Sparkline` now shows its values on hover and keyboard focus. A small box names the point and gives its value, plus the baseline, target and normal range when the sparkline draws them. With the sparkline focused, arrow keys step through the points, Home/End jump to the ends, and Escape closes the box. New props: `interactive` (default `true`; pass `false` for a sparkline inside a link or button, or one used as decoration) and `pointLabels` (index-aligned names such as `\"Week 34\"`). `labels.value` renames the value row.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "67db2cd",
+          "kind": "new",
+          "lead": "Charts support pinch-to-zoom by default.",
+          "detail": "You can spread two fingers on a touch screen, pinch a trackpad, or hold Ctrl/⌘ and scroll the wheel. This zooms the x axis of `LineChart`, `AreaChart`, `ComposedChart` and `CandlestickChart` (time x or band x), vertical `BarChart` and matrix `HeatmapChart`. A two-finger drag pans. With the chart focused, `+` / `−` / `0` zoom and reset. Zoom-in, zoom-out and reset buttons appear while zoomed. Zoom moves the same window as the navigator strip and reports through `onWindowChange` (`null` when zoomed back out). `zoom={false}` turns it off. Zoom stays off while you drive `xDomain` yourself.\n\nCharts no longer block the page's own touch gestures. A vertical swipe over any chart now scrolls the page, and one finger still scrubs the tooltip horizontally. Plots with selection gestures, density-scatter and choropleth keep `touch-action: none`.\n\n`@elabs-ai/components-ui` adds the `charts.zoom.*` locale messages.",
+          "packages": ["charts", "ui"],
+          "components": []
+        },
+        {
+          "id": "9a200ab",
+          "kind": "new",
+          "lead": "DataGrid / DataTable filtering: `enableFilterUI` adds a filter button to every filterable header (text / number / date conditions with AND / OR and relative date ranges, a value checklist with counts and search, yes / no), `floatingFilters` adds a type-to-filter row (`>100`, `10..20`), `showFilterChips` lists active filters as removable chips, and `enableFind` gives grids Ctrl/⌘+F find across every row with Custom-Highlight-API highlights.",
+          "detail": "Filters are plain JSON models in `columnFilters`; legacy filter values keep TanStack's semantics. `meta.filter` picks or disables a column's filter kind. `DataGrid` turns all of it on except the floating row. New locale keys under `data.table.filter*` / `data.table.find*`. Date conditions use the browser's native date field, so the filter panel adds no calendar library to the bundle.",
+          "packages": ["data", "ui"],
+          "components": []
+        },
+        {
+          "id": "6e54152",
+          "kind": "new",
+          "lead": "DataGrid editing: with `onCellEdit`, columns marked `meta.editable` edit in place (Enter / F2 / typing / double-click; text, number, date, select and checkbox editors, inferred or set with `meta.editor` / `meta.options`), validate with `meta.validate`, accept pasted TSV blocks from spreadsheets (fill / tile rules), clear with Delete, cut with Ctrl/⌘+X, fill down with Ctrl/⌘+D and undo / redo with Ctrl/⌘+Z / Ctrl/⌘+Y.",
+          "detail": "Every action arrives as one batch of changes; `applyCellChanges` applies it to key columns. The package now also exports `DataTableCellSelection`, `DataTableCellChange`, the column / context menu item types and the filter-model helpers. Copy now keys off the focused cell rather than the event target.",
+          "packages": ["data", "ui"],
+          "components": []
+        },
+        {
+          "id": "fd51c5a",
+          "kind": "new",
+          "lead": "DataTable / DataGrid analytics: row grouping (`grouping` / `expanded` view slices, `enableGrouping` for \"Group by\" in the column menu and a removable grouping bar with expand / collapse all), aggregates per column via `meta.aggregate` on group rows and in a `showTotals` totals row over every filtered row, tree data via `getSubRows`, master / detail via `renderDetail`, a pure `pivotData` helper producing rows and grouped `ColumnDef`s with row and column totals, and \"Chart selection\" in the grid context menu that hands the selected block to `onChartRange`.",
+          "detail": "New locale keys for expanders, totals and grouping.",
+          "packages": ["data", "ui"],
+          "components": []
+        },
+        {
+          "id": "edb95d8",
+          "kind": "new",
+          "lead": "DataTable / DataGrid at scale: `flashChanges` flashes cells whose value changed when `data` updates (green up, red down, amber otherwise; only changed row objects are compared), `onLoadMore` / `hasMore` / `loadingMore` load rows as the end scrolls into view with skeleton rows while loading, and `enableColumnVirtualization` renders only the unpinned columns in view (200 × 5,000 grids mount in ~0.5 s; keyboard navigation and find scroll hidden columns in).",
+          "detail": "Fixes a grid-mode bug where the active cell of a pinned column stopped being sticky.",
+          "packages": ["data"],
+          "components": []
+        },
+        {
+          "id": "fcb884f-2",
+          "kind": "new",
+          "lead": "Two neutral seams, and the KPI Tree block rebuilt on them.",
+          "detail": "- `TreeChart` gains `renderLink`: draw something at the midpoint of every link — the operator a child enters its parent with (`+`, `−`, `×`), a weight, a share. It receives the parent and child nodes (with their `data`), the child's index among its siblings, the depth and the orientation, and it rides along when branches open, close or the tree reorients (`TreeChartLinkRenderProps`; new `Charts/TreeChart/Link Decorations` story).\n- `TreeChart` gains a canvas viewport, the way `CanvasShell` has one in the flow package: `zoomable` (the wheel zooms around the pointer, dragging pans — from the empty canvas or from a node, with a click still opening the node — and the tree can be dragged around even when it fits, since the box leaves room around it; a trackpad pinch zooms, and zoom in / out / fit controls sit in the corner in the flow package's chrome; `zoomRange`, `defaultZoom`, `onZoomChange`) and `minimap` (every node as a box, the part in view as a window; click or drag it to move the view — the `--flow-minimap-*` tokens). Zoom is a `scale()` on the canvas inside the chart's own scroll box, so the scroll-edge fade, the flights, the pills and the keyboard tree keep working at every zoom. Both are off by default. New `Charts/TreeChart/Viewport` story; the controls are localised (`charts.treeChart.zoom*`, `fitView`, `minimap`).\n- `TreeChart` links are visible in dark themes now: they were a `--chart-grid` hairline (0.65px, drawn to disappear behind marks — ~2:1 on dark), and a tree's links are structure, not gridlines. They take the design system's edge token, `--flow-edge`, at 1px, so a tree and a flow canvas draw their connections the same way in every theme.\n- `MetricCard` gains `comparisons`: several named changes side by side as a row of chips under the tile body (month over month beside year over year, actual vs target vs last year). Each chip carries an arrow, the sign and a tone, and a bad-news chip also differs in shape (a dashed outline) so the row survives greyscale; `delta` stays the one headline change beside the value. Default: none; hidden at `size=\"sm\"` (`MetricCardComparison`; new `Core/MetricCard/Comparisons` story).\n- The `infographic-kpi-tree-01` block no longer hand-rolls its cards or its change chips: every node is `MetricCard` with a `Sparkline` and the two `comparisons`, and every connecting line now carries the operator — Revenue **+** and Operating costs **−** (dashed) visibly make Operating profit, Customers **×** ARPU make Revenue — spoken in each tree item's name too (\"subtracts from operating profit\"). New story `Operators On The Lines` locks it. The block is also a canvas now (`zoomable` + `minimap`), story `Zoom And Minimap`.",
+          "packages": ["charts", "ui"],
+          "components": []
+        },
+        {
+          "id": "ad08d51",
+          "kind": "improved",
+          "lead": "`Bar`, `FunnelChart`, `HeatmapChart`, `TreemapChart` and `WaterfallChart` now take the shared `labels` name for their value-label flag.",
+          "detail": "The old `showValues` name keeps working, unchanged, until 7.0.0, and logs one warning in development naming the replacement; when a caller sets both, `labels` wins.\n\n- `Bar`: `labels` replaces `showValues` one for one — same values (`true`/`false`/`\"inside\"`/\n  `\"outside\"`/an object), same defaults. Its own object spec also gained `show?: boolean`, the\n  shared `data-labels` group's on/off member, so `{ show: false }` turns the label off even\n  though the rest of the object is a real spec.\n- `FunnelChart`, `TreemapChart`: `labels` accepts a plain flag or `{ show }`, the shape a\n  `showValues={true}` caller's value now takes internally. Defaults are unchanged (Funnel shows\n  values, Treemap does not).\n- `WaterfallChart`: `labels` already carried the richer per-row config (RM-122); it now also\n  accepts a plain flag, so `showValues` merges into the SAME prop instead of a second one.\n- `HeatmapChart`: `labels` follows `palette` by default (`true` only when `palette=\"diverging\"`)\n  — the same default `showValues` already computed, now resolved once on the definition instead\n  of in the component.\n\n`@elabs-ai/components-charts`: `useResolvedChartProps` now calls a definition's optional\n`normalize(props, ctx)` hook as part of its\nown memoized resolution. `HeatmapChart` is the only definition that declares one today — it uses\nit for the palette-dependent `labels` default described above; every other family is unaffected.\n\n### Deprecated\n- `Bar` `showValues` → `labels`.\n- `FunnelChart` `showValues` → `labels`.\n- `HeatmapChart` `showValues` → `labels`.\n- `TreemapChart` `showValues` → `labels`.\n- `WaterfallChart` `showValues` → `labels`.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "FunnelChart",
+              "docsId": "charts-funnelchart--docs"
+            },
+            {
+              "name": "HeatmapChart",
+              "docsId": "charts-heatmapchart--docs"
+            },
+            {
+              "name": "TreemapChart",
+              "docsId": "charts-treemapchart--docs"
+            },
+            {
+              "name": "WaterfallChart",
+              "docsId": "charts-waterfallchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "4ead512",
+          "kind": "improved",
+          "lead": "`BarChart`'s `stackGap` now works.",
+          "detail": "Before, setting it on the chart did nothing, and a `Bar`'s own `stackGap` pushed each segment further up the stack, so the top of a stack sat above its real total and the bottom lifted off the baseline.\n\nThe gap is now cut only out of the boundaries between segments, half from each side. Every stack still starts on the baseline and ends exactly at its total, in plain, percent and diverging stacks alike, and positive and negative stacks never get a gap at zero. A `Bar`'s own `stackGap` overrides the chart's value for that series, `ComposedChart` stacks follow the same rule, and the tooltip dots sit on the ends the bars draw.\n\nThe default stays 0, and at 0 every chart draws exactly as before.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "BarChart",
+              "docsId": "charts-barchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "ad0b329",
+          "kind": "improved",
+          "lead": "`brand-ui chart-for` and the `chart_for` MCP tool now print a `binds:` line under each candidate — the prop each data role binds to, not just the role, e.g. `binds: Column → xDataKey (dimension), Row → yDataKey (dimension), Value → valueKey (measure)` for `HeatmapChart`.",
+          "detail": "The ranking itself still works the way it always has: a container with a `ComponentDefinition` gets its `@dataShape`/`@avoidWhen` prose from the committed definitions snapshot (`core.mjs`'s `collectChartDataShapes`, read at `pnpm gen` time — never re-parsed at CLI runtime), and only a component with no definition yet falls back to parsing its own docblock directly. This new `binds:` line (and the two doc-table cells below) read that same snapshot, so no new file ships and the ranking itself gets no slower.\n\nThe `skills/brand-ui/reference/chart-selection.md` and `components.md` reference docs are\nnow partly generated: the \"Container → key props\" / \"Key props\", Shape, and Avoid-when cells\nin the two chart-selection tables are read from each chart's own definition instead of\nhand-typed, so they can no longer claim a prop, a data shape or an avoid-when a container\ndoesn't actually have. Six rows in the shape tables now list the container's real props\n(`RingChart`, `ChoroplethChart`, `Gauge`, `ParallelCoordinatesChart`, `NetworkChart`,\n`Gantt`).\n\nSeparately, the chart-type count in `components.md` and the two-table split summary in\n`chart-selection.md` are now their own generated line each, counted straight from the\nregistry instead of hand-typed — so a new or removed chart container can no longer leave a\nstale count behind in either file.",
+          "packages": ["cli"],
+          "components": [
+            {
+              "name": "HeatmapChart",
+              "docsId": "charts-heatmapchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "a3833db",
+          "kind": "improved",
+          "lead": "`ChartBrush` now honours its `selection` prop.",
+          "detail": "Pass a `{ start, end }` window (or `null`) and the brush draws exactly that window; hand back the value `onSelectionChange` reports and a drag keeps going, while any other value (a reset button, a linked chart) moves the window there. Before, `selection` was accepted but ignored.\n\nThe package now exports the types its chart props already use: `WaterfallLabelsConfig`, `WaterfallDataFormat`, `WaterfallSort`, `WaterfallEndpointOptions`, `DumbbellDeltaConfig`, `DumbbellValueAxisConfig`, `GaugeThreshold` and `GaugeLabels`.\n\n`MetricGrid` forwards a `ref` to its grid element, the same element that receives `className`.\n\nDeprecated: `<Scatter trend>` is now marked `@deprecated` in its type docs, not only by its one-time runtime warning. Pass `analytics={[{ kind: \"trend\", of: dataKey, model }]}` on `ScatterChart` instead, which also adds the legend entry and the tooltip row. The `trend` prop keeps working until its removal in 7.0.0.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "ChartBrush",
+              "docsId": "charts-chartbrush--docs"
+            }
+          ]
+        },
+        {
+          "id": "db4422d",
+          "kind": "improved",
+          "lead": "`ChoroplethChart`, `HeatmapChart`, `Gantt`, `DumbbellChart`, `BumpChart`, `DistributionChart` and `DensityScatterChart` now resolve their defaults through their own definition, matching `LineChart`/`BarChart`/`WaterfallChart` and the rest of the family — no default value changed.",
+          "detail": "`margin` now also accepts a single number (one value for every side) on `ChoroplethChart`,\n`HeatmapChart`, `DumbbellChart`, `BumpChart` and `DensityScatterChart` — each already took a\n`Partial<Margin>`. `DistributionChart` gains `margin` and `plotHeight` (px, or `{ aspect }`,\noptionally per breakpoint) for the first time. `Gantt` has no margin or aspect-ratio concept, so it\nis unchanged here.\n\n`ChoroplethChart`, `DumbbellChart`, `BumpChart`, `DistributionChart` and `DensityScatterChart` gain a\n`status?: \"loading\" | \"ready\"` prop: `\"loading\"` shows a skeleton in the plot box the chart will\nfill, with one polite status announcement, until the data is ready. Default `\"ready\"` — no visual\nchange for an existing caller. `HeatmapChart` and `Gantt` keep their own pre-existing `loading`\nboolean for now; renaming it to the shared `status` name is a follow-up.\n\n`DistributionChart` and `WaterfallChart` gain `selectionStates`/`dimExcluded`: a host can now paint\na selection's tri-state (selected / associated / excluded) back onto a distribution's groups or a\nwaterfall's steps, the same seam `BarChart`/`DumbbellChart` already have. Unset, both charts render\nexactly as before. `WaterfallChart`'s selection is typed against a new exported `WaterfallRow` type.\n\n`Gantt`'s loading announcement now reads the shared \"Loading chart…\" text (`charts.chart.loading`)\ninstead of a generic `\"loading\"` key, matching `ChartCard`/`ChartFrame`/`AutoChart`.\n\n`DensityScatterChart`'s axis-range selection is now built on the same primitives the rest of the\npackage uses: selection-mode resolution (plain / Shift / Ctrl-Cmd) goes through the shared gesture\nengine's `resolveMode`, and the keyboard range thumbs render on the shared `RangeThumbs` widget in a\nnew always-live \"immediate\" mode (no arm step, every key commits at once) rather than a private\ncopy of the same interaction. The keyboard behaviour is unchanged, including Escape on one axis'\nthumb clearing only that axis; the two thumbs' accessible names now follow the shared \"Range\nstart/end, {axis}\" wording by default, and at rest their grip is invisible (as it always was on\nthis chart) until a thumb is focused. The pair sits in the axis gutter, unchanged from before. Its\nold `density-scatter-chart-x-sliders`/`density-scatter-chart-y-sliders` data-slots are gone; a\nconsumer selecting on them should target `RangeThumbs`' own `chart-selection-range-thumbs` slot\ninstead.\n\nDeprecated: `DensityScatterLabels.xRange`, `yRange`, `from` and `to` no longer drive the range\nthumbs by default, but still compose their old name when set (a one-time dev warning), so a caller\nthat localised them keeps working; unset, the shared \"Range start/end, {axis}\" strings apply.\nRemoved in 7.0.0.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "ChoroplethChart",
+              "docsId": "charts-choroplethchart--docs"
+            },
+            {
+              "name": "HeatmapChart",
+              "docsId": "charts-heatmapchart--docs"
+            },
+            {
+              "name": "Gantt",
+              "docsId": "charts-gantt--docs"
+            },
+            {
+              "name": "DumbbellChart",
+              "docsId": "charts-dumbbellchart--docs"
+            },
+            {
+              "name": "BumpChart",
+              "docsId": "charts-bumpchart--docs"
+            },
+            {
+              "name": "DistributionChart",
+              "docsId": "charts-distributionchart--docs"
+            },
+            {
+              "name": "DensityScatterChart",
+              "docsId": "charts-densityscatterchart--docs"
+            },
+            {
+              "name": "LineChart",
+              "docsId": "charts-linechart--docs"
+            },
+            {
+              "name": "BarChart",
+              "docsId": "charts-barchart--docs"
+            },
+            {
+              "name": "WaterfallChart",
+              "docsId": "charts-waterfallchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "b6e4bbe",
+          "kind": "improved",
+          "lead": "`ChoroplethChart`, `TreeChart`, `LiveLineChart`, `SankeyChart` and `PieChart` now take the ADR 0042 Appendix A.5 names for their zoom, window and hover interaction props.",
+          "detail": "The old names keep working, unchanged, until 7.0.0, and each logs one warning in development naming the replacement. A caller who passes an old name and its new name together keeps the new value.\n\n- `ChoroplethChart`: `zoomEnabled` → `zoom`. `zoomControls` alone still turns zoom on.\n- `TreeChart`: `zoomable` → `zoom`; `align` → `plotAlign`.\n- `LiveLineChart`: `window` → `windowSeconds`.\n- `SankeyChart`: `hoveredNodeIndex` → `hoveredIndex`; `onNodeHoverChange` → `onHoverChange`.\n  Either name still drives the controlled hover callback end to end.\n- `PieChart`: `align` → `plotAlign`.\n\n`BumpChart` and `ParallelCoordinatesChart` `highlightKey` widen to accept a `number` alongside\ntheir existing `string` form (ParallelCoordinatesChart keeps its predicate form too), matched\n`==`-free via `String(...)` — the same rule `Bar`'s `highlightKey` already uses. This is a type\nwidening only: there is no alias row and no warning, since every existing call site still\ntype-checks and behaves exactly as before.\n\n### Deprecated\n- `ChoroplethChart` `zoomEnabled` → `zoom`.\n- `TreeChart` `zoomable` → `zoom`.\n- `TreeChart` `align` → `plotAlign`.\n- `LiveLineChart` `window` → `windowSeconds`.\n- `SankeyChart` `hoveredNodeIndex` → `hoveredIndex`.\n- `SankeyChart` `onNodeHoverChange` → `onHoverChange`.\n- `PieChart` `align` → `plotAlign`.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "ChoroplethChart",
+              "docsId": "charts-choroplethchart--docs"
+            },
+            {
+              "name": "TreeChart",
+              "docsId": "charts-treechart--docs"
+            },
+            {
+              "name": "LiveLineChart",
+              "docsId": "charts-livelinechart--docs"
+            },
+            {
+              "name": "SankeyChart",
+              "docsId": "charts-sankeychart--docs"
+            },
+            {
+              "name": "PieChart",
+              "docsId": "charts-piechart--docs"
+            }
+          ]
+        },
+        {
+          "id": "13161b8",
+          "kind": "improved",
+          "lead": "`DataTable` now runs on TanStack Table v9 — ~2.8× less JS heap at 100k rows (325 → 115 MB), about 2× faster mount, and ~9× fewer long scroll frames on a throttled CPU (measured with the browser benchmark in `fixtures/grid-bench`).",
+          "detail": "- **Public types keep their v8 shape.** `ColumnDef<TData, TValue>`, `Row`, `Table`, `CellContext`, `{ left, right }` column pinning and `Record<string, boolean>` row selection are unchanged; a v8 `sortingFn` is still honoured (v9 calls it `sortFn`). Import them from `@elabs-ai/components-data`, not from `@tanstack/react-table`.\n- **Breaking for code that calls TanStack directly on the `toolbar` table:** v9 pins to logical edges — `column.pin(\"start\" | \"end\")`, not `\"left\" | \"right\"`.\n- **Fix:** `enablePagination` together with `enableRowVirtualization` rendered only page 1 with no pager; virtualization now wins and every row stays reachable.\n- **Fix:** sort-button names, the pager and the default empty message went out in English regardless of locale; they now use the locale seam (`data.table.sortBy`, `data.table.pageStatus`, `previous`, `next`, `noResults`).\n- **New:** `meta.label` names a column whose `header` is a render function (sort buttons, `ColumnPicker`); multi-sort shows and announces each column's sort priority; `rowHeight` gives a virtualized table a fixed row height and skips measurement.\n- **Accessibility:** `ColumnPicker` and `FacetFilter` items are checkbox items, so their on/off state reaches assistive tech; `ColumnPicker` lists leaf columns by their header label, never by id.",
+          "packages": ["data", "ui"],
+          "components": [
+            {
+              "name": "DataTable",
+              "docsId": "data-datatable--docs"
+            }
+          ]
+        },
+        {
+          "id": "c6811dc",
+          "kind": "improved",
+          "lead": "`HeatmapChart`, `Gantt` and `ChoroplethChart` now take the shared chart names for their legend, loading and empty states.",
+          "detail": "The old names keep working, unchanged, until 7.0.0, and each logs one warning in development naming the replacement.\n\n- `HeatmapChart`: `legend` (default `true`), `status: \"loading\" | \"ready\"` (default `\"ready\"`) and\n  `empty: { title, message, action }`. A key left out of `empty` keeps its default, so\n  `empty={{ message: \"…\" }}` still shows the \"No data\" title.\n- `Gantt`: `status: \"loading\" | \"ready\"` (default `\"ready\"`) and `empty: { title, message, action }`\n  for the no-tasks state. Unset, the empty state reads exactly as before.\n- `ChoroplethChart`: `empty: { title, message, action }`; `action` is new here.\n- The `ChartEmptyState` type (the shape of `empty`) is now exported.\n- A caller who passes an old name and its new name together keeps the new value, and the\n  development warning now says the old one was ignored.\n\n`@elabs-ai/components-ui/definition`: an alias row whose `to` is a dotted path (`\"empty.title\"`) now\nwrites into that object prop key by key, keeping the object's other keys and never mutating the\ncaller's object, and never overwrites a non-object value the caller put on the path;\n`toJsonSchema` and `validateProps` type the old name from that member's field, and\n`toJsonSchema` leaves out an old name whose new one is code-only. `applyAliases` passes its\n`onAlias` callback a second argument, `AliasUse` (`{ oldIgnored }`), saying the new name was also\ngiven and won. `assertDefinitionComplete` rejects a dotted `to` through a non-object field or\nthrough `__proto__`, `prototype` or `constructor`.\n\n### Deprecated\n- `HeatmapChart` `showLegend` → `legend`.\n- `HeatmapChart` `loading` → `status` (`loading={true}` is `status=\"loading\"`, `false` is `\"ready\"`).\n- `Gantt` `loading` → `status` (the same mapping).\n- `HeatmapChart` `emptyTitle` → `empty.title`.\n- `HeatmapChart` `emptyMessage` → `empty.message`.\n- `HeatmapChart` `emptyAction` → `empty.action`.\n- `ChoroplethChart` `emptyTitle` → `empty.title`.\n- `ChoroplethChart` `emptyMessage` → `empty.message`.",
+          "packages": ["charts", "ui"],
+          "components": [
+            {
+              "name": "HeatmapChart",
+              "docsId": "charts-heatmapchart--docs"
+            },
+            {
+              "name": "Gantt",
+              "docsId": "charts-gantt--docs"
+            },
+            {
+              "name": "ChoroplethChart",
+              "docsId": "charts-choroplethchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "6f45a14",
+          "kind": "improved",
+          "lead": "`PieChart`, `RingChart`, `FunnelChart`, `RadarChart`, `UnitChart` and `BulletChart` gain the shared chart props the rest of the package already has: `margin` (a number, or `{ top, right, bottom, left }` — `RadarChart` accepts both too, but keeps resolving to a single radius inset, not a CSS box), a loading `status`, and a not-yet-loaded `empty` state (`PieChart`/`RingChart`/`FunnelChart`/`RadarChart`/`UnitChart`; `BulletChart` has no \"nothing to plot\" state distinct from loading, so it keeps only `status`).",
+          "detail": "`UnitChart` and `BulletChart` also gain `plotHeight`, so a host or a `ChartFrame` can now size them like every other chart. `UnitChart`'s marks already showed a hover readout; it now also gains `tooltip` (on by default) so a caller can opt out. Every new prop is optional and defaults to today's exact look: no existing prop or default changes.\n\nValue formatting is narrower and more targeted than a blanket adoption: each family only accepts the members of the shared value-format group that actually change what it prints. `locale` formats that one chart's numbers in the given locale instead of the surrounding `LocaleProvider`'s. `BulletChart` already had `valueFormat`; it now also accepts `currency`/`maxFractionDigits`/`locale`. `PieChart` gains `valueFormat`/`currency`/`maxFractionDigits`/`locale` together, all new; they reach its slice labels and the legend's value column, and `locale` also reaches its centre value. `FunnelChart` gains `valueFormat`/`currency`/`maxFractionDigits`/`locale` together, all new; `maxFractionDigits` alone now rounds the printed value (previously a no-op without an explicit `valueFormat`), defaulting to a plain, uncompacted number so asking only for a fraction-digit tweak never also introduces unwanted compaction. `currency` alone still prints no currency symbol on `FunnelChart`, matching `PieChart`'s identical shape — either needs `valueFormat=\"currency\"` alongside it, since a bare `style: \"number\"`/`\"compact\"` preset never reads `currency`. `RadarChart` gains `valueFormat`/`currency`/`locale`/`maxFractionDigits` together, all new and applying only to its container legend's value column (shown with `legend={{ values: true }}`). `RingChart` prints its numbers through its own vocabulary today and gains none of these props.\n\nThe DOM is not byte-for-byte identical. `FunnelChart` now wraps its content in one extra inset `<div>` (every orientation) to carry the new `margin`, and `BulletChart` now wraps its plot in a `<div class=\"h-full w-full\">` to carry the new `plotHeight`. `UnitChart` and `BulletChart` also now register as plot-height consumers, so one sitting inside a `ChartFrame` or a host `ChartConfigProvider` can size differently than before (previously neither read that context at all) — for `UnitChart` this is a real pixel change, not just a DOM one: its plot now reserves a minimum height floor (`plotMinHeight`) rather than being squeezed arbitrarily thin, and it now shrinks or grows with an ambient frame's `plotHeight` instead of ignoring frame context entirely. `UnitChart`'s golden-DOM baseline (`unit-chart.baseline.txt`) moves to match — a `min-height` on the plot box only, no mark coordinates change. `UnitChart` registering as a plot-height consumer also changes a real layout, not just the DOM: a `UnitChart` inside a plain (non-`tile`) `ChartFrame` with no `plotHeight` set anywhere now grows to its own natural aspect-ratio height, however tall that is, instead of sitting in `ChartFrame`'s bounded, scrollable 260px default body — the same trade a `HeatmapChart` or any other plot-height-aware chart already makes inside a frame. An `AutoChart` of type `unit` given a `height` or `plotHeight` now applies it to the plot alone, as `AutoChart` documents for every kind, so its legend and arithmetic stack below that height and the whole chart grows taller (with `plotHeight: 280` at 600 px wide the root is now about 470 px, not 280). `FunnelChart`'s definition-level default for `grid` is now explicitly `false`, matching the hidden grid the component already rendered — this fixes a gap in the definition's declared defaults, not a rendered change. `PieChart`'s `padAngle` was documented with the wrong unit (it takes radians, not degrees) — only the docs changed, the value was always radians.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "PieChart",
+              "docsId": "charts-piechart--docs"
+            },
+            {
+              "name": "RingChart",
+              "docsId": "charts-ringchart--docs"
+            },
+            {
+              "name": "FunnelChart",
+              "docsId": "charts-funnelchart--docs"
+            },
+            {
+              "name": "RadarChart",
+              "docsId": "charts-radarchart--docs"
+            },
+            {
+              "name": "UnitChart",
+              "docsId": "charts-unitchart--docs"
+            },
+            {
+              "name": "BulletChart",
+              "docsId": "charts-bulletchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "e0d9da9",
+          "kind": "improved",
+          "lead": "`RingChart` now honours `animationDuration`.",
+          "detail": "The prop was accepted but ignored; it now sets how long each ring takes to grow in and sweep its progress arc. Leaving it unset keeps the same 1100 ms enter as before, and an explicit `enterTransition` still wins over it. The gaps between rings stay under `enterStaggerScale`.\n\nEvery chart that animates by duration now takes its default from one shared value, so nothing changes on screen: 1100 ms for line, area, composed, bar, scatter, candlestick, sankey, ring and radar charts, and 800 ms for the choropleth map.\n\nSeveral prop descriptions now match what the code already does; no behaviour changes. `CandlestickChart` `animationDuration` defaults to 1100 ms, not 1500. `WaterfallChart` `valueFormat` defaults to `\"compact\"`. `BumpChart` `palette` also colours the `\"lines\"` variant unless `highlightKey` is set. `pieLegendItems` sorts largest first by default, while `PieChart` keeps data order unless you pass `sort`. `Line` `loadingStroke` defaults to `var(--chart-foreground)`. `Sparkline` `formatValue` defaults to compact notation for the text it shows. The `aspectRatio` descriptions on `LineChart` and `ParallelCoordinatesChart` now say that narrow containers default to \"1.25 / 1\".",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "RingChart",
+              "docsId": "charts-ringchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "1b29a1c",
+          "kind": "improved",
+          "lead": "`ScatterChart` now shows negative values.",
+          "detail": "Before, its value axis always started at zero, so any point below zero was drawn outside the plot and cut off. When every value is zero or above, the axis is unchanged and still starts at zero. When any value is negative, the axis fits the data with a little room at both ends.\n\n`CandlestickChart` now fits its value axis to the candles you can see. When the navigator window, pinch zoom or your own `xDomain` narrows the time axis, the price axis rescales to the candles inside that window, the same way `LineChart` and `AreaChart` already do. Before, one spike outside the window could squash every visible candle into a thin band. With no window, or a window that holds no candles, the axis still covers all the data.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "ScatterChart",
+              "docsId": "charts-scatterchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "6f74a30",
+          "kind": "improved",
+          "lead": "`TreeChart` branches now open and close.",
+          "detail": "The tree still starts fully expanded, so a chart you already render looks the same on first paint. Click a branch to close or open it; with an `onDatapointClick` handler, a click on the node drills in as before and the dot does the toggling. From the keyboard, Tab into the tree (the tree itself adds one Tab stop, even without a handler) and use the arrow keys, Space and Enter as in any tree view. A closed branch shows its direct-child count as `Platform (3)` and gets a ring around its dot, so it does not rely on colour alone. Every change animates: nodes grow out of their parent and fold back into it, and opening a branch scrolls its new children into view. Orientation, data and size changes animate the same way, and reduced motion snaps straight to the new layout.\n\nTo keep the old static chart, pass `collapsible={false}`. It draws exactly as before, including the `+k` pill from `collapseDepth`, and its click payload keeps `index` as the node's depth. One correction reaches it: with `collapseDepth`, member counts in accessible names, tooltips and the click payload's `descendantLeafCount` now count the real leaves under a node; before, each `+k` pill counted as a single leaf. `renderNode` needs the collapsible chart: with `collapsible={false}` it is ignored (with a warning in development) and the default dots are drawn.\n\n`collapseDepth` is deprecated. On a collapsible chart it now means the same as `defaultExpandedDepth`: branches at that depth start closed and show `(n)`, instead of being replaced by a `+k` pill.\n\nNew props:\n- `renderNode` draws each node as your own content, such as a small card, inside a fixed `nodeWidth` × `nodeHeight` box (default 160 × 72). Links attach to the box edges and the chart adds its own open/close pill. The content is presentational: keep it free of focusable elements and restate what it shows through `datapointLabel`.\n- `expandedIds` with `onExpandedChange` control which branches are open. `defaultExpandedIds` or `defaultExpandedDepth` set the starting state instead.\n- `align=\"center\"` centres the tree in a larger container. A tree bigger than its container scrolls, never clips, and opens centred on its root; \"Expand all\" and orientation switches stay centred on it.\n- `TreeNode` accepts an optional `id` (a stable identity for expand state and animation) and a `data` payload that is handed back to `renderNode` and, on the collapsible chart, to `datapointLabel` and `onDatapointClick`.\n\nThe default accessible name of a branch now states its direct children, plus its leaf count when that is different: `Engineering, 2 children, 5 members` instead of `Engineering, 5 members`. Open or closed is announced through `aria-expanded`, not the name. `collapsible={false}` keeps the old wording.\n\n`ChartDatapointProvider` takes a new `disabled` prop: it provides nothing, exactly as if it were absent, so a chart can keep one element tree whether or not a handler is set. `TreeChart` uses it, so adding `onDatapointClick` later no longer resets the open branches.\n\n`@elabs-ai/components-ui` adds the `charts.treeChart.expand` and `charts.treeChart.collapse` locale messages. They name the pointer toggle, which appears when the chart also has an `onDatapointClick` handler.",
+          "packages": ["charts", "ui"],
+          "components": [
+            {
+              "name": "TreeChart",
+              "docsId": "charts-treechart--docs"
+            }
+          ]
+        },
+        {
+          "id": "f4eee30",
+          "kind": "improved",
+          "lead": "`UnitChart` now honours the six-colour limit when you leave `palette` unset.",
+          "detail": "With seven or more series and no `palette` prop, it draws the neutral grey ladder and logs one development warning, the same as `BarChart` and the other chart families. Before, it always drew twelve category colours, as if you had asked for them. Passing `palette=\"categorical\"` yourself still gives one colour per series at any count, with no warning. Charts with six or fewer series look the same as before.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "UnitChart",
+              "docsId": "charts-unitchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "d20ae5c",
+          "kind": "improved",
+          "lead": "`XAxis`, `YAxis`, `BarValueAxis` and `LiveXAxis` now take the shared axis names for their tick target and edge.",
+          "detail": "The old names keep working, unchanged, until 7.0.0, and each logs one warning in development naming the replacement.\n\n- `XAxis`, `YAxis`, `BarValueAxis`, `LiveXAxis`: `tickCount` (a number, or `\"auto\"`) replaces\n  `numTicks`. Unlike every other rename in this track, `numTicks` is `old-wins`: when a caller\n  sets both, `numTicks` decides, exactly as before the rename existed — this keeps a caller who\n  passes `tickCount` from a shared prop group alongside their own `numTicks` on the value they\n  already chose. A non-finite `numTicks` (`NaN`, e.g. from a computed prop) never \"wins\" over an\n  explicit `tickCount`: it is treated as unset.\n- `XAxis`, `YAxis`: `position` (`\"top\" | \"bottom\"` on `XAxis`, `\"left\" | \"right\"` on `YAxis`)\n  replaces `orientation`. This one is the track's usual `new-wins`. The `data-orientation` DOM\n  attribute a container or test reads keeps its name — it is markup, not a prop.\n- A caller who passes an old name and its new name together on an `old-wins` row now gets a\n  development warning naming which value (the NEW one) was ignored — its own wording, distinct\n  from the one every `new-wins` row already had for the old value.\n- A non-finite `numTicks` (`NaN`, `Infinity`) given on its own, with no `tickCount`, now renders\n  as if `numTicks` had never been set, instead of reaching the axis' own tick maths unstripped:\n  `XAxis` takes its calendar-aligned auto path instead of an exact-interpolated pinned one;\n  `LiveXAxis` no longer throws a `RangeError` for `numTicks={Infinity}`, and shows its default 5\n  labels for `numTicks={NaN}` instead of 0; `BarValueAxis` shows its default ticks for\n  `numTicks={NaN}` or `numTicks={Infinity}` instead of an empty axis.\n\n`@elabs-ai/components-ui/definition`: `old-wins` alias rows already existed; what's new here is\n`AliasUse` (the second argument `onAlias` receives) gaining `newIgnored`, the `old-wins`\ncounterpart of the existing `oldIgnored` — true when the row is `old-wins` and both names were\ngiven, so the new value was the one dropped. (`numTicks`/`tickCount` above are its first user.)\n\n### Deprecated\n- `XAxis`, `YAxis`, `BarValueAxis`, `LiveXAxis` `numTicks` → `tickCount` (old-wins).\n- `XAxis` `orientation` → `position`.\n- `YAxis` `orientation` → `position`.",
+          "packages": ["charts", "ui"],
+          "components": [
+            {
+              "name": "YAxis",
+              "docsId": "charts-axes--docs"
+            }
+          ]
+        },
+        {
+          "id": "dbcc5a8",
+          "kind": "improved",
+          "lead": "Agent-native data grids and export: `AutoGrid` renders a DataGrid (or table) from one serialisable `DataGridSpec` (rows, optional column specs inferred with `inferColumnSpecs`, a saved view, grouping, totals) and joins the A2UI catalog as its `@elabs-ai/components-data` half (`DATA_A2UI_BINDINGS`, `DATA_A2UI_CATALOG_SCHEMA`; the published surface schema now includes it).",
+          "detail": "Saved views become versioned `GridState` documents (`serializeGridState`, `parseGridState` with migration and validation, `GRID_STATE_JSON_SCHEMA`). Real `.xlsx` export with no dependency (`toXlsx`, `tableToXlsx`; \"Export to Excel\" in the grid context menu, loaded on demand).",
+          "packages": ["ai", "cli", "data", "ui"],
+          "components": [
+            {
+              "name": "AutoGrid",
+              "docsId": "data-autogrid--docs"
+            }
+          ]
+        },
+        {
+          "id": "ad31773",
+          "kind": "improved",
+          "lead": "Candlestick charts now show a rise and a fall by shape as well as colour, four more chart families announce that they are loading, and every chart takes its reduced-motion setting from one place: the person's own motion setting from the theme, and otherwise the operating system's.",
+          "detail": "Reduced motion now stops every chart entrance it covers, and switching it off again never replays an entrance already shown.\n\n- `CandlestickChart`: a rising candle now draws a hollow body, an outline in the rising colour over the chart's own ground (`--chart-background`), and a falling candle a solid one, under every palette. An unchanged candle (open equals close) counts as rising. The outline is 2 px, or 1 px on a candle narrower than 4 px, so a candle 3 px wide keeps a 2 px hole; at 1 px or narrower there is no room for a hole, and only colour tells a rise from a fall. Wicks are unchanged, and a `bodyPatternPositive` you pass still fills rising bodies.\n- `CandlestickChart` at high decoration: only falling (solid) bodies take the series pattern; rising bodies stay hollow.\n- `LineChart`, `AreaChart`, `ComposedChart` and `BarChart` now announce “Loading chart…” (`charts.chart.loading`, localisable) to screen readers while loading, like every other chart family. Nothing new is shown on screen, and your own `loadingLabel` still replaces it.\n- `ParallelCoordinatesChart` takes a `messages` prop to override its built-in wording for one chart, like the other chart containers.\n- The person's own motion setting from the theme (`ThemeProvider`'s motion preference) now wins over the operating system's: “reduced” stops the animation even when the system allows motion, and “full” keeps it even when the system asks for less. This now covers the `FunnelChart` segment and label entrance, `Gauge` notches, `TreemapChart` transitions, `PieChart` slices, the `DrawPath` mark's draw-in, the loading label's shimmer, the loading grid's shimmer, the value-axis rescale on time-series charts, `CanvasLayer` marks, `Gantt` zoom and its bar and milestone entrances, and `DensityScatterChart`'s animated zoom. (`LineChart`'s own reveal already followed it.)\n- Under reduced motion, `Gauge` notches no longer stagger in and `FunnelChart` segments no longer grow in: both appear at rest at once.\n- `RadarChart` areas and `RingChart` rings now respect reduced motion: they appear whole, with no sweep, fade or stagger.\n- Switching reduced motion off again no longer replays an entrance a chart has already shown (`Gauge`, `FunnelChart`, `PieChart`, `RadarChart`, `RingChart`, `Gantt` and `DrawPath`); the setting applies to the next chart that mounts.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "CandlestickChart",
+              "docsId": "charts-candlestickchart--docs"
+            },
+            {
+              "name": "LineChart",
+              "docsId": "charts-linechart--docs"
+            },
+            {
+              "name": "AreaChart",
+              "docsId": "charts-areachart--docs"
+            },
+            {
+              "name": "ComposedChart",
+              "docsId": "charts-composedchart--docs"
+            },
+            {
+              "name": "BarChart",
+              "docsId": "charts-barchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "26cef85",
+          "kind": "improved",
+          "lead": "Charts now print every number and date in the locale of the surrounding `LocaleProvider`, and the words they show or announce come from the same message catalogue as the rest of the app.",
+          "detail": "Before, some labels, axis ticks and tooltips used the browser's own locale and fixed English text. Without a `LocaleProvider`, or under an English one, most charts print what they printed before; the last two items below list the outputs that change.\n\n- The ui message catalogue gains `charts.*` keys for chart words that used to be fixed English: empty-state text, tooltip row labels (Value, Share, Path, Members, IQR, Range, Records, Density, Period, Rank, Start, End, Before, After), the network and heatmap summaries, the heatmap colour key, the Sankey node value, the Bump chart's \"rank\" in datapoint names (`charts.bump.datapointRank`), the Gantt link announcements, and the chart frame's summary and footer words. `NetworkChart` and `ParallelCoordinatesChart` now read their empty-state text from the existing `charts.chart.emptyTitle` and `charts.chart.emptyMessage` keys. Pass German (or any) text for these keys to `LocaleProvider` `messages` to translate them.\n- `TreeChart`, `TreemapChart`, `NetworkChart`, `HeatmapChart`, `ChoroplethChart`, `SankeyChart`, `DistributionChart`, `BumpChart`, `WaterfallChart`, `DumbbellChart` and `Gantt` gain `messages`: replacement words for that one chart, keyed by the same `charts.*` keys. A word set here wins over the `LocaleProvider` for that chart only, including the shared parts it renders (datapoint-layer name, legend label, loading and fallback text, tree toggles, Gantt timeline and task list); a chart next to it is not affected. The loading text of `TreemapChart`, `TreeChart`, `SankeyChart`, `NetworkChart`, `ParallelCoordinatesChart` and `HeatmapChart` reads `charts.chart.loading` (\"Loading chart…\"), so both a chart's `messages` and the `LocaleProvider` reach it; `HeatmapChart` announced a fixed \"Loading\" before. `ChartLoadingLabel` rendered on its own still defaults to \"Loading\".\n- `PieChart`, `FunnelChart`, `BulletChart` and `RadarChart` gain `locale`, which formats that chart's numbers in the given locale instead of the provider's. `RadarChart` also gains `maxFractionDigits`. On `PieChart` and `RadarChart`, both settings now also reach the legend's value column; `ChartLegend` gains `locale` and `maxFractionDigits` for the same purpose. `PieChart`'s `locale` also reaches its centre value, through a new `locale` prop on `ChartStatFlow`.\n- Some English outputs change on purpose, so that one chart never mixes \"1K\" with \"800\" or \"1\" with \"0.20\". Every number on one axis, key or tooltip now shares one style:\n  - `WaterfallChart` bar labels, datapoint names and the tooltip's Value, Before and After rows print \"1,000\" beside smaller values instead of \"1K\".\n  - The `DistributionChart` value axis prints \"1,000\" instead of \"1K\" beside smaller ticks.\n  - The `DumbbellChart` value axis prints \"500 1,000 …\" instead of \"500 1K …\".\n  - `DensityScatterChart` axis ticks print \"0.00 0.20 … 1.00 1.20\" instead of \"0 0.20 … 1 1.2\".\n  - The `HeatmapChart` colour key in `legendLabels=\"ranges\"` mode prints \"900–1,200\" instead of \"900–1.2K\", and its screen-reader sentence follows. The default `\"endpoints\"` key is unchanged.\n  - The parallel-coordinates extremes follow the same rule.\n- A chart with no `LocaleProvider` above it, in a browser set to a language other than English, now prints English (US) dates and times where it used to print the browser's own: Date category names in datapoint names (for example \"Mar 9\"), the weekday date in a time-axis tooltip title, and `LiveXAxis` time labels. Wrap the app in a `LocaleProvider` with the user's locale to keep local formats.",
+          "packages": ["charts", "ui"],
+          "components": [
+            {
+              "name": "LocaleProvider",
+              "docsId": "foundations-localization--docs"
+            }
+          ]
+        },
+        {
+          "id": "6885bfe",
+          "kind": "improved",
+          "lead": "Every chart now follows the `interactions` you set on `ChartConfigProvider` or `ChartFrame`.",
+          "detail": "Before, only `ChartTooltip`, `ChartBrush` and the keyboard datapoint targets listened. The other charts kept their own tooltips, zoom and drag whatever the host said.\n\n- `passive: false` hides every hover tooltip. That now includes the heatmap, treemap, tree, network, sankey, choropleth, unit, bump, dumbbell, parallel-coordinates, distribution, density-scatter and Gantt tooltips, the canvas layer's hover, the `Sparkline` hover and keyboard readout (as if you had set `interactive={false}`), and any `ChartTooltipBox` you mount yourself.\n- `active: false` turns off direct manipulation. The navigator strip stays as a read-only overview with no handles, drag or wheel pan. Pinch, Ctrl/⌘-wheel and `+` / `−` / `0` zoom stop, and the zoom buttons are not shown. Pan and zoom stop on the density scatter, the choropleth and the tree (a zoomable tree also stops scrolling under the wheel, trackpad or touch), and so do the tree's minimap clicks, network node drag, Gantt bar drag, Gantt zoom, the Gantt keyboard moves, resizes and dependency links, Gantt column resizing, and the selection gestures (range, rectangle, lasso, radial).\n- `select: false` stops a click or Enter on the canvas layer from activating a point, stops the density scatter's zone tags from selecting, and stops the selection gestures from emitting.\n\nNew: `useChartInteractionPolicy()` returns the resolved switches, `{ passive, active, select, edit }`, so your own chart parts can follow the same policy.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "ChartFrame",
+              "docsId": "charts-chartframe--docs"
+            }
+          ]
+        },
+        {
+          "id": "46e4426",
+          "kind": "improved",
+          "lead": "Four charts take their own words through `messages` now, and `Sparkline` takes its accessible name through `accessibleLabel`, the same names every other chart uses.",
+          "detail": "Before, `labels` meant a bag of words on these four and value labels on Pie, Ring and Waterfall, and `Sparkline` alone called its accessible name `label`. The old names keep working, unchanged, until 7.0.0.\n\n- `BulletChart`, `Gauge`, `Sparkline` and `DensityScatterChart` gain `messages`. It takes the same object `labels` took, with the same keys (`value`, `target`, `comparative`, `baseline`, `band`, `outside`, …).\n- On `BulletChart`, `Gauge` and `DensityScatterChart`, `messages` also takes the chart's own words from the message catalogue, keyed by their `charts.*` keys, for that chart only. Examples: `charts.bulletChart.valueOfTarget` in the bullet's accessible name, `charts.gauge.defaultLabel` under the gauge's value, and the density plot's legend and loading text. A catalogue key always starts with `charts.`, so it never collides with a word-bag key. `Sparkline` prints no catalogue words, so only its word-bag keys apply.\n- `Sparkline` gains `accessibleLabel` and `accessibleDescription`. The description is read after the name, from a visually hidden element, as on the other charts.\n- The A2UI catalogue lists `Sparkline`'s `accessibleLabel` and `accessibleDescription` and still accepts `label`. A stored surface that sends `label` renders as before, with no warning.\n\n### Deprecated\n- `BulletChart` `labels` → `messages`. Removed in 7.0.0.\n- `Gauge` `labels` → `messages`. Removed in 7.0.0.\n- `Sparkline` `labels` → `messages`. Removed in 7.0.0.\n- `DensityScatterChart` `labels` → `messages`. Removed in 7.0.0.\n- `Sparkline` `label` → `accessibleLabel`. Removed in 7.0.0.\n\nEach old name logs one development warning per page and is ignored when the new name is also set. The `./test` double accepts both names and stays silent unless `configureChartTestDouble({ deprecatedProps })` says otherwise.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "Sparkline",
+              "docsId": "charts-sparkline--docs"
+            }
+          ]
+        },
+        {
+          "id": "806d476",
+          "kind": "improved",
+          "lead": "The A2UI catalog (`brand-ui a2ui catalog`, `<A2uiSurface>`) now describes every chart prop from the same source as the rest of the docs, instead of falling back to `any` for anything shaped `Responsive<T>` or an unresolvable enum alias.",
+          "detail": "`AutoChart`'s `plotHeight` (and every other responsive chart prop the catalog covers) now carries a real schema — a number, `{ aspect }`, or the per-breakpoint `{ base, medium?, narrow? }` object — built from the same ADR 0042 definitions snapshot the docs read, not a hand-authored map. Props whose only enum values lived behind an alias (`BulletChart.palette`, `BulletChart.status`) now list them; a prop with a real default (`Sparkline.variant`, `Gauge.totalNotches`, `MetricGrid.columns`, …) carries it too.\n\nEvery `Responsive<T>` prop in the published schema (`@elabs-ai/components-ai/a2ui/schema.json`) is now a JSON Schema `anyOf` of closed alternatives — the plain value shape, or `{ base, medium?, narrow? }` with `properties`/`required`/`additionalProperties: false` — so an agent-emitted value that matches none of them (a bare string, an unrelated object) is rejected and a value that matches one is accepted, even when another alternative in the set is also an object.\n\n`A2uiValidation` gains an optional `warnings?: A2uiError[]` field. `errors` keeps its original meaning exactly — blocking issues only, `errors.length === 0` ⇔ `ok: true` — so nothing that only ever checked `.ok`/`.errors` changes behavior. `validateA2uiSurface` itself always sets `warnings` (empty array when there are none); the field is typed optional only so code that constructs an `A2uiValidation` itself (a typed test double, a wrapper) doesn't break on the new key — read it directly off a real validation result, or with `?? []` elsewhere. A host asserting a full validation result with `toEqual({ ok, spec, errors })` will now see the extra `warnings` key too. A deprecated prop name (`AutoChart.height`, `Sparkline.label`, …) still validates and still renders; it now reports through `warnings` instead of being silently dropped from feedback. `brand-ui a2ui validate` prints warnings in their own section and still exits 0 for a surface that only has them.\n\n`catalog.source.json`'s `AutoChart` prose now documents `geo`, `match` and `scale` — the fields a `type: \"choropleth\"` spec actually needs — alongside the chart-type list it was already in.",
+          "packages": ["ai", "charts", "cli", "data"],
+          "components": [
+            {
+              "name": "A2uiSurface",
+              "docsId": "ai-a2ui-agent-ops--docs"
+            }
+          ]
+        },
+        {
+          "id": "7e18ba1",
+          "kind": "improved",
+          "lead": "The cartesian charts — `LineChart`, `AreaChart`, `ComposedChart`, `BarChart`, `ScatterChart`, `CandlestickChart`, `LiveLineChart` and `WaterfallChart` — now share one set of sizing, loading, legend, tooltip and value-format props, and take their defaults from one place.",
+          "detail": "With no new props set, every chart except `LiveLineChart` inside a `ChartFrame` or host draws exactly as before (see below).\n\n- `ScatterChart`, `CandlestickChart`, `LiveLineChart` and `WaterfallChart` gain `status`. `status=\"loading\"` shows a skeleton in the plot box the chart will fill, with one polite \"Loading chart…\" message, so nothing moves when the data arrives. The default is `\"ready\"`.\n- `LiveLineChart` gains `plotHeight`: pixels, `{ aspect }`, or a value per breakpoint, and a caller's `style.height` still wins. Standalone it stays 300 px. Inside a host or a `ChartFrame`, a live line chart now follows the frame's plot height, or fills a tile, like every other cartesian chart. A `ChartFrame` with no plot height of its own no longer holds its 260 px body around a live line chart: the frame is as tall as the chart's 300 px plot plus its title and footer.\n- `margin` on all eight charts also takes a single number for every side, beside the per-side object it took before.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "LineChart",
+              "docsId": "charts-linechart--docs"
+            },
+            {
+              "name": "AreaChart",
+              "docsId": "charts-areachart--docs"
+            },
+            {
+              "name": "ComposedChart",
+              "docsId": "charts-composedchart--docs"
+            },
+            {
+              "name": "BarChart",
+              "docsId": "charts-barchart--docs"
+            },
+            {
+              "name": "ScatterChart",
+              "docsId": "charts-scatterchart--docs"
+            },
+            {
+              "name": "CandlestickChart",
+              "docsId": "charts-candlestickchart--docs"
+            },
+            {
+              "name": "LiveLineChart",
+              "docsId": "charts-livelinechart--docs"
+            },
+            {
+              "name": "WaterfallChart",
+              "docsId": "charts-waterfallchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "fb6a14e",
+          "kind": "improved",
+          "lead": "The Pages templates now stand on real components instead of hand-rolled markup.",
+          "detail": "- **`SiteShell`** (new, `Layout/SiteShell`): the website counterpart to `AppShell` — skip link, `SiteShellHeader` (sticky by default; `asChild` for a navbar that renders its own `<header>`), `SiteShellMain` (the skip target) and `SiteShellFooter`. The `site-frame` block is built on it, so every page template gets a pinned header.\n- **`TableOfContents`** + **`useScrollSpy`** (new, `Navigation/TableOfContents`): the “On this page” list. Follows the reader’s scroll position (last heading past the reading line; last entry once the document is scrolled to its end), one accent marker that slides between entries, smooth-scroll on click with the hash updated and focus handed to the section; `activeId` for a controlled list, `title={null}` to drop the eyebrow, `offset` to match your sticky chrome. Localized via `ui.tableOfContents.title`.\n- **`Timeline`** grows a `variant=\"plain\"` (a chronology with no status vocabulary; `current` marks the step you are on, `aria-current=\"step\"`), an `orientation` (`vertical` | `horizontal` | `responsive` — horizontal once the container passes `@3xl`), a `label` slot (a date, a version) that becomes a left column from `@2xl` (`--timeline-label-width`), and per-item `nodeSize` / `node` for a custom marker. The root and items now carry `data-slot=\"timeline\"` / `timeline-item`. The `about-story-01` milestones and the `changelog-01` release rail are built on it.\n- **`Tabs`** grows a `variant=\"rail\"` for `TabsList` / `TabsTrigger`: a vertical list of full-width triggers with an accent rail on the active one, for feature tabs and settings-style side navigation (`orientation=\"vertical\"` on the root). Used by `marketing-features-03`.\n- **`Avatar`**: new `AvatarGroup` (overlapping stack with an overflow count), `AvatarFallback` takes a `name` and derives the initials, and `initialsOf()` is exported so consumers stop writing their own.\n- **`Carousel`**: new `CarouselDots` (localized via `ui.carousel.dots` / `ui.carousel.goToSlide`) and `useCarouselPosition()` for a custom position indicator.\n- **`TagInput`**: `normalize`, `addOnBlur`, `renderTag`, `tagVariant`, `inputMode` and `aria-describedby` pass-through, so an email list can validate and tint each address.\n- `NavUser` uses `AvatarFallback name` instead of its own initials rule.\n- **`@elabs-ai/components-marketing`**: `LogoStrip` grows `layout=\"marquee\"` (`marqueeSeconds`, pauses on hover/focus and under reduced motion, play/pause control with `labels`) and `muted` for greyscale logos; `lucide-react` is now a dependency of the package.\n- `@elabs-ai/components-editor`: the markdown-outline TOC is now `MarkdownTableOfContents`; `TableOfContents` stays as a deprecated alias so nothing breaks.",
+          "packages": ["editor", "marketing", "ui"],
+          "components": [
+            {
+              "name": "Avatar",
+              "docsId": "display-avatar--docs"
+            },
+            {
+              "name": "TagInput",
+              "docsId": "forms-taginput--docs"
+            }
+          ]
+        },
+        {
+          "id": "e5fee4f",
+          "kind": "improved",
+          "lead": "`brand-ui docs` now lists the props a component inherits, not only the ones it declares itself.",
+          "detail": "When a component's props extend another brand-ui type, such as a chart's selection, navigator or accessibility props, those props appear under their own \"props (inherited)\" heading, each with the name of the type it comes from. Before, only the base type's name was shown, so props like `LineChart`'s `window`, `zoom` and `selectionToolbar` were missing from the docs. Props inherited from React or DOM types, and from other libraries, are still named in the `extends` line only.\n\nChart props now also show their default value and, when a prop is deprecated, the version it was deprecated in, what to use instead and the version that removes it. For example, `brand-ui docs WaterfallChart` marks `height` as deprecated in favour of `plotHeight`. The MCP `docs` tool shows the same, and the `brand-ui.manifest.json` shipped with the CLI carries these props and fields.\n\nThe short `--brief` card still lists only the props a component declares itself.",
+          "packages": ["cli"],
+          "components": []
+        },
+        {
+          "id": "382acd3",
+          "kind": "improved",
+          "lead": "`brand-ui scaffold` and `brand-ui create` now put the app in one of the library's own app shells.",
+          "detail": "A new `shell` field in the app-spec (`flagship` — the default — · `dashboard` · `mail` · `double-sided` · `minimal`) names one of the five Storybook `Layout/App Shell` entries; the CLI copies that registry block into `src/components/<block>/` (copy-own, as `npx shadcn add` would) and rewrites `src/App.tsx` so the archetype screen renders inside it, with the block's own dependencies added to `package.json`, the `@source` lines and the install handoff. Before, every scaffolded app shipped in the bare `SidebarProvider` + `Sidebar` + `SidebarInset` frame the archetype stories use as a stand-in — a plain rail and a one-word header — because nothing in the flow ever asked. `create` takes `--shell <id>`; `minimal` keeps the old bare frame as an explicit choice. The `brand-ui-new-app` and `brand-ui-migrate` skills now ask the app-shell question (catalog: `skills/brand-ui-new-app/reference/app-shells.md`), and the three demo shells (`sidebar-02`, `sidebar-04`, `sidebar-05`) gained a `children` slot so a real screen can replace their demo content.",
+          "packages": ["cli"],
+          "components": []
+        },
+        {
+          "id": "30b1cc9",
+          "kind": "improved",
+          "lead": "`legend={{ values: true }}` now prints real numbers.",
+          "detail": "Before, every entry showed 0. What the number means depends on the chart. `BarChart`, `RadarChart` and `DumbbellChart` show each series' total. `LineChart`, `AreaChart` and `ComposedChart` show each series' last value inside the visible window, and it updates as you move the navigator, zoom or set `xDomain`. `PieChart` shows each slice's value, `TreemapChart` each group's total, and `FunnelChart` the first stage. `ScatterChart` and `DensityScatterChart` show how many points each entry covers.\n\nValues use the chart's own number format: the `valueFormat` of the value axis each series is drawn on, or the chart's `valueFormat` or `formatValue`. When a chart's series sit on two value axes with different formats, such as currency on the left and percent on the right, the legend prints plain numbers so no series shows the other axis' unit. An entry with no number of its own, such as a bar overlay or a computed trend line, leaves its value blank instead of showing 0. A faceted `AutoChart` also leaves the shared legend's values blank for now, instead of showing 0.\n\n`ChartLegendEntry` has a new optional `value` field. `ChartLegend` leaves the value blank for an item whose `value` is `NaN`, and a progress-style item with a `NaN` value draws an empty bar with no percentage.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "a9f4532",
+          "kind": "improved",
+          "lead": "An expanded chart now fills the expand dialog.",
+          "detail": "`ChartFrame`'s expand view used to draw the chart at the size it was given inline — its own `plotHeight`, or 2 : 1 of the pane's width — leaving much of the pane empty. The chart now takes the pane's full height, over its own `plotHeight`.\n\nNew host setting: `ChartConfigProvider value={{ plotHeight }}` forces the plot height of every chart inside it — a px number, `{ aspect }`, or `\"fill\"` (the full height of a parent whose height is definite; where the parent has no height of its own, the chart keeps its own size). It overrides each chart's own `plotHeight`/`aspectRatio`; a fixed `size` on a pie, ring or radar still wins. Nested providers inherit it unless they set their own. New type: `ChartHostPlotHeight`.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "ab266a2",
+          "kind": "improved",
+          "lead": "Every chart family except `Gantt` now takes the same `palette` prop (`\"categorical\"`, `\"sequential\"`, `\"diverging\"`, `\"mono\"` or `\"accent\"`), and the colours it names come from one place.",
+          "detail": "With no `palette` set, every chart draws the colours it drew before; the one exception is the `BarChart` colour-key boundary described below.\n\n- `LineChart`, `AreaChart`, `ComposedChart`, `ScatterChart`, `LiveLineChart`, `PieChart`, `RingChart`, `RadarChart`, `SankeyChart`, `ChoroplethChart`, `DensityScatterChart`, `BulletChart`, `FunnelChart`, `CandlestickChart` and `WaterfallChart` gain `palette`. On a series chart it colours each series that has no colour of its own, in order; a series with its own `stroke` or `fill` keeps it. `LineChart` and `AreaChart` keep their single lead-line colour when `palette` is unset.\n- On `CandlestickChart` and `WaterfallChart`, `palette=\"diverging\"` draws gains and losses with the two ends of the diverging ramp; any other palette uses its first two colours. On `CandlestickChart` this includes the patterns its candles get at high decoration. An explicit `positiveFill` or `negativeFill` on `WaterfallChart` still wins.\n- `chartCssVars` gains `signPositive` and `signNegative`, the colours of a gain and a loss. They point at the two ends of the existing diverging ramp, so no new token is needed. The two share one lightness, so a chart using them needs a second cue beside colour, such as an arrow's direction.\n- On a `BarChart` with a numeric `colorBy`, a value that lies exactly on a colour-key boundary now falls into the upper bucket, the same as on `ScatterChart`. Before, some such values fell one bucket lower.\n- `resolveColorBy` takes an optional third argument, `ResolveColorByOptions`, and its result now also carries the colour-key `items` beside `legend`. Called with two arguments it behaves exactly as before. `ResolveColorByOptions` and `ResolvedColorBy` are exported.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "17dec10",
+          "kind": "improved",
+          "lead": "Flow nodes and edges now share one tone vocabulary, one card and one set of edge defaults.",
+          "detail": "**Tones.** A node's `tone` now takes the same values as `StatusBadge`: `neutral`, `info`, `success`, `warning` and `destructive`. `info` is new. A separate `emphasis: \"featured\"` marks a node as highlighted with a star, which is what `tone: \"accent\"` meant. `FlowNode`, `FlowGroupNode` and `useFlowGroups`' `groupNodes`/`groupSelection` take both. The old values still work until 7.0.0: `tone: \"accent\"` renders as `emphasis: \"featured\"` and `tone: \"default\"` as `tone: \"neutral\"`, each with a one-time console warning. `FlowGroupTone` is deprecated in favour of `FlowToneInput`.\n\n**Building custom nodes.** New `FlowNodeCard` (the node box with the tone border, the selection ring and the keyboard focus outline), `FlowPort` (a connector dot whose id follows `in:<port>` / `out:<port>` via `flowPortId`), `FlowToneIndicator` (the tone glyph, the featured star and their screen-reader names) and `flowToneVariants` (the tone classes, for your own markup). `FlowNodeBaseData`, `FLOW_NODE_TYPE` and `FLOW_EDGE_TYPE` name the shared data fields and the built-in type keys.\n\n**Edges.** Every built-in edge now shows selection the same way: the line turns the ring colour and gets 1.5px thicker. Before, only the weighted and self-loop edges did. `FlowEdgePath` takes `selected`, and its `stroke`/`strokeWidth` are now optional; the defaults live in `FLOW_EDGE_DEFAULTS`. New `FlowEdgeLabel` places HTML on an edge. `FloatingEdgeData` is renamed `FlowFloatingEdgeData` (the old name stays until 7.0.0). New `BrandFlowEdge`, `BrandFlowSmartEdge`, `BrandFlowFloatingEdge` and `FlowWeightedEdgeBaseData` types.\n\n**Placeholder node.** `FlowPlaceholderNode` reads `data.title`. `data.label` still works until 7.0.0, with a one-time warning.\n\n**Translation.** The zoom buttons, the group expand/collapse and child-count text, the placeholder's \"Add node\", and the default names of the button, self-loop and back edges can now be translated through `LocaleProvider`. The English text is unchanged.\n\n**Smaller fixes.** Group nodes no longer redraw on every change elsewhere on the canvas, and they now show the keyboard focus outline. `FlowGroupNode`, `FlowPlaceholderNode`, `CanvasShell`, `InspectorPanel`, `Legend`, `ZoomControls` and `HelperLines` carry a `data-slot` on their root. The scale `Legend` uses the standard focus ring, and the categorical `Legend`'s item labels use the `meta` type role (same size, medium weight).",
+          "packages": ["flow"],
+          "components": []
+        },
+        {
+          "id": "8cdcd91",
+          "kind": "improved",
+          "lead": "Heatmaps, colour-scale legends and waterfalls now draw in the active theme's own chart colours.",
+          "detail": "The sequential ramp (`--chart-seq-1` … `-7`) takes the hue of each theme's lead series colour (`--chart-1`), so a heatmap, calendar, treemap or choropleth reads in the same colour as that theme's bars and lines. In the default light and dark themes it moves from muted blue to the brand lime. The lightness steps are unchanged, so every contrast and spacing guarantee still holds. Downloadable theme families whose ramp did not match their lead colour were re-derived the same way.\n\n`WaterfallChart` now paints rises in `--chart-1` and falls in `--chart-2`, the same pair a two-series `BarChart` uses. Totals stay on `--chart-foreground`. Pass `positiveFill=\"var(--chart-seq-6)\"` and `negativeFill=\"var(--chart-seq-3)\"` to keep the previous look.",
+          "packages": ["charts", "tokens"],
+          "components": []
+        },
+        {
+          "id": "cd937fe",
+          "kind": "improved",
+          "lead": "The CLI package now ships the chart descriptions as plain JSON, in `lib/definitions.generated.json`.",
+          "detail": "For every chart, chart part (axes, grid, series marks, reference line) and card-like surface in `@elabs-ai/components-charts`, the file lists every prop, the values it accepts, its default, and the data the chart binds to. It also carries the chart's own documentation: its summary, the kinds of data it suits and when to pick another chart instead. The file is keyed by package name, so other packages can add their components to the same file later. The CLI reads it as JSON and needs no TypeScript or bundler at run time.\n\nThe package also ships `lib/chart-codemod-map.generated.json`, the list of renamed chart props in the shape `brand-ui codemod <map.json>` reads. It is empty for now; it fills in as chart props are renamed ahead of 7.0.0.\n\nNo command's output changes yet.",
+          "packages": ["cli"],
+          "components": []
+        },
+        {
+          "id": "71004b1",
+          "kind": "improved",
+          "lead": "Internal only: eight charts now each have one written-down description: `LineChart`, `AreaChart`, `ComposedChart`, `BarChart`, `ScatterChart`, `CandlestickChart`, `LiveLineChart` and `WaterfallChart`.",
+          "detail": "Their axis, grid, series and reference-line parts have one too. A description lists every prop the component takes, the values each accepts, a short explanation, and the defaults the component already uses. A test renders each chart and part with its defaults passed in and with none, and the two come out identical. Another test checks that each description agrees with the checks the package's test double already runs. No chart reads these descriptions yet, nothing new is exported from the package, and every chart renders and behaves exactly as before. They are groundwork for building charts from a spec, forms and agent catalogs from one source in a later release.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "LineChart",
+              "docsId": "charts-linechart--docs"
+            },
+            {
+              "name": "AreaChart",
+              "docsId": "charts-areachart--docs"
+            },
+            {
+              "name": "ComposedChart",
+              "docsId": "charts-composedchart--docs"
+            },
+            {
+              "name": "BarChart",
+              "docsId": "charts-barchart--docs"
+            },
+            {
+              "name": "ScatterChart",
+              "docsId": "charts-scatterchart--docs"
+            },
+            {
+              "name": "CandlestickChart",
+              "docsId": "charts-candlestickchart--docs"
+            },
+            {
+              "name": "LiveLineChart",
+              "docsId": "charts-livelinechart--docs"
+            },
+            {
+              "name": "WaterfallChart",
+              "docsId": "charts-waterfallchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "d72c650",
+          "kind": "improved",
+          "lead": "Internal only: the remaining 18 charts (`PieChart`, `RingChart`, `FunnelChart`, `RadarChart`, `UnitChart`, `BulletChart`, `TreemapChart`, `TreeChart`, `SankeyChart`, `NetworkChart`, `ParallelCoordinatesChart`, `ChoroplethChart`, `HeatmapChart`, `Gantt`, `DistributionChart`, `DensityScatterChart`, `DumbbellChart`, `BumpChart`) and the four card-like surfaces (`Gauge`, `Sparkline`, `ChartCard`, `MetricGrid`) now each have the same written-down description the first eight charts got in the previous release: every prop, its accepted values, a short explanation and the default already in use.",
+          "detail": "Every chart and part in the package is now covered this way. No chart reads these descriptions yet, nothing new is exported from the package, and every chart and surface renders and behaves exactly as before. Groundwork for building charts from a spec, forms and agent catalogs from one source in a later release.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "PieChart",
+              "docsId": "charts-piechart--docs"
+            },
+            {
+              "name": "RingChart",
+              "docsId": "charts-ringchart--docs"
+            },
+            {
+              "name": "FunnelChart",
+              "docsId": "charts-funnelchart--docs"
+            },
+            {
+              "name": "RadarChart",
+              "docsId": "charts-radarchart--docs"
+            },
+            {
+              "name": "UnitChart",
+              "docsId": "charts-unitchart--docs"
+            },
+            {
+              "name": "BulletChart",
+              "docsId": "charts-bulletchart--docs"
+            },
+            {
+              "name": "TreemapChart",
+              "docsId": "charts-treemapchart--docs"
+            },
+            {
+              "name": "TreeChart",
+              "docsId": "charts-treechart--docs"
+            },
+            {
+              "name": "SankeyChart",
+              "docsId": "charts-sankeychart--docs"
+            },
+            {
+              "name": "NetworkChart",
+              "docsId": "charts-networkchart--docs"
+            },
+            {
+              "name": "ParallelCoordinatesChart",
+              "docsId": "charts-parallelcoordinateschart--docs"
+            },
+            {
+              "name": "ChoroplethChart",
+              "docsId": "charts-choroplethchart--docs"
+            },
+            {
+              "name": "HeatmapChart",
+              "docsId": "charts-heatmapchart--docs"
+            },
+            {
+              "name": "Gantt",
+              "docsId": "charts-gantt--docs"
+            },
+            {
+              "name": "DistributionChart",
+              "docsId": "charts-distributionchart--docs"
+            },
+            {
+              "name": "DensityScatterChart",
+              "docsId": "charts-densityscatterchart--docs"
+            },
+            {
+              "name": "DumbbellChart",
+              "docsId": "charts-dumbbellchart--docs"
+            },
+            {
+              "name": "BumpChart",
+              "docsId": "charts-bumpchart--docs"
+            },
+            {
+              "name": "Gauge",
+              "docsId": "charts-gauge--docs"
+            },
+            {
+              "name": "Sparkline",
+              "docsId": "charts-sparkline--docs"
+            },
+            {
+              "name": "ChartCard",
+              "docsId": "charts-chartcard--docs"
+            },
+            {
+              "name": "MetricGrid",
+              "docsId": "charts-metricgrid--docs"
+            }
+          ]
+        },
+        {
+          "id": "ae26cf6",
+          "kind": "improved",
+          "lead": "Internal only: the package now holds one shared description of each family of chart props — motion, plot size, legend, tooltip, palette, value formatting, loading and empty state, data labels, axis, series, reference lines and messages — plus the existing interaction, selection, navigator, selection-gesture and analytics prop sets.",
+          "detail": "Each description records the props' names, the values they accept, a short explanation, and a default only where the charts already share one value (a chart with a different value keeps its own). No chart uses these descriptions yet, nothing is exported from the package, and every chart renders and behaves exactly as before. They are the groundwork for describing each chart kind in one place in a later release.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "a2ac71c",
+          "kind": "improved",
+          "lead": "Internal only: the plain values behind a few chart props — `Responsive<T>` and the default plot height, `Margin`, `ChartInteractions`, `ChartA11yProps`, the container legend config, and the selection outline/dash constants — now live in their own dependency-free files instead of inside the React modules that used to own them.",
+          "detail": "Every existing import path keeps working unchanged, and the package's exports are unchanged (verified by diffing the built `.d.ts` before and after).\n\nThe dev-only \"once per key\" console warning (`warnChartOnce`) now shares its dedupe set with the rest of the design system instead of keeping its own; each chart's warning key is namespaced so it can never collide with a warning from another package.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "81e84ca",
+          "kind": "fixed",
+          "lead": "`CanvasShell`: a static canvas (controlled `nodes`, no `onNodesChange`) now keeps React Flow's own node selection, so Enter/Space on a focused node selects it exactly like a click and `onSelectionChange` fires for both; every node without an `ariaLabel` is named from its visible title (`data.title`) instead of rendering as an unnamed `role=\"group\"`.",
+          "detail": "",
+          "packages": ["flow"],
+          "components": [
+            {
+              "name": "CanvasShell",
+              "docsId": "flow-canvasshell--docs"
+            }
+          ]
+        },
+        {
+          "id": "52a8452",
+          "kind": "fixed",
+          "lead": "`CodeEditor` now hides Monaco's `iPadShowKeyboard` touch-keyboard proxy `<textarea>` from the accessibility tree (`aria-hidden` + `tabindex=\"-1\"`) instead of leaving it exposed with no accessible name, fixing a critical axe `label` violation on every touch-device visitor.",
+          "detail": "The Monaco theme bridge's inactive line-number color now clears 4.5:1 AA contrast against the editor background in every theme (previously ~2.5:1 in light, ~3.4:1 in dark at a flat 60%-alpha `muted-foreground`), so leaving line numbers on no longer fails text contrast.\n\nThe dimmed final-line-number color (`editorLineNumber.dimmedForeground`, used whenever a file ends in a newline under Monaco's `renderFinalNewline: \"dimmed\"` default) now reuses that same AA-clamped color instead of Monaco's unset-key fallback, which re-dimmed it by another 40% alpha and dropped it back under 4.5:1.",
+          "packages": ["editor"],
+          "components": [
+            {
+              "name": "CodeEditor",
+              "docsId": "editor-codeeditor--docs"
+            }
+          ]
+        },
+        {
+          "id": "8f34fc8",
+          "kind": "fixed",
+          "lead": "`CommandChip`'s root element now renders `role=\"group\"`, so a consumer-supplied `aria-label` attaches validly instead of tripping axe's `aria-prohibited-attr` rule on the implicit `generic` role of a bare `<div>`.",
+          "detail": "Its host-picker menu now opens with `modal={false}`, so it no longer `aria-hide`s the rest of the page (nav, hero CTAs, footer, …) while open, fixing a WCAG 4.1.2 mismatch and the related Storybook axe flake on `display-commandchip--switch-host`.",
+          "packages": ["ui"],
+          "components": [
+            {
+              "name": "CommandChip",
+              "docsId": "display-commandchip--docs"
+            }
+          ]
+        },
+        {
+          "id": "75f62c2",
+          "kind": "fixed",
+          "lead": "`DumbbellChart` `variant=\"arrow\"`: a row's delta label now sits above its own arrow head, its bottom edge derived from the head's width, so a short row's label never paints over the head at narrow widths (#547).",
+          "detail": "- `PieSlice`: under reduced motion the entrance skips the per-slice stagger and the sweep, so every slice mounts whole instead of taking about a second (#549). Fixed a regression this introduced: the hover/focus glow (`drop-shadow`) stopped updating once the entrance became effectively instant, because Motion only reliably re-applies a `style` value that is also part of the `animate` target — the glow now moves through `animate`/`transition` on every slice render path (mount-complete, in-flight entrance, and the non-animated `animate={false}` slice), so it updates on every hover/focus change regardless of motion preference.\n- `Scatter`: the default animated point path now carries `data-slot=\"scatter-point\"` and `data-index` on each point, like the static path; `SeriesMarkers` gains an opt-in `pointSlot` so line/area markers stay unnamed (#549).",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "DumbbellChart",
+              "docsId": "charts-dumbbellchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "29e9388",
+          "kind": "fixed",
+          "lead": "`GatesBand`'s own heading now steps down to `text-subtitle` instead of matching a hosting section's `text-title` h2 one-for-one, which read as a flat hierarchy on the home page's \"One token system\" band.",
+          "detail": "`GatesBand`'s group label now uses the `text-eyebrow` role instead of a hand-rolled `text-caption font-medium uppercase` combination.",
+          "packages": ["marketing"],
+          "components": [
+            {
+              "name": "GatesBand",
+              "docsId": "marketing-gatesband--docs"
+            }
+          ]
+        },
+        {
+          "id": "12955fb",
+          "kind": "fixed",
+          "lead": "`InstallTabs`' Prompt tab \"Copy prompt\" button now carries an always-mounted `role=\"status\" aria-live=\"polite\"` region next to its visible label, both driven from the same successful-copy state, so a screen-reader user is told the copy worked — previously nothing announced it, mirroring the pattern `CommandChip` already used.",
+          "detail": "",
+          "packages": ["ui"],
+          "components": [
+            {
+              "name": "InstallTabs",
+              "docsId": "display-installtabs--docs"
+            },
+            {
+              "name": "CommandChip",
+              "docsId": "display-commandchip--docs"
+            }
+          ]
+        },
+        {
+          "id": "5c8f488",
+          "kind": "fixed",
+          "lead": "`IntegrationMatrix` and `CommandChip` accessibility and visual fixes.",
+          "detail": "- Every row's copy button in `IntegrationMatrix` now gets its own accessible name (the row's action label appended to `CommandChip`'s copy label), instead of every row sharing the identical \"Copy command\" name.\n- `IntegrationMatrix`'s rows now expose `role=\"list\"`/`\"listitem\"` with per-cell `sr-only` column labels, so assistive tech gets a row/column association for Unit / Gives you / Actions.\n- The routine step's explanation now opens from a real button via a Popover (not a hover-only Tooltip on a non-interactive span), so it's reachable on tap.\n- `IntegrationMatrix`'s data-row divider now uses the strong border rung (`border-border-strong`), matching the header row, since it's the only cue separating same-surface rows.\n- `CommandChip`'s command text and `IntegrationMatrix`'s routine-step tokens now carry `translate=\"no\"`, so browser page-translation can't mangle a command before it's copied.",
+          "packages": ["ui"],
+          "components": [
+            {
+              "name": "IntegrationMatrix",
+              "docsId": "display-integrationmatrix--docs"
+            },
+            {
+              "name": "CommandChip",
+              "docsId": "display-commandchip--docs"
+            }
+          ]
+        },
+        {
+          "id": "1f69091",
+          "kind": "fixed",
+          "lead": "`LineChart`/`AreaChart`'s `focusOnHover` (RM-112) spotlight/dim now has a keyboard path with no `legend` set at all — the chart's own default configuration.",
+          "detail": "A new `SeriesFocusTargets` layer mounts one invisible-until-focused button per series (a positioned sibling of the chart's own `aria-hidden` `<svg>`, in the spirit of `ChartDatapointLayer`) whenever the container legend isn't actually painting; focusing one spotlights that series exactly like hovering it does. Because it reads `focusOnHover` from the shared `ChartSeriesModeProvider` context, a standalone `<ChartTooltip focus>` (RM-119, with no container `focusOnHover` or `legend`) gets the same keyboard path too, with no changes to `ChartTooltip` itself.\n\n`LegendItem` (the standalone `Legend`/`LegendItem` compound, e.g. `ProfitLossLegend`) also\nnow renders a real, focusable `<button>` with `onFocus`/`onBlur` mirroring its existing\n`onMouseEnter`/`onMouseLeave`, so a keyboard user reaches the same spotlight/dim state\nthrough an opted-in legend too.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "LineChart",
+              "docsId": "charts-linechart--docs"
+            },
+            {
+              "name": "AreaChart",
+              "docsId": "charts-areachart--docs"
+            }
+          ]
+        },
+        {
+          "id": "4ffa9fa",
+          "kind": "fixed",
+          "lead": "`MapGeoJSON`'s `fillPaint`/`linePaint` (and their hover/selected variants) now resolve a semantic token colour — `var(--chart-1)` or the bare `--chart-1` form — to a concrete colour before handing it to MapLibre's WebGL paint, the same way the component's own theme-aware defaults already did.",
+          "detail": "Previously a token reference passed in one of these props reached MapLibre's paint validator unresolved (WebGL cannot read CSS custom properties) and was silently rejected, so a token-coloured line or fill layer failed to draw.",
+          "packages": ["maps"],
+          "components": [
+            {
+              "name": "MapGeoJSON",
+              "docsId": "maps-mapgeojson--docs"
+            }
+          ]
+        },
+        {
+          "id": "b4b1840",
+          "kind": "fixed",
+          "lead": "`MetricGrid` now fills the width it is given inside a centered or flex parent.",
+          "detail": "Before, the grid's container-query wrapper had no width of its own there, so the whole grid collapsed to 0 px wide and its tiles and charts drew nothing. The published Storybook showed this on five MetricGrid stories.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "MetricGrid",
+              "docsId": "charts-metricgrid--docs"
+            }
+          ]
+        },
+        {
+          "id": "e667eb2",
+          "kind": "fixed",
+          "lead": "`SpecPlayground`'s click-to-line now locates a line for Chromium's position-free `JSON.parse` errors too (\"Unexpected token …\" and \"Unexpected end of JSON input\"), not just messages that carry a `line`/`position`.",
+          "detail": "Its error-list id now falls back to `useId()` instead of a shared literal, so two `id`-less instances on the same page no longer collide, and the last-valid spec it keeps on screen while the current text is invalid is no longer written to a ref during render.",
+          "packages": ["ui"],
+          "components": [
+            {
+              "name": "SpecPlayground",
+              "docsId": "display-specplayground--docs"
+            }
+          ]
+        },
+        {
+          "id": "7737be6",
+          "kind": "fixed",
+          "lead": "`TokenSpotlight`'s match outline is now drawn with the compound ring (`--ring-contour` outline plus `--ring` box-shadow) instead of a single `--ring` outline, so the mark clears contrast in every theme instead of measuring as low as ~1.35:1.",
+          "detail": "Each chip's accessible name is now just its label (e.g. \"Primary\"), never led by the resolved colour value. The resolved value moved to the chip's own `aria-describedby`, and the repeated hint sentence is now given once, as the chip row's own description, instead of being duplicated inside every chip.",
+          "packages": ["ui"],
+          "components": [
+            {
+              "name": "TokenSpotlight",
+              "docsId": "display-tokenspotlight--docs"
+            }
+          ]
+        },
+        {
+          "id": "961ee48",
+          "kind": "fixed",
+          "lead": "`Tool`'s `ToolInput` and `ToolOutput` now render their internal `CodeBlock` with `wrap` on by default, so a long tool parameter or result soft-wraps instead of scrolling horizontally inside a container a keyboard couldn't reach — fixing an axe `scrollable-region-focusable` violation for any long payload.",
+          "detail": "",
+          "packages": ["ai"],
+          "components": [
+            {
+              "name": "CodeBlock",
+              "docsId": "ai-codeblock--docs"
+            }
+          ]
+        },
+        {
+          "id": "e5ef268",
+          "kind": "fixed",
+          "lead": "Charts look and behave exactly as before; this is internal tidying of how chart parts share state.",
+          "detail": "- Bar and composed charts keep their own layout state apart from the state every chart shares. `useChart()` and `useChartStable()` still return every field they did, including the bar and composed ones.\n- `useChart()` now returns the same object from one render to the next while nothing in the chart changed; before, it returned a new object every render. `useChartStable()` keeps the same guarantee as before. A hook that lists either value as an effect dependency no longer re-runs on unrelated renders.\n- The legend row types (`LegendItem`, `LegendItemData`, `PieLegendItem`, `ScatterEncodingLegendItem`) are now defined in one place. They keep their names, their fields and whether each field is required, and they are still interfaces you can extend or merge into.\n- Series legend hover, the shared legend hover of a faceted chart and the profit/loss legend hover are now built by one shared helper in one place. Each is still its own context, so hovering one kind re-renders only the parts that read that kind, as before. `ChartLegendHoverProvider`, `useChartLegendHover`, `ProfitLossLegendHoverProvider` and `useProfitLossLegendHover` work as before, and nesting them still keeps each one separate.\n- `PieChart` and `RingChart` now build their contexts from the same shape. `defaultPieColors` and `defaultRingColors` still hold the same twelve colours in two separate arrays, so changing one never changes the other.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "PieChart",
+              "docsId": "charts-piechart--docs"
+            },
+            {
+              "name": "RingChart",
+              "docsId": "charts-ringchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "8930045",
+          "kind": "fixed",
+          "lead": "charts: `SeriesBar` takes `yAxisId` and `name`, so a `ComposedChart` column can sit on the right axis and show its display name in the legend and tooltip; `AutoChart` `type: \"dual-axis\"` now draws a right-axis column instead of the unsupported fallback (#610).",
+          "detail": "- charts: hovering a `ComposedChart` legend item now dims the other series' columns (#610).\n- ai: the A2UI catalog documents `ChartSpec.legend`'s object form (`position`, `layout`, `interactive`, `values`, `title`) and that a dual-axis column may sit on either axis (#610).",
+          "packages": ["ai", "charts"],
+          "components": [
+            {
+              "name": "ComposedChart",
+              "docsId": "charts-composedchart--docs"
+            },
+            {
+              "name": "AutoChart",
+              "docsId": "charts-autochart--docs"
+            }
+          ]
+        },
+        {
+          "id": "65277c8",
+          "kind": "fixed",
+          "lead": "Line and area series (in `LineChart`, `AreaChart` and `ComposedChart`) and their end labels now respect reduced motion when they dim.",
+          "detail": "For someone who has asked for reduced motion, in the app's motion setting or on their device, hovering the chart, a series or a legend entry, or reaching a series with the keyboard, now dims the other series and their labels at once instead of fading them over 0.4 seconds. Everyone else still sees the fade, including someone whose device asks for reduced motion but who chose full motion in the app.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "LineChart",
+              "docsId": "charts-linechart--docs"
+            },
+            {
+              "name": "AreaChart",
+              "docsId": "charts-areachart--docs"
+            },
+            {
+              "name": "ComposedChart",
+              "docsId": "charts-composedchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "59c241f",
+          "kind": "fixed",
+          "lead": "App shells no longer rubber-band.",
+          "detail": "Scrolling past the top or bottom of `AppShell`'s `<main>`, a `PageShell` with `scroll=\"content\"`, or a `SidebarContent` rail used to hand the leftover scroll to the page, and on macOS and iOS the elastic bounce then dragged the whole frame, top bar included. Each of these scroll areas now sets `overscroll-behavior: contain`, so the leftover scroll stays inside it. The copy-own shell blocks (`app-shell`, `sidebar-02`, `sidebar-04`, `sidebar-05`, `workspace-shell`) do the same for their own scroll areas. A scroll that starts outside every scroll area, such as over the top bar, can still reach the page. To stop that too, set `html { overscroll-behavior-y: none }` in a viewport-locked app.",
+          "packages": ["ui"],
+          "components": []
+        },
+        {
+          "id": "1e45137",
+          "kind": "fixed",
+          "lead": "Bar, scatter and candlestick charts now run on the line chart's shared reveal, hover and axis code.",
+          "detail": "They draw the same as before, with these fixes:\n\n- BarChart: the hover readout sits on grouped bars when `<Bar groupGap>` is not 4.\n- BarChart: a `ChartBrush` child paints above bars, overlays and labels, so it stays draggable wherever it is listed.\n- BarChart: `onPhaseChange` no longer reports \"loading\" twice.\n- ScatterChart: a tap shows the readout at once, so tap-to-pin works on a quick tap. The readout clears when a scroll takes over the touch, and it follows the data when the chart updates under the pointer. The passive-listener console warning is gone.\n- CandlestickChart: gradient and pattern children go into `<defs>` by the same rule as the other charts.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "01835d4",
+          "kind": "fixed",
+          "lead": "Cancel the diff editor's owned view model before releasing its text models, preventing pending diff work from failing during rapid preview closure.",
+          "detail": "",
+          "packages": ["editor"],
+          "components": []
+        },
+        {
+          "id": "382acd3-2",
+          "kind": "fixed",
+          "lead": "Chart PNG and SVG exports now show everything the chart shows on screen.",
+          "detail": "Before, an export kept only the first `<svg>` in the chart body plus its HTML text, so a lot went missing. Funnel stages, small-multiple panels, navigator strips and axis-title graphics disappeared, and so did legend dots and swatches, pills, colour ramps, canvas-drawn marks (density scatter), rotated labels and KPI digits drawn by NumberFlow. When the first `<svg>` was a legend marker or icon, the export picked that marker as \"the chart\".\n\nThe export now does the following:\n- It picks the largest chart `<svg>`.\n- It carries every other `<svg>`, `<canvas>` and `<img>` in the body, and HTML boxes with their fills, gradients, borders, radii and rotation. They paint in the same order as on the page.\n- It keeps each label's rotation, clipping and `…` truncation.\n- A chart that scrolls inside its frame (a wide tree, a long calendar heatmap) exports only the part in view, the same as its labels.\n- It walks open shadow roots.\n- It leaves out transient chrome: tooltips, the crosshair, zoom buttons, the selection toolbar and frame menus.\n\nThe PNG embeds the page's web fonts, so text keeps its font and line breaks. It no longer fails outright on data whose ids contain control characters, which some process maps have.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "d615f80",
+          "kind": "fixed",
+          "lead": "Charts look and behave exactly as before; this is internal tidying of shared plumbing.",
+          "detail": "- Refs on chart roots (including `Sparkline`) are combined the same way everywhere; nothing changes about which ref you can pass or what it points to.\n- Generated ids used for chart SVG defs (gradients, clip paths, masks) are produced the same way everywhere.\n- Matching a mounted child by component name (used by faceted grids and composed charts to find things like a gradient/pattern definition or a post-overlay layer) uses one shared check everywhere, including a child wrapped in `memo` or `forwardRef` — a child named like a gradient or pattern definition is recognised and not painted directly, and a child named like a post-overlay layer (for example a brush) still paints above the pointer layer, whether or not it is wrapped.\n- Whether a chart mounts its click/keyboard datapoint layer is now decided in one place instead of by each chart individually. The default is unchanged: a layer appears only when you pass `onDatapointClick` or `copyValueOnActivate`. Two things do change, both for the better: adding `onDatapointClick` (or `copyValueOnActivate`) to a chart after it has already mounted no longer rebuilds the whole chart; and a chart nested inside another chart's own enabled datapoint layer no longer inherits that outer handler — it stays isolated.\n- Dumbbell and Bump space their end-of-line labels with the same shared logic; Bullet and Gauge look up their threshold band with the same shared logic; Pie and Treemap fold their smallest items into an \"Other\"/long-tail bucket using the same shared bookkeeping (each keeps its own rule for which items fold); Heatmap's dot size now shares its math with every other radius-encoded mark in the package.\n- `PieChart` and `RingChart` share one sizing branch for fixed-size vs. auto-measured layouts, and now render their loading/empty/ready states through that same branch instead of a separate one — a ref you pass in is no longer torn down and recreated (and keyboard focus no longer lost) the moment loading finishes.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "1a4e499",
+          "kind": "fixed",
+          "lead": "Charts now measure their box with one shared, built-in routine, so the package no longer installs `react-use-measure` or `@visx/responsive`.",
+          "detail": "A chart reads nothing from its parent elements when it mounts, and a window resize or orientation change that leaves its box the same size no longer redraws it. The zoomable `TreeChart`, `Gantt` and a `Sparkline` with `fit=\"fill\"` now follow the same resize timing as every other chart: they redraw at once when their box changes, then at most every 100 ms while it keeps changing, and settle on the final size within 100 ms after it stops. Their sizes are unchanged. `Gantt` now draws its very first frame at its timeline's real width, not briefly at a 600 px placeholder.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "117f9cf",
+          "kind": "fixed",
+          "lead": "Charts that size themselves now read their layout size, so a CSS scale on a parent no longer changes it.",
+          "detail": "Before, a chart that mounted while a parent was scaled (the fade-and-grow entrance of `ChartFrame`, or a dialog opening) kept that smaller size after the animation ended. `DensityScatterChart` then drew its dots stretched against its axes and zone outlines: up to about 5 % off in a framed chart, and about 10 % in the frame's expanded view, where the dialog and the frame both scale. `CanvasLayer` and the scatter, bump, bullet, dumbbell, parallel coordinates and funnel charts and the navigator strip stopped short of their box. The treemap, network and unit charts filled it but drew slightly too large, and the treemap's zoom buttons sat off their bands.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "4e98497",
+          "kind": "fixed",
+          "lead": "DataGrid: fit-to-width and auto-size no longer count a table nested in a master / detail row, so an expanded detail table can't crush the parent grid's columns.",
+          "detail": "",
+          "packages": ["data"],
+          "components": []
+        },
+        {
+          "id": "9525e41",
+          "kind": "fixed",
+          "lead": "Fixed two chart-label bugs.",
+          "detail": "`PieChart`'s `labels={{ matchColor: true }}` now paints slice labels in a contrast-safe mix of the slice's own color instead of the raw series colour, so the text clears 4.5:1 against the chart background in every shipped theme (it previously failed as low as 1.16:1). The `sr-only` restatement for a chart label that could not be painted no longer risks corrupting label text that itself contains a space (for example a pie label like \"Direct · 30.8%\") when it drops.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "879bca9",
+          "kind": "fixed",
+          "lead": "Handle skipped theme transitions without unhandled promise rejections and keep an older transition from clearing the active reveal's attributes.",
+          "detail": "",
+          "packages": ["ui"],
+          "components": []
+        },
+        {
+          "id": "382acd3-4",
+          "kind": "fixed",
+          "lead": "Links that leave the page now open in a new tab, with `rel=\"noopener noreferrer\"`.",
+          "detail": "`SurfaceTourActions` opens its \"Open in Storybook\" link in a new tab. `TrustStrip` facts and `IntegrationMatrix` link actions do the same when their `href` is an http(s) address, the rule `ProseLink` already follows. An on-site path such as `/docs` still opens in place.",
+          "packages": ["marketing", "ui"],
+          "components": []
+        },
+        {
+          "id": "75bc975",
+          "kind": "fixed",
+          "lead": "Motion settings now apply from the very first render in the browser, instead of one frame later.",
+          "detail": "An animation no longer starts for a frame before a reduced-motion setting takes effect, and a person who saved \"full motion\" is no longer treated as \"reduced\" while the page loads.\n\n- `useReducedMotion` reads the operating system setting while rendering. The person's own motion setting from `ThemeProvider` still wins over it.\n- `ThemeProvider` reads the saved motion setting while rendering, not in an effect after it. If storage cannot be read, it falls back to `defaultMotionPreference`. A change saved in another tab now reaches the page too.\n- `useMotionPreference().prefersReducedMotion` reads the same operating system value as `useReducedMotion`, so the two agree from the first render.\n- Server rendering still assumes the default setting and full motion. Hydration renders what the server did and then settles on the browser's values, without a mismatch.",
+          "packages": ["tokens"],
+          "components": []
+        },
+        {
+          "id": "21945f3",
+          "kind": "fixed",
+          "lead": "PieChart and RingChart now share their arc drawing, entrance timing and center-label code.",
+          "detail": "They draw and animate the same as before.\n\n- PieChart, RingChart: a `PieCenter` or `RingCenter` wrapped in `memo` or `forwardRef` (keeping its `displayName`) now shows in the middle of the chart; before, it was placed inside the SVG and did not appear.",
+          "packages": ["charts"],
+          "components": []
+        }
+      ]
+    }
+  ]
+}

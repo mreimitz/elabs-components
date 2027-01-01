@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import "@xyflow/react/dist/style.css";
-import type { Edge } from "@xyflow/react";
+import { applyNodeChanges, type Edge } from "@xyflow/react";
 import { expect, waitFor } from "storybook/test";
 import { CanvasShell } from "../canvas-shell";
 import { FlowNode, type BrandFlowNode } from "../flow-node";
@@ -104,6 +104,12 @@ function ElkLayoutDemo({ pinTopVariant, ...options }: Options) {
             edges={toRoutedEdges(result)}
             nodeTypes={nodeTypes}
             edgeTypes={edgeTypes}
+            onNodesChange={(changes) =>
+              setResult(
+                (current) =>
+                  current && { ...current, nodes: applyNodeChanges(changes, current.nodes) },
+              )
+            }
             fitView
           >
             <ZoomControls />

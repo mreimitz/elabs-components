@@ -1,10 +1,20 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, waitFor, within } from "storybook/test";
 import {
   EvidenceChip,
   InlineCitation,
   InlineCitationCard,
   InlineCitationCardBody,
   InlineCitationCardTrigger,
+  InlineCitationCarousel,
+  InlineCitationCarouselContent,
+  InlineCitationCarouselHeader,
+  InlineCitationCarouselIndex,
+  InlineCitationCarouselItem,
+  InlineCitationCarouselNext,
+  InlineCitationCarouselPrev,
+  InlineCitationQuote,
+  InlineCitationSource,
   InlineCitationText,
 } from "./inline-citation";
 const meta = {
@@ -88,4 +98,55 @@ export const Evidence: Story = {
       .
     </p>
   ),
+};
+
+/** The card itself, paging through two sources. Starts open, so axe checks its contents. */
+export const OpenCard: Story = {
+  render: () => (
+    <p className="max-w-prose text-body">
+      Churn improved 0.4pp quarter-over-quarter
+      <InlineCitation>
+        <InlineCitationText> across enterprise accounts</InlineCitationText>
+        <InlineCitationCard defaultOpen>
+          <EvidenceChip
+            sources={["https://warehouse.acme.com/q3-retention", "https://crm.acme.com/cohorts"]}
+          />
+          <InlineCitationCardBody>
+            <InlineCitationCarousel>
+              <InlineCitationCarouselHeader>
+                <InlineCitationCarouselPrev />
+                <InlineCitationCarouselNext />
+                <InlineCitationCarouselIndex />
+              </InlineCitationCarouselHeader>
+              <InlineCitationCarouselContent>
+                <InlineCitationCarouselItem>
+                  <InlineCitationSource
+                    title="Q3 retention cohort"
+                    url="https://warehouse.acme.com/q3-retention"
+                    description="Logo churn by segment, refreshed nightly."
+                  />
+                  <InlineCitationQuote>
+                    Enterprise churn fell from 2.1% to 1.7%.
+                  </InlineCitationQuote>
+                </InlineCitationCarouselItem>
+                <InlineCitationCarouselItem>
+                  <InlineCitationSource
+                    title="Renewal cohorts"
+                    url="https://crm.acme.com/cohorts"
+                    description="Renewals due in the quarter."
+                  />
+                </InlineCitationCarouselItem>
+              </InlineCitationCarouselContent>
+            </InlineCitationCarousel>
+          </InlineCitationCardBody>
+        </InlineCitationCard>
+      </InlineCitation>
+      .
+    </p>
+  ),
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await waitFor(() => expect(body.getByText("Q3 retention cohort")).toBeVisible());
+    await waitFor(() => expect(body.getByText("1/2")).toBeVisible());
+  },
 };

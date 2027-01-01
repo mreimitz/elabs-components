@@ -36,7 +36,6 @@ type Relationships = {
 type IntentRecord = {
   name?: string;
   package?: string;
-  storyId?: string;
   purpose?: string;
   category?: string;
   relationships?: Relationships;
@@ -45,7 +44,6 @@ type IntentRecord = {
   dataShapes?: string[];
   avoidWhen?: string;
   packages?: string[];
-  templateFile?: string;
 };
 
 const INTENT: Record<string, IntentRecord> = intentIndex as Record<string, IntentRecord>;
