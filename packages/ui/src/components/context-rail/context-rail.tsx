@@ -98,6 +98,11 @@ export interface ContextRailProps extends Omit<ComponentProps<"div">, "onSelect"
    * Below this viewport width the rail renders its own 48px strip plus a
    * `Sheet` for the expanded body instead of mounting `Sidebar` — dev-only
    * warns if set below 768. @default 768
+   *
+   * Crossing it (dragging a window, rotating a tablet) mounts the active
+   * section's `content` again, because the two presentations are different
+   * trees: text in an uncontrolled field, a scroll position or a component's
+   * own state is lost. Keep what must survive in state ABOVE `ContextRail`.
    */
   overlayBreakpoint?: number;
 }
@@ -646,6 +651,15 @@ export const ContextRail = forwardRef<HTMLDivElement, ContextRailProps>(function
       onOpenChange={onOpenChange}
       style={{ "--sidebar-width": width } as CSSProperties}
     >
+      {/* The server cannot measure the viewport, so its HTML always holds the wide
+          branch, which `Sidebar` hides below `md`. This holds the place of the
+          strip that hydration puts there, so the page does not move (#381). */}
+      {isNarrow ? null : (
+        <div
+          aria-hidden="true"
+          className="w-(--sidebar-width-icon) shrink-0 bg-sidebar md:hidden"
+        />
+      )}
       {isNarrow ? (
         <ContextRailNarrow
           ref={ref}

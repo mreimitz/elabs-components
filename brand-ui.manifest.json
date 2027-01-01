@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T13:14:01.500Z",
+  "generatedAt": "2027-01-01T19:15:31.626Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -57213,7 +57213,7 @@
               "name": "overlayBreakpoint",
               "optional": true,
               "type": "number",
-              "description": "Below this viewport width the rail renders its own 48px strip plus a `Sheet` for the expanded body instead of mounting `Sidebar` — dev-only warns if set below 768. @default 768"
+              "description": "Below this viewport width the rail renders its own 48px strip plus a `Sheet` for the expanded body instead of mounting `Sidebar` — dev-only warns if set below 768. @default 768 Crossing it (dragging a window, rotating a tablet) mounts the active section's `content` again, because the two presentations are different trees: text in an uncontrolled field, a scroll position or a component's own state is lost. Keep what must survive in state ABOVE `ContextRail`."
             }
           ]
         },
@@ -60972,7 +60972,7 @@
               "name": "overlayBreakpoint",
               "optional": true,
               "type": "number",
-              "description": "Viewport width in px below which the dock renders as an overlay `Sheet` instead of a column. Default `1100`. Deliberately ABOVE the library's 768px mobile breakpoint: a 400px dock at 768px leaves ~360px of content. This is the switch point for the column-only sizing props above — the overlay presentation ignores them entirely."
+              "description": "Viewport width in px below which the dock renders as an overlay `Sheet` instead of a column. Default `1100`. Deliberately ABOVE the library's 768px mobile breakpoint: a 400px dock at 768px leaves ~360px of content. This is the switch point for the column-only sizing props above — the overlay presentation ignores them entirely. Crossing it (dragging a window, rotating a tablet) mounts `children` again, because the two presentations are different trees: text in an uncontrolled field, a scroll position or a component's own state is lost. Keep what must survive in state ABOVE `SideDock`."
             }
           ]
         },
