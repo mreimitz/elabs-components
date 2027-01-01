@@ -1720,7 +1720,7 @@ function diffA2uiProfiles(from, to) {
 // fresh-profile:packages/ai/src/a2ui/core/site-safe.generated.ts
 var SITE_SAFE_PROFILE = {
   profile: "site-safe",
-  profileVersion: "1.0.1",
+  profileVersion: "1.1.0",
   components: {
     AssetFrame: {
       status: "approved",
@@ -5440,7 +5440,7 @@ var SITE_SAFE_PROFILE = {
       titleMaxLength: 200,
       stamp: {
         profile: "site-safe",
-        profileVersion: "1.0.1",
+        profileVersion: "1.1.0",
       },
       events: {},
       guidance: {
