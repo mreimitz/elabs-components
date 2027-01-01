@@ -98,6 +98,10 @@ describe("PerformanceSpectrum — rendering", () => {
 
   it("repaints when only a case in the middle of a row changes", () => {
     const canvas = installCanvasContextStub();
+    // jsdom lays nothing out, and a canvas without a size never paints.
+    const sizes = (["offsetWidth", "offsetHeight"] as const).map((side) =>
+      vi.spyOn(HTMLElement.prototype, side, "get").mockReturnValue(400),
+    );
     try {
       // c2 waits longer; the case count, the first start and the last end stay the same.
       const changed: EventLog = {
@@ -117,6 +121,7 @@ describe("PerformanceSpectrum — rendering", () => {
       expect(canvas.calls.length).toBeGreaterThan(0);
     } finally {
       canvas.restore();
+      for (const size of sizes) size.mockRestore();
     }
   });
 
