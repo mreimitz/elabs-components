@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { Globe, Search, Sparkles } from "lucide-react";
 import { AppShell } from "./app-shell";
 import { TopNav } from "../top-nav";
@@ -16,6 +16,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
+  SidebarTrigger,
 } from "../sidebar";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../input-group";
 import {
@@ -150,6 +151,15 @@ export const Default: Story = {
     // The outline has a root. axe cannot catch its absence here:
     // `page-has-heading-one` is a best-practice rule outside the wcag2a/wcag2aa
     // tag set, and `heading-order` passes happily on levels that start at 2.
+    // Above `md` the column is the navigation: no drawer button, full height.
+    if (window.innerWidth >= 768) {
+      await expect(canvas.queryByRole("button", { name: "Open navigation" })).toBeNull();
+      const navBox = canvasElement.querySelector("nav")!.getBoundingClientRect();
+      const mainBox = target.getBoundingClientRect();
+      await expect(navBox.width).toBe(240);
+      await expect(navBox.right).toBe(mainBox.left);
+    }
+
     const h1s = canvasElement.querySelectorAll("h1");
     await expect(h1s.length).toBe(1);
     await expect(canvas.getByRole("heading", { level: 1 })).toHaveTextContent("Overview");
@@ -187,6 +197,7 @@ export const BrandInTopBar: Story = {
             ),
             end: <Button size="sm">Invite</Button>,
           }}
+          mobileNav={<SidebarTrigger className="pointer-coarse:size-11" />}
           sidebar={<AppSidebar>{navMenu}</AppSidebar>}
         >
           <PageShell
@@ -250,6 +261,7 @@ export const NoTopBar: Story = {
     <div className="h-[600px]">
       <SidebarProvider>
         <AppShell
+          mobileNav={<SidebarTrigger className="pointer-coarse:size-11" />}
           sidebar={
             <AppSidebar
               header={<TeamSwitcher teams={sampleTeams} />}
@@ -379,6 +391,7 @@ export const SecondaryPanel: Story = {
     <div className="h-[600px]">
       <SidebarProvider>
         <AppShell
+          mobileNav={<SidebarTrigger className="pointer-coarse:size-11" />}
           sidebar={
             <AppSidebar footer={<NavUser user={sampleUser} settingsHref="/settings" />}>
               {navMenu}
@@ -442,5 +455,141 @@ export const SecondaryPanel: Story = {
     // The real width the token contract promises, measured in the browser.
     const width = Math.round(panel.getBoundingClientRect().width);
     await expect(`secondary panel width=${width}px`).toBe("secondary panel width=256px");
+  },
+};
+
+/** Width at which `AppShell` swaps its sidebar column for the drawer (`md`). */
+const PHONE = {
+  parameters: {
+    viewport: {
+      options: {
+        phone: { name: "Phone (390px)", styles: { width: "390px", height: "844px" } },
+      },
+    },
+  },
+  globals: { viewport: { value: "phone", isRotated: false } },
+} satisfies Partial<Story>;
+
+/**
+ * Below `md` a plain `<nav>` moves into a drawer behind a menu button at the
+ * start of the top bar. The shell provides both; the caller passes only
+ * `sidebar`.
+ */
+export const PhoneNavigation: Story = {
+  ...PHONE,
+  name: "Phone: the navigation in a drawer",
+  render: () => (
+    <div className="h-[600px]">
+      <AppShell
+        sidebar={
+          <nav
+            aria-label="Main"
+            className="flex h-full w-60 flex-col gap-1 border-e border-sidebar-border bg-sidebar p-3 text-sidebar-foreground"
+          >
+            <div className="px-2 pb-3 font-semibold">Acme Inc.</div>
+            {nav.map((n, i) => (
+              <a
+                key={n}
+                href={`#${n.toLowerCase()}`}
+                aria-current={i === 0 ? "page" : undefined}
+                className="rounded-md px-3 py-2 text-body font-medium focus-ring hover:bg-sidebar-accent/60 aria-[current]:bg-sidebar-accent aria-[current]:text-sidebar-accent-foreground"
+              >
+                {n}
+              </a>
+            ))}
+          </nav>
+        }
+        topNav={
+          <TopNav end={<Button size="sm">Invite</Button>}>
+            <span className="text-body font-medium">Dashboard</span>
+          </TopNav>
+        }
+      >
+        <PageShell header={<SectionHeader as="h1" title="Overview" />}>
+          <div className="rounded-xl border bg-card p-6 text-body text-muted-foreground">
+            Main content area.
+          </div>
+        </PageShell>
+      </AppShell>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    // Opened outside its own viewport (a manual preview) the drawer does not exist.
+    if (window.innerWidth >= 768) return;
+    const canvas = within(canvasElement);
+    const trigger = canvas.getByRole("button", { name: "Open navigation" });
+    await expect(trigger).toBeVisible();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(trigger).not.toHaveAttribute("aria-controls");
+    await expect(canvas.queryByRole("link", { name: "Reports" })).toBeNull();
+
+    // One bar: the trigger's cell and the caller's top bar share a top and a bottom.
+    const cell = trigger.parentElement!.getBoundingClientRect();
+    const bar = canvasElement.querySelector("header")!.getBoundingClientRect();
+    await expect([cell.top, cell.bottom]).toEqual([bar.top, bar.bottom]);
+    await expect(cell.right).toBe(bar.left);
+
+    const tabTo = async (el: HTMLElement) => {
+      for (let i = 0; i < 10 && document.activeElement !== el; i++) await userEvent.tab();
+      await expect(el).toHaveFocus();
+    };
+    const openByKeyboard = async () => {
+      await userEvent.keyboard("{Enter}");
+      const drawer = await screen.findByRole("dialog", { name: "Navigation" });
+      await waitFor(() => expect(drawer.contains(document.activeElement)).toBe(true));
+      return within(drawer);
+    };
+    const closedWithFocusOnTrigger = async () => {
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      await expect(trigger).toHaveFocus();
+      await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    };
+
+    // Tab past the skip link, open, and leave with Escape.
+    await tabTo(trigger);
+    await openByKeyboard();
+    await userEvent.keyboard("{Escape}");
+    await closedWithFocusOnTrigger();
+
+    // Open again and follow a link: it navigates and the drawer gets out of the way.
+    const drawer = await openByKeyboard();
+    const reports = drawer.getByRole("link", { name: "Reports" });
+    await expect(reports).toBeVisible();
+    await tabTo(reports);
+    let followed = "";
+    const onFollow = (event: MouseEvent) => {
+      followed = (event.target as HTMLAnchorElement).getAttribute("href") ?? "";
+      // The story runner's own URL must not change.
+      event.preventDefault();
+    };
+    document.addEventListener("click", onFollow, { once: true });
+    await userEvent.keyboard("{Enter}");
+    await expect(followed).toBe("#reports");
+    await closedWithFocusOnTrigger();
+  },
+};
+
+/**
+ * A `<Sidebar>` already turns into its own drawer below `md`, so the shell adds
+ * no second one; `mobileNav` only gives its `<SidebarTrigger>` a place. This
+ * shell has no top bar, so the trigger gets a bar of its own.
+ */
+export const PhoneSidebarTrigger: Story = {
+  ...NoTopBar,
+  ...PHONE,
+  name: "Phone: a Sidebar with its own drawer",
+  play: async ({ canvasElement }) => {
+    if (window.innerWidth >= 768) return;
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole("button", { name: "Open navigation" })).toBeNull();
+    const trigger = canvas.getByRole("button", { name: "Toggle Sidebar" });
+    trigger.focus();
+    await userEvent.keyboard("{Enter}");
+    const drawer = within(await screen.findByRole("dialog", { name: "Sidebar" }));
+    await expect(drawer.getByRole("button", { name: "Reports" })).toBeVisible();
+    await expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await expect(trigger).toHaveFocus();
   },
 };

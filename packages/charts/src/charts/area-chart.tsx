@@ -1,5 +1,6 @@
 "use client";
 
+import { type LegendDashedSeries, legendMarkerFields } from "./legend/chart-legend-item";
 import { getChartChildComponentName } from "./chart-defs";
 import { ChartParentSize } from "./chart-parent-size";
 import type { Transition } from "motion/react";
@@ -17,6 +18,8 @@ import {
 import { useSvgId } from "./svg-id";
 import { cn, mergeRefs } from "@elabs-ai/components-ui";
 import { Area, type AreaProps, type AreaStackOffset, AreaStackProvider } from "./area";
+import { applyPercentStackAxes } from "./bar-stacking";
+import { normalizeYAxisId } from "./y-axis-scales";
 import { type ChartAnnotation } from "./annotations/annotation-types";
 import type { ChartAnalytic } from "./analytics/types"; // Analytics — RM-138
 import { useAnnotatedChart } from "./annotations/with-chart-annotations";
@@ -181,6 +184,16 @@ export interface AreaChartProps
    * no stacking — every child `Area` renders independently, exactly as today.
    * Set it to stack every child `Area` (in JSX order) using that baseline;
    * `"silhouette"` is the F16 lieflat "Stream Ribbon" look.
+   *
+   * The bands are drawn on the chart's own y-axis, each `yAxisId` stacked by
+   * itself, and the axis fits them (a `YAxis domain` still wins). A `Line`
+   * child is not stacked. What the axis reads:
+   * - `"none"`: the running total. A band's upper edge is the sum up to it.
+   * - `"expand"`: each band's share of its row, 0 to 1. A `YAxis` prints percent
+   *   unless it sets its own format; the tooltip keeps the raw values.
+   * - `"silhouette"` / `"wiggle"`: distance from a baseline that is centred or
+   *   moves. Only a band's thickness is its value, so consider leaving the
+   *   `YAxis` out.
    */
   offset?: AreaStackOffset;
   /**
@@ -246,6 +259,9 @@ function extractAreaConfigs(children: ReactNode): LineConfig[] {
         stroke: props.stroke || props.fill || "var(--chart-line-primary)",
         strokeWidth: props.strokeWidth || 2,
         yAxisId: props.yAxisId,
+        // A `Line` beside stacked areas (a target) keeps its own value.
+        ...(componentName === "Line" ? { stacked: false } : {}),
+        ...(props.dashFromIndex === 0 ? { legendMarker: "dashed" as const } : {}),
       });
     }
   });
@@ -518,13 +534,14 @@ const AreaChartPlot = forwardRef<HTMLDivElement, AreaChartPlotProps>(function Ar
   const legendValues = legendWantsValues(legend);
   const [visibleRows, setVisibleRows] = useState<readonly Record<string, unknown>[] | null>(null);
   const legendRows = legendValues ? (visibleRows ?? data) : null;
-  const legendItems: ChartLegendEntry[] = useMemo(
+  const legendItems: (ChartLegendEntry & LegendDashedSeries)[] = useMemo(
     () =>
       areaConfigsForLegend.map((line) => ({
         key: line.dataKey,
         label: line.name ?? line.dataKey,
         color: line.stroke || "var(--chart-line-primary)",
         kind: "series" as const,
+        ...legendMarkerFields(line.legendMarker),
         ...(legendRows ? { value: lastLegendValue(legendRows, line.dataKey) } : {}),
       })),
     [areaConfigsForLegend, legendRows],
@@ -748,7 +765,20 @@ export const AreaChart = forwardRef<HTMLDivElement, AreaChartProps>(
       () => applySeriesPalette(props.children, palette, AREA_PALETTE_SLOTS),
       [props.children, palette],
     );
-    const children = useDefaultChartTooltip(seriesChildren, tooltip);
+    const withTooltip = useDefaultChartTooltip(seriesChildren, tooltip);
+    // An `"expand"` axis runs 0 to 1 (#664), so it prints percent; the tooltip's rows are raw values.
+    const children = useMemo(() => {
+      if (props.offset !== "expand") return withTooltip;
+      const stackAxes = new Set(
+        extractAreaConfigs(withTooltip)
+          .filter((line) => line.stacked !== false)
+          .map((line) => normalizeYAxisId(line.yAxisId)),
+      );
+      return applyPercentStackAxes(withTooltip, {
+        isStackAxis: (axis) => stackAxes.has(normalizeYAxisId(axis.yAxisId as string | undefined)),
+        tooltipNumbers: true,
+      });
+    }, [props.offset, withTooltip]);
     return useAnnotatedChart(AreaChartPlot, { ...props, children }, ref);
   },
 );

@@ -29,7 +29,7 @@
  *                           or a cva axis adds reaches the catalog unless it is named there,
  *                           and a nested field that is deprecated is dropped. A named prop
  *                           still inherits its type, default and description.
- *   "shape": "ChartSpec"    on a prop: its nested, closed schema comes from the TypeScript
+ *   "shape": "AnyChartSpec" on a prop: its nested, closed schema comes from the TypeScript
  *                           type (chart-spec-schema.mjs), not from this file. "LinkTarget"
  *                           is where a link goes and "VisibleText" is text that is not blank
  *                           (packages/ai/src/a2ui/core/link.ts, #639). "ImageSource" is an
@@ -60,12 +60,14 @@ import prettier from "prettier";
 import { chartSpecSchema } from "./chart-spec-schema.mjs";
 import {
   A2UI_IMAGE_SOURCE_SCHEMA,
+  A2UI_LANGUAGE_TAG_SCHEMA,
   A2UI_LINK_TARGET_SCHEMA,
   A2UI_RICH_TEXT_SCHEMA,
   A2UI_VISIBLE_TEXT_PATTERN,
   checkConditions,
   checkDeclaration,
   closedBinding,
+  closedHeadings,
   closedProp,
   closedSlots,
   composeTypes,
@@ -447,16 +449,47 @@ export function variantAxes(extendsList, variants) {
 
 /** What a prop's `"shape"` may name. */
 const SHAPES = {
-  ChartSpec: () => chartSpecSchema(),
+  AnyChartSpec: () => chartSpecSchema(),
+  // Without the specs made of connections (#681): what a profile with a `binding` to
+  // `spec.data` takes, since those have no flat rows to bind.
+  ChartSpec: () => chartSpecSchema({ typeName: "ChartSpec" }),
   /** Where a link goes (`core/link.ts`): the one schema for every prop that names a target. */
   LinkTarget: () => structuredClone(A2UI_LINK_TARGET_SCHEMA),
   /** An image by its asset id, never an address. */
   ImageSource: () => structuredClone(A2UI_IMAGE_SOURCE_SCHEMA),
   /** Text in the `site-markdown-1` subset (`core/rich-text.ts`). */
   RichText: () => structuredClone(A2UI_RICH_TEXT_SCHEMA),
+  /** The language of a page, such as "en" (`core/page.ts`). */
+  LanguageTag: () => structuredClone(A2UI_LANGUAGE_TAG_SCHEMA),
   /** Text that may not be blank, such as the text of a link. */
   VisibleText: () => ({ type: "text", pattern: A2UI_VISIBLE_TEXT_PATTERN }),
+  /** One entry of a list of links, as in a navigation: its text and where it goes. */
+  LabelledLink: () => ({
+    type: "object",
+    properties: {
+      label: { ...SHAPES.VisibleText(), maxLength: 60 },
+      to: SHAPES.LinkTarget(),
+    },
+    requiredProperties: ["label", "to"],
+  }),
 };
+
+/** `schema` with every `"shape"` in it, at any depth, replaced by the schema it names. */
+function withShapes({ shape, ...schema }, at) {
+  if (shape !== undefined && !Object.hasOwn(SHAPES, shape))
+    throw new Error(`catalog.source.json: "${at}" names unknown shape "${shape}"`);
+  const out = { ...schema };
+  if (schema.items) out.items = withShapes(schema.items, `${at}[]`);
+  if (schema.anyOf) out.anyOf = schema.anyOf.map((alt) => withShapes(alt, at));
+  if (schema.properties)
+    out.properties = Object.fromEntries(
+      Object.entries(schema.properties).map(([name, sub]) => [
+        name,
+        withShapes(sub, `${at}.${name}`),
+      ]),
+    );
+  return shape === undefined ? out : { ...SHAPES[shape](), ...out };
+}
 
 /** `schema` without its deprecated fields, at every depth (never the schema itself). */
 export function withoutDeprecated(schema) {
@@ -612,11 +645,11 @@ function buildEntry(type, src, { manifest, definitions, responsiveFieldShapes })
     if (purpose) entry.summary = purpose;
   }
   // Source overrides win per prop (they are the curated, agent-facing truth).
-  for (const [name, { shape, ...override }] of Object.entries(src.props || {})) {
+  for (const [name, { shape, ...own }] of Object.entries(src.props || {})) {
     const base = entry.props[name] || {};
-    if (shape !== undefined && !Object.hasOwn(SHAPES, shape))
-      throw new Error(`catalog.source.json: "${type}.${name}" names unknown shape "${shape}"`);
-    const nested = shape === undefined ? {} : SHAPES[shape]();
+    const at = `${type}.${name}`;
+    const override = withShapes(own, at);
+    const nested = shape === undefined ? {} : withShapes({ shape }, at);
     entry.props[name] = {
       ...base,
       ...(listed ? withoutDeprecated(nested) : nested),
@@ -655,7 +688,7 @@ export function buildCatalog(source, manifest, definitions) {
 
 /** Every key a profile entry may use. A typo must not silently drop a rule. */
 const PROFILE_ENTRY_KEYS = new Set(
-  "package builtin status replacedBy phase summary props slots binding children parents rendering guidance".split(
+  "package builtin status replacedBy phase summary props slots binding children parents page headings rendering guidance".split(
     " ",
   ),
 );
@@ -766,6 +799,8 @@ export function buildProfile(source, manifest, definitions) {
     if (![false, true, "text"].includes(src.children))
       refuse("", 'needs "children": false, true or "text"');
     checkDeclaration(src, refuse);
+    if (src.page !== undefined && !(src.page === true && !src.parents.length))
+      refuse("", 'has "page", which is true on a root or left out');
 
     const { slots = {}, ...rest } = src;
     const without = {};
@@ -825,6 +860,10 @@ export function buildProfile(source, manifest, definitions) {
       children: src.children !== false,
       ...(src.children === "text" ? { childTypes: ["text"] } : {}),
       parents: src.parents,
+      ...(src.page ? { page: true } : {}),
+      ...(src.headings !== undefined
+        ? { headings: closedHeadings(src.headings, entryProps, refuse) }
+        : {}),
       idMaxLength,
       ...(src.parents.length ? {} : { titleMaxLength, stamp }),
       events: {},

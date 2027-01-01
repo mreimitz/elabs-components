@@ -67,15 +67,16 @@ export const RichText = forwardRef<HTMLDivElement, RichTextProps>(function RichT
   { text, subset: _subset, className, ...props },
   ref,
 ) {
-  const { resolveLink, onUnresolved } = useContext(SiteLinkContext);
+  const { resolveLink, onUnresolved, isStatic } = useContext(SiteLinkContext);
   const { blocks } = useMemo(() => parseA2uiRichText(text), [text]);
   // A link made here is no object of the tree, so the text stands for it in a report.
   const links = useMemo<SiteLinkContextValue>(
     () => ({
       resolveLink,
+      isStatic,
       onUnresolved: onUnresolved && ((_to, reason) => onUnresolved(text, reason)),
     }),
-    [resolveLink, onUnresolved, text],
+    [resolveLink, onUnresolved, isStatic, text],
   );
 
   return (

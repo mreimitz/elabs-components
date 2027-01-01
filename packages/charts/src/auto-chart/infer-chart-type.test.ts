@@ -27,7 +27,14 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import type { ChartSpec, ChartType } from "./chart-spec";
-import { CHART_TYPES, explainChartType, inferChartType, isChartType } from "./infer-chart-type";
+import {
+  CHART_TYPES,
+  explainChartType,
+  inferChartType,
+  isChartType,
+  STRUCTURED_CHART_TYPES,
+  isStructuredChartType,
+} from "./infer-chart-type";
 import { facetHint } from "./infer-chart-type"; // Facet hint — RM-120
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -740,9 +747,10 @@ describe("the ChartType union and its runtime companion", () => {
   });
 
   it("carries the seven pre-RM-038 members plus the thirteen new families", () => {
-    // 20 + "dual-axis" (RM-121) + "choropleth" (RM-124) — both explicit only,
-    // never inferred.
-    expect(CHART_TYPES).toHaveLength(22);
+    // 20 + "dual-axis" (RM-121) + "choropleth" (RM-124) + "parallel" (#681) —
+    // all three explicit only, never inferred.
+    expect(CHART_TYPES).toHaveLength(23);
+    expect(CHART_TYPES).toContain("parallel");
     expect(CHART_TYPES).toContain("dual-axis");
     expect(CHART_TYPES).toContain("choropleth");
     for (const core of ["line", "area", "bar", "pie", "scatter", "radar", "funnel"]) {
@@ -756,11 +764,19 @@ describe("the ChartType union and its runtime companion", () => {
     }
   });
 
-  it("does not admit the four explicit-container-only shapes", () => {
-    // Documented in the `ChartType` docblock: a flat spec cannot express them
-    // unambiguously, so `AutoChart` falls back rather than guessing.
-    for (const name of ["network", "parallel", "tree", "sankey"]) {
+  it("keeps the shapes made of connections out of the flat union (#681)", () => {
+    // They have spec shapes of their own, so a `ChartType` always fits a flat spec.
+    expect([...STRUCTURED_CHART_TYPES].sort()).toEqual(["network", "sankey", "tree"]);
+    for (const name of STRUCTURED_CHART_TYPES) {
       expect(isChartType(name)).toBe(false);
+      expect(isStructuredChartType(name)).toBe(true);
+    }
+    expect(isStructuredChartType("bar")).toBe(false);
+  });
+
+  it("never infers parallel, sankey, network or tree (#681)", () => {
+    for (const fixture of FIXTURES) {
+      expect(["parallel", ...STRUCTURED_CHART_TYPES]).not.toContain(inferChartType(fixture.spec));
     }
   });
 

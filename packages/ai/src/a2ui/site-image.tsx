@@ -10,10 +10,10 @@
  */
 import { Image } from "@elabs-ai/components-ui";
 import { cn } from "@elabs-ai/components-ui/lib/cn";
-import { forwardRef, type HTMLAttributes, useContext, useEffect, useMemo } from "react";
+import { forwardRef, type HTMLAttributes, useContext, useMemo } from "react";
 
 import { type A2uiImageSource, resolveA2uiImage } from "./core/link";
-import { SiteLinkContext } from "./site-link";
+import { SiteLinkContext, useUnresolvedReport } from "./site-link";
 
 interface SiteImageProps extends Omit<HTMLAttributes<HTMLDivElement>, "children"> {
   src: A2uiImageSource;
@@ -27,13 +27,10 @@ export const SiteImage = forwardRef<HTMLDivElement, SiteImageProps>(function Sit
   { src, alt = "", decorative = false, aspectRatio, fit, className, ...props },
   ref,
 ) {
-  const { resolveLink, onUnresolved } = useContext(SiteLinkContext);
+  const { resolveLink } = useContext(SiteLinkContext);
   const image = useMemo(() => resolveA2uiImage(src, resolveLink), [src, resolveLink]);
-  const problem = image.ok ? undefined : image.reason;
-
-  useEffect(() => {
-    if (problem !== undefined) onUnresolved?.(src, problem, "unresolved-image");
-  }, [src, problem, onUnresolved]);
+  const report = useUnresolvedReport();
+  if (!image.ok) report(src, image.reason, "unresolved-image");
 
   return (
     <div {...props} ref={ref} data-slot="site-image" className={cn("w-full min-w-0", className)}>

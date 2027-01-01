@@ -29,6 +29,7 @@ import {
 } from "./spec";
 import { checkBinding } from "./binding";
 import { A2UI_VISIBLE_TEXT_PATTERN, isA2uiHttpsUrl } from "./link";
+import { A2UI_LANGUAGE_TAG_PATTERN, pageFindings } from "./page";
 import { type A2uiRichTextInline, parseA2uiRichText } from "./rich-text";
 
 /**
@@ -65,8 +66,8 @@ export type A2uiReferenceStatus = "checked" | "not-run";
 
 export type A2uiValidation =
   // `errors` means exactly what it always meant — blocking issues only, so
-  // `errors.length === 0` ⇔ `ok`. Non-blocking issues (`deprecated-prop`, `deprecated-type`) live
-  // in `warnings` (ADR 0042 §8). A surface naming a deprecated prop is still `ok: true` with
+  // `errors.length === 0` ⇔ `ok`. Non-blocking issues (`deprecated-prop`, `deprecated-type`, and
+  // what a page lacks for its readers, `page.ts`) live in `warnings` (ADR 0042 §8). A surface naming a deprecated prop is still `ok: true` with
   // one entry in `warnings` — never in `errors`.
   //
   // `warnings` is typed optional so a caller that constructs this type itself (a typed test
@@ -422,7 +423,9 @@ function checkValue(
             ? "must be a full https:// address, without credentials, a port or spaces"
             : schema.pattern === A2UI_VISIBLE_TEXT_PATTERN
               ? "needs text a reader can see"
-              : `must match ${schema.pattern}`;
+              : schema.pattern === A2UI_LANGUAGE_TAG_PATTERN
+                ? 'needs a language tag such as "en" or "pt-BR"'
+                : `must match ${schema.pattern}`;
         report({
           path,
           code: "invalid-value",
@@ -602,6 +605,9 @@ function checkSlot(
   );
 }
 
+/** The landmarks of a document that occur once. They belong to its frame, never to a block. */
+const FRAME_ROLES = ["banner", "navigation", "main", "contentinfo"];
+
 function checkNode(
   node: unknown,
   path: string,
@@ -714,6 +720,15 @@ function checkNode(
           continue;
         }
         if (schema.deprecated) warnDeprecated(name, schema, `${path}.props.${name}`, warn);
+        if (name === "role" && typeof value === "string") {
+          const landmark = value.split(/\s+/).find((role) => FRAME_ROLES.includes(role));
+          if (landmark !== undefined)
+            warn({
+              path: `${path}.props.role`,
+              code: "stray-landmark",
+              message: `"${landmark}" is a landmark of the whole document: leave it to the frame around the content`,
+            });
+        }
         checkValue(value, schema, `${path}.props.${name}`, sink, inside);
       }
     }
@@ -935,6 +950,8 @@ export function validateA2uiSurface(
   }
   if (roots) checkIds(found, errors);
   if (context) checkReferences(found, context, errors);
+  // A tree that is too deep, or contains itself, may not be walked again.
+  if (!errors.some((e) => e.code === "too-deep")) warnings.push(...pageFindings(input, catalog));
   const references = status(Boolean(context));
   const spec = input as unknown as A2uiSurfaceSpec;
   return errors.length

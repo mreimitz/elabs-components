@@ -1,3 +1,4 @@
+import { MARKETING_A2UI_BINDINGS } from "@elabs-ai/components-marketing";
 import { render, screen } from "@testing-library/react";
 import Ajv2020 from "ajv/dist/2020";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -22,7 +23,10 @@ import { createA2uiCatalog } from "./ui-catalog";
 
 /** The text of a stored page (#642): untrusted, so most of this file tries to get markup in. */
 const SITE = SITE_SAFE_PROFILE.components;
-const catalog = createA2uiCatalog({ ...SITE_SAFE_UI_BINDINGS, AutoChart: () => null }, SITE);
+const catalog = createA2uiCatalog(
+  { ...SITE_SAFE_UI_BINDINGS, ...MARKETING_A2UI_BINDINGS, AutoChart: () => null },
+  SITE,
+);
 const subset = A2UI_RICH_TEXT_SUBSET;
 
 const page = (...texts: string[]) =>

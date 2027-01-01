@@ -7,6 +7,9 @@ import {
   MenubarMenu,
   MenubarSeparator,
   MenubarShortcut,
+  MenubarSub,
+  MenubarSubContent,
+  MenubarSubTrigger,
   MenubarTrigger,
 } from "./menubar";
 const meta = {
@@ -44,6 +47,12 @@ export const Default: Story = {
             New <MenubarShortcut>⌘N</MenubarShortcut>
           </MenubarItem>
           <MenubarItem>Open</MenubarItem>
+          <MenubarSub>
+            <MenubarSubTrigger>Share</MenubarSubTrigger>
+            <MenubarSubContent>
+              <MenubarItem>Copy link</MenubarItem>
+            </MenubarSubContent>
+          </MenubarSub>
           <MenubarSeparator />
           <MenubarItem>Quit</MenubarItem>
         </MenubarContent>
@@ -51,7 +60,8 @@ export const Default: Story = {
     </Menubar>
   ),
   // Clicks the "File" trigger to open the portalled menubar content and
-  // confirms the menu items are visible, then presses Escape to close it.
+  // confirms the menu items are visible, presses Escape to close it, then
+  // reopens it with its submenu.
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(canvas.getByRole("menuitem", { name: /file/i }));
     const body = within(canvasElement.ownerDocument.body);
@@ -63,6 +73,16 @@ export const Default: Story = {
       expect(within(menu).getByRole("menuitem", { name: /quit/i })).toBeVisible(),
     );
     await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(body.queryByRole("menu")).toBeNull());
+    // Reopen and stay open, so the axe run after the play checks the menu.
+    await userEvent.click(canvas.getByRole("menuitem", { name: /file/i }));
+    const reopened = await body.findByRole("menu");
+    await waitFor(() => expect(within(reopened).getByText("Quit")).toBeVisible());
+    await userEvent.hover(within(reopened).getByText("Share"));
+    const copy = await body.findByRole("menuitem", { name: "Copy link" }, { timeout: 8000 });
+    await waitFor(() => expect(copy).toBeVisible());
+    // Inside the parent menu's box the submenu would be clipped away.
+    await expect(copy.closest('[data-slot="menubar-content"]')).toBeNull();
   },
 };
 

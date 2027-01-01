@@ -550,6 +550,7 @@ export function Scatter(rawProps: ScatterProps) {
     outlineWidth,
     outlineColor,
     radius,
+    shape,
     animate,
     fadeOnHover,
     inactiveOpacity,
@@ -604,8 +605,10 @@ export function Scatter(rawProps: ScatterProps) {
   // Effective color for isPaletteFill check (use the series palette color if no explicit fill)
   const effectiveColor =
     resolvedFill ?? resolvePalette("categorical", seriesIndex + 1, { explicit: true })[seriesIndex];
-  const bpShape =
-    high && isPaletteFill(effectiveColor as string) ? seriesMarkerShape(seriesIndex) : undefined;
+  // The caller's own shape wins over the one high decoration deals out per series.
+  const seriesShape =
+    shape ??
+    (high && isPaletteFill(effectiveColor as string) ? seriesMarkerShape(seriesIndex) : undefined);
 
   // `points` back every "advanced" feature below — drop lines, extreme labels,
   // highlight rings, and (for jitter/category) the custom marker grid itself.
@@ -656,7 +659,7 @@ export function Scatter(rawProps: ScatterProps) {
     ? (p: ScatterPointDatum) => colorByResolution.colorOf(p.d) ?? finalFill
     : undefined;
   const shapeOf = shapeBy
-    ? (p: ScatterPointDatum) => shapeByResolution.shapeOf(p.d) ?? bpShape
+    ? (p: ScatterPointDatum) => shapeByResolution.shapeOf(p.d) ?? seriesShape
     : undefined;
 
   // Wave-1 integration (RM-115 × RM-110): a bubble's OWN sizeKey value is the
@@ -731,7 +734,7 @@ export function Scatter(rawProps: ScatterProps) {
           fillOf={fillOf}
           radiusOf={radiusOf}
           selection={hasSelection ? selection : null}
-          shape={bpShape}
+          shape={seriesShape}
           shapeOf={shapeOf}
           stroke={finalStroke}
           strokeFollowsFill={resolvedStroke === undefined}
@@ -751,7 +754,7 @@ export function Scatter(rawProps: ScatterProps) {
           pointSlot="scatter-point"
           radius={radius}
           ringGap={ringGap}
-          shape={bpShape}
+          shape={seriesShape}
           showActiveHighlight={showActiveHighlight}
           stroke={resolvedStroke}
           strokeWidth={strokeWidth}

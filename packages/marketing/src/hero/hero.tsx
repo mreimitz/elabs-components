@@ -1,8 +1,8 @@
-import { type ReactNode } from "react";
+import { forwardRef, type HTMLAttributes, type ReactNode } from "react";
 import { Reveal, RevealGroup } from "@elabs-ai/components-ui";
 import { cn } from "@elabs-ai/components-ui/lib/cn";
 
-export interface HeroProps {
+export interface HeroProps extends Omit<HTMLAttributes<HTMLElement>, "title" | "children"> {
   /** Small label above the headline. */
   eyebrow?: ReactNode;
   title: ReactNode;
@@ -13,19 +13,13 @@ export interface HeroProps {
   media?: ReactNode;
   /** Reveal the text stack (and split media) on mount. Motion-gated. Defaults to true. */
   animate?: boolean;
-  className?: string;
 }
 
 /** Marketing hero. Centered when no media, split when media is provided. */
-export function Hero({
-  eyebrow,
-  title,
-  description,
-  actions,
-  media,
-  animate = true,
-  className,
-}: HeroProps) {
+export const Hero = forwardRef<HTMLElement, HeroProps>(function Hero(
+  { eyebrow, title, description, actions, media, animate = true, className, ...props },
+  ref,
+) {
   const split = Boolean(media);
 
   const eyebrowEl = eyebrow ? (
@@ -44,10 +38,12 @@ export function Hero({
     </p>
   ) : null;
   const actionsEl = actions ? (
-    <div className={cn("flex flex-wrap gap-3", !split && "justify-center")}>{actions}</div>
+    <div className={cn("flex flex-wrap items-center gap-3", !split && "justify-center")}>
+      {actions}
+    </div>
   ) : null;
 
-  const stackClassName = cn("space-y-6", !split && "mx-auto");
+  const stackClassName = cn("min-w-0 space-y-6 break-words", !split && "mx-auto");
   const stack = animate ? (
     <RevealGroup appear="up" speed="slow" staggerMs={80} className={stackClassName}>
       {eyebrowEl}
@@ -67,7 +63,7 @@ export function Hero({
   const mediaEl = split ? <div className="min-w-0">{media}</div> : null;
 
   return (
-    <section className={cn("w-full px-4 py-16 sm:py-24", className)}>
+    <section ref={ref} className={cn("w-full px-4 py-16 sm:py-24", className)} {...props}>
       <div
         className={cn(
           "mx-auto grid max-w-7xl items-center gap-10",
@@ -87,4 +83,6 @@ export function Hero({
       </div>
     </section>
   );
-}
+});
+
+Hero.displayName = "Hero";

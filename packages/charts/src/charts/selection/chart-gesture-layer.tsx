@@ -32,6 +32,7 @@
  * renders after its aria-hidden `<svg>`.
  */
 
+import { areaPlottedValue } from "../area-stacked";
 import {
   createContext,
   type ReactNode,
@@ -48,6 +49,7 @@ import { useLocale } from "@elabs-ai/components-ui";
 import { isBarGroupHeaderRow } from "../bar-groups";
 import { useChartInteractionPolicy } from "../chart-config-context";
 import { type ChartStableContextValue, useChartHover, useChartStable } from "../chart-context";
+import { hasTimeOfDay } from "../chart-x-value-utils";
 import { normalizeYAxisId } from "../y-axis-scales";
 import { AREA_GESTURES, hasAreaGesture } from "./area-select";
 import type { GestureAxis } from "./geometry";
@@ -251,6 +253,7 @@ type MarkContext = Pick<
   | "xScale"
   | "yScale"
   | "yScales"
+  | "areaBandOf"
   | "xAccessor"
   | "xScaleType"
   | "dateLabels"
@@ -343,7 +346,7 @@ export function seriesPointMarksFromContext(
       const value = row[line.dataKey];
       if (typeof value !== "number" || !Number.isFinite(value)) continue;
       const scale = chart.yScales[normalizeYAxisId(line.yAxisId)] ?? chart.yScale;
-      const y = scale(value);
+      const y = scale(areaPlottedValue(chart.areaBandOf, row, line.dataKey, value));
       if (y === undefined || !Number.isFinite(y)) continue;
       out.push({
         id: `point:${line.dataKey}:${index}`,
@@ -376,7 +379,8 @@ export function gestureAxesFromContext(chart: MarkContext): {
   // Only a real time x inverts to data; a linear/band x encoded as synthetic
   // dates reports its span from the hit categories instead.
   if (chart.xScaleType == null || chart.xScaleType === "time") {
-    return { xAxis: { kind: "time", scale: chart.xScale }, yAxis };
+    const dateOnly = !chart.data.some((row) => hasTimeOfDay(chart.xAccessor(row)));
+    return { xAxis: { kind: "time", scale: chart.xScale, dateOnly }, yAxis };
   }
   return { yAxis };
 }

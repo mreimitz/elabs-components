@@ -1,32 +1,32 @@
-import { type ReactNode } from "react";
+import { forwardRef, type HTMLAttributes, type ReactNode } from "react";
 import { Reveal } from "@elabs-ai/components-ui";
 import { cn } from "@elabs-ai/components-ui/lib/cn";
 
-export interface CTASectionProps {
+export interface CTASectionProps extends Omit<HTMLAttributes<HTMLElement>, "title" | "children"> {
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
   /** Reveal the band on mount. Motion-gated. Defaults to true. */
   animate?: boolean;
-  className?: string;
 }
 
 /** Closing call-to-action band with a subtle branded surface. */
-export function CTASection({
-  title,
-  description,
-  actions,
-  animate = true,
-  className,
-}: CTASectionProps) {
+export const CTASection = forwardRef<HTMLElement, CTASectionProps>(function CTASection(
+  { title, description, actions, animate = true, className, ...props },
+  ref,
+) {
   const section = (
     <section
+      ref={ref}
       className={cn(
         "mx-auto flex max-w-5xl flex-col items-center gap-5 rounded-3xl bg-primary px-8 py-14 text-center text-primary-foreground",
         className,
       )}
+      {...props}
     >
-      <h2 className="text-balance text-3xl font-semibold tracking-tight">{title}</h2>
+      <h2 className="max-w-full text-balance break-words text-3xl font-semibold tracking-tight">
+        {title}
+      </h2>
       {description ? (
         // Inherit `color` from the `.bg-primary` section root, exactly like the
         // heading above — do NOT re-declare `text-primary-foreground` (or any
@@ -34,9 +34,11 @@ export function CTASection({
         // ink override only re-inks elements that themselves carry `.bg-primary`;
         // a descendant that sets its own `-foreground` class silently steps
         // outside that contract and stops being re-inked (#393).
-        <p className="max-w-2xl text-base">{description}</p>
+        <p className="w-full max-w-2xl text-base break-words">{description}</p>
       ) : null}
-      {actions ? <div className="flex flex-wrap justify-center gap-3">{actions}</div> : null}
+      {actions ? (
+        <div className="flex flex-wrap items-center justify-center gap-3">{actions}</div>
+      ) : null}
     </section>
   );
 
@@ -49,4 +51,6 @@ export function CTASection({
       {section}
     </Reveal>
   );
-}
+});
+
+CTASection.displayName = "CTASection";

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 import { Combobox } from "./combobox";
 const meta = {
   title: "Forms/Combobox",
@@ -131,9 +131,14 @@ export const AccessibleName: Story = {
     value: "prod",
     "aria-label": "Environment switcher",
   },
-  play: async ({ canvas }) => {
+  // Ends open, so the axe run after the play checks the option list.
+  play: async ({ canvas, canvasElement, userEvent }) => {
     const trigger = canvas.getByRole("combobox", { name: "Environment switcher" });
     await expect(trigger).toHaveTextContent("Production");
+    await userEvent.click(trigger);
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(await body.findByRole("dialog")).toHaveAccessibleName("Environment switcher");
+    await waitFor(() => expect(body.getByRole("option", { name: "Staging" })).toBeVisible());
   },
 };
 

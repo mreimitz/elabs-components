@@ -1,3 +1,4 @@
+import { MARKETING_A2UI_BINDINGS } from "@elabs-ai/components-marketing";
 import { LocaleProvider } from "@elabs-ai/components-ui";
 import { render, screen } from "@testing-library/react";
 import Ajv2020 from "ajv/dist/2020";
@@ -43,7 +44,10 @@ const problems = (tree: unknown, context?: Parameters<typeof validateA2uiSurface
   validateA2uiSurface(tree, SITE, context).errors.map((e) => `${e.code}@${e.path}`);
 const TO = "root.children[0].props.to";
 
-const catalog = createA2uiCatalog({ ...SITE_SAFE_UI_BINDINGS, AutoChart: () => null }, SITE);
+const catalog = createA2uiCatalog(
+  { ...SITE_SAFE_UI_BINDINGS, ...MARKETING_A2UI_BINDINGS, AutoChart: () => null },
+  SITE,
+);
 const ROUTES: Record<string, string> = { home: "/", pricing: "/pricing" };
 const resolveLink: A2uiLinkResolver = (to) => {
   const href = "page" in to ? ROUTES[to.page] : `https://cdn.example.com/${to.asset}.pdf`;
@@ -500,7 +504,12 @@ describe("the profile", () => {
       <A2uiSurface
         surface={tree}
         catalog={createA2uiCatalog(
-          { ...SITE_SAFE_UI_BINDINGS, AutoChart: () => null, "atlas:Menu": Menu },
+          {
+            ...SITE_SAFE_UI_BINDINGS,
+            ...MARKETING_A2UI_BINDINGS,
+            AutoChart: () => null,
+            "atlas:Menu": Menu,
+          },
           own.components,
         )}
         resolveLink={resolveLink}

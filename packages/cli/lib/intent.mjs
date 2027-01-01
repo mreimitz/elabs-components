@@ -1453,7 +1453,7 @@ export const INTENT = {
 
   AutoChart: {
     purpose:
-      "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart.",
+      "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
     category: "chart",
     relationships: { usedInside: ["ChartFrame", "ChartCard"], pairsWith: ["MetricGrid"] },
     stateTokens: { series: "--chart-1 … --chart-5" },
@@ -2318,6 +2318,67 @@ export const INTENT = {
     antiPatterns: [
       "Two competing primary Buttons in the band — demote one to secondary/outline.",
       "Manufactured urgency or scarcity copy — that is a dark pattern, not a conversion technique.",
+    ],
+  },
+
+  SiteHeader: {
+    purpose:
+      "The header of a website: brand, navigation and up to two actions, in the banner of a SiteShell.",
+    category: "layout",
+    relationships: {
+      usedInside: ["SiteShell"],
+      contains: ["SiteNav"],
+      pairsWith: ["SiteFooter", "Section"],
+      avoidNextTo: ["another SiteHeader"],
+    },
+    stateTokens: { current: "aria-current=page on the link whose href equals `current`" },
+    antiPatterns: [
+      "Using it for the top bar of an app — that is AppHeader in an AppShell.",
+      "A header per page — keep one and change only `current`.",
+    ],
+  },
+
+  SiteNav: {
+    purpose:
+      "A website's navigation bar: brand, links or groups of links, and actions; CSS turns it into a menu where it is narrow.",
+    category: "layout",
+    relationships: { usedInside: ["SiteHeader", "SiteShellHeader"], contains: ["Sheet"] },
+    stateTokens: {
+      current: "aria-current=page on the link whose href equals `current`",
+      unresolved: "a link without href is plain text, data-unresolved",
+    },
+    antiPatterns: [
+      "More than about six entries without groups.",
+      "Choosing between links and menu in JavaScript — static HTML is then wrong at one width.",
+    ],
+  },
+
+  SiteFooter: {
+    purpose: "The footer of a website: name and tagline, columns of links, legal links and a note.",
+    category: "layout",
+    relationships: { usedInside: ["SiteShell"], pairsWith: ["SiteHeader"] },
+    stateTokens: { unresolved: "a link without href is plain text, data-unresolved" },
+    antiPatterns: [
+      "A call to action in the footer — use a Section or CTASection above.",
+      "A column with one link — merge it into another.",
+    ],
+  },
+
+  Section: {
+    purpose:
+      "A band of a web page: a ground across the full row, an optional header, and content inside a width.",
+    category: "layout",
+    relationships: {
+      usedInside: ["SiteShellMain"],
+      contains: ["SectionHeader"],
+      avoidNextTo: ["another Section with tone=brand"],
+    },
+    stateTokens: {
+      tone: "default bg-background · surface bg-card · muted bg-surface-muted · brand bg-primary",
+    },
+    antiPatterns: [
+      "A Section inside a Section — use a Card or a SectionHeader.",
+      "Grouping panels in an app screen — use SectionHeader and Card.",
     ],
   },
 

@@ -115,7 +115,11 @@ export const TreeSelect = forwardRef<HTMLButtonElement, TreeSelectProps>(functio
           <ChevronsUpDown className="ms-2 size-4 shrink-0 opacity-50" aria-hidden="true" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-64 p-1" align="start">
+      <PopoverContent
+        className="w-[var(--radix-popover-trigger-width)] min-w-64 p-1"
+        align="start"
+        aria-label={props["aria-label"] ?? resolvedPlaceholder}
+      >
         <Tree
           id={treeId}
           nodes={nodes}

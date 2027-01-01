@@ -45,6 +45,7 @@ export const Default: Story = {
     const trigger = canvas.getByRole("button");
     await userEvent.click(trigger);
     const body = within(canvasElement.ownerDocument.body);
+    await expect(await body.findByRole("dialog")).toHaveAccessibleName("Pick a date");
     const grid = await body.findByRole("grid");
     await expect(grid).toBeInTheDocument();
   },

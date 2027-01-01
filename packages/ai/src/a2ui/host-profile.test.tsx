@@ -62,11 +62,18 @@ describe("what a host may add", () => {
     expect(HOSTED.Page).toEqual({
       ...SHIPPED.Page,
       childTypes: [
+        "Alert",
         "AssetFrame",
         "AutoChart",
+        "Grid",
+        "Heading",
+        "Hero",
         "Image",
         "RichText",
+        "Section",
         "SiteLink",
+        "Stack",
+        "Text",
         "atlas:AtlasChart",
         "atlas:AtlasGallery",
       ],
@@ -93,6 +100,28 @@ describe("what a host may add", () => {
     expect(withBlock({ guidance })().components["atlas:X"]!.guidance).toEqual(guidance);
     expect(withBlock({ guidance: { ...guidance, rules: "One" } })).toThrow(/"guidance.rules"/);
     expect(withBlock({ guidance: { ...guidance, example: "X" } })).toThrow(/"guidance.example"/);
+  });
+
+  it("a block with a heading counts in the outline of the page (#645)", () => {
+    const { components } = define({
+      "atlas:Intro": {
+        ...block,
+        props: {
+          title: { type: "text", maxLength: 80 },
+          rank: { type: "number", enum: [1, 2], default: 1 },
+        },
+        headings: [{ from: "title", level: "rank" }],
+      },
+    });
+    const intro = (props: object) => ({ type: "atlas:Intro", props });
+    const found = (...blocks: object[]) =>
+      validateA2uiSurface(page(...blocks), components)
+        .warnings!.filter((w) => w.code === "second-h1")
+        .map((w) => w.path);
+    expect(found(intro({ title: "a" }), intro({ title: "b" }))).toEqual([
+      "root.children[1].props.title",
+    ]);
+    expect(found(intro({ title: "a" }), intro({ title: "b", rank: 2 }))).toEqual([]);
   });
 
   it("the shipped profile is not touched, even when it is frozen", () => {
@@ -252,8 +281,8 @@ describe("what a host may not do", () => {
     ],
     [
       "an allowed type that is not there",
-      () => define({}, { allow: ["AssetFrame", "Hero"] }),
-      /"Hero" is in "allow", but not in the profile/,
+      () => define({}, { allow: ["AssetFrame", "Slider"] }),
+      /"Slider" is in "allow", but not in the profile/,
     ],
     [
       "constructor as an allowed type",
@@ -380,9 +409,14 @@ describe("what a host may not do", () => {
 });
 
 describe("an allow list", () => {
-  it("leaves the root and the listed types, and no mention of the others", () => {
+  it("leaves the roots and the listed types, and no mention of the others", () => {
     const { components } = define(ATLAS_TYPES, { allow: ["AssetFrame", "atlas:AtlasChart"] });
-    expect(Object.keys(components).sort()).toEqual(["AssetFrame", "Page", "atlas:AtlasChart"]);
+    expect(Object.keys(components).sort()).toEqual([
+      "AssetFrame",
+      "Page",
+      "SiteFrame",
+      "atlas:AtlasChart",
+    ]);
     expect(components.Page!.childTypes).toEqual(["AssetFrame", "atlas:AtlasChart"]);
     const accepts = compile(components);
     expect(problems(page(frame(chart())), components)).toEqual([]);
@@ -406,7 +440,7 @@ describe("an allow list", () => {
 
   it("narrows an extended profile again, for one organization", () => {
     const org = defineSiteProfile(ATLAS_PROFILE, { allow: ["atlas:AtlasChart"] });
-    expect(Object.keys(org.components).sort()).toEqual(["Page", "atlas:AtlasChart"]);
+    expect(Object.keys(org.components).sort()).toEqual(["Page", "SiteFrame", "atlas:AtlasChart"]);
     // What one list left out cannot come back through a second one.
     expect(() => defineSiteProfile(org, { allow: ["AutoChart"] })).toThrow(/"AutoChart" is in/);
   });
