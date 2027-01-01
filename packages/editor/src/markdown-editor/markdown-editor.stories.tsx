@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { useRef, useState } from "react";
 import { ThemeProvider } from "@elabs-ai/components-tokens";
+import { Button, Card, CardContent, Progress } from "@elabs-ai/components-ui";
+import type { DirectiveViewProps } from "./custom-directive-view";
 import { MarkdownEditor, type MarkdownEditorHandle } from "./markdown-editor";
 import { IterationBuilderProvider } from "../markdown-iteration/iteration-builder-dialog";
 
@@ -684,4 +686,103 @@ export const FocusIndicatorHighDecoration: Story = {
   globals: { decoration: "10" },
   render: FocusIndicator.render,
   play: FocusIndicator.play,
+};
+
+/** A leaf view (`::goal[Label]{done="3" total="8"}`): reads and writes its attributes. */
+function GoalView({ attributes, label, updateAttributes, readOnly }: DirectiveViewProps) {
+  const done = Number(attributes.done ?? 0);
+  const total = Number(attributes.total ?? 0);
+  return (
+    <Card>
+      <CardContent className="flex items-center gap-4 p-4">
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="text-body font-medium">{label}</div>
+          <Progress
+            value={total > 0 ? (done / total) * 100 : 0}
+            aria-label={`${label}: ${done} of ${total}`}
+          />
+        </div>
+        <span className="text-body tabular-nums">
+          {done} of {total}
+        </span>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={readOnly || done >= total}
+          onClick={() => updateAttributes({ ...attributes, done: String(done + 1) })}
+        >
+          Add one
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** A container view (`:::aside{title="…"}`): `children` is the editable body. */
+function AsideView({ attributes, children }: DirectiveViewProps) {
+  return (
+    <div className="border-s-2 border-s-primary ps-4">
+      <div className="text-meta font-medium text-muted-foreground">{attributes.title}</div>
+      {children}
+    </div>
+  );
+}
+
+const DIRECTIVE_VIEWS = { goal: GoalView, aside: AsideView };
+
+const DIRECTIVE_VIEWS_SAMPLE = `# Migration status
+
+::goal[Reports moved]{total='8' done='3'}
+
+:::aside{title='For the steering group'}
+This text is edited in place.
+:::
+
+::goal[Teams trained]{total='4' done='1'}
+`;
+
+/**
+ * An app's own views for its directives. Only the directive a view changes is
+ * rewritten; the others keep their source text, single quotes included.
+ */
+export const CustomDirectiveViews: Story = {
+  render: function CustomDirectiveViewsStory() {
+    const [value, setValue] = useState(DIRECTIVE_VIEWS_SAMPLE);
+    return (
+      <div className="space-y-4 p-6">
+        <MarkdownEditor
+          className="p-4"
+          defaultValue={DIRECTIVE_VIEWS_SAMPLE}
+          onChange={setValue}
+          directiveViews={DIRECTIVE_VIEWS}
+        />
+        <pre
+          aria-label="Markdown source"
+          tabIndex={0}
+          className="overflow-auto rounded-md bg-surface-muted p-4 font-mono text-code focus-ring"
+        >
+          {value}
+        </pre>
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const [first] = await canvas.findAllByRole("button", { name: "Add one" }, { timeout: 8000 });
+    const source = canvas.getByLabelText("Markdown source");
+
+    await userEvent.click(first!);
+    await waitFor(() =>
+      expect(source).toHaveTextContent('::goal[Reports moved]{total="8" done="4"}'),
+    );
+    await expect(source).toHaveTextContent("::goal[Teams trained]{total='4' done='1'}");
+    await expect(source).toHaveTextContent(":::aside{title='For the steering group'}");
+
+    // Keyboard: Escape selects the directive in the editor, Enter goes back in.
+    first!.focus();
+    await userEvent.keyboard("{Escape}");
+    await expect(canvas.getByRole("textbox", { name: "Markdown editor" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await expect(first!).toHaveFocus();
+  },
 };

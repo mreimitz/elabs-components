@@ -84,6 +84,7 @@ vi.mock("@xyflow/react", () => {
   };
 });
 
+import { layoutFlowElk } from "@elabs-ai/components-flow";
 import { ProcessTransitionEdge } from "./process-transition-edge";
 import type { ProcessMapEdge, ProcessTransitionEdgeData } from "./map-model";
 import type { EdgeProps } from "@xyflow/react";
@@ -203,5 +204,46 @@ describe("ProcessTransitionEdge — folds data.ariaLabel onto the pill's accessi
   it("falls back to the pill's own computed name when data carries no ariaLabel", () => {
     render(<ProcessTransitionEdge {...makeEdgeProps()} />);
     expect(screen.getByRole("button", { name: "12×" })).toBeInTheDocument();
+  });
+});
+
+describe("ProcessTransitionEdge — a route from ELK (#218)", () => {
+  it("draws exactly the corners ELK returned, and its curve without them", async () => {
+    const nodes = ["a", "b", "c"].map((id) => ({ id, position: { x: 0, y: 0 }, data: {} }));
+    const edges = [
+      { id: "a->b", source: "a", target: "b" },
+      { id: "a->c", source: "a", target: "c" },
+    ];
+    const { edgeRoutes } = await layoutFlowElk(nodes, edges, {
+      direction: "LR",
+      edgeRouting: "orthogonal",
+    });
+    const bent = edges.find((edge) => edgeRoutes[edge.id]!.points.length > 2)!;
+    const route = edgeRoutes[bent.id]!;
+    const start = route.points[0]!;
+    const end = route.points.at(-1)!;
+    const props = {
+      id: bent.id,
+      sourceX: start.x,
+      sourceY: start.y,
+      targetX: end.x,
+      targetY: end.y,
+    };
+    const d = () => screen.getByTestId("base-edge").querySelector("path")!.getAttribute("d")!;
+
+    const { rerender } = render(
+      <ProcessTransitionEdge
+        {...makeEdgeProps({ ...props, data: { ...BASE_EDGE_DATA, route } })}
+      />,
+    );
+    // Each rounded corner is a `Q` whose control point is the corner itself.
+    const corners = [...d().matchAll(/Q([-\d.]+),([-\d.]+)/g)].map((m) => ({
+      x: Number(m[1]),
+      y: Number(m[2]),
+    }));
+    expect(corners).toEqual(route.points.slice(1, -1));
+
+    rerender(<ProcessTransitionEdge {...makeEdgeProps({ ...props, data: BASE_EDGE_DATA })} />);
+    expect(d()).toContain("C");
   });
 });

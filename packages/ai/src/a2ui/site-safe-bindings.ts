@@ -1,0 +1,26 @@
+"use client";
+
+import { AssetFrame } from "@elabs-ai/components-ui";
+import type { ComponentType } from "react";
+
+/**
+ * What the `site-safe` profile's `@elabs-ai/components-ui` types render as. A page needs the
+ * bindings of the other packages it uses as well:
+ *
+ * ```ts
+ * import { CHARTS_A2UI_BINDINGS } from "@elabs-ai/components-charts";
+ * import { SITE_SAFE_PROFILE } from "@elabs-ai/components-ai/a2ui/core";
+ *
+ * const catalog = createA2uiCatalog(
+ *   { ...SITE_SAFE_UI_BINDINGS, ...CHARTS_A2UI_BINDINGS },
+ *   SITE_SAFE_PROFILE.components,
+ * );
+ * ```
+ */
+export const SITE_SAFE_UI_BINDINGS: Record<
+  string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- erased at the catalog boundary; props are validated against the schema
+  ComponentType<any>
+> = {
+  AssetFrame,
+};

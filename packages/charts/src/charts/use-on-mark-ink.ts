@@ -11,30 +11,23 @@
  * SSR-safe and hydration-safe: the first render (server and client alike)
  * answers with the no-DOM estimate, and a layout effect re-renders with the
  * resolved answer before paint — the same shape as `useHighDecorationOf`. A
- * theme flip at the document root (`data-theme`, `class`, `style`) re-resolves.
+ * theme flip at the document root re-resolves (`theme-change-store.ts`).
  */
 import { type RefObject, useLayoutEffect, useMemo, useState } from "react";
 import { type OnMarkInk, type ReadCssVar, resolveOnMarkInk } from "./on-mark-ink";
+import { useThemeRevision } from "./theme-change-store";
 
 export type OnMarkInkResolver = (fill: string, opacity?: number) => OnMarkInk;
 
 export function useOnMarkInk(containerRef: RefObject<Element | null>): OnMarkInkResolver {
-  // 0 = not mounted (no DOM read allowed); every later value is one theme epoch.
-  const [epoch, setEpoch] = useState(0);
+  // No DOM read is allowed until mounted.
+  const [mounted, setMounted] = useState(false);
+  const themeRevision = useThemeRevision();
 
-  useLayoutEffect(() => {
-    if (typeof window === "undefined") return;
-    setEpoch((e) => e + 1);
-    const observer = new MutationObserver(() => setEpoch((e) => e + 1));
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme", "class", "style"],
-    });
-    return () => observer.disconnect();
-  }, []);
+  useLayoutEffect(() => setMounted(true), []);
 
   return useMemo<OnMarkInkResolver>(() => {
-    if (epoch === 0 || typeof window === "undefined") {
+    if (!mounted || typeof window === "undefined") {
       return (fill) => resolveOnMarkInk(fill, null);
     }
     let style: CSSStyleDeclaration | null = null;
@@ -52,5 +45,7 @@ export function useOnMarkInk(containerRef: RefObject<Element | null>): OnMarkInk
       }
       return hit;
     };
-  }, [containerRef, epoch]);
+    // `themeRevision` is not read: it drops the cache and the live style per theme.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [containerRef, mounted, themeRevision]);
 }

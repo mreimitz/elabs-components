@@ -1,5 +1,40 @@
 # @elabs-ai/components-maps
 
+## 6.3.0
+
+### Patch Changes
+
+- 7150b0c: Keyboard and touch users can now see and hit the remove and queue action buttons. Small close,
+  menu, marker and inline text targets have a 24 px hit area, and completed, upcoming and internal
+  text is no longer alpha-dimmed. Past transcription words now use full text ink. The queue item action button is now 24px (was 20px), so a row holding it can be slightly taller, and transcription words and stack-trace file links show the focus ring.
+- Updated dependencies [481210a]
+- Updated dependencies [46d4da4]
+- Updated dependencies [2e243d4]
+- Updated dependencies [36528af]
+- Updated dependencies [98d3ba9]
+- Updated dependencies [3214045]
+- Updated dependencies [9ca43dc]
+- Updated dependencies [cc349cd]
+- Updated dependencies [8469dcd]
+- Updated dependencies [2ede10b]
+  - @elabs-ai/components-ui@6.3.0
+  - @elabs-ai/components-tokens@6.3.0
+
+## 6.2.0
+
+### Patch Changes
+
+- Updated dependencies [4961fbc]
+- Updated dependencies [d079283]
+- Updated dependencies [b02e1c5]
+- Updated dependencies [86fa956]
+- Updated dependencies [ec22f12]
+- Updated dependencies [bebde07]
+- Updated dependencies [19687da]
+- Updated dependencies [d438592]
+  - @elabs-ai/components-ui@6.2.0
+  - @elabs-ai/components-tokens@6.2.0
+
 ## 6.1.0
 
 ### Patch Changes

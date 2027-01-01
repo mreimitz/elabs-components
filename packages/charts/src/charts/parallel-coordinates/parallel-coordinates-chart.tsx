@@ -97,6 +97,7 @@ import {
   type ChartPlotHeight,
   DEFAULT_CHART_PLOT_HEIGHT,
   type Responsive,
+  useStaticPlotSize,
 } from "../chart-breakpoint";
 import { CHART_TOUCH_ACTION } from "../gestures/touch-action";
 import { HOVER_DIM_OPACITY } from "../chart-opacity";
@@ -843,7 +844,12 @@ const ParallelCoordinatesChartUnscoped = forwardRef<HTMLDivElement, ParallelCoor
     } = useResolvedChartProps(PARALLEL_COORDINATES_CHART, props);
     const tChart = useChartTranslate();
     const containerRef = useRef<HTMLDivElement | null>(null);
-    const [measureRef, bounds] = useLayoutMeasure();
+    const staticSize = useStaticPlotSize({
+      aspectRatio,
+      plotHeight,
+      defaultPlotHeight: DEFAULT_CHART_PLOT_HEIGHT,
+    });
+    const [measureRef, bounds] = useLayoutMeasure({ staticSize });
     const margin = { ...DEFAULT_MARGIN, ...marginProp };
     const {
       role,

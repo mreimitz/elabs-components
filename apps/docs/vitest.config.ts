@@ -21,6 +21,8 @@ const REACT_DEDUPE = {
       "react",
       "react-dom",
       "react-dom/client",
+      // Loaded by one story only; found mid-run it makes Vite reload every open test.
+      "react-dom/server",
       "react/jsx-runtime",
       "react/jsx-dev-runtime",
     ],

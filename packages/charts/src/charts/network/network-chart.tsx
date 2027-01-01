@@ -79,7 +79,12 @@ import type {
   NetworkNodeLayout,
   NetworkPoint,
 } from "./network-types";
-import { ChartPlotRoot, type ChartPlotHeight, type Responsive } from "../chart-breakpoint";
+import {
+  ChartPlotRoot,
+  type ChartPlotHeight,
+  type Responsive,
+  useStaticPlotSize,
+} from "../chart-breakpoint";
 import { useLayoutMeasure } from "../layout-size";
 
 export type {
@@ -244,7 +249,8 @@ const NetworkChartBody = forwardRef<HTMLDivElement, NetworkChartProps>(function 
 ) {
   const tChart = useChartTranslate();
   const internalRef = useRef<HTMLDivElement | null>(null);
-  const [measureRef, measuredBox] = useLayoutMeasure();
+  const staticSize = useStaticPlotSize({ aspectRatio, plotHeight, defaultPlotHeight: "16 / 9" });
+  const [measureRef, measuredBox] = useLayoutMeasure({ staticSize });
   const ref = useMemo(
     () => mergeRefs(internalRef, measureRef, forwardedRef),
     [forwardedRef, measureRef],

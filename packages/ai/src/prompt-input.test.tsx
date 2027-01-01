@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { StrictMode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -7,6 +8,7 @@ import {
   PromptInputBody,
   PromptInputButton,
   PromptInputFooter,
+  PromptInputProvider,
   PromptInputStop,
   PromptInputSubmit,
   PromptInputTextarea,
@@ -454,5 +456,87 @@ describe("PromptInputButton — tooltip must not clobber a visible text label (W
     );
     expect(screen.getByRole("button", { name: "Start voice recording" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Voice" })).not.toBeInTheDocument();
+  });
+});
+
+describe.each([
+  ["self-managed", false],
+  ["with PromptInputProvider", true],
+])("PromptInput — attachments under StrictMode (%s)", (_label, useProvider) => {
+  let createObjectURL: ReturnType<typeof vi.fn>;
+  const originalCreate = URL.createObjectURL;
+  const originalRevoke = URL.revokeObjectURL;
+
+  beforeEach(() => {
+    let n = 0;
+    createObjectURL = vi.fn(() => `blob:test/${++n}`);
+    URL.createObjectURL = createObjectURL as typeof URL.createObjectURL;
+    URL.revokeObjectURL = vi.fn();
+  });
+
+  afterEach(() => {
+    URL.createObjectURL = originalCreate;
+    URL.revokeObjectURL = originalRevoke;
+  });
+
+  function mount(props: Partial<React.ComponentProps<typeof PromptInput>>) {
+    const composer = (
+      <PromptInput onSubmit={() => undefined} multiple {...props}>
+        <PromptInputBody>
+          <PromptInputTextarea placeholder="Ask…" />
+        </PromptInputBody>
+      </PromptInput>
+    );
+    const { container } = render(
+      <StrictMode>
+        {useProvider ? <PromptInputProvider>{composer}</PromptInputProvider> : composer}
+      </StrictMode>,
+    );
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    return (...files: File[]) => fireEvent.change(input, { target: { files } });
+  }
+
+  const text = (name: string, size = 1) =>
+    new File(["x".repeat(size)], name, { type: "text/plain" });
+  const png = (name: string) => new File(["x"], name, { type: "image/png" });
+  const codes = (onError: ReturnType<typeof vi.fn>) => onError.mock.calls.map(([e]) => e.code);
+
+  it("creates one blob URL per accepted file", () => {
+    const add = mount({});
+    add(text("a.txt"), text("b.txt"));
+    expect(createObjectURL).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports an over-capacity batch once and creates URLs only for what fits", () => {
+    const onError = vi.fn();
+    const add = mount({ maxFiles: 1, onError });
+    add(text("a.txt"), text("b.txt"));
+    expect(codes(onError)).toEqual(["max_files"]);
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts earlier batches against maxFiles", () => {
+    const onError = vi.fn();
+    const add = mount({ maxFiles: 2, onError });
+    add(text("a.txt"));
+    add(text("b.txt"), text("c.txt"));
+    expect(codes(onError)).toEqual(["max_files"]);
+    expect(createObjectURL).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports a batch partly rejected by type", () => {
+    const onError = vi.fn();
+    const add = mount({ accept: "image/*", onError });
+    add(png("a.png"), text("b.txt"));
+    expect(codes(onError)).toEqual(["accept"]);
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports a batch partly rejected by size", () => {
+    const onError = vi.fn();
+    const add = mount({ maxFileSize: 4, onError });
+    add(text("a.txt"), text("big.txt", 10));
+    expect(codes(onError)).toEqual(["max_file_size"]);
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
   });
 });

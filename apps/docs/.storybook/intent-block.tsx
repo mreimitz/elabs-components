@@ -23,6 +23,8 @@ import intentIndex from "./intent.generated.json";
  */
 
 export const HOSTED_MCP_URL = "https://elabs-ai.com/mcp";
+/** The setup page. The endpoint itself answers a browser with an empty 405, so never link it (#506). */
+const MCP_DOC_PATH = "./?path=/docs/docs-brand-ui-mcp-server--docs";
 
 type Relationships = {
   usedInside?: string[];
@@ -185,12 +187,11 @@ export function Intent() {
 
         <p className="text-caption m-0 text-muted-foreground">
           Verify props with{" "}
-          <code className="text-code">brand-ui docs {name || title.split("/").pop()}</code> or the
-          hosted MCP at{" "}
-          <a className="focus-ring underline" href={HOSTED_MCP_URL}>
-            {HOSTED_MCP_URL}
-          </a>
-          .
+          <code className="text-code">brand-ui docs {name || title.split("/").pop()}</code> or the{" "}
+          <a className="focus-ring underline" href={MCP_DOC_PATH} target="_top">
+            hosted MCP
+          </a>{" "}
+          at <code className="text-code">{HOSTED_MCP_URL}</code>.
         </p>
       </section>
     </Unstyled>

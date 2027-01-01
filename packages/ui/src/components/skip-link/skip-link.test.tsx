@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { LocaleProvider } from "../locale-provider";
 import { SkipLink } from "./skip-link";
 
 describe("SkipLink", () => {
@@ -16,5 +17,14 @@ describe("SkipLink", () => {
       "href",
       "#reading-pane",
     );
+  });
+
+  it("speaks the app's language when no text is given", () => {
+    render(
+      <LocaleProvider messages={{ "ui.skipLink.label": "Zum Hauptinhalt" }}>
+        <SkipLink />
+      </LocaleProvider>,
+    );
+    expect(screen.getByRole("link", { name: "Zum Hauptinhalt" })).toBeInTheDocument();
   });
 });

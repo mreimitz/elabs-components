@@ -11,7 +11,10 @@
 // concept.md §3 "Positioning" (the one-sentence line, verified against repo facts) and §4.6.
 export const shellCopy = {
   wordmark: "brand-ui",
-  /** The one-sentence positioning (concept §3), used for `<meta name="description">` and the OG image. */
+  /** Meta, Open Graph and Twitter description. Search results cut at about 155 characters (#507). */
+  metaDescription:
+    "Open-source React components for dashboards, data grids, AI chat, node canvases, maps and process maps, on one token system and legible to coding agents.",
+  /** The full one-sentence positioning (concept §3), for on-page copy; too long for metadata. */
   positioning:
     "brand-ui is an open-source React component system for the screens that are hard to build — data grids, dashboards, chat with tool calls, node canvases, maps, editors, terminals, process maps — all on one token system, and readable by coding agents through a CLI, an MCP server and a manifest.",
   /** The home page's own `<title>` (every other route uses the `%s — brand-ui` template). */
@@ -113,7 +116,7 @@ export const heroCopy = {
   },
   trust: {
     label: "Facts about the library",
-    npm: "On npm",
+    npm: (version: string) => `On npm v${version}`,
     packages: (n: number) => `${n} packages`,
     license: "MIT",
     axe: "axe on every story",
@@ -882,6 +885,17 @@ export const catalogCopy = {
     blocks: "Blocks",
     visualizations: "Visualizations",
     components: "Components",
+  },
+  /** Each index page's metadata description: its lead, cut to 155 characters or fewer (#507). */
+  sectionMetaDescription: {
+    templates:
+      "Whole products, not page outlines: use-case templates built from the registry's blocks, and the plain starters the CLI scaffolds.",
+    blocks:
+      "Copy-own compositions from the registry, grouped by the part of an application they are. One command puts the source in your repo.",
+    visualizations:
+      "KPI cards, infographics, editorial chart recipes and command centers, each built for one question a reader asks of the numbers.",
+    components:
+      "Every exported component, by package, chart types included. Each page has its purpose, when to use it, live variants and its API.",
   },
   sectionLead: {
     templates:

@@ -1,5 +1,41 @@
 # @elabs-ai/components-data
 
+## 6.3.0
+
+### Patch Changes
+
+- Updated dependencies [481210a]
+- Updated dependencies [46d4da4]
+- Updated dependencies [2e243d4]
+- Updated dependencies [36528af]
+- Updated dependencies [98d3ba9]
+- Updated dependencies [3214045]
+- Updated dependencies [9ca43dc]
+- Updated dependencies [cc349cd]
+- Updated dependencies [8469dcd]
+- Updated dependencies [2ede10b]
+  - @elabs-ai/components-ui@6.3.0
+  - @elabs-ai/components-tokens@6.3.0
+  - @elabs-ai/components-icons@6.3.0
+
+## 6.2.0
+
+### Patch Changes
+
+- d079283: Currency values in charts and `MetricCard`: a whole amount no longer shows a trailing `.0`, so a tooltip reads `$1,102,900` instead of `$1,102,900.0`. Amounts with a fraction keep it, and `optionalDecimals: false` still prints a fixed number of decimals. The same holds for a `DataTable` currency column that sets no `decimals`; a column with `decimals: 2` still shows `$12.00`.
+- a8cee43: `DataTable`: large client-side tables mount faster and use less memory. Rows create their filter and grouping lookups only when something filters or groups, and a selection column's select-all checkbox no longer builds per-row state for every row.
+- Updated dependencies [4961fbc]
+- Updated dependencies [d079283]
+- Updated dependencies [b02e1c5]
+- Updated dependencies [86fa956]
+- Updated dependencies [ec22f12]
+- Updated dependencies [bebde07]
+- Updated dependencies [19687da]
+- Updated dependencies [d438592]
+  - @elabs-ai/components-ui@6.2.0
+  - @elabs-ai/components-tokens@6.2.0
+  - @elabs-ai/components-icons@6.2.0
+
 ## 6.1.0
 
 ### Patch Changes

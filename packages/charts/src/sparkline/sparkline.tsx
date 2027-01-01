@@ -48,6 +48,7 @@ import {
   type SVGAttributes,
 } from "react";
 import { createPortal } from "react-dom";
+import { useStaticChartWidth } from "../charts/static-chart-preview-context";
 import { CHART_HAIRLINE_WIDTH } from "../chart-hairline";
 import type { ChartA11yProps } from "../charts/chart-a11y-types";
 import { useChartInteractionPolicy } from "../charts/chart-config-context";
@@ -305,7 +306,9 @@ export const Sparkline = forwardRef<SVGSVGElement, SparklineProps>(function Spar
   const descId = useId();
   const elRef = useRef<SVGSVGElement>(null);
   const fill = fit === "fill";
-  const [measureRef, measured] = useLayoutMeasure(FILL_MEASURE);
+  const still = useStaticChartWidth();
+  const staticSize = still ? { ...still, height } : null;
+  const [measureRef, measured] = useLayoutMeasure({ ...FILL_MEASURE, staticSize });
   // Hidden, the node measures 0. Keep the last real width so a re-shown
   // sparkline paints at it, not at the `width` fallback, until it is measured.
   const [filledWidth, setFilledWidth] = useState(0);

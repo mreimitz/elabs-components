@@ -1,5 +1,113 @@
 # @elabs-ai/components-ai
 
+## 6.3.0
+
+### Minor Changes
+
+- 481210a: A block of a stored page can name a table of the host application instead of holding its rows. `AutoChart` in the `site-safe` profile takes a `binding` (`table`, `view`, `columns`, `sort`, `limit`) beside `spec`, in place of `spec.data`. Having both is a `binding-conflict`.
+  - `resolveBindings(tree, catalog, resolver, { context })` returns a copy of the tree with the rows inline. The host implements the resolver; no component fetches. What it returns is checked and stays plain text. Equal bindings are asked for once. A block that fails keeps its `binding`, with an error that has its path.
+  - `A2uiSurface` draws a block without its rows as loading while `isStreaming` is set, and as unavailable after that (new message key `ai.a2ui.dataUnavailable`).
+  - A host type of `defineSiteProfile` takes a binding with `binding: { rows, columns, fields }`. Named formats such as `currency:EUR` become the structured column format.
+  - The validator's `context` takes `tables`, and reports `unknown-table` and `unknown-view`.
+  - `diffA2uiProfiles` judges bindings too: a block that gains one while its inline data stays valid is a minor change, and one that loses it is a breaking one.
+
+- 662759a: A host application can add its own block types to the `site-safe` profile, under its own prefix. `defineSiteProfile(SITE_SAFE_PROFILE, { hostNamespace: "atlas:", hostTypes, allow })` returns a new profile for the validator, the schema builder and `stampProfileVersion`.
+  - A host type such as `atlas:AtlasChart` obeys the rules of a shipped block: closed props, a limit on every text, no `className`, `style` or colour, and declared parents, rendering and guidance. Anything else throws, with the type and prop named. So does a change to a shipped type.
+  - `allow` narrows the profile to a list of types, for example for one organization. The root type always stays.
+  - `buildA2uiProfileSchema(profile, { id })` takes an id, title and description for a profile of your own.
+
+  Also fixed: the JSON Schema of a catalog in which a type declares `parents` now refuses that type under any other parent, as `validateA2uiSurface` does. The published schemas do not change.
+
+- a520e01: `brand-ui a2ui diff <from> <to>` says what a new version of the `site-safe` profile breaks in stored pages. It lists every change between two profile versions, each marked breaking or not, and the version step they need. It exits with 1 when something breaks; `--json` prints the list as data. Each side is a profile file or `site-safe`, the profile in the CLI.
+  - `diffA2uiProfiles(from, to)` in `@elabs-ai/components-ai/a2ui/core` is the same comparison as a function. A change that it cannot prove harmless, such as another pattern, counts as breaking and says why.
+  - The ai package ships each profile version as a file, starting with `schemas/profiles/site-safe.1.0.0.json`.
+  - A catalog type can be `status: "deprecated"` with a `replacedBy`. It stays valid and drawn; `validateA2uiSurface` adds a `deprecated-type` warning that names the replacement. Nothing in `site-safe` is deprecated today.
+
+- ab104ac: Every tree stored under the `site-safe` profile now carries a stamp: `"profile": "site-safe"` and `"profileVersion": "1.0.0"` beside `a2ui` and `root`. It records the rules the tree was written against.
+  - `validateA2uiSurface`, the published `site-safe` schema and `brand-ui a2ui validate --profile site-safe` refuse a tree without the stamp (`missing-stamp`), with another profile's name (`wrong-profile`), with a malformed version (`invalid-value`) or with a newer major version than the library knows (`unsupported-version`). An older stamp is checked against the current rules.
+  - `stampProfileVersion(tree, SITE_SAFE_PROFILE)` returns a stamped copy, for a host to validate and write.
+  - `profileVersion` is semver of the rules: a major version means that some tree which validated before no longer does.
+
+  The general surface schema (`@elabs-ai/components-ai/a2ui/schema.json`) no longer refuses unknown keys beside `root`. The validator always ignored them, so the two now agree and no tree that validated before is refused. Both stamp fields are optional there and not checked. Inside a node, unknown keys are still refused.
+
+- 4886547: `site-safe`: a stricter A2UI profile for stored website pages. A tree may hold only the blocks, props, slots and parents the profile lists, so no `className`, `style`, colour or free link reaches the page. The first blocks are `Page` (the root), `AssetFrame` and `AutoChart`; more follow.
+  - `@elabs-ai/components-ai/a2ui/core` is a new entry for servers: the validator, the schema builder and `SITE_SAFE_PROFILE`, without React. `validateA2uiSurface(tree, SITE_SAFE_PROFILE.components)` checks a page.
+  - `@elabs-ai/components-ai/a2ui/site-safe.schema.json` is the same contract as JSON Schema (draft 2020-12).
+  - `SITE_SAFE_UI_BINDINGS` renders the profile's ui blocks: `createA2uiCatalog({ ...SITE_SAFE_UI_BINDINGS, ...CHARTS_A2UI_BINDINGS }, SITE_SAFE_PROFILE.components)`.
+  - `brand-ui a2ui catalog`, `schema` and `validate` take `--profile site-safe`.
+
+  A catalog type can now declare `slots`, `parents`, `childTypes`, `rendering`, `status`, `phase` and `guidance`, and a prop can be `text` with a `maxLength`. Broken composition is reported as `parent-violation`, `slot-violation` or `too-many-in-slot`. The general catalog declares none of these and gets no new limits on its values.
+
+  The profile also limits an element's `id`, the page title, a frame's source line, `aspectRatio` and `plotHeight`.
+
+  Also fixed:
+  - `validateA2uiSurface` no longer throws on a surface that nests thousands of levels or contains itself: past 256 levels it reports `too-deep` and stops there. JSON Schema cannot express this limit.
+  - `brand-ui a2ui` refuses a flag it does not know. A mistyped `--profile` used to answer for the general catalog.
+  - A value with thousands of unknown keys is refused in linear time.
+
+- 0248924: `validateA2uiSurface` can report references to things that do not exist. A third, optional argument takes the site's pages and assets as plain data: `validateA2uiSurface(tree, catalog, { context })`. A missing target is reported with its path as `unknown-page`, `unknown-anchor` or `unknown-asset`. Calls with two arguments work as before.
+  - A catalog prop says what it names with `refersTo: "page" | "anchor" | "asset"`. No shipped block has such a prop yet; link and image blocks follow.
+  - The result has a new optional field, `references`: `"checked"`, or `"not-run"` when a profile is checked without a context.
+  - Under a profile, two elements with the same `id` are a `duplicate-id` error.
+  - `brand-ui a2ui validate <file> --profile site-safe --context <file>` reads the context from a JSON file.
+
+### Patch Changes
+
+- 7b6590f: `FileTree` is now an operable tree: one tab stop, arrow keys, Home/End, typeahead, Enter/Space to select, `aria-expanded`/`aria-selected` on its rows and a visible focus ring. Folder rows are named by the folder alone, and their inner buttons are no longer separate tab stops.
+- cc349cd: `ThemeProvider` no longer crashes where browser storage is blocked, `SidebarMenuSkeleton` renders the same width on server and client, and `PromptInput` now calls `onError` once per reason, also when only part of a batch is rejected, without leaking blob URLs under StrictMode. One batch can therefore produce several `onError` calls, and a call no longer means the whole batch was dropped; the two messages now read “Files of an unsupported type were not added.” and “Files over the maximum size were not added.”
+- 7150b0c: Keyboard and touch users can now see and hit the remove and queue action buttons. Small close,
+  menu, marker and inline text targets have a 24 px hit area, and completed, upcoming and internal
+  text is no longer alpha-dimmed. Past transcription words now use full text ink. The queue item action button is now 24px (was 20px), so a row holding it can be slightly taller, and transcription words and stack-trace file links show the focus ring.
+- 98d3ba9: `SandboxHeader`: a long title is shortened with an ellipsis and the status badge stays whole. Before, the badge was cut at the card's edge.
+- Updated dependencies [481210a]
+- Updated dependencies [46d4da4]
+- Updated dependencies [2e243d4]
+- Updated dependencies [36528af]
+- Updated dependencies [98d3ba9]
+- Updated dependencies [3214045]
+- Updated dependencies [9ca43dc]
+- Updated dependencies [cc349cd]
+- Updated dependencies [8469dcd]
+- Updated dependencies [2ede10b]
+  - @elabs-ai/components-ui@6.3.0
+  - @elabs-ai/components-tokens@6.3.0
+  - @elabs-ai/components-icons@6.3.0
+
+## 6.2.0
+
+### Minor Changes
+
+- 697f925: A stored chart can no longer carry its own paint. `AutoChart.spec` in the A2UI catalog is now a closed schema generated from the `ChartSpec` type, so `validateA2uiSurface`, `brand-ui a2ui validate` and the published JSON Schema refuse, with the exact path:
+  - a key `ChartSpec` does not have, at any depth;
+  - a colour value (`#ff0000`, `red`, `rgb(…)`) in `series[].color`, `colorBy.colors`, `annotations[].color` or `shapes[].style.color`;
+  - an object or array inside a data cell.
+
+  **Migrating a stored spec:** remove unknown keys and colour values. No shipped example, story or block needed a change.
+
+  Deprecated: those colour fields still accept a theme token such as `var(--chart-2)`, now with a `deprecated-prop` warning. They leave the catalog in 7.0.0. Drop the field and the theme picks the colour. `annotations[].color` keeps its named roles (`muted`, `series:<key>`). The React `AutoChart` component is unchanged.
+
+  Also in the A2UI catalog:
+  - An entry in `catalog.source.json` can set `"propsMode": "listed"`, so only the props it names exist. Without it nothing changes.
+  - `A2uiPropSchema` can describe nested shapes: `items`, `minItems`, `maxItems`, `pattern`, `additionalProperties` and the `"null"` type.
+  - The validator reports every unknown key instead of the first, and names such as `constructor` no longer pass as a prop or type.
+
+- f1fcf93: Deprecated in the A2UI catalog: `Slider.thumbProps` and `Gauge`'s `activeFill`, `inactiveFill`, `activeFillOpacity`, `inactiveFillOpacity` and `useGradient`. A stored surface that names one still validates and renders, now with a `deprecated-prop` warning; all six leave the catalog in 7.0.0. Drop them: a surface takes its colours from the theme. The React components keep these props.
+
+### Patch Changes
+
+- 44e977b: `A2uiSurface` no longer draws nodes that validation refused when the next frame of a pending surface cannot be read, is empty, or sets `loading`. The last frame that painted now stays on screen exactly as it was pruned, also when the next frame's root does not validate yet, and is checked again if `catalog` changes. Versions 5.0.0 to 6.1.0 are affected; update if you render surfaces from a model or another untrusted source.
+- Updated dependencies [4961fbc]
+- Updated dependencies [d079283]
+- Updated dependencies [b02e1c5]
+- Updated dependencies [86fa956]
+- Updated dependencies [ec22f12]
+- Updated dependencies [bebde07]
+- Updated dependencies [19687da]
+- Updated dependencies [d438592]
+  - @elabs-ai/components-ui@6.2.0
+  - @elabs-ai/components-tokens@6.2.0
+  - @elabs-ai/components-icons@6.2.0
+
 ## 6.1.0
 
 ### Patch Changes

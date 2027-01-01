@@ -72,6 +72,7 @@ import {
   DEFAULT_CHART_PLOT_HEIGHT,
   type Responsive,
   warnChartOnce,
+  useStaticPlotSize,
 } from "../chart-breakpoint";
 import { useChartInteractionPolicy } from "../chart-config-context";
 import { ChartZoomControls } from "../gestures/chart-zoom-controls";
@@ -938,7 +939,9 @@ const DensityScatterChartBody = forwardRef<HTMLDivElement, ResolvedDensityScatte
 
     // ── Layout ──────────────────────────────────────────────────────────────
     const rootRef = useRef<HTMLDivElement | null>(null);
-    const [measureRef, bounds] = useLayoutMeasure();
+    const plotBox = { aspectRatio, plotHeight, defaultPlotHeight: DEFAULT_CHART_PLOT_HEIGHT };
+    const staticSize = useStaticPlotSize(plotBox);
+    const [measureRef, bounds] = useLayoutMeasure({ staticSize });
     const width = Math.round(bounds.width);
     const height = Math.round(bounds.height);
     // Auto gutters: unless the host pins `margin.left` / `margin.right`, the
@@ -1978,8 +1981,6 @@ const DensityScatterChartBody = forwardRef<HTMLDivElement, ResolvedDensityScatte
     const clearAll = () => {
       if (selectLayer && selection && Object.keys(selection).length) setSelection({});
     };
-
-    const plotBox = { aspectRatio, plotHeight, defaultPlotHeight: DEFAULT_CHART_PLOT_HEIGHT };
 
     // RM-185: while loading, the same plot box holds a skeleton; the legend
     // (read from `legend`) keeps its place, so nothing moves once data lands.

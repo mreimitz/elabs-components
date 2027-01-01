@@ -14,7 +14,7 @@ import {
   type UnitStackDirection,
   type UnitStackKind,
 } from "../marks";
-import { cumulativeStackSegments, insetStackSegment, stackBounds } from "./bar-stacking";
+import { insetStackSegment, stackBounds } from "./bar-stacking";
 import {
   chartCssVars,
   type ChartPalette,
@@ -76,7 +76,7 @@ type ScaleBand<Domain extends { toString(): string }> = ReturnType<typeof scaleB
 const EMPTY_BAR_TARGETS: ChartDatapointTarget[] = [];
 
 interface BarGeometry {
-  /** RM-113: the segment's `[lo, hi]` value extent when drawn from a stack layout. */
+  /** RM-113: a stacked segment's `[lo, hi]` value extent, from the chart's stack layout. */
   extent?: readonly [number, number];
   index: number;
   value: number;
@@ -286,10 +286,9 @@ export interface BarProps {
    * visibility and an explicit `show` on/off. The object form's `placement`
    * defaults to `"auto"` (inside when the label fits, else outside) — so
    * `{ show: true }` is NOT the same as `true`, which always places the label
-   * outside. In a stack drawn from a layout (percent, diverging, ordered or
-   * totalled — RM-113) each segment centres its label whatever the placement,
-   * a percent segment prints its share, and a segment shorter than 24 px
-   * along the value axis stays unlabelled.
+   * outside. In a stack (every `stacked` mode) each segment centres its label
+   * whatever the placement, a percent segment prints its share, and a segment
+   * shorter than 24 px along the value axis stays unlabelled.
    */
   labels?: BarShowValues;
   /**
@@ -488,7 +487,6 @@ const BarInner = memo(function BarInner({
     lines,
     orientation,
     stacked,
-    stackOffsets,
     stackMode,
     stackExtents,
     stackGap: chartStackGap,
@@ -498,7 +496,7 @@ const BarInner = memo(function BarInner({
     revealHeld = false,
     chartPhase,
   } = useChart();
-  const { barColorOf, barCrossInset = 0 } = useBarChartContext();
+  const { barColorOf, barCrossInset = 0, stackSquare = false } = useBarChartContext();
   // RM-164: this Bar's own `stackGap` wins over the chart's.
   const stackGap = stackGapProp ?? chartStackGap ?? 0;
 
@@ -622,7 +620,6 @@ const BarInner = memo(function BarInner({
   const barLayout = useMemo(() => {
     const scale = isHorizontal ? chartYScale : valueScale;
     const layout: BarGeometry[] = [];
-    const seriesKeys = lines.map((line) => line.dataKey);
 
     data.forEach((d, i) => {
       const value = d[dataKey];
@@ -643,8 +640,9 @@ const BarInner = memo(function BarInner({
       const bandPos = band + bandWidth * barCrossInset;
       const valuePos = scale(value) ?? 0;
 
-      // RM-113 extents layout: the segment IS `[lo, hi]` in value space
-      // (fraction space for percent), mapped through the one value scale.
+      // Every stack mode: the segment IS `[lo, hi]` in value space (fraction
+      // space for percent), mapped through the value scale. A value the layout
+      // could not place (NaN, Infinity) draws nothing.
       const rowExtents = stackExtents?.get(i);
       const extent = rowExtents?.get(dataKey);
       if (rowExtents && extent) {
@@ -672,81 +670,25 @@ const BarInner = memo(function BarInner({
         return;
       }
 
-      let x: number;
-      let y: number;
-      let barHeight: number;
-      let barW: number;
-
-      if (isHorizontal) {
-        // Horizontal bars: category on y-axis, value on x-axis
-        barHeight = barWidth;
-
-        if (stacked && stackOffsets) {
-          const offsets = stackOffsets.get(i);
-          const offset = offsets?.get(dataKey) ?? 0;
-          x = scale(offset) ?? 0;
-          barW = valuePos - x;
-          // RM-164: `stackGap` comes out of the internal boundaries only.
-          if (stackGap > 0) {
-            const [from, to] = insetStackSegment(
-              [offset, offset + value],
-              [x, x + barW],
-              stackBounds(cumulativeStackSegments(d, seriesKeys, offsets)),
-              stackGap,
-            );
-            x = from;
-            barW = to - from;
-          }
-        } else {
-          // Grows from the zero baseline in EITHER direction — a negative
-          // value's bar sits to the LEFT of it (RM-027 diverging).
-          x = Math.min(baseline, valuePos);
-          barW = Math.abs(valuePos - baseline);
-        }
-        y = stacked
-          ? bandPos
-          : bandPos + seriesIndex * (barWidth + (seriesCount > 1 ? groupGap : 0));
-      } else {
-        // Vertical bars: category on x-axis, value on y-axis
-        barW = barWidth;
-
-        if (stacked && stackOffsets) {
-          barHeight = innerHeight - valuePos;
-          const offsets = stackOffsets.get(i);
-          const offset = offsets?.get(dataKey) ?? 0;
-          const offsetY = scale(offset) ?? innerHeight;
-          y = offsetY - barHeight;
-          // RM-164: `stackGap` comes out of the internal boundaries only.
-          if (stackGap > 0) {
-            const [from, to] = insetStackSegment(
-              [offset, offset + value],
-              [offsetY, y],
-              stackBounds(cumulativeStackSegments(d, seriesKeys, offsets)),
-              stackGap,
-            );
-            y = to;
-            barHeight = from - to;
-          }
-        } else {
-          // Grows from the zero baseline in EITHER direction — a negative
-          // value's bar sits BELOW it (RM-027 diverging).
-          y = Math.min(baseline, valuePos);
-          barHeight = Math.abs(baseline - valuePos);
-        }
-        x = stacked
-          ? bandPos
-          : bandPos + seriesIndex * (barWidth + (seriesCount > 1 ? groupGap : 0));
+      if (stacked) {
+        return;
       }
+
+      // Grouped bars grow from the zero baseline in EITHER direction: a
+      // negative value's bar sits to the left of it, or below it (RM-027).
+      const valueStart = Math.min(baseline, valuePos);
+      const length = Math.abs(valuePos - baseline);
+      const crossStart = bandPos + seriesIndex * (barWidth + (seriesCount > 1 ? groupGap : 0));
 
       layout.push({
         index: i,
         value,
         categoryValue,
         datum: d,
-        x,
-        y,
-        width: barW,
-        height: barHeight,
+        x: isHorizontal ? valueStart : crossStart,
+        y: isHorizontal ? crossStart : valueStart,
+        width: isHorizontal ? length : barWidth,
+        height: isHorizontal ? barWidth : length,
         valuePos,
       });
     });
@@ -762,13 +704,10 @@ const BarInner = memo(function BarInner({
     data,
     dataKey,
     groupGap,
-    innerHeight,
     isHorizontal,
-    lines,
     seriesCount,
     seriesIndex,
     stackGap,
-    stackOffsets,
     stackExtents,
     barCrossInset,
     stacked,
@@ -855,8 +794,9 @@ const BarInner = memo(function BarInner({
     // - For non-stacked: always apply
     // - For stacked with gap: apply to all bars
     // - For stacked without gap: only apply to the last series
-    // An extents segment (RM-113) is square: its neighbours butt against it.
-    const applyRounding = !bar.extent && (!stacked || stackGap > 0 || isLastSeries);
+    // An ordered, totalled, percent or diverging stack (RM-113) is square
+    // throughout: its last series is not its outer end.
+    const applyRounding = !stackSquare && (!stacked || stackGap > 0 || isLastSeries);
     const effectiveRx = applyRounding ? cornerRadius : 0;
     const effectiveRy = applyRounding ? cornerRadius : 0;
 
@@ -981,8 +921,9 @@ const BarInner = memo(function BarInner({
         : isNegative
           ? "down"
           : "up";
-      const originX = isHorizontal ? baseline : x + barW / 2;
-      const originY = isHorizontal ? y + barHeight / 2 : baseline;
+      // The bar's own start: the zero line, or the part below it in a stack.
+      const originX = isHorizontal ? (isNegative ? x + barW : x) : x + barW / 2;
+      const originY = isHorizontal ? y + barHeight / 2 : isNegative ? y : y + barHeight;
       // The emphatic (every-5th) mark draws UNIT_STACK_EMPHASIS× the
       // ordinary cross-axis length — reserve that headroom so it never
       // overruns into the neighbouring band's bar.

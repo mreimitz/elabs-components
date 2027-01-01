@@ -127,4 +127,64 @@ describe("TagInput", () => {
     expect(chip).toHaveClass("bg-destructive");
     expect(chip).toHaveAttribute("data-appearance", "tint");
   });
+
+  it("adds every pasted part in one change", async () => {
+    const onValueChange = vi.fn();
+    render(<TagInput aria-label="Tags" onValueChange={onValueChange} />);
+    const input = screen.getByRole("textbox", { name: "Tags" });
+    await userEvent.click(input);
+    await userEvent.paste("a,b,c,");
+    expect(onValueChange.mock.calls).toEqual([[["a", "b", "c"]]]);
+    expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Remove a",
+      "Remove b",
+      "Remove c",
+    ]);
+    expect(input).toHaveValue("");
+  });
+
+  it("checks pasted parts against each other for duplicates and max", async () => {
+    const onValueChange = vi.fn();
+    const { rerender } = render(<TagInput aria-label="Tags" onValueChange={onValueChange} />);
+    await userEvent.click(screen.getByRole("textbox", { name: "Tags" }));
+    await userEvent.paste("a,a,b,");
+    expect(onValueChange.mock.calls).toEqual([[["a", "b"]]]);
+    // The part that was left out is explained even though others were added.
+    expect(screen.getByRole("alert")).toHaveTextContent("Duplicate tag.");
+
+    onValueChange.mockClear();
+    rerender(<TagInput key="max" aria-label="Tags" max={2} onValueChange={onValueChange} />);
+    await userEvent.click(screen.getByRole("textbox", { name: "Tags" }));
+    await userEvent.paste("x,y,z,");
+    expect(onValueChange.mock.calls).toEqual([[["x", "y"]]]);
+    expect(screen.getByRole("alert")).toHaveTextContent("Maximum of 2 tags reached.");
+  });
+
+  it("submits the tags under `name`, one entry per tag", async () => {
+    render(
+      <form data-testid="form">
+        <TagInput aria-label="Tags" name="tags" defaultValue={["a", "b"]} />
+      </form>,
+    );
+    const form = screen.getByTestId<HTMLFormElement>("form");
+    expect(new FormData(form).getAll("tags")).toEqual(["a", "b"]);
+    await userEvent.type(screen.getByRole("textbox", { name: "Tags" }), "c,draft");
+    expect(new FormData(form).getAll("tags")).toEqual(["a", "b", "c"]);
+  });
+
+  it("submits the tags at `max`, and nothing when disabled", () => {
+    const { rerender } = render(
+      <form data-testid="form">
+        <TagInput aria-label="Tags" name="tags" value={["a", "b"]} max={2} />
+      </form>,
+    );
+    const form = screen.getByTestId<HTMLFormElement>("form");
+    expect(new FormData(form).getAll("tags")).toEqual(["a", "b"]);
+    rerender(
+      <form data-testid="form">
+        <TagInput aria-label="Tags" name="tags" value={["a", "b"]} disabled />
+      </form>,
+    );
+    expect(new FormData(form).getAll("tags")).toEqual([]);
+  });
 });

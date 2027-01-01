@@ -52,6 +52,8 @@ const HMS_TIME_OPTS: Intl.DateTimeFormatOptions = {
   hour12: false,
 };
 
+const MS_PER_MINUTE = 60_000;
+
 // ── Factory functions (ADR-0014 non-hook explicit-locale path) ────────────────
 
 /** `{month:"short", day:"numeric"}` date formatter bound to `locale` (host default when omitted). */
@@ -185,10 +187,23 @@ export function makeValueSetFmt(
  * micro-typography rule — never a straight `'`) prepended here: `Intl`'s
  * 2-digit-year option has no elision-mark equivalent of its own, and a bare
  * `"16"` reads as a small plain number, not a year (date-ladder round, #478).
+ *
+ * `"hour"` names the day instead of the time on the first minute of a calendar
+ * day (#516): a bare `"00:00"` reads the same for every day a span crosses. The
+ * boundary is where the day label itself changes, so it follows the time zone the
+ * labels print in, and a day that starts at 01:00 (clocks go forward at midnight)
+ * is still marked.
  */
 export const makeDateFmtForPreset =
   (locale: string | undefined, preset: DateFormatPreset, shared?: ChartDateOptions) =>
   (date: Date): string => {
+    if (preset === "hour") {
+      const dayFmt = getDateFormat(locale, dateFormatOptionsForPreset("day"), shared);
+      const day = dayFmt.format(date);
+      if (day !== dayFmt.format(date.getTime() - MS_PER_MINUTE)) {
+        return day;
+      }
+    }
     const formatted = getDateFormat(locale, dateFormatOptionsForPreset(preset), shared).format(
       date,
     );

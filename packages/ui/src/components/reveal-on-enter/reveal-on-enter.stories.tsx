@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor } from "storybook/test";
+import { expect, fn, waitFor } from "storybook/test";
 import { Card, CardDescription, CardHeader, CardTitle } from "../card";
 import { RevealOnEnter } from "./reveal-on-enter";
 
@@ -13,12 +13,17 @@ const ITEMS = [
   { id: "gated", title: "Gated", description: "Reduced motion shows everything at once." },
 ];
 
-function Reveals({ stagger = false }: { stagger?: boolean }) {
+function Reveals({ stagger = false, onEnter }: { stagger?: boolean; onEnter?: () => void }) {
   return (
     <div className="p-8">
       <p className="text-body text-muted-foreground">Scroll down to reveal the cards.</p>
       <div className="min-h-screen" />
-      <RevealOnEnter as="ul" stagger={stagger} className="grid gap-6 sm:grid-cols-3">
+      <RevealOnEnter
+        as="ul"
+        stagger={stagger}
+        onEnter={onEnter}
+        className="grid gap-6 sm:grid-cols-3"
+      >
         {ITEMS.map((item) => (
           <li key={item.id}>
             <Card>
@@ -64,6 +69,21 @@ export const Default: Story = {
 /** Each child reveals 60 ms × `--motion-factor` after the one before. */
 export const Stagger: Story = {
   render: () => <Reveals stagger />,
+};
+
+/** `onEnter` fires once, the first time the content is on screen — the place to start a preload. */
+export const OnEnter: Story = {
+  args: { onEnter: fn() },
+  render: ({ onEnter }) => <Reveals onEnter={onEnter} />,
+  play: async ({ args, canvasElement }) => {
+    const el = canvasElement.querySelector<HTMLElement>('[data-slot="reveal-on-enter"]')!;
+    await expect(args.onEnter).not.toHaveBeenCalled();
+    el.scrollIntoView();
+    await waitFor(() => expect(args.onEnter).toHaveBeenCalledTimes(1));
+    canvasElement.firstElementChild!.scrollIntoView();
+    el.scrollIntoView();
+    await expect(args.onEnter).toHaveBeenCalledTimes(1);
+  },
 };
 
 export const Dark: Story = {

@@ -5,7 +5,7 @@
  * published beside the cartesian commons rather than inside them.
  *
  * `BarChart` still hands `ChartProvider` one value; the provider routes these
- * three fields here ({@link useBarChartSlice}). The band-scale fields
+ * fields here ({@link useBarChartSlice}). The band-scale fields
  * (`barScale`, `bandWidth`, `stacked`, …) are NOT here: shared layers
  * (tooltip, gestures, grid, annotations, analytics, Waterfall) branch on
  * them, so they stay in the commons as the categorical x-scale variant.
@@ -28,22 +28,29 @@ export interface BarChartContextValue {
   barColorOf?: (row: Record<string, unknown>) => string | undefined;
   /** Fraction of the band each side a main bar gives up to its `comparison` column. */
   barCrossInset?: number;
+  /**
+   * Square segments throughout: an ordered, totalled, percent or diverging
+   * stack, whose last series is not its outer end. Unset, a stack rounds its
+   * last series.
+   */
+  stackSquare?: boolean;
 }
 
 const NO_BAR_CHART: BarChartContextValue = {
   categoryAxisPlan: undefined,
   barColorOf: undefined,
   barCrossInset: undefined,
+  stackSquare: undefined,
 };
 
 export const BarChartContext = createContext<BarChartContextValue>(NO_BAR_CHART);
 
 /** The bar-private slice of a chart value, memoised on its own field identities. */
 export function useBarChartSlice(value: BarChartContextValue): BarChartContextValue {
-  const { categoryAxisPlan, barColorOf, barCrossInset } = value;
+  const { categoryAxisPlan, barColorOf, barCrossInset, stackSquare } = value;
   return useMemo(
-    () => ({ categoryAxisPlan, barColorOf, barCrossInset }),
-    [categoryAxisPlan, barColorOf, barCrossInset],
+    () => ({ categoryAxisPlan, barColorOf, barCrossInset, stackSquare }),
+    [categoryAxisPlan, barColorOf, barCrossInset, stackSquare],
   );
 }
 

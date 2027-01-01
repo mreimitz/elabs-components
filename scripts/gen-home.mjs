@@ -159,19 +159,20 @@ export function buildPackages(manifest) {
 
 // ────────────────────────────────── themes.json ───────────────────────────────
 
-/** `{primary, background, chart1}` resolved to their literal oklch() value, or null.
+/** `{primary, background, foreground, chart1}` resolved to their literal oklch() value, or null.
  * `chart1` is `// RM-103 W5-B` (#586): `background` alone is deliberately near-white/
  * near-black in every family (a neutral canvas), so it cannot tell the nine swatch cards
  * apart. `--chart-1` is each family's own dataviz accent — already a recognised ambient
  * token (`token-band.tsx`'s `AMBIENT_SPOTLIGHT_TOKENS`) — and reads as a second, more
- * saturated colour alongside `primary` on the card. Append-only: the two existing keys are
- * unchanged. */
+ * saturated colour alongside `primary` on the card. `foreground` is the text colour of the
+ * share image (#502). */
 function swatchesFor(cssPath, root) {
   const blocks = themeBlocks(readFileSync(cssPath, "utf8"));
   const decls = declarations(blocks[0]?.body ?? "");
   return {
     primary: resolveColor("--primary", decls, root),
     background: resolveColor("--background", decls, root),
+    foreground: resolveColor("--foreground", decls, root),
     // RM-103 W5-B
     chart1: resolveColor("--chart-1", decls, root),
   };
@@ -572,7 +573,7 @@ export function buildReadme() {
     ],
     [
       "themes.json",
-      "The default family plus every downloadable theme family (`themes/*`): display name, whether it ships a typeface, and each mode's resolved `--primary`/`--background`.",
+      "The default family plus every downloadable theme family (`themes/*`): display name, whether it ships a typeface, and each mode's resolved `--primary`/`--background`/`--foreground`/`--chart-1`.",
     ],
     [
       "gates.json",
