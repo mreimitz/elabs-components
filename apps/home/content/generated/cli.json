@@ -18,8 +18,8 @@
       },
       {
         "verb": "validate",
-        "usage": "brand-ui a2ui validate <file> [--profile site-safe] [--json]",
-        "does": "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface."
+        "usage": "brand-ui a2ui validate <file> [--profile site-safe [--context <file>]] [--json]",
+        "does": "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface. `--context` names a JSON file with the site's `pages` and `assets`; without it the output says that page links and asset references were not checked."
       }
     ]
   },

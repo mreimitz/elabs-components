@@ -8,6 +8,12 @@
     "a2ui": {
       "const": "1"
     },
+    "profile": {
+      "description": "The profile the tree was written against."
+    },
+    "profileVersion": {
+      "description": "The version of that profile's rules, MAJOR.MINOR.PATCH."
+    },
     "title": {
       "type": "string",
       "description": "Accessible name of the surface region."
@@ -17,7 +23,6 @@
     }
   },
   "required": ["a2ui", "root"],
-  "additionalProperties": false,
   "$defs": {
     "action": {
       "type": "object",

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T05:39:42.932Z",
+  "generatedAt": "2027-01-01T06:13:43.167Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -2180,8 +2180,8 @@
     {
       "group": "a2ui",
       "verb": "validate",
-      "usage": "brand-ui a2ui validate <file> [--profile site-safe] [--json]",
-      "does": "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface."
+      "usage": "brand-ui a2ui validate <file> [--profile site-safe [--context <file>]] [--json]",
+      "does": "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface. `--context` names a JSON file with the site's `pages` and `assets`; without it the output says that page links and asset references were not checked."
     },
     {
       "group": "a2ui",
@@ -2368,6 +2368,11 @@
         },
         {
           "name": "A2UI_MAX_DEPTH",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2UI_PROFILE_VERSION_PATTERN",
           "kind": "value",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
@@ -4730,6 +4735,10 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
+          "name": "A2uiHostType",
+          "module": "packages/ai/src/a2ui/core/host-profile.ts"
+        },
+        {
           "name": "A2uiJson",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
@@ -4739,6 +4748,10 @@
         },
         {
           "name": "A2uiProfile",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2uiProfileStamp",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
@@ -4754,8 +4767,24 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
+          "name": "A2uiReferenceKind",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2uiReferenceStatus",
+          "module": "packages/ai/src/a2ui/core/validate.ts"
+        },
+        {
           "name": "A2uiSchemaMeta",
           "module": "packages/ai/src/a2ui/core/schema.ts"
+        },
+        {
+          "name": "A2uiSiteContext",
+          "module": "packages/ai/src/a2ui/core/validate.ts"
+        },
+        {
+          "name": "A2uiSiteProfileOptions",
+          "module": "packages/ai/src/a2ui/core/host-profile.ts"
         },
         {
           "name": "A2uiSlotSchema",
@@ -4772,6 +4801,10 @@
         {
           "name": "A2uiSurfaceStatus",
           "module": "packages/ai/src/a2ui/a2ui-surface.tsx"
+        },
+        {
+          "name": "A2uiValidateOptions",
+          "module": "packages/ai/src/a2ui/core/validate.ts"
         },
         {
           "name": "A2uiValidation",
@@ -6840,6 +6873,14 @@
       ],
       "otherExports": [
         {
+          "name": "a2uiReadableVersionPattern",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "a2uiRequiredStamp",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
           "name": "a2uiRootTypes",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
@@ -6906,6 +6947,10 @@
         {
           "name": "defineA2uiType",
           "module": "packages/ai/src/a2ui/ui-catalog.tsx"
+        },
+        {
+          "name": "defineSiteProfile",
+          "module": "packages/ai/src/a2ui/core/host-profile.ts"
         },
         {
           "name": "diffRowVariants",
@@ -7046,6 +7091,10 @@
         {
           "name": "rollupStatus",
           "module": "packages/ai/src/part-groups.ts"
+        },
+        {
+          "name": "stampProfileVersion",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
           "name": "statusFromToolState",
@@ -15104,6 +15153,11 @@
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
+              "name": "A2UI_PROFILE_VERSION_PATTERN",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
               "name": "A2UI_SURFACE_SCHEMA_ID",
               "kind": "value",
               "module": "packages/ai/src/a2ui/core/schema.ts"
@@ -15155,6 +15209,10 @@
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
+              "name": "A2uiHostType",
+              "module": "packages/ai/src/a2ui/core/host-profile.ts"
+            },
+            {
               "name": "A2uiJson",
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
@@ -15164,6 +15222,10 @@
             },
             {
               "name": "A2uiProfile",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiProfileStamp",
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
@@ -15179,8 +15241,24 @@
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
+              "name": "A2uiReferenceKind",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiReferenceStatus",
+              "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
               "name": "A2uiSchemaMeta",
               "module": "packages/ai/src/a2ui/core/schema.ts"
+            },
+            {
+              "name": "A2uiSiteContext",
+              "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
+              "name": "A2uiSiteProfileOptions",
+              "module": "packages/ai/src/a2ui/core/host-profile.ts"
             },
             {
               "name": "A2uiSlotSchema",
@@ -15191,11 +15269,23 @@
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
+              "name": "A2uiValidateOptions",
+              "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
               "name": "A2uiValidation",
               "module": "packages/ai/src/a2ui/core/validate.ts"
             }
           ],
           "otherExports": [
+            {
+              "name": "a2uiReadableVersionPattern",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "a2uiRequiredStamp",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
             {
               "name": "a2uiRootTypes",
               "module": "packages/ai/src/a2ui/core/spec.ts"
@@ -15217,6 +15307,10 @@
               "module": "packages/ai/src/a2ui/core/complete-json.ts"
             },
             {
+              "name": "defineSiteProfile",
+              "module": "packages/ai/src/a2ui/core/host-profile.ts"
+            },
+            {
               "name": "invalidNodePaths",
               "module": "packages/ai/src/a2ui/core/validate.ts"
             },
@@ -15227,6 +15321,10 @@
             {
               "name": "parseSurfaceJson",
               "module": "packages/ai/src/a2ui/core/complete-json.ts"
+            },
+            {
+              "name": "stampProfileVersion",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
               "name": "validateA2uiSurface",
@@ -25555,7 +25653,7 @@
               "name": "insetBars",
               "optional": true,
               "type": "boolean",
-              "description": "Keep the first and last column inside the plot: the x range is inset by half a slot, so no column runs over an axis. Default `true` — a point scale centres the end columns ON the plot edges and hangs half of each one outside it (a-3). Pass `false` for that older, overhanging geometry.",
+              "description": "Keep the first and last column inside the plot: the x range is inset by half a slot, or by half the bar group when that is wider (at most a quarter of the plot), so no column runs over an axis. Default `true` — a point scale centres the end columns ON the plot edges and hangs half of each one outside it (a-3). Pass `false` for that older, overhanging geometry.",
               "defaultValue": "true",
               "kind": "boolean"
             },
@@ -28951,7 +29049,7 @@
               "name": "showMarkers",
               "optional": true,
               "type": "boolean",
-              "description": "Render scatter-style circle markers at each data point. Default: false",
+              "description": "Render scatter-style circle markers at each data point. Default: false. At high decoration (`--decoration` 8–10) an unset value lets a chart with two or more series add spaced-out markers, whose shapes tell the series apart without colour. `true` or `false` always wins.",
               "defaultValue": "false",
               "kind": "boolean"
             },

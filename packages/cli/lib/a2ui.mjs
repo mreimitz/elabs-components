@@ -7,7 +7,8 @@
  *   example                       a small valid surface to start from
  *
  * `--profile site-safe` answers catalog / schema / validate for a stored website page
- * instead of the general catalog (#638).
+ * instead of the general catalog (#638). `--context <file>` gives validate the site's pages
+ * and assets, so that it can report a reference to one that does not exist (#658).
  *
  * The logic is NOT re-implemented here: it runs the esbuild bundle of the engine-free
  * core in `@elabs-ai/components-ai` (`a2ui.generated.mjs`, written by `pnpm gen`), so the
@@ -57,8 +58,8 @@ export const A2UI_VERB_DOCS = [
   },
   {
     verb: "validate",
-    usage: "brand-ui a2ui validate <file> [--profile site-safe] [--json]",
-    does: "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface.",
+    usage: "brand-ui a2ui validate <file> [--profile site-safe [--context <file>]] [--json]",
+    does: "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface. `--context` names a JSON file with the site's `pages` and `assets`; without it the output says that page links and asset references were not checked.",
   },
   {
     verb: "example",
@@ -70,7 +71,7 @@ export const A2UI_VERB_DOCS = [
 export const A2UI_VERBS = A2UI_VERB_DOCS.map((d) => d.verb);
 
 export const A2UI_USAGE =
-  "usage: brand-ui a2ui <catalog [<Type>]|schema|validate <file>|example> [--profile site-safe] [--json]\n" +
+  "usage: brand-ui a2ui <catalog [<Type>]|schema|validate <file>|example> [--profile site-safe] [--context <file>] [--json]\n" +
   "  Agent tooling for A2UI surfaces v1 — an agent-designed screen as data, rendered by <A2uiSurface>";
 
 /** The generated SKILL.md region: the verb table an agent reads before emitting a surface. */
@@ -227,9 +228,21 @@ export function a2uiCatalog(type, profile) {
 
 /** `validateA2uiSurface` over a parsed value: `{ ok, errors, warnings }` (ADR 0042 §8 —
  *  `errors` is blocking-only, `warnings` (e.g. a deprecated prop) never flips `ok`). */
-export function validateSurface(input, profile) {
-  const result = validateA2uiSurface(input, catalogOf(profile));
-  return { ok: result.ok, errors: result.errors, warnings: result.warnings };
+export function validateSurface(input, profile, context) {
+  const { ok, errors, warnings, references } = validateA2uiSurface(input, catalogOf(profile), {
+    context,
+  });
+  return { ok, errors, warnings, ...(references ? { references } : {}) };
+}
+
+/** What is wrong with a parsed `--context` file, or null. */
+export function contextProblem(context) {
+  const isRecord = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+  const isStrings = (v) => Array.isArray(v) && v.every((s) => typeof s === "string");
+  const isPage = (p) => isRecord(p) && typeof p.id === "string" && isStrings(p.anchors);
+  if (!isRecord(context) || !Array.isArray(context.pages) || !context.pages.every(isPage))
+    return 'needs "pages": [{ "id": "…", "anchors": ["…"] }]';
+  return isRecord(context.assets) ? null : 'needs "assets": { "<asset id>": {} }';
 }
 
 const propLine = (name, p) => {
@@ -289,6 +302,7 @@ export function renderCatalogText(catalog, type, profile) {
     const { profileVersion } = A2UI_PROFILES[profile];
     return [
       `A2UI ${profile} profile ${profileVersion} — ${Object.keys(catalog).length} blocks a stored page may use. Nothing else is accepted.`,
+      `A page is { "a2ui": "${A2UI_VERSION}", "profile": "${profile}", "profileVersion": "${profileVersion}", "title"?, "root": <element> }. The stamp is required.`,
       "",
       `  ${"type".padEnd(width)}  ${"package".padEnd(8)}  ${"accepts".padEnd(28)}  props (first six)`,
       ...rows,
@@ -329,6 +343,8 @@ export function renderValidationText(file, result) {
         ...problemRows(warnings),
       ]
     : [];
+  if (result.references === "not-run")
+    warningBlock.push("page links and asset references were not checked: pass --context <file>");
   if (result.ok) {
     if (!warningBlock.length) return `${file}: valid A2UI surface v${A2UI_VERSION}`;
     return [`${file}: valid A2UI surface v${A2UI_VERSION}`, ...warningBlock].join("\n");

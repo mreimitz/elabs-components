@@ -17,7 +17,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | `@elabs-ai/components-icons` | packages/icons | 32 | 0 | Brand/product-vocabulary icons + BrandLogo (generic glyphs use lucide-react). |
 | `@elabs-ai/components-ui` | packages/ui | 438 | 20 | Foundation + app UI (Button, Card, Dialog, Tabs, AppShell, …). |
 | `@elabs-ai/components-data` | packages/data | 27 | 1 | TanStack DataTable, FilterBar, SearchInput, FacetFilter, ColumnPicker. |
-| `@elabs-ai/components-ai` | packages/ai | 452 | 14 | ChatShell, Conversation, Message, PromptInput, Tool, Reasoning, citations. |
+| `@elabs-ai/components-ai` | packages/ai | 453 | 14 | ChatShell, Conversation, Message, PromptInput, Tool, Reasoning, citations. |
 | `@elabs-ai/components-flow` | packages/flow | 49 | 8 | Branded React Flow canvas, nodes, edges, controls, inspector. |
 | `@elabs-ai/components-maps` | packages/maps | 33 | 7 | MapLibre GL maps: MapCanvas, markers, popups, controls, routes, arcs, GeoJSON, clusters. |
 | `@elabs-ai/components-charts` | packages/charts | 272 | 59 | MetricCard, MetricGrid, ChartCard, ChartFrame (expand/flip/download). |
@@ -617,6 +617,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | A2UI_CATALOG_VERSION | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_COMMON_PROPS | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_MAX_DEPTH | component |  | `@elabs-ai/components-ai` |  |
+| A2UI_PROFILE_VERSION_PATTERN | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_SURFACE_SCHEMA_ID | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_TEXT_CHILD | component |  | `@elabs-ai/components-ai` |  |
 | A2UI_VERSION | component |  | `@elabs-ai/components-ai` |  |
@@ -1083,6 +1084,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | A2UI_CATALOG_VERSION | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_COMMON_PROPS | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_MAX_DEPTH | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
+| A2UI_PROFILE_VERSION_PATTERN | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_SURFACE_SCHEMA_ID | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_TEXT_CHILD | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
 | A2UI_VERSION | component |  | `@elabs-ai/components-ai/a2ui/core` |  |
