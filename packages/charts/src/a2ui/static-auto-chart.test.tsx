@@ -27,6 +27,12 @@ describe("charts of a page written once (#644)", () => {
     expect(html("bar").match(/site-c"/g)).toHaveLength(1);
   });
 
+  it("has the height the page asks for (#660)", () => {
+    const out = renderToStaticMarkup(<Chart spec={STILL_SPECS.bar} plotHeight={180} />);
+    expect(out.match(/<svg[^>]* height="180"/g)).toHaveLength(4);
+    expect(out).not.toMatch(/plotheight/i);
+  });
+
   it("gives no two elements the same id", () => {
     const ids = [...html("area").matchAll(/ id="([^"]+)"/g)].map(([, id]) => id);
     expect(ids.length).toBeGreaterThan(0);
