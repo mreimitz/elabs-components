@@ -1,5 +1,41 @@
 # @elabs-ai/components-process
 
+## 6.2.0
+
+### Patch Changes
+
+- Updated dependencies [697f925]
+- Updated dependencies [f1fcf93]
+- Updated dependencies [a1c7b56]
+- Updated dependencies [4961fbc]
+- Updated dependencies [01d9e8b]
+- Updated dependencies [caac6e2]
+- Updated dependencies [bcd7b35]
+- Updated dependencies [de6f3ce]
+- Updated dependencies [6577c5e]
+- Updated dependencies [d079283]
+- Updated dependencies [a8cee43]
+- Updated dependencies [ec23bb4]
+- Updated dependencies [90ff67b]
+- Updated dependencies [1684d92]
+- Updated dependencies [895ad9f]
+- Updated dependencies [b02e1c5]
+- Updated dependencies [9065534]
+- Updated dependencies [86fa956]
+- Updated dependencies [ec22f12]
+- Updated dependencies [36d8f7f]
+- Updated dependencies [bebde07]
+- Updated dependencies [f342a51]
+- Updated dependencies [c7a6ee4]
+- Updated dependencies [19687da]
+- Updated dependencies [d438592]
+- Updated dependencies [bae4455]
+  - @elabs-ai/components-charts@6.2.0
+  - @elabs-ai/components-ui@6.2.0
+  - @elabs-ai/components-data@6.2.0
+  - @elabs-ai/components-tokens@6.2.0
+  - @elabs-ai/components-flow@6.2.0
+
 ## 6.1.0
 
 ### Patch Changes

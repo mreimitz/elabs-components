@@ -23,6 +23,8 @@ export {
   type MarkdownEditorProps,
   type MarkdownEditorHandle,
   type EmbedAssetFn,
+  type DirectiveViewProps,
+  type DirectiveViews,
 } from "./markdown-editor";
 export {
   CodeWorkspace,

@@ -20,6 +20,7 @@
 
 import { type RefObject, useLayoutEffect, useState } from "react";
 import { useChartStable } from "./chart-context";
+import { subscribeToThemeChange } from "./theme-change-store";
 
 /** Fallback ≈ `--radius-base` (0.25rem) before the DOM is measurable. */
 const DEFAULT_RADIUS_PX = 4;
@@ -60,17 +61,13 @@ export function useResolvedRadiusOf(ref: RefObject<Element | null>): number {
       setRadius(resolveRadiusPx(el));
     };
     update();
-    const observer = new MutationObserver(() => {
+    const unsubscribe = subscribeToThemeChange(() => {
       const el = ref.current;
       if (el) setRadius(resolveRadiusPx(el));
     });
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme", "data-decoration", "class", "style"],
-    });
     return () => {
       cancelAnimationFrame(raf);
-      observer.disconnect();
+      unsubscribe();
     };
   }, [ref]);
 
