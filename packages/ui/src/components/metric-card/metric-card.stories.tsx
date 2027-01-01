@@ -163,6 +163,29 @@ export const Comparisons: Story = {
   },
 };
 
+/** In a narrow tile the chips that do not fit move to the next line; no figure is cut off. */
+export const ComparisonsNarrow: Story = {
+  args: Comparisons.args,
+  decorators: [
+    (Story) => (
+      <div className="flex flex-wrap items-start gap-3">
+        {["w-36", "w-52", "w-80"].map((width) => (
+          <div key={width} className={width}>
+            <Story />
+          </div>
+        ))}
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const chips = canvasElement.querySelectorAll<HTMLElement>(
+      '[data-slot="metric-card-comparison"]',
+    );
+    await expect(chips).toHaveLength(9);
+    for (const chip of chips) await expect(chip.scrollWidth).toBeLessThanOrEqual(chip.clientWidth);
+  },
+};
+
 export const Neutral: Story = {
   args: {
     label: "Sessions",
@@ -318,4 +341,28 @@ export const SizeLarge: Story = {
     deltaDirection: "up",
     sparkline: <TrendStub />,
   },
+};
+
+/** Tiles too narrow for value and delta side by side: the delta moves below, whole (#495). */
+export const NarrowTiles: Story = {
+  render: () => (
+    <div className="flex flex-wrap items-start gap-3">
+      {["w-36", "w-40", "w-52"].map((width) => (
+        <div key={width} className={`grid gap-3 ${width}`}>
+          <MetricCard
+            label="Annual recurring revenue"
+            value="$48.2M"
+            delta="+$3.2M"
+            deltaDirection="up"
+          />
+          <MetricCard
+            label="Net revenue retention"
+            value="118.4%"
+            delta="-0.9 pts"
+            deltaDirection="down"
+          />
+        </div>
+      ))}
+    </div>
+  ),
 };

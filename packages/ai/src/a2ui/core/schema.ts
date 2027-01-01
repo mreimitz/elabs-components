@@ -4,12 +4,20 @@
  * SAME contract `validateA2uiSurface` enforces. Published as
  * `@elabs-ai/components-ai/a2ui/schema.json` and printed by `brand-ui a2ui schema`.
  */
+import { bindingKeywords } from "./binding";
 import {
   A2UI_COMMON_PROPS,
   A2UI_VERSION,
   type A2uiCatalogSchema,
   type A2uiCatalogTypeSchema,
+  type A2uiProfile,
+  A2UI_TEXT_CHILD,
+  a2uiReadableVersionPattern,
+  a2uiRequiredStamp,
+  a2uiRootTypes,
+  a2uiTitleMaxLength,
   type A2uiPropSchema,
+  type A2uiSlotSchema,
 } from "./spec";
 
 export const A2UI_SURFACE_SCHEMA_ID =
@@ -32,8 +40,20 @@ function propSchema(p: A2uiPropSchema): JsonSchema {
   if (p.anyOf) return { ...base, anyOf: p.anyOf.map(propSchema) };
   switch (p.type) {
     case "string":
-      return { ...base, type: "string", ...(p.pattern ? { pattern: p.pattern } : {}) };
+    case "text":
+      return {
+        ...base,
+        type: "string",
+        ...(p.pattern ? { pattern: p.pattern } : {}),
+        ...(p.maxLength !== undefined ? { maxLength: p.maxLength } : {}),
+      };
     case "number":
+      return {
+        ...base,
+        type: "number",
+        ...(p.minimum !== undefined ? { minimum: p.minimum } : {}),
+        ...(p.maximum !== undefined ? { maximum: p.maximum } : {}),
+      };
     case "boolean":
     case "null":
       return { ...base, type: p.type };
@@ -78,18 +98,89 @@ function propSchema(p: A2uiPropSchema): JsonSchema {
   }
 }
 
-function elementSchema(type: string, entry: A2uiCatalogTypeSchema): JsonSchema {
-  const props = entry.builtin ? entry.props : { ...A2UI_COMMON_PROPS, ...entry.props };
-  const required = Object.entries(entry.props)
+/** Does `type` declare its parents, without `parent` among them? */
+const refusesParent = (type: string, parent: string, catalog: A2uiCatalogSchema): boolean =>
+  catalog[type]?.parents?.includes(parent) === false;
+
+/**
+ * One node out of `accepts`, inside `parent` (absent: as the root). A type the catalog lacks
+ * (a host narrowed the profile) is left out: the validator refuses it as unknown, and a `$ref`
+ * to it would break the document. So is a type that does not sit in `parent`.
+ *
+ * A `$ref` is a URI fragment: the colon of a host type (`atlas:AtlasChart`) is allowed there
+ * as it is, and `defineSiteProfile` lets no other special character into a name.
+ */
+function nodeOf(
+  accepts: string[],
+  catalog: A2uiCatalogSchema,
+  parent?: string,
+  maxLength?: number,
+): JsonSchema {
+  const alternatives = accepts.flatMap((t): JsonSchema[] => {
+    if (t === A2UI_TEXT_CHILD)
+      return [{ type: "string", ...(maxLength !== undefined ? { maxLength } : {}) }];
+    if (!Object.hasOwn(catalog, t)) return [];
+    if (parent !== undefined && refusesParent(t, parent, catalog)) return [];
+    return [{ $ref: `#/$defs/${t}` }];
+  });
+  // `anyOf` may not be empty; `not: {}` is the schema nothing matches.
+  return alternatives.length ? { anyOf: alternatives } : { not: {} };
+}
+
+/** What `children` holds: the listed types, or else every type that sits in `parent`. */
+function childSchema(
+  parent: string,
+  { childTypes }: A2uiCatalogTypeSchema,
+  catalog: A2uiCatalogSchema,
+): JsonSchema {
+  if (childTypes) return nodeOf(childTypes, catalog, parent);
+  const types = Object.keys(catalog).sort();
+  return types.some((t) => refusesParent(t, parent, catalog))
+    ? nodeOf([A2UI_TEXT_CHILD, ...types], catalog, parent)
+    : { $ref: "#/$defs/node" };
+}
+
+function slotSchema(slot: A2uiSlotSchema, parent: string, catalog: A2uiCatalogSchema): JsonSchema {
+  const one = nodeOf(slot.accepts, catalog, parent, slot.maxLength);
+  return {
+    ...(slot.description ? { description: slot.description } : {}),
+    anyOf: [
+      one,
+      { type: "array", items: one, ...(slot.max !== undefined ? { maxItems: slot.max } : {}) },
+    ],
+  };
+}
+
+function elementSchema(
+  type: string,
+  entry: A2uiCatalogTypeSchema,
+  catalog: A2uiCatalogSchema,
+): JsonSchema {
+  const props =
+    entry.builtin || entry.commonProps === false
+      ? entry.props
+      : { ...A2UI_COMMON_PROPS, ...entry.props };
+  const slots = entry.slots ?? {};
+  const required = [...Object.entries(entry.props), ...Object.entries(slots)]
     .filter(([, p]) => p.required)
     .map(([name]) => name);
+  // A nested data field is missed only when the prop around it is there.
+  const needsProps =
+    required.length > 0 || entry.binding?.required?.some((path) => !path.includes("."));
   const properties: JsonSchema = {
     type: { const: type },
-    id: { type: "string" },
+    id: {
+      type: "string",
+      ...(entry.idMaxLength !== undefined ? { maxLength: entry.idMaxLength } : {}),
+    },
     props: {
       type: "object",
-      properties: Object.fromEntries(Object.entries(props).map(([n, p]) => [n, propSchema(p)])),
+      properties: Object.fromEntries([
+        ...Object.entries(props).map(([n, p]) => [n, propSchema(p)]),
+        ...Object.entries(slots).map(([n, s]) => [n, slotSchema(s, type, catalog)]),
+      ]),
       ...(required.length ? { required } : {}),
+      ...bindingKeywords(entry.binding),
       additionalProperties: false,
     },
     on: {
@@ -100,33 +191,95 @@ function elementSchema(type: string, entry: A2uiCatalogTypeSchema): JsonSchema {
       additionalProperties: false,
     },
   };
-  if (entry.children) properties.children = { type: "array", items: { $ref: "#/$defs/node" } };
+  if (entry.children) {
+    properties.children = {
+      type: "array",
+      items: childSchema(type, entry, catalog),
+    };
+  }
   return {
     type: "object",
     ...(entry.summary ? { description: entry.summary } : {}),
+    ...(entry.status === "deprecated" ? { deprecated: true } : {}),
     properties,
-    required: required.length ? ["type", "props"] : ["type"],
+    required: needsProps ? ["type", "props"] : ["type"],
     additionalProperties: false,
   };
 }
 
-/** Build the JSON Schema document for `catalog`. Deterministic: sorted types. */
-export function buildA2uiSurfaceSchema(catalog: A2uiCatalogSchema): JsonSchema {
+/** What names a published schema document. */
+export interface A2uiSchemaMeta {
+  id?: string;
+  title?: string;
+  description?: string;
+}
+
+/**
+ * The JSON Schema document of a profile (`site-safe`). A host that publishes a profile of its
+ * own (`defineSiteProfile`) gives the document its own `id` in `meta`: the default is the
+ * address of the shipped one.
+ */
+export function buildA2uiProfileSchema(
+  { profile, profileVersion, components }: A2uiProfile,
+  meta: A2uiSchemaMeta = {},
+): JsonSchema {
+  return buildA2uiSurfaceSchema(components, {
+    id: A2UI_SURFACE_SCHEMA_ID.replace("a2ui-surface.v1", `a2ui-surface.${profile}.v1`),
+    title: `A2UI surface v1, ${profile} profile ${profileVersion} (brand-ui)`,
+    description: `A stored page as data, under the ${profile} profile: every type, prop, slot and parent is listed, and nothing else is accepted.`,
+    ...meta,
+  });
+}
+
+/**
+ * Build the JSON Schema document for `catalog`. Deterministic: sorted types.
+ *
+ * Only `validateA2uiSurface` enforces what JSON Schema cannot express. It cannot limit how
+ * deep a recursive structure nests (`A2UI_MAX_DEPTH`): a host that checks untrusted trees
+ * with the published schema alone needs its own depth limit first. Nor can it see a repeated
+ * element `id`, or whether a page, an anchor, an asset, a table or a view exists (`refersTo`).
+ */
+export function buildA2uiSurfaceSchema(
+  catalog: A2uiCatalogSchema,
+  meta: A2uiSchemaMeta = {},
+): JsonSchema {
   const types = Object.keys(catalog).sort();
+  const roots = a2uiRootTypes(catalog);
+  const titleMaxLength = a2uiTitleMaxLength(catalog);
+  const stamp = a2uiRequiredStamp(catalog);
   return {
     $schema: "https://json-schema.org/draft/2020-12/schema",
-    $id: A2UI_SURFACE_SCHEMA_ID,
-    title: "A2UI surface v1 (brand-ui)",
+    $id: meta.id ?? A2UI_SURFACE_SCHEMA_ID,
+    title: meta.title ?? "A2UI surface v1 (brand-ui)",
     description:
+      meta.description ??
       "An agent-designed screen as data: a tree of brand-ui catalog nodes. Every `type` is a catalog entry, props are checked per type, and `on` binds catalog events to host actions. Text is a plain string child.",
     type: "object",
     properties: {
       a2ui: { const: A2UI_VERSION },
-      title: { type: "string", description: "Accessible name of the surface region." },
-      root: { $ref: "#/$defs/node" },
+      profile: {
+        ...(stamp ? { const: stamp.profile } : {}),
+        description: "The profile the tree was written against.",
+      },
+      profileVersion: {
+        ...(stamp
+          ? { type: "string", pattern: a2uiReadableVersionPattern(stamp.profileVersion) }
+          : {}),
+        description: stamp
+          ? `The version of the profile's rules, MAJOR.MINOR.PATCH. Write "${stamp.profileVersion}"; a newer major version is refused.`
+          : "The version of that profile's rules, MAJOR.MINOR.PATCH.",
+      },
+      title: {
+        type: "string",
+        description: "Accessible name of the surface region.",
+        ...(titleMaxLength !== undefined ? { maxLength: titleMaxLength } : {}),
+      },
+      root: roots ? nodeOf(roots.sort(), catalog) : { $ref: "#/$defs/node" },
     },
-    required: ["a2ui", "root"],
-    additionalProperties: false,
+    required: ["a2ui", ...(stamp ? ["profile", "profileVersion"] : []), "root"],
+    // Closed for a catalog that declares its roots; otherwise the validator ignores unknown
+    // keys of the envelope, and so does the schema.
+    ...(roots ? { additionalProperties: false } : {}),
     $defs: {
       action: {
         type: "object",
@@ -139,7 +292,7 @@ export function buildA2uiSurfaceSchema(catalog: A2uiCatalogSchema): JsonSchema {
       },
       node: { anyOf: [{ type: "string" }, { $ref: "#/$defs/element" }] },
       element: { oneOf: types.map((t) => ({ $ref: `#/$defs/${t}` })) },
-      ...Object.fromEntries(types.map((t) => [t, elementSchema(t, catalog[t]!)])),
+      ...Object.fromEntries(types.map((t) => [t, elementSchema(t, catalog[t]!, catalog)])),
     },
   };
 }

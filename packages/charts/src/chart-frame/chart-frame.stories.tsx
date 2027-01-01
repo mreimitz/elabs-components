@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button } from "@elabs-ai/components-ui";
 import { useEffect, useRef } from "react";
 import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
+import { measureTitleVsTopTick } from "../charts/axis-title.story-measure";
 import { Bar } from "../charts/bar";
 import { BarChart } from "../charts/bar-chart";
 import { BarXAxis } from "../charts/bar-x-axis";
@@ -871,6 +872,15 @@ export const EditorialChrome: Story = {
       "href",
       "https://example.com/dramexchange",
     );
+
+    // #515: the axis title never prints over the top tick (narrow has no value axis).
+    if (tier !== "narrow") {
+      await waitFor(() =>
+        expect(measureTitleVsTopTick(canvasElement)).toEqual([
+          { side: "left", overlap: 0, aboveChart: 0 },
+        ]),
+      );
+    }
 
     // altText: the chart renders no figure of its own, so the body is one.
     await waitFor(() =>

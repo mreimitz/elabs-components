@@ -1,5 +1,8 @@
+"use client";
+
 import { forwardRef, type ComponentProps } from "react";
 import { cn } from "../../lib/cn";
+import { useLocale } from "../locale-provider/locale-provider";
 
 export interface SkipLinkProps extends ComponentProps<"a"> {
   /** The id of the landmark to jump to. Defaults to "main-content". */
@@ -15,6 +18,7 @@ export const SkipLink = forwardRef<HTMLAnchorElement, SkipLinkProps>(function Sk
   { targetId = "main-content", className, children, ...props },
   ref,
 ) {
+  const { t } = useLocale();
   return (
     <a
       ref={ref}
@@ -28,7 +32,7 @@ export const SkipLink = forwardRef<HTMLAnchorElement, SkipLinkProps>(function Sk
       )}
       {...props}
     >
-      {children ?? "Skip to main content"}
+      {children ?? t("ui.skipLink.label")}
     </a>
   );
 });

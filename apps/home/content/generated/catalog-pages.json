@@ -453,6 +453,16 @@
         "description": "An app-extended catalog: `Sparkline` is unknown to the shipped catalog but valid in this app's."
       },
       {
+        "id": "ai-a2ui-surface--bound-data",
+        "name": "Bound Data",
+        "description": "Data by reference: `resolveBindings` puts the rows in before the page settles. A table that cannot be read leaves only its own block unavailable."
+      },
+      {
+        "id": "ai-a2ui-surface--bound-data-pending",
+        "name": "Bound Data Pending",
+        "description": "Before the data is there: each bound block is loading in its place."
+      },
+      {
         "id": "ai-a2ui-surface--live-edit",
         "name": "Live Edit",
         "description": "Live editing: the surface re-validates on every keystroke; incomplete JSON keeps the last frame."
@@ -7924,7 +7934,7 @@
             "name": "titlePlacement",
             "optional": true,
             "type": "AxisTitlePlacement",
-            "description": "`\"outside\"` (default) — above the top tick label in the margin; `\"inside\"` — `HaloText` at the top of the axis inside the plot.",
+            "description": "`\"outside\"` (default) — above the top tick label in the margin, or just inside the plot when a thin top margin leaves no room above that label; `\"inside\"` — `HaloText` at the top of the axis inside the plot.",
             "defaultValue": "\"outside\"",
             "kind": "enum"
           },
@@ -8590,7 +8600,7 @@
             "name": "titlePlacement",
             "optional": true,
             "type": "AxisTitlePlacement",
-            "description": "`\"outside\"` (default) — above the top tick label in the margin; `\"inside\"` — `HaloText` at the top of the axis inside the plot.",
+            "description": "`\"outside\"` (default) — above the top tick label in the margin, or just inside the plot when a thin top margin leaves no room above that label; `\"inside\"` — `HaloText` at the top of the axis inside the plot.",
             "defaultValue": "\"outside\"",
             "kind": "enum"
           },
@@ -13313,7 +13323,7 @@
             "name": "insetBars",
             "optional": true,
             "type": "boolean",
-            "description": "Keep the first and last column inside the plot: the x range is inset by half a slot, so no column runs over an axis. Default `true` — a point scale centres the end columns ON the plot edges and hangs half of each one outside it (a-3). Pass `false` for that older, overhanging geometry.",
+            "description": "Keep the first and last column inside the plot: the x range is inset by half a slot, or by half the bar group when that is wider (at most a quarter of the plot), so no column runs over an axis. Default `true` — a point scale centres the end columns ON the plot edges and hangs half of each one outside it (a-3). Pass `false` for that older, overhanging geometry.",
             "defaultValue": "true",
             "kind": "boolean"
           },
@@ -13788,7 +13798,7 @@
             "name": "titlePlacement",
             "optional": true,
             "type": "AxisTitlePlacement",
-            "description": "`\"outside\"` (default) — above the top tick label in the margin; `\"inside\"` — `HaloText` at the top of the axis inside the plot.",
+            "description": "`\"outside\"` (default) — above the top tick label in the margin, or just inside the plot when a thin top margin leaves no room above that label; `\"inside\"` — `HaloText` at the top of the axis inside the plot.",
             "defaultValue": "\"outside\"",
             "kind": "enum"
           },
@@ -16112,7 +16122,7 @@
     "file": "packages/charts/src/charts/formatting.stories.tsx",
     "summary": "",
     "question": "",
-    "about": "The format engine: ChartValueFormat's object-spec form, YAxis unit/unitOn, and the XAxis date-format ladder across a short and a long time span. GermanLocale shows charts following a de-DE LocaleProvider.",
+    "about": "The format engine: ChartValueFormat's object-spec form, YAxis unit/unitOn, and the XAxis date-format ladder across a short and a long time span. GermanLocale shows charts following a de-DE LocaleProvider. The daily ten-year series has too many points for that; a ChartFrame table holds them.",
     "intent": null,
     "api": [],
     "stories": [
@@ -18735,7 +18745,7 @@
             "name": "showMarkers",
             "optional": true,
             "type": "boolean",
-            "description": "Render scatter-style circle markers at each data point. Default: false",
+            "description": "Render scatter-style circle markers at each data point. Default: false. At high decoration (`--decoration` 8–10) an unset value lets a chart with two or more series add spaced-out markers, whose shapes tell the series apart without colour. `true` or `false` always wins.",
             "defaultValue": "false",
             "kind": "boolean"
           },
@@ -19206,7 +19216,7 @@
             "name": "titlePlacement",
             "optional": true,
             "type": "AxisTitlePlacement",
-            "description": "`\"outside\"` (default) — above the top tick label in the margin; `\"inside\"` — `HaloText` at the top of the axis inside the plot.",
+            "description": "`\"outside\"` (default) — above the top tick label in the margin, or just inside the plot when a thin top margin leaves no room above that label; `\"inside\"` — `HaloText` at the top of the axis inside the plot.",
             "defaultValue": "\"outside\"",
             "kind": "enum"
           },
@@ -25000,7 +25010,7 @@
             "name": "titlePlacement",
             "optional": true,
             "type": "AxisTitlePlacement",
-            "description": "`\"outside\"` (default) — above the top tick label in the margin; `\"inside\"` — `HaloText` at the top of the axis inside the plot.",
+            "description": "`\"outside\"` (default) — above the top tick label in the margin, or just inside the plot when a thin top margin leaves no room above that label; `\"inside\"` — `HaloText` at the top of the axis inside the plot.",
             "defaultValue": "\"outside\"",
             "kind": "enum"
           },
@@ -26791,6 +26801,16 @@
         "id": "charts-seriespattern--multi-series-line",
         "name": "Multi Series Line",
         "description": "Three palette-stroke line series. Under high decoration each gets a distinct stroke-dasharray and marker shape. At decoration 0 the lines render as solid strokes with no forced markers."
+      },
+      {
+        "id": "charts-seriespattern--single-series-line",
+        "name": "Single Series Line",
+        "description": "One line at decoration 10: nothing to tell it apart from, so decoration adds no markers and the line stays readable (#505)."
+      },
+      {
+        "id": "charts-seriespattern--dense-multi-series-line",
+        "name": "Dense Multi Series Line",
+        "description": "Two dense lines at decoration 10: each keeps its dash and marker shape, and the markers are spaced out so the line shows between them (#505)."
       },
       {
         "id": "charts-seriespattern--two-series-pie",
@@ -31463,6 +31483,11 @@
         "description": "Several named changes side by side: the `comparisons` row puts month over month beside year over year (or actual vs target vs last year) as chips under the tile body. Each chip carries an arrow, the sign and a tone, and a bad-news chip also differs in shape — a dashed outline — so the row still reads in greyscale. `delta` stays the one headline change beside the value."
       },
       {
+        "id": "core-metriccard--comparisons-narrow",
+        "name": "Comparisons Narrow",
+        "description": "In a narrow tile the chips that do not fit move to the next line; no figure is cut off."
+      },
+      {
         "id": "core-metriccard--neutral",
         "name": "Neutral",
         "description": ""
@@ -31516,6 +31541,11 @@
         "id": "core-metriccard--size-large",
         "name": "Size Large",
         "description": "`size=\"lg\"` — the kpi value rung with room for the trend slot (RM-072)."
+      },
+      {
+        "id": "core-metriccard--narrow-tiles",
+        "name": "Narrow Tiles",
+        "description": "Tiles too narrow for value and delta side by side: the delta moves below, whole (#495)."
       }
     ],
     "block": null,
@@ -39945,7 +39975,7 @@
     "importFrom": null,
     "docsId": "flow-flowlayoutelk--docs",
     "file": "packages/flow/src/flow-layout/layout-flow-elk.stories.tsx",
-    "summary": "layoutFlowElk lays a graph out with ELK’s layered algorithm — same result shape as layoutFlow, plus the engine that answered.",
+    "summary": "layoutFlowElk lays a graph out with ELK’s layered algorithm — same result shape as layoutFlow, plus the engine that answered and the route of every edge.",
     "question": "",
     "about": "",
     "intent": null,
@@ -39954,7 +39984,12 @@
       {
         "id": "flow-flowlayoutelk--elk-layout",
         "name": "Elk Layout",
-        "description": "ELK, left to right, with orthogonal routing requested."
+        "description": "ELK, left to right: every edge follows ELK’s orthogonal route."
+      },
+      {
+        "id": "flow-flowlayoutelk--splines",
+        "name": "Splines",
+        "description": "ELK’s splines: the same routes around the nodes, drawn as curves."
       },
       {
         "id": "flow-flowlayoutelk--backbone",
@@ -46527,6 +46562,16 @@
         "description": "The corner hint appears after a beat, leaves on the first interaction and stays gone this session."
       },
       {
+        "id": "layout-surfacetour--affordance-hint-below-fold",
+        "name": "Affordance Hint Below Fold",
+        "description": "Below the fold the hint waits: it is neither shown nor used up until its corner is on screen."
+      },
+      {
+        "id": "layout-surfacetour--affordance-hint-moved",
+        "name": "Affordance Hint Moved",
+        "description": "A surface with controls in its top end corner moves the hint off them with `hintClassName`."
+      },
+      {
         "id": "layout-surfacetour--hash-deep-link",
         "name": "Hash Deep Link",
         "description": "With `hashKey`, the active tab follows the URL: in-page links, Back and Forward all switch it."
@@ -49833,13 +49878,13 @@
             "name": "label",
             "optional": true,
             "type": "string",
-            "description": "The visible and announced label. Defaults to \"Search\"."
+            "description": "The visible and announced label. Defaults to the localized \"Search\"."
           },
           {
             "name": "shortcut",
             "optional": true,
             "type": "string",
-            "description": "The shortcut hint. Defaults to the platform-correct ⌘ K / Ctrl K."
+            "description": "The shortcut hint. Defaults to ⌘ K on Apple devices and Ctrl K elsewhere."
           }
         ],
         "variants": null,
@@ -50044,6 +50089,11 @@
         "id": "navigation-navigationmenu--keyboard-focus-indicator",
         "name": "Keyboard focus",
         "description": "Locks WCAG 1.4.11 (#308): `NavigationMenuTrigger` painted `hover:` and `focus:` identically, with the fill alone (no ring/outline layer) as the only signal — not a visible indicator. Keyboard (Tab) focus must now paint a real compound ring (`focus-ring`: a `boxShadow` layer, or a non-zero, non-`none` `outline`), and the resting trigger must carry neither layer. NOTE: this does not additionally assert \"a mouse click shows no ring\" — confirmed BOTH before and after this fix (and independent of story order), a real click on this trigger still lands the browser in `:focus-visible` in this environment. `NavigationMenuTrigger` sits in Radix's roving- tabindex collection, which manages its focus imperatively rather than via the browser's native click-to-focus default action — the same class of \"script-triggered focus\" `CompoundFocusIndicator` (`button.stories.tsx`) already notes as unreliable against `:focus-visible`. Converting `focus:` to `focus-visible:` is still the correct, spec-aligned fix (mouse-click suppression is now possible, keyed on the browser's own determination); whether Radix's roving-focus internals let the browser actually make that determination for a plain click is a separate, deeper defect — flagged as a residual follow-up, not fixed here."
+      },
+      {
+        "id": "navigation-navigationmenu--states-on-surfaces",
+        "name": "States on page, card and bar",
+        "description": "Every state on the surfaces a menu sits on. At rest an item is bare, like the ghost `Button` beside it (#503); the current page carries a bar under its label. Hover and keyboard focus fill the item; an open item also turns its chevron."
       }
     ],
     "block": null,
@@ -61861,10 +61911,17 @@
     "importFrom": "@elabs-ai/components-process",
     "docsId": "process-casetable--docs",
     "file": "packages/process/src/case-table/case-table.stories.tsx",
-    "summary": "A column configuration over @elabs-ai/components-data's DataTable (§4 R11) — case id, start/end, duration, event count, variant id and an optional conformance flag.",
+    "summary": "The cases of an event log as a table, one row per case, with CSV export.",
     "question": "",
     "about": "",
-    "intent": null,
+    "intent": {
+      "purpose": "The cases of an event log as a table, one row per case, with CSV export.",
+      "category": "data",
+      "relationships": {
+        "pairsWith": ["CaseTimeline", "VariantExplorer"]
+      },
+      "antiPatterns": []
+    },
     "api": [
       {
         "name": "CaseTable",
@@ -62025,10 +62082,17 @@
     "importFrom": "@elabs-ai/components-process",
     "docsId": "process-conformanceoverlay--docs",
     "file": "packages/process/src/conformance-overlay/conformance-overlay.stories.tsx",
-    "summary": "A ProcessMap painted with a token-replay result: every activity and transition is both (in log and model), logOnly (the log does it, the model does not) or modelOnly (the model expects it, cases skipped it).",
+    "summary": "Conformance checking on the process map: where the log fits or breaks the model.",
     "question": "",
     "about": "",
-    "intent": null,
+    "intent": {
+      "purpose": "Conformance checking on the process map: where the log fits or breaks the model.",
+      "category": "flow",
+      "relationships": {
+        "pairsWith": ["ViolationList", "HappyPathEditor"]
+      },
+      "antiPatterns": ["Running `tokenReplay` on every render — memoize it per log and model."]
+    },
     "api": [
       {
         "name": "ConformanceOverlay",
@@ -62133,10 +62197,17 @@
     "importFrom": "@elabs-ai/components-process",
     "docsId": "process-dottedchart--docs",
     "file": "packages/process/src/dotted-chart/dotted-chart.stories.tsx",
-    "summary": "One row per case, one dot per event, coloured by activity with the same scale ProcessMap and VariantExplorer read.",
+    "summary": "Every event of an event log as a dot over time, one row per case.",
     "question": "",
     "about": "",
-    "intent": null,
+    "intent": {
+      "purpose": "Every event of an event log as a dot over time, one row per case.",
+      "category": "chart",
+      "relationships": {
+        "pairsWith": ["ProcessMap", "VariantExplorer"]
+      },
+      "antiPatterns": ["Giving it its own colours — pass the map's `ActivityColorScale`."]
+    },
     "api": [
       {
         "name": "DottedChart",
@@ -62293,10 +62364,17 @@
     "importFrom": "@elabs-ai/components-process",
     "docsId": "process-happypatheditor--docs",
     "file": "packages/process/src/happy-path-editor/happy-path-editor.stories.tsx",
-    "summary": "Edits the reference model token replay checks a log against.",
+    "summary": "Edits the happy path that conformance checking compares the event log with.",
     "question": "",
     "about": "",
-    "intent": null,
+    "intent": {
+      "purpose": "Edits the happy path that conformance checking compares the event log with.",
+      "category": "flow",
+      "relationships": {
+        "pairsWith": ["ConformanceOverlay", "ViolationList"]
+      },
+      "antiPatterns": []
+    },
     "api": [
       {
         "name": "HappyPathEditor",
@@ -62443,10 +62521,17 @@
     "importFrom": "@elabs-ai/components-process",
     "docsId": "process-performancespectrum--docs",
     "file": "packages/process/src/performance-spectrum/performance-spectrum.stories.tsx",
-    "summary": "ProM’s performance spectrum (§4 R15): one row per segment, one line per case from the moment it left from (row top) to the moment it reached to (row bottom), on a shared time axis.",
+    "summary": "How long each case took between activities, as lines over time per segment.",
     "question": "",
     "about": "",
-    "intent": null,
+    "intent": {
+      "purpose": "How long each case took between activities, as lines over time per segment.",
+      "category": "chart",
+      "relationships": {
+        "pairsWith": ["ProcessMap"]
+      },
+      "antiPatterns": []
+    },
     "api": [
       {
         "name": "PerformanceSpectrum",
@@ -62579,10 +62664,17 @@
     "importFrom": "@elabs-ai/components-process",
     "docsId": "process-processcompare--docs",
     "file": "packages/process/src/process-compare/process-compare.stories.tsx",
-    "summary": "Side-by-side or superimposed diff of two process maps — a before/after run, an A/B cohort, or any two discovered graphs.",
+    "summary": "Two process maps compared, side by side or superimposed, e.g. before and after.",
     "question": "",
     "about": "",
-    "intent": null,
+    "intent": {
+      "purpose": "Two process maps compared, side by side or superimposed, e.g. before and after.",
+      "category": "flow",
+      "relationships": {
+        "pairsWith": ["AbstractionControls"]
+      },
+      "antiPatterns": []
+    },
     "api": [
       {
         "name": "ProcessCompare",
@@ -63094,7 +63186,7 @@
             "name": "layoutEngine",
             "optional": true,
             "type": "\"dagre\" | \"elk\"",
-            "description": "The layout engine. `\"elk\"` lays the map out with `@elabs-ai/components-flow`'s `layoutFlowElk` — elkjs, an optional peer, loaded lazily on first use; when it is not installed the map falls back to dagre with a development-only warning. @default \"dagre\""
+            "description": "The layout engine. `\"elk\"` lays the map out with `@elabs-ai/components-flow`'s `layoutFlowElk` and draws its orthogonal edge routes — elkjs, an optional peer, loaded lazily on first use; when it is not installed the map falls back to dagre with a development-only warning. An object-centric map takes the positions but keeps its curves. @default \"dagre\""
           }
         ],
         "variants": null,
@@ -63165,7 +63257,7 @@
       {
         "id": "process-processmap--elk-layout",
         "name": "Elk Layout",
-        "description": "The same graph laid out by ELK (`layoutEngine=\"elk\"`) instead of dagre. elkjs is loaded lazily on first layout; the map, its framing and its keyboard order behave exactly as the dagre default does."
+        "description": "The same graph laid out by ELK (`layoutEngine=\"elk\"`) instead of dagre. elkjs is loaded lazily on first layout. Every transition follows ELK’s orthogonal route around the activities, with room kept for its count; framing and keyboard order behave exactly as the dagre default does."
       },
       {
         "id": "process-processmap--table-view",
@@ -63207,10 +63299,17 @@
     "importFrom": "@elabs-ai/components-process",
     "docsId": "process-processreplay--docs",
     "file": "packages/process/src/process-replay/process-replay.stories.tsx",
-    "summary": "Cases replayed as tokens moving along the process map’s own transitions, with a time slider, play/pause, a speed select and a live in-flight case count.",
+    "summary": "Token replay animation: cases move over the process map along a timeline.",
     "question": "",
     "about": "",
-    "intent": null,
+    "intent": {
+      "purpose": "Token replay animation: cases move over the process map along a timeline.",
+      "category": "flow",
+      "relationships": {
+        "pairsWith": ["ProcessMap"]
+      },
+      "antiPatterns": []
+    },
     "api": [
       {
         "name": "ProcessReplay",
@@ -63382,10 +63481,17 @@
     "importFrom": "@elabs-ai/components-process",
     "docsId": "process-variantexplorer--docs",
     "file": "packages/process/src/variant-explorer/variant-explorer.stories.tsx",
-    "summary": "The ranked list of activity sequences in an event log.",
+    "summary": "Ranks an event log's activity sequences (variants) by how many cases follow each.",
     "question": "",
     "about": "",
-    "intent": null,
+    "intent": {
+      "purpose": "Ranks an event log's activity sequences (variants) by how many cases follow each.",
+      "category": "data",
+      "relationships": {
+        "pairsWith": ["ProcessMap", "ProcessFilterBar", "CaseTable"]
+      },
+      "antiPatterns": ["Expecting it to filter the log — the host applies the ids from `onSelect`."]
+    },
     "api": [
       {
         "name": "VariantExplorer",
@@ -63529,10 +63635,17 @@
     "importFrom": "@elabs-ai/components-process",
     "docsId": "process-violationlist--docs",
     "file": "packages/process/src/violation-list/violation-list.stories.tsx",
-    "summary": "Deviations from a token-replay result, grouped by type and ranked by count, with each type’s share of cases and a final conforming row.",
+    "summary": "Conformance deviations by type, with the cases each one affects.",
     "question": "",
     "about": "",
-    "intent": null,
+    "intent": {
+      "purpose": "Conformance deviations by type, with the cases each one affects.",
+      "category": "data",
+      "relationships": {
+        "pairsWith": ["ConformanceOverlay", "HappyPathEditor"]
+      },
+      "antiPatterns": []
+    },
     "api": [
       {
         "name": "ViolationList",

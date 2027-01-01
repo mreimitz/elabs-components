@@ -264,3 +264,28 @@ describe("FlowSelfLoopEdge data.tokens", () => {
     expect(screen.getByRole("img").querySelector('[data-slot="flow-edge-tokens"]')).toBeNull();
   });
 });
+
+describe("FlowSelfLoopEdge — data.route", () => {
+  const route = {
+    points: [
+      { x: 200, y: 260 },
+      { x: 200, y: 280 },
+      { x: 330, y: 280 },
+      { x: 330, y: 180 },
+      { x: 200, y: 180 },
+      { x: 200, y: 200 },
+    ],
+  };
+
+  it("follows the route around the node, and its own arc once the node has moved", () => {
+    internalNodeBox.current = measuredNode();
+    const { rerender } = render(<FlowSelfLoopEdge {...makeEdgeProps({ data: { route } })} />);
+    const d = () => screen.getByTestId("base-edge").querySelector("path")!.getAttribute("d")!;
+    expect(d()).toContain("L330,185");
+    expect(d()).not.toContain("C");
+    rerender(
+      <FlowSelfLoopEdge {...makeEdgeProps({ data: { route }, sourceX: 300, targetX: 300 })} />,
+    );
+    expect(d()).toContain("C");
+  });
+});

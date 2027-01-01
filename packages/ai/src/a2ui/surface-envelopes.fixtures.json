@@ -1,0 +1,409 @@
+{
+  "ENVELOPES": [
+    {
+      "name": "the current stamp",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": "1.0.0"
+      },
+      "siteSafe": [],
+      "general": []
+    },
+    {
+      "name": "a stamp and a title",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": "1.0.0",
+        "title": "T"
+      },
+      "siteSafe": [],
+      "general": []
+    },
+    {
+      "name": "no stamp",
+      "envelope": {
+        "a2ui": "1"
+      },
+      "siteSafe": ["missing-stamp@profile", "missing-stamp@profileVersion"],
+      "general": []
+    },
+    {
+      "name": "no profile",
+      "envelope": {
+        "a2ui": "1",
+        "profileVersion": "1.0.0"
+      },
+      "siteSafe": ["missing-stamp@profile"],
+      "general": []
+    },
+    {
+      "name": "no profileVersion",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe"
+      },
+      "siteSafe": ["missing-stamp@profileVersion"],
+      "general": []
+    },
+    {
+      "name": "an older version",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": "0.9.0"
+      },
+      "siteSafe": [],
+      "general": []
+    },
+    {
+      "name": "a newer patch version",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": "1.0.7"
+      },
+      "siteSafe": [],
+      "general": []
+    },
+    {
+      "name": "a newer minor version",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": "1.12.0"
+      },
+      "siteSafe": [],
+      "general": []
+    },
+    {
+      "name": "a newer major version",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": "2.0.0"
+      },
+      "siteSafe": ["unsupported-version@profileVersion"],
+      "general": []
+    },
+    {
+      "name": "a major version of two digits",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": "10.0.0"
+      },
+      "siteSafe": ["unsupported-version@profileVersion"],
+      "general": []
+    },
+    {
+      "name": "a huge major version",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": "9999999999999999999999999999999999999999.0.0"
+      },
+      "siteSafe": ["unsupported-version@profileVersion"],
+      "general": []
+    },
+    {
+      "name": "another profile",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "email-safe",
+        "profileVersion": "1.0.0"
+      },
+      "siteSafe": ["wrong-profile@profile"],
+      "general": []
+    },
+    {
+      "name": "another profile, newer",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "email-safe",
+        "profileVersion": "7.0.0"
+      },
+      "siteSafe": ["wrong-profile@profile"],
+      "general": []
+    },
+    {
+      "name": "a profile in other letters",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "Site-Safe",
+        "profileVersion": "1.0.0"
+      },
+      "siteSafe": ["wrong-profile@profile"],
+      "general": []
+    },
+    {
+      "name": "an empty profile",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "",
+        "profileVersion": "1.0.0"
+      },
+      "siteSafe": ["wrong-profile@profile"],
+      "general": []
+    },
+    {
+      "name": "a null profile",
+      "envelope": {
+        "a2ui": "1",
+        "profile": null,
+        "profileVersion": "1.0.0"
+      },
+      "siteSafe": ["wrong-profile@profile"],
+      "general": []
+    },
+    {
+      "name": "a profile that is an object",
+      "envelope": {
+        "a2ui": "1",
+        "profile": {
+          "name": "site-safe"
+        },
+        "profileVersion": "1.0.0"
+      },
+      "siteSafe": ["wrong-profile@profile"],
+      "general": []
+    },
+    {
+      "name": "the version \"\"",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": ""
+      },
+      "siteSafe": ["invalid-value@profileVersion"],
+      "general": []
+    },
+    {
+      "name": "the version \"1\"",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": "1"
+      },
+      "siteSafe": ["invalid-value@profileVersion"],
+      "general": []
+    },
+    {
+      "name": "the version \"1.0\"",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": "1.0"
+      },
+      "siteSafe": ["invalid-value@profileVersion"],
+      "general": []
+    },
+    {
+      "name": "the version \"v1.0.0\"",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": "v1.0.0"
+      },
+      "siteSafe": ["invalid-value@profileVersion"],
+      "general": []
+    },
+    {
+      "name": "the version \"1.0.0.0\"",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": "1.0.0.0"
+      },
+      "siteSafe": ["invalid-value@profileVersion"],
+      "general": []
+    },
+    {
+      "name": "the version \"01.0.0\"",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": "01.0.0"
+      },
+      "siteSafe": ["invalid-value@profileVersion"],
+      "general": []
+    },
+    {
+      "name": "the version \"1.00.0\"",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": "1.00.0"
+      },
+      "siteSafe": ["invalid-value@profileVersion"],
+      "general": []
+    },
+    {
+      "name": "the version \"1.0.0-beta.1\"",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": "1.0.0-beta.1"
+      },
+      "siteSafe": ["invalid-value@profileVersion"],
+      "general": []
+    },
+    {
+      "name": "the version \"1.0.0+build\"",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": "1.0.0+build"
+      },
+      "siteSafe": ["invalid-value@profileVersion"],
+      "general": []
+    },
+    {
+      "name": "the version \"1.0.0\\n\"",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": "1.0.0\n"
+      },
+      "siteSafe": ["invalid-value@profileVersion"],
+      "general": []
+    },
+    {
+      "name": "the version \" 1.0.0\"",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": " 1.0.0"
+      },
+      "siteSafe": ["invalid-value@profileVersion"],
+      "general": []
+    },
+    {
+      "name": "the version \"1.x.0\"",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": "1.x.0"
+      },
+      "siteSafe": ["invalid-value@profileVersion"],
+      "general": []
+    },
+    {
+      "name": "the version \"-1.0.0\"",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": "-1.0.0"
+      },
+      "siteSafe": ["invalid-value@profileVersion"],
+      "general": []
+    },
+    {
+      "name": "the version \"\\u0661.0.0\"",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": "\u0661.0.0"
+      },
+      "siteSafe": ["invalid-value@profileVersion"],
+      "general": []
+    },
+    {
+      "name": "the version 1",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": 1
+      },
+      "siteSafe": ["invalid-value@profileVersion"],
+      "general": []
+    },
+    {
+      "name": "the version null",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": null
+      },
+      "siteSafe": ["invalid-value@profileVersion"],
+      "general": []
+    },
+    {
+      "name": "the version [\"1.0.0\"]",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": ["1.0.0"]
+      },
+      "siteSafe": ["invalid-value@profileVersion"],
+      "general": []
+    },
+    {
+      "name": "the version {}",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": {}
+      },
+      "siteSafe": ["invalid-value@profileVersion"],
+      "general": []
+    },
+    {
+      "name": "an unknown key",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": "1.0.0",
+        "extra": 1
+      },
+      "siteSafe": ["invalid-root@extra"],
+      "general": []
+    },
+    {
+      "name": "an unknown key and no stamp",
+      "envelope": {
+        "a2ui": "1",
+        "className": "x"
+      },
+      "siteSafe": [
+        "missing-stamp@profile",
+        "missing-stamp@profileVersion",
+        "invalid-root@className"
+      ],
+      "general": []
+    },
+    {
+      "name": "a key named like an object method",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": "1.0.0",
+        "constructor": 1
+      },
+      "siteSafe": ["invalid-root@constructor"],
+      "general": []
+    },
+    {
+      "name": "another protocol version",
+      "envelope": {
+        "a2ui": "2",
+        "profile": "site-safe",
+        "profileVersion": "1.0.0"
+      },
+      "siteSafe": ["unsupported-version@a2ui"],
+      "general": ["unsupported-version@a2ui"]
+    },
+    {
+      "name": "a title that is no string",
+      "envelope": {
+        "a2ui": "1",
+        "profile": "site-safe",
+        "profileVersion": "1.0.0",
+        "title": 1
+      },
+      "siteSafe": ["invalid-value@title"],
+      "general": ["invalid-value@title"]
+    }
+  ]
+}
