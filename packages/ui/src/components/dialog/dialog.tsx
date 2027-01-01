@@ -13,6 +13,7 @@ import {
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../../lib/cn";
+import { useThemeScopeProps } from "../../lib/use-theme-scope-props";
 import { useLocale } from "../locale-provider";
 import { Heading, Text } from "../typography";
 
@@ -78,6 +79,7 @@ export const DialogOverlay = forwardRef<
   ElementRef<typeof DialogPrimitive.Overlay>,
   ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
 >(function DialogOverlay({ className, ...props }, ref) {
+  const scopedProps = useThemeScopeProps(props);
   return (
     <DialogPrimitive.Overlay
       ref={ref}
@@ -87,7 +89,7 @@ export const DialogOverlay = forwardRef<
         "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
         className,
       )}
-      {...props}
+      {...scopedProps}
     />
   );
 });
@@ -97,6 +99,7 @@ export const DialogContent = forwardRef<
   ComponentPropsWithoutRef<typeof DialogPrimitive.Content> &
     VariantProps<typeof dialogContentVariants>
 >(function DialogContent({ className, children, size, onOpenAutoFocus, ...props }, ref) {
+  const scopedProps = useThemeScopeProps(props);
   const { t } = useLocale();
   const contentRef = useRef<HTMLDivElement | null>(null);
   const setRefs = useCallback(
@@ -152,7 +155,7 @@ export const DialogContent = forwardRef<
         data-slot="dialog-content"
         className={cn(dialogContentVariants({ size }), className)}
         onOpenAutoFocus={handleOpenAutoFocus}
-        {...props}
+        {...scopedProps}
       >
         {children}
         <DialogPrimitive.Close

@@ -91,8 +91,16 @@ import {
   resolveShowAt,
   type DataTableColumnMeta,
 } from "./column-meta";
-import { computeColumnScales, extentOf, labelBoxCh, seriesEnds, seriesValues } from "./cell-scales";
+import {
+  computeColumnScales,
+  extentOf,
+  labelBoxCh,
+  rowNumber,
+  seriesEnds,
+  seriesValues,
+} from "./cell-scales";
 import { BarCell } from "./cells/bar-cell";
+import { BulletCell } from "./cells/bullet-cell";
 import { ColumnsCell } from "./cells/columns-cell";
 import { HeatmapCell, HeatmapLegend, heatmapCellStyle } from "./cells/heatmap-cell";
 import { CategoryLegend } from "./cells/category-legend";
@@ -1949,6 +1957,16 @@ function DataTableInner<TData extends RowData, TValue>(
           value: labelBoxCh(coreRows.map((row) => labelOf(row.getValue(column.id)))),
         });
       }
+      if (visual?.kind === "bullet") {
+        const { valueKey } = visual;
+        boxes.set(column.id, {
+          value: labelBoxCh(
+            coreRows.map((row) =>
+              labelOf(valueKey ? rowNumber(row.original, valueKey) : row.getValue(column.id)),
+            ),
+          ),
+        });
+      }
       if (visual?.kind === "sparkline" && visual.labels === "ends") {
         const ends = coreRows
           .map((row) => seriesEnds(seriesValues(row.original, visual.keys)))
@@ -3616,6 +3634,27 @@ function DataTableInner<TData extends RowData, TValue>(
               : undefined
           }
           negativeColor={visual.negative !== false}
+          labelWidth={labelBoxes.get(cell.column.id)?.value}
+        />
+      );
+    }
+    if (visual?.kind === "bullet") {
+      const { targetKey, valueKey, bands } = visual;
+      const own = typeof value === "number" && Number.isFinite(value) ? value : null;
+      const actual = valueKey ? rowNumber(cell.row.original, valueKey) : own;
+      const target = rowNumber(cell.row.original, targetKey);
+      return (
+        <BulletCell
+          value={actual}
+          label={cellLabel(valueKey ? actual : value, meta)}
+          target={target}
+          targetLabel={
+            target === null
+              ? t("data.table.bulletNoTarget")
+              : t("data.table.bulletTarget", { target: cellLabel(target, meta) })
+          }
+          bands={bands}
+          domain={scale?.bulletDomain ?? [0, 0]}
           labelWidth={labelBoxes.get(cell.column.id)?.value}
         />
       );

@@ -7,7 +7,13 @@ import { asNormalizedLog } from "../core/event-log";
 import { durationStats } from "../core/duration-stats";
 import type { DiffState, ProcessGraphDiff } from "../core/diff-graphs";
 import type { EventLog, ProcessGraph } from "../core/types";
-import { diffStateByActivity } from "./diff-to-graph";
+import {
+  activityMetricValue,
+  processEdgeDenominators,
+  transitionMetricValue,
+  type ProcessMetricSpec,
+} from "../process-map/map-model";
+import type { ProcessMapComparison, ProcessMapComparisonEntry } from "./diff-state";
 
 /** One side's raw input — a discovered graph, an event log, or (loading) neither. */
 export interface CompareSideInput {
@@ -38,46 +44,58 @@ export function resolveCompareKpis(side: CompareSideInput): CompareSideKpis {
   return { cases: side.graph?.totals.cases ?? 0 };
 }
 
-/** Translator shape this module needs — the same signature `useLocale()` returns. */
-export type Translate = (key: string, vars?: Record<string, string | number>) => string;
-
-/**
- * The diff-state word for one activity, localized. `"common"` reads as a plain word; the
- * two single-sided states name the OWNING side by its host-supplied label ("Before only",
- * "After only") rather than the generic "A"/"B" — the label is what the reader actually
- * chose to call that side.
- */
-export function diffStateSuffix(
-  state: DiffState,
-  aLabel: string,
-  bLabel: string,
-  t: Translate,
-): string {
-  if (state === "common") return t("process.compare.diffSuffixCommon");
-  return t("process.compare.diffSuffixOnly", { label: state === "aOnly" ? aLabel : bLabel });
+/** `to` relative to `from` as a signed fraction. `undefined` when there is nothing to divide by. */
+function relativeChange(from: number, to: number): number | undefined {
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return undefined;
+  if (from === to) return 0;
+  return from > 0 ? to / from - 1 : undefined;
 }
 
 /**
- * Append the localized diff-state word to every activity's own label — the TEXT channel a
- * superimposed `ProcessMap` reads as its node title (`map-model.ts`'s `buildProcessMapModel`
- * always prints `activity.label`), so diff state reaches the reader through real text and
- * the node's accessible name, not only through {@link diffColorScale}'s accent swatch
- * (WCAG 1.4.1 — colour is never the only channel).
+ * What the superimposed `ProcessMap` marks: every element's state and, where both sides have
+ * it, its change. `diffGraphs`' own `delta`/`ratio` always count occurrences; the change here
+ * is measured in the metric the map prints, so the percentage belongs to the number beside it.
  */
-export function withDiffLabels(
-  graph: ProcessGraph,
+export function buildMapComparison(
   diff: ProcessGraphDiff,
-  aLabel: string,
-  bLabel: string,
-  t: Translate,
-): ProcessGraph {
-  const stateById = diffStateByActivity(diff);
+  a: { label: string; graph: ProcessGraph },
+  b: { label: string; graph: ProcessGraph },
+  metric: ProcessMetricSpec,
+): ProcessMapComparison {
+  const aEdges = processEdgeDenominators(a.graph.transitions);
+  const bEdges = processEdgeDenominators(b.graph.transitions);
+  const entry = (state: DiffState, change: number | undefined): ProcessMapComparisonEntry =>
+    change === undefined ? { state } : { state, change };
   return {
-    ...graph,
-    activities: graph.activities.map((activity) => {
-      const state = stateById.get(activity.id) ?? "common";
-      const suffix = diffStateSuffix(state, aLabel, bLabel, t);
-      return { ...activity, label: `${activity.label || activity.id} · ${suffix}` };
-    }),
+    aLabel: a.label,
+    bLabel: b.label,
+    activities: new Map(
+      diff.activities.map(({ id, state, a: before, b: after }) => [
+        id,
+        entry(
+          state,
+          before && after
+            ? relativeChange(
+                activityMetricValue(before, metric.node, a.graph.totals),
+                activityMetricValue(after, metric.node, b.graph.totals),
+              )
+            : undefined,
+        ),
+      ]),
+    ),
+    transitions: new Map(
+      diff.transitions.map(({ id, state, a: before, b: after }) => [
+        id,
+        entry(
+          state,
+          before && after
+            ? relativeChange(
+                transitionMetricValue(before, metric.edge, a.graph.totals, aEdges),
+                transitionMetricValue(after, metric.edge, b.graph.totals, bEdges),
+              )
+            : undefined,
+        ),
+      ]),
+    ),
   };
 }

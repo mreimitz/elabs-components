@@ -388,6 +388,10 @@
     "destination": "/components/charts/dumbbellchart"
   },
   {
+    "source": "/charts/editing",
+    "destination": "/components/charts/editing"
+  },
+  {
     "source": "/charts/editorialmarks",
     "destination": "/components/charts/editorialmarks"
   },
@@ -494,6 +498,10 @@
   {
     "source": "/charts/sparkline",
     "destination": "/components/charts/sparkline"
+  },
+  {
+    "source": "/charts/still",
+    "destination": "/components/charts/still"
   },
   {
     "source": "/charts/tooltip-presets",

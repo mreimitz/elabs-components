@@ -33,9 +33,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.7,
     })),
     { url: `${HOSTED_DOCS_URL}/start`, changeFrequency: "weekly", priority: 0.9 },
+    { url: `${HOSTED_DOCS_URL}/releases`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${HOSTED_DOCS_URL}/agents`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${HOSTED_DOCS_URL}/llms.txt`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${HOSTED_DOCS_URL}/llms/templates`, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${HOSTED_DOCS_URL}/releases.md`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${HOSTED_DOCS_URL}/storybook/`, changeFrequency: "weekly", priority: 0.6 },
   ];
 }

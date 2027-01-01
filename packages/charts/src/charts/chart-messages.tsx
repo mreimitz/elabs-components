@@ -67,6 +67,7 @@ function resolveOverride(
  * shipped English), exactly as `useLocale().t` resolves on its own.
  */
 export function useChartTranslate(): ChartTranslate {
+  // The app's locale, not the chart's: plural rules belong to the language of the words.
   const { t, locale } = useLocale();
   const overrides = use(ChartMessagesContext);
   return useMemo(() => {

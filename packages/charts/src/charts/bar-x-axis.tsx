@@ -1,10 +1,11 @@
 "use client";
 
+import { ChartAxisPart } from "./chart-axis-part";
+import { ChartHtmlLayer, type ChartHtmlTarget, useChartHtmlTarget } from "./chart-html-layer";
 import { isBarGroupHeaderRow } from "./bar-groups";
 import { motion } from "motion/react";
 import { memo, type ReactNode, useEffect, useMemo, useState } from "react";
 import { AxisTitle, type AxisTitlePlacement, crosshairLabelOpacity } from "./axis-title";
-import { createPortal } from "react-dom";
 import { cn } from "@elabs-ai/components-ui";
 import {
   CATEGORY_AXIS_PADDING,
@@ -153,8 +154,8 @@ export function BarXAxis(props: BarXAxisProps) {
     setMounted(true);
   }, []);
 
-  const container = containerRef.current;
-  if (!(mounted && container)) {
+  const container = useChartHtmlTarget(containerRef, mounted);
+  if (!container) {
     return null;
   }
 
@@ -173,7 +174,7 @@ const BarXAxisInner = memo(function BarXAxisInner({
   title,
   titlePlacement = "outside",
   container,
-}: BarXAxisProps & { container: HTMLDivElement }) {
+}: BarXAxisProps & { container: ChartHtmlTarget }) {
   const {
     barScale,
     bandWidth,
@@ -276,39 +277,44 @@ const BarXAxisInner = memo(function BarXAxisInner({
   const anchorsToPlotEdge = angleDeg !== 0 || plan?.mode === "wrapped";
   const top = anchorsToPlotEdge ? height - margin.bottom + CATEGORY_AXIS_PADDING : undefined;
 
-  return createPortal(
-    <div className="pointer-events-none absolute inset-0">
-      {labelsToShow.map((item) => (
-        <BarXAxisLabel
-          angleDeg={angleDeg}
-          crosshairX={crosshairX}
-          display={item.display}
-          isHovering={isHovering}
-          key={`${item.label}-${item.index}`}
-          label={item.label}
-          lines={plan?.mode === "wrapped" ? item.lines : undefined}
-          tickerHalfWidth={tickerHalfWidth}
-          top={top}
-          truncated={item.truncated}
-          x={item.x}
-        />
-      ))}
-      {unpaintedLabels.length > 0 ? (
-        <span className="sr-only">{unpaintedLabels.join(", ")}</span>
-      ) : null}
-      <AxisTitle
-        height={height}
-        innerHeight={innerHeight}
-        innerWidth={innerWidth}
-        margin={margin}
-        placement={titlePlacement}
-        side="bottom"
-        width={width}
-      >
-        {title}
-      </AxisTitle>
-    </div>,
-    container,
+  return (
+    <>
+      <ChartAxisPart axis="x" side="bottom" />
+      <ChartHtmlLayer target={container}>
+        <div className="pointer-events-none absolute inset-0">
+          {labelsToShow.map((item) => (
+            <BarXAxisLabel
+              angleDeg={angleDeg}
+              crosshairX={crosshairX}
+              display={item.display}
+              isHovering={isHovering}
+              key={`${item.label}-${item.index}`}
+              label={item.label}
+              lines={plan?.mode === "wrapped" ? item.lines : undefined}
+              tickerHalfWidth={tickerHalfWidth}
+              top={top}
+              truncated={item.truncated}
+              x={item.x}
+            />
+          ))}
+          {unpaintedLabels.length > 0 ? (
+            <span className="sr-only">{unpaintedLabels.join(", ")}</span>
+          ) : null}
+          <AxisTitle
+            axis="x"
+            height={height}
+            innerHeight={innerHeight}
+            innerWidth={innerWidth}
+            margin={margin}
+            placement={titlePlacement}
+            side="bottom"
+            width={width}
+          >
+            {title}
+          </AxisTitle>
+        </div>
+      </ChartHtmlLayer>
+    </>
   );
 });
 

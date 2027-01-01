@@ -40,6 +40,7 @@ import {
 } from "../chart-breakpoint";
 import { useChartConfig } from "../chart-config-context";
 import type { ChartLegendEntry } from "../chart-context";
+import type { LegendDashedSeries } from "./chart-legend-item";
 import { useAnalyticsLegend, useReportAnalyticsLegend } from "../analytics/analytics-context";
 import { ChartLegend, type ChartLegendSplitGroup, type LegendItem } from "../chart-legend";
 import type { ChartValueFormat } from "../value-format";
@@ -63,6 +64,7 @@ export type {
   ContainerLegendPosition,
   ContainerLegendProp,
 } from "./container-legend-types";
+import { useChartPartSelect } from "../annotations/chart-editing-context";
 import { useChartTranslate } from "../chart-messages";
 
 const DEFAULT_POSITION: Responsive<ContainerLegendPosition> = { base: "top", narrow: "top" };
@@ -78,7 +80,7 @@ export interface UseContainerLegendOptions {
   /** The container's own `legend` prop, verbatim. */
   legend: ContainerLegendProp | undefined;
   /** The entries this container exposes on its own chart context. */
-  items: readonly ChartLegendEntry[] | undefined;
+  items: readonly (ChartLegendEntry & LegendDashedSeries)[] | undefined;
   /** Controlled hover index — omit to let the hook manage it itself. */
   hoveredIndex?: number | null;
   onHoverChange?: (index: number | null) => void;
@@ -165,6 +167,7 @@ export function useContainerLegend(options: UseContainerLegendOptions): Containe
 
   const { density } = useChartConfig();
   const t = useChartTranslate();
+  const onPartSelect = useChartPartSelect();
   const { ref, breakpoint } = useMeasuredChartBreakpoint<HTMLDivElement>();
 
   const [internalHovered, setInternalHovered] = useState<number | null>(null);
@@ -243,6 +246,10 @@ export function useContainerLegend(options: UseContainerLegendOptions): Containe
         color: entry.color,
         key: entry.key,
         ...("shape" in entry && entry.shape ? { shape: entry.shape } : {}),
+        // A series the plot draws dashed (#675), unless a derived overlay below says otherwise.
+        ...("dashed" in entry && entry.kind === "series" && entry.dashed === true
+          ? { marker: "dashed" as const }
+          : {}),
         ...(dashedKeys.has(entry.key)
           ? { marker: "dashed" as const, markerDash: dashes.get(entry.key) }
           : // #610: a container's own entry can ask for the hollow-ring swatch
@@ -274,11 +281,20 @@ export function useContainerLegend(options: UseContainerLegendOptions): Containe
                 toggleKey(key);
               }
             : undefined,
-        toggleControl: interactive === "toggle" ? configProp?.toggleControl : undefined,
-        onItemClick: onItemClickProp
-          ? (item: LegendItem, _index: number, event: ReactMouseEvent | ReactKeyboardEvent) =>
-              onItemClickProp(item.key ?? item.label, event)
-          : undefined,
+        // Selecting an entry and hiding its series are two actions: with
+        // `onPartSelect` the toggle moves to a checkbox unless the caller chose.
+        toggleControl:
+          interactive === "toggle"
+            ? (configProp?.toggleControl ?? (onPartSelect ? "checkbox" : undefined))
+            : undefined,
+        onItemClick:
+          onItemClickProp || onPartSelect
+            ? (item: LegendItem, _index: number, event: ReactMouseEvent | ReactKeyboardEvent) => {
+                const key = item.key ?? item.label;
+                onItemClickProp?.(key, event);
+                onPartSelect?.({ kind: "legend-item", key });
+              }
+            : undefined,
         showValue: configProp?.values === true,
         valueFormat,
         currency,

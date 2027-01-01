@@ -556,7 +556,7 @@ describe("AutoChart", () => {
   describe("unsupported type fallback (#304)", () => {
     const unsupportedSpec = {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- intentional unsupported type for test
-      type: "sankey" as any,
+      type: "chord" as any,
       data: categoricalData,
       x: "name",
       series: ["value"],
@@ -567,7 +567,7 @@ describe("AutoChart", () => {
       const fallback = container.querySelector('[data-slot="chart-fallback"]');
       expect(fallback).toHaveAttribute("data-kind", "unsupported");
       expect(fallback).toHaveTextContent("This chart can’t be displayed.");
-      expect(fallback?.textContent ?? "").not.toMatch(/not supported|unsupported|yet|sankey/i);
+      expect(fallback?.textContent ?? "").not.toMatch(/not supported|unsupported|yet|chord/i);
     });
 
     it("resolves every fallback string through the locale seam", () => {
@@ -1443,6 +1443,19 @@ describe("AutoChart", () => {
           scale: { type: "stepped", method: "quantile", steps: 2 },
         },
       ],
+      // Parallel coordinates — #681
+      [
+        "parallel",
+        {
+          type: "parallel",
+          data: [
+            { model: "A", price: 900, weight: 1.2, range: 14 },
+            { model: "B", price: 1400, weight: 1.6, range: 18 },
+          ],
+          x: "model",
+          series: ["price", "weight", "range"],
+        },
+      ],
       // Dual-axis — RM-121
       [
         "dual-axis",
@@ -1491,7 +1504,7 @@ describe("AutoChart", () => {
       const { container } = render(
         <AutoChart
           // eslint-disable-next-line @typescript-eslint/no-explicit-any -- deliberately out-of-catalogue
-          spec={{ type: "sankey" as any, data: categoricalData, x: "name", series: ["value"] }}
+          spec={{ type: "chord" as any, data: categoricalData, x: "name", series: ["value"] }}
         />,
       );
       expect(container.querySelector('[data-slot="chart-fallback"]')).toHaveAttribute(

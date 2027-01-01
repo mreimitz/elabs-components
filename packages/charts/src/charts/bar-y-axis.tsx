@@ -1,10 +1,11 @@
 "use client";
 
+import { ChartAxisPart } from "./chart-axis-part";
+import { ChartHtmlLayer, type ChartHtmlTarget, useChartHtmlTarget } from "./chart-html-layer";
 import { isBarGroupHeaderRow } from "./bar-groups";
 import { motion } from "motion/react";
 import { memo, type ReactNode, useEffect, useMemo, useState } from "react";
 import { AxisTitle, type AxisTitlePlacement } from "./axis-title";
-import { createPortal } from "react-dom";
 import { cn } from "@elabs-ai/components-ui";
 import {
   CATEGORY_AXIS_MEASURE_SLACK,
@@ -122,8 +123,8 @@ export function BarYAxis(props: BarYAxisProps) {
     setMounted(true);
   }, []);
 
-  const container = containerRef.current;
-  if (!(mounted && container)) {
+  const container = useChartHtmlTarget(containerRef, mounted);
+  if (!container) {
     return null;
   }
 
@@ -141,7 +142,7 @@ const BarYAxisInner = memo(function BarYAxisInner({
   title,
   titlePlacement = "outside",
   container,
-}: BarYAxisProps & { container: HTMLDivElement }) {
+}: BarYAxisProps & { container: ChartHtmlTarget }) {
   const {
     barScale,
     bandWidth,
@@ -237,42 +238,47 @@ const BarYAxisInner = memo(function BarYAxisInner({
   // does not re-cut the plan's own rounding.
   const maxWidth = Math.max(0, margin.left - CATEGORY_AXIS_PADDING + CATEGORY_AXIS_MEASURE_SLACK);
 
-  return createPortal(
-    <div
-      className="pointer-events-none absolute top-0 bottom-0"
-      style={{
-        left: 0,
-        width: margin.left,
-      }}
-    >
-      {labelsToShow.map((item) => (
-        <BarYAxisLabel
-          bandHeight={item.bandHeight}
-          display={item.display}
-          isHovered={hoveredBarIndex === item.index}
-          key={`${item.label}-${item.index}`}
-          label={item.label}
-          maxWidth={maxWidth}
-          truncated={item.truncated}
-          y={item.y}
-        />
-      ))}
-      {unpaintedLabels.length > 0 ? (
-        <span className="sr-only">{unpaintedLabels.join(", ")}</span>
-      ) : null}
-      <AxisTitle
-        height={height}
-        innerHeight={innerHeight}
-        innerWidth={innerWidth}
-        margin={margin}
-        placement={titlePlacement}
-        side="left"
-        width={width}
-      >
-        {title}
-      </AxisTitle>
-    </div>,
-    container,
+  return (
+    <>
+      <ChartAxisPart axis="y" side="left" />
+      <ChartHtmlLayer target={container}>
+        <div
+          className="pointer-events-none absolute top-0 bottom-0"
+          style={{
+            left: 0,
+            width: margin.left,
+          }}
+        >
+          {labelsToShow.map((item) => (
+            <BarYAxisLabel
+              bandHeight={item.bandHeight}
+              display={item.display}
+              isHovered={hoveredBarIndex === item.index}
+              key={`${item.label}-${item.index}`}
+              label={item.label}
+              maxWidth={maxWidth}
+              truncated={item.truncated}
+              y={item.y}
+            />
+          ))}
+          {unpaintedLabels.length > 0 ? (
+            <span className="sr-only">{unpaintedLabels.join(", ")}</span>
+          ) : null}
+          <AxisTitle
+            axis="y"
+            height={height}
+            innerHeight={innerHeight}
+            innerWidth={innerWidth}
+            margin={margin}
+            placement={titlePlacement}
+            side="left"
+            width={width}
+          >
+            {title}
+          </AxisTitle>
+        </div>
+      </ChartHtmlLayer>
+    </>
   );
 });
 

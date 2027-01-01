@@ -38,8 +38,9 @@ import {
   useValueAxisWarnings,
 } from "./cartesian-shell-hooks";
 import { useChartFormatters } from "./chart-formatters";
+import { useChartLocale } from "./chart-locale";
 import { type ChartPhase, DEFAULT_CHART_LIFECYCLE } from "./chart-phase";
-import { fallbackXLabel, isInvalidDate } from "./chart-x-value-utils";
+import { fallbackXLabel, isInvalidDate, parseDateValue } from "./chart-x-value-utils";
 import { findYAxisTooltipHint, withYAxisTooltipHint } from "./time-series-chart-shell";
 import { useChartInteraction } from "./use-chart-interaction";
 import {
@@ -172,6 +173,7 @@ export function ScatterChartInner({
     }
   }, [numericXAxis, data.length]);
 
+  const { locale } = useChartLocale();
   const linearEncoder = useMemo(
     () =>
       resolvedXScaleType === "linear"
@@ -179,12 +181,13 @@ export function ScatterChartInner({
             data,
             type: "linear",
             xDataKey,
+            locale,
             numericAxis: numericXAxis
               ? { domain: numericXAxis.domain, scale: numericXAxis.scale }
               : undefined,
           })
         : null,
-    [resolvedXScaleType, data, xDataKey, numericXAxis],
+    [resolvedXScaleType, data, xDataKey, numericXAxis, locale],
   );
 
   const numericXRuler = useMemo<NumericXRuler | null>(
@@ -205,7 +208,7 @@ export function ScatterChartInner({
         return linearEncoder.xAccessor(d);
       }
       const value = d[xDataKey];
-      return value instanceof Date ? value : new Date(value as string | number);
+      return parseDateValue(value);
     },
     [xDataKey, linearEncoder],
   );
@@ -307,12 +310,12 @@ export function ScatterChartInner({
       const date = xAccessor(d);
       if (isInvalidDate(date)) {
         hasInvalid = true;
-        return fallbackXLabel(d[xDataKey]);
+        return fallbackXLabel(d[xDataKey], locale);
       }
       return shortDateFmt.format(date);
     });
     return { hasInvalid, labels };
-  }, [data, xAccessor, xDataKey, linearEncoder, shortDateFmt]);
+  }, [data, xAccessor, xDataKey, linearEncoder, shortDateFmt, locale]);
 
   const dateLabels = dateLabelInfo.labels;
 
@@ -418,6 +421,7 @@ export function ScatterChartInner({
     // A numeric x (linear or log) projects raw values through the same encoder the points use,
     // so an annotation or a highlighted grid column lands where its value is, not at 1970.
     xValueToPosition: linearEncoder?.xValueToPosition,
+    xPositionToValue: linearEncoder?.xPositionToValue,
     dateLabels,
   };
 

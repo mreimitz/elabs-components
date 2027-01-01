@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { readUpcoming } from "../../scripts/lib/releases.mjs";
 import catalogRedirects from "./content/generated/catalog-redirects.json";
 
 /**
@@ -43,6 +44,14 @@ const config: NextConfig = {
   // No floating Next.js badge over the site while developing; build errors still overlay.
   devIndicators: false,
   transpilePackages: WORKSPACE_PACKAGES,
+  // What waits for the next release, as it is now. The server that renders /releases again later
+  // has no repository to read it from (`lib/releases.ts`).
+  env: {
+    RELEASES_NEXT: JSON.stringify({
+      ...readUpcoming({ root: `${process.cwd()}/../..` }),
+      asOf: new Date().toISOString().slice(0, 10),
+    }),
+  },
   images: { unoptimized: true },
   // Storybook loads every asset by a RELATIVE url (./sb-manager/…, ./assets/…), which resolves
   // under /storybook/ only WITH the trailing slash. Next's default 308s /storybook/ to

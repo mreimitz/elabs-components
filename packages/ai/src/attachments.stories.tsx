@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 import {
   Attachment,
   AttachmentHoverCard,
@@ -122,7 +122,10 @@ export const List: Story = {
   },
 };
 
-/** Preview — an inline chip that opens a larger preview on hover. */
+/**
+ * Preview — an inline chip that opens a larger preview on hover. Ends open, so the
+ * axe run after the play checks the card.
+ */
 export const Preview: Story = {
   args: {
     variant: "inline",
@@ -143,5 +146,18 @@ export const Preview: Story = {
         </AttachmentHoverCardContent>
       </AttachmentHoverCard>
     )),
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.hover(canvas.getByText("harbour-fog.svg"));
+    const card = await waitFor(() => {
+      const node = canvasElement.ownerDocument.querySelector<HTMLElement>(
+        '[data-slot="hover-card-content"]',
+      );
+      if (!node) throw new Error("the preview card is not open yet");
+      return node;
+    });
+    await waitFor(() =>
+      expect(within(card).getByRole("img", { name: "harbour-fog.svg" })).toBeVisible(),
+    );
   },
 };

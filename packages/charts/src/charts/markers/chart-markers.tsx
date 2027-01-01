@@ -3,6 +3,7 @@
 import { useCallback, useMemo } from "react";
 import { chartCssVars, useChart, useChartHover } from "../chart-context";
 import { type ChartMarker, MarkerGroup } from "./marker-group";
+import { parseDateValue } from "../chart-x-value-utils";
 
 export interface ChartMarkersProps {
   /** Array of markers to display */
@@ -128,8 +129,7 @@ export function ChartMarkers({
         const isActive = tooltipData
           ? (() => {
               const point = tooltipData.point;
-              const date =
-                point.date instanceof Date ? point.date : new Date(point.date as string | number);
+              const date = parseDateValue(point.date);
               return date.toDateString() === dateKey;
             })()
           : undefined;
@@ -168,7 +168,7 @@ export function useActiveMarkers(items: ChartMarker[]) {
       return [];
     }
     const point = tooltipData.point;
-    const date = point.date instanceof Date ? point.date : new Date(point.date as string | number);
+    const date = parseDateValue(point.date);
     const dateKey = date.toDateString();
     return items.filter((m) => m.date.toDateString() === dateKey);
   }, [tooltipData, items]);

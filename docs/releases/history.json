@@ -1,0 +1,16 @@
+{
+  "6.4.0": { "date": "2027-01-01", "added": [] },
+  "6.2.0": { "date": "2027-01-01", "added": ["AssetFrame"] },
+  "6.1.0": { "date": "2026-10-07", "added": [] },
+  "6.0.0": {
+    "date": "2026-10-01",
+    "added": [
+      "AutoGrid",
+      "DataGrid",
+      "FlowEdgeLabel",
+      "FlowNodeCard",
+      "FlowPort",
+      "FlowToneIndicator"
+    ]
+  }
+}

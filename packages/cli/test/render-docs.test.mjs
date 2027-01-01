@@ -120,6 +120,7 @@ test("renderLlmsHub routes to per-package spokes and lists themes + entry points
   assert.match(first20, /https:\/\/elabs-ai\.com\/mcp/, "hosted MCP within the first 20 lines");
   assert.match(hub, /npx -y @elabs-ai\/components-cli mcp/);
   assert.match(hub, /pnpm exec brand-ui info/);
+  assert.match(hub, /- Release notes: https:\/\/elabs-ai\.com\/releases\.md/);
   assert.match(hub, /tokens → ui\/icons → data/);
   // DEFAULT (no siteRoutes): the shape for a Storybook host, whose root IS Storybook and
   // which has no `/r` — so the docs-site link is the bare origin and the registry is the

@@ -113,6 +113,20 @@ unit in the sentence (“3.4 % of workers were unemployed”, not “3.4 %”), 
 />
 ```
 
+## Map keys and region sets
+
+`{ type: "choropleth" }` joins a row to a region by text, exactly. Get the key right:
+
+- `geo: "world"`: `id` is the ISO 3166-1 **numeric** code as three digits (`"040"`, not `"AT"`).
+- `geo: "us-states-schematic"`: `id` is the postal code (`"CA"`). Squares, not borders. `"us-states"` is
+  an alias; an app can register real boundaries under it.
+- Any other name must be registered:
+  `<ChartConfigProvider value={{ geo: { "at-districts": { load: () => import("./at.json"), key: "iso" } } }}>`.
+  The map is framed on the regions that have data.
+
+Rows without a region, and earlier rows for the same region, are left out of the map; pass
+`onUnmatchedRows` and `onDuplicateRows` to `AutoChart` to catch them.
+
 ## `useChart` hooks
 
 Three hooks give composition primitives access to the chart's internal state.

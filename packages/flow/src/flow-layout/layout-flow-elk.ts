@@ -1,5 +1,6 @@
-import type { Edge, Node, XYPosition } from "@xyflow/react";
-import { flowNodeSize } from "../flow-geometry";
+import { Position, type Edge, type Node, type XYPosition } from "@xyflow/react";
+import type { FlowEdgeRoute } from "../flow-edge-path";
+import { flowNodeSize, type NodeSize } from "../flow-geometry";
 import type { FlowElkBackbone } from "./backbone";
 import {
   HANDLE_BY_DIRECTION,
@@ -52,6 +53,17 @@ export interface FlowLayoutElkOptions {
    * relative to the group, and the group comes back sized to fit them.
    */
   groups?: { id: string; children: string[] }[];
+  /**
+   * Keep this much room for a label on every edge, so that no label lands on a node or on
+   * another label. The layers move apart to make the room. Omit for edges without labels.
+   */
+  edgeLabelSize?: { width: number; height: number };
+  /**
+   * How far from the middle of its nodes' sides an edge attaches, in px along the side, at
+   * both ends. Give parallel edges different offsets to draw them side by side; the edge you
+   * render has to start from the same place. @default every edge on the handle dot
+   */
+  edgeEndOffset?: (edge: Edge) => number;
   /** A pinned straight path — see `pinBackbone`. */
   backbone?: FlowElkBackbone;
   /**
@@ -71,11 +83,29 @@ export interface FlowElkGraph {
   height?: number;
   layoutOptions?: Record<string, string>;
   children?: FlowElkGraph[];
+  ports?: {
+    id: string;
+    x?: number;
+    y?: number;
+    width?: number;
+    height?: number;
+    layoutOptions?: Record<string, string>;
+  }[];
   edges?: {
     id: string;
     sources: string[];
     targets: string[];
     layoutOptions?: Record<string, string>;
+    labels?: {
+      text?: string;
+      x?: number;
+      y?: number;
+      width?: number;
+      height?: number;
+      layoutOptions?: Record<string, string>;
+    }[];
+    /** Filled in by ELK: the route it computed. */
+    sections?: { startPoint: XYPosition; endPoint: XYPosition; bendPoints?: XYPosition[] }[];
   }[];
 }
 
@@ -91,6 +121,12 @@ export interface FlowLayoutElkResult<
 > extends FlowLayoutResult<NodeType, EdgeType> {
   /** `"elk"`, or `"dagre"` when elkjs could not be loaded or failed and dagre answered. */
   engine: "elk" | "dagre";
+  /**
+   * The route ELK computed for each edge, by edge id. To draw an edge along it, put it in
+   * the edge's `data.route`; `FlowWeightedEdge` and `FlowSelfLoopEdge` follow it. Empty when
+   * dagre answered, and when a `backbone` moved nodes after ELK had routed around them.
+   */
+  edgeRoutes: Record<string, FlowEdgeRoute>;
 }
 
 const ELK_DIRECTION: Record<FlowLayoutDirection, string> = {
@@ -108,6 +144,50 @@ const GROUP_PADDING = "[top=60,left=16,bottom=16,right=16]";
  * enough for network-simplex placement to favour them in every tie it breaks.
  */
 const BACKBONE_STRAIGHTNESS = "100";
+
+/** Gap ELK keeps between an edge and a node, and between two parallel edges. */
+const EDGE_NODE_GAP = "20";
+const EDGE_EDGE_GAP = "16";
+
+/** The two points of a node where a brand edge attaches, as ELK ports. */
+const ELK_PORT_SIDE: Record<Position, string> = {
+  [Position.Top]: "NORTH",
+  [Position.Bottom]: "SOUTH",
+  [Position.Left]: "WEST",
+  [Position.Right]: "EAST",
+};
+
+const portId = (nodeId: string, end: "source" | "target", offset = 0) =>
+  `${nodeId}::flow-${end}${offset === 0 ? "" : `@${offset}`}`;
+
+/**
+ * A node's handle dots as fixed ports: the middle of the side edges leave from, and of the
+ * side they enter on. Without them ELK spreads the edge ends along the border, and a route
+ * would start on bare border instead of on the dot. Each of `offsets` adds a pair of ports
+ * beside the dots, for edges drawn side by side.
+ */
+function handlePorts(
+  id: string,
+  { width, height }: NodeSize,
+  direction: FlowLayoutDirection,
+  offsets: Iterable<number> = [],
+) {
+  const handles = HANDLE_BY_DIRECTION[direction];
+  return [...new Set([0, ...offsets])].flatMap((offset) =>
+    (["source", "target"] as const).map((end) => {
+      const side = handles[end];
+      const along = (length: number) => Math.min(length, Math.max(0, length / 2 + offset));
+      return {
+        id: portId(id, end, offset),
+        x: side === Position.Left ? 0 : side === Position.Right ? width : along(width),
+        y: side === Position.Top ? 0 : side === Position.Bottom ? height : along(height),
+        width: 0,
+        height: 0,
+        layoutOptions: { "elk.port.side": ELK_PORT_SIDE[side] },
+      };
+    }),
+  );
+}
 
 /** CommonJS interop: elkjs ships CJS, which bundlers and Node wrap in `default` differently. */
 function interopDefault<T>(mod: unknown): T {
@@ -156,6 +236,8 @@ function toElkGraph(nodes: Node[], edges: Edge[], options: FlowLayoutElkOptions)
     rankSpacing = 72,
     groups = [],
     backbone,
+    edgeLabelSize,
+    edgeEndOffset,
   } = options;
 
   const ids = new Set(nodes.map((n) => n.id));
@@ -170,13 +252,29 @@ function toElkGraph(nodes: Node[], edges: Edge[], options: FlowLayoutElkOptions)
     }
   }
 
+  const offsetOf = (edge: Edge) => edgeEndOffset?.(edge) || 0;
+  const offsetsByNode = new Map<string, Set<number>>();
+  for (const edge of edges) {
+    for (const id of [edge.source, edge.target]) {
+      if (!offsetsByNode.has(id)) offsetsByNode.set(id, new Set());
+      offsetsByNode.get(id)!.add(offsetOf(edge));
+    }
+  }
+
   const elkNodes = new Map<string, FlowElkGraph>();
   for (const node of nodes) {
     const isGroup = groupIds.has(node.id);
     elkNodes.set(node.id, {
       id: node.id,
       // A group is sized by ELK from its children; a leaf keeps its measured size.
-      ...(isGroup ? { layoutOptions: { "elk.padding": GROUP_PADDING } } : flowNodeSize(node)),
+      // A group has no size yet, so it has no fixed ports either.
+      ...(isGroup
+        ? { layoutOptions: { "elk.padding": GROUP_PADDING } }
+        : {
+            ...flowNodeSize(node),
+            ports: handlePorts(node.id, flowNodeSize(node), direction, offsetsByNode.get(node.id)),
+            layoutOptions: { "elk.portConstraints": "FIXED_POS" },
+          }),
     });
   }
 
@@ -188,10 +286,18 @@ function toElkGraph(nodes: Node[], edges: Edge[], options: FlowLayoutElkOptions)
       "elk.edgeRouting": edgeRouting === "orthogonal" ? "ORTHOGONAL" : "SPLINES",
       "elk.spacing.nodeNode": String(nodeSpacing),
       "elk.layered.spacing.nodeNodeBetweenLayers": String(rankSpacing),
+      "elk.spacing.edgeNode": EDGE_NODE_GAP,
+      "elk.spacing.nodeSelfLoop": EDGE_NODE_GAP,
+      "elk.layered.spacing.edgeNodeBetweenLayers": EDGE_NODE_GAP,
+      "elk.spacing.edgeEdge": EDGE_EDGE_GAP,
+      "elk.layered.spacing.edgeEdgeBetweenLayers": EDGE_EDGE_GAP,
+      // Every route in absolute coordinates, also for an edge inside a group.
+      "elk.json.edgeCoords": "ROOT",
       "elk.layered.feedbackEdges": String(feedbackEdges),
-      // Break cycles by input order, as a reader would: the edge pointing back to an
-      // EARLIER node is the reversed one — the same edge dagre reports.
-      "elk.layered.cycleBreaking.strategy": "MODEL_ORDER",
+      // Break cycles by walking the graph from its start, as dagre does, so both engines
+      // report the same back edges whatever order the nodes come in. (By input order, a log
+      // that lists its busiest activity first had its opening transition drawn backwards.)
+      "elk.layered.cycleBreaking.strategy": "DEPTH_FIRST",
       "elk.hierarchyHandling": groupIds.size > 0 ? "INCLUDE_CHILDREN" : "INHERIT",
       ...(backbone && backbone.nodeIds.length > 0
         ? { "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX" }
@@ -202,8 +308,24 @@ function toElkGraph(nodes: Node[], edges: Edge[], options: FlowLayoutElkOptions)
       .filter((edge) => ids.has(edge.source) && ids.has(edge.target))
       .map((edge) => ({
         id: edge.id,
-        sources: [edge.source],
-        targets: [edge.target],
+        sources: [
+          groupIds.has(edge.source) ? edge.source : portId(edge.source, "source", offsetOf(edge)),
+        ],
+        targets: [
+          groupIds.has(edge.target) ? edge.target : portId(edge.target, "target", offsetOf(edge)),
+        ],
+        ...(edgeLabelSize
+          ? {
+              labels: [
+                // ELK drops a label without text; what the text says does not matter to it.
+                {
+                  text: edge.id,
+                  ...edgeLabelSize,
+                  layoutOptions: { "elk.edgeLabels.inline": "true" },
+                },
+              ],
+            }
+          : {}),
         ...(straight.has(edge.id)
           ? { layoutOptions: { "elk.layered.priority.straightness": BACKBONE_STRAIGHTNESS } }
           : {}),
@@ -231,6 +353,34 @@ function resolveParent(id: string, parentOf: Map<string, string>): string | unde
     cursor = parentOf.get(cursor);
   }
   return parent;
+}
+
+/** The routes ELK wrote onto the graph's edges, in this package's own shape. */
+function collectRoutes(
+  graph: FlowElkGraph,
+  kind: NonNullable<FlowEdgeRoute["kind"]>,
+): Record<string, FlowEdgeRoute> {
+  const routes: Record<string, FlowEdgeRoute> = {};
+  for (const edge of graph.edges ?? []) {
+    const section = edge.sections?.[0];
+    if (!section) continue;
+    const label = edge.labels?.[0];
+    routes[edge.id] = {
+      points: [section.startPoint, ...(section.bendPoints ?? []), section.endPoint].map(
+        ({ x, y }) => ({ x, y }),
+      ),
+      kind,
+      ...(label?.x === undefined || label.y === undefined
+        ? {}
+        : {
+            label: {
+              x: label.x + (label.width ?? 0) / 2,
+              y: label.y + (label.height ?? 0) / 2,
+            },
+          }),
+    };
+  }
+  return routes;
 }
 
 interface PlacedNode {
@@ -267,13 +417,13 @@ function collectPlacements(
  * Put the backbone's nodes on one line by translating each of their LAYERS along the cross
  * axis. ELK's straightness priority gets close but does not guarantee a line; shifting a
  * whole layer does, and cannot overlap two nodes of that layer. Only top-level nodes are
- * moved — a node inside a group is positioned relative to it.
+ * moved — a node inside a group is positioned relative to it. Returns whether anything moved.
  */
 function straightenBackbone(
   placements: Map<string, PlacedNode>,
   nodeIds: readonly string[],
   direction: FlowLayoutDirection,
-): void {
+): boolean {
   const along = direction === "LR" || direction === "RL" ? "x" : "y";
   const cross = along === "x" ? "y" : "x";
   const extent = (p: PlacedNode, axis: "x" | "y") => (axis === "x" ? p.width : p.height) ?? 0;
@@ -283,7 +433,7 @@ function straightenBackbone(
     .map((id) => placements.get(id))
     .filter((p): p is PlacedNode => p !== undefined && p.parentId === undefined);
   const first = pinned[0];
-  if (first === undefined) return;
+  if (first === undefined) return false;
   const line = centerOf(first);
 
   const topLevel = [...placements.values()].filter((p) => p.parentId === undefined);
@@ -302,6 +452,7 @@ function straightenBackbone(
       moved.add(p);
     }
   }
+  return moved.size > 0;
 }
 
 /**
@@ -309,9 +460,9 @@ function straightenBackbone(
  *
  * Same result shape as `layoutFlow` (`nodes`, `edges`, `backEdges`, `selfLoops`), so a
  * caller can swap engines without a different consumption path; `engine` says which one
- * actually answered. Self-loops are laid out by ELK (it routes them around their node) and
- * still reported in `selfLoops`; `backEdges` are the edges whose source sits at or after
- * their target along the layout direction.
+ * actually answered and `edgeRoutes` how ELK drew each edge. Self-loops are laid out by ELK
+ * (it routes them around their node) and still reported in `selfLoops`; `backEdges` are the
+ * edges whose source sits at or after their target along the layout direction.
  *
  * elkjs is imported lazily inside this function. If it is not installed, or ELK throws,
  * the result is `layoutFlow`'s dagre layout with `engine: "dagre"`.
@@ -336,12 +487,20 @@ export async function layoutFlowElk<NodeType extends Node = Node, EdgeType exten
         ...(options.rankSpacing === undefined ? {} : { rankSpacing: options.rankSpacing }),
       }),
       engine: "dagre",
+      edgeRoutes: {},
     };
   }
 
   const placements = new Map<string, PlacedNode>();
   collectPlacements(laidOut, { x: 0, y: 0 }, undefined, placements);
-  if (options.backbone) straightenBackbone(placements, options.backbone.nodeIds, direction);
+  const shifted =
+    options.backbone !== undefined &&
+    straightenBackbone(placements, options.backbone.nodeIds, direction);
+  // ELK routed around the nodes where IT put them. Once a layer has shifted, a route can run
+  // through a card even when both of its own ends stayed in place, so none of them is kept.
+  const edgeRoutes = shifted
+    ? {}
+    : collectRoutes(laidOut, options.edgeRouting === "orthogonal" ? "orthogonal" : "splines");
 
   const handles = HANDLE_BY_DIRECTION[direction];
   const groupIds = new Set((options.groups ?? []).map((group) => group.id));
@@ -386,5 +545,5 @@ export async function layoutFlowElk<NodeType extends Node = Node, EdgeType exten
     if (source >= target) backEdges.push(edge.id);
   }
 
-  return { nodes: layoutedNodes, edges, backEdges, selfLoops, engine: "elk" };
+  return { nodes: layoutedNodes, edges, backEdges, selfLoops, engine: "elk", edgeRoutes };
 }

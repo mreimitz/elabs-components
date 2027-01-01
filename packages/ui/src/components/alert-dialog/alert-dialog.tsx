@@ -1,3 +1,5 @@
+"use client";
+
 import {
   forwardRef,
   type ComponentPropsWithoutRef,
@@ -6,6 +8,7 @@ import {
 } from "react";
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
 import { cn } from "../../lib/cn";
+import { useThemeScopeProps } from "../../lib/use-theme-scope-props";
 import { buttonVariants } from "../button";
 
 export const AlertDialog = AlertDialogPrimitive.Root;
@@ -16,6 +19,7 @@ const AlertDialogOverlay = forwardRef<
   ElementRef<typeof AlertDialogPrimitive.Overlay>,
   ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Overlay>
 >(function AlertDialogOverlay({ className, ...props }, ref) {
+  const scopedProps = useThemeScopeProps(props);
   return (
     <AlertDialogPrimitive.Overlay
       ref={ref}
@@ -24,7 +28,7 @@ const AlertDialogOverlay = forwardRef<
         "fixed inset-0 z-50 bg-overlay backdrop-blur-overlay data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
         className,
       )}
-      {...props}
+      {...scopedProps}
     />
   );
 });
@@ -33,6 +37,7 @@ export const AlertDialogContent = forwardRef<
   ElementRef<typeof AlertDialogPrimitive.Content>,
   ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content>
 >(function AlertDialogContent({ className, ...props }, ref) {
+  const scopedProps = useThemeScopeProps(props);
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
@@ -47,7 +52,7 @@ export const AlertDialogContent = forwardRef<
           "fixed left-1/2 top-1/2 z-50 grid max-h-[85dvh] w-full max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl bg-card p-6 text-card-foreground shadow-dialog data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
           className,
         )}
-        {...props}
+        {...scopedProps}
       />
     </AlertDialogPortal>
   );

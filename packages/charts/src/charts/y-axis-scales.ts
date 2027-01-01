@@ -256,12 +256,15 @@ export function applyValueAxisConfigs({
   configs,
   lines,
   data,
+  extentOf = (dataKeys) => valueExtent(data, dataKeys),
   lengthEncoding = false,
 }: {
   autoDomainsByAxis: Record<string, [number, number]>;
   configs: Record<string, ValueAxisConfig>;
   lines: LineConfig[];
   data: Record<string, unknown>[];
+  /** The drawn extent of these series. Default: their raw values in `data`. */
+  extentOf?: (dataKeys: string[]) => [number, number];
   lengthEncoding?: boolean;
 }): {
   domainsByAxis: Record<string, [number, number]>;
@@ -280,7 +283,7 @@ export function applyValueAxisConfigs({
     const keys = (groups.get(axisId) ?? []).map((line) => line.dataKey);
     const resolved = resolveValueAxis({
       autoDomain,
-      dataExtent: valueExtent(data, keys),
+      dataExtent: extentOf(keys),
       domain: config.domain,
       scale: config.scale,
       lengthEncoding,

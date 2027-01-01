@@ -1,6 +1,6 @@
 {
   "name": "brand-ui",
-  "version": "6.2.0",
+  "version": "6.4.0",
   "private": true,
   "description": "Open-source, source-owned, token-driven React component system built for coding agents: app UI, data grids, dashboards, AI/chat UIs, React Flow surfaces, maps and editors, with a CLI, MCP server and generated manifest as ground truth.",
   "packageManager": "pnpm@9.15.4",
@@ -40,7 +40,7 @@
     "check:test": "node scripts/check/run.mjs --test",
     "check:update": "node scripts/check/run.mjs --update-baseline",
     "changeset": "changeset",
-    "changeset:version": "changeset version && node scripts/sync-version-extras.mjs && pnpm install --lockfile-only && node scripts/gen.mjs --only home",
+    "changeset:version": "changeset version && node scripts/sync-version-extras.mjs && pnpm install --lockfile-only && node scripts/gen.mjs --only chart-spec,home",
     "release:publish": "turbo run build --filter=./packages/* && changeset publish",
     "bench:run": "node scripts/bench/run.mjs",
     "bench:score": "node scripts/bench/score.mjs"

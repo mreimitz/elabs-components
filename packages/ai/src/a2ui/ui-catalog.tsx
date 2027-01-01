@@ -195,7 +195,11 @@ export function createA2uiCatalog(
     }
     const component = bindings[type];
     if (!component) {
-      throw new Error(`createA2uiCatalog: catalog type "${type}" has no component binding`);
+      throw new Error(
+        `createA2uiCatalog: catalog type "${type}" has no component binding${
+          typeSchema.source.startsWith("@") ? ` — add the bindings of ${typeSchema.source}` : ""
+        }`,
+      );
     }
     catalog[type] = { schema: typeSchema, component };
   }

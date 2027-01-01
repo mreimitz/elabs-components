@@ -525,7 +525,11 @@ export const GermanLocale: Story = {
       "Heatmap, 2 Zeilen × 2 Spalten, Spitze 7,5 bei Mo 10. 1 Zelle ohne Daten.",
       /^Mo, 10: 7,5$/,
     );
-    await expectKeyboardPath(canvasElement, "Sitzungen von der Suche bis zur Kasse", /1234$/);
+    await expectKeyboardPath(
+      canvasElement,
+      "Sitzungen von der Suche bis zur Kasse",
+      /^Suche › Produktseite › Kasse: 1\.234$/,
+    );
     await expectKeyboardPath(canvasElement, "Vom Brutto- zum Nettoumsatz", /^Netto: 880$/);
   },
 };

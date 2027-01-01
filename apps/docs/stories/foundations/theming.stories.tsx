@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { Database, LayoutDashboard, Users, Workflow } from "lucide-react";
@@ -17,6 +17,7 @@ import {
   type DensityMode,
   type MotionPreference,
   MOTION_PREFERENCES,
+  resolveThemeIsDark,
   ThemeProvider,
 } from "@elabs-ai/components-tokens";
 import {
@@ -29,11 +30,20 @@ import {
   Input,
   Label,
   NavUser,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -1579,4 +1589,134 @@ export const Dials: Story = {
       </div>
     </div>
   ),
+};
+
+// ---------------------------------------------------------------------------
+// Overlays inside a themed region
+// ---------------------------------------------------------------------------
+
+function RegionOverlaysDemo() {
+  const [target, setTarget] = useState<HTMLDivElement | null>(null);
+  const [region, setRegion] = useState<"light" | "dark" | null>(null);
+  // The opposite of the page, read a frame late: the toolbar theme is written in an effect.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() =>
+      setRegion(resolveThemeIsDark(document.documentElement) ? "light" : "dark"),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return (
+    <div className="space-y-4">
+      <Card data-testid="page-card">
+        <CardHeader>
+          <CardTitle>Workspace settings</CardTitle>
+        </CardHeader>
+        <CardContent className="text-body text-muted-foreground">
+          This card follows the page theme.
+        </CardContent>
+      </Card>
+      {/* `isolate overflow-hidden`: the worst case for an overlay rendered inside the region. */}
+      <div
+        ref={setTarget}
+        data-testid="region"
+        className="isolate overflow-hidden rounded-lg border border-border bg-background p-4 text-foreground"
+      >
+        {target && region ? (
+          <ThemeProvider
+            attributeTarget={target}
+            defaultTheme={region}
+            defaultDensity="compact"
+            storageKey={null}
+            motionStorageKey={null}
+            decorationStorageKey={null}
+            densityStorageKey={null}
+            registerStorageKey={null}
+          >
+            <Card data-testid="region-card">
+              <CardHeader>
+                <CardTitle>Customer preview</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-wrap gap-2">
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline">Filter</Button>
+                  </PopoverTrigger>
+                  <PopoverContent aria-label="Filter">
+                    <p className="m-0 text-body">Show open orders only.</p>
+                  </PopoverContent>
+                </Popover>
+                <Sheet>
+                  <SheetTrigger asChild>
+                    <Button>Order details</Button>
+                  </SheetTrigger>
+                  <SheetContent>
+                    <SheetHeader>
+                      <SheetTitle>Order details</SheetTitle>
+                      <SheetDescription>Three items, ready to ship.</SheetDescription>
+                    </SheetHeader>
+                    <div className="mt-4 space-y-2">
+                      <Label htmlFor="region-overlays-note">Note</Label>
+                      <Input id="region-overlays-note" defaultValue="Leave at reception" />
+                    </div>
+                  </SheetContent>
+                </Sheet>
+              </CardContent>
+            </Card>
+          </ThemeProvider>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** A dark region in a light page: what opens from the region keeps the region's look. */
+export const RegionOverlays: Story = {
+  name: "Overlays in a themed region",
+  parameters: {
+    docs: {
+      description: {
+        story:
+          "A `ThemeProvider` with an `attributeTarget` themes one region of the page. Sheets, " +
+          "dialogs, menus and popovers opened there render on the document body, so the region " +
+          "cannot clip them, and keep the region's theme, density, decoration, token overrides " +
+          "and direction. For content you portal yourself, spread `useThemeScope()` on it.",
+      },
+    },
+  },
+  // Keyed by the toolbar theme, so the region stays the opposite of the page.
+  render: (_, { globals }) => <RegionOverlaysDemo key={`${globals.theme}-${globals.mode}`} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const token = (element: Element, name: string) =>
+      getComputedStyle(element).getPropertyValue(name);
+    const background = (element: Element) => getComputedStyle(element).backgroundColor;
+
+    const regionCard = await canvas.findByTestId("region-card");
+    const region = canvas.getByTestId("region");
+    await expect(background(regionCard)).not.toBe(background(canvas.getByTestId("page-card")));
+
+    await userEvent.click(canvas.getByRole("button", { name: "Filter" }));
+    const popover = await body.findByRole("dialog", { name: "Filter" });
+    await expect(token(popover, "--popover")).toBe(token(region, "--popover"));
+    await expect(token(popover, "--spacing")).toBe(token(region, "--spacing"));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(body.queryByRole("dialog", { name: "Filter" })).toBeNull());
+
+    await userEvent.click(canvas.getByRole("button", { name: "Order details" }));
+    const sheet = await body.findByRole("dialog", { name: "Order details" });
+    await expect(background(sheet)).toBe(background(regionCard));
+    await expect(getComputedStyle(sheet).color).toBe(getComputedStyle(regionCard).color);
+    await expect(getComputedStyle(sheet).colorScheme).toBe(getComputedStyle(region).colorScheme);
+    // Not cut off by the region, and the page behind is hidden, locked and out of the tab order.
+    await waitFor(() =>
+      expect(Math.round(sheet.getBoundingClientRect().height)).toBe(window.innerHeight),
+    );
+    await expect(region.closest("[aria-hidden=true]")).not.toBeNull();
+    await expect(getComputedStyle(document.body).overflow).toBe("hidden");
+    for (let i = 0; i < 4; i++) {
+      await userEvent.tab();
+      await expect(sheet.contains(document.activeElement)).toBe(true);
+    }
+  },
 };

@@ -10,6 +10,7 @@ import {
   resolveStackDomain,
   resolveStackMode,
   stackBounds,
+  stackStartOffsets,
 } from "./bar-stacking";
 
 const LIKERT_KEYS = ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"];
@@ -282,6 +283,19 @@ describe("orderBarRows", () => {
 
 // RM-182 (review F14): the one copy of the cumulative loop and the percent-axis cloning
 // that BarChart and ComposedChart used to hold each.
+describe("stackStartOffsets", () => {
+  it("starts every part at its end nearest zero, positive and negative apart", () => {
+    const { extents } = computeBarStackLayout({
+      data: [{ a: 40, b: -12, c: 35, d: -5, e: 0 }, { a: "n/a" }],
+      keys: ["a", "b", "c", "d", "e"],
+      mode: "stacked",
+    });
+    const offsets = stackStartOffsets(extents);
+    expect(Object.fromEntries(offsets.get(0) ?? [])).toEqual({ a: 0, b: 0, c: 40, d: -12, e: 75 });
+    expect(offsets.has(1)).toBe(false);
+  });
+});
+
 describe("cumulativeStackOffsets", () => {
   it("starts each series at the running total of the numeric values before it", () => {
     const offsets = cumulativeStackOffsets(

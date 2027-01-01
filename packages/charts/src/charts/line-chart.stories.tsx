@@ -55,6 +55,54 @@ export const Default: Story = {
   ),
 };
 
+/** Quiet days, then a peak far above them. */
+const lateSpikeData = Array.from({ length: 24 }, (_, day) => ({
+  date: new Date(2024, 0, day + 1),
+  users: day < 12 ? 10 + (day % 4) : 900 - Math.abs(day - 17) * 60,
+}));
+
+const valueLabels = (root: HTMLElement) =>
+  Array.from(root.querySelectorAll('[data-slot="y-axis"] span')).map((n) => n.textContent ?? "");
+
+/**
+ * Zooming (pinch, Ctrl + wheel, `+` and `0`) moves the x axis only. The value
+ * axis keeps the range of all rows, so no pan can push the line off the plot.
+ */
+export const ZoomKeepsTheValueAxis: Story = {
+  render: () => (
+    <div className="h-72 w-full max-w-[560px]">
+      <LineChart
+        accessibleLabel="Users per day"
+        animationDuration={0}
+        aspectRatio={undefined}
+        data={lateSpikeData}
+      >
+        <Grid horizontal />
+        <Line dataKey="users" stroke="var(--chart-1)" />
+        <XAxis />
+        <YAxis />
+        <ChartTooltip />
+      </LineChart>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(valueLabels(canvasElement).length).toBeGreaterThan(2));
+    const before = valueLabels(canvasElement);
+    const root = canvasElement.querySelector<HTMLElement>("[data-chart-breakpoint]")!;
+    root.focus();
+    await userEvent.keyboard("++");
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-slot="chart-zoom-controls"]')).not.toBeNull(),
+    );
+    // Longer than the axis tween, so a move would show.
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    await expect(valueLabels(canvasElement)).toEqual(before);
+    root.focus();
+    await userEvent.keyboard("0");
+    await expect(valueLabels(canvasElement)).toEqual(before);
+  },
+};
+
 /**
  * A labelled threshold on the series’ own y-scale — a target, a budget, an
  * SLA. Drawn in `--chart-foreground` with a dash (meaning, not gridline) and a
@@ -654,6 +702,58 @@ export const WithReferenceBand: Story = {
       </LineChart>
     </div>
   ),
+};
+
+const marginData = [
+  { week: 1, margin: 4 },
+  { week: 2, margin: 13 },
+  { week: 3, margin: 21 },
+  { week: 4, margin: 7 },
+  { week: 5, margin: -6 },
+  { week: 6, margin: -2 },
+  { week: 7, margin: null },
+  { week: 8, margin: 12 },
+  { week: 9, margin: 18 },
+];
+
+/**
+ * `AreaBand from={10}` with `negativeFill` shades a line against a target. The side changes
+ * where the drawn curve crosses the target, the lower side is hatched, and a missing week
+ * leaves a gap in the shading as it does in the line.
+ */
+export const FillToTarget: Story = {
+  render: () => (
+    <div className="h-72 w-full max-w-[560px]">
+      <LineChart aspectRatio={undefined} data={marginData} xDataKey="week" xScale="linear">
+        <Grid horizontal />
+        <AreaBand
+          fill="var(--chart-div-pos-2)"
+          fillOpacity={0.3}
+          from={10}
+          highKey="margin"
+          negativeFill="var(--chart-div-neg-2)"
+        />
+        <ReferenceLine label="Target 10%" value={10} />
+        <Line dataKey="margin" stroke="var(--chart-1)" />
+        <XAxis />
+        <YAxis />
+      </LineChart>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot^="area-band-"] > path.visx-area'),
+      ).toHaveLength(2),
+    );
+    // The browser's own geometry: the fill passes through the points of the drawn line.
+    const line = canvasElement.querySelector<SVGPathElement>("path.visx-linepath")!;
+    const fill = canvasElement.querySelector<SVGPathElement>(
+      '[data-slot="area-band-above"] > path',
+    )!;
+    const run = line.getAttribute("d")!.split(/(?=M)/)[0]!;
+    await expect(fill.getAttribute("d")!.startsWith(run)).toBe(true);
+  },
 };
 
 // nulls / curve / outline / symbols / focus-hover — a null at index 3 (not an

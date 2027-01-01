@@ -16,12 +16,15 @@
  * `ParentSize` did; a node measured on attach has it in the mount commit.
  */
 import { act, cleanup, render } from "@testing-library/react";
-import { Activity, StrictMode } from "react";
+import { Activity, type ReactElement, StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AutoChart } from "../auto-chart";
+import { STILL_ELEMENTS, STILL_SPECS } from "../auto-chart/still-charts.fixtures";
 import { ChartParentSize } from "./chart-parent-size";
 import { FunnelChart } from "./funnel-chart";
 import { CHART_RESIZE_DEBOUNCE_MS, ChartResizeObserver, useLayoutMeasure } from "./layout-size";
 import { NetworkChart } from "./network/network-chart";
+import { StaticChartPreviewProvider } from "./static-chart-preview-provider";
 
 // ── The layout box every element reports (jsdom lays nothing out) ───────────
 const box = { width: 600, height: 300 };
@@ -338,6 +341,94 @@ describe("ChartParentSize hands its children the layout box (RM-189)", () => {
     const settled = seen.length;
     act(() => vi.advanceTimersByTime(CHART_RESIZE_DEBOUNCE_MS * 5));
     expect(seen.length).toBe(settled);
+  });
+});
+
+describe("a full-page screenshot's 1 x 1 window redraws no chart (#647)", () => {
+  // jsdom measures no path; the line chart asks for its length.
+  beforeEach(() => {
+    Object.assign(SVGElement.prototype, { getTotalLength: () => 100 });
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(SVGElement.prototype, "getTotalLength");
+  });
+
+  const charts: [string, () => ReactElement][] = [
+    ["bar", () => <AutoChart spec={STILL_SPECS.bar} />],
+    ["line", () => <AutoChart spec={STILL_SPECS.line} />],
+    ["pie", () => <AutoChart spec={STILL_SPECS.pie} />],
+    ["multiples", STILL_ELEMENTS.multiples!],
+  ];
+  const modes: [string, (chart: ReactElement) => ReactElement][] = [
+    ["ordinary", (chart) => chart],
+    ["still", (chart) => <StaticChartPreviewProvider>{chart}</StaticChartPreviewProvider>],
+  ];
+
+  it.each(
+    modes.flatMap(([mode, wrap]) =>
+      charts.map(([name, chart]) => [mode, name, wrap, chart] as const),
+    ),
+  )("%s %s keeps its marks through 1 x 1 and back", (_mode, _name, wrap, chart) => {
+    vi.useFakeTimers();
+    const view = render(wrap(chart()));
+    resizeTo(1248, 624);
+    act(() => vi.advanceTimersByTime(5000)); // the entrance is over
+    const marks = () => [...view.container.querySelectorAll("svg *")];
+    const before = marks();
+    expect(before.length).toBeGreaterThan(3);
+    const width = vi.spyOn(window, "innerWidth", "get").mockReturnValue(1);
+    const height = vi.spyOn(window, "innerHeight", "get").mockReturnValue(1);
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    resizeTo(0, 0);
+    // The same elements, not new ones: a mark that mounts again plays its entrance again.
+    expect(marks()).toEqual(before);
+    expect(marks().every((mark, index) => mark === before[index])).toBe(true);
+    width.mockReturnValue(1280);
+    height.mockReturnValue(900);
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    resizeTo(1248, 624);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(marks().every((mark, index) => mark === before[index])).toBe(true);
+  });
+});
+
+describe("in still mode no trigger waits (#647)", () => {
+  function renderStill() {
+    vi.useFakeTimers();
+    const view = render(
+      <StaticChartPreviewProvider>
+        <ChartParentSize>
+          {(size) => <svg data-testid="plot" height={size.height} width={size.width} />}
+        </ChartParentSize>
+      </StaticChartPreviewProvider>,
+    );
+    tick();
+    return () => view.getByTestId("plot").getAttribute("width");
+  }
+
+  it("two size changes in quick succession end at the last size, with no timer run", () => {
+    const width = renderStill();
+    resizeTo(85, 42);
+    expect(width()).toBe("85");
+    resizeTo(1248, 624);
+    expect(width()).toBe("1248");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("two window resizes alone do too", () => {
+    const width = renderStill();
+    for (const next of [85, 1248]) {
+      box.width = next;
+      act(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+      expect(width()).toBe(String(next));
+    }
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

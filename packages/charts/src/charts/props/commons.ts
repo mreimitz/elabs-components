@@ -21,6 +21,7 @@
 import { definePropGroup, field } from "@elabs-ai/components-ui/definition";
 
 import type { ChartAnalyticsProps } from "../analytics/types";
+import type { ChartEditingProps } from "../annotations/chart-editing-context";
 import type { ChartInteractionProps } from "../chart-datapoint";
 import type { ChartSelectionProps } from "../chart-selection";
 import type { ChartCategoryNavigatorProps, ChartNavigatorProps } from "../navigator/types";
@@ -227,4 +228,14 @@ export const analyticsCommons = {
     },
   }),
   codeOnly: [] as const satisfies readonly never[],
+};
+
+// ── ChartEditingProps ────────────────────────────────────────────────────────
+
+/** `ChartEditingProps`: both members are callbacks, so the group has no fields. */
+export const editingCommons = {
+  codeOnly: [
+    "onAnnotationChange",
+    "onPartSelect",
+  ] as const satisfies readonly (keyof ChartEditingProps)[],
 };

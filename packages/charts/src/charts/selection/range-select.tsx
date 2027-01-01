@@ -30,6 +30,8 @@
 
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getDateFormat, getNumberFormat } from "../chart-formatters";
+import type { ChartDateOptions } from "../chart-locale-tag";
+import { shiftTime } from "../chart-x-value-utils";
 import type { GesturePoint, GestureState } from "./gesture-machine";
 import { bandCategoriesInRange, bandCategoryAt, type GestureAxis } from "./geometry";
 import { GestureOverlay } from "./gesture-overlay";
@@ -77,6 +79,8 @@ export interface RangeAxisModel {
 
 export interface RangeAxisModelOptions {
   locale?: string;
+  /** The chart's time zone and calendar, for a time axis. */
+  dateOptions?: ChartDateOptions;
   label: string;
   /** Formats a linear value (a chart's value formatter). Default: grouped, step precision. */
   formatValue?: (value: number) => string;
@@ -117,7 +121,7 @@ export function buildRangeAxisModel(
   size: number,
   options: RangeAxisModelOptions,
 ): RangeAxisModel {
-  const { locale, label } = options;
+  const { locale, dateOptions, label } = options;
   if (gestureAxis.kind === "band") {
     const scale = gestureAxis.scale;
     const categories = scale.domain();
@@ -152,20 +156,22 @@ export function buildRangeAxisModel(
     const b = scale.invert(size).getTime();
     const min = Math.min(a, b);
     const max = Math.max(a, b);
-    const step = tickStep(scale, (max - min) / 10 || DAY_MS);
-    const withTime = step < DAY_MS;
+    const interval = tickStep(scale, (max - min) / 10 || DAY_MS);
+    const withTime = interval < DAY_MS && !gestureAxis.dateOnly;
+    const step = withTime ? interval : Math.max(1, Math.round(interval / DAY_MS)) * DAY_MS;
     const fmt = getDateFormat(
       locale,
       withTime
         ? { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }
         : { month: "short", day: "numeric", year: "numeric" },
+      dateOptions,
     );
     const snap = (ms: number) => {
       if (withTime) return Math.round(ms / 60_000) * 60_000;
       // Whole local days: a bubble reads "Mar 1", not "Feb 29, 11:52 PM".
       const d = new Date(ms);
       const midnight = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-      return d.getHours() >= 12 ? midnight.getTime() + DAY_MS : midnight.getTime();
+      return d.getHours() >= 12 ? shiftTime(midnight.getTime(), DAY_MS) : midnight.getTime();
     };
     return {
       axis,

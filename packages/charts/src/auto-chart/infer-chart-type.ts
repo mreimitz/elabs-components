@@ -51,11 +51,20 @@
  *   rank-named measure, and therefore has to run first, or its own signal would
  *   never be reached.
  *
- * Nothing here ever infers `network`, `parallel`, `tree` or `sankey` — see the
- * `ChartType` docblock in `./chart-spec` for why those stay explicit-only.
+ * Nothing here ever infers `parallel`, `sankey`, `network` or `tree` (#681). They
+ * are drawn only when the spec names them — see the `ChartType` and
+ * `StructuredChartType` docblocks in `./chart-spec` for why.
  */
 
-import type { ChartSpec, ChartSpecPalette, ChartType } from "./chart-spec";
+import type {
+  AnyChartSpec,
+  ChartSpec,
+  ChartSpecPalette,
+  ChartType,
+  StructuredChartSpec,
+  StructuredChartType,
+} from "./chart-spec";
+import { parseDateValue } from "../charts/chart-x-value-utils";
 // Pie slice cap — RM-126: the SAME fold `AutoChart` hands `PieChart`, so the rule
 // that chose the type and the wedges that get drawn can never disagree.
 import { groupSmallSlices } from "../charts/pie-grouping";
@@ -97,11 +106,34 @@ export const CHART_TYPES = [
   "dual-axis",
   // Choropleth — RM-124: explicit only, never inferred.
   "choropleth",
+  // Parallel coordinates — #681: explicit only, never inferred.
+  "parallel",
 ] as const satisfies readonly ChartType[];
 
 /** True when `value` is a member of {@link CHART_TYPES}. */
 export function isChartType(value: unknown): value is ChartType {
   return typeof value === "string" && (CHART_TYPES as readonly string[]).includes(value);
+}
+
+/**
+ * Every member of {@link StructuredChartType}, as a value (#681). `AutoChart`
+ * renders these as well as {@link CHART_TYPES}; they are listed apart because a
+ * flat `ChartSpec` cannot carry them.
+ */
+export const STRUCTURED_CHART_TYPES = [
+  "sankey",
+  "network",
+  "tree",
+] as const satisfies readonly StructuredChartType[];
+
+/** True when `value` is a member of {@link STRUCTURED_CHART_TYPES}. */
+export function isStructuredChartType(value: unknown): value is StructuredChartType {
+  return typeof value === "string" && (STRUCTURED_CHART_TYPES as readonly string[]).includes(value);
+}
+
+/** Tells a structured spec (sankey, network, tree) from a flat `ChartSpec`, by its `type`. */
+export function isStructuredChartSpec(spec: AnyChartSpec): spec is StructuredChartSpec {
+  return isStructuredChartType(spec.type);
 }
 
 /**
@@ -141,7 +173,7 @@ export function isTemporalField(data: Record<string, unknown>[], key: string): b
       if (!/^\d{4}-\d{2}-\d{2}/.test(v)) {
         return false;
       }
-      const d = new Date(v);
+      const d = parseDateValue(v);
       return !Number.isNaN(d.getTime());
     }
     return false;
@@ -216,7 +248,7 @@ function secondCategoricalKey(spec: ChartSpec, seriesKeys: string[]): string | n
     // MEASURE, not a second axis — don't fall back to guessing.
     return null;
   }
-  const taken = new Set([x, ...seriesKeys]);
+  const taken = new Set([x, ...seriesKeys, ...(spec.kindKey ? [spec.kindKey] : [])]);
   const candidates = rowFieldNames(data).filter(
     (k) => !taken.has(k) && isCategoricalField(data, k) && distinctCount(data, k) >= 2,
   );
@@ -281,8 +313,11 @@ export function readsAsBeforeAfterPair(a: string, b: string): [string, string] |
  * Exported because `AutoChart` needs the SAME answer the rule that chose the
  * chart type reached: a renderer that re-derived the row key on its own could
  * draw a different matrix from the one the inference explained.
+ *
+ * `null` without rows: a stored spec that carries a `hierarchy` may have no `data` or `series`.
  */
 export function secondCategoricalField(spec: ChartSpec): string | null {
+  if (!Array.isArray(spec.data) || !Array.isArray(spec.series)) return null;
   const seriesKeys = spec.series.map((s) => (typeof s === "string" ? s : s.key));
   return secondCategoricalKey(spec, seriesKeys);
 }
@@ -298,6 +333,24 @@ const TOTAL_LABEL_RE = /\b(total|net|gross|subtotal)\b/i;
  */
 export function readsAsTotalRow(label: string): boolean {
   return TOTAL_LABEL_RE.test(label);
+}
+
+/** What a waterfall row can be, as `ChartSpec.kindKey` spells it. */
+export const WATERFALL_ROW_KINDS = ["step", "total", "subtotal"] as const;
+
+/**
+ * What one waterfall row is: the value of its `kindKey` column (anything but `"total"` and
+ * `"subtotal"` is a step), or the guess from its label when the spec names no column.
+ */
+export function waterfallRowKind(
+  spec: Pick<ChartSpec, "kindKey" | "x">,
+  row: Record<string, unknown>,
+): (typeof WATERFALL_ROW_KINDS)[number] {
+  if (spec.kindKey === undefined) {
+    return readsAsTotalRow(String(row[spec.x] ?? "")) ? "total" : "step";
+  }
+  const kind = row[spec.kindKey];
+  return kind === "total" || kind === "subtotal" ? kind : "step";
 }
 
 /** A measure name that IS a rank rather than a magnitude. */
@@ -557,7 +610,7 @@ export function explainChartType(spec: ChartSpec): ChartTypeExplanation {
   //    first would leave this one unreachable.
   if (categoricalX && singleSeries) {
     const declaredSteps = kind === "steps";
-    const hasCheckpoint = data.some((row) => TOTAL_LABEL_RE.test(String(row[x] ?? "")));
+    const hasCheckpoint = data.some((row) => waterfallRowKind(spec, row) !== "step");
     if (declaredSteps || hasCheckpoint) {
       return pick(
         "waterfall",

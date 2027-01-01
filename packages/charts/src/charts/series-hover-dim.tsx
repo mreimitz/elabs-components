@@ -1,6 +1,6 @@
 "use client";
 
-import { useReducedMotion } from "@elabs-ai/components-tokens";
+import { useReducedMotion } from "./use-reduced-motion";
 import { motion } from "motion/react";
 import type { Transition } from "motion/react";
 import type { ReactNode } from "react";
@@ -24,6 +24,11 @@ interface SeriesHoverDimProps {
    * which to dim. Without it, `focusOnHover` has no effect on this series.
    */
   dataKey?: string;
+  /**
+   * This series is context around a highlighted one (`Line` / `Area dimmed`, #674): it rests
+   * at the package's dimmed opacity until its own shape or legend row is pointed at.
+   */
+  dimmed?: boolean;
   /** Stable chart visuals — area fill, stroke line, dashed tail, etc. */
   children: ReactNode;
 }
@@ -92,6 +97,7 @@ export function SeriesHoverDim({
   durationSec = SERIES_DIM_DURATION_SEC,
   seriesIndex,
   dataKey,
+  dimmed = false,
   children,
 }: SeriesHoverDimProps) {
   const { tooltipData } = useChartHover();
@@ -119,6 +125,10 @@ export function SeriesHoverDim({
     }
   }
 
+  if (dimmed && !isFocused && !isLegendHovered) {
+    opacity = Math.min(opacity, SELECTION_EXCLUDED_OPACITY);
+  }
+
   const focusHandlers =
     focusOnHover && dataKey !== undefined
       ? {
@@ -131,13 +141,19 @@ export function SeriesHoverDim({
   return (
     <motion.g
       animate={{ opacity }}
-      initial={{ opacity: 1 }}
+      data-dimmed={dimmed || undefined}
+      initial={{ opacity: dimmed ? SELECTION_EXCLUDED_OPACITY : 1 }}
       transition={transition}
       {...focusHandlers}
     >
       {children}
     </motion.g>
   );
+}
+
+/** Point markers sit outside {@link SeriesHoverDim}; a `dimmed` series dims them too. */
+export function DimmedMarkers({ dimmed, children }: { dimmed?: boolean; children: ReactNode }) {
+  return dimmed ? <g opacity={SELECTION_EXCLUDED_OPACITY}>{children}</g> : children;
 }
 
 SeriesHoverDim.displayName = "SeriesHoverDim";

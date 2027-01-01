@@ -1,10 +1,20 @@
 "use client";
 
+import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor, within } from "storybook/test";
+import { Button } from "@elabs-ai/components-ui";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { ChartConfigProvider } from "../charts/chart-config-context";
 import { measureTickRows, measureTitleVsTopTick } from "../charts/axis-title.story-measure";
 import { AutoChart } from "./auto-chart";
-import type { ChartSpec, ChartType } from "./chart-spec";
+import type {
+  ChartSpec,
+  ChartSpecView,
+  ChartType,
+  NetworkChartSpec,
+  SankeyChartSpec,
+  TreeChartSpec,
+} from "./chart-spec";
 import { explainChartType } from "./infer-chart-type";
 
 const meta = {
@@ -350,7 +360,7 @@ export const UnsupportedFallback: Story = {
   args: {
     spec: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- deliberately out-of-catalogue type so the story exercises ChartFallback
-      type: "sankey" as any,
+      type: "chord" as any,
       data: categoricalData,
       x: "quarter",
       series: [{ key: "north", label: "North" }],
@@ -362,7 +372,7 @@ export const UnsupportedFallback: Story = {
     await expect(fallback).toHaveAttribute("data-kind", "unsupported");
     await expect(fallback).toHaveTextContent("This chart can’t be displayed.");
     await expect(fallback).not.toHaveAttribute("aria-live");
-    await expect(fallback?.textContent ?? "").not.toMatch(/sankey|supported/i);
+    await expect(fallback?.textContent ?? "").not.toMatch(/chord|supported/i);
   },
 };
 
@@ -1117,8 +1127,69 @@ export const DualAxisSpecWithoutLine: Story = {
   },
 };
 
+// Locale — #676
+const localeSpec: ChartSpec = {
+  type: "line",
+  data: [
+    { date: "2024-01-01", revenue: 1234.5 },
+    { date: "2024-03-01", revenue: 1875.25 },
+    { date: "2024-05-01", revenue: 1650.75 },
+    { date: "2024-07-01", revenue: 2310.5 },
+    { date: "2024-10-01", revenue: 2788.25 },
+    { date: "2024-12-01", revenue: 3120.75 },
+  ],
+  x: "date",
+  series: [{ key: "revenue", label: "Revenue" }],
+  valueFormat: "number",
+  dateFormat: "month",
+};
+
 /**
- * `type: "choropleth"`: the rows join the bundled US-states map on their
+ * `spec.locale` sets the locale of ONE chart: the same rows read `Mai 24` and `2.000` on
+ * the left, `May 24` and `2,000` on the right, whatever the app around them uses. The third chart
+ * passes `Intl.DateTimeFormat` options as `dateFormat`, so the locale also decides the
+ * order of day, month and year.
+ */
+export const LocalePerChart: Story = {
+  args: { spec: localeSpec },
+  render: () => (
+    <div className="grid gap-8 lg:grid-cols-2">
+      <div data-testid="german">
+        <AutoChart
+          plotHeight={220}
+          spec={{ ...localeSpec, title: "Umsatz (de-DE)", locale: "de-DE" }}
+        />
+      </div>
+      <div data-testid="english">
+        <AutoChart
+          plotHeight={220}
+          spec={{ ...localeSpec, title: "Revenue (en-US)", locale: "en-US" }}
+        />
+      </div>
+      <div data-testid="options">
+        <AutoChart
+          plotHeight={220}
+          spec={{
+            ...localeSpec,
+            title: "Umsatz, volles Datum (de-DE)",
+            locale: "de-DE",
+            dateFormat: { day: "2-digit", month: "2-digit", year: "2-digit" },
+          }}
+        />
+      </div>
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    await waitFor(() => expect(canvas.getByTestId("german")).toHaveTextContent("2.000"));
+    await expect(canvas.getByTestId("german")).not.toHaveTextContent("2,000");
+    await expect(canvas.getByTestId("english")).toHaveTextContent("2,000");
+    await expect(canvas.getByTestId("options").textContent).toMatch(/\d\d\.\d\d\.24/);
+  },
+};
+
+/**
+ * `type: "choropleth"`: the rows join the bundled US-states map, a schematic one (a square
+ * per state, not its borders), on their
  * postal code, and a stepped quantile scale gives every class the same number
  * of states. The map is fetched only when a spec names one, so a bar-chart
  * spec never pays for it. At the narrow tier the colour key moves below the
@@ -1128,7 +1199,7 @@ export const ChoroplethSpec: Story = {
   args: {
     spec: {
       type: "choropleth",
-      geo: "us-states",
+      geo: "us-states-schematic",
       match: { row: "state", feature: "id" },
       data: choroplethSpecData,
       x: "state",
@@ -1172,6 +1243,72 @@ export const ChoroplethSpec: Story = {
   },
 };
 
+// Region sets — #682: a real cut-out of the bundled world map, keyed by the two-letter
+// country code the way an app would key its own file.
+const ALPINE_CODES: Record<string, string> = {
+  "040": "AT",
+  "276": "DE",
+  "380": "IT",
+  "705": "SI",
+  "756": "CH",
+};
+const loadAlpineCountries = () =>
+  import("../charts/choropleth/world-fixture").then(({ worldFeatureCollection }) => ({
+    type: "FeatureCollection",
+    features: worldFeatureCollection()
+      .features.filter((feature) => String(feature.id) in ALPINE_CODES)
+      .map((feature) => ({
+        ...feature,
+        properties: { iso: ALPINE_CODES[String(feature.id)], name: feature.properties?.name },
+      })),
+  }));
+
+const registeredSetSpec: ChartSpec = {
+  type: "choropleth",
+  geo: "alpine-countries",
+  data: [
+    { country: "AT", nights: 114 },
+    { country: "CH", nights: 42 },
+    { country: "DE", nights: 436 },
+    { country: "IT", nights: 447 },
+    { country: "SLO", nights: 16 },
+  ],
+  x: "country",
+  series: [{ key: "nights", label: "Overnight stays (millions)" }],
+  scale: { type: "stepped", method: "quantile", steps: 2 },
+  title: "Overnight stays by country",
+  description: "Illustrative figures for four Alpine countries; Slovenia has no matching row.",
+};
+
+/**
+ * A region set the app registers by name: `ChartConfigProvider value={{ geo: { "alpine-countries":
+ * { load, key: "iso" } } }}`. The spec stays small, and its rows match on the set's own `key`.
+ * The map is framed on the countries that have data.
+ * One row says `SLO` where the map says `SI`, so `onUnmatchedRows` reports it and Slovenia
+ * keeps the no-data fill.
+ */
+export const ChoroplethRegisteredSet: Story = {
+  args: { spec: registeredSetSpec, plotHeight: 320, onUnmatchedRows: fn() },
+  render: (args) => (
+    <ChartConfigProvider
+      value={{ geo: { "alpine-countries": { load: loadAlpineCountries, key: "iso" } } }}
+    >
+      <AutoChart {...args} />
+    </ChartConfigProvider>
+  ),
+  play: async ({ args, canvasElement }) => {
+    await waitFor(
+      () => expect(canvasElement.querySelectorAll(".choropleth-features path")).toHaveLength(5),
+      { timeout: 10_000 },
+    );
+    await waitFor(() =>
+      expect(args.onUnmatchedRows).toHaveBeenCalledWith(
+        expect.objectContaining({ values: ["SLO"], row: "country", feature: "iso" }),
+      ),
+    );
+  },
+};
+
 /** A choropleth spec with no map cannot be drawn: `ChartFallback` says so. */
 export const ChoroplethSpecWithoutMap: Story = {
   args: {
@@ -1183,6 +1320,938 @@ export const ChoroplethSpecWithoutMap: Story = {
       series: [{ key: "cooling", label: "Cooling degree days" }],
       title: "Cooling demand by state",
     } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-kind="unsupported"]')).not.toBeNull();
+  },
+};
+
+// Series tones — #675
+
+const DASHED_KEY = '[data-slot="chart-legend-dashed-marker"]';
+
+/**
+ * A series names a theme role, never a colour. `positive` and `negative` share one lightness,
+ * so the negative series is hatched as well, and its legend swatch is hollow.
+ */
+export const SeriesTones: Story = {
+  args: {
+    spec: {
+      type: "bar",
+      title: "Seats gained and lost",
+      description: "Seats won and lost per region.",
+      x: "region",
+      series: [
+        { key: "won", label: "Won", tone: "positive" },
+        { key: "lost", label: "Lost", tone: "negative" },
+        { key: "held", label: "Unchanged", tone: "neutral" },
+      ],
+      data: [
+        { region: "North", won: 14, lost: 6, held: 21 },
+        { region: "East", won: 9, lost: 11, held: 17 },
+        { region: "South", won: 17, lost: 4, held: 12 },
+        { region: "West", won: 7, lost: 8, held: 24 },
+      ],
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('pattern[id^="bp-hatch-"]')).toHaveLength(1),
+    );
+    await expect(canvasElement.querySelectorAll('[data-marker="hollow"]')).toHaveLength(1);
+  },
+};
+
+/** On a line, `negative` is dashed: hue is never the only cue. */
+export const SeriesTonesLine: Story = {
+  args: {
+    spec: {
+      type: "line",
+      title: "Joined and left",
+      description: "Members who joined and who left per month.",
+      x: "date",
+      series: [
+        { key: "revenue", label: "Joined", tone: "positive" },
+        { key: "expenses", label: "Left", tone: "negative" },
+      ],
+      data: temporalData,
+      // Two lines name themselves at their ends; the key shows here because the spec asks.
+      legend: true,
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('path[stroke-dasharray="6,4"]')).toHaveLength(1),
+    );
+    await expect(canvasElement.querySelectorAll(DASHED_KEY)).toHaveLength(1);
+  },
+};
+
+/** An area takes the same dashed edge, and the same dashed key. */
+export const SeriesTonesArea: Story = {
+  args: {
+    spec: { ...(SeriesTonesLine.args?.spec as ChartSpec), type: "area" },
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelectorAll(DASHED_KEY)).toHaveLength(1));
+  },
+};
+
+/** On two axes each key matches its mark: hollow for the hatched columns, dashed for the line. */
+export const SeriesTonesDualAxis: Story = {
+  args: {
+    spec: {
+      type: "dual-axis",
+      title: "Joined, left and refunds",
+      description: "Members who joined and left per month, with the refund rate.",
+      x: "date",
+      series: [
+        { key: "revenue", label: "Joined", tone: "positive", mark: "column" },
+        { key: "expenses", label: "Left", tone: "negative", mark: "column" },
+        { key: "refunds", label: "Refund rate", tone: "negative", mark: "line", axis: "right" },
+      ],
+      data: temporalData.map((row, i) => ({ ...row, refunds: 2 + ((i * 3) % 5) })),
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelectorAll(DASHED_KEY)).toHaveLength(1));
+    await expect(canvasElement.querySelectorAll('[data-marker="hollow"]')).toHaveLength(1);
+  },
+};
+
+/** Points have no line to dash: `negative` is a diamond, in the plot and in the key. */
+export const SeriesTonesScatter: Story = {
+  args: {
+    spec: {
+      type: "scatter",
+      title: "Gains and losses by deal size",
+      description: "Change in margin against deal size, gains and losses apart.",
+      x: "size",
+      xType: "number",
+      series: [
+        { key: "gain", label: "Gain", tone: "positive" },
+        { key: "loss", label: "Loss", tone: "negative" },
+      ],
+      data: [
+        { size: 10, gain: 12, loss: 5 },
+        { size: 18, gain: 19, loss: 9 },
+        { size: 27, gain: 15, loss: 14 },
+        { size: 35, gain: 26, loss: 8 },
+        { size: 44, gain: 31, loss: 17 },
+        { size: 52, gain: 24, loss: 11 },
+      ],
+      legend: true,
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-slot="scatter-point"] polygon')).toHaveLength(6),
+    );
+  },
+};
+
+/** A radar outline is dashed for `negative`. */
+export const SeriesTonesRadar: Story = {
+  args: {
+    spec: {
+      type: "radar",
+      title: "Praise and complaints",
+      description: "Share of praise and of complaints per topic.",
+      x: "topic",
+      series: [
+        { key: "praise", label: "Praise", tone: "positive" },
+        { key: "complaints", label: "Complaints", tone: "negative" },
+      ],
+      data: [
+        { topic: "Price", praise: 42, complaints: 71 },
+        { topic: "Speed", praise: 78, complaints: 35 },
+        { topic: "Support", praise: 64, complaints: 48 },
+        { topic: "Design", praise: 83, complaints: 22 },
+        { topic: "Docs", praise: 51, complaints: 60 },
+      ],
+      legend: true,
+    } satisfies ChartSpec,
+    plotHeight: 320,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('path[stroke-dasharray="4 3"]')).toHaveLength(1),
+    );
+    await expect(canvasElement.querySelectorAll(DASHED_KEY)).toHaveLength(1);
+  },
+};
+
+// Marks — #674
+
+const quarterlyPlan = [
+  { quarter: "Q1", actual: 42, plan: 38 },
+  { quarter: "Q2", actual: 48, plan: 45 },
+  { quarter: "Q3", actual: 67, plan: 52 },
+  { quarter: "Q4", actual: 55, plan: 58 },
+];
+
+/** `highlight.categories` sets one bar apart; `labels.values` prints the number it is about. */
+export const BarHighlight: Story = {
+  args: {
+    spec: {
+      type: "bar",
+      title: "Q3 was the best quarter",
+      description: "Revenue per quarter in million euros. Q3 is highest at 67.",
+      x: "quarter",
+      series: [{ key: "actual", label: "Revenue" }],
+      data: quarterlyPlan,
+      highlight: { categories: ["Q3"] },
+      labels: { values: { placement: "all" } },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    // The labels appear once the bars have finished growing (1.1 s).
+    await waitFor(
+      () => {
+        const labels = [...canvasElement.querySelectorAll('[class^="bar-series-"] text')];
+        expect(labels.map((label) => label.textContent)).toEqual(["42", "48", "67", "55"]);
+      },
+      { timeout: 5000 },
+    );
+    await expect(
+      canvasElement.querySelectorAll('[class^="bar-series-"] rect[opacity="0.35"]'),
+    ).toHaveLength(3);
+  },
+};
+
+/** `highlight.series` sets one line apart: the others stay readable as context. */
+export const LineHighlight: Story = {
+  args: {
+    spec: {
+      type: "line",
+      title: "Expenses barely moved",
+      description: "Revenue and expenses per month. Expenses rise from 8,500 to 10,900.",
+      x: "date",
+      series: [
+        { key: "revenue", label: "Revenue" },
+        { key: "expenses", label: "Expenses" },
+      ],
+      data: temporalData,
+      highlight: { series: ["expenses"] },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-dimmed="true"]')).toHaveLength(1),
+    );
+  },
+};
+
+/** `fillStyle: "hatch"` marks numbers of another kind — here a plan beside the actuals. */
+export const BarHatchedPlan: Story = {
+  args: {
+    spec: {
+      type: "bar",
+      title: "Actual against plan",
+      description: "Actual and planned revenue per quarter in million euros.",
+      x: "quarter",
+      series: [
+        { key: "actual", label: "Actual" },
+        { key: "plan", label: "Plan", fillStyle: "hatch" },
+      ],
+      data: quarterlyPlan,
+      labels: { values: { placement: "peaks" } },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('pattern[id^="bp-hatch-"]')).toHaveLength(1),
+    );
+  },
+};
+
+// View — #678
+
+const walkthroughSpec = {
+  type: "line",
+  title: "Orders per channel, 2024",
+  description: "Weekly orders in the shop, online and from partners during 2024.",
+  x: "week",
+  series: [
+    { key: "shop", label: "Shop" },
+    { key: "online", label: "Online" },
+    { key: "partners", label: "Partners" },
+  ],
+  data: Array.from({ length: 52 }, (_, i) => ({
+    week: new Date(Date.UTC(2024, 0, 1 + i * 7)).toISOString().slice(0, 10),
+    shop: Math.round(420 - i * 2 + 18 * Math.sin(i / 2)),
+    online: Math.round(180 + i * 9 + (i > 20 && i < 31 ? 130 : 0) + 22 * Math.sin(i / 3)),
+    partners: Math.round(120 + i + 12 * Math.cos(i / 2)),
+  })),
+} satisfies ChartSpec;
+
+const WALKTHROUGH_STEPS: { label: string; view: ChartSpecView }[] = [
+  { label: "Online", view: { highlight: { series: ["online"] } } },
+  {
+    label: "The summer sale",
+    view: {
+      window: { kind: "time", from: "2024-05-01", to: "2024-08-31" },
+      highlight: { series: ["online"] },
+    },
+  },
+  { label: "All of it", view: {} },
+];
+
+function Walkthrough() {
+  const [view, setView] = useState<ChartSpecView>({});
+  return (
+    <div className="flex flex-col gap-4">
+      <div role="group" aria-label="Steps" className="flex flex-wrap gap-2">
+        {WALKTHROUGH_STEPS.map((step, i) => (
+          <Button
+            key={step.label}
+            variant={view === step.view ? "default" : "outline"}
+            aria-pressed={view === step.view}
+            onClick={() => setView(step.view)}
+          >
+            {i + 1}. {step.label}
+          </Button>
+        ))}
+      </div>
+      <AutoChart spec={{ ...walkthroughSpec, view }} onViewChange={setView} plotHeight={320} />
+      <code data-testid="stored-view" className="text-code text-muted-foreground">
+        {JSON.stringify(view)}
+      </code>
+    </div>
+  );
+}
+
+/**
+ * One chart told in three steps: a series, a time range, back to everything. Each step is a
+ * `spec.view`; the host keeps the view, so what you zoom to by hand (`+` and `-` on the focused
+ * chart, or a pinch) is stored the same way, as the JSON under the chart.
+ */
+export const ViewWalkthrough: Story = {
+  args: { spec: walkthroughSpec },
+  parameters: { controls: { disable: true } },
+  render: () => <Walkthrough />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const figure = () => canvas.getByRole("figure");
+    const status = () =>
+      canvasElement.querySelector('[data-slot="auto-chart-view-status"]')?.textContent;
+    const stored = () => canvas.getByTestId("stored-view").textContent ?? "";
+    await waitFor(() => expect(figure().querySelector("svg")).not.toBeNull());
+    const svg = figure().querySelector("svg");
+
+    await userEvent.click(canvas.getByRole("button", { name: "1. Online" }));
+    await waitFor(() => expect(status()).toBe("Showing all data. Highlighted: Online."));
+    await expect(canvasElement.querySelectorAll('[data-dimmed="true"]')).toHaveLength(2);
+
+    await userEvent.click(canvas.getByRole("button", { name: "2. The summer sale" }));
+    await waitFor(() =>
+      expect(status()).toBe("Showing May 1, 2024 to Aug 31, 2024. Highlighted: Online."),
+    );
+
+    // The reader zooms in; the host stores what it is told.
+    figure().focus();
+    await userEvent.keyboard("+");
+    await waitFor(() => expect(stored()).toMatch(/"from":"2024-05-\d\d","to":"2024-08-\d\d"/));
+    await expect(stored()).toContain('"highlight":{"series":["online"]}');
+
+    await userEvent.click(canvas.getByRole("button", { name: "3. All of it" }));
+    await waitFor(() => expect(status()).toBe("Showing all data."));
+    await expect(stored()).toBe("{}");
+    await expect(figure().querySelector("svg")).toBe(svg);
+  },
+};
+
+// Waterfall, heatmap and facet options — #679
+
+const cashBridge = [
+  { item: "Opening", amount: 120, role: "total" },
+  { item: "Sales", amount: 48, role: "step" },
+  { item: "Wages", amount: -36, role: "step" },
+  { item: "Rent", amount: -14, role: "step" },
+  { item: "Closing", amount: 118, role: "total" },
+];
+
+/** `kindKey` marks the totals, whatever they are called; `highlight` sets one step apart. */
+export const WaterfallTotalsByColumn: Story = {
+  args: {
+    spec: {
+      type: "waterfall",
+      title: "Wages took most of what sales brought in",
+      description: "Cash from 120 to 118 thousand euros. Sales add 48, wages take 36, rent 14.",
+      x: "item",
+      series: ["amount"],
+      data: cashBridge,
+      kindKey: "role",
+      highlight: { categories: ["Wages"] },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-slot="waterfall-chart-context"]')).toHaveLength(
+        4,
+      ),
+    );
+  },
+};
+
+/** One dumbbell row set apart: the other rows dim, their names stay readable. */
+export const DumbbellHighlight: Story = {
+  args: {
+    spec: {
+      type: "dumbbell",
+      title: "Only the South shrank",
+      description: "Revenue per region before and after. South falls from 18 to 12.",
+      x: "region",
+      series: [
+        { key: "before", label: "2025" },
+        { key: "after", label: "2026" },
+      ],
+      data: [
+        { region: "North", before: 40, after: 52 },
+        { region: "South", before: 18, after: 12 },
+        { region: "West", before: 33, after: 41 },
+        { region: "East", before: 27, after: 30 },
+      ],
+      highlight: { categories: ["South"] },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-slot="dumbbell-chart-context"]')).toHaveLength(
+        3,
+      ),
+    );
+  },
+};
+
+const visitsByHour = ["Mon", "Tue", "Wed", "Thu", "Fri"].flatMap((day, d) =>
+  ["08", "10", "12", "14", "16", "18"].map((hour, h) => ({
+    day,
+    hour,
+    visits: 20 + ((d * 7 + h * 11) % 23) + (day === "Thu" && hour === "12" ? 40 : 0),
+  })),
+);
+
+/** `rows` and `categories` together outline the cell where they cross. */
+export const HeatmapHighlight: Story = {
+  args: {
+    spec: {
+      type: "heatmap",
+      title: "Thursday noon is the rush",
+      description: "Visits per weekday and hour. Thursday at 12 is highest.",
+      x: "hour",
+      y2: "day",
+      series: ["visits"],
+      data: visitsByHour,
+      highlight: { rows: ["Thu"], categories: ["12"] },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot="heatmap-cell-highlight"] rect'),
+      ).toHaveLength(1),
+    );
+  },
+};
+
+const quarterlyByRegion = ["North", "South", "West"].flatMap((region, r) =>
+  ["Q1", "Q2", "Q3", "Q4"].map((quarter, q) => ({
+    region,
+    quarter,
+    revenue: 30 + r * 6 + (region === "West" ? q * 9 : (q % 2) * 4),
+  })),
+);
+
+/** `highlight.panels` sets one facet panel apart from the others. */
+export const FacetPanelHighlight: Story = {
+  args: {
+    spec: {
+      type: "bar",
+      title: "Only the West grew every quarter",
+      description: "Revenue per quarter in three regions. West rises from 42 to 69.",
+      x: "quarter",
+      series: [{ key: "revenue", label: "Revenue" }],
+      data: quarterlyByRegion,
+      facet: { by: "region" },
+      highlight: { panels: ["West"] },
+    } satisfies ChartSpec,
+  },
+  play: async ({ canvasElement }) => {
+    // The dimmed bars stand once the entrance has finished.
+    await waitFor(
+      () => expect(canvasElement.querySelectorAll('rect[opacity="0.35"]')).toHaveLength(8),
+      { timeout: 5000 },
+    );
+  },
+};
+
+const chipPrices = [
+  { chip: "DRAM", values: [2.1, 2.6, 3.4, 5.9] },
+  { chip: "NAND", values: [38, 41, 44, 52] },
+  { chip: "HDD", values: [310, 305, 298, 281] },
+  { chip: "SRAM", values: [0.42, 0.43, 0.46, 0.5] },
+].flatMap(({ chip, values }) =>
+  values.map((price, i) => ({ chip, month: `2024-0${i * 2 + 1}-01`, price })),
+);
+
+/** The change of each panel in its title, largest first; the SRAM panel is left out on a phone. */
+export const FacetTitleAndVisibility: Story = {
+  args: {
+    spec: {
+      type: "line",
+      title: "Memory got dearer, disks did not",
+      description:
+        "Prices of four kinds of memory from January to July 2024, each on its own scale.",
+      x: "month",
+      xType: "time",
+      series: [{ key: "price", label: "Price" }],
+      data: chipPrices,
+      axes: { y: { position: "right" } },
+      facet: {
+        by: "chip",
+        columns: { base: 2, narrow: 1 },
+        scales: { y: "independent", rangeRounding: true },
+        sort: "deltaPercent",
+        panelTitle: { value: "deltaPercent" },
+        showAt: { SRAM: { base: true, narrow: false } },
+      },
+    } satisfies ChartSpec,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('[data-slot="chart-multiples-panel-value"]')?.textContent,
+      ).toBe("+181%"),
+    );
+  },
+};
+
+/** A dumbbell per year, on one shared scale and under one legend. */
+export const FacetDumbbell: Story = {
+  args: {
+    spec: {
+      type: "dumbbell",
+      title: "The pay gap closed in Sales, not in Legal",
+      description: "Hourly pay of women and men in two teams, in 2022 and 2024.",
+      x: "team",
+      series: [
+        { key: "women", label: "Women" },
+        { key: "men", label: "Men" },
+      ],
+      data: [
+        { team: "Sales", year: "2022", women: 38, men: 47 },
+        { team: "Legal", year: "2022", women: 61, men: 70 },
+        { team: "Sales", year: "2024", women: 49, men: 50 },
+        { team: "Legal", year: "2024", women: 64, men: 75 },
+      ],
+      facet: { by: "year" },
+    } satisfies ChartSpec,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-slot="dumbbell-chart"]')).toHaveLength(2),
+    );
+  },
+};
+
+/** `stepTones` paints the steps in theme roles: a negative tone is hatched too, never hue alone. */
+export const WaterfallStepOptions: Story = {
+  args: {
+    spec: {
+      type: "waterfall",
+      title: "Cash barely moved this month",
+      description: "Cash from 120 to 118 thousand euros, with each step as a share of the total.",
+      x: "item",
+      series: ["amount"],
+      data: cashBridge,
+      kindKey: "role",
+      stepTones: { increase: "positive", decrease: "negative" },
+      start: { label: "1 January" },
+      end: { label: "31 January" },
+      connectors: "thick",
+      labels: { steps: { totals: "all", differences: "percent" } },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot="waterfall-chart-step"][stroke]'),
+      ).toHaveLength(2),
+    );
+  },
+};
+
+/** `callouts` ties a short note to the step that explains the result, by its name in the data. */
+export const WaterfallCallouts: Story = {
+  args: {
+    spec: {
+      type: "waterfall",
+      title: "Sales paid for the month",
+      description: "Cash from 120 to 118 thousand euros. Sales brought in 48.",
+      x: "item",
+      series: ["amount"],
+      data: cashBridge,
+      kindKey: "role",
+      callouts: [{ label: "Sales", note: "The main driver" }],
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('[data-slot="waterfall-chart-callout-note"]'),
+      ).toHaveTextContent("The main driver"),
+    );
+    await expect(
+      within(canvasElement).getByRole("figure", { name: "Sales paid for the month" }),
+    ).toHaveAccessibleDescription(
+      "Cash from 120 to 118 thousand euros. Sales brought in 48. Sales: The main driver",
+    );
+  },
+};
+
+/** `xOrder` / `yOrder` put the grid in its own order; `labels.values` prints every cell. */
+export const HeatmapOrderAndValues: Story = {
+  args: {
+    spec: {
+      type: "heatmap",
+      title: "Visits per weekday, latest hour first",
+      description: "Visits per weekday and hour, with every value printed.",
+      x: "hour",
+      y2: "day",
+      series: ["visits"],
+      data: visitsByHour,
+      xOrder: ["18", "16", "14", "12", "10", "08"],
+      yOrder: ["Fri", "Thu", "Wed", "Tue", "Mon"],
+      labels: { values: { placement: "all" } },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+};
+
+const salesAgainstPlan = [
+  { month: "2026-01-01", sales: 82, plan: 90 },
+  { month: "2026-02-01", sales: 95, plan: 94 },
+  { month: "2026-03-01", sales: 121, plan: 98 },
+  { month: "2026-04-01", sales: 108, plan: 104 },
+  { month: "2026-05-01", sales: 91, plan: 108 },
+  { month: "2026-06-01", sales: 97, plan: 112 },
+  { month: "2026-07-01", sales: 126, plan: 116 },
+];
+
+/** `fillBetween` shades a line against a fixed value; `label` names it on the plot. */
+export const FillBetweenTarget: Story = {
+  args: {
+    spec: {
+      type: "line",
+      title: "Sales fell below budget in spring",
+      description: "Sales per month in thousand euros, January to July 2026.",
+      x: "month",
+      series: [{ key: "sales", label: "Sales" }],
+      data: salesAgainstPlan,
+      fillBetween: [{ series: "sales", to: 100, label: "Budget" }],
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot^="area-band-"] > path.visx-area'),
+      ).toHaveLength(2),
+    );
+    await expect(
+      canvasElement.querySelector('[data-slot="chart-reference-line"]')?.textContent,
+    ).toBe("Budget");
+  },
+};
+
+/** `to: { series }` shades between two lines, in tones that carry no judgement. */
+export const FillBetweenSeries: Story = {
+  args: {
+    spec: {
+      type: "line",
+      title: "Sales against plan",
+      description: "Sales and plan per month in thousand euros, January to July 2026.",
+      x: "month",
+      series: [
+        { key: "sales", label: "Sales" },
+        { key: "plan", label: "Plan" },
+      ],
+      data: salesAgainstPlan,
+      fillBetween: [
+        { series: "sales", to: { series: "plan" }, above: "series-6", below: "series-8" },
+      ],
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot^="area-band-"] > path.visx-area'),
+      ).toHaveLength(2),
+    );
+  },
+};
+
+/** On an area chart the shading takes the place of the wash; below zero is the loss. */
+export const FillBetweenArea: Story = {
+  args: {
+    spec: {
+      type: "area",
+      title: "Cash flow turned negative twice",
+      description: "Net cash flow per month in thousand euros, January to July 2026.",
+      x: "month",
+      series: [{ key: "net", label: "Net cash flow" }],
+      data: salesAgainstPlan.map(({ month, sales }) => ({ month, net: sales - 100 })),
+      fillBetween: [{ series: "net", to: 0, label: "Break-even" }],
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot^="area-band-"] > path.visx-area'),
+      ).toHaveLength(2),
+    );
+  },
+};
+
+// Structured specs — #681
+
+/**
+ * `type: "sankey"`: a quantity moving one way. The nodes have ids, the links
+ * refer to them. For plain relationships use a network; for one path through
+ * fixed stages a funnel.
+ */
+export const SankeySpec: Story = {
+  args: {
+    spec: {
+      type: "sankey",
+      nodes: [
+        { id: "search", label: "Search" },
+        { id: "email", label: "Email" },
+        { id: "ads", label: "Paid ads" },
+        { id: "product", label: "Product page" },
+        { id: "pricing", label: "Pricing page" },
+        { id: "trial", label: "Trial started" },
+        { id: "left", label: "Left the site" },
+      ],
+      links: [
+        { source: "search", target: "product", value: 4200 },
+        { source: "search", target: "pricing", value: 1600 },
+        { source: "email", target: "product", value: 1900 },
+        { source: "ads", target: "pricing", value: 2400 },
+        { source: "product", target: "trial", value: 2300 },
+        { source: "product", target: "left", value: 3800 },
+        { source: "pricing", target: "trial", value: 1700 },
+        { source: "pricing", target: "left", value: 2300 },
+      ],
+      valueFormat: "number",
+      title: "Where visits go",
+      description: "Visits from three sources, through two pages, to a trial or an exit.",
+    } satisfies SankeyChartSpec,
+    plotHeight: 340,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // Narrow, the name is there twice: drawn, and as text for screen readers.
+    await expect((await canvas.findAllByText("Trial started"))[0]).toBeInTheDocument();
+    await expect(canvasElement.querySelector('[data-slot="chart-fallback"]')).toBeNull();
+  },
+};
+
+/**
+ * `type: "network"`: who is connected to whom, loops allowed. `group` colours
+ * the nodes; a node with no `value` is sized by how many links it has.
+ */
+export const NetworkSpec: Story = {
+  args: {
+    spec: {
+      type: "network",
+      nodes: [
+        { id: "web", label: "Web app", group: "Front" },
+        { id: "mobile", label: "Mobile app", group: "Front" },
+        { id: "gateway", label: "Gateway", group: "Core" },
+        { id: "orders", label: "Orders", group: "Core" },
+        { id: "billing", label: "Billing", group: "Core" },
+        { id: "events", label: "Events", group: "Data" },
+        { id: "warehouse", label: "Warehouse", group: "Data" },
+      ],
+      links: [
+        { source: "web", target: "gateway" },
+        { source: "mobile", target: "gateway" },
+        { source: "gateway", target: "orders" },
+        { source: "gateway", target: "billing" },
+        { source: "orders", target: "billing" },
+        { source: "billing", target: "events" },
+        { source: "orders", target: "events" },
+        { source: "events", target: "warehouse" },
+        { source: "events", target: "orders" },
+      ],
+      layout: "force",
+      title: "Which services call each other",
+    } satisfies NetworkChartSpec,
+    plotHeight: 340,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot="chart-datapoint-layer"] button').length,
+      ).toBe(7),
+    );
+    await expect(canvasElement.querySelector('[data-slot="chart-fallback"]')).toBeNull();
+  },
+};
+
+/**
+ * `type: "tree"`: flat rows, one per node, each naming its parent. It shows
+ * membership only; when every branch has a size worth comparing use a treemap.
+ */
+export const TreeSpec: Story = {
+  args: {
+    spec: {
+      type: "tree",
+      data: [
+        { id: 1, parent: null, team: "Company" },
+        { id: 2, parent: 1, team: "Product" },
+        { id: 3, parent: 1, team: "Operations" },
+        { id: 4, parent: 2, team: "Design" },
+        { id: 5, parent: 2, team: "Engineering" },
+        { id: 6, parent: 3, team: "Finance" },
+        { id: 7, parent: 3, team: "Support" },
+      ],
+      idKey: "id",
+      parentKey: "parent",
+      labelKey: "team",
+      title: "How the teams are organised",
+    } satisfies TreeChartSpec,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getAllByRole("treeitem").length).toBeGreaterThan(2));
+    await expect(canvasElement.querySelector('[data-slot="chart-fallback"]')).toBeNull();
+  },
+};
+
+/**
+ * `type: "parallel"`: each series is an axis and each row a line across them.
+ * Use it to compare entities over three to six measures in different units.
+ * The rows alone would read as grouped bars, so the type has to be named.
+ */
+export const ParallelSpec: Story = {
+  args: {
+    spec: {
+      type: "parallel",
+      data: [
+        { laptop: "Air 13", price: 1199, weight: 1.24, battery: 18, score: 8.1 },
+        { laptop: "Pro 14", price: 1999, weight: 1.55, battery: 22, score: 9.2 },
+        { laptop: "Studio 15", price: 1749, weight: 1.98, battery: 14, score: 8.6 },
+        { laptop: "Basic 14", price: 649, weight: 1.62, battery: 9, score: 6.4 },
+        { laptop: "Flex 13", price: 899, weight: 1.31, battery: 12, score: 7.3 },
+      ],
+      x: "laptop",
+      series: [
+        { key: "price", label: "Price" },
+        { key: "weight", label: "Weight" },
+        { key: "battery", label: "Battery hours" },
+        { key: "score", label: "Review score" },
+      ],
+      valueFormat: "number",
+      title: "Five laptops, four measures",
+    } satisfies ChartSpec,
+    plotHeight: 320,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("Battery hours")).toBeInTheDocument();
+    await expect(canvasElement.querySelector('[data-slot="chart-fallback"]')).toBeNull();
+  },
+};
+
+/**
+ * A row with no number on an axis keeps its line, broken at the gap; a number
+ * between two gaps is a dot. Its name and hover box say “no value”.
+ */
+export const ParallelSpecWithGaps: Story = {
+  args: {
+    spec: {
+      type: "parallel",
+      data: [
+        { site: "Lyon", cost: 42, staff: 18, output: 310, defects: 2.1 },
+        { site: "Porto", cost: 35, staff: null, output: 260, defects: 3.4 },
+        { site: "Graz", cost: 51, staff: 24, output: null, defects: 1.2 },
+        { site: "Turin", cost: null, staff: 21, output: null, defects: 2.8 },
+      ],
+      x: "site",
+      series: [
+        { key: "cost", label: "Cost" },
+        { key: "staff", label: "Staff" },
+        { key: "output", label: "Output" },
+        { key: "defects", label: "Defects" },
+      ],
+      valueFormat: "number",
+      title: "Four sites, some figures missing",
+    } satisfies ChartSpec,
+    plotHeight: 320,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByRole("button", {
+        name: "Porto, Cost 35, Staff no value, Output 260, Defects 3.4",
+      }),
+    ).toBeInTheDocument();
+    // Porto's cost, Graz's defects, and both of Turin's numbers stand alone.
+    await expect(
+      canvasElement.querySelectorAll('[data-slot="parallel-coordinates-point"]'),
+    ).toHaveLength(4);
+  },
+};
+
+/** Past `STRUCTURED_SPEC_LIMITS` the chart says so instead of freezing the page. */
+export const NetworkSpecTooLarge: Story = {
+  args: {
+    spec: {
+      type: "network",
+      nodes: Array.from({ length: 5000 }, (_, i) => ({ id: `n${i}` })),
+      links: [],
+      title: "Every device",
+    } satisfies NetworkChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByText("Too many items to draw as a chart."),
+    ).toBeInTheDocument();
+  },
+};
+
+/** A flow that loops back has no left and right: `ChartFallback`, and `validateChartSpec` names the loop. */
+export const SankeySpecWithLoop: Story = {
+  args: {
+    spec: {
+      type: "sankey",
+      nodes: [{ id: "draft" }, { id: "review" }],
+      links: [
+        { source: "draft", target: "review", value: 12 },
+        { source: "review", target: "draft", value: 5 },
+      ],
+      title: "Review rounds",
+    } satisfies SankeyChartSpec,
     plotHeight: 280,
   },
   play: async ({ canvasElement }) => {

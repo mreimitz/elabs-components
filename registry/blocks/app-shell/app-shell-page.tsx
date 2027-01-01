@@ -34,9 +34,15 @@
  */
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BookOpen, Info, TriangleAlert } from "lucide-react";
 import {
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
   PageShell,
   SideDock,
   SidebarInset,
@@ -55,6 +61,58 @@ import {
   type ConsoleMetric,
   type RunRow,
 } from "@/components/app-shell/console-overview";
+import { NAV_GROUPS } from "@/components/app-shell/nav-items";
+
+/**
+ * The palette the top bar's search control and ⌘K / Ctrl+K open. It lists the nav rail's
+ * routes; add a `CommandGroup` per kind of record your app can search.
+ */
+function RouteSearch({
+  open,
+  onOpenChange,
+  onSelect,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSelect: (href: string) => void;
+}) {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey)) return;
+      event.preventDefault();
+      onOpenChange(!open);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open, onOpenChange]);
+
+  return (
+    <CommandDialog open={open} onOpenChange={onOpenChange} title="Search">
+      <CommandInput placeholder="Go to a page…" />
+      <CommandList>
+        <CommandEmpty>No page matches.</CommandEmpty>
+        {NAV_GROUPS.map((group) => (
+          <CommandGroup key={group.label} heading={group.label}>
+            {group.items
+              .flatMap((item) => [
+                { ...item, title: item.label },
+                ...(item.items ?? []).map((sub) => ({
+                  ...sub,
+                  title: `${item.label}: ${sub.label}`,
+                })),
+              ])
+              .map(({ id, href, title, icon: Icon }) => (
+                <CommandItem key={id} value={title} onSelect={() => onSelect(href)}>
+                  <Icon aria-hidden="true" className="text-muted-foreground" />
+                  {title}
+                </CommandItem>
+              ))}
+          </CommandGroup>
+        ))}
+      </CommandList>
+    </CommandDialog>
+  );
+}
 
 /**
  * The dock's body. Ordinary CANVAS ink — unlike `ContextRail`, `SideDock` is
@@ -154,7 +212,7 @@ export interface AppShellPageProps {
 }
 
 export default function AppShellPage({
-  activePath = "/",
+  activePath: route = "/",
   emptyContent = false,
   defaultNavOpen = true,
   defaultDockOpen = false,
@@ -167,6 +225,11 @@ export default function AppShellPage({
 }: AppShellPageProps) {
   const [navOpen, setNavOpen] = useState(defaultNavOpen);
   const [dockOpen, setDockOpen] = useState(defaultDockOpen);
+  const [searchOpen, setSearchOpen] = useState(false);
+  // Stands in for a router: the page picked in the search, until `activePath` changes.
+  // With a real one, drop this state and call `router.push(href)` in `onSelect`.
+  const [picked, setPicked] = useState<{ from: string; to: string } | null>(null);
+  const activePath = picked?.from === route ? picked.to : route;
 
   return (
     <SidebarProvider
@@ -187,6 +250,15 @@ export default function AppShellPage({
 
       <AppNavRail activePath={activePath} />
 
+      <RouteSearch
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        onSelect={(href) => {
+          setPicked({ from: route, to: href });
+          setSearchOpen(false);
+        }}
+      />
+
       {/* No `variant`, no `gutter`: the content column is FLUSH. See note 2 in
           the file header before "restoring" the floating card. */}
       <SidebarInset id="main-content" tabIndex={-1} className="min-w-0">
@@ -197,6 +269,7 @@ export default function AppShellPage({
           dockOpen={dockOpen}
           onDockOpenChange={setDockOpen}
           showDockToggle={showDock}
+          onSearch={() => setSearchOpen(true)}
         />
 
         {/* `scroll="fill"` means PageShell owns no overflow of its own — the
