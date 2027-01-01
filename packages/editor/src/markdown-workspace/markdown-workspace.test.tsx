@@ -554,6 +554,140 @@ test("#689 unmounting before the editor is ready is silent", async () => {
 });
 
 // ---------------------------------------------------------------------------
+// #684 — text the editor cannot show, and edits it has not reported yet
+// ---------------------------------------------------------------------------
+
+const PANEL = ":::panel\nkeep me\n<div>hi</div>\n:::\n";
+
+test.each([
+  [
+    "a container",
+    `::::card\nbody\n\n${PANEL}::::\n\nend\n`,
+    `::::card\nXbody\n::::\n\n${PANEL}\nend\n`,
+  ],
+  ["a list", `- body\n\n${PANEL.replace(/^(?=.)/gm, "  ")}- two\n`, `* Xbody\n\n* two\n\n${PANEL}`],
+  [
+    "a container with a <br>",
+    `:::::card\nbody\n\n::::note\nkeep me\n\n<div>hi</div>\n::::\n\n::::note\na<br>b\n::::\n:::::\n`,
+    `:::::card\nXbody\n\n::::note\na<br>b\n::::\n:::::\n\n::::note\nkeep me\n\n<div>hi</div>\n::::\n`,
+  ],
+  [
+    "a file with a byte order mark",
+    `\uFEFF:::::card\nbody\n\n${PANEL}:::::\n`,
+    `\uFEFF:::::card\nXbody\n:::::\n\n${PANEL}`,
+  ],
+  ["a file with a <br>", `body<br>two\n\n${PANEL}`, `Xbodytwo\n\n${PANEL}`],
+])(
+  "#684 an edit in %s keeps the directive the editor fails to load",
+  async (_, source, expected) => {
+    // Milkdown logs the block it skips.
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const ref = createRef<MarkdownWorkspaceHandle>();
+    const onChange = vi.fn();
+    const { container } = render(
+      <MarkdownWorkspace
+        ref={ref}
+        defaultMode="wysiwyg"
+        defaultValue={source}
+        onChange={onChange}
+      />,
+    );
+    await waitFor(() => expect(container.querySelector(".ProseMirror")).toHaveTextContent("body"));
+    expect(container.querySelector(".ProseMirror")).not.toHaveTextContent("keep me");
+    act(() => ref.current!.insertAtCursor("X"));
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(onChange.mock.lastCall?.[0]).toBe(expected);
+    error.mockRestore();
+  },
+);
+
+test("#684 leaving WYSIWYG right after an edit still reports it", async () => {
+  const ref = createRef<MarkdownWorkspaceHandle>();
+  const onChange = vi.fn();
+  render(
+    <MarkdownWorkspace ref={ref} defaultMode="wysiwyg" defaultValue={PLAN} onChange={onChange} />,
+  );
+  await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+  act(() => ref.current!.insertAtCursor("LAST"));
+  expect(onChange).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("radio", { name: "Source" }));
+  expect(onChange.mock.calls).toEqual([[`LAST${PLAN}`]]);
+  // And back again: the edit is in the document.
+  fireEvent.click(screen.getByRole("radio", { name: "Preview-edit" }));
+  await waitFor(() => expect(screen.getByText("LASTPlan")).toBeInTheDocument());
+  expect(onChange).toHaveBeenCalledTimes(1);
+});
+
+test("#684 unmounting right after an edit still reports it", async () => {
+  const ref = createRef<MarkdownWorkspaceHandle>();
+  const onChange = vi.fn();
+  const { unmount } = render(
+    <MarkdownWorkspace ref={ref} defaultMode="wysiwyg" defaultValue={PLAN} onChange={onChange} />,
+  );
+  await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+  act(() => ref.current!.insertAtCursor("LAST"));
+  unmount();
+  expect(onChange.mock.calls).toEqual([[`LAST${PLAN}`]]);
+});
+
+test("#684 a prop change that rebuilds the editor keeps the edit made right before", async () => {
+  const ref = createRef<MarkdownWorkspaceHandle>();
+  const onChange = vi.fn();
+  const props = { ref, mode: "wysiwyg" as const, defaultValue: PLAN, onChange };
+  const { rerender } = render(<MarkdownWorkspace {...props} />);
+  await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+  act(() => ref.current!.insertAtCursor("LAST"));
+  rerender(<MarkdownWorkspace {...props} completions={[]} />);
+  expect(onChange.mock.calls).toEqual([[`LAST${PLAN}`]]);
+  await waitFor(() => expect(screen.getByText("LASTPlan")).toBeInTheDocument());
+});
+
+test("#684 text typed right before an outside value arrives goes to onChange first", async () => {
+  const ref = createRef<MarkdownWorkspaceHandle>();
+  const onChange = vi.fn();
+  const props = { ref, mode: "wysiwyg" as const, onChange };
+  const { rerender } = render(<MarkdownWorkspace {...props} value={PLAN} />);
+  await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+  act(() => ref.current!.insertAtCursor("TYPED"));
+  rerender(<MarkdownWorkspace {...props} value={"Other\n"} />);
+  expect(onChange.mock.calls).toEqual([[`TYPED${PLAN}`]]);
+  // A host that keeps its own value sees that value…
+  expect(screen.getByText("Other")).toBeInTheDocument();
+  // …and one that stores what it was given gets the typed text back on screen.
+  rerender(<MarkdownWorkspace {...props} value={`TYPED${PLAN}`} />);
+  expect(screen.getByText("TYPEDPlan")).toBeInTheDocument();
+  await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+  expect(onChange).toHaveBeenCalledTimes(1);
+});
+
+test("#684 a host that trims or formats the value does not move the caret", async () => {
+  const ref = createRef<MarkdownWorkspaceHandle>();
+  const values: string[] = [];
+  function Host() {
+    const [value, setValue] = useState(PLAN);
+    return (
+      <MarkdownWorkspace
+        ref={ref}
+        mode="wysiwyg"
+        value={value}
+        onChange={(next) => {
+          values.push(next);
+          setValue(next.trim().replaceAll("- ", "+ "));
+        }}
+      />
+    );
+  }
+  render(<Host />);
+  await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+  act(() => ref.current!.insertAtCursor("ONE"));
+  await waitFor(() => expect(values).toHaveLength(1));
+  act(() => ref.current!.insertAtCursor("TWO"));
+  await waitFor(() => expect(values).toHaveLength(2));
+  // Merged onto what the host made of it, at the place the caret was left.
+  expect(values[1]).toBe("ONETWOPlan\n\n+ a\n+ b");
+});
+
+// ---------------------------------------------------------------------------
 // #670 — preview options in split mode
 // ---------------------------------------------------------------------------
 

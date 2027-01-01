@@ -1,28 +1,32 @@
 /**
  * Seeded property test for the WYSIWYG merge (#684), against the REAL editor
- * serializer: random documents, one random edit each, and three questions.
- * Does the merged text load as the document on screen? Is every word sequence
- * the user did not touch there as often as before? Are the line endings kept?
+ * parser and serializer: random files, one random edit of each loaded document,
+ * and three questions. Does the merged text load as the document on screen? Is
+ * everything that is NOT on screen still in the file, as often as before? Are
+ * the line endings and the byte order mark kept?
  *
  * `MERGE_FUZZ_RUNS` raises the number of documents, `MERGE_FUZZ_SEED` moves them.
  */
 import { Editor, defaultValueCtx, parserCtx, rootCtx, serializerCtx } from "@milkdown/kit/core";
+import { Fragment, type Node as ProseNode } from "@milkdown/kit/prose/model";
+import { canSplit, Transform } from "@milkdown/kit/prose/transform";
 import { commonmark } from "@milkdown/kit/preset/commonmark";
 import { gfm } from "@milkdown/kit/preset/gfm";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 
 import { parseMarkdown } from "../../markdown/parse";
 import { directivePlugins } from "../../markdown-editor/directive-nodes";
-import { mergeNormalizedEdit } from "./merge";
+import { unloadedSource, unloadedSourcePlugins } from "../../markdown-editor/unloaded-source";
+import { mergeNormalizedEdit, splitBom } from "./merge";
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env;
 const RUNS = Number(env?.MERGE_FUZZ_RUNS ?? 400);
 const SEED = Number(env?.MERGE_FUZZ_SEED ?? 1);
 
 let editor: Editor;
-/** What the editor writes for `markdown` after loading it. */
-const roundTrip = (markdown: string): string =>
-  editor.action((ctx) => ctx.get(serializerCtx)(ctx.get(parserCtx)(markdown)!));
+const load = (markdown: string): ProseNode =>
+  editor.action((ctx) => ctx.get(parserCtx)(splitBom(markdown).text)!);
+const write = (doc: ProseNode): string => editor.action((ctx) => ctx.get(serializerCtx)(doc));
 
 beforeAll(async () => {
   // Milkdown logs the blocks it cannot load; the generator makes some on purpose.
@@ -35,6 +39,7 @@ beforeAll(async () => {
       ctx.set(defaultValueCtx, "");
     })
     .use(commonmark)
+    .use(unloadedSourcePlugins)
     .use(gfm)
     .use(directivePlugins)
     .create();
@@ -80,6 +85,10 @@ function generate(random: Random): Generated {
       () => `${seq()}${pick(["  ", " ", "   "])}\n${seq()}`,
       () => `${seq()} **bold** _it_ \`code\``,
       () => `${seq()} __bold__ *it* <http://x.y> a\\*b`,
+      () => {
+        editorOnly = true; // it drops the break
+        return `${seq()}${pick(["<br>", " <br /> ", "<br/>\n"])}${seq()}`;
+      },
     ])();
     paragraphs.push(text);
     return text;
@@ -89,6 +98,11 @@ function generate(random: Random): Generated {
       const nested = random() < 0.25 ? `\n  ${pick(["*", "-"])} ${seq()}` : "";
       return `${bullet} ${seq()}${nested}`;
     }).join(pick(["\n", "\n", "\n\n"]));
+  /** The editor cannot load this one; its words are in the file but not on screen. */
+  const panel = (): string => {
+    editorOnly = true;
+    return `:::panel\n${seq()}\n<div>raw</div>\n:::`;
+  };
   const block = (): string =>
     pick([
       paragraph,
@@ -114,13 +128,15 @@ function generate(random: Random): Generated {
         words += 1;
         return `${seq()} [ref][r${words}]\n\n[r${words}]: http://u.v`;
       },
+      panel,
+      () => `::::card\n${seq()}\n\n${panel()}\n::::`,
+      () => `::::card\n${panel()}\n\n:::callout\n${paragraph()}\n:::\n\n${seq()}\n::::`,
+      () => `> ${seq()}\n>\n${panel().replace(/^/gm, "> ")}`,
+      () => `${bullet} ${seq()}\n\n${panel().replace(/^/gm, "  ")}\n${bullet} ${seq()}`,
       () => {
         editorOnly = true;
-        return `:::panel\n<div>raw</div>\n:::`;
-      },
-      () => {
-        editorOnly = true;
-        return `::::card\n${seq()}\n\n:::panel\n<div>raw</div>\n:::\n::::`;
+        words += 1;
+        return `> ${seq()}\n>\n> [q${words}]: http://u.v/${seq().replaceAll(" ", "-")}`;
       },
       () => {
         editorOnly = true;
@@ -143,42 +159,48 @@ function generate(random: Random): Generated {
   // A leading `---` that opens no frontmatter makes the frontmatter dialect read
   // the quote after it as plain text, in the source as well. The editor does not.
   if (source.startsWith("---")) editorOnly = true;
+  // Text right below a table is a row with missing cells, which the editor fills in.
+  if (/^\|.*\|\s*\r?\n(?![|\s])/m.test(source)) editorOnly = true;
+  if (random() < 0.1) source = `\uFEFF${source}`;
   return { source, eol, editorOnly };
 }
 
 const EDITS = ["change", "insert", "delete", "split", "join", "swap", "move"] as const;
 
-/** One edit on the editor's own text; `touched` is the text of the blocks it changed. */
-function edit(baseline: string, random: Random): { kind: string; edited: string; touched: string } {
+/** One edit of the loaded document, as the user would make it on screen. */
+function edit(doc: ProseNode, random: Random): { kind: string; edited: ProseNode } {
   const kind = EDITS[Math.floor(random() * EDITS.length)]!;
-  const blocks = parseMarkdown(baseline).children.map((node) =>
-    baseline.slice(node.position!.start.offset, node.position!.end.offset),
-  );
+  const tr = new Transform(doc);
+  const { schema } = doc.type;
+  const blocks = doc.children;
   const at = Math.floor(random() * blocks.length);
-  const block = blocks[at]!;
-  const next = blocks[at + 1];
-  let touched = "";
+  const textblocks: number[] = [];
+  doc.descendants((node, pos) => {
+    if (node.isTextblock && node.content.size > 0) textblocks.push(pos);
+  });
+  const inText = textblocks[Math.floor(random() * textblocks.length)];
+  const rebuild = (next: ProseNode[]) => tr.replaceWith(0, doc.content.size, Fragment.from(next));
   if (kind === "insert") {
-    blocks.splice(at + Math.round(random()), 0, random() < 0.5 ? "new para" : "* new item");
-  } else if (kind === "swap" && next !== undefined) {
-    blocks.splice(at, 2, next, block);
+    const added = schema.nodes.paragraph!.create(null, schema.text("new para"));
+    rebuild(blocks.toSpliced(at + Math.round(random()), 0, added));
+  } else if (kind === "swap" && at + 1 < blocks.length) {
+    rebuild(blocks.toSpliced(at, 2, blocks[at + 1]!, blocks[at]!));
   } else if (kind === "move") {
-    blocks.splice(at, 1);
-    blocks.splice(Math.floor(random() * (blocks.length + 1)), 0, block);
-  } else if (kind === "delete") {
-    touched = block;
-    blocks.splice(at, 1);
-  } else if (kind === "split") {
-    touched = block;
-    blocks[at] = block.replace(/ (beta\d+)/, "\n\n$1");
-  } else if (kind === "join" && next !== undefined) {
-    touched = `${block}\n${next}`;
-    blocks.splice(at, 2, `${block} ${next}`);
-  } else {
-    touched = block;
-    blocks[at] = block.replace(/alpha(\d+)/, "CHANGED$1");
+    const rest = blocks.toSpliced(at, 1);
+    rebuild(rest.toSpliced(Math.floor(random() * blocks.length), 0, blocks[at]!));
+  } else if (kind === "delete" && blocks.length > 1) {
+    rebuild(blocks.toSpliced(at, 1));
+  } else if (kind === "join") {
+    const pos = tr.doc.resolve(0).posAtIndex(at);
+    const [before, after] = [blocks[at - 1], blocks[at]!];
+    if (before?.isTextblock && after.isTextblock) tr.join(pos);
+  } else if (inText !== undefined) {
+    const { size } = doc.nodeAt(inText)!.content;
+    const pos = inText + 1 + Math.floor(random() * (size + 1));
+    if (kind !== "split") tr.insert(pos, schema.text("CHANGED"));
+    else if (canSplit(doc, pos)) tr.split(pos);
   }
-  return { kind, edited: roundTrip(blocks.join("\n\n")), touched };
+  return { kind, edited: tr.doc };
 }
 
 const lf = (s: string): string => s.replace(/\r\n?/g, "\n");
@@ -189,11 +211,22 @@ const tree = (markdown: string): string =>
     name === "position" || name === "spread" ? undefined : value,
   );
 
-function countSequences(markdown: string): Map<string, number> {
+/** The loaded document without what the editor may respell, `**a _b_**` included. */
+const screen = (markdown: string): string =>
+  JSON.stringify(load(write(load(lf(markdown)))).toJSON(), (name, value) =>
+    name === "source" || name === "spread" ? undefined : value,
+  );
+
+/** How often each word is in the file without being on screen. */
+function hiddenWords(markdown: string): Map<string, number> {
   const counts = new Map<string, number>();
-  for (const [seq] of markdown.matchAll(/alpha(\d+) beta\1 gamma\1\b/g)) {
-    counts.set(seq, (counts.get(seq) ?? 0) + 1);
-  }
+  const count = (text: string, step: number) => {
+    for (const [word] of text.matchAll(/(?:alpha|beta|gamma)\d+/g)) {
+      counts.set(word, (counts.get(word) ?? 0) + step);
+    }
+  };
+  count(markdown, 1);
+  count(screen(markdown), -1);
   return counts;
 }
 
@@ -205,34 +238,29 @@ test(`merged text = the document on screen, for ${RUNS} random documents and edi
     const seed = SEED * 1_000_003 + run;
     const random = mulberry32(seed);
     const { source, eol, editorOnly } = generate(random);
-    const baseline = roundTrip(source);
-    const { kind, edited, touched } = edit(baseline, random);
+    const doc = load(source);
+    const unloaded = editor.action((ctx) => ctx.get(unloadedSource.key));
+    const baseline = write(doc);
+    const { kind, edited: editedDoc } = edit(doc, random);
+    const edited = write(editedDoc);
     if (edited === baseline) continue;
-    // A join can build text the editor itself cannot load; that is not an edit.
-    const loaded = countSequences(lf(edited));
-    const lostByEditor = [...countSequences(lf(baseline))].some(
-      ([seq, count]) => !touched.includes(seq) && loaded.get(seq) !== count,
-    );
-    if (lostByEditor) continue;
     cases += 1;
-    const merged = mergeNormalizedEdit(source, baseline, edited);
+    const merged = mergeNormalizedEdit(source, baseline, edited, unloaded);
 
     const problems: string[] = [];
-    if (lf(roundTrip(merged)) !== lf(roundTrip(edited))) problems.push("loads differently");
+    if (screen(merged) !== screen(edited)) problems.push("loads differently");
     if (!editorOnly && tree(merged) !== tree(edited)) problems.push("parses differently");
-    const before = countSequences(lf(source));
-    const after = countSequences(lf(merged));
-    for (const [seq, count] of before) {
-      if (!touched.includes(seq) && after.get(seq) !== count) {
-        problems.push(`"${seq}" ${count} -> ${after.get(seq) ?? 0}`);
+    const before = hiddenWords(source);
+    const after = hiddenWords(merged);
+    // An edit can hide text itself: a definition that was part of raw HTML, say.
+    const byEdit = hiddenWords(edited);
+    for (const word of new Set([...before.keys(), ...after.keys()])) {
+      const [was, is] = [before.get(word) ?? 0, after.get(word) ?? 0];
+      if (is < was || is > Math.max(was, byEdit.get(word) ?? 0)) {
+        problems.push(`hidden "${word}" ${was} -> ${is}`);
       }
     }
-    // Directives the editor cannot load are not on screen, but stay in the file.
-    const panels = (s: string): number => s.split(":::panel").length - 1;
-    // Without a blank line before it, one can be part of a raw HTML block on screen.
-    if (!touched.includes(":::panel") && panels(merged) !== panels(source)) {
-      problems.push(`panels ${panels(source)} -> ${panels(merged)}`);
-    }
+    if (source.startsWith("\uFEFF") !== merged.startsWith("\uFEFF")) problems.push("lost BOM");
     if (source.includes("\r\n") && eol === "\r\n" && /(^|[^\r])\n/.test(merged))
       problems.push("lost CRLF");
     if (eol === "\n" && merged.includes("\r")) problems.push("gained CR");
@@ -246,6 +274,6 @@ test(`merged text = the document on screen, for ${RUNS} random documents and edi
   if (env?.MERGE_FUZZ_RUNS) {
     console.info(`cases ${cases}, failures ${failures.length}, same as edited ${fallbacks}`);
   }
-  expect(cases).toBeGreaterThan(RUNS * 0.8);
+  expect(cases).toBeGreaterThan(RUNS * 0.7);
   expect(failures.length, failures.slice(0, 8).join("\n\n")).toBe(0);
 }, 120_000);

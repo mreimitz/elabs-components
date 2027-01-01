@@ -117,6 +117,11 @@ export interface MarkdownWorkspaceProps extends Omit<
   HTMLAttributes<HTMLDivElement>,
   "onChange" | "defaultValue"
 > {
+  /**
+   * The markdown, controlled. A value that is not an echo of `onChange` is loaded
+   * into the WYSIWYG editor. Text typed right before is sent to `onChange` first,
+   * so a host that stores every `onChange` ends up with the typed text.
+   */
   value?: string;
   defaultValue?: string;
   onChange?: (markdown: string) => void;
@@ -476,7 +481,7 @@ export const MarkdownWorkspace = forwardRef<MarkdownWorkspaceHandle, MarkdownWor
     const onWysiwygChange = (emitted: string) => {
       const loaded = wysiwygRef.current?.loaded();
       const next = loaded
-        ? mergeNormalizedEdit(loaded.source, loaded.serialized, emitted)
+        ? mergeNormalizedEdit(loaded.source, loaded.serialized, emitted, loaded.unloaded)
         : emitted;
       if (next === lastKnown.current) return; // e.g. a replaced document coming back
       lastKnown.current = next;
@@ -499,9 +504,11 @@ export const MarkdownWorkspace = forwardRef<MarkdownWorkspaceHandle, MarkdownWor
       const echo = unechoed.current.indexOf(markdown);
       unechoed.current = unechoed.current.slice(echo + 1);
       if (echo >= 0) return;
+      // Reports an edit that is still pending first; if the host answers with it,
+      // that is a new value and gets loaded in turn.
+      wysiwygRef.current?.load(markdown);
       unechoed.current = [];
       lastKnown.current = markdown;
-      wysiwygRef.current?.load(markdown);
     }, [activeMode, markdown]);
 
     /* ---------------- focus writing (Ulysses Phase A, wysiwyg) ---------------- */

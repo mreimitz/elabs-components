@@ -22,14 +22,20 @@
  * underline landing under a paragraph), the blocks there fall back to the
  * editor's spelling; if that does not settle it, `edited` is returned.
  *
+ * HIDDEN source is text the editor does not show: link definitions, and nodes it
+ * failed to build. The editor reports the latter as `unloaded` ranges, because
+ * nothing in `baseline` tells them apart from a node that was merely respelled.
+ *
  * Guarantees:
  * - no user edit (`baseline === edited`) → returns `original` byte-exact;
  * - no normalization drift (`original === baseline`) → returns `edited`;
  * - an untouched block keeps its original bytes, line endings included;
  * - an edited block is locally normalized, in the file's own line endings;
- * - source the editor cannot show (link definitions, a block it fails to load)
- *   is kept;
- * - oversized inputs (> {@link MAX_DIFF_LINES}) fall back to `edited`.
+ * - hidden source is never deleted: it keeps its place, or moves right behind the
+ *   block it was part of when that block is edited or removed;
+ * - a byte order mark stays at the start of the file;
+ * - oversized inputs (> {@link MAX_DIFF_LINES}) fall back to `edited`, with the
+ *   hidden source at the end.
  */
 import type { Root } from "mdast";
 import { directiveFromMarkdown } from "mdast-util-directive";
@@ -73,11 +79,19 @@ interface MdNode {
 
 /* ---------------------------------- units --------------------------------- */
 
-interface NestedDirective {
+/** Character offsets, `[start, end)`. */
+export interface SourceRange {
+  start: number;
+  end: number;
+}
+
+/** Hidden source inside a block the editor does show. */
+interface HiddenSource {
   key: string;
-  name: string;
-  text: string;
+  type: string;
   source: string;
+  /** What `source` parses to when it stands on its own. */
+  units: string[];
 }
 
 /** A run of whole lines, `[start, end)`: a top-level block, or a single line. */
@@ -88,8 +102,12 @@ interface Unit {
   text: string;
   start: number;
   end: number;
-  /** Directives inside this block, which the editor may fail to load one by one. */
-  nested?: NestedDirective[];
+  node?: MdNode;
+  /** The editor does not show this block. */
+  isHidden?: boolean;
+  /** `text` without `nested`: what the editor shows of this block. */
+  shownText?: string;
+  nested?: HiddenSource[];
 }
 
 /** Lines (each with its own ending) cut into units; what lies between is a gap. */
@@ -144,31 +162,25 @@ function contentKey(node: MdNode, definitions: Map<string, MdNode>): string {
   return `${key}}`;
 }
 
-function plainText(node: MdNode): string {
-  return (node.value ?? "") + (node.children ?? []).map(plainText).join("");
+/** Bare text. A `<br>` does not count: the editor drops it. */
+function plainText(node: MdNode, skip?: (node: MdNode) => boolean): string {
+  if (skip?.(node)) return "";
+  const own = node.type === "html" ? node.value!.replace(/<br\s*\/?>/gi, "") : node.value;
+  return (own ?? "") + (node.children ?? []).map((child) => plainText(child, skip)).join("");
 }
 
-/** The container directives below `block`, cut loose from its indentation or quote marks. */
-function nestedDirectives(
-  block: MdNode,
-  source: string,
-  definitions: Map<string, MdNode>,
-): NestedDirective[] {
-  const found: NestedDirective[] = [];
-  visit(block as Root, "containerDirective", (node) => {
-    const directiveNode = node as MdNode;
-    if (directiveNode === block) return;
-    const { start, end } = directiveNode.position!;
-    found.push({
-      key: contentKey(directiveNode, definitions),
-      name: directiveNode.name ?? "",
-      text: plainText(directiveNode).replace(/\s+/g, ""),
-      source: splitLines(source.slice(start.offset, end.offset))
-        .map((line, i) => (i === 0 ? line : line.slice(leadLength(line, start.column - 1))))
-        .join(""),
-    });
-  });
-  return found;
+/** The source of `node`, cut loose from the indentation or quote marks around it. */
+function looseSource(node: MdNode, source: string): string {
+  const { start, end } = node.position!;
+  const lines = splitLines(source.slice(start.offset, end.offset)).map((line, i) =>
+    i === 0 ? line : line.slice(leadLength(line, start.column - 1)),
+  );
+  // A container closed only by the end of its parent needs a fence of its own.
+  const fence = node.type === "containerDirective" ? /^:+/.exec(lines[0]!)?.[0] : undefined;
+  const last = lines.at(-1)!.trim();
+  const closed = lines.length > 1 && /^:{3,}$/.test(last) && last.length >= (fence?.length ?? 0);
+  if (!fence || closed) return lines.join("");
+  return `${lines.join("").trimEnd()}${dominantEol(source)}${fence}`;
 }
 
 /** Up to `width` characters of indentation and quote marks at the start of `line`. */
@@ -176,31 +188,74 @@ const leadLength = (line: string, width: number): number =>
   Math.min(width, line.length - line.replace(/^[ \t>]+/, "").length);
 
 interface MarkdownDoc extends Doc {
+  definitions: Map<string, MdNode>;
   /** Source of every link definition, wherever it sits. */
-  definitions: string;
+  definitionSource: string;
+}
+
+interface ReadOptions {
+  /** Link definitions of the original, which the editor's own text lacks. */
+  definitionSource?: string;
+  /** Nodes the editor failed to build. */
+  unloaded?: readonly SourceRange[];
 }
 
 /** Cut markdown into top-level blocks. */
-function readBlocks(source: string): MarkdownDoc {
-  const tree = processor.parse(source) as Root;
+function readBlocks(source: string, options: ReadOptions = {}): MarkdownDoc {
+  const { definitionSource: extra = "", unloaded = [] } = options;
+  let blocks = (processor.parse(extra ? `${source}\n\n${extra}` : source) as MdNode).children!;
   const definitions = new Map<string, MdNode>();
   let definitionSource = "";
-  visit(tree, "definition", (node) => {
+  const root: MdNode = { type: "root", children: blocks };
+  visit(root as Root, "definition", (node) => {
     const def = node as MdNode;
     if (!definitions.has(def.identifier ?? "")) definitions.set(def.identifier ?? "", def);
-    const { start, end } = def.position!;
-    definitionSource += `${source.slice(start.offset, end.offset)}\n`;
+    if (!extra) definitionSource += `${looseSource(def, source)}\n`;
   });
+  if (extra) {
+    const own = blocks.filter((node) => node.position!.start.offset! < source.length);
+    // An unclosed block at the end of `source` took the definitions in.
+    if (own.length === blocks.length) return readBlocks(source, { unloaded });
+    blocks = own;
+  }
+
+  const isHidden = (node: MdNode): boolean => {
+    if (node.type === "definition") return true;
+    if (unloaded.length === 0 || !node.position) return false;
+    const { start, end } = node.position;
+    return unloaded.some((range) => range.start <= start.offset! && end.offset! <= range.end);
+  };
+  const nestedIn = (node: MdNode): HiddenSource[] =>
+    (node.children ?? []).flatMap((child) => {
+      if (!isHidden(child)) return nestedIn(child);
+      const loose = looseSource(child, source);
+      return {
+        key: contentKey(child, definitions),
+        type: child.type,
+        source: loose,
+        units: readBlocks(loose, { definitionSource }).units.map((unit) => unit.key),
+      };
+    });
+
   return {
     lines: splitLines(source),
-    definitions: definitionSource,
-    units: (tree.children as MdNode[]).map((node) => ({
-      key: contentKey(node, definitions),
-      text: `${node.type}${node.type === "containerDirective" ? `/${node.name}` : ""}:${plainText(node).replace(/\s+/g, "")}`,
-      start: node.position!.start.line - 1,
-      end: node.position!.end.line,
-      nested: nestedDirectives(node, source, definitions),
-    })),
+    definitions,
+    definitionSource,
+    units: blocks.map((node) => {
+      const type = `${node.type}${node.type === "containerDirective" ? `/${node.name}` : ""}:`;
+      const nested = isHidden(node) ? [] : nestedIn(node);
+      const text = type + plainText(node).replace(/\s+/g, "");
+      return {
+        key: contentKey(node, definitions),
+        text,
+        shownText: nested.length > 0 ? type + plainText(node, isHidden).replace(/\s+/g, "") : text,
+        start: node.position!.start.line - 1,
+        end: node.position!.end.line,
+        node,
+        isHidden: isHidden(node),
+        nested,
+      };
+    }),
   };
 }
 
@@ -251,13 +306,14 @@ function matchUnits(
   as: number[],
   bs: number[],
   by: "key" | "text",
+  aBy: "key" | "text" | "shownText" = by,
 ): { pairs: [number, number][]; rest: [number[], number[]][] } {
   const pairs: [number, number][] = [];
   const rest: [number[], number[]][] = [];
   let i = 0;
   let j = 0;
   const found = matchRuns(
-    as.map((x) => a[x]![by]),
+    as.map((x) => a[x]![aBy]!),
     bs.map((x) => b[x]![by]),
   );
   for (const [x, y] of [...found, [as.length, bs.length] as const]) {
@@ -270,18 +326,7 @@ function matchUnits(
 }
 
 const typeOf = (u: Unit): string => u.text.slice(0, u.text.indexOf(":"));
-const bareText = (u: Unit): string => u.text.slice(u.text.indexOf(":") + 1);
-
-/** Can `b` be what the editor made of the container `o`, less some of its content? */
-function isSameContainer(o: Unit, b: Unit): boolean {
-  if (typeOf(o) !== typeOf(b) || !typeOf(o).startsWith("containerDirective")) return false;
-  let at = 0;
-  for (const char of bareText(b)) {
-    at = bareText(o).indexOf(char, at) + 1;
-    if (at === 0) return false;
-  }
-  return true;
-}
+const bareText = (text: string): string => text.slice(text.indexOf(":") + 1);
 
 /**
  * Pair the original's blocks with the baseline's. `hidden` lists the original
@@ -289,44 +334,34 @@ function isSameContainer(o: Unit, b: Unit): boolean {
  */
 function alignBaseline(o: Unit[], b: Unit[]): { oOf: Map<number, number>; hidden: Set<number> } {
   const oOf = new Map<number, number>();
-  const hidden = new Set<number>();
-  const byKey = matchUnits(o, b, [...o.keys()], [...b.keys()], "key");
-  for (const [x, y] of byKey.pairs) oOf.set(y, x);
-  for (const [os, bs] of byKey.rest) {
-    const byText = matchUnits(o, b, os, bs, "text");
-    for (const [x, y] of byText.pairs) oOf.set(y, x);
-    for (const [osAll, bsAll] of byText.rest) {
-      const osLeft = [...osAll];
-      const bsLeft = [...bsAll];
-      if (osLeft.length !== bsLeft.length) {
-        let next = 0;
-        for (const x of osAll) {
-          const at = bsAll.findIndex((y, i) => i >= next && isSameContainer(o[x]!, b[y]!));
-          if (at < 0) continue;
-          const y = bsAll[at]!;
-          oOf.set(y, x);
-          osLeft.splice(osLeft.indexOf(x), 1);
-          bsLeft.splice(bsLeft.indexOf(y), 1);
-          next = at + 1;
-        }
-      }
-      const shown = osLeft.filter((x) => typeOf(o[x]!) !== "definition" && bsLeft.length > 0);
-      for (const x of osLeft) if (!shown.includes(x)) hidden.add(x);
-      if (
-        shown.length === bsLeft.length &&
-        shown.every((x, i) => typeOf(o[x]!) === typeOf(b[bsLeft[i]!]!))
-      ) {
-        shown.forEach((x, i) => oOf.set(bsLeft[i]!, x));
-        continue;
-      }
-      // The baseline carries this content in blocks of another shape, unless
-      // it shares no text with them (a block that failed to load).
-      const texts = bsLeft.map((y) => bareText(b[y]!)).filter(Boolean);
-      for (const x of shown) {
-        const own = bareText(o[x]!);
-        const carried = texts.join("").includes(own) || texts.some((text) => own.includes(text));
-        if (!carried) hidden.add(x);
-      }
+  const hidden = new Set([...o.keys()].filter((i) => o[i]!.isHidden));
+  let rest: [number[], number[]][] = [[[...o.keys()].filter((i) => !hidden.has(i)), [...b.keys()]]];
+  // The editor writes an untouched directive with everything in it, other
+  // containers without what it could not load: hence both texts.
+  for (const [by, aBy] of [
+    ["key", "key"],
+    ["text", "text"],
+    ["text", "shownText"],
+  ] as const) {
+    rest = rest.flatMap(([os, bs]) => {
+      const found = matchUnits(o, b, os, bs, by, aBy);
+      for (const [x, y] of found.pairs) oOf.set(y, x);
+      return found.rest;
+    });
+  }
+  for (const [os, bs] of rest) {
+    if (os.length === bs.length && os.every((x, i) => typeOf(o[x]!) === typeOf(b[bs[i]!]!))) {
+      os.forEach((x, i) => oOf.set(bs[i]!, x));
+      continue;
+    }
+    // The baseline carries this content in blocks of another shape, unless it
+    // shares no text with them (a lone `<br>`, which the editor drops).
+    const texts = bs.map((y) => bareText(b[y]!.text)).filter(Boolean);
+    for (const x of os) {
+      const own = bareText(o[x]!.shownText!);
+      const carried =
+        own !== "" && (texts.join("").includes(own) || texts.some((text) => own.includes(text)));
+      if (!carried) hidden.add(x);
     }
   }
   return { oOf, hidden };
@@ -385,22 +420,21 @@ interface WeaveInput {
   eol: string;
   /** Edited units to write exactly as the editor did, set apart by blank lines. */
   plain: Set<number>;
-  /** The same for an original unit that is gone from the edited document. */
-  orphans?: Map<number, NestedDirective[]>;
-  /** Directives inside an original unit that the editor dropped from it. */
-  dropped?: (oIndex: number, bIndex: number) => NestedDirective[];
+  /** Hidden source inside original units that no edited unit brings along. */
+  lost?: Map<number, HiddenSource[]>;
   /** Spelling of a changed unit (default: the editor's). */
   respell?: (nIndex: number, oIndex: number, bIndex: number) => string[] | null;
 }
 
 /** Write every edited unit once, in the original's spelling and spacing where it has one. */
 function weave(input: WeaveInput): { text: string; expected: Expected[] } {
-  const { n, oOf, from, hidden, eol, plain, respell, dropped, orphans } = input;
+  const { n, oOf, from, hidden, eol, plain, respell, lost } = input;
   // Number the original's units without the hidden ones: those are gap content.
   const shown = [...input.o.units.keys()].filter((i) => !hidden.has(i));
   const slotOf = new Map(shown.map((unit, slot) => [unit, slot]));
   const o: Doc = { lines: input.o.lines, units: shown.map((i) => input.o.units[i]!) };
   const hiddenIn: number[][] = Array.from({ length: shown.length + 1 }, () => []);
+  const written = new Set(oOf.values());
   let slot = 0;
   for (const i of input.o.units.keys()) {
     if (hidden.has(i)) hiddenIn[slot]!.push(i);
@@ -428,17 +462,18 @@ function weave(input: WeaveInput): { text: string; expected: Expected[] } {
   };
   /** Hidden source whose surroundings changed still gets written, up to gap `last`. */
   let nextGap = 0;
-  const putNested = (directives: NestedDirective[]): void => {
-    for (const { key, source } of directives) {
+  const putNested = (sources: HiddenSource[]): void => {
+    for (const { source, units } of sources) {
       putBlankLine();
       put(splitLines(source));
-      expected.push({ key, n: null });
+      for (const key of units) expected.push({ key, n: null });
     }
-    if (directives.length > 0) putBlankLine();
+    if (sources.length > 0) putBlankLine();
   };
   const flushHidden = (last: number): void => {
     for (; nextGap <= last; nextGap++) {
-      if (nextGap > 0) putNested(orphans?.get(shown[nextGap - 1]!) ?? []);
+      const removed = shown[nextGap - 1];
+      if (removed !== undefined && !written.has(removed)) putNested(lost?.get(removed) ?? []);
       if (hiddenIn[nextGap]!.length === 0) continue;
       const lines = gapLines(o, nextGap);
       while (lines.length > 0 && isBlank(lines[0]!)) lines.shift();
@@ -471,20 +506,20 @@ function weave(input: WeaveInput): { text: string; expected: Expected[] } {
       if (loose) putBlankLine();
     }
 
-    const written = unitLines(n, i).map((line) => toEol(line, eol));
+    const asEdited = unitLines(n, i).map((line) => toEol(line, eol));
     if (at !== null && source!.how !== "changed" && !plain.has(i)) {
       put(unitLines(o, at));
       expected.push({ key: o.units[at]!.key, n: i });
     } else {
       const respelled = at !== null && !plain.has(i) ? respell?.(i, oIndex!, source!.b) : null;
-      put(respelled ?? written);
+      put(respelled ?? asEdited);
       if (at !== null) keepEnding(unitLines(o, at).at(-1)!);
       expected.push({ key: unit.key, n: i });
       // The new spelling lacks what the editor could not load inside the
       // original block; keep that source right behind it.
-      const lost = at === null ? [] : (dropped?.(oIndex!, source!.b) ?? []);
-      putNested(lost);
-      if (lost.length > 0) {
+      const behind = (at !== null && lost?.get(oIndex!)) || [];
+      putNested(behind);
+      if (behind.length > 0) {
         previous = null;
         return;
       }
@@ -515,6 +550,7 @@ function weave(input: WeaveInput): { text: string; expected: Expected[] } {
 interface Alignment {
   original: string;
   baseline: string;
+  unloaded: readonly SourceRange[];
   o: MarkdownDoc;
   b: MarkdownDoc;
   oOf: Map<number, number>;
@@ -524,56 +560,142 @@ interface Alignment {
 /** The last alignment: `original` and `baseline` stay the same for a whole editing session. */
 let lastAlignment: Alignment | null = null;
 
-function alignmentFor(original: string, baseline: string): Alignment {
-  if (lastAlignment?.original === original && lastAlignment.baseline === baseline) {
+function alignmentFor(
+  original: string,
+  baseline: string,
+  unloaded: readonly SourceRange[],
+): Alignment {
+  if (
+    lastAlignment?.original === original &&
+    lastAlignment.baseline === baseline &&
+    lastAlignment.unloaded === unloaded
+  ) {
     return lastAlignment;
   }
-  const o = readBlocks(original);
-  const b = readBlocks(baseline);
-  lastAlignment = { original, baseline, o, b, ...alignBaseline(o.units, b.units) };
+  const o = readBlocks(original, { unloaded });
+  const b = readBlocks(baseline, { definitionSource: o.definitionSource });
+  lastAlignment = { original, baseline, unloaded, o, b, ...alignBaseline(o.units, b.units) };
   return lastAlignment;
 }
 
-/** Directives inside `o` that its baseline block does not have, outermost only. */
-function droppedDirectives(o: Unit, b: Unit): NestedDirective[] {
-  const dropped: NestedDirective[] = [];
-  const inO = o.nested ?? [];
-  for (const name of new Set(inO.map((d) => d.name))) {
-    const loaded = (b.nested ?? []).filter((d) => d.name === name).map((d) => d.text);
-    const own = inO.filter((d) => d.name === name);
-    const missing = own.length - loaded.length;
-    if (missing <= 0) continue;
-    const unmatched = own.filter((d) => {
-      const at = loaded.indexOf(d.text);
-      if (at >= 0) loaded.splice(at, 1);
-      return at < 0;
-    });
-    // Inner ones come last: a directive that lost its inside is still there.
-    dropped.push(...unmatched.slice(-missing));
+/**
+ * The hidden source of every original unit in `sources` that is not among the
+ * edited units `inN`. A unit's own counterpart (`nOf`) is searched first.
+ */
+function findLost(
+  sources: Map<number, HiddenSource[]>,
+  n: MarkdownDoc,
+  inN: number[],
+  nOf: Map<number, number>,
+): Map<number, HiddenSource[]> {
+  const lost = new Map<number, HiddenSource[]>();
+  if (sources.size === 0) return lost;
+  const wanted = [...sources.values()].flat();
+  const types = new Set(wanted.map((hidden) => hidden.type));
+  const keys = new Set(wanted.map((hidden) => hidden.key));
+  const keysIn = (node: MdNode): string[] => {
+    const own = types.has(node.type) ? contentKey(node, n.definitions) : "";
+    return keys.has(own) ? [own] : (node.children ?? []).flatMap(keysIn);
+  };
+  const present = new Map(inN.map((i) => [i, keysIn(n.units[i]!.node!)]));
+  const take = (from: string[] | undefined, key: string): boolean => {
+    const at = from?.indexOf(key) ?? -1;
+    if (at >= 0) from!.splice(at, 1);
+    return at >= 0;
+  };
+  for (const [oIndex, hidden] of sources) {
+    const own = present.get(nOf.get(oIndex) ?? -1);
+    lost.set(
+      oIndex,
+      hidden.filter(({ key }) => !take(own, key)),
+    );
   }
-  return dropped.filter((d) => !dropped.some((x) => x !== d && x.source.includes(d.source)));
+  for (const [oIndex, hidden] of lost) {
+    lost.set(
+      oIndex,
+      hidden.filter(({ key }) => ![...present.values()].some((from) => take(from, key))),
+    );
+  }
+  return lost;
+}
+
+/** `edited` as it is, followed by all hidden source that is not in it. */
+function appendHidden(o: MarkdownDoc, hidden: Set<number>, edited: string, eol: string): string {
+  const sources = new Map<number, HiddenSource[]>();
+  o.units.forEach((unit, i) => {
+    if (hidden.has(i)) {
+      const { key, node } = unit;
+      const source = unitLines(o, i).join("").trimEnd();
+      sources.set(i, [{ key, type: node!.type, source, units: [key] }]);
+    } else if (unit.nested!.length > 0) sources.set(i, unit.nested!);
+  });
+  const text = toEol(edited, eol);
+  if (sources.size === 0) return text;
+  const n = readBlocks(edited, { definitionSource: o.definitionSource });
+  const lost = [...findLost(sources, n, [...n.units.keys()], new Map()).values()].flat();
+  if (lost.length === 0) return text;
+  return (
+    [text.trimEnd(), ...lost.map(({ source }) => source)].filter(Boolean).join(eol + eol) + eol
+  );
 }
 
 /** How often the merge may give up original spelling around a clash before it gives up. */
 const MAX_REPAIRS = 6;
 
+/** The original, read once per editing session of an oversized document. */
+let lastOversized: {
+  original: string;
+  unloaded: readonly SourceRange[];
+  o: MarkdownDoc;
+} | null = null;
+
+const NONE: readonly SourceRange[] = [];
+
+/** Split off a byte order mark, which the parser would not count in its offsets. */
+export function splitBom(markdown: string): { bom: string; text: string } {
+  const bom = markdown.startsWith("\uFEFF") ? "\uFEFF" : "";
+  return { bom, text: markdown.slice(bom.length) };
+}
+
 /**
  * Merge a WYSIWYG serialization back onto the original source, keeping
- * original bytes for everything the user didn't touch.
+ * original bytes for everything the user didn't touch. `unloaded` are the ranges
+ * of `original` (not counting a byte order mark) that the editor failed to show.
  */
-export function mergeNormalizedEdit(original: string, baseline: string, edited: string): string {
+export function mergeNormalizedEdit(
+  original: string,
+  baseline: string,
+  edited: string,
+  unloaded: readonly SourceRange[] = NONE,
+): string {
   if (baseline === edited) return original;
-  if (original === baseline) return edited;
+  const { bom, text } = splitBom(original);
+  return bom + mergeText(text, splitBom(baseline).text, splitBom(edited).text, unloaded);
+}
+
+function mergeText(
+  original: string,
+  baseline: string,
+  edited: string,
+  unloaded: readonly SourceRange[],
+): string {
+  // `]:` may be a link definition inside a directive, which goes with its text.
+  if (original === baseline && unloaded.length === 0 && !original.includes("]:")) return edited;
 
   const eol = dominantEol(original);
-  const fallback = toEol(edited, eol);
   if ([original, baseline, edited].some((s) => splitLines(s).length > MAX_DIFF_LINES)) {
-    return fallback;
+    if (lastOversized?.original !== original || lastOversized.unloaded !== unloaded) {
+      lastOversized = { original, unloaded, o: readBlocks(original, { unloaded }) };
+    }
+    const { o } = lastOversized;
+    const hidden = new Set([...o.units.keys()].filter((i) => o.units[i]!.isHidden));
+    return appendHidden(o, hidden, edited, eol);
   }
 
-  const { o, b, oOf: oOfBaseline, hidden } = alignmentFor(original, baseline);
-  if (o.units.length === 0) return fallback;
-  const n = readBlocks(edited);
+  const { o, b, oOf: oOfBaseline, hidden } = alignmentFor(original, baseline, unloaded);
+  if (o.units.length === 0) return toEol(edited, eol);
+  const { definitionSource } = o;
+  const n = readBlocks(edited, { definitionSource });
   const from = traceEdit(b.units, n.units);
   const oOf = new Map<number, number>();
   for (const [i, source] of from) {
@@ -610,10 +732,8 @@ export function mergeNormalizedEdit(original: string, baseline: string, edited: 
       plain: new Set(),
     });
     // Only if it still reads as the block the user made.
-    const [first, ...others] = readBlocks(`${text}\n\n${o.definitions}`).units;
-    const fits =
-      first?.key === n.units[i]!.key && others.every((unit) => typeOf(unit) === "definition");
-    return fits ? splitLines(text) : null;
+    const { units } = readBlocks(text, { definitionSource });
+    return units.length === 1 && units[0]!.key === n.units[i]!.key ? splitLines(text) : null;
   };
   const respelled = new Map<number, string[] | null>();
   const respellOnce = (i: number, oIndex: number, bIndex: number): string[] | null => {
@@ -621,16 +741,23 @@ export function mergeNormalizedEdit(original: string, baseline: string, edited: 
     return respelled.get(i)!;
   };
 
-  const dropped = (oIndex: number, bIndex: number) =>
-    droppedDirectives(o.units[oIndex]!, b.units[bIndex]!);
-
-  const orphans = new Map<number, NestedDirective[]>();
-  const written = new Set([...from.values()].map((source) => source.b));
-  for (const [bIndex, oIndex] of oOfBaseline) {
-    if (!written.has(bIndex)) orphans.set(oIndex, dropped(oIndex, bIndex));
-  }
+  const nested = new Map<number, HiddenSource[]>();
+  o.units.forEach((unit, i) => {
+    if (!hidden.has(i) && unit.nested!.length > 0) nested.set(i, unit.nested!);
+  });
+  const nOf = new Map([...oOf].map(([i, oIndex]) => [oIndex, i]));
+  /** Hidden source of the original units that are not written in their original spelling. */
+  const lostNow = (): Map<number, HiddenSource[]> => {
+    const asEdited = (i: number): boolean =>
+      !oOf.has(i) || from.get(i)!.how === "changed" || plain.has(i);
+    const open = [...nested].filter(([oIndex]) => asEdited(nOf.get(oIndex) ?? -1));
+    return findLost(new Map(open), n, [...n.units.keys()].filter(asEdited), nOf);
+  };
 
   const plain = new Set<number>();
+  // A `---` rule moved to the first line would open frontmatter.
+  const first = oOf.get(0);
+  if (first && unitLines(o, first)[0]!.startsWith("---")) plain.add(0);
   for (let repair = 0; repair <= MAX_REPAIRS; repair++) {
     // Last try: the editor's spelling throughout, plus the source it cannot show.
     if (repair === MAX_REPAIRS) for (const i of n.units.keys()) plain.add(i);
@@ -643,8 +770,7 @@ export function mergeNormalizedEdit(original: string, baseline: string, edited: 
       eol,
       plain,
       respell: respellOnce,
-      dropped,
-      orphans,
+      lost: lostNow(),
     });
     const { units } = readBlocks(text);
     let clash = 0;
@@ -657,5 +783,5 @@ export function mergeNormalizedEdit(original: string, baseline: string, edited: 
     }
     if (plain.size === before) repair = Math.max(repair, MAX_REPAIRS - 1);
   }
-  return fallback;
+  return appendHidden(o, hidden, edited, eol);
 }
