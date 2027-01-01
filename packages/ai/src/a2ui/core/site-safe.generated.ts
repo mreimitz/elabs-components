@@ -252,6 +252,30 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                       label: {
                         type: "text",
                       },
+                      tone: {
+                        type: "string",
+                        enum: [
+                          "negative",
+                          "neutral",
+                          "positive",
+                          "series-1",
+                          "series-10",
+                          "series-11",
+                          "series-12",
+                          "series-2",
+                          "series-3",
+                          "series-4",
+                          "series-5",
+                          "series-6",
+                          "series-7",
+                          "series-8",
+                          "series-9",
+                        ],
+                      },
+                      fillStyle: {
+                        type: "string",
+                        enum: ["hatch", "solid"],
+                      },
                       axis: {
                         type: "string",
                         enum: ["left", "right"],
@@ -2032,6 +2056,31 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                 },
               },
               requiredProperties: ["gestures"],
+            },
+            highlight: {
+              type: "object",
+              properties: {
+                series: {
+                  type: "array",
+                  items: {
+                    type: "text",
+                  },
+                },
+                categories: {
+                  type: "array",
+                  items: {
+                    type: "any",
+                    anyOf: [
+                      {
+                        type: "text",
+                      },
+                      {
+                        type: "number",
+                      },
+                    ],
+                  },
+                },
+              },
             },
             divergingCenter: {
               type: "text",

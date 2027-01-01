@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T10:48:12.546Z",
+  "generatedAt": "2027-01-01T15:12:03.445Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -15712,6 +15712,11 @@
           "module": "packages/charts/src/marks/index.ts"
         },
         {
+          "name": "CHART_TONES",
+          "kind": "value",
+          "module": "packages/charts/src/charts/chart-tone.ts"
+        },
+        {
           "name": "CHART_TYPES",
           "kind": "value",
           "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
@@ -17875,6 +17880,10 @@
           "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
         {
+          "name": "ChartSpecHighlight",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
           "name": "ChartSpecKind",
           "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
@@ -17917,6 +17926,10 @@
         {
           "name": "ChartTextAnnotation",
           "module": "packages/charts/src/charts/annotations/index.ts"
+        },
+        {
+          "name": "ChartTone",
+          "module": "packages/charts/src/charts/chart-tone.ts"
         },
         {
           "name": "ChartTooltipBoxProps",
@@ -20333,6 +20346,10 @@
           "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
         },
         {
+          "name": "isChartTone",
+          "module": "packages/charts/src/charts/chart-tone.ts"
+        },
+        {
           "name": "isChartType",
           "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
         },
@@ -20695,6 +20712,10 @@
         {
           "name": "resolveBulletDomain",
           "module": "packages/charts/src/charts/bullet-chart.tsx"
+        },
+        {
+          "name": "resolveChartTone",
+          "module": "packages/charts/src/charts/chart-tone.ts"
         },
         {
           "name": "resolveColorBy",
@@ -21222,6 +21243,13 @@
               "type": "SeriesSymbolsSpec",
               "description": "Placement/style wrapper over `showMarkers`/`markers` (RM-112) — same shape and resolution rule as `Line symbols` (shared helper, `resolveSeriesSymbols`): unset → no symbols; set without a `placement` on a series with more than 12 points → also no symbols (avoid symbols on a dense, regularly-sampled series); otherwise `placement` defaults `\"ends\"`, `style` defaults `\"hollow\"`. Setting this turns markers on regardless of `showMarkers`.",
               "kind": "object"
+            },
+            {
+              "name": "dimmed",
+              "optional": true,
+              "type": "boolean",
+              "description": "Draw this series as context around another one: it rests at a low opacity until the reader points at it or at its legend row. Its name label keeps full contrast. Default: `false`.",
+              "kind": "boolean"
             },
             {
               "name": "dashFromIndex",
@@ -22124,6 +22152,14 @@
               "type": "BarHighlightKey",
               "description": "Mark ONE bar as this series' \"hero\": it draws in `--chart-foreground` ink while every OTHER bar draws from `palette` instead of `fill` — lieflat's one-hero-bar-in-ink convention. A string/number is matched against the bar's category value; a function receives `(datum, index)`. Default: off (every bar draws `fill`).",
               "kind": "union"
+            },
+            {
+              "name": "highlightMode",
+              "optional": true,
+              "type": "\"ink\" | \"dim\"",
+              "description": "How `highlightKey` sets the hero apart. `\"ink\"` (default): the hero draws in `--chart-foreground` and the others from `palette`. `\"dim\"`: every bar keeps its own fill (and `fillStyle`), and the others step back to a low opacity — use it when the colour carries the series, as in a grouped or stacked chart. A function `highlightKey` that matches nothing dims the whole series.",
+              "defaultValue": "\"ink\"",
+              "kind": "enum"
             },
             {
               "name": "palette",
@@ -29307,6 +29343,13 @@
               "type": "ChartValueLabels",
               "description": "Automatic value labels (RM-110): `{ placement: \"first\" | \"last\" | \"all\" | \"peaks\", count?, outline?, matchColor?, format? }`. Placed with every other label through one collision pass — a label that cannot be placed is dropped and restated `sr-only`. `labelPeaks={n}` is the alias `{ placement: \"peaks\", count: n }` (exact, uncompacted numbers).",
               "kind": "object"
+            },
+            {
+              "name": "dimmed",
+              "optional": true,
+              "type": "boolean",
+              "description": "Draw this series as context around another one: it rests at a low opacity until the reader points at it or at its legend row. Its name label keeps full contrast. Default: `false`.",
+              "kind": "boolean"
             },
             {
               "name": "dashFromIndex",
