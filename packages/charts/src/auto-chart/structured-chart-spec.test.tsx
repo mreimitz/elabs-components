@@ -481,6 +481,31 @@ describe("validation", () => {
     },
   );
 
+  describe.each([SANKEY, NETWORK])("a colour of one's own on a $type", (spec) => {
+    it.each([
+      ["nodes", "color", "red"],
+      ["nodes", "tone", "positive"],
+      ["links", "color", "var(--chart-1)"],
+      ["links", "tone", "negative"],
+    ] as const)("is refused: %s, %s", (list, field, value) => {
+      const entries = (spec[list] as object[]).map((entry, i) =>
+        i === 1 ? { ...entry, [field]: value } : entry,
+      );
+      const result = problem({ ...spec, [list]: entries });
+      expect(result).toMatchObject({
+        ok: false,
+        path: `${list}[1].${field}`,
+        code: "invalid-value",
+      });
+      expect(result.message).toContain("refused");
+    });
+  });
+
+  it("leaves a tree row's own colour column alone: it is data", () => {
+    const data = TREE.data.map((row) => ({ ...row, color: "red", tone: "warm" }));
+    expect(validateChartSpec({ ...TREE, data })).toMatchObject({ ok: true, issues: [] });
+  });
+
   it("holds a parallel axis to the colour rules of every series", () => {
     const first = (fields: object) => ({
       ...PARALLEL,

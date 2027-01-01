@@ -421,6 +421,30 @@ function refusedSeriesColor(series: readonly unknown[]): SpecIssue | null {
 }
 
 /**
+ * The first node or link that brings a colour of its own, or `null`. Neither has a colour
+ * field: the theme colours them, and a network's colours follow `group`. `AutoChart` ignores
+ * such a field and still draws; here is where the author hears about it. A tree has no
+ * such check, because its rows are the host's own data.
+ */
+function refusedConnectionColor(spec: StructuredChartSpec): SpecIssue | null {
+  if (spec.type === "tree") return null;
+  const instead =
+    spec.type === "network" ? `use "group" on the nodes, or leave it out` : "leave it out";
+  for (const list of ["nodes", "links"] as const) {
+    for (const [i, entry] of (spec[list] as unknown as Record<string, unknown>[]).entries()) {
+      const field = ["color", "tone"].find((name) => entry[name] !== undefined);
+      if (!field) continue;
+      return issue(
+        `${list}[${i}].${field}`,
+        "invalid-value",
+        `"${field}" is refused: the theme colours the ${list} of a "${spec.type}" — ${instead}`,
+      );
+    }
+  }
+  return null;
+}
+
+/**
  * Validates an untrusted `ChartSpec` (an agent's tool-call JSON, a saved
  * dashboard tile). Never throws — even a garbage `data` array (bare values
  * instead of rows, a row whose getter throws) becomes an issue, never a
@@ -485,7 +509,8 @@ function validateChartSpecInner(spec: unknown): ValidationResult<AnyChartSpec> {
   if (isStructuredChartType(s.type)) {
     const structured = spec as StructuredChartSpec;
     const problem = structuredSpecIssue(structured);
-    if (problem) return { ok: false, issues: [...issues, problem] };
+    const refused = problem ?? refusedConnectionColor(structured);
+    if (refused) return { ok: false, issues: [...issues, refused] };
     if (s.highlight !== undefined) issues.push(highlightNotApplicable(structured.type));
     return { ok: true, value: structured, issues };
   }

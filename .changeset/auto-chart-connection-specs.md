@@ -12,9 +12,15 @@ whose series are the axes. All four must be named; the type is never guessed.
 `validateChartSpec` reports a link to a missing node, a duplicate id, or a loop in a sankey or a
 tree, and `AutoChart` draws its fallback for one instead of failing. Each of the three has a largest size
 (a sankey 200 nodes, a force network 100, a tree 1,000 rows); a larger one is reported as
-`too-large` and not drawn. Their drawing code loads on demand, so an app that never uses them does
-not ship it in its first load; `preloadStructuredCharts` fetches it early, for server HTML that
-never hydrates or a screen you know is next.
+`too-large` and not drawn. A `color` or `tone` on a sankey or network node or link is refused, since
+the theme colours them.
+
+Their drawing code loads on demand; `preloadStructuredCharts` fetches it early, for server HTML that
+never hydrates or a screen you know is next. What that saves depends on your bundler. With Vite, an
+app that never uses them does not ship their code in its first load. With esbuild and `splitting` it
+does: the first load of `AutoChart` grows from 303.7 to 351.3 KB gzip, and that of `SankeyChart`
+imported on its own from 27.0 to 64.7 KB, because esbuild keeps every module the package entry
+reaches.
 
 A missing value on a parallel axis is now a gap in the line, read out as “no value”. Before, a row
 missing any value was left out. Two rows with the same name each announce their own numbers. New
