@@ -1082,7 +1082,8 @@ export const chartFamilyCopy: Record<string, string> = {
 // The site frame: the registry's flagship app shell (nav rail, top bar, summoned dock).
 export const siteShellCopy = {
   product: "brand-ui",
-  org: "Component library",
+  latest: "Latest",
+  latestVersion: (version: string) => `Latest v${version}, release notes`,
   primaryNav: "Primary",
   groups: { explore: "Explore", components: "Components", more: "More" },
   nav: {
