@@ -8,3 +8,4 @@ The approved website blocks are now one list that an assistant can read. `brand-
 - A block's `guidance` can now have `rules` (how to compose it) and an `example`. Every approved block has both. They are words: no page becomes valid or invalid by them.
 - `defineSiteProfile` keeps `rules` and `example` of a host's own types. Those types are not in the file; a host merges them itself.
 - `brand-ui a2ui catalog <Type> --profile site-safe` prints them.
+- The `site-safe` profile is now version 1.0.1. Only its guidance changed, so pages stamped 1.0.0 stay valid and need no new stamp.

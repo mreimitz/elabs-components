@@ -71,8 +71,8 @@ const PROFILES: [string, A2uiCatalogSchema][] = [
   ["blocks that take a binding", DATA_PROFILE.components],
 ];
 
-const { profile, profileVersion } = SITE_SAFE_PROFILE;
-const ENVELOPE = { a2ui: "1", profile, profileVersion };
+/** The stamp of the first release, which every later version must still read. */
+const ENVELOPE = { a2ui: "1", profile: "site-safe", profileVersion: "1.0.0" };
 const page = (...children: unknown[]) => ({ ...ENVELOPE, root: { type: "Page", children } });
 const problems = (tree: unknown, catalog = SITE) =>
   validateA2uiSurface(tree, catalog).errors.map((e) => `${e.code}@${e.path}`);
@@ -449,7 +449,8 @@ describe("stampProfileVersion", () => {
   it("turns an unstamped tree into a valid one and leaves the input alone", () => {
     const tree = Object.freeze({ a2ui: "1", title: "T", root: { type: "Page" } });
     const stamped = stamp(tree);
-    expect(stamped).toEqual({ ...ENVELOPE, title: "T", root: { type: "Page" } });
+    const { profileVersion } = SITE_SAFE_PROFILE;
+    expect(stamped).toEqual({ ...ENVELOPE, profileVersion, title: "T", root: { type: "Page" } });
     expect(problems(stamped)).toEqual([]);
     expect(tree).toEqual({ a2ui: "1", title: "T", root: { type: "Page" } });
   });
