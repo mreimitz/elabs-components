@@ -16306,7 +16306,7 @@
       {
         "id": "charts-editing--stacked-areas",
         "name": "Stacked Areas",
-        "description": "Stacked and stream areas: a click selects the band that is painted there."
+        "description": "Stacked and stream areas: a click selects the band painted there, its edge line included."
       },
       {
         "id": "charts-editing--narrow-markers",

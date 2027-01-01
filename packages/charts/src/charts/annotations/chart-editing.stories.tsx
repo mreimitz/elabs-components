@@ -276,22 +276,27 @@ const STACK_ROWS = DAYS.slice(0, 12).map((day, i) => ({
   store: 30 + (i % 4),
 }));
 
-/** The painted middle of each band at the centre of the plot, in client pixels. */
-function bandCentres(root: HTMLElement) {
-  return [...root.querySelectorAll<SVGPathElement>("path[data-series-key]")].map((band) => {
+/** The middle of each band and its edge line, at the centre of the plot, in client pixels. */
+function bandPoints(root: HTMLElement) {
+  return [...root.querySelectorAll<SVGPathElement>("path[data-series-key]")].flatMap((band) => {
     const box = band.getBBox();
     const x = box.x + box.width / 2;
     const inside: number[] = [];
-    for (let y = box.y; y <= box.y + box.height; y += 1)
+    for (let y = box.y; y <= box.y + box.height; y += 0.1)
       if (band.isPointInFill(new DOMPoint(x, y))) inside.push(y);
-    const point = new DOMPoint(x, inside[Math.floor(inside.length / 2)]).matrixTransform(
-      band.getScreenCTM() as DOMMatrix,
-    );
-    return { key: band.dataset.seriesKey, x: point.x, y: point.y };
+    const matrix = band.getScreenCTM() as DOMMatrix;
+    const middle = new DOMPoint(x, inside[Math.floor(inside.length / 2)]).matrixTransform(matrix);
+    const edge = new DOMPoint(x, inside[0]).matrixTransform(matrix);
+    const key = band.dataset.seriesKey;
+    return [
+      { band, key, x: Math.round(middle.x), y: Math.round(middle.y) },
+      // The pixel row above the boundary: on the edge line, outside the band's fill.
+      { band, key, x: Math.round(edge.x), y: Math.floor(edge.y) },
+    ];
   });
 }
 
-/** Stacked and stream areas: a click selects the band that is painted there. */
+/** Stacked and stream areas: a click selects the band painted there, its edge line included. */
 export const StackedAreas: Story = {
   args: { annotations: [] },
   render: () => (
@@ -321,14 +326,16 @@ export const StackedAreas: Story = {
   ),
   play: async ({ canvasElement }) => {
     const log = within(canvasElement).getByTestId("log");
-    await waitFor(() => expect(bandCentres(canvasElement)).toHaveLength(4));
+    await waitFor(() => expect(bandPoints(canvasElement)).toHaveLength(8));
     const entries = () => log.textContent?.split(" | ").filter((e) => e.startsWith("part")) ?? [];
-    for (const [index, { key }] of bandCentres(canvasElement).entries()) {
+    for (const [index, { key }] of bandPoints(canvasElement).entries()) {
       const part = `part {"kind":"series","key":"${key}"}`;
       // A chart takes clicks once its entrance has finished.
       await waitFor(
         async () => {
-          const at = bandCentres(canvasElement)[index] as { x: number; y: number };
+          // `elementFromPoint` sees only what is inside the window.
+          bandPoints(canvasElement)[index]?.band.scrollIntoView({ block: "center" });
+          const at = bandPoints(canvasElement)[index] as { x: number; y: number };
           const count = entries().length;
           await fireEvent.click(document.elementFromPoint(at.x, at.y) as Element, {
             clientX: at.x,

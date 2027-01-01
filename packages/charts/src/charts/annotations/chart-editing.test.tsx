@@ -642,12 +642,17 @@ describe("without the callbacks", () => {
     cleanup();
     const { container } = render(still(callbacks));
     expect(stable(container.innerHTML)).toBe(stable(plain));
-    for (const el of container.querySelectorAll("svg, svg *, button")) {
+    // Not the icons of the frame's toolbar: a click on those exports or expands the chart.
+    const drawn = [...container.querySelectorAll("svg, svg *")].filter(
+      (el) => !el.closest("button"),
+    );
+    expect(drawn.length).toBeGreaterThan(5);
+    for (const el of drawn) {
       fireEvent.pointerDown(el, { button: 0, clientX: 300, clientY: 200, pointerId: 1 });
       fireEvent.pointerMove(el, { clientX: 340, clientY: 240, pointerId: 1 });
       fireEvent.pointerUp(el, { clientX: 340, clientY: 240, pointerId: 1 });
     }
-    for (const el of container.querySelectorAll("svg, svg *")) fireEvent.click(el);
+    for (const el of drawn) fireEvent.click(el);
     expect(callbacks.onAnnotationChange).not.toHaveBeenCalled();
     expect(callbacks.onPartSelect).not.toHaveBeenCalled();
   });

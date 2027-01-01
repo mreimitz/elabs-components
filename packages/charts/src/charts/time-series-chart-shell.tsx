@@ -151,6 +151,8 @@ import type { ChartValueFormat } from "./value-format";
 /** Stable empty array so a non-interactive chart never re-registers targets. */
 /** How near a line a click must land to select its series, in px (a 24px target). */
 const SERIES_HIT_RADIUS = 12;
+/** Half the width of a stacked band's edge line, in px (`Area`'s default `strokeWidth` is 2). */
+const STACK_EDGE_REACH = 1;
 
 function distanceToSegment(
   x: number,
@@ -1498,9 +1500,15 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
         // shape. The band's edge stroke lies over it, so the event target is not enough.
         const bands =
           containerRef.current?.querySelectorAll<SVGPathElement>("path[data-series-key]");
-        const point = typeof DOMPoint === "function" ? new DOMPoint(x, y) : undefined;
-        const hit = [...(bands ?? [])].find((band) => point && band.isPointInFill?.(point));
-        return hit?.getAttribute("data-series-key") ?? null;
+        if (!bands || typeof DOMPoint !== "function") return null;
+        // The edge line is centred on the band's boundary, so half of it lies outside the
+        // band: look just below the pointer first, then at it, then just above.
+        for (const dy of [STACK_EDGE_REACH, 0, -STACK_EDGE_REACH]) {
+          const point = new DOMPoint(x, y + dy);
+          const hit = [...bands].find((band) => band.isPointInFill?.(point));
+          if (hit) return hit.getAttribute("data-series-key");
+        }
+        return null;
       }
       let best: string | null = null;
       let bestDistance = SERIES_HIT_RADIUS;
