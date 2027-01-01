@@ -53,6 +53,19 @@ describe.each(["UTC", "America/Los_Angeles", "Pacific/Kiritimati"])("in %s", (zo
     expect(kit.toSpecWindow(near, true, undefined)).toEqual(WINDOW);
   });
 
+  // #676: 8 March is the day the clocks change in New York.
+  it.each([
+    ["America/New_York", "2026-03-08", "2026-03-08T05:00:00.000Z"],
+    ["America/New_York", "2026-03-09", "2026-03-09T04:00:00.000Z"],
+    ["Asia/Kolkata", "2026-03-08", "2026-03-07T18:30:00.000Z"],
+  ])("in a chart that prints %s, %s starts at midnight there", (timeZone, day, instant) => {
+    const stored: ChartSpecWindow = { kind: "time", from: day, to: "2026-03-20" };
+    const window = kit.toNavigatorWindow(stored, timeZone);
+    if (window?.kind !== "time") throw new Error("not a time window");
+    expect(window.start.toISOString()).toBe(instant);
+    expect(kit.toSpecWindow(window, false, stored, timeZone)).toEqual(stored);
+  });
+
   it("data with a time of day goes out as instants, two edges on one day too", () => {
     const start = new Date("2026-03-05T06:00:00.000Z");
     const end = new Date("2026-03-05T07:00:00.000Z");

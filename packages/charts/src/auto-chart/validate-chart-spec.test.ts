@@ -819,6 +819,60 @@ describe("validateChartSpec — view (#678)", () => {
       "view.highlight not-applicable",
     );
   });
+
+  it("reports the window and the highlight apart where a type reads only one (#679)", () => {
+    const { heatmap, waterfall, pie } = CHART_TYPE_FIXTURES;
+    const noWindow = "view.window not-applicable";
+    expect(found(heatmap, { ...rows(0, 2) })).toEqual([true, noWindow]);
+    expect(found(waterfall, { ...rows(0, 2), highlight: { series: ["x"] } })).toEqual([
+      true,
+      noWindow,
+      "view.highlight.series not-applicable",
+    ]);
+    expect(found(waterfall, { highlight: { categories: ["Nowhere"] } })).toEqual([
+      true,
+      "view.highlight.categories[0] unknown-category",
+    ]);
+    const data = [
+      { x: "a", v: 1, region: "N" },
+      { x: "b", v: 2, region: "S" },
+    ];
+    const panels = { ...pie, data, x: "x", series: ["v"], facet: { by: "region" } };
+    expect(found(panels, { highlight: { panels: ["N"] } })).toEqual([true]);
+    expect(found(panels, { ...rows(0, 1), highlight: { panels: ["E"] } })).toEqual([
+      true,
+      noWindow,
+      "view.highlight.panels[0] unknown-panel",
+    ]);
+    expect(found(bar, { highlight: { panels: ["N"] } })).toEqual([
+      true,
+      "view.highlight.panels not-applicable",
+    ]);
+  });
+
+  it("measures a window of rows against the panels, not the whole table", () => {
+    const data = ["N", "S"].flatMap((region) =>
+      ["a", "b", "c"].map((name, v) => ({ name, v, region })),
+    );
+    const spec = { type: "bar", x: "name", series: ["v"], data, facet: { by: "region" } };
+    expect(found(spec, rows(1, 3))).toEqual([true]);
+    expect(found(spec, rows(4, 6))).toEqual([true, "view.window outside-data"]);
+    expect(found({ ...spec, facet: undefined }, rows(4, 6))).toEqual([true]);
+  });
+
+  it("reads a day in the time zone of the chart (#676)", () => {
+    const data = [5, 8, 11].map((hour) => ({
+      on: new Date(Date.UTC(2026, 0, 2, hour)).toISOString(),
+      v: hour,
+    }));
+    const spec = { ...line, data, dateFormat: { hour: "numeric", timeZone: "America/New_York" } };
+    // 2 January starts at 05:00 UTC there, so the day before ends where the data starts.
+    expect(found(spec, time("2026-01-01", "2026-01-02"))).toEqual([
+      true,
+      "view.window outside-data",
+    ]);
+    expect(found(spec, time("2026-01-02", "2026-01-03"))).toEqual([true]);
+  });
 });
 
 describe("validateChartSpec — kindKey (#679)", () => {

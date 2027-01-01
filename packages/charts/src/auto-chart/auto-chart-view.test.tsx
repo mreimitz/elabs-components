@@ -554,3 +554,161 @@ describe("onViewChange", () => {
     expect(tweens.held).toHaveLength(2);
   });
 });
+
+describe("with the other spec options", () => {
+  const said = (container: HTMLElement) => statuses(container).join("|");
+  const cells = ["Q1", "Q2", "Q3"].flatMap((quarter, i) =>
+    ["West", "East"].map((region, k) => ({ quarter, region, sales: i * 2 + k })),
+  );
+  const HEATMAP: ChartSpec = {
+    type: "heatmap",
+    title: "T",
+    data: cells,
+    x: "quarter",
+    y2: "region",
+    series: ["sales"],
+  };
+  const WATERFALL: ChartSpec = {
+    type: "waterfall",
+    title: "T",
+    x: "item",
+    series: ["amount"],
+    data: [
+      { item: "Opening", amount: 100 },
+      { item: "Sales", amount: 40 },
+      { item: "Costs", amount: -30 },
+    ],
+  };
+  const PANELS: ChartSpec = { ...HEATMAP, type: "pie", y2: undefined, facet: { by: "region" } };
+
+  // #679: these have no window, but marks that can be set apart.
+  it.each<[string, ChartSpec, ChartSpecView["highlight"], string]>([
+    ["heatmap cell", HEATMAP, { rows: ["West"], categories: ["Q2"] }, "Highlighted: West in Q2."],
+    ["waterfall step", WATERFALL, { categories: ["Costs"] }, "Highlighted: Costs."],
+    ["pie panel", PANELS, { panels: ["West"] }, "Highlighted: West."],
+  ])(
+    "a %s: the view draws what `highlight` draws, and is announced",
+    (_n, spec, highlight, text) => {
+      // Ids count up across renders.
+      const picture = (root: HTMLElement) =>
+        root
+          .querySelector("figure, [role=figure], [data-slot=chart-multiples]")
+          ?.innerHTML.replace(/_r_[0-9a-z]+_/g, "id");
+      const own = render(<AutoChart spec={{ ...spec, highlight }} />);
+      const wanted = picture(own.container);
+      expect(wanted).toBeTruthy();
+      own.unmount();
+      const plain = render(<AutoChart spec={spec} />);
+      expect(picture(plain.container)).not.toBe(wanted);
+      plain.unmount();
+
+      const { container, rerender } = render(<AutoChart spec={{ ...spec, view: { highlight } }} />);
+      expect(picture(container)).toBe(wanted);
+      expect(said(container)).toBe("");
+      rerender(<AutoChart spec={{ ...spec, view: { highlight: {} } }} />);
+      expect(said(container)).toBe("Showing all data.");
+      rerender(<AutoChart spec={{ ...spec, view: { highlight } }} />);
+      expect(said(container)).toBe(text);
+    },
+  );
+
+  it("a window on a chart without one changes nothing and is not announced", () => {
+    const { container, rerender } = render(<AutoChart spec={{ ...WATERFALL, view: {} }} />);
+    rerender(<AutoChart spec={{ ...WATERFALL, view: ROWS }} />);
+    expect(said(container)).toBe("");
+    expect(container.textContent).toContain("Costs");
+  });
+
+  const long = days.flatMap((row) => [
+    { date: row.date, a: row.a, region: "N" },
+    { date: row.date, a: row.b, region: "S" },
+  ]);
+
+  it("a window and a highlighted panel go together in a facet", () => {
+    const spec: ChartSpec = { ...LINE, data: long, series: ["a"], facet: { by: "region" } };
+    const { container, rerender } = render(<AutoChart spec={spec} />);
+    rerender(<AutoChart spec={{ ...spec, view: { ...WINDOW, highlight: { panels: ["N"] } } }} />);
+    expect(said(container)).toBe("Showing Jan 5, 2024 to Jan 20, 2024. Highlighted: N.");
+    finishAll();
+    const last = painted.all.slice(-2) as Scales[];
+    expect(last.map((panel) => panel.x)).toEqual([
+      range("2024-01-05", "2024-01-20"),
+      range("2024-01-05", "2024-01-20"),
+    ]);
+  });
+
+  it("a panel per series is announced by the name of its series", () => {
+    const spec: ChartSpec = {
+      ...LINE,
+      series: [
+        { key: "a", label: "Online" },
+        { key: "b", label: "Shop" },
+      ],
+      facet: { by: { series: true } },
+    };
+    const { container, rerender } = render(<AutoChart spec={spec} />);
+    rerender(<AutoChart spec={{ ...spec, view: { highlight: { panels: ["b"] } } }} />);
+    expect(said(container)).toBe("Showing all data. Highlighted: Shop.");
+  });
+
+  it.each(["line", "area"] as const)("a shaded %s keeps its target on the axis", (type) => {
+    // #680: the target lies above every value, and the peak outside the window.
+    const spec: ChartSpec = {
+      ...LINE,
+      type,
+      fillBetween: [{ series: "a", to: 4000, label: "Budget" }],
+    };
+    render(<AutoChart spec={spec} />);
+    const whole = shown().y;
+    expect(whole[1]).toBeGreaterThanOrEqual(4000);
+    cleanup();
+    const { container } = render(<AutoChart spec={{ ...spec, view: WINDOW }} />);
+    expect(shown()).toMatchObject({ x: range("2024-01-05", "2024-01-20"), y: whole });
+    expect(container.querySelectorAll('[data-slot^="area-band-"]').length).toBeGreaterThan(0);
+    expect(description(container)).toMatch(/Budget.* is below\. Showing Jan 5, 2024 to/);
+  });
+
+  // #676: what the chart prints decides what the window says, and where its days start.
+  describe("in the chart's locale and time zone", () => {
+    const hours = Array.from({ length: 96 }, (_, i) => ({
+      date: new Date(Date.UTC(2024, 0, 1, i)).toISOString(),
+      a: i,
+    }));
+    const ZONED: ChartSpec = {
+      ...LINE,
+      data: hours,
+      series: ["a"],
+      locale: "de-DE",
+      dateFormat: { day: "numeric", month: "short", timeZone: "America/New_York" },
+      view: { window: { kind: "time", from: "2024-01-02", to: "2024-01-03" } },
+    };
+    const midnights = [Date.UTC(2024, 0, 2, 5), Date.UTC(2024, 0, 3, 5)];
+
+    it("a day starts at midnight in the zone, and is printed as that day", () => {
+      const { container } = render(<AutoChart spec={ZONED} />);
+      expect(shown().x).toEqual(midnights);
+      expect(description(container)).toContain("Showing 2. Jan. 2024 to 3. Jan. 2024.");
+    });
+
+    it("days without a time ignore the zone", () => {
+      const spec = { ...ZONED, data: days, view: WINDOW };
+      const { container } = render(<AutoChart spec={spec} />);
+      expect(shown().x).toEqual(range("2024-01-05", "2024-01-20"));
+      expect(description(container)).toContain("Showing 5. Jan. 2024 to 20. Jan. 2024.");
+    });
+
+    it("a zoom by hand comes back as the same picture", () => {
+      const onViewChange = vi.fn<(view: ChartSpecView) => void>();
+      const { container, unmount } = render(<AutoChart spec={ZONED} onViewChange={onViewChange} />);
+      fireEvent.keyDown(figure(container), { key: "+" });
+      const view = JSON.parse(JSON.stringify(onViewChange.mock.calls[0]?.[0])) as ChartSpecView;
+      const { from, to } = view.window as { from: string; to: string };
+      const reported = [Date.parse(from), Date.parse(to)] as const;
+      expect(reported[0]).toBeGreaterThan(midnights[0] as number);
+      expect(reported[1]).toBeLessThan(midnights[1] as number);
+      unmount();
+      render(<AutoChart spec={{ ...ZONED, view }} />);
+      expect(shown().x).toEqual(reported);
+    });
+  });
+});

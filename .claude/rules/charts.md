@@ -159,6 +159,7 @@ sub-day arms stay ms, `month`/`quarter` are stride/bound maths only.
 - `ChartSpec.view` (#678) is that window plus a `highlight`, stored as JSON. `AutoChart` passes it on
   as `window`/`onWindowChange` and says through `navigator-view.tsx` that it is a stored view: drawn
   as written (no `minSpan`), no strip, the value axis on ALL rows, a move when the host changes it.
+  `AutoChartBody` puts `view.highlight` in the place of `highlight` first, so read `spec.highlight`.
 - The shadow is a min/max-preserving condensation in `--chart-foreground-muted` ink inside a
   `--chart-grid` hairline frame — never the series ramp, never a re-render of the chart
   (`--chart-grid` ink until 2026-09-23: a whisper-grid theme made the overview vanish). The value
