@@ -852,8 +852,104 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
               },
             },
             dateFormat: {
-              type: "string",
-              enum: ["day", "hour", "minute", "month", "weekday", "year", "yearShort"],
+              type: "any",
+              anyOf: [
+                {
+                  type: "string",
+                  enum: ["day", "hour", "minute", "month", "weekday", "year", "yearShort"],
+                },
+                {
+                  type: "object",
+                  properties: {
+                    localeMatcher: {
+                      type: "string",
+                      enum: ["best fit", "lookup"],
+                    },
+                    weekday: {
+                      type: "string",
+                      enum: ["long", "narrow", "short"],
+                    },
+                    era: {
+                      type: "string",
+                      enum: ["long", "narrow", "short"],
+                    },
+                    year: {
+                      type: "string",
+                      enum: ["2-digit", "numeric"],
+                    },
+                    month: {
+                      type: "string",
+                      enum: ["2-digit", "long", "narrow", "numeric", "short"],
+                    },
+                    day: {
+                      type: "string",
+                      enum: ["2-digit", "numeric"],
+                    },
+                    hour: {
+                      type: "string",
+                      enum: ["2-digit", "numeric"],
+                    },
+                    minute: {
+                      type: "string",
+                      enum: ["2-digit", "numeric"],
+                    },
+                    second: {
+                      type: "string",
+                      enum: ["2-digit", "numeric"],
+                    },
+                    timeZoneName: {
+                      type: "string",
+                      enum: [
+                        "long",
+                        "longGeneric",
+                        "longOffset",
+                        "short",
+                        "shortGeneric",
+                        "shortOffset",
+                      ],
+                    },
+                    formatMatcher: {
+                      type: "string",
+                      enum: ["basic", "best fit"],
+                    },
+                    hour12: {
+                      type: "boolean",
+                    },
+                    timeZone: {
+                      type: "text",
+                    },
+                    calendar: {
+                      type: "text",
+                    },
+                    dayPeriod: {
+                      type: "string",
+                      enum: ["long", "narrow", "short"],
+                    },
+                    numberingSystem: {
+                      type: "text",
+                    },
+                    dateStyle: {
+                      type: "string",
+                      enum: ["full", "long", "medium", "short"],
+                    },
+                    timeStyle: {
+                      type: "string",
+                      enum: ["full", "long", "medium", "short"],
+                    },
+                    hourCycle: {
+                      type: "string",
+                      enum: ["h11", "h12", "h23", "h24"],
+                    },
+                    fractionalSecondDigits: {
+                      type: "number",
+                      enum: [1, 2, 3],
+                    },
+                  },
+                },
+              ],
+            },
+            locale: {
+              type: "text",
             },
             fields: {
               type: "object",
@@ -2515,8 +2611,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
               type: "any",
               anyOf: [
                 {
-                  type: "string",
-                  enum: ["us-states", "world"],
+                  type: "text",
                 },
                 {
                   type: "object",
@@ -3472,7 +3567,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                   type: "text",
                 },
               },
-              requiredProperties: ["row", "feature"],
+              requiredProperties: ["row"],
             },
           },
         },
