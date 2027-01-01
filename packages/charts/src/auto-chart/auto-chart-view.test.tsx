@@ -63,7 +63,7 @@ type Scales = {
 /** What each chart last handed to its marks. */
 const painted = vi.hoisted(() => ({ all: [] as unknown[] }));
 vi.mock("../charts/chart-context", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../charts/chart-context")>();
+  const actual = await importOriginal<typeof ChartContextModule>();
   return {
     ...actual,
     ChartProvider: (props: Parameters<typeof actual.ChartProvider>[0]) => {
@@ -86,6 +86,7 @@ vi.mock("../charts/chart-context", async (importOriginal) => {
 });
 
 import { StaticChartPreviewProvider } from "../charts";
+import type * as ChartContextModule from "../charts/chart-context";
 import { AutoChart } from "./auto-chart";
 import type { ChartSpec, ChartSpecView } from "./chart-spec";
 

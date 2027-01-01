@@ -37,7 +37,7 @@ export const VIEW_TYPES: ReadonlySet<ChartType> = new Set([
 ]);
 
 /** The view types drawn as bars over categories: they take a window of rows only. */
-export const VIEW_BAR_TYPES: ReadonlySet<ChartType> = new Set(["bar", "diverging-bar"]);
+const VIEW_BAR_TYPES: ReadonlySet<ChartType> = new Set(["bar", "diverging-bar"]);
 
 const HALF_DAY_MS = 43_200_000;
 
@@ -84,6 +84,14 @@ export function toSpecWindow(
     : { kind: "time", from, to };
 }
 
+/** Whether `type` draws `rows` on a time axis; otherwise a window counts rows. */
+export function xAxisIsTime(type: ChartType, x: string, rows: Record<string, unknown>[]): boolean {
+  return (
+    !VIEW_BAR_TYPES.has(type) &&
+    resolveXScaleType({ data: rows, xDataKey: x, xScaleType: undefined }).type === "time"
+  );
+}
+
 /** What a window shows, by name. */
 export interface ViewRange {
   start: string;
@@ -126,11 +134,7 @@ export function describeViewRange(
     return { start: format.format(span.start), end: format.format(span.end) };
   };
 
-  const isBar = VIEW_BAR_TYPES.has(type);
-  if (
-    !isBar &&
-    resolveXScaleType({ data: rows, xDataKey: x, xScaleType: undefined }).type === "time"
-  ) {
+  if (xAxisIsTime(type, x, rows)) {
     const times = rows.map((row) => parseDateValue(row[x]).getTime());
     if (!times.every(Number.isFinite)) return null;
     if (given.kind === "index") {
@@ -144,7 +148,7 @@ export function describeViewRange(
   }
 
   if (given.kind !== "index") return null;
-  const drawn = isBar ? drawnBarRows(spec, seriesKeys, rows) : rows;
+  const drawn = VIEW_BAR_TYPES.has(type) ? drawnBarRows(spec, seriesKeys, rows) : rows;
   const span = windowInExtent(given, [0, drawn.length]);
   const named = span
     ? drawn

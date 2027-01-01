@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor, within } from "storybook/test";
+import { Button } from "@elabs-ai/components-ui";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { measureTitleVsTopTick } from "../charts/axis-title.story-measure";
 import { AutoChart } from "./auto-chart";
-import type { ChartSpec, ChartType } from "./chart-spec";
+import type { ChartSpec, ChartSpecView, ChartType } from "./chart-spec";
 import { explainChartType } from "./infer-chart-type";
 
 const meta = {
@@ -1445,5 +1447,101 @@ export const BarHatchedPlan: Story = {
     await waitFor(() =>
       expect(canvasElement.querySelectorAll('pattern[id^="bp-hatch-"]')).toHaveLength(1),
     );
+  },
+};
+
+// View — #678
+
+const walkthroughSpec = {
+  type: "line",
+  title: "Orders per channel, 2024",
+  description: "Weekly orders in the shop, online and from partners during 2024.",
+  x: "week",
+  series: [
+    { key: "shop", label: "Shop" },
+    { key: "online", label: "Online" },
+    { key: "partners", label: "Partners" },
+  ],
+  data: Array.from({ length: 52 }, (_, i) => ({
+    week: new Date(Date.UTC(2024, 0, 1 + i * 7)).toISOString().slice(0, 10),
+    shop: Math.round(420 - i * 2 + 18 * Math.sin(i / 2)),
+    online: Math.round(180 + i * 9 + (i > 20 && i < 31 ? 130 : 0) + 22 * Math.sin(i / 3)),
+    partners: Math.round(120 + i + 12 * Math.cos(i / 2)),
+  })),
+} satisfies ChartSpec;
+
+const WALKTHROUGH_STEPS: { label: string; view: ChartSpecView }[] = [
+  { label: "Online", view: { highlight: { series: ["online"] } } },
+  {
+    label: "The summer sale",
+    view: {
+      window: { kind: "time", from: "2024-05-01", to: "2024-08-31" },
+      highlight: { series: ["online"] },
+    },
+  },
+  { label: "All of it", view: {} },
+];
+
+function Walkthrough() {
+  const [view, setView] = useState<ChartSpecView>({});
+  return (
+    <div className="flex flex-col gap-4">
+      <div role="group" aria-label="Steps" className="flex flex-wrap gap-2">
+        {WALKTHROUGH_STEPS.map((step, i) => (
+          <Button
+            key={step.label}
+            variant={view === step.view ? "default" : "outline"}
+            aria-pressed={view === step.view}
+            onClick={() => setView(step.view)}
+          >
+            {i + 1}. {step.label}
+          </Button>
+        ))}
+      </div>
+      <AutoChart spec={{ ...walkthroughSpec, view }} onViewChange={setView} plotHeight={320} />
+      <code data-testid="stored-view" className="text-code text-muted-foreground">
+        {JSON.stringify(view)}
+      </code>
+    </div>
+  );
+}
+
+/**
+ * One chart told in three steps: a series, a time range, back to everything. Each step is a
+ * `spec.view`; the host keeps the view, so what you zoom to by hand (`+` and `-` on the focused
+ * chart, or a pinch) is stored the same way, as the JSON under the chart.
+ */
+export const ViewWalkthrough: Story = {
+  args: { spec: walkthroughSpec },
+  parameters: { controls: { disable: true } },
+  render: () => <Walkthrough />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const figure = () => canvas.getByRole("figure");
+    const status = () =>
+      canvasElement.querySelector('[data-slot="auto-chart-view-status"]')?.textContent;
+    const stored = () => canvas.getByTestId("stored-view").textContent ?? "";
+    await waitFor(() => expect(figure().querySelector("svg")).not.toBeNull());
+    const svg = figure().querySelector("svg");
+
+    await userEvent.click(canvas.getByRole("button", { name: "1. Online" }));
+    await waitFor(() => expect(status()).toBe("Showing all data. Highlighted: Online."));
+    await expect(canvasElement.querySelectorAll('[data-dimmed="true"]')).toHaveLength(2);
+
+    await userEvent.click(canvas.getByRole("button", { name: "2. The summer sale" }));
+    await waitFor(() =>
+      expect(status()).toBe("Showing May 1, 2024 to Aug 31, 2024. Highlighted: Online."),
+    );
+
+    // The reader zooms in; the host stores what it is told.
+    figure().focus();
+    await userEvent.keyboard("+");
+    await waitFor(() => expect(stored()).toMatch(/"from":"2024-05-\d\d","to":"2024-08-\d\d"/));
+    await expect(stored()).toContain('"highlight":{"series":["online"]}');
+
+    await userEvent.click(canvas.getByRole("button", { name: "3. All of it" }));
+    await waitFor(() => expect(status()).toBe("Showing all data."));
+    await expect(stored()).toBe("{}");
+    await expect(figure().querySelector("svg")).toBe(svg);
   },
 };

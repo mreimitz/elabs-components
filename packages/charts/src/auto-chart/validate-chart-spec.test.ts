@@ -733,3 +733,71 @@ describe("validateChartSpec — mark fields that say nothing (#674, #675)", () =
     ]);
   });
 });
+
+describe("validateChartSpec — view (#678)", () => {
+  const bar = CHART_TYPE_FIXTURES.bar;
+  const line = {
+    type: "line",
+    x: "on",
+    series: ["v"],
+    data: ["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04"].map((on, v) => ({ on, v })),
+  };
+  const time = (from: unknown, to: unknown) => ({ window: { kind: "time", from, to } });
+  const rows = (start: unknown, end: unknown) => ({ window: { kind: "index", start, end } });
+  const found = (spec: object, view: unknown) => {
+    const result = validateChartSpec({ ...spec, view });
+    return [result.ok, ...result.issues.map((i) => `${i.path} ${i.code}`)];
+  };
+
+  it("accepts a window and a highlight that fit", () => {
+    expect(found(line, { ...time("2026-01-02", "2026-01-03"), highlight: {} })).toEqual([true]);
+    // Partly outside is a window too: it is cut to the data.
+    expect(found(line, time("2025-01-01", "2026-01-02T12:00:00Z"))).toEqual([true]);
+    expect(found(line, rows(1, 3))).toEqual([true]);
+    expect(found(bar, { ...rows(0, 2), highlight: { categories: ["West"] } })).toEqual([true]);
+    expect(found(line, {})).toEqual([true]);
+  });
+
+  it.each([
+    ["view wrong-type", "all"],
+    ["view wrong-type", null],
+    ["view.window wrong-type", { window: [0, 3] }],
+    ["view.window.kind invalid-value", { window: { kind: "rows", start: 0, end: 3 } }],
+    ["view.window.from invalid-value", time("soon", "2026-01-03")],
+    ["view.window.from invalid-value", time("5", "2026-01-03")],
+    ["view.window.to invalid-value", time("2026-01-02", undefined)],
+    ["view.window.start invalid-value", rows("0", 3)],
+    ["view.window.end invalid-value", rows(0, 2.5)],
+    ["view.highlight wrong-type", { highlight: "v" }],
+    ["view.highlight.series wrong-type", { highlight: { series: "v" } }],
+  ])("refuses a malformed view: %s", (issue, view) => {
+    expect(found(line, view)).toEqual([false, issue]);
+  });
+
+  it.each([
+    ["view.window reversed", line, time("2026-01-03", "2026-01-02")],
+    ["view.window empty", line, time("2026-01-02", "2026-01-02")],
+    ["view.window empty", bar, rows(1, 1)],
+    ["view.window outside-data", line, time("2030-01-01", "2031-01-01")],
+    ["view.window outside-data", bar, rows(50, 60)],
+    ["view.window.kind not-applicable", bar, time("2026-01-02", "2026-01-03")],
+    ["view.window.kind not-applicable", { ...bar, type: "line" }, time("2026", "2027")],
+    ["view.zoom unknown-field", line, { zoom: 2 }],
+    ["view.window.step unknown-field", line, { window: { ...rows(0, 2).window, step: 1 } }],
+    ["view.highlight.series[0] unknown-series", line, { highlight: { series: ["ghost"] } }],
+    ["view.highlight.categories[0] unknown-category", bar, { highlight: { categories: ["X"] } }],
+  ])("warns about a view that does not fit: %s", (issue, spec, view) => {
+    expect(found(spec, view)).toEqual([true, issue]);
+    const { severity } = validateChartSpec({ ...spec, view }).issues[0] ?? {};
+    expect(severity).toBe("warning");
+  });
+
+  it("warns once on a chart type without a window, and on a highlight a type does not read", () => {
+    const view = { ...rows(0, 2), highlight: { categories: ["Direct"] } };
+    expect(found(CHART_TYPE_FIXTURES.pie, view)).toEqual([true, "view not-applicable"]);
+    const dual = { ...line, type: "dual-axis", series: [{ key: "v", mark: "line" }] };
+    expect(found(dual, { highlight: { series: ["v"] } })).toContain(
+      "view.highlight not-applicable",
+    );
+  });
+});

@@ -53,6 +53,7 @@ import {
   isChartType,
   secondCategoricalField,
 } from "./infer-chart-type";
+import { malformedView, viewNotApplicable, viewWarnings } from "./validate-chart-spec-view"; // View — #678
 import { HIGHLIGHT_CATEGORY_TYPES, HIGHLIGHT_SERIES_TYPES } from "./chart-spec-highlight";
 import { CHART_TONES, isChartSeriesToken, isChartTone } from "../charts/chart-tone";
 import { CHART_DEFINITIONS } from "../definitions/registry";
@@ -227,6 +228,22 @@ function malformedMarkField(s: ChartSpec): SpecIssue | null {
     }
   }
   return null;
+}
+
+// View — #678: `view.highlight` is a `highlight`, so the checks of one serve the other.
+const withViewHighlight = (s: ChartSpec): ChartSpec => ({
+  ...s,
+  highlight: s.view?.highlight,
+  series: [],
+});
+const inView = (found: SpecIssue): SpecIssue => ({
+  ...found,
+  path: `view.${found.path}`,
+  message: found.message.replaceAll('"highlight', '"view.highlight'),
+});
+function malformedViewHighlight(s: ChartSpec): SpecIssue | null {
+  const found = malformedMarkField(withViewHighlight(s));
+  return found && inView(found);
 }
 
 /** Chart types that paint a series in its `tone`. */
@@ -533,7 +550,7 @@ function validateChartSpecInner(spec: unknown): ValidationResult<ChartSpec> {
   }
 
   // Mark fields (#674): a wrong shape is an error; a mark that is not there only warns, below.
-  const malformed = malformedMarkField(s);
+  const malformed = malformedMarkField(s) ?? malformedView(s.view) ?? malformedViewHighlight(s);
   if (malformed) {
     issues.push(malformed);
     return { ok: false, issues };
@@ -690,6 +707,19 @@ function validateChartSpecInner(spec: unknown): ValidationResult<ChartSpec> {
   }
 
   if (type !== undefined) issues.push(...markFieldWarnings(s, type, seriesKeys, rows));
+  // View — #678
+  if (type !== undefined && s.view !== undefined) {
+    const ignored = viewNotApplicable(type);
+    const keys = seriesKeys.filter((key): key is string => typeof key === "string");
+    issues.push(
+      ...(ignored
+        ? [ignored]
+        : [
+            ...viewWarnings(s, type, keys, rows.filter(isPlainRow)),
+            ...markFieldWarnings(withViewHighlight(s), type, seriesKeys, rows).map(inView),
+          ]),
+    );
+  }
 
   return { ok: true, value: s, issues };
 }
