@@ -738,6 +738,10 @@ export interface ChartContextValue
    * a consumer falls back to treating the value as already Date-like.
    */
   xValueToPosition?: (raw: unknown) => Date;
+  /** The inverse of `xValueToPosition` on a numeric (`linear`) x axis; absent in other modes. */
+  xPositionToValue?: (position: Date) => number;
+  /** The distinct raw x values in drawn order on a `band` x axis; absent in other modes. */
+  xCategories?: readonly unknown[];
 
   /**
    * How the shell interpreted `xDataKey` (#352). `"time"` (or absent) is the
@@ -827,6 +831,8 @@ export function ChartProvider({
       notifyLoadingPulseComplete: value.notifyLoadingPulseComplete,
       xAccessor: value.xAccessor,
       xValueToPosition: value.xValueToPosition,
+      xPositionToValue: value.xPositionToValue,
+      xCategories: value.xCategories,
       xScaleType: value.xScaleType,
       dateLabels: value.dateLabels,
       xDomain: value.xDomain,
@@ -874,6 +880,8 @@ export function ChartProvider({
       value.notifyLoadingPulseComplete,
       value.xAccessor,
       value.xValueToPosition,
+      value.xPositionToValue,
+      value.xCategories,
       value.xScaleType,
       value.dateLabels,
       value.xDomain,

@@ -3193,6 +3193,20 @@
   },
   {
     "section": "components",
+    "slug": "editing",
+    "name": "Editing",
+    "group": "Analytics and Interaction",
+    "package": "charts",
+    "component": "ChartAnnotations",
+    "summary": "Two opt-in callbacks for an authoring surface.",
+    "question": "",
+    "block": null,
+    "stories": 6,
+    "first": "charts-editing--move-and-select",
+    "featured": 0
+  },
+  {
+    "section": "components",
     "slug": "editorialmarks",
     "name": "EditorialMarks",
     "group": "Chart Parts",

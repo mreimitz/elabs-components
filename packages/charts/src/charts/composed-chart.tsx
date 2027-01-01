@@ -1,5 +1,6 @@
 "use client";
 
+import type { ChartEditingProps } from "./annotations/chart-editing-context";
 import { type LegendDashedSeries, legendMarkerFields } from "./legend/chart-legend-item";
 import { getChartChildComponentName } from "./chart-defs";
 import { ChartLegendHoverProvider } from "./legend/legend-hover";
@@ -1090,7 +1091,7 @@ export interface ComposedChartProps {
 }
 
 // Annotations — RM-111
-export interface ComposedChartProps {
+export interface ComposedChartProps extends ChartEditingProps {
   /** Declarative annotations in data units: text notes, ranges, reference lines, row notes. */
   annotations?: readonly ChartAnnotation[];
 }

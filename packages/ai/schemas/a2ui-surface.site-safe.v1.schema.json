@@ -1563,6 +1563,9 @@
                                 "additionalProperties": false
                               }
                             ]
+                          },
+                          "id": {
+                            "type": "string"
                           }
                         },
                         "required": ["kind", "x", "y", "text"],
@@ -1611,6 +1614,9 @@
                             },
                             "required": ["id", "value"],
                             "additionalProperties": false
+                          },
+                          "id": {
+                            "type": "string"
                           },
                           "x1": {
                             "anyOf": [
@@ -1680,6 +1686,9 @@
                             "required": ["id", "value"],
                             "additionalProperties": false
                           },
+                          "id": {
+                            "type": "string"
+                          },
                           "y1": {
                             "anyOf": [
                               {
@@ -1747,6 +1756,9 @@
                             "required": ["id", "value"],
                             "additionalProperties": false
                           },
+                          "id": {
+                            "type": "string"
+                          },
                           "x": {
                             "anyOf": [
                               {
@@ -1804,6 +1816,9 @@
                             "required": ["id", "value"],
                             "additionalProperties": false
                           },
+                          "id": {
+                            "type": "string"
+                          },
                           "y": {
                             "anyOf": [
                               {
@@ -1833,6 +1848,9 @@
                           "color": {
                             "type": "string",
                             "pattern": "^(muted|series:.+)$"
+                          },
+                          "id": {
+                            "type": "string"
                           }
                         },
                         "required": ["kind", "category", "text"],

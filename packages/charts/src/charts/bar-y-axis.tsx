@@ -1,5 +1,6 @@
 "use client";
 
+import { ChartAxisPart } from "./chart-axis-part";
 import { ChartHtmlLayer, type ChartHtmlTarget, useChartHtmlTarget } from "./chart-html-layer";
 import { isBarGroupHeaderRow } from "./bar-groups";
 import { motion } from "motion/react";
@@ -238,42 +239,46 @@ const BarYAxisInner = memo(function BarYAxisInner({
   const maxWidth = Math.max(0, margin.left - CATEGORY_AXIS_PADDING + CATEGORY_AXIS_MEASURE_SLACK);
 
   return (
-    <ChartHtmlLayer target={container}>
-      <div
-        className="pointer-events-none absolute top-0 bottom-0"
-        style={{
-          left: 0,
-          width: margin.left,
-        }}
-      >
-        {labelsToShow.map((item) => (
-          <BarYAxisLabel
-            bandHeight={item.bandHeight}
-            display={item.display}
-            isHovered={hoveredBarIndex === item.index}
-            key={`${item.label}-${item.index}`}
-            label={item.label}
-            maxWidth={maxWidth}
-            truncated={item.truncated}
-            y={item.y}
-          />
-        ))}
-        {unpaintedLabels.length > 0 ? (
-          <span className="sr-only">{unpaintedLabels.join(", ")}</span>
-        ) : null}
-        <AxisTitle
-          height={height}
-          innerHeight={innerHeight}
-          innerWidth={innerWidth}
-          margin={margin}
-          placement={titlePlacement}
-          side="left"
-          width={width}
+    <>
+      <ChartAxisPart axis="y" side="left" />
+      <ChartHtmlLayer target={container}>
+        <div
+          className="pointer-events-none absolute top-0 bottom-0"
+          style={{
+            left: 0,
+            width: margin.left,
+          }}
         >
-          {title}
-        </AxisTitle>
-      </div>
-    </ChartHtmlLayer>
+          {labelsToShow.map((item) => (
+            <BarYAxisLabel
+              bandHeight={item.bandHeight}
+              display={item.display}
+              isHovered={hoveredBarIndex === item.index}
+              key={`${item.label}-${item.index}`}
+              label={item.label}
+              maxWidth={maxWidth}
+              truncated={item.truncated}
+              y={item.y}
+            />
+          ))}
+          {unpaintedLabels.length > 0 ? (
+            <span className="sr-only">{unpaintedLabels.join(", ")}</span>
+          ) : null}
+          <AxisTitle
+            axis="y"
+            height={height}
+            innerHeight={innerHeight}
+            innerWidth={innerWidth}
+            margin={margin}
+            placement={titlePlacement}
+            side="left"
+            width={width}
+          >
+            {title}
+          </AxisTitle>
+        </div>
+      </ChartHtmlLayer>
+    </>
   );
 });
 

@@ -3768,6 +3768,9 @@ var SITE_SAFE_PROFILE = {
                           },
                         ],
                       },
+                      id: {
+                        type: "text",
+                      },
                     },
                     requiredProperties: ["kind", "x", "y", "text"],
                   },
@@ -3816,6 +3819,9 @@ var SITE_SAFE_PROFILE = {
                           },
                         },
                         requiredProperties: ["id", "value"],
+                      },
+                      id: {
+                        type: "text",
                       },
                       x1: {
                         type: "any",
@@ -3887,6 +3893,9 @@ var SITE_SAFE_PROFILE = {
                           },
                         },
                         requiredProperties: ["id", "value"],
+                      },
+                      id: {
+                        type: "text",
                       },
                       y1: {
                         type: "any",
@@ -3960,6 +3969,9 @@ var SITE_SAFE_PROFILE = {
                         },
                         requiredProperties: ["id", "value"],
                       },
+                      id: {
+                        type: "text",
+                      },
                       x: {
                         type: "any",
                         anyOf: [
@@ -4021,6 +4033,9 @@ var SITE_SAFE_PROFILE = {
                         },
                         requiredProperties: ["id", "value"],
                       },
+                      id: {
+                        type: "text",
+                      },
                       y: {
                         type: "any",
                         anyOf: [
@@ -4051,6 +4066,9 @@ var SITE_SAFE_PROFILE = {
                       color: {
                         type: "string",
                         pattern: "^(muted|series:.+)$",
+                      },
+                      id: {
+                        type: "text",
                       },
                     },
                     requiredProperties: ["kind", "category", "text"],
@@ -10814,6 +10832,9 @@ var CHARTS_A2UI_CATALOG_SCHEMA = {
                             },
                           ],
                         },
+                        id: {
+                          type: "string",
+                        },
                       },
                       requiredProperties: ["kind", "x", "y", "text"],
                     },
@@ -10874,6 +10895,9 @@ var CHARTS_A2UI_CATALOG_SCHEMA = {
                             },
                           },
                           requiredProperties: ["id", "value"],
+                        },
+                        id: {
+                          type: "string",
                         },
                         x1: {
                           type: "any",
@@ -10958,6 +10982,9 @@ var CHARTS_A2UI_CATALOG_SCHEMA = {
                           },
                           requiredProperties: ["id", "value"],
                         },
+                        id: {
+                          type: "string",
+                        },
                         y1: {
                           type: "any",
                           anyOf: [
@@ -11030,6 +11057,9 @@ var CHARTS_A2UI_CATALOG_SCHEMA = {
                           },
                           requiredProperties: ["id", "value"],
                         },
+                        id: {
+                          type: "string",
+                        },
                         x: {
                           type: "any",
                           anyOf: [
@@ -11091,6 +11121,9 @@ var CHARTS_A2UI_CATALOG_SCHEMA = {
                           },
                           requiredProperties: ["id", "value"],
                         },
+                        id: {
+                          type: "string",
+                        },
                         y: {
                           type: "any",
                           anyOf: [
@@ -11133,6 +11166,9 @@ var CHARTS_A2UI_CATALOG_SCHEMA = {
                                 'Deprecated \u2014 use "muted" or "series:<key>". Until 7.0.0 a theme token such as `var(--chart-2)` is still read; a colour value is refused.',
                             },
                           ],
+                        },
+                        id: {
+                          type: "string",
                         },
                       },
                       requiredProperties: ["kind", "category", "text"],
