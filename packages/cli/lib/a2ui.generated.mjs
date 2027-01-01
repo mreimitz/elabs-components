@@ -1351,7 +1351,12 @@ function wordsOf(entry) {
     name,
     { ...slot, accepts: void 0 },
   ]);
-  return { ...entry, ...elsewhere, parents: void 0, slots: Object.fromEntries(slots) };
+  return {
+    ...entry,
+    ...elsewhere,
+    parents: void 0,
+    slots: Object.fromEntries(slots),
+  };
 }
 function compareType(type, catalogs, out) {
   const a = catalogs.from[type];
