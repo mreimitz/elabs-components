@@ -2266,7 +2266,7 @@ function fillBands(
   curve: ChartSpec["curve"],
 ): ReactNode[] {
   const named = new Set<string>();
-  return fills.flatMap(({ seriesKey, target, above, below }, i) => {
+  return fills.flatMap(({ id, seriesKey, target, above, below }) => {
     const isFixed = "value" in target;
     const band = (
       <AreaBand
@@ -2277,7 +2277,7 @@ function fillBands(
         fillStyle={above.style}
         from={isFixed ? target.value : undefined}
         highKey={seriesKey}
-        key={`fill-${i}`}
+        key={`fill-${id}`}
         lowKey={isFixed ? undefined : target.seriesKey}
         negativeFill={below.color}
         negativeFillStyle={below.style}
@@ -2290,7 +2290,7 @@ function fillBands(
     named.add(rule);
     return [
       band,
-      <ReferenceLine key={`fill-target-${i}`} label={target.label} value={target.value} />,
+      <ReferenceLine key={`fill-target-${rule}`} label={target.label} value={target.value} />,
     ];
   });
 }

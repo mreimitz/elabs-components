@@ -20,6 +20,8 @@ export const FILL_BETWEEN_TYPES: ReadonlySet<ChartType> = new Set(["line", "area
 
 /** One shading a chart draws. */
 export interface SpecFill {
+  /** Names the pair; a spec that shades the same pair twice draws the first entry. */
+  id: string;
   seriesKey: string;
   seriesLabel: string;
   /** The other edge: a fixed value, or a second series. */
@@ -50,6 +52,7 @@ export function resolveSpecFills(
   const hasValues = (key: string) =>
     rows.some((row) => typeof row?.[key] === "number" && Number.isFinite(row[key]));
 
+  const drawn = new Set<string>();
   return entries.flatMap((entry): SpecFill[] => {
     if (typeof entry !== "object" || entry === null) return [];
     const { series: seriesKey, to, above, below, label } = entry as Record<string, unknown>;
@@ -70,6 +73,10 @@ export function resolveSpecFills(
       target = { seriesKey: otherKey, label: ownLabel ?? otherLabel };
     }
 
+    const id = `${seriesKey}→${"value" in target ? target.value : `series:${target.seriesKey}`}`;
+    if (drawn.has(id)) return [];
+    drawn.add(id);
+
     const aboveTone = toneOf(above, "positive");
     const belowTone = toneOf(below, "negative");
     // Exactly one side is hatched, so the two read apart without colour (WCAG 1.4.1): the one
@@ -77,6 +84,7 @@ export function resolveSpecFills(
     const hatchAbove = isNegativeTone(aboveTone) && !isNegativeTone(belowTone);
     return [
       {
+        id,
         seriesKey,
         seriesLabel,
         target,

@@ -179,13 +179,20 @@ describe("ChartSpec.fillBetween", () => {
   });
 
   it("shades an area chart in place of the wash under that series", () => {
-    const root = draw(<AutoChart spec={spec({ type: "area" })} />);
+    const washes = (root: HTMLElement) =>
+      root.querySelectorAll('path[fill^="url(#area-gradient"]').length;
+    const plain = washes(draw(<AutoChart spec={spec({ type: "area", fillBetween: undefined })} />));
+    cleanup();
+    const shaded = draw(<AutoChart spec={spec({ type: "area" })} />);
+    expect(sides(shaded)).toHaveLength(2);
+    expect(plain).toBe(2);
+    expect(washes(shaded)).toBe(1);
+  });
+
+  it("draws the first of two entries for the same pair", () => {
+    const entry = { series: "sales", to: 10 };
+    const root = draw(<AutoChart spec={spec({ fillBetween: [entry, { ...entry }] })} />);
     expect(sides(root)).toHaveLength(2);
-    const washes = [...root.querySelectorAll("path.visx-area")].filter(
-      (path) => !path.closest('[data-slot="area-band"]'),
-    );
-    const plain = draw(<AutoChart spec={spec({ type: "area", fillBetween: undefined })} />);
-    expect(washes).toHaveLength(plain.querySelectorAll("path.visx-area").length - 1);
   });
 
   it("works on a time axis", () => {
