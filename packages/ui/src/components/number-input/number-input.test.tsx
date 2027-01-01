@@ -312,4 +312,77 @@ describe("NumberInput", () => {
     expect(onValueChange).toHaveBeenLastCalledWith(0.125);
     expect(share).toHaveValue("12.5%");
   });
+
+  it.each([
+    [1.5, 2.55, "2.6"],
+    [-3, 2.55, "3"],
+    [500, 2.55, "2.55"],
+    [Number.NaN, 2.55, "2.55"],
+    [Number.POSITIVE_INFINITY, 2.55, "2.55"],
+  ])("accepts precision={%s} without NaN or a RangeError", async (precision, typed, shown) => {
+    const onValueChange = vi.fn();
+    render(<NumberInput aria-label="Qty" precision={precision} onValueChange={onValueChange} />);
+    const input = screen.getByRole("spinbutton", { name: "Qty" });
+    await userEvent.type(input, String(typed));
+    await userEvent.tab();
+    expect(onValueChange.mock.calls).toEqual([[Number(shown)]]);
+    expect(input).toHaveValue(shown);
+  });
+
+  it("never asks Intl for fewer maximum than minimum decimals", async () => {
+    // Engines older than ES2023 throw when `maximumFractionDigits` is below the
+    // currency's default minimum and no minimum is passed; this one stands in for them.
+    const RealNumberFormat = Intl.NumberFormat;
+    class OlderNumberFormat extends RealNumberFormat {
+      constructor(locale?: string | string[], options?: Intl.NumberFormatOptions) {
+        if (
+          options?.style === "currency" &&
+          options.minimumFractionDigits === undefined &&
+          (options.maximumFractionDigits ?? 2) < 2
+        ) {
+          throw new RangeError("maximumFractionDigits value is out of range.");
+        }
+        super(locale, options);
+      }
+    }
+    Intl.NumberFormat = OlderNumberFormat as typeof Intl.NumberFormat;
+    try {
+      const onValueChange = vi.fn();
+      render(
+        // The provider gives this test its own formatter cache.
+        <LocaleProvider locale="en-US">
+          <NumberInput
+            aria-label="Price"
+            precision={0}
+            formatOptions={{ style: "currency", currency: "USD" }}
+            onValueChange={onValueChange}
+          />
+        </LocaleProvider>,
+      );
+      const input = screen.getByRole("spinbutton", { name: "Price" });
+      await userEvent.type(input, "12.6");
+      await userEvent.tab();
+      expect(onValueChange.mock.calls).toEqual([[13]]);
+      expect(input).toHaveValue("$13");
+    } finally {
+      Intl.NumberFormat = RealNumberFormat;
+    }
+  });
+
+  it("does not emit on blur for NaN, or for 0 typed over -0", async () => {
+    const onValueChange = vi.fn();
+    render(
+      <>
+        <NumberInput aria-label="NaN" value={Number.NaN} onValueChange={onValueChange} />
+        <NumberInput aria-label="Zero" value={-0} onValueChange={onValueChange} />
+      </>,
+    );
+    await userEvent.click(screen.getByRole("spinbutton", { name: "NaN" }));
+    await userEvent.tab();
+    const zero = screen.getByRole("spinbutton", { name: "Zero" });
+    await userEvent.clear(zero);
+    await userEvent.type(zero, "0");
+    await userEvent.tab();
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
 });

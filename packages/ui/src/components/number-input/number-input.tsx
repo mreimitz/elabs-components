@@ -99,8 +99,15 @@ function getFormatDecimals(locale: string, options?: Intl.NumberFormatOptions): 
   return (resolved.maximumFractionDigits ?? 0) + (resolved.style === "percent" ? 2 : 0);
 }
 
+/** `precision` as whole decimals `Intl` accepts everywhere (0–20); anything non-finite is ignored. */
+function sanitizePrecision(precision: number | undefined): number | undefined {
+  if (precision === undefined || !Number.isFinite(precision)) return undefined;
+  return Math.min(20, Math.max(0, Math.trunc(precision)));
+}
+
 /** Let an explicit `precision` decide the decimals shown, unless the format already does. */
 function withPrecision(
+  locale: string,
   options: Intl.NumberFormatOptions | undefined,
   precision: number | undefined,
 ): Intl.NumberFormatOptions | undefined {
@@ -113,8 +120,14 @@ function withPrecision(
   ) {
     return options;
   }
-  const shown = options?.style === "percent" ? precision - 2 : precision;
-  return { ...options, maximumFractionDigits: Math.max(0, shown) };
+  const shown = Math.max(0, options?.style === "percent" ? precision - 2 : precision);
+  const { minimumFractionDigits = 0 } = new Intl.NumberFormat(locale, options).resolvedOptions();
+  return {
+    ...options,
+    maximumFractionDigits: shown,
+    // A currency defaults to 2; older engines throw when the maximum is below that.
+    ...(shown < minimumFractionDigits && { minimumFractionDigits: shown }),
+  };
 }
 
 /** Drop whitespace and invisible direction marks, and use one minus sign. */
@@ -191,7 +204,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
     max,
     step = 1,
     clamp = true,
-    precision,
+    precision: precisionProp,
     formatOptions: formatOptionsProp,
     placeholder,
     disabled,
@@ -211,9 +224,10 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
   const { locale, formatNumber, t } = useLocale();
   const isControlled = valueProp !== undefined;
 
+  const precision = sanitizePrecision(precisionProp);
   const formatOptions = useMemo(
-    () => withPrecision(formatOptionsProp, precision),
-    [formatOptionsProp, precision],
+    () => withPrecision(locale, formatOptionsProp, precision),
+    [locale, formatOptionsProp, precision],
   );
   const decimals = useMemo(
     () => precision ?? Math.max(getFormatDecimals(locale, formatOptions), countDecimals(step)),
@@ -296,7 +310,8 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
     }
     if (clamp) next = clampValue(next, min, max);
     setInputText(formatValue(next));
-    if (next !== currentValue) commit(next);
+    // NaN is never typed (it is rejected above), so here it is the value already held.
+    if (next !== currentValue && !Number.isNaN(next)) commit(next);
   }, [
     inputText,
     currentValue,
