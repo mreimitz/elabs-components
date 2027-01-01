@@ -29,7 +29,7 @@
  *                           or a cva axis adds reaches the catalog unless it is named there,
  *                           and a nested field that is deprecated is dropped. A named prop
  *                           still inherits its type, default and description.
- *   "shape": "ChartSpec"    on a prop: its nested, closed schema comes from the TypeScript
+ *   "shape": "AnyChartSpec" on a prop: its nested, closed schema comes from the TypeScript
  *                           type (chart-spec-schema.mjs), not from this file.
  *
  * PROFILES (#638). `packages/ai/src/a2ui/profiles/<name>.source.json` is a second, stricter
@@ -430,7 +430,12 @@ export function variantAxes(extendsList, variants) {
 }
 
 /** What a prop's `"shape"` may name. */
-const SHAPES = { ChartSpec: () => chartSpecSchema() };
+const SHAPES = {
+  AnyChartSpec: () => chartSpecSchema(),
+  // Without the specs made of connections (#681): what a profile with a `binding` to
+  // `spec.data` takes, since those have no flat rows to bind.
+  ChartSpec: () => chartSpecSchema({ typeName: "ChartSpec" }),
+};
 
 /** `schema` without its deprecated fields, at every depth (never the schema itself). */
 export function withoutDeprecated(schema) {

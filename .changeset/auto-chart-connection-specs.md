@@ -24,3 +24,6 @@ A flat `ChartSpec` is unchanged. New types: `AnyChartSpec` (what `AutoChart` acc
 `SankeyChartSpec`, `NetworkChartSpec`, `TreeChartSpec`. `validateChartSpec` given a `ChartSpec`
 still returns one; given `unknown` it now returns an `AnyChartSpec`, which `isStructuredChartSpec`
 narrows.
+
+The `site-safe` profile is now 1.1.0: its `AutoChart` also takes a `parallel` spec. The specs made of
+connections stay out of it, because they have no flat rows for a `binding`.
