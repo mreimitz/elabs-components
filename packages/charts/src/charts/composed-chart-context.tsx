@@ -24,7 +24,7 @@ export interface ComposedChartContextValue {
   composedBarGap?: number;
   /** When true, `SeriesBar` segments stack in child order at each x. */
   composedStacked?: boolean;
-  /** Per-row cumulative offsets for stacked `SeriesBar` (data index → dataKey → offset). */
+  /** Where each stacked `SeriesBar` part starts, its end nearest zero (data index → dataKey → value). */
   composedStackOffsets?: Map<number, Map<string, number>>;
   /** Vertical gap in px between stacked `SeriesBar` segments. Default: 0 */
   composedStackGap?: number;

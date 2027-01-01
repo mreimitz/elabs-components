@@ -97,6 +97,87 @@ export const StackedBars: Story = {
   ),
 };
 
+/** Monthly recurring revenue: what came in stacks up from zero, what left stacks down. */
+const revenueMovement = [
+  { date: new Date(2024, 0, 1), added: 42, upgraded: 18, lost: -14, downgraded: -6 },
+  { date: new Date(2024, 1, 1), added: 38, upgraded: 21, lost: -19, downgraded: -9 },
+  { date: new Date(2024, 2, 1), added: 29, upgraded: 12, lost: -34, downgraded: -16 },
+  { date: new Date(2024, 3, 1), added: 47, upgraded: 16, lost: -12, downgraded: -5 },
+  { date: new Date(2024, 4, 1), added: 53, upgraded: 24, lost: -17, downgraded: -8 },
+  { date: new Date(2024, 5, 1), added: 36, upgraded: 9, lost: -41, downgraded: -13 },
+].map((row) => ({ ...row, net: row.added + row.upgraded + row.lost + row.downgraded }));
+
+function RevenueMovement({ stacked }: { stacked: boolean }) {
+  return (
+    <div className="w-full max-w-[640px]">
+      <ComposedChart
+        accessibleLabel="Recurring revenue gained and lost each month, with the net change, January to June 2024"
+        animationDuration={0}
+        data={revenueMovement}
+        legend
+        stacked={stacked}
+      >
+        <Grid horizontal />
+        <SeriesBar dataKey="added" fill="var(--chart-1)" name="New" />
+        <SeriesBar dataKey="upgraded" fill="var(--chart-2)" name="Upgraded" />
+        <SeriesBar dataKey="lost" fill="var(--chart-3)" name="Lost" />
+        <SeriesBar dataKey="downgraded" fill="var(--chart-4)" name="Downgraded" />
+        <Line dataKey="net" name="Net change" stroke="var(--chart-foreground)" />
+        <YAxis />
+        <XAxis />
+        <ChartTooltip />
+      </ComposedChart>
+    </div>
+  );
+}
+
+/** The top and bottom of every bar, per series, in plot pixels. */
+const barEnds = (root: HTMLElement) =>
+  Array.from(root.querySelectorAll("g.series-bar"), (series) =>
+    Array.from(series.querySelectorAll("rect"), (rect) => {
+      const top = Number(rect.getAttribute("y"));
+      return { top, bottom: top + Number(rect.getAttribute("height")) };
+    }),
+  );
+
+/**
+ * Losses stack down from zero while gains stack up, so a negative part never
+ * eats into the parts after it, and the net line shares the same axis.
+ */
+export const StackedNegative: Story = {
+  args: { data: revenueMovement, children: null },
+  render: () => <RevenueMovement stacked />,
+  play: async ({ canvasElement }) => {
+    await waitFor(() => {
+      const [added, upgraded, lost, downgraded] = barEnds(canvasElement);
+      expect(downgraded).toHaveLength(revenueMovement.length);
+      revenueMovement.forEach((_, i) => {
+        const zero = added![i]!.bottom;
+        expect(upgraded![i]!.bottom).toBeCloseTo(added![i]!.top, 3);
+        expect(lost![i]!.top).toBeCloseTo(zero, 3);
+        expect(downgraded![i]!.top).toBeCloseTo(lost![i]!.bottom, 3);
+        expect(downgraded![i]!.bottom).toBeGreaterThan(lost![i]!.bottom);
+      });
+    });
+  },
+};
+
+/** The same months side by side: every bar starts at the zero line, whatever its sign. */
+export const GroupedNegative: Story = {
+  args: { data: revenueMovement, children: null },
+  render: () => <RevenueMovement stacked={false} />,
+  play: async ({ canvasElement }) => {
+    await waitFor(() => {
+      const [added, , lost] = barEnds(canvasElement);
+      expect(lost).toHaveLength(revenueMovement.length);
+      revenueMovement.forEach((_, i) => {
+        expect(lost![i]!.top).toBeCloseTo(added![i]!.bottom, 3);
+        expect(lost![i]!.bottom).toBeGreaterThan(lost![i]!.top);
+      });
+    });
+  },
+};
+
 /** Loading vs ready (#268) — shares AreaChart/LineChart's skeleton + grid-shimmer chrome. */
 export const Loading: Story = {
   render: () => (

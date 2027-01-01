@@ -67,7 +67,14 @@ import {
 import { ValueLabels } from "./labels/value-labels";
 import { useTextMeasurerOf } from "./use-text-measurer";
 import { resolveChartChildElement } from "./chart-child-passthrough";
-import { ChartProvider, type LineConfig, type Margin, type TooltipData } from "./chart-context";
+import {
+  chartCssVars,
+  ChartProvider,
+  type LineConfig,
+  type Margin,
+  type TooltipData,
+} from "./chart-context";
+import { stackedValueExtent } from "./bar-stacking";
 import {
   ChartDatapointLayer,
   type ChartDatapointTarget,
@@ -136,8 +143,9 @@ import {
   applyValueAxisConfigs,
   groupLinesByYAxisId,
   normalizeYAxisId,
+  valueExtent,
 } from "./y-axis-scales";
-import { computeYDomainsByAxis } from "./y-domain-utils";
+import { computeYDomainsByAxis, isLoadingChromePhase, resolveValueDomain } from "./y-domain-utils";
 // Analytics — RM-138 / RM-139
 import {
   useAnalyticsExtents,
@@ -192,6 +200,23 @@ function analyticsHorizonMax(
     if (Number.isFinite(t) && t > max) max = t;
   }
   return max;
+}
+
+/**
+ * The domain of an axis whose bars go below zero; `null` when they do not. Zero
+ * is always inside it, a stack counts as its two towers (`stackedValueExtent`,
+ * the sum the parts are laid out with), and the lines beside the bars fit too.
+ */
+function resolveNegativeBarDomain(
+  data: Record<string, unknown>[],
+  barKeys: string[],
+  otherKeys: string[],
+  stacked: boolean,
+): [number, number] | null {
+  const bars = stacked ? stackedValueExtent(data, barKeys) : valueExtent(data, barKeys);
+  return bars[0] < 0
+    ? resolveValueDomain([...bars, ...valueExtent(data, otherKeys)], { includeZero: true })
+    : null;
 }
 
 function resolveTimeSeriesYDomain(
@@ -1026,19 +1051,42 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   const analyticsExtents = useAnalyticsExtents();
   const analyticsHorizonX = useAnalyticsHorizonX();
   const analyticsReplaced = useAnalyticsReplacedKeys();
+  const barStackExtents = useContext(SeriesBarStackExtentsContext);
   const resolveYDomain = useCallback(
     (sourceData: Record<string, unknown>[], dataKeys: string[]) => {
       const axisGroups = groupLinesByYAxisId(lines);
       const usesDefaultOnly = axisGroups.size === 1 && axisGroups.has(DEFAULT_Y_AXIS_ID);
       const domainMax = usesDefaultOnly && yScaleDomainMax != null ? yScaleDomainMax : undefined;
+      // The axis holds the stack as it is drawn: a toggled-off series keeps its
+      // place in it. A percent stack draws in fractions and never goes below zero.
+      const axisId = lines.find((line) => line.dataKey === dataKeys[0])?.yAxisId;
+      const barKeys = barStackExtents
+        ? []
+        : linesProp
+            .filter((line) => normalizeYAxisId(line.yAxisId) === normalizeYAxisId(axisId))
+            .map((line) => line.dataKey)
+            .filter(
+              (key) =>
+                composedBarDataKeys?.includes(key) && (composedStacked || dataKeys.includes(key)),
+            );
+      const otherKeys = dataKeys.filter((key) => !barKeys.includes(key));
       // Analytics — RM-138: `ifOverflow: "extend"` and derived series widen the domain.
       return widenDomainForAnalytics(
-        resolveTimeSeriesYDomain(sourceData, dataKeys, domainMax),
+        resolveNegativeBarDomain(sourceData, barKeys, otherKeys, Boolean(composedStacked)) ??
+          resolveTimeSeriesYDomain(sourceData, dataKeys, domainMax),
         analyticsExtents,
         dataKeys,
       );
     },
-    [analyticsExtents, lines, yScaleDomainMax],
+    [
+      analyticsExtents,
+      barStackExtents,
+      composedBarDataKeys,
+      composedStacked,
+      lines,
+      linesProp,
+      yScaleDomainMax,
+    ],
   );
 
   const skeletonData = useMemo(() => {
@@ -1379,9 +1427,8 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   // tooltip already runs, and picks the closest SERIES by vertical distance.
   const activateDatapoint = useActivateDatapoint();
   const datapointsEnabled = useChartDatapointsEnabled();
-  const barStackExtents = useContext(SeriesBarStackExtentsContext);
 
-  // Where a value sits on its axis: a stacked column's own top edge, not its raw
+  // Where a value sits on its axis: a stacked column's own outer edge, not its raw
   // value. In a percent stack the axis runs 0–1, so a raw 112 would put the
   // keyboard target far above the plot, where focus finds no mark (#610).
   const plottedValue = useCallback(
@@ -1403,7 +1450,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
         return null;
       }
       const value = row[line.dataKey];
-      if (typeof value !== "number") {
+      if (typeof value !== "number" || !Number.isFinite(value)) {
         return null;
       }
       const axisScale = yScales[normalizeYAxisId(line.yAxisId)] ?? yScale;
@@ -1507,11 +1554,24 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       lines,
       margin,
       onPlotClick: activateDatapoint ? handlePlotClick : undefined,
+      plottedValue: composedStacked ? plottedValue : undefined,
       xAccessor,
       xScale,
       yScale,
       yScales,
     });
+
+  // The zero line of each axis that carries bars, as in `BarChart`: drawn only
+  // where zero is not the plot's own floor, so nowhere on an all-positive chart.
+  const zeroLines = isLoadingChromePhase(chartPhase)
+    ? []
+    : Array.from(
+        new Set(
+          lines
+            .filter((line) => composedBarDataKeys?.includes(line.dataKey))
+            .map((line) => (yScales[normalizeYAxisId(line.yAxisId)] ?? yScale)(0) ?? innerHeight),
+        ),
+      ).filter((y) => y >= 0 && y < innerHeight);
 
   const defsChildren: ReactElement[] = [];
   const clipExcludedChildren: ReactElement[] = [];
@@ -1802,6 +1862,17 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
 
         {annotationBackChildren}
         {clipExcludedChildren}
+        {zeroLines.map((y) => (
+          <line
+            key={y}
+            stroke={chartCssVars.foregroundMuted}
+            strokeWidth={0.8}
+            x1={0}
+            x2={innerWidth}
+            y1={y}
+            y2={y}
+          />
+        ))}
         {useClipReveal ? (
           <g clipPath={`url(#${clipPathId})`}>{preOverlayChildren}</g>
         ) : (
