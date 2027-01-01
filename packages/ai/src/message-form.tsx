@@ -357,6 +357,7 @@ function NumberControl({
       min={field.min}
       max={field.max}
       step={field.type === "integer" ? 1 : undefined}
+      precision={field.type === "integer" ? 0 : undefined}
       disabled={disabled}
       readOnly={readOnly}
       aria-invalid={invalid || undefined}

@@ -216,6 +216,22 @@ export type PromptInputProviderProps = PropsWithChildren<{
   initialInput?: string;
 }>;
 
+const toAttachment = (file: File): FileUIPart & { id: string } => ({
+  filename: file.name,
+  id: nanoid(),
+  mediaType: file.type,
+  type: "file",
+  url: URL.createObjectURL(file),
+});
+
+const revokeUrls = (files: readonly FileUIPart[]) => {
+  for (const file of files) {
+    if (file.url) {
+      URL.revokeObjectURL(file.url);
+    }
+  }
+};
+
 /**
  * Optional global provider that lifts PromptInput state outside of PromptInput.
  * If you don't use it, PromptInput stays fully self-managed.
@@ -234,63 +250,45 @@ export const PromptInputProvider = ({
   // oxlint-disable-next-line eslint(no-empty-function)
   const openRef = useRef<() => void>(() => {});
 
-  const add = useCallback((files: File[] | FileList) => {
-    const incoming = [...files];
-    if (incoming.length === 0) {
-      return;
-    }
-
-    setAttachmentFiles((prev) => [
-      ...prev,
-      ...incoming.map((file) => ({
-        filename: file.name,
-        id: nanoid(),
-        mediaType: file.type,
-        type: "file" as const,
-        url: URL.createObjectURL(file),
-      })),
-    ]);
+  // The current list, written synchronously by every change, so blob URLs are
+  // created and revoked outside the state updater (StrictMode runs updaters
+  // twice). Also read by the cleanup on unmount.
+  const attachmentsRef = useRef(attachmentFiles);
+  const commitAttachments = useCallback((next: (FileUIPart & { id: string })[]) => {
+    attachmentsRef.current = next;
+    setAttachmentFiles(next);
   }, []);
 
-  const remove = useCallback((id: string) => {
-    setAttachmentFiles((prev) => {
-      const found = prev.find((f) => f.id === id);
+  const add = useCallback(
+    (files: File[] | FileList) => {
+      const incoming = [...files];
+      if (incoming.length === 0) {
+        return;
+      }
+
+      commitAttachments([...attachmentsRef.current, ...incoming.map(toAttachment)]);
+    },
+    [commitAttachments],
+  );
+
+  const remove = useCallback(
+    (id: string) => {
+      const found = attachmentsRef.current.find((f) => f.id === id);
       if (found?.url) {
         URL.revokeObjectURL(found.url);
       }
-      return prev.filter((f) => f.id !== id);
-    });
-  }, []);
+      commitAttachments(attachmentsRef.current.filter((f) => f.id !== id));
+    },
+    [commitAttachments],
+  );
 
   const clear = useCallback(() => {
-    setAttachmentFiles((prev) => {
-      for (const f of prev) {
-        if (f.url) {
-          URL.revokeObjectURL(f.url);
-        }
-      }
-      return [];
-    });
-  }, []);
-
-  // Keep a ref to attachments for cleanup on unmount (avoids stale closure)
-  const attachmentsRef = useRef(attachmentFiles);
-
-  useEffect(() => {
-    attachmentsRef.current = attachmentFiles;
-  }, [attachmentFiles]);
+    revokeUrls(attachmentsRef.current);
+    commitAttachments([]);
+  }, [commitAttachments]);
 
   // Cleanup blob URLs on unmount to prevent memory leaks
-  useEffect(
-    () => () => {
-      for (const f of attachmentsRef.current) {
-        if (f.url) {
-          URL.revokeObjectURL(f.url);
-        }
-      }
-    },
-    [],
-  );
+  useEffect(() => () => revokeUrls(attachmentsRef.current), []);
 
   const openFileDialog = useCallback(() => {
     openRef.current?.();
@@ -564,6 +562,13 @@ export const PromptInput = ({
   // ----- Local attachments (only used when no provider)
   const [items, setItems] = useState<(FileUIPart & { id: string })[]>([]);
   const files = usingProvider ? controller.attachments.files : items;
+  // The current local list, written synchronously by every change, so the side
+  // effects (blob URLs, `onError`) run outside the state updater.
+  const itemsRef = useRef(items);
+  const commitItems = useCallback((next: (FileUIPart & { id: string })[]) => {
+    itemsRef.current = next;
+    setItems(next);
+  }, []);
 
   // ----- Submit readiness (drives both the guard and the disabled affordance)
   const [hasLocalText, setHasLocalText] = useState(false);
@@ -590,13 +595,6 @@ export const PromptInput = ({
   const [referencedSources, setReferencedSources] = useState<
     (SourceDocumentUIPart & { id: string })[]
   >([]);
-
-  // Keep a ref to files for cleanup on unmount (avoids stale closure)
-  const filesRef = useRef(files);
-
-  useEffect(() => {
-    filesRef.current = files;
-  }, [files]);
 
   const openFileDialogLocal = useCallback(() => {
     inputRef.current?.click();
@@ -625,119 +623,88 @@ export const PromptInput = ({
     [accept],
   );
 
-  const addLocal = useCallback(
+  // Keep the files that pass `accept` and `maxFileSize`, and report each reason
+  // that dropped some of the batch.
+  const screenFiles = useCallback(
     (fileList: File[] | FileList) => {
       const incoming = [...fileList];
       const accepted = incoming.filter((f) => matchesAccept(f));
-      if (incoming.length && accepted.length === 0) {
+      if (accepted.length < incoming.length) {
         onError?.({
           code: "accept",
           message: t("ai.promptInput.errorAccept"),
         });
-        return;
       }
       const withinSize = (f: File) => (maxFileSize ? f.size <= maxFileSize : true);
       const sized = accepted.filter(withinSize);
-      if (accepted.length > 0 && sized.length === 0) {
+      if (sized.length < accepted.length) {
         onError?.({
           code: "max_file_size",
           message: t("ai.promptInput.errorMaxFileSize"),
         });
-        return;
       }
-
-      setItems((prev) => {
-        const capacity =
-          typeof maxFiles === "number" ? Math.max(0, maxFiles - prev.length) : undefined;
-        const capped = typeof capacity === "number" ? sized.slice(0, capacity) : sized;
-        if (typeof capacity === "number" && sized.length > capacity) {
-          onError?.({
-            code: "max_files",
-            message: t("ai.promptInput.errorMaxFiles"),
-          });
-        }
-        const next: (FileUIPart & { id: string })[] = [];
-        for (const file of capped) {
-          next.push({
-            filename: file.name,
-            id: nanoid(),
-            mediaType: file.type,
-            type: "file",
-            url: URL.createObjectURL(file),
-          });
-        }
-        return [...prev, ...next];
-      });
+      return sized;
     },
-    [matchesAccept, maxFiles, maxFileSize, onError],
+    [matchesAccept, maxFileSize, onError, t],
+  );
+
+  // Cut a screened batch to the room left under `maxFiles`.
+  const capFiles = useCallback(
+    (sized: File[], currentCount: number) => {
+      const capacity =
+        typeof maxFiles === "number" ? Math.max(0, maxFiles - currentCount) : undefined;
+      if (capacity === undefined || sized.length <= capacity) {
+        return sized;
+      }
+      onError?.({
+        code: "max_files",
+        message: t("ai.promptInput.errorMaxFiles"),
+      });
+      return sized.slice(0, capacity);
+    },
+    [maxFiles, onError, t],
+  );
+
+  const addLocal = useCallback(
+    (fileList: File[] | FileList) => {
+      const capped = capFiles(screenFiles(fileList), itemsRef.current.length);
+      if (capped.length > 0) {
+        commitItems([...itemsRef.current, ...capped.map(toAttachment)]);
+      }
+    },
+    [screenFiles, capFiles, commitItems],
   );
 
   const removeLocal = useCallback(
-    (id: string) =>
-      setItems((prev) => {
-        const found = prev.find((file) => file.id === id);
-        if (found?.url) {
-          URL.revokeObjectURL(found.url);
-        }
-        return prev.filter((file) => file.id !== id);
-      }),
-    [],
+    (id: string) => {
+      const found = itemsRef.current.find((file) => file.id === id);
+      if (found?.url) {
+        URL.revokeObjectURL(found.url);
+      }
+      commitItems(itemsRef.current.filter((file) => file.id !== id));
+    },
+    [commitItems],
   );
 
   // Wrapper that validates files before calling provider's add
   const addWithProviderValidation = useCallback(
     (fileList: File[] | FileList) => {
-      const incoming = [...fileList];
-      const accepted = incoming.filter((f) => matchesAccept(f));
-      if (incoming.length && accepted.length === 0) {
-        onError?.({
-          code: "accept",
-          message: t("ai.promptInput.errorAccept"),
-        });
-        return;
-      }
-      const withinSize = (f: File) => (maxFileSize ? f.size <= maxFileSize : true);
-      const sized = accepted.filter(withinSize);
-      if (accepted.length > 0 && sized.length === 0) {
-        onError?.({
-          code: "max_file_size",
-          message: t("ai.promptInput.errorMaxFileSize"),
-        });
-        return;
-      }
-
-      const currentCount = files.length;
-      const capacity =
-        typeof maxFiles === "number" ? Math.max(0, maxFiles - currentCount) : undefined;
-      const capped = typeof capacity === "number" ? sized.slice(0, capacity) : sized;
-      if (typeof capacity === "number" && sized.length > capacity) {
-        onError?.({
-          code: "max_files",
-          message: t("ai.promptInput.errorMaxFiles"),
-        });
-      }
-
+      const capped = capFiles(screenFiles(fileList), files.length);
       if (capped.length > 0) {
         controller?.attachments.add(capped);
       }
     },
-    [matchesAccept, maxFileSize, maxFiles, onError, files.length, controller],
+    [screenFiles, capFiles, files.length, controller],
   );
 
-  const clearAttachments = useCallback(
-    () =>
-      usingProvider
-        ? controller?.attachments.clear()
-        : setItems((prev) => {
-            for (const file of prev) {
-              if (file.url) {
-                URL.revokeObjectURL(file.url);
-              }
-            }
-            return [];
-          }),
-    [usingProvider, controller],
-  );
+  const clearAttachments = useCallback(() => {
+    if (usingProvider) {
+      controller?.attachments.clear();
+      return;
+    }
+    revokeUrls(itemsRef.current);
+    commitItems([]);
+  }, [usingProvider, controller, commitItems]);
 
   const clearReferencedSources = useCallback(() => setReferencedSources([]), []);
 
@@ -826,18 +793,8 @@ export const PromptInput = ({
     };
   }, [add, globalDrop]);
 
-  useEffect(
-    () => () => {
-      if (!usingProvider) {
-        for (const f of filesRef.current) {
-          if (f.url) {
-            URL.revokeObjectURL(f.url);
-          }
-        }
-      }
-    },
-    [usingProvider],
-  );
+  // Local list only: a provider revokes its own URLs.
+  useEffect(() => () => revokeUrls(itemsRef.current), []);
 
   const handleChange: ChangeEventHandler<HTMLInputElement> = useCallback(
     (event) => {
@@ -876,7 +833,8 @@ export const PromptInput = ({
     () => ({
       add: (incoming: SourceDocumentUIPart[] | SourceDocumentUIPart) => {
         const array = Array.isArray(incoming) ? incoming : [incoming];
-        setReferencedSources((prev) => [...prev, ...array.map((s) => ({ ...s, id: nanoid() }))]);
+        const added = array.map((s) => ({ ...s, id: nanoid() }));
+        setReferencedSources((prev) => [...prev, ...added]);
       },
       clear: clearReferencedSources,
       remove: (id: string) => {

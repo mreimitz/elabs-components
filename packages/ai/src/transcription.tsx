@@ -96,11 +96,13 @@ export const TranscriptionSegment = ({
   return (
     <button
       className={cn(
-        "inline text-start",
+        // The 24 px tall pseudo-element is the hit area (WCAG 2.5.8); the word keeps its box.
+        "relative inline rounded-sm text-start focus-ring after:absolute after:inset-x-0 after:top-1/2 after:h-6 after:-translate-y-1/2",
         // #399 — the active word is transcript TEXT: `-text` rung, not the fill.
         isActive && "text-primary-text",
-        isPast && "text-muted-foreground",
-        !(isActive || isPast) && "text-muted-foreground/60",
+        // Spoken words take full ink, upcoming ones muted ink — both readable.
+        isPast && "text-foreground",
+        !(isActive || isPast) && "text-muted-foreground",
         onSeek && "cursor-pointer hover:text-foreground",
         !onSeek && "cursor-default",
         className,

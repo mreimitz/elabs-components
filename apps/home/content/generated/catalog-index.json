@@ -3327,7 +3327,7 @@
     "summary": "Hierarchical file/folder list for a workspace — code (IDE source tree) or document (produced assets) look.",
     "question": "",
     "block": null,
-    "stories": 3,
+    "stories": 4,
     "first": "ai-filetree--default",
     "featured": 0
   },
@@ -4839,7 +4839,7 @@
     "summary": "NumberInput — a numeric stepper that composes InputGroup + two step buttons.",
     "question": "",
     "block": null,
-    "stories": 6,
+    "stories": 7,
     "first": "forms-numberinput--default",
     "featured": 0
   },

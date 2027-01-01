@@ -162,4 +162,14 @@ describe("SliderNumber", () => {
     expect(screen.getByRole("spinbutton", { name: "Temperature" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Reset" })).toBeDisabled();
   });
+
+  it("keeps the click on + when it also commits typed text that rounds to the held value", async () => {
+    render(<SliderNumber aria-label="T" min={0} max={1} step={0.1} defaultValue={0.4} />);
+    const input = screen.getByRole("spinbutton", { name: "T" });
+    await userEvent.clear(input);
+    await userEvent.type(input, "0.44");
+    await userEvent.click(screen.getByRole("button", { name: "Increase" }));
+    expect(screen.getByRole("spinbutton", { name: "T" })).toHaveValue("0.5");
+    expect(screen.getByRole("slider", { name: "T" })).toHaveAttribute("aria-valuenow", "0.5");
+  });
 });

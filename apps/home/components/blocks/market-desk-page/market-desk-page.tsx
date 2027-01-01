@@ -273,6 +273,7 @@ export default function MarketDeskPage({
                           setBoxes(value);
                           setTouched(true);
                         }}
+                        precision={0}
                         step={5}
                         value={boxes}
                       />
