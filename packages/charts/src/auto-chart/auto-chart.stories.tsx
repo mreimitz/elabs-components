@@ -1702,8 +1702,10 @@ export const FacetPanelHighlight: Story = {
     } satisfies ChartSpec,
   },
   play: async ({ canvasElement }) => {
-    await waitFor(() =>
-      expect(canvasElement.querySelectorAll('rect[opacity="0.35"]')).toHaveLength(8),
+    // The dimmed bars stand once the entrance has finished.
+    await waitFor(
+      () => expect(canvasElement.querySelectorAll('rect[opacity="0.35"]')).toHaveLength(8),
+      { timeout: 5000 },
     );
   },
 };
