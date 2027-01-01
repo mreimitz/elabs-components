@@ -365,18 +365,32 @@ export interface ChartAutoSummaryInput {
 export const ChartFrameAltTextContext = createContext<string | undefined>(undefined);
 
 /**
- * One sentence `AutoChart` adds to its chart's description: what `ChartSpec.highlight` sets
- * apart (#674). A context, not `accessibleDescription`, because that prop replaces the frame's
+ * What a chart's description says after its own text: what `ChartSpec.highlight` sets apart
+ * (#674, from `AutoChart`) and the callouts of a `WaterfallChart` (#679). A context, not `accessibleDescription`, because that prop replaces the frame's
  * `altText` and the auto summary; this comes after whichever of them is used. Not exported
  * from the package.
  */
 export const ChartDescriptionNoteContext = createContext<string | undefined>(undefined);
 
-/** `note` as the last sentence of `text`. */
-function appendSentence(text: string | undefined, note: string): string {
+/** `note` as the last sentence of `text`. Not exported from the package. */
+export function appendSentence(text: string | undefined, note: string): string {
   const lead = text?.trim();
   if (!lead) return note;
   return `${lead}${/[.!?…。]$/.test(lead) ? "" : "."} ${note}`;
+}
+
+/**
+ * The description of a chart that writes its own summary (heatmap, dumbbell), with the
+ * {@link ChartDescriptionNoteContext} sentence after it. No note: the description unchanged.
+ */
+export function useDescriptionWithNote(
+  accessibleLabel: string | undefined,
+  accessibleDescription: string | undefined,
+): string | undefined {
+  const note = use(ChartDescriptionNoteContext);
+  return note && (accessibleLabel || accessibleDescription)
+    ? appendSentence(accessibleDescription, note)
+    : accessibleDescription;
 }
 
 /**

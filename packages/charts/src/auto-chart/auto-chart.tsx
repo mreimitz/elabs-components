@@ -41,7 +41,7 @@ import type { ChartDatapointClickHandler } from "../charts/chart-datapoint";
 import type { ChartHoverCategory } from "../charts/chart-hover-link";
 import type { ChartSelectionStatesResolver } from "../charts/chart-selection";
 import type { ChartSelectionIntentHandler } from "../charts/selection/types"; // Selection chrome — RM-145
-import { resolvePalette } from "../charts/chart-context";
+import { chartCssVars, resolvePalette } from "../charts/chart-context";
 import { useChartValueFormatter } from "../charts/chart-formatters";
 import { parseDateValue } from "../charts/chart-x-value-utils";
 
@@ -170,19 +170,29 @@ import { spacedTopK } from "../charts/line";
 import { resolveChartValueFormatSpec } from "../charts/value-format";
 import { ChartDescriptionNoteContext } from "../charts/chart-a11y";
 import {
-  HIGHLIGHT_SERIES_TYPES,
+  CONTEXT_PANEL_SERIES,
+  HIGHLIGHT_TYPES,
+  drawnMarks,
+  type DrawnMarks,
+  drawnSteps,
   highlightedMarkNames,
+  pick,
   resolveSpecHighlight,
   type SeriesHighlight,
+  waterfallDatum,
+  waterfallSortOf,
 } from "./chart-spec-highlight";
+import { facetTitleFigure, isFacetApplied } from "./chart-spec-facet";
+import { FacetPanelTitle } from "../multiples/facet-panel-title";
 import { fillTargetsBySeries, resolveSpecFills, type SpecFill } from "./chart-spec-fill";
 import {
   isChartSeriesToken,
   isChartTone,
   isNegativeTone,
   resolveChartTone,
+  type ChartTone,
 } from "../charts/chart-tone";
-import { ChartMultiples } from "../multiples/chart-multiples"; // ChartMultiples — RM-120
+import { ChartMultiples, type ChartMultiplesProps } from "../multiples/chart-multiples"; // ChartMultiples — RM-120
 import { useStableValue } from "../charts/use-stable-value";
 import { ComposedChart } from "../charts/composed-chart"; // Dual-axis — RM-121
 import { SeriesBar } from "../charts/series-bar"; // Dual-axis — RM-121
@@ -192,7 +202,6 @@ import {
   isChartSpecPalette,
   isChartType,
   readsAsBeforeAfterPair,
-  readsAsTotalRow,
   secondCategoricalField,
   isStructuredChartSpec,
 } from "./infer-chart-type";
@@ -422,7 +431,10 @@ function usesLegendEngine(type: ChartType): boolean {
 
 /** What a legend row needs of a series (or of a pie slice). */
 type AutoLegendItem = Pick<NormalizedSeries, "key" | "label" | "color"> &
-  Partial<Pick<NormalizedSeries, "fillStyle" | "dashFromIndex">>;
+  Partial<Pick<NormalizedSeries, "fillStyle" | "dashFromIndex">> & {
+    /** A hollow swatch, like the start marker of a dumbbell. */
+    isHollow?: boolean;
+  };
 
 interface AutoLegendProps {
   series: AutoLegendItem[];
@@ -488,6 +500,30 @@ function dumbbellKeys(spec: ChartSpec, series: NormalizedSeries[]): [string, str
   }
   const keyOf = (label: string) => series.find((x) => x.label === label)?.key ?? label;
   return [keyOf(ordered[0]), keyOf(ordered[1])];
+}
+
+/** The columns a dumbbell measures: its dots, or its two ends. */
+function dumbbellMeasures(spec: ChartSpec, series: NormalizedSeries[]): string[] {
+  const ends = dumbbellKeys(spec, series);
+  return dumbbellVariantOf(spec) === "dots" ? (spec.valueKeys ?? ends) : ends;
+}
+
+/**
+ * The one legend a faceted dumbbell shares, with the entries `DumbbellChart` draws for itself:
+ * one per dot column, or a hollow start and a filled end.
+ */
+function dumbbellLegendItems(spec: ChartSpec, series: NormalizedSeries[]): AutoLegendItem[] {
+  const keys = dumbbellMeasures(spec, series);
+  if (dumbbellVariantOf(spec) === "dots") {
+    const colors = resolvePalette("categorical", keys.length, { explicit: true });
+    return keys.map((key, i) => ({ key, label: key, color: colors[i % colors.length] ?? "" }));
+  }
+  return keys.map((key, i) => ({
+    key: `${i === 0 ? "start" : "end"}-${key}`,
+    label: series.find((s) => s.key === key)?.label ?? key,
+    color: chartCssVars.foreground,
+    isHollow: i === 0,
+  }));
 }
 
 // ---------------------------------------------------------------------------
@@ -1175,7 +1211,7 @@ function renderChart(
         >
           {pieData.map((_d, i) => (
             // pie slices are position-indexed, so the index is a stable key
-            <PieSlice key={i} index={i} />
+            <PieSlice key={i} dimmed={series[0]?.highlight?.dimmed} index={i} />
           ))}
           {donut ? <PieCenter /> : null}
         </PieChart>
@@ -1368,6 +1404,10 @@ function renderChart(
           yDataKey={yKey}
           valueKey={valueKey}
           variant={type === "calendar" ? "calendar" : "matrix"}
+          xOrder={spec.xOrder}
+          yOrder={spec.yOrder}
+          labels={spec.labels?.values?.placement === "all" ? true : undefined}
+          {...heatmapHighlightProps(series[0]?.highlight)}
           valueFormat={spec.valueFormat}
           accessibleLabel={spec.title}
           accessibleDescription={spec.description ?? spec.altText}
@@ -1380,28 +1420,21 @@ function renderChart(
     // ── Waterfall ─────────────────────────────────────────────────────────────
     case "waterfall": {
       const valueKey = series[0]?.key ?? "";
-      const steps: WaterfallDatum[] = resolvedData.map((row) => {
-        const label = String(row[x] ?? "");
-        return {
-          label,
-          value: numberAt(row, valueKey),
-          // Same classifier the `waterfall` rule used to recognise the shape.
-          kind: readsAsTotalRow(label) ? "total" : "step",
-          // RM-122: `spec.groupBy` (the one shared grouping field, D-rules
-          // "one ChartSpec field per concept") carries the row's own group
-          // value through so `WaterfallChart subtotalBy` — reading it
-          // generically off every datum — can group by it. A no-op when
-          // `spec.groupBy` is unset.
-          ...(spec.groupBy ? { [spec.groupBy]: row[spec.groupBy] } : null),
-        };
+      const isHighlighted = series[0]?.highlight?.isHighlighted;
+      const callouts = Array.isArray(spec.callouts) ? spec.callouts : [];
+      // The chart knows a step by its drawn name, the spec by the one in the data.
+      const drawnAs = isHighlighted || callouts.length > 0 ? drawnSteps(spec) : [];
+      const drawnCallouts = callouts.flatMap(({ label: name, note }) => {
+        const step = drawnAs.find((entry) => entry.name === name);
+        return step ? [{ label: step.label, note }] : [];
       });
-      // `spec.sort` is `BarSort | DumbbellSortBy | WaterfallSort` (see
-      // chart-spec.ts) — in the waterfall branch it is only ever authored as
-      // a `WaterfallSort` literal.
-      const waterfallSort =
-        spec.sort === "data" || spec.sort === "increasesFirst" || spec.sort === "decreasesFirst"
-          ? spec.sort
-          : undefined;
+      const steps: WaterfallDatum[] = resolvedData.map((row) => ({
+        ...waterfallDatum(spec, row, valueKey),
+        // RM-122: `spec.groupBy` (the one shared grouping field, D-rules "one ChartSpec field per
+        // concept") carries the row's own group value through so `WaterfallChart subtotalBy` —
+        // reading it generically off every datum — can group by it. A no-op when it is unset.
+        ...(spec.groupBy ? { [spec.groupBy]: row[spec.groupBy] } : null),
+      }));
       return (
         <WaterfallChart
           analytics={spec.analytics} // Analytics — RM-138 / RM-139
@@ -1409,7 +1442,15 @@ function renderChart(
           dataFormat={spec.dataFormat}
           plotHeight={plotHeight}
           orientation={orientation ?? "vertical"}
-          sort={waterfallSort}
+          highlightKey={
+            isHighlighted
+              ? (step: WaterfallStep) => {
+                  const row = drawnAs[step.index]?.row;
+                  return row !== undefined && isHighlighted(row);
+                }
+              : undefined
+          }
+          sort={waterfallSortOf(spec)}
           subtotalBy={spec.groupBy}
           valueFormat={spec.valueFormat}
           accessibleLabel={spec.title}
@@ -1417,6 +1458,18 @@ function renderChart(
           annotations={spec.annotations} // Annotations — RM-111: the prop paints, keys and describes.
           copyValueOnActivate={copyValueOnActivate}
           zoomToDifferences={spec.zoomToDifferences}
+          connectors={spec.connectors}
+          start={spec.start}
+          end={spec.end}
+          labels={spec.labels?.steps}
+          callouts={drawnCallouts.length > 0 ? drawnCallouts : undefined}
+          // A note stands above its step, so the tallest one needs headroom.
+          margin={
+            drawnCallouts.length > 0 && orientation !== "horizontal"
+              ? { top: CALLOUT_HEADROOM }
+              : undefined
+          }
+          {...stepToneProps(spec.stepTones)}
           // WaterfallChart types its handler on its own `WaterfallStep` datum; the spec-driven
           // link is family-agnostic, so it is cast the same way `WaterfallChart` itself casts
           // an internal handler (see its own `onDatapointClick={onDatapointClick as
@@ -1448,8 +1501,12 @@ function renderChart(
       // the "before"/"after" names a spec author gave them, falling back to
       // the bare key inside `DumbbellChart` itself when a series has none.
       const dots = variant === "dots";
+      const { dimmed = false, isHighlighted } = series[0]?.highlight ?? {};
       return (
         <DumbbellChart
+          highlightKey={
+            dimmed ? NOTHING_HIGHLIGHTED : isHighlighted && ((row) => isHighlighted(row.datum))
+          }
           valueKeys={dots ? (spec.valueKeys ?? [startKey, endKey]) : undefined}
           legend={containerLegend}
           startLabel={dots ? undefined : series.find((s) => s.key === startKey)?.label}
@@ -2044,24 +2101,30 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
   // `series`, or neither yet. These run above the guards below, so they must take a partial spec
   // without throwing; the guards then draw the empty box until the rest lands.
   const highlightType = spec.highlight ? highlightChartType(spec) : null;
+  const highlightRowKey = highlightType === "heatmap" ? secondCategoricalField(spec) : null;
+  const drawn = useMemo(
+    () => (highlightType ? drawnMarks(spec, highlightType, highlightRowKey) : null),
+    [spec, highlightType, highlightRowKey],
+  );
   const series = useMemo(() => {
     const specSeries = Array.isArray(spec.series) ? spec.series : [];
     const keys = specSeries.map((s) => (typeof s === "string" ? s : s.key));
     // Read against the WHOLE data, once: every panel of a facet then dims alike.
-    const highlightOf = highlightType
-      ? resolveSpecHighlight(spec.highlight, {
-          type: highlightType,
-          x: spec.x,
-          // A diverging bar that is not a stack draws its first series only.
-          seriesKeys:
-            highlightType === "diverging-bar" && spec.stacked !== "diverging"
-              ? keys.slice(0, 1)
-              : keys,
-          rows: Array.isArray(spec.data) ? spec.data : [],
-        })
-      : null;
+    const highlightOf =
+      highlightType && drawn
+        ? resolveSpecHighlight(spec.highlight, {
+            type: highlightType,
+            x: spec.x,
+            // A diverging bar that is not a stack draws its first series only.
+            seriesKeys:
+              highlightType === "diverging-bar" && spec.stacked !== "diverging"
+                ? keys.slice(0, 1)
+                : keys,
+            drawn,
+          })
+        : null;
     return normalizeSeries(specSeries, highlightOf);
-  }, [spec.series, spec.highlight, spec.data, spec.x, spec.stacked, highlightType]);
+  }, [spec.series, spec.highlight, spec.x, spec.stacked, drawn, highlightType]);
   const timeCoercedData = useMemo(
     () => coerceDatesToDate(Array.isArray(spec.data) ? spec.data : [], spec.x),
     [spec.data, spec.x],
@@ -2316,7 +2379,7 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
         // F09: one legend spans every panel, so no single number is each
         // entry's own yet. NaN is `ChartLegend`'s "no value": with
         // `legend: { values: true }` the column stays blank, never a false 0.
-        items: legendItems.map((s) => ({
+        items: (type === "dumbbell" ? dumbbellLegendItems(spec, series) : legendItems).map((s) => ({
           key: s.key,
           label: s.label,
           color: s.color,
@@ -2327,14 +2390,18 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
           ...((type === "line" || type === "area") && s.dashFromIndex === 0
             ? { marker: "dashed" as const }
             : {}),
+          ...(type === "dumbbell" && s.isHollow ? { marker: "hollow" as const } : {}),
         })),
         showValue: legendConfig?.values === true,
         title: legendConfig?.title as string | undefined,
         "aria-label": t("charts.legend.label"),
         interactive:
-          type === "pie" && legendConfig?.interactive === "toggle"
-            ? "hover"
-            : (legendConfig?.interactive ?? "hover"),
+          // A dumbbell legend keys the two ends of every row, so there is no mark to single out.
+          type === "dumbbell"
+            ? "none"
+            : type === "pie" && legendConfig?.interactive === "toggle"
+              ? "hover"
+              : (legendConfig?.interactive ?? "hover"),
       }
     : undefined;
 
@@ -2354,40 +2421,40 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
   // ── Render ────────────────────────────────────────────────────────────────
   let chartNode: ReactNode = null;
   try {
-    chartNode =
-      spec.facet && FACETED_CHART_TYPES.has(type) ? (
-        <FacetedAutoChart
-          type={type}
-          spec={spec}
-          facet={spec.facet}
-          series={series}
-          timeCoercedData={timeCoercedData}
-          yFormat={yFormat}
-          copyValueOnActivate={copyValueOnActivate}
-          links={links}
-          facetLegend={facetLegend}
-        />
-      ) : (
-        renderChart(
-          type,
-          spec,
-          series,
-          spec.data,
-          timeCoercedData,
-          effectivePlotHeight,
-          yFormat,
-          copyValueOnActivate,
-          links,
-          usesLegendEngine(type) ? showLegend : undefined,
-        )
-      );
+    chartNode = isFacetApplied(spec.facet, type) ? (
+      <FacetedAutoChart
+        type={type}
+        spec={spec}
+        facet={spec.facet}
+        series={series}
+        timeCoercedData={timeCoercedData}
+        yFormat={yFormat}
+        copyValueOnActivate={copyValueOnActivate}
+        links={links}
+        facetLegend={facetLegend}
+      />
+    ) : (
+      renderChart(
+        type,
+        spec,
+        series,
+        spec.data,
+        timeCoercedData,
+        effectivePlotHeight,
+        yFormat,
+        copyValueOnActivate,
+        links,
+        usesLegendEngine(type) ? showLegend : undefined,
+      )
+    );
     // Around every chart, not only a highlighted one: a wrapper that came and went with the
     // field would remount the chart and replay its entrance.
-    if (chartNode !== null && !(spec.facet && FACETED_CHART_TYPES.has(type))) {
+    if (chartNode !== null && !isFacetApplied(spec.facet, type)) {
       chartNode = (
         <MarksNote
           fills={resolveSpecFills(spec, type, series, spec.data)}
-          rows={spec.data}
+          rows={drawn?.rows ?? spec.data}
+          renamed={drawn?.renamed}
           series={series}
           valueFormat={yFormat}
           x={spec.x}
@@ -2468,10 +2535,10 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
 // Highlight — #674
 /** The chart type `highlight` is read for; `null` while the spec is still arriving. */
 function highlightChartType(spec: ChartSpec): ChartType | null {
-  if (spec.type) return HIGHLIGHT_SERIES_TYPES.has(spec.type) ? spec.type : null;
+  if (spec.type && !HIGHLIGHT_TYPES.has(spec.type)) return null;
   if (!Array.isArray(spec.data) || spec.data.length === 0) return null;
   if (!Array.isArray(spec.series) || spec.series.length === 0) return null;
-  return inferChartType(spec);
+  return spec.type ?? inferChartType(spec);
 }
 
 // Fill to a target — #680
@@ -2519,8 +2586,8 @@ function fillBands(
 }
 
 /**
- * Says what `highlight` sets apart and what `fillBetween` shades, at the end of the description
- * of the chart inside: both are ink only, so a screen reader would never hear of them.
+ * Says what `fillBetween` shades and then what `highlight` sets apart, at the end of the
+ * description of the chart inside: both are ink only, so a screen reader would never hear of them.
  */
 function MarksNote({
   series,
@@ -2528,6 +2595,8 @@ function MarksNote({
   valueFormat,
   rows,
   x,
+  panel,
+  renamed,
   children,
 }: {
   series: readonly NormalizedSeries[];
@@ -2535,10 +2604,17 @@ function MarksNote({
   valueFormat: (value: number) => string;
   rows: readonly Record<string, unknown>[];
   x: string;
+  /** The title of a highlighted facet panel, when the panel itself is all that is set apart. */
+  panel?: string;
+  /** Rows drawn under another name than the one in the data. */
+  renamed?: DrawnMarks["renamed"];
   children: ReactNode;
 }) {
   const { t, locale } = useLocale();
-  const names = highlightedMarkNames(series, rows, x);
+  const names =
+    panel === undefined
+      ? highlightedMarkNames(series, rows, x, renamed)
+      : { series: [panel], categories: [] };
   const list = (items: string[]) =>
     new Intl.ListFormat(locale, { type: "conjunction" }).format(items);
   const highlightNote = !names
@@ -2563,14 +2639,11 @@ function MarksNote({
       { series: seriesLabel, target: name },
     );
   });
-  const note = [highlightNote, ...fillNotes].filter(Boolean).join(" ") || undefined;
+  const note = [...fillNotes, highlightNote].filter(Boolean).join(" ") || undefined;
   return <ChartDescriptionNoteContext value={note}>{children}</ChartDescriptionNoteContext>;
 }
 
 // ChartMultiples — RM-120
-/** Spec types `ChartSpec.facet` applies to (the rest ignore it). */
-const FACETED_CHART_TYPES: ReadonlySet<ChartType> = new Set(["line", "area", "bar", "pie"]);
-
 /**
  * `facetLegend` → the one shared `ChartLegend` `FacetedAutoChart` mounts
  * above the grid for a faceted line/area/bar/pie spec — same show/hide
@@ -2658,6 +2731,16 @@ function FacetedAutoChart({
 
   const bySeries = typeof facet.by !== "string";
   const data = type === "line" || type === "area" ? timeCoercedData : spec.data;
+  const { showAt, panelTitle: titleSpec } = facet;
+  const panelTitle: ChartMultiplesProps["panelTitle"] = titleSpec
+    ? (panel, hovered) => (
+        <FacetPanelTitle
+          title={panel.title}
+          {...facetTitleFigure(titleSpec, panel.stats, hovered?.value, spec.valueFormat)}
+          currency={spec.currency}
+        />
+      )
+    : undefined;
   // Fill to a target — #680: the axis the panels share holds every target.
   const fillTargets = useStableValue(
     fillTargetsBySeries(resolveSpecFills(spec, type, visibleSeries, data)),
@@ -2668,16 +2751,36 @@ function FacetedAutoChart({
       by={facet.by}
       columns={facet.columns}
       data={data}
-      dataKeys={visibleSeries.map((s) => s.key)}
+      dataKeys={
+        type === "dumbbell" ? dumbbellMeasures(spec, series) : visibleSeries.map((s) => s.key)
+      }
+      minPanelWidth={facet.minPanelWidth}
       panelHeight={facet.panelHeight}
+      panelTitle={panelTitle}
+      reverse={facet.reverse}
       scales={{ ...facet.scales, yDomain: spec.axes?.y?.domain, include: fillTargets }}
+      showAt={
+        showAt
+          ? (panel) => (Object.hasOwn(showAt, panel.key) ? showAt[panel.key] : undefined) ?? true
+          : undefined
+      }
       sort={facet.sort}
+      syncHover={facet.syncHover}
       xDataKey={spec.x}
     >
-      {(panel) => {
-        const panelSeries = bySeries
+      {(panel, drawnPanels) => {
+        // Highlight — #679: read against the panels drawn at this width. A list that names none
+        // of them (the baseline, or one that is hidden here) highlights nothing.
+        const wanted = pick(spec.highlight?.panels, new Set(drawnPanels.map(({ key }) => key)));
+        const highlightedPanels = wanted?.size ? wanted : null;
+        const ownSeries = bySeries
           ? visibleSeries.filter((s) => s.key === panel.key)
           : visibleSeries;
+        const isContext = highlightedPanels?.has(panel.key) === false;
+        const panelSeries = isContext
+          ? ownSeries.map((s) => ({ ...s, highlight: CONTEXT_PANEL_SERIES }))
+          : ownSeries;
+        const isNamed = highlightedPanels !== null && !isContext;
         const chart = renderChart(
           type,
           { ...spec, data: panel.data, facet: undefined, title: panel.title },
@@ -2692,6 +2795,7 @@ function FacetedAutoChart({
         return (
           <MarksNote
             fills={resolveSpecFills(spec, type, panelSeries, panel.data)}
+            panel={isNamed && ownSeries.every((s) => !s.highlight) ? panel.title : undefined}
             rows={panel.data}
             series={panelSeries}
             valueFormat={yFormat}
@@ -2760,9 +2864,47 @@ function barRichnessProps(spec: ChartSpec) {
   };
 }
 
+// Highlight — #679
+/**
+ * `highlight` as the props of a heatmap. Its shade is the value, so nothing dims: rows, columns
+ * or cells are outlined, and the ring on the largest value gives way.
+ */
+function heatmapHighlightProps(highlight: NormalizedSeries["highlight"]) {
+  if (!highlight?.grid) return {};
+  const { rows, columns } = highlight.grid;
+  return {
+    highlight: "none" as const,
+    ...(rows ? { rowHighlight: (label: string) => rows.has(label) } : {}),
+    ...(columns ? { columnHighlight: (label: string) => columns.has(label) } : {}),
+  };
+}
+
+// Waterfall — #679
+/** The top margin (px) that fits a callout above the tallest step. */
+const CALLOUT_HEADROOM = 64;
+
+/**
+ * `stepTones` as the fills of a `WaterfallChart`. The negative tone also hatches its step, as it
+ * does a bar. A name that is not a role paints nothing: the chart keeps its own fill.
+ */
+function stepToneProps(tones: ChartSpec["stepTones"]) {
+  const fill = (tone: ChartTone | undefined) =>
+    isChartTone(tone) ? resolveChartTone(tone) : undefined;
+  const style = (tone: ChartTone | undefined) => (isNegativeTone(tone) ? "hatch" : undefined);
+  const { increase, decrease, total } = tones ?? {};
+  return {
+    positiveFill: fill(increase),
+    negativeFill: fill(decrease),
+    totalFill: fill(total),
+    stepFillStyle: [increase, decrease, total].some(isNegativeTone)
+      ? ({ increase: style(increase), decrease: style(decrease), total: style(total) } as const)
+      : undefined,
+  };
+}
+
 // Marks — #674
-/** `Bar highlightKey` of a series that steps back as a whole. */
-const NO_BAR = () => false;
+/** The `highlightKey` of a series, or a whole chart, that steps back. */
+const NOTHING_HIGHLIGHTED = () => false;
 
 /** `highlight` and `labels.values` as the props of one `Bar`. Neither set: no props. */
 function barMarkProps(
@@ -2772,7 +2914,7 @@ function barMarkProps(
   rows: Record<string, unknown>[],
 ): Pick<BarProps, "highlightKey" | "highlightMode" | "labels" | "valueFormat"> {
   const { highlight } = own;
-  const highlightKey = highlight?.dimmed ? NO_BAR : highlight?.isHighlighted;
+  const highlightKey = highlight?.dimmed ? NOTHING_HIGHLIGHTED : highlight?.isHighlighted;
   return {
     ...(highlightKey ? { highlightKey, highlightMode: "dim" as const } : {}),
     ...barValueLabelProps(spec, own.key, series, rows),

@@ -1582,6 +1582,279 @@ export const BarHatchedPlan: Story = {
   },
 };
 
+// Waterfall, heatmap and facet options — #679
+
+const cashBridge = [
+  { item: "Opening", amount: 120, role: "total" },
+  { item: "Sales", amount: 48, role: "step" },
+  { item: "Wages", amount: -36, role: "step" },
+  { item: "Rent", amount: -14, role: "step" },
+  { item: "Closing", amount: 118, role: "total" },
+];
+
+/** `kindKey` marks the totals, whatever they are called; `highlight` sets one step apart. */
+export const WaterfallTotalsByColumn: Story = {
+  args: {
+    spec: {
+      type: "waterfall",
+      title: "Wages took most of what sales brought in",
+      description: "Cash from 120 to 118 thousand euros. Sales add 48, wages take 36, rent 14.",
+      x: "item",
+      series: ["amount"],
+      data: cashBridge,
+      kindKey: "role",
+      highlight: { categories: ["Wages"] },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-slot="waterfall-chart-context"]')).toHaveLength(
+        4,
+      ),
+    );
+  },
+};
+
+/** One dumbbell row set apart: the other rows dim, their names stay readable. */
+export const DumbbellHighlight: Story = {
+  args: {
+    spec: {
+      type: "dumbbell",
+      title: "Only the South shrank",
+      description: "Revenue per region before and after. South falls from 18 to 12.",
+      x: "region",
+      series: [
+        { key: "before", label: "2025" },
+        { key: "after", label: "2026" },
+      ],
+      data: [
+        { region: "North", before: 40, after: 52 },
+        { region: "South", before: 18, after: 12 },
+        { region: "West", before: 33, after: 41 },
+        { region: "East", before: 27, after: 30 },
+      ],
+      highlight: { categories: ["South"] },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-slot="dumbbell-chart-context"]')).toHaveLength(
+        3,
+      ),
+    );
+  },
+};
+
+const visitsByHour = ["Mon", "Tue", "Wed", "Thu", "Fri"].flatMap((day, d) =>
+  ["08", "10", "12", "14", "16", "18"].map((hour, h) => ({
+    day,
+    hour,
+    visits: 20 + ((d * 7 + h * 11) % 23) + (day === "Thu" && hour === "12" ? 40 : 0),
+  })),
+);
+
+/** `rows` and `categories` together outline the cell where they cross. */
+export const HeatmapHighlight: Story = {
+  args: {
+    spec: {
+      type: "heatmap",
+      title: "Thursday noon is the rush",
+      description: "Visits per weekday and hour. Thursday at 12 is highest.",
+      x: "hour",
+      y2: "day",
+      series: ["visits"],
+      data: visitsByHour,
+      highlight: { rows: ["Thu"], categories: ["12"] },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot="heatmap-cell-highlight"] rect'),
+      ).toHaveLength(1),
+    );
+  },
+};
+
+const quarterlyByRegion = ["North", "South", "West"].flatMap((region, r) =>
+  ["Q1", "Q2", "Q3", "Q4"].map((quarter, q) => ({
+    region,
+    quarter,
+    revenue: 30 + r * 6 + (region === "West" ? q * 9 : (q % 2) * 4),
+  })),
+);
+
+/** `highlight.panels` sets one facet panel apart from the others. */
+export const FacetPanelHighlight: Story = {
+  args: {
+    spec: {
+      type: "bar",
+      title: "Only the West grew every quarter",
+      description: "Revenue per quarter in three regions. West rises from 42 to 69.",
+      x: "quarter",
+      series: [{ key: "revenue", label: "Revenue" }],
+      data: quarterlyByRegion,
+      facet: { by: "region" },
+      highlight: { panels: ["West"] },
+    } satisfies ChartSpec,
+  },
+  play: async ({ canvasElement }) => {
+    // The dimmed bars stand once the entrance has finished.
+    await waitFor(
+      () => expect(canvasElement.querySelectorAll('rect[opacity="0.35"]')).toHaveLength(8),
+      { timeout: 5000 },
+    );
+  },
+};
+
+const chipPrices = [
+  { chip: "DRAM", values: [2.1, 2.6, 3.4, 5.9] },
+  { chip: "NAND", values: [38, 41, 44, 52] },
+  { chip: "HDD", values: [310, 305, 298, 281] },
+  { chip: "SRAM", values: [0.42, 0.43, 0.46, 0.5] },
+].flatMap(({ chip, values }) =>
+  values.map((price, i) => ({ chip, month: `2024-0${i * 2 + 1}-01`, price })),
+);
+
+/** The change of each panel in its title, largest first; the SRAM panel is left out on a phone. */
+export const FacetTitleAndVisibility: Story = {
+  args: {
+    spec: {
+      type: "line",
+      title: "Memory got dearer, disks did not",
+      description:
+        "Prices of four kinds of memory from January to July 2024, each on its own scale.",
+      x: "month",
+      xType: "time",
+      series: [{ key: "price", label: "Price" }],
+      data: chipPrices,
+      axes: { y: { position: "right" } },
+      facet: {
+        by: "chip",
+        columns: { base: 2, narrow: 1 },
+        scales: { y: "independent", rangeRounding: true },
+        sort: "deltaPercent",
+        panelTitle: { value: "deltaPercent" },
+        showAt: { SRAM: { base: true, narrow: false } },
+      },
+    } satisfies ChartSpec,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('[data-slot="chart-multiples-panel-value"]')?.textContent,
+      ).toBe("+181%"),
+    );
+  },
+};
+
+/** A dumbbell per year, on one shared scale and under one legend. */
+export const FacetDumbbell: Story = {
+  args: {
+    spec: {
+      type: "dumbbell",
+      title: "The pay gap closed in Sales, not in Legal",
+      description: "Hourly pay of women and men in two teams, in 2022 and 2024.",
+      x: "team",
+      series: [
+        { key: "women", label: "Women" },
+        { key: "men", label: "Men" },
+      ],
+      data: [
+        { team: "Sales", year: "2022", women: 38, men: 47 },
+        { team: "Legal", year: "2022", women: 61, men: 70 },
+        { team: "Sales", year: "2024", women: 49, men: 50 },
+        { team: "Legal", year: "2024", women: 64, men: 75 },
+      ],
+      facet: { by: "year" },
+    } satisfies ChartSpec,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-slot="dumbbell-chart"]')).toHaveLength(2),
+    );
+  },
+};
+
+/** `stepTones` paints the steps in theme roles: a negative tone is hatched too, never hue alone. */
+export const WaterfallStepOptions: Story = {
+  args: {
+    spec: {
+      type: "waterfall",
+      title: "Cash barely moved this month",
+      description: "Cash from 120 to 118 thousand euros, with each step as a share of the total.",
+      x: "item",
+      series: ["amount"],
+      data: cashBridge,
+      kindKey: "role",
+      stepTones: { increase: "positive", decrease: "negative" },
+      start: { label: "1 January" },
+      end: { label: "31 January" },
+      connectors: "thick",
+      labels: { steps: { totals: "all", differences: "percent" } },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot="waterfall-chart-step"][stroke]'),
+      ).toHaveLength(2),
+    );
+  },
+};
+
+/** `callouts` ties a short note to the step that explains the result, by its name in the data. */
+export const WaterfallCallouts: Story = {
+  args: {
+    spec: {
+      type: "waterfall",
+      title: "Sales paid for the month",
+      description: "Cash from 120 to 118 thousand euros. Sales brought in 48.",
+      x: "item",
+      series: ["amount"],
+      data: cashBridge,
+      kindKey: "role",
+      callouts: [{ label: "Sales", note: "The main driver" }],
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('[data-slot="waterfall-chart-callout-note"]'),
+      ).toHaveTextContent("The main driver"),
+    );
+    await expect(
+      within(canvasElement).getByRole("figure", { name: "Sales paid for the month" }),
+    ).toHaveAccessibleDescription(
+      "Cash from 120 to 118 thousand euros. Sales brought in 48. Sales: The main driver",
+    );
+  },
+};
+
+/** `xOrder` / `yOrder` put the grid in its own order; `labels.values` prints every cell. */
+export const HeatmapOrderAndValues: Story = {
+  args: {
+    spec: {
+      type: "heatmap",
+      title: "Visits per weekday, latest hour first",
+      description: "Visits per weekday and hour, with every value printed.",
+      x: "hour",
+      y2: "day",
+      series: ["visits"],
+      data: visitsByHour,
+      xOrder: ["18", "16", "14", "12", "10", "08"],
+      yOrder: ["Fri", "Thu", "Wed", "Tue", "Mon"],
+      labels: { values: { placement: "all" } },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+};
+
 const salesAgainstPlan = [
   { month: "2026-01-01", sales: 82, plan: 90 },
   { month: "2026-02-01", sales: 95, plan: 94 },

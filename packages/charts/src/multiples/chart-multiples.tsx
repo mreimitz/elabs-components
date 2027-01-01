@@ -39,7 +39,6 @@ import {
   useStaticRootWidth,
 } from "../charts/chart-breakpoint";
 import { type ChartFacetScopeValue, useChartConfig } from "../charts/chart-config-context";
-import { useChartValueFormatter } from "../charts/chart-formatters";
 import { parseDateValue } from "../charts/chart-x-value-utils";
 import type { ChartHoverCategory } from "../charts/chart-hover-link";
 import type { AxisDomain } from "../charts/y-axis-scales";
@@ -52,6 +51,7 @@ import {
   splitFacetRows,
 } from "./facet-layout";
 import { FacetPanel } from "./facet-panel";
+import { FacetPanelTitle } from "./facet-panel-title";
 import { tickTargetForHeight } from "../charts/tick-targets";
 import { computeFacetScales, facetValueExtent } from "./facet-scales";
 import {
@@ -166,8 +166,8 @@ export interface ChartMultiplesProps<
   panelTitle?: (panel: ChartMultiplesPanel<T>, hovered?: ChartMultiplesHover<T>) => ReactNode;
   /** Annotations; `panel` names one panel, `"all"`/unset repeats it in every panel. */
   annotations?: Array<ChartAnnotation & { panel?: string }>;
-  /** Renders one panel's chart. */
-  children: (panel: ChartMultiplesPanel<T>) => ReactNode;
+  /** Renders one panel's chart. `panels` are all the panels drawn at this width, in drawn order. */
+  children: (panel: ChartMultiplesPanel<T>, panels: readonly ChartMultiplesPanel<T>[]) => ReactNode;
 }
 
 // A category as one comparable primitive. A non-time chart reports its hovered
@@ -221,23 +221,6 @@ function useElementWidth(): [(node: HTMLDivElement | null) => void, number] {
     return () => observer.disconnect();
   }, [node]);
   return [setNode, still?.fixed ? still.width : width];
-}
-
-function DefaultPanelTitle({ title, value }: { title: string; value: number | null | undefined }) {
-  const format = useChartValueFormatter();
-  return (
-    <div className="flex min-w-0 items-baseline justify-between gap-2">
-      <span className="truncate text-caption font-medium text-foreground">{title}</span>
-      {value != null ? (
-        <span
-          className="shrink-0 text-caption text-muted-foreground tabular-nums"
-          data-slot="chart-multiples-panel-value"
-        >
-          {format(value)}
-        </span>
-      ) : null}
-    </div>
-  );
 }
 
 function ChartMultiplesInner<T extends Record<string, unknown>>(
@@ -520,11 +503,13 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
               panelTitle ? (
                 panelTitle(panel, hovered)
               ) : (
-                <DefaultPanelTitle title={panel.title} value={hovered?.value} />
+                <FacetPanelTitle title={panel.title} value={hovered?.value} />
               )
             }
           >
-            <StaticChartWidthScope width={stillPanelWidth}>{children(panel)}</StaticChartWidthScope>
+            <StaticChartWidthScope width={stillPanelWidth}>
+              {children(panel, visible)}
+            </StaticChartWidthScope>
           </FacetPanel>
         );
       })}

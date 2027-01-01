@@ -61,7 +61,12 @@ import type { ChartTooltipVariant } from "../charts/tooltip/chart-tooltip";
 import type { ChartPlotHeight } from "../charts/chart-breakpoint"; // Facet — RM-120
 import type { DualAxisOptions } from "../charts/y-axis-scales"; // Dual-axis — RM-121
 import type { FacetSort } from "../multiples/facet-sort"; // Facet — RM-120
-import type { WaterfallDataFormat, WaterfallSort } from "../charts/waterfall-steps"; // RM-122
+import type {
+  WaterfallDataFormat,
+  WaterfallEndpointOptions,
+  WaterfallSort,
+} from "../charts/waterfall-steps"; // RM-122
+import type { WaterfallCallout, WaterfallLabelsConfig } from "../charts/waterfall-chart"; // #679
 import type { ContainerLegendConfig } from "../charts/legend/use-container-legend";
 // Choropleth — RM-124
 import type { FeatureCollection, Geometry } from "geojson";
@@ -241,8 +246,23 @@ export interface ChartSpecSelection {
 export interface ChartSpecHighlight {
   /** Series keys (`series[].key`). */
   series?: string[];
-  /** Values of the `x` field, compared as text. */
+  /** Values of the `x` field, compared as text. On a heatmap: its columns. */
   categories?: (string | number)[];
+  /** Heatmap: rows of the grid, by the row column's value (`y2`), compared as text. */
+  rows?: (string | number)[];
+  /** With `facet`: whole panels, by the `by` value (or the series key of a series facet). */
+  panels?: string[];
+}
+
+// Waterfall tones — #679
+/** The theme role of each kind of waterfall step (`ChartSpec.stepTones`). */
+export interface ChartSpecStepTones {
+  /** A step up. */
+  increase?: ChartTone;
+  /** A step down. */
+  decrease?: ChartTone;
+  /** A total or subtotal. */
+  total?: ChartTone;
 }
 
 // Fill to a target — #680
@@ -663,8 +683,11 @@ export interface ChartSpec {
    * The mark or marks the chart is about: they keep their paint, the rest step back — see
    * {@link ChartSpecHighlight}. `{ categories: ["Q3"] }` sets one bar (or one group) apart,
    * `{ series: ["b"] }` one series, both together the one bar where they cross. `bar` and
-   * `diverging-bar` read both lists; `line`, `area` and `stream` read `series`. A name that
-   * is not in the data highlights nothing.
+   * `diverging-bar` read both lists; `line`, `area` and `stream` read `series`. A `waterfall`
+   * step and a `dumbbell` row are `categories`. A `heatmap` reads `categories` (its columns)
+   * and `rows`, and outlines instead of dimming, because its shade is the value: one list
+   * outlines whole columns or rows, both together the cells where they cross. With `facet`,
+   * `panels` sets whole panels apart. A name that is not in the data highlights nothing.
    *
    * WHEN TO USE. When the title makes a claim about one mark ("Q3 was the best quarter"):
    * highlight that mark and let the others be context. One or two marks, never half the
@@ -824,7 +847,7 @@ export interface ChartSpec {
 
   // Facet — RM-120
   /**
-   * Small multiples for `line`/`area`/`bar`/`pie`: one panel per `by` column
+   * Small multiples for `line`/`area`/`bar`/`pie`/`dumbbell`: one panel per `by` column
    * value, or per series with `{ series: true }` — see {@link FacetSpec}.
    *
    * WHEN TO USE. The moment a line chart turns into spaghetti — from about
@@ -852,6 +875,54 @@ export interface ChartSpec {
    * sits far above the steps' own swing, drawing totals as points instead of
    * bars. See `WaterfallChart zoomToDifferences`. Default `false`. */
   zoomToDifferences?: boolean;
+
+  // Waterfall and heatmap options — #679
+  /**
+   * `type: "waterfall"` only: the column that says what each row is — `"step"` (a change),
+   * `"total"` or `"subtotal"` (drawn from zero). An empty cell is a step. Without it, a row
+   * whose `x` reads "total", "net", "gross" or "subtotal" is guessed to be a total.
+   *
+   * WHEN TO USE. Whenever the rows hold a total: the guess knows four English words, so
+   * "Opening", "Closing" and any other language need this.
+   */
+  kindKey?: string;
+  /**
+   * `type: "waterfall"` only: the theme role each kind of step is painted in. A kind in the
+   * `"negative"` tone is also hatched, so a loss reads apart without colour. Unset kinds keep
+   * the chart's own colours.
+   *
+   * WHEN TO USE. `{ increase: "positive", decrease: "negative" }` when up is good and down is
+   * bad. Leave it out when a step has no such meaning.
+   */
+  stepTones?: ChartSpecStepTones;
+  /**
+   * `type: "waterfall"` only: the dashed line that hands one step over to the next — `true` /
+   * `"thin"` (default), `"thick"` or `false`.
+   */
+  connectors?: boolean | "thin" | "thick";
+  /** `type: "waterfall"` only: rename the first column, or hide it with `show: false`. */
+  start?: WaterfallEndpointOptions;
+  /** `type: "waterfall"` only: rename the last column, or hide it with `show: false`. */
+  end?: WaterfallEndpointOptions;
+  /**
+   * `type: "waterfall"` only: a short note above a step, tied to it by a line —
+   * `[{ label: "Costs", note: "The main driver" }]`. `label` is the step's name in the data.
+   * Not drawn on `orientation: "horizontal"`.
+   *
+   * WHEN TO USE. For the one or two steps that explain the result. One note per step. A screen
+   * reader gets the notes after `description`, so do not repeat them there.
+   */
+  callouts?: WaterfallCallout[];
+  /**
+   * `type: "heatmap"` only: the columns, in the order they are drawn. A value that is not
+   * listed is not drawn.
+   *
+   * WHEN TO USE. When the labels have an order of their own (weekdays, sizes) and the rows of
+   * `data` do not arrive in it.
+   */
+  xOrder?: string[];
+  /** `type: "heatmap"` only: `xOrder` for the rows of the grid. */
+  yOrder?: string[];
 
   // Category scrolling — RM-141
   /**
@@ -977,6 +1048,7 @@ export interface ChartLabelsSpec {
   series?: Responsive<SeriesLabelMode>;
   /**
    * line / area / bar / diverging-bar: automatic value labels on every series — `{ placement: "first" | "last" | "all" | "peaks", count?, minGap?, outline?, matchColor?, format? }`.
+   * A heatmap or calendar (#679) reads `placement: "all"` only, which prints every cell's value.
    * On bars (#674) `"first"` / `"last"` count in drawn order, `minGap` defaults to 1, `format`
    * defaults to the chart's `valueFormat`, and `outline` / `matchColor` are ignored.
    *
@@ -990,6 +1062,14 @@ export interface ChartLabelsSpec {
   // Pie slices — RM-114
   /** pie/donut: slice labels — see {@link ChartSpecPieLabels}. Ignored elsewhere. */
   slices?: ChartSpecPieLabels;
+
+  // WaterfallChart — #679
+  /**
+   * waterfall: which steps print a value, and how — `{ totals: "all" | "totalsOnly",
+   * differences?: "absolute" | "percent" | "none", placement?: "inside" | "outside",
+   * matchColor? }`. Unset: every step prints its signed value.
+   */
+  steps?: WaterfallLabelsConfig;
 
   // BarChart — RM-113
   /** bar: the grey label on each `comparison` column — `"value"` | `"difference"` | `"none"` (default). */
@@ -1044,7 +1124,8 @@ export interface AxisSpec {
 // Facet — RM-120
 /**
  * Small multiples (RM-120) — the serialisable subset of `ChartMultiples`,
- * honoured by `line`, `area`, `bar` and `pie` specs (ignored elsewhere). The
+ * honoured by `line`, `area`, `bar`, `pie` and `dumbbell` specs (ignored elsewhere; a
+ * dumbbell splits by a column only, since a panel needs both its measures). The
  * value-domain pin is the existing `axes.y.domain`.
  *
  * Presets:
@@ -1065,6 +1146,29 @@ export interface FacetSpec {
   baseline?: { key: string } | { series: string };
   /** Each panel's plot height (px or `{ aspect }`), per breakpoint. Default 200. */
   panelHeight?: Responsive<ChartPlotHeight>;
+
+  // Panel order, visibility and titles — #482
+  /** The narrowest panel `columns: "auto"` packs to, in px. Default 240. */
+  minPanelWidth?: number;
+  /** Reverses `sort`. */
+  reverse?: boolean;
+  /** Hovering one panel marks the same category in the others (line and area). Default `true`. */
+  syncHover?: boolean;
+  /**
+   * Shows a panel only at some widths, by panel key (the `by` value, or the series key):
+   * `{ SRAM: { base: true, narrow: false } }` hides one on phones. A panel left out always shows.
+   */
+  showAt?: Record<string, Responsive<boolean>>;
+  /**
+   * The figure beside each panel's title. `"end"`, `"delta"` and `"deltaPercent"` read the
+   * panel's first series and stay put; `"hovered"` (default) shows while a panel is hovered.
+   * `format` defaults to `valueFormat`, with a sign on a delta, and to a signed percentage for
+   * `"deltaPercent"`.
+   */
+  panelTitle?: {
+    value?: "end" | "delta" | "deltaPercent" | "hovered";
+    format?: ValueFormat;
+  };
 }
 
 // Structured specs — #681

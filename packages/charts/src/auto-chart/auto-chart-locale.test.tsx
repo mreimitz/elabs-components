@@ -175,6 +175,7 @@ const SPECS: Record<ChartType, ChartSpec> = {
     x: "half",
     y2: "team",
     series: ["hours"],
+    labels: { values: { placement: "all" } },
   },
   calendar: {
     type: "calendar",
@@ -190,6 +191,9 @@ const SPECS: Record<ChartType, ChartSpec> = {
     data: category.map((r, i) => ({ team: r.team, change: i % 2 ? -r.before : r.before })),
     x: "team",
     series: ["change"],
+    title: "Change",
+    labels: { steps: { totals: "all", differences: "percent" } },
+    callouts: [{ label: "South", note: "The main driver" }],
   },
   dumbbell: { type: "dumbbell", data: category, x: "team", series: ["before", "after"] },
   unit: {
@@ -293,6 +297,35 @@ const STRUCTURED_SPECS: Record<StructuredChartType, StructuredChartSpec> = {
 };
 const ALL_SPECS: Record<AnyChartType, AnyChartSpec> = { ...SPECS, ...STRUCTURED_SPECS };
 const ALL_TYPES = [...CHART_TYPES, ...STRUCTURED_CHART_TYPES];
+
+/** Small multiples (#482): the figure in every panel title, and a shading per panel. */
+const twoRegions = ["North", "South"].flatMap((region, i) =>
+  months.map((row) => ({ ...row, region, sales: row.sales * (i + 1) + i * 100 })),
+);
+const facetedLine = (value: "end" | "delta" | "deltaPercent"): ChartSpec => ({
+  ...lineSpec,
+  data: twoRegions,
+  fillBetween: [{ series: "sales", to: 2000.5, label: "Plan" }],
+  highlight: { panels: ["South"] },
+  facet: { by: "region", panelTitle: { value } },
+});
+const FACET_SPECS: [string, ChartSpec][] = [
+  ["line, end value per panel", facetedLine("end")],
+  ["line, change per panel", facetedLine("delta")],
+  ["line, percent change per panel", facetedLine("deltaPercent")],
+  [
+    "dumbbell per panel",
+    {
+      ...SPECS.dumbbell,
+      data: ["H1", "H2"].flatMap((half) => category.map((row) => ({ ...row, half }))),
+      facet: { by: "half" },
+    },
+  ],
+];
+const ALL_CASES: [string, AnyChartSpec][] = [
+  ...ALL_TYPES.map((type): [string, AnyChartSpec] => [type, ALL_SPECS[type]]),
+  ...FACET_SPECS,
+];
 beforeAll(preloadStructuredCharts);
 
 /** Everything a reader or a screen reader gets, with React's generated ids levelled. */
@@ -303,10 +336,9 @@ const chartOf = (id: string) => screen.getByTestId(id);
 const noop = () => undefined;
 
 describe("ChartSpec.locale (#676)", () => {
-  it.each(ALL_TYPES)(
+  it.each(ALL_CASES)(
     '"%s": a spec locale prints exactly what a LocaleProvider of that locale prints',
-    (type) => {
-      const spec = ALL_SPECS[type];
+    (_name, spec) => {
       const own = render(
         <AutoChart
           data-testid="own"
@@ -352,6 +384,32 @@ describe("ChartSpec.locale (#676)", () => {
       </LocaleProvider>,
     );
     expect(container).toHaveTextContent("The area between sales and Plan (2.000,5) is shaded");
+  });
+
+  const german = (spec: ChartSpec) =>
+    render(
+      <LocaleProvider locale="en-US">
+        <AutoChart spec={{ ...spec, locale: "de-DE" }} />
+      </LocaleProvider>,
+    ).container;
+
+  it.each([
+    ["end", ["4.567,5", "9.235"]],
+    ["delta", ["+3.333", "+6.666"]],
+    ["deltaPercent", ["+270\u00a0%", "+259,5\u00a0%"]],
+  ] as const)("prints the %s of a panel title in the chart's locale (#482)", (value, expected) => {
+    const figures = german(facetedLine(value)).querySelectorAll(
+      '[data-slot="chart-multiples-panel-value"]',
+    );
+    expect([...figures].map((el) => el.textContent)).toEqual(expected);
+  });
+
+  it("prints waterfall percentages and heatmap cells in the chart's locale (#679)", () => {
+    const steps = german(SPECS.waterfall);
+    expect(steps.textContent).toMatch(/−\d+(,\d+)?\s?%/);
+    expect(steps).toHaveTextContent("South: The main driver");
+    cleanup();
+    expect(german(SPECS.heatmap).textContent).toMatch(/1234,5.*12\.345,5/);
   });
 
   it("keeps two charts on one page apart", () => {
@@ -514,12 +572,12 @@ describe("numbers for screen readers (#676)", () => {
   // exactly three digits.
   const RAW = /\d\.\d{1,2}(?!\d)|\d\.\d{4,}|\d{4,}\.\d/;
 
-  it.each(ALL_TYPES)('"%s": no text has a raw decimal point under de-DE', (type) => {
+  it.each(ALL_CASES)('"%s": no text has a raw decimal point under de-DE', (_name, spec) => {
     render(
       <AutoChart
         data-testid="chart"
         onDatapointClick={noop}
-        spec={{ title: "Chart", ...ALL_SPECS[type], locale: "de-DE" } as AnyChartSpec}
+        spec={{ title: "Chart", ...spec, locale: "de-DE" } as AnyChartSpec}
       />,
     );
     expect(texts(chartOf("chart")).filter((text) => RAW.test(text))).toEqual([]);

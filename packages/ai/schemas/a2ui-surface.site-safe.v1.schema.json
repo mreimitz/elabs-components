@@ -1412,6 +1412,25 @@
                       "required": ["show"],
                       "additionalProperties": false
                     },
+                    "steps": {
+                      "type": "object",
+                      "properties": {
+                        "totals": {
+                          "enum": ["all", "totalsOnly"]
+                        },
+                        "differences": {
+                          "enum": ["absolute", "none", "percent"]
+                        },
+                        "placement": {
+                          "enum": ["inside", "outside"]
+                        },
+                        "matchColor": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["totals"],
+                      "additionalProperties": false
+                    },
                     "comparison": {
                       "enum": ["difference", "none", "value"]
                     },
@@ -2268,6 +2287,25 @@
                           }
                         ]
                       }
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          }
+                        ]
+                      }
+                    },
+                    "panels": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   },
                   "additionalProperties": false
@@ -2692,6 +2730,97 @@
                           "additionalProperties": false
                         }
                       ]
+                    },
+                    "minPanelWidth": {
+                      "type": "number"
+                    },
+                    "reverse": {
+                      "type": "boolean"
+                    },
+                    "syncHover": {
+                      "type": "boolean"
+                    },
+                    "showAt": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "base": {
+                                "type": "boolean"
+                              },
+                              "medium": {
+                                "type": "boolean"
+                              },
+                              "narrow": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": ["base"],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "panelTitle": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "enum": ["delta", "deltaPercent", "end", "hovered"]
+                        },
+                        "format": {
+                          "anyOf": [
+                            {
+                              "enum": ["compact", "currency", "number", "percent"]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "style": {
+                                  "enum": ["currency", "number", "percent"]
+                                },
+                                "decimals": {
+                                  "type": "number"
+                                },
+                                "optionalDecimals": {
+                                  "type": "boolean"
+                                },
+                                "abbreviate": {
+                                  "anyOf": [
+                                    {
+                                      "enum": ["auto"]
+                                    },
+                                    {
+                                      "type": "boolean"
+                                    }
+                                  ]
+                                },
+                                "sign": {
+                                  "enum": ["always", "auto", "parens"]
+                                },
+                                "prefix": {
+                                  "type": "string"
+                                },
+                                "suffix": {
+                                  "type": "string"
+                                },
+                                "grouping": {
+                                  "type": "boolean"
+                                },
+                                "currency": {
+                                  "type": "string"
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      },
+                      "additionalProperties": false
                     }
                   },
                   "required": ["by"],
@@ -2702,6 +2831,134 @@
                 },
                 "zoomToDifferences": {
                   "type": "boolean"
+                },
+                "kindKey": {
+                  "type": "string"
+                },
+                "stepTones": {
+                  "type": "object",
+                  "properties": {
+                    "increase": {
+                      "enum": [
+                        "negative",
+                        "neutral",
+                        "positive",
+                        "series-1",
+                        "series-10",
+                        "series-11",
+                        "series-12",
+                        "series-2",
+                        "series-3",
+                        "series-4",
+                        "series-5",
+                        "series-6",
+                        "series-7",
+                        "series-8",
+                        "series-9"
+                      ]
+                    },
+                    "decrease": {
+                      "enum": [
+                        "negative",
+                        "neutral",
+                        "positive",
+                        "series-1",
+                        "series-10",
+                        "series-11",
+                        "series-12",
+                        "series-2",
+                        "series-3",
+                        "series-4",
+                        "series-5",
+                        "series-6",
+                        "series-7",
+                        "series-8",
+                        "series-9"
+                      ]
+                    },
+                    "total": {
+                      "enum": [
+                        "negative",
+                        "neutral",
+                        "positive",
+                        "series-1",
+                        "series-10",
+                        "series-11",
+                        "series-12",
+                        "series-2",
+                        "series-3",
+                        "series-4",
+                        "series-5",
+                        "series-6",
+                        "series-7",
+                        "series-8",
+                        "series-9"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "connectors": {
+                  "anyOf": [
+                    {
+                      "enum": ["thick", "thin"]
+                    },
+                    {
+                      "type": "boolean"
+                    }
+                  ]
+                },
+                "start": {
+                  "type": "object",
+                  "properties": {
+                    "show": {
+                      "type": "boolean"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "end": {
+                  "type": "object",
+                  "properties": {
+                    "show": {
+                      "type": "boolean"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "callouts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      },
+                      "note": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["label", "note"],
+                    "additionalProperties": false
+                  }
+                },
+                "xOrder": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "yOrder": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 },
                 "scrollbar": {
                   "enum": ["auto", "bar", "miniChart", "none"]

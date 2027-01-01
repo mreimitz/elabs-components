@@ -66,7 +66,12 @@ import {
 import { useSvgId } from "../svg-id";
 import { cn, mergeRefs, StatePanel } from "@elabs-ai/components-ui";
 import { type ChartRevealOn, getChartStaggerDotMs } from "../animation";
-import { ChartA11yLabel, type ChartA11yProps, useChartA11yContainerProps } from "../chart-a11y";
+import {
+  ChartA11yLabel,
+  type ChartA11yProps,
+  useChartA11yContainerProps,
+  useDescriptionWithNote,
+} from "../chart-a11y";
 import { chartCssVars, resolvePalette } from "../chart-context";
 import { warnChartOnce } from "../chart-breakpoint";
 import type { ChartInteractionProps } from "../chart-datapoint";
@@ -267,6 +272,12 @@ export interface HeatmapChartProps
    * hue alone (WCAG 1.4.1). Default \`undefined\` -- no row emphasis.
    */
   rowHighlight?: (rowLabel: string) => boolean;
+  /**
+   * The same rail for every column this predicate matches (by its `x` label), with a bold
+   * column label. Together with `rowHighlight`, only the cells where both match are outlined:
+   * "the finding is about this CELL". Ignored on `variant="calendar"`. Default: none.
+   */
+  columnHighlight?: (columnLabel: string) => boolean;
   /**
    * Halo behind a \`mode="cell"\` value label. Default \`true\`. A flat filled
    * plate already carries its own on-mark ink pair (#238); set \`false\` when
@@ -635,6 +646,7 @@ interface HeatmapBodyProps {
   formatColumnLabel: (cell: HeatmapCellDatum) => string;
   revealOn: ChartRevealOn;
   rowHighlight?: (rowLabel: string) => boolean;
+  columnHighlight?: (columnLabel: string) => boolean;
   loading: boolean;
   /**
    * RM-118: notifies the hovered cell up to `HeatmapChartShell`, which is
@@ -665,6 +677,7 @@ function HeatmapBody({
   onPlotWidth,
   revealOn,
   rowHighlight,
+  columnHighlight,
   scale,
   showValueHalo,
   showValues,
@@ -929,13 +942,31 @@ function HeatmapBody({
                 ))}
                 <HeatmapHoverOutline />
                 {rowHighlight ? (
-                  <HeatmapRowHighlight
-                    bandHeight={bandHeight}
+                  columnHighlight ? (
+                    <HeatmapCellHighlight
+                      cellRadius={cellRadius}
+                      cells={cells}
+                      columnHighlight={columnHighlight}
+                      rowHighlight={rowHighlight}
+                    />
+                  ) : (
+                    <HeatmapRowHighlight
+                      bandHeight={bandHeight}
+                      cellRadius={cellRadius}
+                      grid={grid}
+                      innerWidth={innerWidth}
+                      rowHighlight={rowHighlight}
+                      yScale={yScale}
+                    />
+                  )
+                ) : columnHighlight ? (
+                  <HeatmapColumnHighlight
+                    bandWidth={bandWidth}
                     cellRadius={cellRadius}
+                    columnHighlight={columnHighlight}
                     grid={grid}
-                    innerWidth={innerWidth}
-                    rowHighlight={rowHighlight}
-                    yScale={yScale}
+                    innerHeight={innerHeight}
+                    xScale={xScale}
                   />
                 ) : null}
               </>
@@ -943,6 +974,7 @@ function HeatmapBody({
             <HeatmapAxes
               bandHeight={bandHeight}
               bandWidth={bandWidth}
+              columnHighlight={columnHighlight}
               grid={grid}
               innerHeight={innerHeight}
               rowHighlight={rowHighlight}
@@ -1041,6 +1073,85 @@ function HeatmapRowHighlight({
   );
 }
 
+/** {@link HeatmapRowHighlight} for columns; a column scrolled out of the window has no rail. */
+function HeatmapColumnHighlight({
+  bandWidth,
+  cellRadius,
+  columnHighlight,
+  grid,
+  innerHeight,
+  xScale,
+}: {
+  bandWidth: number;
+  cellRadius: number;
+  columnHighlight: (columnLabel: string) => boolean;
+  grid: Grid;
+  innerHeight: number;
+  xScale: ReturnType<typeof scaleBand<number>>;
+}) {
+  const inset = 2;
+  return (
+    <g data-slot="heatmap-column-highlight">
+      {grid.columnLabels.map((label, column) => {
+        const x = xScale(column);
+        return x !== undefined && columnHighlight(label) ? (
+          <rect
+            data-column-highlight={label}
+            fill="none"
+            height={innerHeight + inset * 2}
+            key={`column-highlight-${label}`}
+            pointerEvents="none"
+            rx={Math.min(cellRadius + inset, bandWidth / 2)}
+            stroke="var(--chart-foreground)"
+            strokeDasharray={CHART_DASH.guide}
+            strokeWidth={1.5}
+            width={bandWidth + inset * 2}
+            x={x - inset}
+            y={-inset}
+          />
+        ) : null;
+      })}
+    </g>
+  );
+}
+
+/** The cells where a highlighted row crosses a highlighted column, outlined one by one. */
+function HeatmapCellHighlight({
+  cellRadius,
+  cells,
+  columnHighlight,
+  rowHighlight,
+}: {
+  cellRadius: number;
+  cells: HeatmapCellDatum[];
+  columnHighlight: (columnLabel: string) => boolean;
+  rowHighlight: (rowLabel: string) => boolean;
+}) {
+  const inset = 2;
+  return (
+    <g data-slot="heatmap-cell-highlight">
+      {cells.map((cell) =>
+        rowHighlight(cell.y) && columnHighlight(cell.x) ? (
+          <rect
+            data-cell-highlight={cell.id}
+            fill="none"
+            height={cell.height + inset * 2}
+            key={`cell-highlight-${cell.id}`}
+            pointerEvents="none"
+            rx={Math.min(cellRadius + inset, cell.width / 2, cell.height / 2)}
+            stroke="var(--chart-foreground)"
+            strokeDasharray={CHART_DASH.guide}
+            strokeWidth={1.5}
+            width={cell.width + inset * 2}
+            x={cell.x0 - inset}
+            y={cell.y0 - inset}
+          />
+        ) : null,
+      )}
+    </g>
+  );
+}
+
 /**
  * The layout-shaped skeleton: the SAME grid, in the neutral surface token. A
  * spinner over an empty box would collapse and then expand; this reserves the
@@ -1092,6 +1203,7 @@ function HeatmapSkeleton({
 function HeatmapAxes({
   bandHeight,
   bandWidth,
+  columnHighlight,
   grid,
   innerHeight,
   rowHighlight,
@@ -1101,6 +1213,7 @@ function HeatmapAxes({
 }: {
   bandHeight: number;
   bandWidth: number;
+  columnHighlight?: (columnLabel: string) => boolean;
   grid: Grid;
   innerHeight: number;
   rowHighlight?: (rowLabel: string) => boolean;
@@ -1154,6 +1267,13 @@ function HeatmapAxes({
   // A column label every `stride` columns, so 24 hours do not overprint each
   // other on a narrow card. Derived from the band width, never measured.
   const stride = Math.max(1, Math.ceil(34 / Math.max(bandWidth, 1)));
+  // A highlighted column always names itself; the regular labels it would overprint give way.
+  const named = columnHighlight
+    ? grid.columnLabels.flatMap((label, column) => (columnHighlight(label) ? [column] : []))
+    : [];
+  const showsLabel = (column: number) =>
+    named.includes(column) ||
+    (column % stride === 0 && !named.some((other) => Math.abs(other - column) < stride));
 
   return (
     <g data-slot="heatmap-axes">
@@ -1172,10 +1292,11 @@ function HeatmapAxes({
         </text>
       ))}
       {grid.columnLabels.map((label, column) =>
-        column % stride === 0 && xScale(column) !== undefined ? (
+        showsLabel(column) && xScale(column) !== undefined ? (
           <text
             fill="var(--chart-foreground-muted)"
             fontSize={11}
+            fontWeight={columnHighlight?.(label) ? 700 : undefined}
             key={label}
             textAnchor="middle"
             x={(xScale(column) ?? 0) + bandWidth / 2}
@@ -1201,7 +1322,7 @@ type HeatmapChartShellProps = ResolvedProps<HeatmapChartProps, typeof HEATMAP_CH
 const HeatmapChartShell = forwardRef<HTMLDivElement, HeatmapChartShellProps>(
   function HeatmapChartShell(
     {
-      accessibleDescription,
+      accessibleDescription: accessibleDescriptionProp,
       accessibleLabel,
       aspectRatio,
 
@@ -1219,6 +1340,7 @@ const HeatmapChartShell = forwardRef<HTMLDivElement, HeatmapChartShellProps>(
       palette,
       revealOn,
       rowHighlight,
+      columnHighlight,
       legendLabels,
       legend,
       showValueHalo,
@@ -1399,6 +1521,10 @@ const HeatmapChartShell = forwardRef<HTMLDivElement, HeatmapChartShellProps>(
       [tChart, formatValue, grid.columns, grid.rows, scale.missingCount, scale.peak, variant],
     );
 
+    const accessibleDescription = useDescriptionWithNote(
+      accessibleLabel ?? summary,
+      accessibleDescriptionProp,
+    );
     const {
       role,
       "aria-label": ariaLabel,
@@ -1489,6 +1615,7 @@ const HeatmapChartShell = forwardRef<HTMLDivElement, HeatmapChartShellProps>(
                       onPlotWidth={setPlotWidth}
                       revealOn={revealOn}
                       rowHighlight={rowHighlight}
+                      columnHighlight={variant === "calendar" ? undefined : columnHighlight}
                       scale={bodyScale}
                       showValueHalo={showValueHalo}
                       showValues={resolvedShowValues}
