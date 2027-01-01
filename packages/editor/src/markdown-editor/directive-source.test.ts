@@ -26,7 +26,12 @@ const save = (doc: ProseNode) => editor.action((ctx) => ctx.get(serializerCtx)(d
 
 /** What the reader sees: block structure, directive settings and text. */
 function shape(node: ProseNode): unknown {
-  if (node.isTextblock) return [node.type.name, node.textContent];
+  if (node.isTextblock) {
+    // Raw HTML shows as its source; typing beside it may turn one piece into several.
+    const html = (leaf: ProseNode) => (leaf.type.name === "html" ? leaf.attrs.value : " ");
+    const text = node.textBetween(0, node.content.size, undefined, html);
+    return [node.type.name, text.replace(/\s+/g, " ")];
+  }
   const { name, attributes, label } = node.attrs;
   // Sorted: the order of the settings has no meaning.
   const settings = () => Object.entries(attributes as Record<string, string>).sort();
@@ -89,6 +94,32 @@ test("#669 — a CRLF document is saved with one kind of line ending", () => {
   expect(save(load(markdown.replaceAll("\n", "\r\n")))).toBe(markdown);
 });
 
+describe("#688 — editing a container that holds raw HTML", () => {
+  test.each([
+    ["HTML", "::::card\nouter\n\n<div>\n  hi\n</div>\n\n<!-- c -->\n::::\n"],
+    ["HTML holding a fence", "::::card\nouter\n\n<pre>\n:::\n</pre>\n::::\n"],
+    ["in a quote", "> :::card\n> outer\n>\n> <div>\n> hi\n> </div>\n> :::\n"],
+  ])("keeps it: %s", (_name, markdown) => {
+    const doc = type(load(markdown), "outer", "s");
+    const saved = save(doc);
+    expect(saved).toBe(markdown.replace("outer", "outers"));
+    expect(shape(load(saved))).toEqual(shape(doc));
+  });
+
+  test("an empty paragraph in a container is still there after a save", () => {
+    const { schema } = load("").type;
+    const paragraph = schema.nodes.paragraph!;
+    const body = [
+      paragraph.create(null, schema.text("a")),
+      paragraph.create(),
+      paragraph.create(null, schema.text("b")),
+    ];
+    const card = schema.nodes.brand_container_directive!.create({ name: "card" }, body);
+    const doc = schema.topNodeType.create(null, [card, body[0]!]);
+    expect(shape(load(save(doc)))).toEqual(shape(doc));
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Random nested documents, one edit each: the saved text must load as the
 // document on screen. Seeded, so a failure repeats.
@@ -120,13 +151,22 @@ function randomTools(seed: number) {
     return [head, ...body, ...(unclosed ? [] : [fence])];
   };
   const block = (depth: number): string[] => {
-    const kind = int(depth > 0 ? 9 : 5);
+    const kind = int(depth > 0 ? 11 : 7);
     if (kind === 0) return [`## ${word()}`];
     if (kind === 1) return ["```", word(), pick([":::", "::::", "text"]), "```"];
     if (kind === 2) return [`::kpi${pick(["", `[${word()}]`])}{v='${int(9)}'}`];
     if (kind <= 4) return [`${word()} ${word()}`];
-    if (kind === 5) return blocks(depth - 1).map((line) => (line ? `> ${line}` : ">"));
-    if (kind === 6) {
+    if (kind <= 6) {
+      return pick([
+        [`<div>${word()}</div>`],
+        ["<div>", `  <b>${word()}</b>`, "</div>"],
+        ["<table>", `<tr><td>${word()}</td></tr>`, "</table>"],
+        [`<div class="${word()}">`],
+        [`<!-- ${word()} -->`],
+      ]);
+    }
+    if (kind === 7) return blocks(depth - 1).map((line) => (line ? `> ${line}` : ">"));
+    if (kind === 8) {
       return [`* ${word()}`, "", ...blocks(depth - 1).map((line) => (line ? `  ${line}` : ""))];
     }
     return container(depth);
