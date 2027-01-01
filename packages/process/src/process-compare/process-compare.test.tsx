@@ -1,18 +1,22 @@
 /**
  * Unit coverage for `ProcessCompare` (RM-064). Every side mounts a real `ProcessMap` canvas
  * on first render regardless of whether a test later toggles into `tableView` — the twin
- * bypasses React Flow/dagre entirely and is the cheapest way to assert on diff-state TEXT
- * (see `process-compare.tsx`'s own module docblock for why text, not a glyph, is the second
- * channel here), but the INITIAL mount still needs React Flow's transform math, hence the
+ * bypasses React Flow/dagre entirely and is the cheapest way to assert on diff-state TEXT,
+ * but the INITIAL mount still needs React Flow's transform math, hence the
  * same `DOMMatrixReadOnly` polyfill `process-map.test.tsx` carries.
  */
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { discoverGraph } from "../core/discover-graph";
 import { generateSyntheticLog } from "../core/fixtures/synthetic-log";
 import type { AbstractionOptions } from "../core/abstract-graph";
-import { ProcessCompare } from "./process-compare";
+import type { ProcessGraph } from "../core/types";
+import { ProcessMap } from "../process-map/process-map";
+import { buildMapComparison } from "./compare-model";
+import { diffGraphs } from "../core/diff-graphs";
+import { ProcessCompare, type ProcessCompareProps } from "./process-compare";
 
 // jsdom ships no `DOMMatrixReadOnly`/`DOMMatrix` at all, which `@xyflow/react`'s internal
 // transform math calls unconditionally — see `process-map.test.tsx`'s identical polyfill.
@@ -43,6 +47,48 @@ const graphA = discoverGraph(logA);
 const graphB = discoverGraph(logB);
 
 function noop() {}
+
+const duration = { min: 1, max: 1, mean: 1, median: 1, p90: 1, sum: 5, trimmedMean: 1 };
+
+/** A straight process: `steps` in order, every activity and transition counted `count` times. */
+function chain(steps: string[], count: number, cases = count): ProcessGraph {
+  return {
+    activities: steps.map((id, index) => ({
+      id,
+      label: id,
+      instances: count,
+      cases,
+      isStart: index === 0,
+      isEnd: index === steps.length - 1,
+      duration,
+    })),
+    transitions: steps.slice(1).map((target, index) => ({
+      source: steps[index]!,
+      target,
+      count,
+      caseCount: cases,
+      duration,
+      isSelfLoop: false,
+      isBackEdge: false,
+    })),
+    startActivities: { [steps[0]!]: cases },
+    endActivities: { [steps.at(-1)!]: cases },
+    totals: { cases, events: count * steps.length, variants: 1 },
+  };
+}
+
+/** Owns the abstraction, as a real host does. */
+function Stateful(props: Pick<ProcessCompareProps, "a" | "b" | "mode">) {
+  const [abstraction, setAbstraction] = useState(IDENTITY_ABSTRACTION);
+  return (
+    <ProcessCompare
+      {...props}
+      metric={METRIC}
+      abstraction={abstraction}
+      onAbstractionChange={(next) => setAbstraction((current) => ({ ...current, ...next }))}
+    />
+  );
+}
 
 describe("ProcessCompare — side-by-side", () => {
   it("renders both sides' own headers and table twin, in A-then-B order", () => {
@@ -84,6 +130,25 @@ describe("ProcessCompare — side-by-side", () => {
     const auto = screen.getByRole("button", { name: /Auto/i });
     await userEvent.click(auto);
     expect(onAbstractionChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("applies the shared slider to both maps", async () => {
+    render(
+      <Stateful a={{ label: "Before", graph: graphA }} b={{ label: "After", graph: graphB }} />,
+    );
+    await userEvent.click(screen.getByRole("switch", { name: "Table view" }));
+    const rows = () =>
+      screen.getAllByRole("table").map((table) => within(table).getAllByRole("row").length - 1);
+    const [aBefore, , bBefore] = rows();
+
+    const slider = screen.getByRole("slider", { name: "Activities" });
+    fireEvent.keyDown(slider, { key: "Home" });
+
+    await waitFor(() => {
+      const [aAfter, , bAfter] = rows();
+      expect(aAfter).toBeLessThan(aBefore!);
+      expect(bAfter).toBeLessThan(bBefore!);
+    });
   });
 
   it("toggles both sides into the accessible table twin together", async () => {
@@ -157,25 +222,76 @@ describe("ProcessCompare — superimposed", () => {
     expect(screen.getByText("After only")).toBeInTheDocument();
   });
 
-  it("suffixes every activity's title with its diff-state word — never colour alone", async () => {
-    render(
-      <ProcessCompare
-        a={{ label: "Before", graph: graphA }}
-        b={{ label: "After", graph: graphB }}
+  it("marks every activity and transition by shape and words, not by colour alone", async () => {
+    // Common: A. Only Before: B. Only After: C.
+    const { container } = render(
+      <Stateful
+        a={{ label: "Before", graph: chain(["A", "B"], 10) }}
+        b={{ label: "After", graph: chain(["A", "C"], 28) }}
         mode="superimposed"
-        metric={METRIC}
-        abstraction={IDENTITY_ABSTRACTION}
-        onAbstractionChange={noop}
       />,
     );
+    const node = (id: string) => container.querySelector(`.react-flow__node[data-id="${id}"]`)!;
+    expect(node("A")).toHaveAttribute("data-diff-state", "common");
+    expect(node("B")).toHaveAttribute("data-diff-state", "aOnly");
+    expect(node("C")).toHaveAttribute("data-diff-state", "bOnly");
+    // jsdom never measures a node, so it stays hidden and has no computed name to ask for.
+    expect(node("A").getAttribute("aria-label")).toMatch(/, common, \+180% compared with Before$/);
+    expect(node("B").getAttribute("aria-label")).toMatch(/, Before only$/);
+    expect(node("C").getAttribute("aria-label")).toMatch(/, After only$/);
 
+    const marks = ["A", "B", "C"].map((id) =>
+      node(id).querySelector('[data-slot="process-activity-node-diff"]'),
+    );
+    expect(new Set(marks.map((mark) => mark?.getAttribute("data-glyph"))).size).toBe(3);
+    expect(new Set(marks.map((mark) => mark?.getAttribute("data-outline"))).size).toBe(3);
+    expect(node("A")).toHaveTextContent("28 · +180%");
+    expect(node("B")).toHaveTextContent("10 · Before only");
+  });
+
+  it("gives the table twin a state and a change for activities and transitions", async () => {
+    render(
+      <Stateful
+        a={{ label: "Before", graph: chain(["A", "B", "C"], 10) }}
+        b={{ label: "After", graph: chain(["A", "B", "D"], 5) }}
+        mode="superimposed"
+      />,
+    );
     await userEvent.click(screen.getByRole("switch", { name: "Table view" }));
-    const activityTable = screen.getAllByRole("table")[0]!;
-    const rowText = within(activityTable)
-      .getAllByRole("row")
-      .map((row) => row.textContent ?? "");
-    // Every activity row carries one of the three diff words as real text.
-    expect(rowText.some((text) => /common|Before only|After only/.test(text))).toBe(true);
+    const [activities, transitions] = screen.getAllByRole("table");
+    const text = (table: HTMLElement) =>
+      within(table)
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => [row.getAttribute("data-diff-state"), row.textContent]);
+    for (const table of [activities!, transitions!]) {
+      expect(within(table).getByRole("columnheader", { name: "Comparison" })).toBeInTheDocument();
+      expect(text(table)).toEqual(
+        expect.arrayContaining([
+          ["common", expect.stringMatching(/common-50%$/)],
+          ["aOnly", expect.stringMatching(/Before only—$/)],
+          ["bOnly", expect.stringMatching(/After only—$/)],
+        ]),
+      );
+    }
+  });
+
+  it("measures the change in the metric the map prints", () => {
+    const a = { label: "Before", graph: chain(["A", "B"], 40, 10) };
+    const b = { label: "After", graph: chain(["A", "B"], 40, 15) };
+    const diff = diffGraphs(a.graph, b.graph);
+    const byCase = buildMapComparison(diff, a, b, { node: "absolute_case", edge: "absolute_case" });
+    const byCount = buildMapComparison(diff, a, b, { node: "absolute", edge: "absolute" });
+    expect(byCase.activities.get("A")?.change).toBeCloseTo(0.5);
+    expect([...byCase.transitions.values()][0]?.change).toBeCloseTo(0.5);
+    expect(byCount.activities.get("A")?.change).toBe(0);
+  });
+
+  it("leaves a map without a comparison free of any comparison mark", () => {
+    const { container } = render(<ProcessMap graph={graphA} metric={METRIC} />);
+    expect(container.querySelector("[data-diff-state]")).toBeNull();
+    expect(container.querySelector("[data-line]")).toBeNull();
+    expect(container.querySelector('[data-slot="process-activity-node-diff"]')).toBeNull();
   });
 
   it("marks activities unique to one side when the two graphs share no activity at all", async () => {

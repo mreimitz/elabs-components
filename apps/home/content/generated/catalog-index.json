@@ -5021,7 +5021,7 @@
     "summary": "Two process maps compared, side by side or superimposed, e.g. before and after.",
     "question": "",
     "block": null,
-    "stories": 6,
+    "stories": 8,
     "first": "process-processcompare--side-by-side",
     "featured": 6
   },

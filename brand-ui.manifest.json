@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T17:55:17.740Z",
+  "generatedAt": "2027-01-01T18:25:11.144Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -47240,6 +47240,14 @@
           "module": "packages/process/src/process-map/use-process-layout.ts"
         },
         {
+          "name": "ProcessMapComparison",
+          "module": "packages/process/src/process-compare/diff-state.ts"
+        },
+        {
+          "name": "ProcessMapComparisonEntry",
+          "module": "packages/process/src/process-compare/diff-state.ts"
+        },
+        {
           "name": "ProcessMapEdge",
           "module": "packages/process/src/process-map/map-model.ts"
         },
@@ -48155,6 +48163,18 @@
               "description": "@default \"TB\""
             },
             {
+              "name": "syncViewports",
+              "optional": true,
+              "type": "boolean",
+              "description": "Side by side, panning or zooming one map moves the other the same way; \"Fit view\" fits each map to its own content. No effect on a superimposed comparison. @default true"
+            },
+            {
+              "name": "layoutEngine",
+              "optional": true,
+              "type": "ProcessMapProps[\"layoutEngine\"]",
+              "description": "Forwarded to every map. `\"elk\"` keeps room for the label pills, so none sits on an activity or on another pill; it needs the optional peer elkjs. @default \"dagre\""
+            },
+            {
               "name": "loading",
               "optional": true,
               "type": "boolean",
@@ -48352,6 +48372,12 @@
               "optional": true,
               "type": "ConformanceResult",
               "description": "A replay result (RM-061's `tokenReplay`) to overlay (RM-062). When given, every node and edge carries `data-conformance=\"both\" | \"logOnly\" | \"modelOnly\"` — additive to `data-selection` — painted as a status tone PLUS a glyph and a line style, with the state's word in the accessible name and a Conformance column in the table twin. Omit for today's map, unchanged. Usually reached through `ConformanceOverlay`."
+            },
+            {
+              "name": "comparison",
+              "optional": true,
+              "type": "ProcessMapComparison",
+              "description": "A comparison of two graphs to mark on the map (RM-064), where `graph` is their union. Every node and edge it names carries `data-diff-state=\"common\" | \"aOnly\" | \"bOnly\"`: a glyph plus an outline (nodes) or a line body (edges), the state's words and the change in the accessible name, and two columns in the table twin. Takes precedence over `conformance`. Usually reached through `ProcessCompare`. Omit for the map unchanged. Ignored with `objectCentric`, which draws one line per object type."
             },
             {
               "name": "objectCentric",
