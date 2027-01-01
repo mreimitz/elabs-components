@@ -159,8 +159,12 @@ import type { ChartValueFormat } from "./value-format";
 
 /** How near a line a click must land to select its series, in px (a 24px target). */
 const SERIES_HIT_RADIUS = 12;
-/** Half the width of a stacked band's edge line, in px (`Area`'s default `strokeWidth` is 2). */
-const STACK_EDGE_REACH = 1;
+/**
+ * How far from a stacked band a click still counts as on its edge line, in px: half the line
+ * (`Area`'s default `strokeWidth` is 2), plus the up to 1px a browser takes off a click's
+ * position when it rounds it down to a whole pixel.
+ */
+const STACK_EDGE_REACH = 2;
 
 function distanceToSegment(
   x: number,

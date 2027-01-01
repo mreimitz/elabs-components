@@ -232,8 +232,9 @@ describe("AutoChart editing callbacks", () => {
       });
       for (const [index, key] of ["a", "b"].entries()) {
         const [top] = yRange(bands[index] as Element);
-        // The line is 2px wide and centred on the band's top: both halves are that band's.
-        for (const dy of [-0.9, 0.9])
+        // The line is 2px wide and centred on the band's top: both halves are that band's. A
+        // browser rounds a click down to a whole pixel, so -0.9 can arrive as -1.9.
+        for (const dy of [-1.9, -0.9, 0.9])
           for (const target of bands) {
             onPartSelect.mockClear();
             clickAt(target, top + dy);
