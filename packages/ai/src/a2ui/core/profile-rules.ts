@@ -13,6 +13,7 @@ import {
 } from "./spec";
 
 export { closedBinding } from "./binding";
+export { A2UI_LINK_TARGET_SCHEMA, A2UI_VISIBLE_TEXT_PATTERN } from "./link";
 
 /** Throws, naming the type and the `path` inside it (`""`: the type itself). */
 export type Refuse = (path: string, why: string) => never;
@@ -60,7 +61,7 @@ const VALUE_TYPES = ["string", "text", "number", "boolean", "null", "array", "ob
 const SCHEMA_KEYS = new Set(
   (
     "type enum required default description deprecated anyOf properties requiredProperties " +
-    "additionalProperties items minItems maxItems pattern maxLength refersTo minimum maximum"
+    "additionalProperties items minItems maxItems pattern format maxLength refersTo minimum maximum"
   ).split(" "),
 );
 
@@ -96,7 +97,8 @@ function checkName(
     refuse(path, "is named like paint and takes free text");
 }
 
-function checkPattern(pattern: string, path: string, refuse: Refuse): void {
+/** Text may read like a colour or a link: it is shown. Any other string may not. */
+function checkPattern(pattern: string, shown: boolean, path: string, refuse: Refuse): void {
   let regex: RegExp | undefined;
   try {
     // With `u`, as the validator and JSON Schema read it.
@@ -104,6 +106,7 @@ function checkPattern(pattern: string, path: string, refuse: Refuse): void {
   } catch {
     refuse(path, `has a "pattern" that is no regular expression`);
   }
+  if (shown) return;
   const through = NEVER_MATCHED.find((sample) => regex?.test(sample));
   if (through) refuse(path, `has a "pattern" that lets ${JSON.stringify(through)} through`);
 }
@@ -163,7 +166,10 @@ export function closedSchema(
   }
   if (!VALUE_TYPES.includes(schema.type))
     refuse(path, `is open (${schema.type}) — give it a type, or make it a slot`);
-  if (schema.pattern !== undefined) checkPattern(schema.pattern, path, refuse);
+  if (schema.pattern !== undefined)
+    checkPattern(schema.pattern, schema.type === "text", path, refuse);
+  if (schema.format !== undefined && (schema.format !== "https-url" || schema.type !== "string"))
+    refuse(path, 'has a "format", which is "https-url" on a "type": "string" or nothing');
   if (schema.type === "string" && !schema.pattern)
     refuse(path, 'is a string without a "pattern" — text a reader sees has "type": "text"');
   if (schema.type === "text" && schema.maxLength === undefined && !opts.shape)

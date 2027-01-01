@@ -1,5 +1,6 @@
 import { Canvas, Meta } from "@storybook/addon-docs/blocks";
 import * as A2uiStories from "../../../packages/ai/src/a2ui/a2ui-surface.stories";
+import * as SiteLinkStories from "../../../packages/ai/src/a2ui/site-link.stories";
 import * as Analytics from "./a2ui-analytics.stories";
 
 <Meta title="Docs/Generative UI (A2UI)" />
@@ -382,11 +383,69 @@ result.references; // "checked", or "not-run" without a context
 - **List every table** when a page has bindings. Without `tables`, no table exists.
 - **Marking a prop.** A catalog prop says what it names with `refersTo: "page"`, `"anchor"`,
   `"asset"`, `"table"` or `"view"`. An anchor belongs to the page prop beside it, in the same
-  object, or else to the page being checked. The blocks in the profile today name no page or asset,
-  only tables and views.
+  object, or else to the page being checked.
 
 JSON Schema cannot express these rules; only the validator checks them. From a terminal, put the
 same object in a file: `brand-ui a2ui validate page.json --profile site-safe --context site.json`.
+
+### Links
+
+`SiteLink` is a text link, or a link that looks like a button. Its `to` names exactly one target.
+There is no raw `href`.
+
+```json
+{
+  "type": "SiteLink",
+  "props": {
+    "to": { "page": "pricing", "anchor": "plans" },
+    "label": "See pricing",
+    "variant": "default"
+  }
+}
+```
+
+| `to`                                | Goes to                                                                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------ |
+| `{ "page": "pricing" }`             | A page of this site. `anchor` adds the `id` of an element on it.                     |
+| `{ "asset": "ws/price-list" }`      | An asset of your app.                                                                |
+| `{ "external": "https://…" }`       | An address outside the site, in a new tab. A marker and its text alternative say so. |
+| `{ "mailto": "sales@example.com" }` | One e-mail address, without `mailto:`, a subject or a second recipient.              |
+
+The library does not know your routes. Your app gives the address of a page or an asset, and
+`A2uiSurface` renders a real `<a href>`, on the server too. It never navigates.
+
+```tsx
+// Outside the component, or in useCallback.
+const resolveLink = (to) => {
+  const href = "page" in to ? routes[to.page] : assetUrls[to.asset];
+  return href ? { href } : null;
+};
+
+<A2uiSurface surface={tree} catalog={catalog} resolveLink={resolveLink} onError={log} />;
+```
+
+- **Return a path**, such as `/pricing`. It also works in development, where
+  `http://localhost:3000/pricing` is refused. A relative address and an `https://` URL are fine too;
+  anything else counts as no address.
+- **An anchor points at `site-<id>`.** `A2uiSurface` writes the `id` of an element to the document
+  with that prefix, so a stored id cannot take one that your app uses. The `anchor` is added for you
+  when the address has no `#` of its own. Use `a2uiElementId(id)` where you build such a link
+  yourself, as in a table of contents.
+- **A target without an address** is drawn as its plain text, not as a dead link or button. `onError`
+  gets an `unresolved-link` with the path of the target. Check the tree with a `context` before you
+  save it, and a reader never sees that.
+- **`external` is `https` only**, with a public host name. Any other scheme (`http:`, `javascript:`,
+  `data:`), `//host`, credentials, a port and an IP address are refused. Write a host name with other
+  letters in its `xn--` form.
+- **`label` may not be blank.** Say where the link goes.
+- **On a card**, put a `SiteLink` into one of the card's slots. No card is one large link: a screen
+  reader would read all of it as the link text, and it could hold no second link.
+
+<Canvas of={SiteLinkStories.Targets} />
+
+In your own block type, use the same schema for a target, `to: { ...A2UI_LINK_TARGET_SCHEMA,
+required: true }`, and render it with `SiteLink`. Without React, `resolveA2uiLink(to, resolveLink)`
+returns the checked `href`, or a reason.
 
 ### Data from your own tables
 

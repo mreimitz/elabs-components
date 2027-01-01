@@ -19,5 +19,15 @@ export {
   parseA2uiNamedFormat,
 } from "./binding";
 export * from "./resolve-bindings";
+export {
+  A2UI_LINK_TARGET_SCHEMA,
+  A2UI_VISIBLE_TEXT_PATTERN,
+  type A2uiLinkResolver,
+  type A2uiLinkTarget,
+  type A2uiResolvedLink,
+  type A2uiSiteTarget,
+  a2uiElementId,
+  resolveA2uiLink,
+} from "./link";
 export * from "./profile-diff";
 export { A2UI_CATALOG_SCHEMA, A2UI_CATALOG_VERSION } from "./catalog.generated";

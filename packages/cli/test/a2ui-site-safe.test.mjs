@@ -72,7 +72,7 @@ test("a new entry: listed props only, slots kept apart, children derived from pa
   assert.deepEqual(Object.keys(built.Hero.props), ["title"]);
   assert.deepEqual(built.Hero.props.title, { required: true, type: "text", maxLength: 120 });
   assert.deepEqual(built.Hero.slots, { media: { accepts: ["AssetFrame"], max: 1 } });
-  assert.deepEqual(built.Page.childTypes, ["AssetFrame", "AutoChart", "Hero"]);
+  assert.deepEqual(built.Page.childTypes, ["AssetFrame", "AutoChart", "Hero", "SiteLink"]);
 });
 
 test("the published site-safe set has no open prop, no way to style and no free link", () => {
@@ -104,6 +104,21 @@ test("a `binding` adds its prop and takes over a required data prop (#651)", () 
   assert.deepEqual(built.props.binding.requiredProperties, ["table", "columns"]);
   assert.throws(() => bound({ rows: "row" }), /"Hero\.binding" names "row", which is no list/);
   assert.deepEqual(build({}).AutoChart.binding, { rows: "spec.data" });
+});
+
+test("a link target has one schema, wherever a block names it (#639)", () => {
+  const to = { type: "object", shape: "LinkTarget" };
+  const items = { type: "array", maxItems: 9, items: { type: "text", maxLength: 9 } };
+  const built = build({ Hero: hero({ slots: {}, props: { to, items } }) });
+  const { required, ...target } = built.SiteLink.props.to;
+  assert.equal(required, true);
+  assert.deepEqual(built.Hero.props.to, target);
+  assert.deepEqual(
+    target.anyOf.map((alt) => Object.keys(alt.properties).join()),
+    ["page,anchor", "asset", "external", "mailto"],
+  );
+  assert.equal(built.SiteLink.props.label.type, "text");
+  assert.ok(built.SiteLink.props.label.pattern);
 });
 
 test("limits reach every entry, and ranges every number of a nested prop", () => {

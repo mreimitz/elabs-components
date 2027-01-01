@@ -30,7 +30,9 @@
  *                           and a nested field that is deprecated is dropped. A named prop
  *                           still inherits its type, default and description.
  *   "shape": "ChartSpec"    on a prop: its nested, closed schema comes from the TypeScript
- *                           type (chart-spec-schema.mjs), not from this file.
+ *                           type (chart-spec-schema.mjs), not from this file. "LinkTarget"
+ *                           is where a link goes and "VisibleText" is text that is not blank
+ *                           (packages/ai/src/a2ui/core/link.ts, #639).
  *
  * PROFILES (#638). `packages/ai/src/a2ui/profiles/<name>.source.json` is a second, stricter
  * catalog over the same manifest: every entry is "listed", and also says where it may sit, what
@@ -51,6 +53,8 @@ import prettier from "prettier";
 
 import { chartSpecSchema } from "./chart-spec-schema.mjs";
 import {
+  A2UI_LINK_TARGET_SCHEMA,
+  A2UI_VISIBLE_TEXT_PATTERN,
   checkDeclaration,
   closedBinding,
   closedProp,
@@ -430,7 +434,13 @@ export function variantAxes(extendsList, variants) {
 }
 
 /** What a prop's `"shape"` may name. */
-const SHAPES = { ChartSpec: () => chartSpecSchema() };
+const SHAPES = {
+  ChartSpec: () => chartSpecSchema(),
+  /** Where a link goes (`core/link.ts`): the one schema for every prop that names a target. */
+  LinkTarget: () => structuredClone(A2UI_LINK_TARGET_SCHEMA),
+  /** Text that may not be blank, such as the text of a link. */
+  VisibleText: () => ({ type: "text", pattern: A2UI_VISIBLE_TEXT_PATTERN }),
+};
 
 /** `schema` without its deprecated fields, at every depth (never the schema itself). */
 export function withoutDeprecated(schema) {
@@ -767,7 +777,8 @@ export function buildProfile(source, manifest, definitions) {
           if (!used.has(key)) refuse(name, `has a range for "${key}", which is no number`);
       }
       entryProps[name] = closedProp(name, freeStringsAsText(schema), refuse, {
-        shape: Boolean(props[name].shape),
+        // Only ChartSpec has a policy of its own; a link target obeys the rules like any prop.
+        shape: props[name].shape === "ChartSpec",
       });
     }
 

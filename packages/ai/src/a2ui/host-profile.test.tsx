@@ -61,7 +61,7 @@ describe("what a host may add", () => {
   it("a type in its namespace, as a child of the parents it names, and nothing else", () => {
     expect(HOSTED.Page).toEqual({
       ...SHIPPED.Page,
-      childTypes: ["AssetFrame", "AutoChart", "atlas:AtlasChart", "atlas:AtlasGallery"],
+      childTypes: ["AssetFrame", "AutoChart", "SiteLink", "atlas:AtlasChart", "atlas:AtlasGallery"],
     });
     expect(HOSTED.AssetFrame).toEqual({
       ...SHIPPED.AssetFrame,

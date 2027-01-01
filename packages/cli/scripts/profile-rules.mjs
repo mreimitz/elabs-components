@@ -18,6 +18,8 @@ const { outputFiles } = buildSync({
 const code = Buffer.from(outputFiles[0].contents).toString("base64");
 
 export const {
+  A2UI_LINK_TARGET_SCHEMA,
+  A2UI_VISIBLE_TEXT_PATTERN,
   PAINT_NAME,
   TYPE_NAME,
   checkDeclaration,

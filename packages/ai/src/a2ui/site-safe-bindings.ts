@@ -3,9 +3,11 @@
 import { AssetFrame } from "@elabs-ai/components-ui";
 import type { ComponentType } from "react";
 
+import { SiteLink } from "./site-link";
+
 /**
- * What the `site-safe` profile's `@elabs-ai/components-ui` types render as. A page needs the
- * bindings of the other packages it uses as well:
+ * What the `site-safe` profile's `@elabs-ai/components-ui` and `SiteLink` types render as. A page
+ * needs the bindings of the other packages it uses as well:
  *
  * ```ts
  * import { CHARTS_A2UI_BINDINGS } from "@elabs-ai/components-charts";
@@ -23,4 +25,5 @@ export const SITE_SAFE_UI_BINDINGS: Record<
   ComponentType<any>
 > = {
   AssetFrame,
+  SiteLink,
 };
