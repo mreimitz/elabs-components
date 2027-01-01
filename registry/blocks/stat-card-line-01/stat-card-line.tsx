@@ -39,7 +39,7 @@ export function StatCardLine() {
 
       <CardContent className="px-4 pt-2 pb-3">
         <StatCardChart size="md">
-          <div className="pointer-events-none absolute right-4 bottom-4 z-10 flex flex-col items-end text-right">
+          <div className="pointer-events-none absolute end-4 bottom-4 z-10 flex flex-col items-end text-end">
             <ChartStatFlow
               label={displayLabel}
               labelClassName={statCardLabelClassName}

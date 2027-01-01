@@ -46,9 +46,11 @@ import {
 } from "@prosemirror-adapter/react";
 import {
   forwardRef,
+  useCallback,
   useContext,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   type HTMLAttributes,
 } from "react";
@@ -60,6 +62,7 @@ import type { EditorCompletionProvider } from "../lib/editor-completions";
 import type { EditorContentAccess, EditorSelection } from "../lib/editor-content-access";
 import { proseMirrorContentAccess, selectionWatchPlugin } from "../lib/editor-content-access-prose";
 import { markdownScaleVars } from "../lib/markdown/markdown-scale";
+import { splitBom, type SourceRange } from "../lib/markdown/merge";
 import {
   IterationEditContext,
   type IterationEditHandler,
@@ -74,6 +77,7 @@ import { Milkdown, MilkdownProvider, useEditor, useInstance } from "./milkdown-r
 import { pasteEmbedPlugin, type EmbedAssetFn } from "./paste-embed";
 import { brandSlashViewPlugins, type SlashCommand } from "./slash";
 import { tableViewPlugins } from "./table-view";
+import { unloadedSource, unloadedSourcePlugins } from "./unloaded-source";
 
 /**
  * Imperative handle exposed via `ref`.
@@ -118,6 +122,30 @@ export interface MarkdownEditorHandle extends EditorContentAccess {
    * before forwarding here.
    */
   revealLine: (line: number, opts?: { center?: boolean }) => void;
+}
+
+/** A document as it was loaded, and what the engine makes of it before any edit. */
+export interface LoadedMarkdown {
+  source: string;
+  serialized: string;
+  /** The parts of `source` (not counting a byte order mark) the engine could not show. */
+  unloaded: readonly SourceRange[];
+}
+
+/**
+ * What `MarkdownWorkspace` needs on top of the public handle for lossless edits
+ * (WI-1). Internal: not re-exported from `./index`.
+ */
+export interface MarkdownEditorSessionHandle extends MarkdownEditorHandle {
+  /** The document in the engine, recorded before it accepts edits; `null` while booting. */
+  loaded: () => LoadedMarkdown | null;
+  /**
+   * Replace the document, reporting an edit `onChange` has not seen yet first.
+   * Markdown that only respells what the editor last reported (a host that trims
+   * or formats it) becomes the new `loaded()` without touching the screen or caret.
+   * Safe while booting: the engine then starts with it.
+   */
+  load: (markdown: string) => void;
 }
 
 export interface MarkdownEditorProps extends Omit<
@@ -256,6 +284,10 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
   // Tracks the editor's current markdown — both the "preserve across recreate"
   // value and the echo-guard for controlled `value` syncing.
   const lastMarkdown = useRef(initialValue);
+  // See `MarkdownEditorSessionHandle`. `null` until the current engine is ready.
+  const loadedRef = useRef<LoadedMarkdown | null>(null);
+  /** The engine's text as last loaded or reported; anything newer is a pending edit. */
+  const reported = useRef<string | null>(null);
 
   // Renders the brand `:::` directives as live @brand React components inside the
   // editor (must run under <ProsemirrorAdapterProvider>). The factory is stable.
@@ -322,12 +354,27 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
         onEmbedAssetRef.current ? (file: File) => onEmbedAssetRef.current!(file) : undefined,
       );
 
+      const source = lastMarkdown.current;
+      // An engine rebuilt by a prop change continues the same document: its
+      // edits are still measured against what was loaded first.
+      const before = loadedRef.current;
+      loadedRef.current = null;
       let editor = Editor.make()
         .config((ctx) => {
           ctx.set(rootCtx, root);
-          ctx.set(defaultValueCtx, lastMarkdown.current);
+          ctx.set(defaultValueCtx, splitBom(source).text);
           configureHeadingIds(ctx);
           ctx.set(customDirectiveNames.key, new Set(JSON.parse(directiveNamesKey) as string[]));
+          // Runs in the same task that shows the text, so before any edit.
+          ctx.get(listenerCtx).mounted((mountedCtx) => {
+            const latest = lastMarkdown.current;
+            if (latest !== source) replaceAll(splitBom(latest).text)(mountedCtx);
+            const unloaded = mountedCtx.get(unloadedSource.key);
+            const serialized = getMarkdown()(mountedCtx);
+            reported.current = serialized;
+            loadedRef.current =
+              before && latest === source ? before : { source: latest, serialized, unloaded };
+          });
           ctx.update(editorViewOptionsCtx, (prev) => ({
             ...prev,
             editable: () => !readOnly,
@@ -337,10 +384,12 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
           }));
           ctx.get(listenerCtx).markdownUpdated((_, markdown) => {
             lastMarkdown.current = markdown;
+            reported.current = markdown;
             onChangeRef.current?.(markdown);
           });
         })
         .use(commonmark)
+        .use(unloadedSourcePlugins)
         .use(gfm)
         .use(tableViewPlugins(pluginViewFactory))
         .use(exitKeymapPlugins())
@@ -390,12 +439,49 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
     const editor = getInstance();
     if (!editor) return;
     lastMarkdown.current = value;
-    editor.action(replaceAll(value));
+    editor.action(replaceAll(splitBom(value).text));
+    reported.current = editor.action(getMarkdown());
   }, [loading, value, getInstance]);
+
+  // The listener waits 200 ms after the last keystroke, and is cancelled when the
+  // engine goes: report what was typed since.
+  const reportPendingEdit = useCallback(() => {
+    const editor = loadedRef.current && getInstance();
+    if (!editor) return;
+    let markdown: string;
+    try {
+      markdown = editor.action(getMarkdown());
+    } catch (error) {
+      // Runs while React unmounts: a document that cannot be written must not
+      // take the page down with it.
+      console.error(error);
+      return;
+    }
+    if (markdown === reported.current) return;
+    lastMarkdown.current = markdown;
+    reported.current = markdown;
+    onChangeRef.current?.(markdown);
+  }, [getInstance]);
+
+  // Before the engine is destroyed: on unmount, and when a prop change rebuilds it
+  // (the deps of `useEditor`). Declared above `useImperativeHandle`, because the
+  // parent's `onChange` still reads the handle.
+  useLayoutEffect(
+    () => reportPendingEdit,
+    [
+      reportPendingEdit,
+      readOnly,
+      ariaLabel,
+      slashEnabled,
+      calcEnabled,
+      completionsEnabled,
+      directiveNamesKey,
+    ],
+  );
 
   useImperativeHandle(
     ref,
-    () => {
+    (): MarkdownEditorSessionHandle => {
       // Build serialize/parse closures via getInstance().action(ctx => ...) —
       // the exact technique used by directive-views.tsx (readBodyMarkdown /
       // writeBodyMarkdown). These are re-built whenever getInstance changes
@@ -492,6 +578,31 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
         getMarkdown: () => getInstance()?.action(getMarkdown()) ?? lastMarkdown.current,
         serialized: () => getInstance()?.action(getMarkdown()) ?? null,
 
+        // For MarkdownWorkspace only (MarkdownEditorSessionHandle).
+        loaded: () => loadedRef.current,
+        load: (markdown: string) => {
+          const editor = getInstance();
+          // Still booting: the `mounted` listener picks up `lastMarkdown`.
+          if (!editor || !loadedRef.current) {
+            lastMarkdown.current = markdown;
+            return;
+          }
+          const { text } = splitBom(markdown);
+          const parsed = editor.action((ctx) => ctx.get(parserCtx)(text));
+          const unloaded = editor.action((ctx) => ctx.get(unloadedSource.key));
+          const spelled = parsed && editor.action((ctx) => ctx.get(serializerCtx)(parsed));
+          if (spelled !== null && spelled === reported.current) {
+            loadedRef.current = { source: markdown, serialized: spelled, unloaded };
+            return;
+          }
+          reportPendingEdit();
+          lastMarkdown.current = markdown;
+          editor.action(replaceAll(text));
+          const serialized = editor.action(getMarkdown());
+          reported.current = serialized;
+          loadedRef.current = { source: markdown, serialized, unloaded };
+        },
+
         scrollToHeading: (slug: string) => {
           const editor = getInstance();
           if (editor) scrollHeadingBySlug(editor, slug);
@@ -512,7 +623,7 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
       };
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [getInstance],
+    [getInstance, reportPendingEdit],
   );
 
   return <Milkdown />;

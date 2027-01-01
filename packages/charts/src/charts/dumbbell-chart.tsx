@@ -107,6 +107,7 @@ import {
   useChartFramePlotHeight,
   useChartHostPlotHeight,
   warnChartOnceFor,
+  useStaticPlotSize,
 } from "./chart-breakpoint";
 import { CHART_TOUCH_ACTION } from "./gestures/touch-action";
 import type { ResolvedProps } from "@elabs-ai/components-ui/definition";
@@ -1829,7 +1830,9 @@ const DumbbellChartBase = forwardRef<HTMLDivElement, DumbbellChartResolvedProps>
     forwardedRef,
   ) {
     const containerRef = useRef<HTMLDivElement | null>(null);
-    const [measureRef, bounds] = useLayoutMeasure();
+    const plotBox = { aspectRatio, plotHeight, defaultPlotHeight: DEFAULT_CHART_PLOT_HEIGHT };
+    const staticSize = useStaticPlotSize(plotBox);
+    const [measureRef, bounds] = useLayoutMeasure({ staticSize });
     const { measure, lineHeightPx } = useTextMeasurerOf(containerRef);
     const formatValueForMargin = useChartValueFormatter(valueFormat);
     const {
@@ -1975,7 +1978,6 @@ const DumbbellChartBase = forwardRef<HTMLDivElement, DumbbellChartResolvedProps>
     // nothing to add to: the headers take their room inside the given box.
     // Vertical `orientation` (dumbbell only) is unaffected — see
     // `hasHorizontalGroupHeaders` above.
-    const plotBox = { aspectRatio, plotHeight, defaultPlotHeight: DEFAULT_CHART_PLOT_HEIGHT };
     const hostPlotHeight = useChartHostPlotHeight();
     const framePlotHeight = useChartFramePlotHeight();
     let heightOverridePx: number | undefined;
@@ -1999,6 +2001,8 @@ const DumbbellChartBase = forwardRef<HTMLDivElement, DumbbellChartResolvedProps>
         }
       }
     }
+    // Still mode (#647): the grown box is not measured back, so the plot takes it here.
+    const plotDrawHeight = staticSize ? Math.max(height, heightOverridePx ?? 0) : height;
 
     // RM-185: while loading, the same plot box holds a skeleton; the legend
     // (read from the children) keeps its place, so nothing moves when the
@@ -2070,7 +2074,7 @@ const DumbbellChartBase = forwardRef<HTMLDivElement, DumbbellChartResolvedProps>
             delta={delta}
             extraKeys={extraKeys}
             groupBy={groupBy}
-            height={height}
+            height={plotDrawHeight}
             legendHoveredDotIndex={legendHoveredIndex}
             lineHeightPx={lineHeightPx}
             margin={margin}

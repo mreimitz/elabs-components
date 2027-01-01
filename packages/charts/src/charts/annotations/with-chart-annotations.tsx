@@ -3,6 +3,7 @@
 import {
   type ComponentType,
   createContext,
+  type CSSProperties,
   type ForwardedRef,
   type ReactElement,
   type ReactNode,
@@ -62,6 +63,37 @@ export interface AnnotatedChartOptions {
   legacyTrendIds?: ReadonlySet<string>;
 }
 
+/** `h-full`, `size-full` or `h-[100%]`, under any variant (`md:h-full`). */
+const FULL_HEIGHT_CLASS = /(^|:)!?(h-full|size-full|h-\[100%\])!?$/;
+/** `h-1/2` or `h-[80%]`; unprefixed only, as it is restated as an inline height. */
+const PART_HEIGHT_CLASS = /^h-(?:(\d+)\/(\d+)|\[([\d.]+%)\])$/;
+
+/**
+ * The share of its PARENT's height the caller gave the chart, restated for the
+ * wrapper that now sits between the two. `undefined` when the chart sizes
+ * itself (ratio, plot height, px): the wrapper then stays content-sized.
+ */
+function parentHeightOf({
+  style,
+  className,
+}: {
+  style?: CSSProperties;
+  className?: string;
+}): { height?: string; className?: string } | undefined {
+  const own = style?.height;
+  if (own !== undefined) {
+    return typeof own === "string" && own.includes("%") ? { height: own } : undefined;
+  }
+  const classes = className?.split(/\s+/) ?? [];
+  const full = classes.filter((name) => FULL_HEIGHT_CLASS.test(name));
+  if (full.length > 0) return { className: full.join(" ") };
+  for (const name of classes) {
+    const part = PART_HEIGHT_CLASS.exec(name);
+    if (part) return { height: part[3] ?? `${(100 * Number(part[1])) / Number(part[2])}%` };
+  }
+  return undefined;
+}
+
 /**
  * Render a cartesian container with its `annotations` prop applied (RM-111).
  * Called from the container's public `forwardRef` (so docgen and the
@@ -69,7 +101,9 @@ export interface AnnotatedChartOptions {
  * body itself is untouched: this appends a `ChartAnnotations` child (which the
  * shell paints in its back and front passes), merges the restatement into
  * `accessibleDescription`, and stacks an `AnnotationKey` under the plot box,
- * so the key adds to the total height and never eats the drawing.
+ * so the key adds to the total height and never eats the drawing. A chart sized
+ * by its parent (a fill host, or a percentage height in `style` / `className`)
+ * is the exception: the wrapper takes that height and the plot and key share it.
  *
  * With no annotations it renders the container alone: the DOM is identical to
  * the container without this prop.
@@ -137,13 +171,25 @@ export function useAnnotatedChart<P extends ChartAnnotationsHostProps>(
     props.accessibleDescription,
     ownAnnotations,
   );
+  // A percentage height has to be resolved by the wrapper, or it finds no
+  // definite parent and the plot falls back to its aspect ratio.
+  const parentHeight = fill
+    ? undefined
+    : parentHeightOf(plotProps as { style?: CSSProperties; className?: string });
+  const stretch = fill || parentHeight !== undefined;
+  const sizedProps = parentHeight?.height
+    ? ({
+        ...plotProps,
+        style: { ...(plotProps as { style?: CSSProperties }).style, height: "100%" },
+      } as P)
+    : plotProps;
   const plot =
     mount === "context" ? (
       <ChartAnnotationsSlotContext.Provider value={annotations}>
-        <Plot {...plotProps} accessibleDescription={accessibleDescription} ref={ref} />
+        <Plot {...sizedProps} accessibleDescription={accessibleDescription} ref={ref} />
       </ChartAnnotationsSlotContext.Provider>
     ) : (
-      <Plot {...plotProps} accessibleDescription={accessibleDescription} ref={ref}>
+      <Plot {...sizedProps} accessibleDescription={accessibleDescription} ref={ref}>
         {derivedBack}
         {props.children}
         <ChartAnnotations annotations={annotations} />
@@ -155,10 +201,16 @@ export function useAnnotatedChart<P extends ChartAnnotationsHostProps>(
   return host.provide(
     <AnnotationLayoutProvider>
       <div
-        className={cn("flex w-full flex-col", fill && "h-full min-h-0")}
+        className={cn(
+          "flex w-full flex-col",
+          stretch && "min-h-0",
+          fill && "h-full",
+          parentHeight?.className,
+        )}
         data-slot="chart-annotations-host"
+        style={parentHeight?.height ? { height: parentHeight.height } : undefined}
       >
-        {fill ? <div className="min-h-0 flex-1">{plot}</div> : plot}
+        {stretch ? <div className="min-h-0 flex-1">{plot}</div> : plot}
         <AnnotationKey annotations={annotations} />
       </div>
     </AnnotationLayoutProvider>,

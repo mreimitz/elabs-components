@@ -1,4 +1,5 @@
 import { CHARTS_A2UI_BINDINGS } from "@elabs-ai/components-charts";
+import { MARKETING_A2UI_BINDINGS } from "@elabs-ai/components-marketing";
 import { render, screen } from "@testing-library/react";
 import Ajv2020 from "ajv/dist/2020";
 import { describe, expect, it, vi } from "vitest";
@@ -549,6 +550,7 @@ describe("rendering", () => {
   const catalog = createA2uiCatalog(
     {
       ...SITE_SAFE_UI_BINDINGS,
+      ...MARKETING_A2UI_BINDINGS,
       ...CHARTS_A2UI_BINDINGS,
       ...Object.fromEntries(Object.keys(DATA_TYPES).map((type) => [type, AtlasTable])),
     },
