@@ -1,3 +1,5 @@
+"use client";
+
 import {
   forwardRef,
   type ComponentPropsWithoutRef,
@@ -7,6 +9,7 @@ import {
 import * as MenubarPrimitive from "@radix-ui/react-menubar";
 import { Check, ChevronRight, Circle } from "lucide-react";
 import { cn } from "../../lib/cn";
+import { useThemeScopeProps } from "../../lib/use-theme-scope-props";
 
 // Pure re-exports (not `const X = Primitive.Y`) so tsc need not emit a portable
 // type name for these — avoids TS2742 against transitive @radix-ui/react-context.
@@ -56,6 +59,7 @@ export const MenubarContent = forwardRef<
   { className, align = "start", alignOffset = -4, sideOffset = 8, ...props },
   ref,
 ) {
+  const scopedProps = useThemeScopeProps(props);
   return (
     <MenubarPrimitive.Portal>
       <MenubarPrimitive.Content
@@ -70,7 +74,7 @@ export const MenubarContent = forwardRef<
           "data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2",
           className,
         )}
-        {...props}
+        {...scopedProps}
       />
     </MenubarPrimitive.Portal>
   );

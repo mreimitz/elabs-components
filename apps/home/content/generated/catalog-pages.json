@@ -44701,6 +44701,11 @@
         "id": "foundations-theming--dials",
         "name": "Orthogonal dials",
         "description": ""
+      },
+      {
+        "id": "foundations-theming--region-overlays",
+        "name": "Overlays in a themed region",
+        "description": "A dark region in a light page: what opens from the region keeps the region's look."
       }
     ],
     "block": null,

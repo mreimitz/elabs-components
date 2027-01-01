@@ -6099,7 +6099,7 @@
     "summary": "How data-theme + semantic tokens give one component set any number of looks — the two reference themes (light, dark), a theme you author yourself, plus the orthogonal decoration / density / motion dials.",
     "question": "",
     "block": null,
-    "stories": 9,
+    "stories": 10,
     "first": "foundations-theming--overview",
     "featured": 1
   },

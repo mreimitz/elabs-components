@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T09:35:54.067Z",
+  "generatedAt": "2027-01-01T14:06:31.028Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -49645,6 +49645,11 @@
           "name": "useTheme",
           "kind": "value",
           "module": "packages/tokens/src/theme-provider.tsx"
+        },
+        {
+          "name": "useThemeScope",
+          "kind": "value",
+          "module": "packages/tokens/src/theme-provider.tsx"
         }
       ],
       "types": [
@@ -49719,6 +49724,10 @@
         {
           "name": "ThemeScheme",
           "module": "packages/tokens/src/theme-types.ts"
+        },
+        {
+          "name": "ThemeScope",
+          "module": "packages/tokens/src/theme-provider.tsx"
         },
         {
           "name": "ThemeTokenName",
@@ -49885,7 +49894,7 @@
               "name": "attributeTarget",
               "optional": true,
               "type": "HTMLElement | null",
-              "description": "Element that receives the `data-theme` and `data-motion-pref` attributes. Defaults to the document root (`<html>`). Pass a ref'd element for scoped theming. NOTE: the OS-reduce backstop in themes.css is keyed off `:root`, so a scoped target still honors per-instance theme/motion but the document-level backstop continues to track the document root."
+              "description": "Element that receives the `data-theme` and `data-motion-pref` attributes. Defaults to the document root (`<html>`). Pass a ref'd element for scoped theming. NOTE: the OS-reduce backstop in themes.css is keyed off `:root`, so a scoped target still honors per-instance theme/motion but the document-level backstop continues to track the document root. Overlays opened inside a scoped region (Dialog, Sheet, Popover, Select, …) still portal to `<body>`, so the region cannot clip them, and carry the region's theme, dials and `tokenOverrides` with them. Your own portalled content does the same by spreading `useThemeScope()`."
             },
             {
               "name": "transition",
