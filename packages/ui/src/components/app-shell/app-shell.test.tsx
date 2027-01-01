@@ -1,6 +1,6 @@
 import { createRef } from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppShell } from "./app-shell";
 import {
@@ -217,22 +217,9 @@ describe("AppShell — mobile navigation (#review 2.1: sidebar disappears below 
   });
 
   /**
-   * The `sidebar` slot is `hidden md:flex` with no fallback of its own (see
-   * `app-shell.tsx`'s module doc comment) — by design, because `<Sidebar>`
-   * already renders its own off-canvas `Sheet` below the mobile breakpoint,
-   * through a Radix portal that mounts into `document.body`, entirely
-   * unaffected by AppShell's `hidden md:flex` wrapper (a portal is not a
-   * descendant of that wrapper's DOM subtree). Composing `<AppShell>` with
-   * the real `<Sidebar>` primitive (not a bare custom `<nav>`) and placing a
-   * `<SidebarTrigger>` in `topNav` — both wrapped in ONE shared
-   * `<SidebarProvider>`, which is a plain React context and so is never
-   * blocked by AppShell's internal wrapper `<div>` — is therefore ALREADY a
-   * working mobile nav path with no AppShell code change: this test locks
-   * that composition rather than reworking AppShell into owning a second,
-   * competing `Sheet` (which would have to unmount `<Sidebar>` whenever ITS
-   * own drawer closes — see the doc comment for why that is a regression,
-   * not a fix). A consumer who instead passes a bare nav node still needs to
-   * bring its own responsive fallback, exactly as documented.
+   * `<Sidebar>` renders its own `Sheet` below the mobile breakpoint, through a
+   * portal the `hidden md:flex` wrapper does not reach. The shell must leave
+   * that route alone and add no second drawer next to it.
    */
   it("reaches sidebar navigation through Sidebar's own Sheet fallback at a mobile width", async () => {
     Object.defineProperty(window, "innerWidth", {
@@ -269,8 +256,130 @@ describe("AppShell — mobile navigation (#review 2.1: sidebar disappears below 
     // trigger opens the portal-rendered Sheet.
     expect(screen.queryByRole("button", { name: "Dashboard" })).not.toBeInTheDocument();
 
+    expect(screen.queryByRole("button", { name: "Open navigation" })).not.toBeInTheDocument();
+
     await user.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
 
     expect(await screen.findByRole("button", { name: "Dashboard" })).toBeInTheDocument();
+  });
+
+  const setWidth = (value: number) =>
+    Object.defineProperty(window, "innerWidth", { writable: true, configurable: true, value });
+  const plainNav = (
+    <nav>
+      <a href="#reports">Reports</a>
+      <button type="button">More</button>
+    </nav>
+  );
+
+  it("opens a plain nav in a drawer and returns focus to its trigger", async () => {
+    setWidth(500);
+    const user = userEvent.setup();
+    render(
+      <AppShell mainId="main" sidebar={plainNav}>
+        Content
+      </AppShell>,
+    );
+    const trigger = screen.getByRole("button", { name: "Open navigation" });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(trigger).not.toHaveAttribute("aria-controls");
+
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    const drawer = within(await screen.findByRole("dialog", { name: "Navigation" }));
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+
+    // A button may only unfold a group, so it leaves the drawer open; a link closes it.
+    await user.click(drawer.getByRole("button", { name: "More" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await user.click(drawer.getByRole("link", { name: "Reports" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(trigger).toHaveFocus();
+  });
+
+  it("offers the drawer for a Sidebar that has none of its own", () => {
+    setWidth(500);
+    render(
+      <SidebarProvider>
+        <AppShell mainId="main" sidebar={<Sidebar collapsible="none">Nav</Sidebar>}>
+          Content
+        </AppShell>
+      </SidebarProvider>,
+    );
+    expect(screen.getByRole("button", { name: "Open navigation" })).toBeInTheDocument();
+  });
+
+  it("lets mobileNav replace the trigger, and null remove it", () => {
+    setWidth(500);
+    const { container, rerender } = render(
+      <AppShell mainId="main" sidebar={plainNav} mobileNav={<button>Menu</button>}>
+        Content
+      </AppShell>,
+    );
+    expect(screen.getByRole("button", { name: "Menu" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Open navigation" })).not.toBeInTheDocument();
+
+    rerender(
+      <AppShell mainId="main" sidebar={plainNav} mobileNav={null}>
+        Content
+      </AppShell>,
+    );
+    expect(container.querySelector('[data-slot="app-shell-mobile-nav"]')).toBeNull();
+  });
+
+  it("adds nothing at a desktop width", () => {
+    setWidth(1280);
+    const { container } = render(
+      <AppShell
+        mainId="main"
+        sidebar={plainNav}
+        topNav={<header>Bar</header>}
+        mobileNav={<button>Menu</button>}
+      >
+        Content
+      </AppShell>,
+    );
+    // The whole markup, as it was before the drawer existed.
+    expect(container.querySelector("button[aria-expanded]")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Menu" })).not.toBeInTheDocument();
+    const column = container.querySelector("main")!.parentElement!;
+    expect(column.className).toBe("flex min-w-0 flex-1 flex-col");
+    expect(Array.from(column.children, (el) => el.tagName)).toEqual(["HEADER", "MAIN"]);
+    expect(container.querySelector("main")!.className).toBe(
+      "min-h-0 flex-1 overflow-y-auto overscroll-y-contain focus-ring-inset",
+    );
+  });
+
+  it("keeps the state of the navigation, top bar and content across the breakpoint", () => {
+    const listeners = new Set<() => void>();
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: (_: string, fn: () => void) => listeners.add(fn),
+      removeEventListener: (_: string, fn: () => void) => listeners.delete(fn),
+    })) as unknown as typeof window.matchMedia;
+    try {
+      setWidth(1280);
+      const { container } = render(
+        <AppShell
+          mainId="main"
+          sidebar={<input aria-label="nav" />}
+          topNav={<input aria-label="bar" />}
+        >
+          <input aria-label="page" />
+        </AppShell>,
+      );
+      const before = Array.from(container.querySelectorAll("input"));
+      act(() => {
+        setWidth(500);
+        listeners.forEach((fn) => fn());
+      });
+      expect(screen.getByRole("button", { name: "Open navigation" })).toBeInTheDocument();
+      expect(Array.from(container.querySelectorAll("input"))).toEqual(before);
+      before.forEach((el) => expect(el.isConnected).toBe(true));
+    } finally {
+      window.matchMedia = original;
+    }
   });
 });

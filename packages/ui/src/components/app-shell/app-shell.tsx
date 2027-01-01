@@ -1,5 +1,13 @@
-import { forwardRef, type ReactNode } from "react";
+"use client";
+
+import { forwardRef, useCallback, useState, type MouseEvent, type ReactNode } from "react";
+import { Menu } from "lucide-react";
 import { cn } from "../../lib/cn";
+import { NavDrawerOwnerContext } from "../../lib/nav-drawer-context";
+import { useIsMobile } from "../../lib/use-mobile";
+import { Button } from "../button";
+import { useLocale } from "../locale-provider";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "../sheet";
 import { SkipLink } from "../skip-link";
 import { TopNav } from "../top-nav";
 
@@ -17,9 +25,21 @@ export interface AppShellProps {
   /**
    * Persistent left navigation (often a <Sidebar />). Not rendered when
    * `navigation="topbar"` — put the primary navigation in `topBar`/`topNav`
-   * instead.
+   * instead. Below `md` it moves into a drawer — see `mobileNav`.
    */
   sidebar?: ReactNode;
+  /**
+   * The way to the navigation below `md`, where the `sidebar` column is
+   * hidden. It sits at the start of the top bar row.
+   *
+   * - Omitted (default): a menu button that opens `sidebar` in a drawer.
+   *   Nothing is added when `sidebar` holds a `<Sidebar>` that already brings
+   *   its own drawer; give that one a `<SidebarTrigger>`.
+   * - A node: rendered instead of that button, e.g. `<SidebarTrigger />`.
+   * - `null`: nothing. Use it when your own top bar already opens the
+   *   navigation.
+   */
+  mobileNav?: ReactNode;
   /**
    * Top bar (often a <TopNav />), a fully-formed node the caller already
    * brought. **Wins over `topBar` when both are passed** — this shell never
@@ -79,30 +99,61 @@ export interface AppShellProps {
 }
 
 /**
+ * The shell's own narrow-width route to `sidebar`. Mounted only below `md`, so
+ * an open drawer does not come back after a trip through the desktop layout.
+ */
+function NavDrawer({ children }: { children: ReactNode }) {
+  const { t } = useLocale();
+  const [open, setOpen] = useState(false);
+  const closeOnLink = (event: MouseEvent) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if ((event.target as Element).closest("a[href]")) setOpen(false);
+  };
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t("ui.appShell.openNavigation")}
+          // Radix points this at the drawer, which is not in the document while closed.
+          aria-controls={undefined}
+          className="pointer-coarse:size-11"
+        >
+          <Menu aria-hidden="true" />
+        </Button>
+      </SheetTrigger>
+      <SheetContent
+        side="left"
+        data-slot="app-shell-nav-drawer"
+        aria-describedby={undefined}
+        onClick={closeOnLink}
+        // Same chrome as Sidebar's mobile drawer, but as wide as the node itself.
+        className="w-fit max-w-[calc(100vw-3rem)] min-w-56 border-0 bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+      >
+        <SheetTitle className="sr-only">{t("ui.appShell.navigation")}</SheetTitle>
+        <div className="flex h-full *:grow">{children}</div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/**
  * App-first layout: fixed-height viewport with an optional sidebar, a top bar,
  * and a scrollable main region. Pure layout — bring your own nav components.
  *
- * The `sidebar` slot is hidden below `md` with no fallback of its own: this
- * shell does not know whether `sidebar` already manages its own responsive
- * behavior. `<Sidebar>` (`../sidebar`) does — it renders as an offcanvas
- * `Sheet` below the mobile breakpoint entirely on its own, through a Radix
- * portal that is unaffected by this wrapper's `hidden md:flex` (a portal
- * mounts into `document.body`, not into this DOM subtree) — pair it with a
- * `<SidebarTrigger>` inside `topNav` for full mobile navigation. Wrapping an
- * arbitrary `sidebar` node in a SECOND, shell-owned `Sheet` here would look
- * like a fix but silently break that exact pattern: a Radix `Sheet`/`Dialog`
- * only mounts its content while open, so `<Sidebar>` would be unmounted
- * (not just hidden) whenever the shell's own drawer is closed — and with it,
- * the very trigger a caller uses to open ITS mobile view. A bare nav node
- * (no built-in responsive behavior of its own) has no such fallback; give it
- * one explicitly, e.g. by rendering a `<Sheet>` alongside `topNav` in the
- * consuming app.
+ * The `sidebar` column is hidden below `md`. In its place the shell shows a menu
+ * button that opens the same node in a `Sheet` (see `mobileNav`). Following a
+ * link in that drawer closes it; a nav row that is a `<button>` leaves it open,
+ * because the shell cannot tell a destination from a group toggle.
  *
- * The `SidebarProvider` + `Sidebar` + `SidebarTrigger` composition above is
- * regression-locked in `app-shell.test.tsx` at a mobile viewport width: no
- * AppShell code change is needed to reach navigation below `md`, because
- * `SidebarProvider` is a plain React context and is never blocked by this
- * component's internal wrapper `<div>`.
+ * A `<Sidebar>` is the exception: it renders its own offcanvas `Sheet` below the
+ * mobile breakpoint, so the shell adds no second drawer. Put a
+ * `<SidebarTrigger>` in `topNav`/`topBar`, or pass it as `mobileNav`, inside the
+ * same `SidebarProvider`.
+ *
+ * The hidden column stays mounted while the drawer shows a second instance of
+ * the node, so crossing the breakpoint never resets state the navigation holds.
  *
  * `brandPlacement`, `topBar`, `navigation` and `secondaryPanel` are all
  * optional, off by default: with none of them passed this renders exactly
@@ -115,6 +166,7 @@ export interface AppShellProps {
 export const AppShell = forwardRef<HTMLDivElement, AppShellProps>(function AppShell(
   {
     sidebar,
+    mobileNav,
     topNav,
     topBar,
     brandPlacement = "sidebar",
@@ -155,6 +207,20 @@ export const AppShell = forwardRef<HTMLDivElement, AppShellProps>(function AppSh
     ) : null;
   const resolvedTopBar = topNav ?? composedTopBar;
 
+  const isMobile = useIsMobile();
+  const [sidebarOwnsDrawer, setSidebarOwnsDrawer] = useState(false);
+  const registerDrawerOwner = useCallback(() => {
+    setSidebarOwnsDrawer(true);
+    return () => setSidebarOwnsDrawer(false);
+  }, []);
+  const defaultMobileNav =
+    showSidebar && !sidebarOwnsDrawer ? <NavDrawer>{sidebar}</NavDrawer> : null;
+  const resolvedMobileNav = isMobile
+    ? mobileNav === undefined
+      ? defaultMobileNav
+      : mobileNav
+    : null;
+
   return (
     <div
       ref={ref}
@@ -166,7 +232,11 @@ export const AppShell = forwardRef<HTMLDivElement, AppShellProps>(function AppSh
           beside must not be the exception, and it is the surface with the widest
           reach — it is imported, not copy-owned. */}
       <SkipLink targetId={mainId} />
-      {showSidebar ? <div className="hidden md:flex">{sidebar}</div> : null}
+      {showSidebar ? (
+        <NavDrawerOwnerContext.Provider value={registerDrawerOwner}>
+          <div className="hidden md:flex">{sidebar}</div>
+        </NavDrawerOwnerContext.Provider>
+      ) : null}
       {secondaryPanel ? (
         <div
           data-slot="app-shell-secondary-panel"
@@ -175,7 +245,29 @@ export const AppShell = forwardRef<HTMLDivElement, AppShellProps>(function AppSh
           {secondaryPanel}
         </div>
       ) : null}
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* `topNav` is the caller's own node, so the narrow-width control cannot go
+          inside it. A grid puts the two side by side as one bar. Only classes
+          change at the breakpoint: no wrapper comes or goes, so neither the top
+          bar nor `<main>` remounts. */}
+      <div
+        className={
+          resolvedMobileNav
+            ? "grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]"
+            : "flex min-w-0 flex-1 flex-col"
+        }
+      >
+        {resolvedMobileNav ? (
+          <div
+            data-slot="app-shell-mobile-nav"
+            className={cn(
+              "flex items-center border-b bg-surface-elevated/80 ps-2",
+              // Beside a top bar the grid row sets the height; alone it is the bar.
+              !resolvedTopBar && "col-span-full h-header",
+            )}
+          >
+            {resolvedMobileNav}
+          </div>
+        ) : null}
         {resolvedTopBar}
         {/* `<main>` IS the scroll port here (in the blocks the skip target and
             the scroll port are separate elements), so it takes `tabIndex={0}`
@@ -191,6 +283,7 @@ export const AppShell = forwardRef<HTMLDivElement, AppShellProps>(function AppSh
           tabIndex={0}
           className={cn(
             "min-h-0 flex-1 overflow-y-auto overscroll-y-contain focus-ring-inset",
+            resolvedMobileNav && "col-span-full row-start-2",
             mainClassName,
           )}
         >
