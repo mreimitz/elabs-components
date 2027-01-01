@@ -30,7 +30,7 @@ export const PARALLEL_COORDINATES_CHART =
     version: 1,
     label: "Parallel coordinates",
     description: "Each row as a line crossing several numeric axes, side by side.",
-    specTypes: [],
+    specTypes: ["parallel"],
     groups: [messagesGroup, a11yGroup, interactionCommons.group, chartStateGroup],
     fields: {
       data: field.array({
@@ -86,7 +86,17 @@ export const PARALLEL_COORDINATES_CHART =
       showExtremes: false,
       copyValueOnActivate: false,
     },
-    targets: [],
+    targets: [
+      {
+        id: "entity",
+        label: "Entity",
+        role: "dimension",
+        from: { prop: "entity" },
+        min: 1,
+        max: 1,
+      },
+      { id: "axes", label: "Axes", role: "measure", from: { prop: "dimensions" }, min: 3, max: 6 },
+    ],
     contract: {
       dataKind: "array",
       requiredProps: ["data", "entity", "dimensions"],
