@@ -8,4 +8,5 @@ export * from "./validate";
 export * from "./complete-json";
 export * from "./schema";
 export * from "./host-profile";
+export * from "./profile-diff";
 export { A2UI_CATALOG_SCHEMA, A2UI_CATALOG_VERSION } from "./catalog.generated";

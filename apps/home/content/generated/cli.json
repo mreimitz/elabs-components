@@ -7,6 +7,11 @@
         "does": "Lists every type an agent may emit in a surface — props with enums and defaults, required props, events (`on.click` → the host action), whether it takes children — or the full entry for one type. `--profile site-safe` lists the blocks a stored website page may use, with slots, parents and guidance."
       },
       {
+        "verb": "diff",
+        "usage": "brand-ui a2ui diff <from> <to> [--json]",
+        "does": "Compares two versions of a profile and lists every change, each marked breaking or not for the trees stored under `<from>`, with the version step it needs — exit 1 when any is breaking. Each side is a profile file (`node_modules/@elabs-ai/components-ai/schemas/profiles/site-safe.1.0.0.json`) or `site-safe`, the one in this CLI."
+      },
+      {
         "verb": "example",
         "usage": "brand-ui a2ui example",
         "does": "Prints a small valid surface (Card → Grid of MetricCards → Button with an `on.click` action) to start from."

@@ -195,6 +195,7 @@ function elementSchema(
   return {
     type: "object",
     ...(entry.summary ? { description: entry.summary } : {}),
+    ...(entry.status === "deprecated" ? { deprecated: true } : {}),
     properties,
     required: required.length ? ["type", "props"] : ["type"],
     additionalProperties: false,

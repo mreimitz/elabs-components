@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T06:13:43.167Z",
+  "generatedAt": "2027-01-01T06:19:07.117Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -2188,6 +2188,12 @@
       "verb": "example",
       "usage": "brand-ui a2ui example",
       "does": "Prints a small valid surface (Card → Grid of MetricCards → Button with an `on.click` action) to start from."
+    },
+    {
+      "group": "a2ui",
+      "verb": "diff",
+      "usage": "brand-ui a2ui diff <from> <to> [--json]",
+      "does": "Compares two versions of a profile and lists every change, each marked breaking or not for the trees stored under `<from>`, with the version step it needs — exit 1 when any is breaking. Each side is a profile file (`node_modules/@elabs-ai/components-ai/schemas/profiles/site-safe.1.0.0.json`) or `site-safe`, the one in this CLI."
     }
   ],
   "agentOutput": {
@@ -4751,6 +4757,18 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
+          "name": "A2uiProfileChange",
+          "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+        },
+        {
+          "name": "A2uiProfileChangeKind",
+          "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+        },
+        {
+          "name": "A2uiProfileDiff",
+          "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+        },
+        {
           "name": "A2uiProfileStamp",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
@@ -4809,6 +4827,10 @@
         {
           "name": "A2uiValidation",
           "module": "packages/ai/src/a2ui/core/validate.ts"
+        },
+        {
+          "name": "A2uiVersionStep",
+          "module": "packages/ai/src/a2ui/core/profile-diff.ts"
         },
         {
           "name": "AgentContentProps",
@@ -6953,6 +6975,10 @@
           "module": "packages/ai/src/a2ui/core/host-profile.ts"
         },
         {
+          "name": "diffA2uiProfiles",
+          "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+        },
+        {
           "name": "diffRowVariants",
           "module": "packages/ai/src/diff-view.tsx"
         },
@@ -7031,6 +7057,10 @@
         {
           "name": "isNumericFormat",
           "module": "packages/ai/src/message-table-spec.ts"
+        },
+        {
+          "name": "isProfileVersionStepEnough",
+          "module": "packages/ai/src/a2ui/core/profile-diff.ts"
         },
         {
           "name": "lazyMermaid",
@@ -15225,6 +15255,18 @@
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
+              "name": "A2uiProfileChange",
+              "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+            },
+            {
+              "name": "A2uiProfileChangeKind",
+              "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+            },
+            {
+              "name": "A2uiProfileDiff",
+              "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+            },
+            {
               "name": "A2uiProfileStamp",
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
@@ -15275,6 +15317,10 @@
             {
               "name": "A2uiValidation",
               "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
+              "name": "A2uiVersionStep",
+              "module": "packages/ai/src/a2ui/core/profile-diff.ts"
             }
           ],
           "otherExports": [
@@ -15311,12 +15357,20 @@
               "module": "packages/ai/src/a2ui/core/host-profile.ts"
             },
             {
+              "name": "diffA2uiProfiles",
+              "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+            },
+            {
               "name": "invalidNodePaths",
               "module": "packages/ai/src/a2ui/core/validate.ts"
             },
             {
               "name": "isA2uiElement",
               "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
+              "name": "isProfileVersionStepEnough",
+              "module": "packages/ai/src/a2ui/core/profile-diff.ts"
             },
             {
               "name": "parseSurfaceJson",
