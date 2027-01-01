@@ -748,6 +748,24 @@ export const INTENT = {
     ],
   },
 
+  SiteLink: {
+    purpose:
+      "A link of a stored website page: names a page, an asset, an outside address or an e-mail address, checks it before it is drawn, and shows plain text when the target is unknown.",
+    category: "ai",
+    relationships: {
+      usedInside: ["A2uiSurface"],
+      pairsWith: ["resolveA2uiLink"],
+    },
+    stateTokens: {
+      unresolved: "the label as plain text, data-unresolved; A2uiSurface reports it to onError",
+      external: "ExternalLink icon + sr-only text from the locale seam; opens a new tab",
+    },
+    antiPatterns: [
+      "Using it in code you write yourself — use Button asChild or ProseLink with your router's link; SiteLink is for stored data.",
+      "A label such as 'click here' — say where the link goes.",
+    ],
+  },
+
   A2uiSurface: {
     purpose:
       "The SAFE generative-UI path (D2): renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",

@@ -11,5 +11,5 @@ keys, and reports the new position in data units on drop. `onPartSelect(part)` r
 axis, series, legend entry, annotation or title was selected, without also calling
 `onDatapointClick`. Without either callback, and in a still chart (`StaticChartPreviewProvider`), the DOM is unchanged.
 
-The `site-safe` profile is now 1.1.0: a stored chart annotation may carry an `id`. Every tree stamped
-1.0.0 or 1.0.1 stays valid.
+The `site-safe` profile is now 1.2.0: a stored chart annotation may carry an `id`. Every tree stamped
+with an earlier 1.x version stays valid.

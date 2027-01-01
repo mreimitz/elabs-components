@@ -118,7 +118,7 @@ export function ChartEditingProvider({
   );
 }
 
-/** The part reporter, or `undefined` when nobody listens the host turned selection off or the chart is still. */
+/** The part reporter, or `undefined` when nobody listens, the host turned selection off or the chart is still. */
 export function useChartPartSelect(): ChartPartSelectHandler | undefined {
   const { onPartSelect } = useContext(ChartEditingContext);
   const { select } = useChartInteractionPolicy();
@@ -126,7 +126,7 @@ export function useChartPartSelect(): ChartPartSelectHandler | undefined {
   return select && !still ? onPartSelect : undefined;
 }
 
-/** The move reporter, or `undefined` when nobody listens the host turned manipulation off or the chart is still. */
+/** The move reporter, or `undefined` when nobody listens, the host turned manipulation off or the chart is still. */
 export function useAnnotationChange(): AnnotationChangeHandler | undefined {
   const { onAnnotationChange } = useContext(ChartEditingContext);
   const { active } = useChartInteractionPolicy();

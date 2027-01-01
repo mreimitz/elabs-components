@@ -1200,6 +1200,8 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   "ai.a2ui.invalid": "This surface can’t be shown — it doesn’t match the catalog.",
   "ai.a2ui.dataUnavailable": "This data isn’t available right now.",
   "ai.a2ui.moreErrors": { one: "…and {count} more problem", other: "…and {count} more problems" },
+  // SiteLink: read after the link text, in place of the external-link icon.
+  "ai.siteLink.external": "(external link, opens in a new tab)",
   // FileTree's expand/collapse chevron control.
   "ai.fileTree.expandFolder": "Expand {name}",
   "ai.fileTree.collapseFolder": "Collapse {name}",

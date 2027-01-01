@@ -28,6 +28,7 @@ import {
   type A2uiSurfaceSpec,
 } from "./spec";
 import { checkBinding } from "./binding";
+import { A2UI_VISIBLE_TEXT_PATTERN, isA2uiHttpsUrl } from "./link";
 
 /**
  * What exists around the tree, as plain data: what a stored page may refer to. It says what
@@ -388,11 +389,20 @@ function checkValue(
     case "string":
     case "text":
       if (typeof value !== "string") bad("a string");
-      else if (schema.pattern && !new RegExp(schema.pattern, "u").test(value)) {
+      else if (
+        (schema.pattern && !new RegExp(schema.pattern, "u").test(value)) ||
+        (schema.format === "https-url" && !isA2uiHttpsUrl(value))
+      ) {
+        const wanted =
+          schema.format === "https-url"
+            ? "must be a full https:// address, without credentials, a port or spaces"
+            : schema.pattern === A2UI_VISIBLE_TEXT_PATTERN
+              ? "needs text a reader can see"
+              : `must match ${schema.pattern}`;
         report({
           path,
           code: "invalid-value",
-          message: `must match ${schema.pattern}; got ${JSON.stringify(value)}`,
+          message: `${wanted}; got ${JSON.stringify(value)}`,
         });
       } else checkLength(value, schema.maxLength, path, report);
       break;

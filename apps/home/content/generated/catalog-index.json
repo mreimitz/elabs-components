@@ -5545,6 +5545,20 @@
   },
   {
     "section": "components",
+    "slug": "site-link",
+    "name": "Site Link",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "SiteLink",
+    "summary": "A link of a stored website page: names a page, an asset, an outside address or an e-mail address, checks it before it is drawn, and shows plain text when the target is unknown.",
+    "question": "",
+    "block": null,
+    "stories": 5,
+    "first": "ai-site-link--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
     "slug": "sizelegend",
     "name": "SizeLegend",
     "group": "Chart Parts",
