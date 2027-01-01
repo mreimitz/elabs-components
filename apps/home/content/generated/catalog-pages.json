@@ -49873,13 +49873,13 @@
             "name": "label",
             "optional": true,
             "type": "string",
-            "description": "The visible and announced label. Defaults to \"Search\"."
+            "description": "The visible and announced label. Defaults to the localized \"Search\"."
           },
           {
             "name": "shortcut",
             "optional": true,
             "type": "string",
-            "description": "The shortcut hint. Defaults to the platform-correct ⌘ K / Ctrl K."
+            "description": "The shortcut hint. Defaults to ⌘ K on Apple devices and Ctrl K elsewhere."
           }
         ],
         "variants": null,
