@@ -361,6 +361,8 @@ test("brand-ui a2ui diff: two profiles, exit 1 when a stored tree can break", ()
   const equal = run(kept, "site-safe");
   assert.equal(equal.status, 0, equal.stderr);
   const { profileVersion } = source;
+  const [major, minor] = profileVersion.split(".").map(Number);
+  const nextMinor = `${major}.${minor + 1}.0`;
   assert.equal(equal.stdout, `site-safe ${profileVersion} → ${profileVersion}: no changes\n`);
 
   const dir = mkdtempSync(join(tmpdir(), "brand-ui-diff-"));
@@ -373,16 +375,19 @@ test("brand-ui a2ui diff: two profiles, exit 1 when a stored tree can break", ()
       edit(next.components);
       writeFileSync(file, JSON.stringify(next));
     };
-    write("1.1.0", (c) => {
+    write(nextMinor, (c) => {
       delete c.AssetFrame.props.asOf;
       c.AssetFrame.props.credit = { type: "text", maxLength: 80 };
     });
     const broken = run(kept, file);
     assert.equal(broken.status, 1);
-    const head = `site-safe ${profileVersion} → 1.1.0: 2 changes, 1 breaking`;
+    const head = `site-safe ${profileVersion} → ${nextMinor}: 2 changes, 1 breaking`;
     assert.ok(broken.stdout.includes(head), broken.stdout);
     assert.match(broken.stdout, /AssetFrame\.asOf +prop-removed +no longer accepted/);
-    assert.match(broken.stdout, /needs a major version, but 1\.1\.0 is only a minor/);
+    assert.ok(
+      broken.stdout.includes(`needs a major version, but ${nextMinor} is only a minor`),
+      broken.stdout,
+    );
 
     const json = run("site-safe", file, "--json");
     assert.equal(json.status, 1);
@@ -397,7 +402,7 @@ test("brand-ui a2ui diff: two profiles, exit 1 when a stored tree can break", ()
     assert.equal(diff.requiredStep, "major");
     assert.equal(diff.versionOk, false);
 
-    write("1.1.0", (c) => (c.AssetFrame.props.caption.maxLength = 200));
+    write(nextMinor, (c) => (c.AssetFrame.props.caption.maxLength = 200));
     const wider = run(kept, file);
     assert.equal(wider.status, 0, wider.stdout);
     assert.match(wider.stdout, /needs a minor version$/m);
