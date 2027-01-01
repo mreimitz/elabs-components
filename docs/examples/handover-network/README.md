@@ -2,7 +2,8 @@
 
 How to draw a resource-handover (social) network from a raw event log using
 `@elabs-ai/components-flow` alone — no `@elabs-ai/components-process` import anywhere.
-`handover-network.tsx` is the worked file; this README explains the aggregation it runs
+[`handover-network.tsx`](../../../apps/docs/stories/recipes/handover-network.tsx) is the
+worked file, rendered by the story next to it (Flow / Recipes / Handover network); this README explains the aggregation it runs
 and why it is a recipe, not a new component.
 
 ## Why this is "reuse", not a new component

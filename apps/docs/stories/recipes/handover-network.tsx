@@ -2,14 +2,14 @@
  * Worked example — a resource-handover network computed from a raw event log (RM-068,
  * issue #222; roadmap finding §4 R20: "handover / social network between resources").
  *
- * REFERENCE IMPLEMENTATION — copy it into your app; nothing in this repo runs it. It
- * imports NOTHING from `@elabs-ai/components-process` on purpose: a handover network is a
+ * REFERENCE IMPLEMENTATION — copy it into your app. `handover-network.stories.tsx` renders
+ * it, so it is typechecked and tested. It imports NOTHING from `@elabs-ai/components-process` on purpose: a handover network is a
  * general "who hands off to whom" graph over any log with a case id, an activity and a
  * resource, and `@elabs-ai/components-flow` already draws exactly that shape with
  * `layoutGraph({ algorithm: "force" })` + `FlowWeightedEdge` — so this is a recipe, not a
  * new component, per R20's own "reuse" instruction.
  *
- * See ./README.md for the aggregation this file implements and how to layer resource-role
+ * See docs/examples/handover-network/README.md for the aggregation this file implements and how to layer resource-role
  * colouring on top with `useFlowGroups`/`Legend` if your app already has one.
  *
  * Assumes your app root already imports the React Flow stylesheet once, per
