@@ -56,8 +56,10 @@ export interface ChartEditingProps {
    * (keyboard), with the new position in data units and in the annotation's
    * declared shape: `{ ...annotation, ...position }` is the moved annotation.
    * The chart is controlled: write the position back into `annotations`, or the
-   * annotation returns to where it was. A range moves as a whole. A note drawn
-   * in every panel of small multiples is one note: its copies move together.
+   * annotation returns to where it was. A range moves as a whole. In small
+   * multiples the copies of one note move together in `AutoChart`. In
+   * `ChartMultiples`, where each chart has its own callback, only the dragged
+   * copy moves until the position is written back.
    */
   onAnnotationChange?: AnnotationChangeHandler;
   /**

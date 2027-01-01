@@ -20,9 +20,10 @@ import {
   DialogTitle,
   useLocale,
 } from "@elabs-ai/components-ui";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { MarkdownWorkspace, type MarkdownWorkspaceMode } from "../markdown-workspace";
+import type { MarkdownWorkspaceSessionHandle } from "../markdown-workspace/markdown-workspace";
 import { IterationEditContext, type IterationEditRequest } from "./edit-context";
 
 export interface IterationTemplateDialogProps {
@@ -50,6 +51,7 @@ export function IterationTemplateDialog({
 }: IterationTemplateDialogProps) {
   const { t } = useLocale();
   const [draft, setDraft] = useState(template);
+  const workspace = useRef<MarkdownWorkspaceSessionHandle>(null);
 
   // Re-seed the draft whenever the dialog (re)opens against a new template.
   useEffect(() => {
@@ -59,7 +61,8 @@ export function IterationTemplateDialog({
   const unit = kind === "pivot" ? "cell" : "row";
 
   const save = () => {
-    onSave(draft);
+    // `draft` can miss what was typed in the last 200 ms.
+    onSave(workspace.current?.flush() ?? draft);
     onOpenChange(false);
   };
 
@@ -91,6 +94,7 @@ export function IterationTemplateDialog({
         </DialogHeader>
         <div className="min-h-0 flex-1">
           <MarkdownWorkspace
+            ref={workspace}
             value={draft}
             onChange={setDraft}
             defaultMode={mode}

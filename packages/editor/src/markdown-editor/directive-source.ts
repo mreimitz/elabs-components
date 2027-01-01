@@ -21,7 +21,7 @@ export interface DirectiveMdast {
   name?: string;
   attributes?: Attributes | null;
   children?: DirectiveMdast[];
-  position?: { start?: { offset?: number }; end?: { offset?: number } };
+  position?: { start?: { offset?: number; column?: number }; end?: { offset?: number } };
   data?: { directiveLabel?: boolean; source?: DirectiveSource; keep?: KeptSource } | null;
 }
 
@@ -39,6 +39,8 @@ export interface DirectiveSource {
   body?: string;
   /** The whole directive. Absent when it cannot be reused as is (see below). */
   raw?: string;
+  /** A container's body without the markers of a quote or list around it, to show. */
+  text?: string;
 }
 
 /** The verbatim parts to write back; whatever is missing is generated. */
@@ -76,14 +78,36 @@ function readSource(node: DirectiveMdast, markdown: string, topLevel: boolean) {
     head: opening[2]!,
   };
   if (!container) return { ...source, raw };
-  // In a quote or list every line of the slice carries that block's prefix.
-  if (!topLevel) return source;
-  const closing = CLOSING.exec(raw);
+  // In a quote or list every line of the slice carries that block's prefix. Taking
+  // it off is good enough to show the text, not to write it back as untouched.
+  const indent = (node.position?.start?.column ?? 1) - 1;
+  const plain = topLevel ? raw : raw.replace(new RegExp(`\\n[ \\t>]{0,${indent}}`, "g"), "\n");
+  const closing = CLOSING.exec(plain);
+  const closed = closing !== null && closing[1]!.length >= source.size;
+  const body = closed
+    ? plain.slice(opening[0].length, closing.index)
+    : plain.slice(opening[0].length).trimEnd();
+  const text = body.replace(/^\n/, "");
+  if (!topLevel) return { ...source, text };
   // Unclosed, it would swallow whatever is written after it: only the body is kept.
-  if (!closing || closing[1]!.length < source.size) {
-    return { ...source, body: raw.slice(opening[0].length).trimEnd() };
-  }
-  return { ...source, raw, body: raw.slice(opening[0].length, closing.index) };
+  return closed ? { ...source, raw, body, text } : { ...source, body, text };
+}
+
+/** Blocks whose raw HTML the commonmark preset leaves unwrapped. */
+const WRAP_HTML_IN = new Set(["containerDirective", "footnoteDefinition"]);
+
+/**
+ * Put raw HTML that stands between blocks into a paragraph (#688). The editor's
+ * HTML node is inline, so a container holding it bare cannot be created. The
+ * commonmark preset does this for the document, quotes and lists only.
+ */
+export function wrapHtmlBlocks(node: DirectiveMdast): void {
+  if (!node.children) return;
+  node.children = node.children.map((child) => {
+    wrapHtmlBlocks(child);
+    if (child.type !== "html" || !WRAP_HTML_IN.has(node.type)) return child;
+    return { type: "paragraph", children: [child], position: child.position };
+  });
 }
 
 /** remark transform: attach a {@link DirectiveSource} to every block directive. */

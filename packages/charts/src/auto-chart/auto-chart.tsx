@@ -1921,7 +1921,8 @@ export interface AutoChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "ti
   onSelectionIntent?: ChartSelectionIntentHandler;
   /**
    * Lets the reader move every `spec.annotations` entry that has an `id`, on
-   * the families that draw annotations. Write the position back into the spec:
+   * the families that draw annotations, except `choropleth`: a note on a map can
+   * neither be moved nor selected. Write the position back into the spec:
    * `{ ...annotation, ...position }`.
    */
   onAnnotationChange?: AnnotationChangeHandler;
@@ -1931,8 +1932,9 @@ export interface AutoChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "ti
    * `ChartFrame` draws is reported by the frame's own `onPartSelect`. With
    * `spec.facet`, a part inside a panel also names its `panel`. These types report
    * their title only: `sankey`, `network`, `tree`, `parallel`, `heatmap`,
-   * `calendar`, `unit`, `histogram` and `box`. A `strip` adds its series, a `bump`
-   * one series per entity, keyed by the entity's name.
+   * `calendar`, `unit`, `histogram`, `box`, `choropleth` and `funnel` (plus its
+   * legend entry when it shows a legend). A `strip` adds its series, a `bump` one
+   * series per entity, keyed by the entity's name.
    */
   onPartSelect?: ChartPartSelectHandler;
   /**

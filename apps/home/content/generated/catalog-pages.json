@@ -8563,7 +8563,7 @@
             "name": "onAnnotationChange",
             "optional": true,
             "type": "AnnotationChangeHandler",
-            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. A note drawn in every panel of small multiples is one note: its copies move together.",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
             "from": "ChartEditingProps"
           }
         ],
@@ -9546,13 +9546,13 @@
             "name": "onAnnotationChange",
             "optional": true,
             "type": "AnnotationChangeHandler",
-            "description": "Lets the reader move every `spec.annotations` entry that has an `id`, on the families that draw annotations. Write the position back into the spec: `{ ...annotation, ...position }`."
+            "description": "Lets the reader move every `spec.annotations` entry that has an `id`, on the families that draw annotations, except `choropleth`: a note on a map can neither be moved nor selected. Write the position back into the spec: `{ ...annotation, ...position }`."
           },
           {
             "name": "onPartSelect",
             "optional": true,
             "type": "ChartPartSelectHandler",
-            "description": "Reports which part was selected: an axis, a series, a legend entry, an annotation with an `id`, or the title `AutoChart` draws itself. A title a `ChartFrame` draws is reported by the frame's own `onPartSelect`. With `spec.facet`, a part inside a panel also names its `panel`. These types report their title only: `sankey`, `network`, `tree`, `parallel`, `heatmap`, `calendar`, `unit`, `histogram` and `box`. A `strip` adds its series, a `bump` one series per entity, keyed by the entity's name."
+            "description": "Reports which part was selected: an axis, a series, a legend entry, an annotation with an `id`, or the title `AutoChart` draws itself. A title a `ChartFrame` draws is reported by the frame's own `onPartSelect`. With `spec.facet`, a part inside a panel also names its `panel`. These types report their title only: `sankey`, `network`, `tree`, `parallel`, `heatmap`, `calendar`, `unit`, `histogram`, `box`, `choropleth` and `funnel` (plus its legend entry when it shows a legend). A `strip` adds its series, a `bump` one series per entity, keyed by the entity's name."
           },
           {
             "name": "onUnmatchedRows",
@@ -10696,7 +10696,7 @@
             "name": "onAnnotationChange",
             "optional": true,
             "type": "AnnotationChangeHandler",
-            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. A note drawn in every panel of small multiples is one note: its copies move together.",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
             "from": "ChartEditingProps"
           },
           {
@@ -12544,7 +12544,7 @@
             "name": "onAnnotationChange",
             "optional": true,
             "type": "AnnotationChangeHandler",
-            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. A note drawn in every panel of small multiples is one note: its copies move together.",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
             "from": "ChartEditingProps"
           },
           {
@@ -15065,7 +15065,7 @@
             "name": "onAnnotationChange",
             "optional": true,
             "type": "AnnotationChangeHandler",
-            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. A note drawn in every panel of small multiples is one note: its copies move together.",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
             "from": "ChartEditingProps"
           },
           {
@@ -17298,7 +17298,7 @@
             "name": "onAnnotationChange",
             "optional": true,
             "type": "AnnotationChangeHandler",
-            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. A note drawn in every panel of small multiples is one note: its copies move together.",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
             "from": "ChartEditingProps"
           },
           {
@@ -20266,7 +20266,7 @@
             "name": "onAnnotationChange",
             "optional": true,
             "type": "AnnotationChangeHandler",
-            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. A note drawn in every panel of small multiples is one note: its copies move together.",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
             "from": "ChartEditingProps"
           },
           {
@@ -22457,7 +22457,7 @@
             "name": "onAnnotationChange",
             "optional": true,
             "type": "AnnotationChangeHandler",
-            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. A note drawn in every panel of small multiples is one note: its copies move together.",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
             "from": "ChartEditingProps"
           },
           {
@@ -26158,7 +26158,7 @@
             "name": "onAnnotationChange",
             "optional": true,
             "type": "AnnotationChangeHandler",
-            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. A note drawn in every panel of small multiples is one note: its copies move together.",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
             "from": "ChartEditingProps"
           },
           {
@@ -27898,7 +27898,7 @@
             "name": "onAnnotationChange",
             "optional": true,
             "type": "AnnotationChangeHandler",
-            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. A note drawn in every panel of small multiples is one note: its copies move together.",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
             "from": "ChartEditingProps"
           },
           {
@@ -31740,7 +31740,7 @@
             "name": "onAnnotationChange",
             "optional": true,
             "type": "AnnotationChangeHandler",
-            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. A note drawn in every panel of small multiples is one note: its copies move together.",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
             "from": "ChartEditingProps"
           },
           {
@@ -40679,7 +40679,7 @@
             "name": "value",
             "optional": true,
             "type": "string",
-            "description": "Controlled markdown value. Pair with `onChange`."
+            "description": "Controlled markdown value. Pair with `onChange`. To show another file, change both in the same render, and add a `key` per file if two can hold the same text."
           },
           {
             "name": "defaultValue",
@@ -40691,7 +40691,7 @@
             "name": "onChange",
             "optional": true,
             "type": "(markdown: string) => void",
-            "description": "Fires on every edit with the full markdown document."
+            "description": "Fires with the full markdown document, up to 200 ms after an edit. If `value` changes before that, the edit goes to the `onChange` passed with the old `value`."
           },
           {
             "name": "readOnly",
@@ -40795,6 +40795,11 @@
         "id": "editor-markdowneditor--focus-indicator",
         "name": "Keyboard focus",
         "description": "#309 — the editable's own compound focus indicator. Resolves the governing theme element FROM THE SUBJECT (`el.closest(\"[data-theme]\")`, never a guessed ancestor — quality-gates.md § Theme-safe), reads RESOLVED computed values (not the class string — a class-string assertion passed on the previous, invisible wrapper ring, which is exactly how this shipped), and asserts at least one of the indicator's two layers clears 3:1 against the ground the editable sits on. `markdown-editor.focus.test.ts` locks the stylesheet TEXT; this is the rendered-surface proof."
+      },
+      {
+        "id": "editor-markdowneditor--directive-with-raw-html",
+        "name": "Directive With Raw Html",
+        "description": "Raw HTML inside a directive is shown as its source and kept when saving."
       },
       {
         "id": "editor-markdowneditor--custom-directive-views",
