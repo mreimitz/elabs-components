@@ -1,5 +1,6 @@
 "use client";
 
+import { useDimmedUnlessSelected } from "./chart-selection";
 import { svgIdPart } from "./svg-id";
 import { scaleLinear } from "@visx/scale";
 import { Area as VisxArea, AreaClosed, LinePath } from "@visx/shape";
@@ -326,7 +327,7 @@ export function Area(rawProps: AreaProps) {
     showMarkers,
     markers,
     symbols,
-    dimmed,
+    dimmed: dimmedProp,
     dashFromIndex,
     dashArray,
     nulls: nullsProp,
@@ -353,6 +354,7 @@ export function Area(rawProps: AreaProps) {
     chartPhase,
     notifyLoadingPulseComplete,
   } = useChartStable();
+  const dimmed = useDimmedUnlessSelected(dimmedProp);
   const yScale = useYScale(yAxisId);
   const { handleLoadingPulseComplete, pulseMode, pulseEpoch, showLoadingPulse, showSeriesContent } =
     useAreaLoadingPulseState(chartPhase, loading, loadingPulseMode, notifyLoadingPulseComplete);

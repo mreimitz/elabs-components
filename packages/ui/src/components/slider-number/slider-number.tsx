@@ -168,6 +168,9 @@ export const SliderNumber = forwardRef<HTMLDivElement, SliderNumberProps>(functi
         min={min}
         max={max}
         step={step}
+        // Round typed text here already: otherwise `commit` corrects it by
+        // remounting the input on blur, which drops a click on its +/- buttons.
+        precision={precision ?? getStepDecimals(step)}
         disabled={disabled}
         value={currentValue}
         onValueChange={commit}

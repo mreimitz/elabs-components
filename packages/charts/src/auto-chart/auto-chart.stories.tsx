@@ -1244,6 +1244,8 @@ export const SeriesTonesLine: Story = {
         { key: "expenses", label: "Left", tone: "negative" },
       ],
       data: temporalData,
+      // Two lines name themselves at their ends; the key shows here because the spec asks.
+      legend: true,
     } satisfies ChartSpec,
     plotHeight: 280,
   },
@@ -1346,7 +1348,7 @@ export const SeriesTonesRadar: Story = {
   },
   play: async ({ canvasElement }) => {
     await waitFor(() =>
-      expect(canvasElement.querySelectorAll('path[stroke-dasharray="6,4"]')).toHaveLength(1),
+      expect(canvasElement.querySelectorAll('path[stroke-dasharray="4 3"]')).toHaveLength(1),
     );
     await expect(canvasElement.querySelectorAll(DASHED_KEY)).toHaveLength(1);
   },

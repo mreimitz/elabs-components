@@ -35,7 +35,13 @@ import { useChartValueSetFormatter } from "./chart-formatters";
 import type { ChartValueFormat } from "./value-format";
 import { useBarChartContext } from "./bar-chart-context";
 import { useChartLegendHover } from "./legend/legend-hover";
-import { ChartSelectionMark, resolveMarkPaint, useChartSelection } from "./chart-selection";
+import {
+  ChartSelectionMark,
+  isSelectionActive,
+  resolveMarkPaint,
+  resolveMarkState,
+  useChartSelection,
+} from "./chart-selection";
 import { transitionWithDelay } from "./motion-utils";
 import { useHighDecoration } from "./use-high-decoration";
 import { useResolvedRadius } from "./use-resolved-radius";
@@ -738,6 +744,23 @@ const BarInner = memo(function BarInner({
     return (bar: BarGeometry) => bar.categoryValue === key;
   }, [highlightKey]);
 
+  // What the reader picks wins over what the author set apart (#674): once any bar of the
+  // chart is selected or excluded, no bar steps back for `highlightMode="dim"`.
+  const dims = useMemo(() => {
+    if (highlightMode !== "dim" || highlightKey === undefined) return false;
+    return !barLayout.some((bar) =>
+      lines.some((line) =>
+        isSelectionActive(
+          resolveMarkState(selection, {
+            category: bar.categoryValue,
+            datum: bar.datum,
+            seriesKey: line.dataKey,
+          }),
+        ),
+      ),
+    );
+  }, [highlightMode, highlightKey, barLayout, lines, selection]);
+
   // Colours the NON-hero bars draw from, resolved once per render rather than
   // per bar — `resolvePalette` is the one place "which colours" is decided
   // (RM-018). `explicit` mirrors whether THIS Bar's caller chose `palette`.
@@ -778,8 +801,7 @@ const BarInner = memo(function BarInner({
     // `highlightMode="dim"` (#674): the bars around the hero step back at rest. Pointing at
     // one, or at its series in the legend, brings it back.
     const isDimmed =
-      highlightMode === "dim" &&
-      highlightKey !== undefined &&
+      dims &&
       !isLoadingPhase &&
       hoveredBarIndex !== i &&
       legendHoveredIndex !== seriesIndex &&

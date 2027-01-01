@@ -7,7 +7,7 @@ const meta = {
   title: "Forms/BoundedNumber",
   component: BoundedNumber,
   tags: ["autodocs"],
-  args: { min: 0, max: 1000, step: 10 },
+  args: { min: 0, max: 1000, step: 10, precision: 0 },
   argTypes: {
     value: {
       description: 'Controlled numeric value. Pass `null` (or leave empty) for "No limit".',
@@ -93,6 +93,7 @@ export const TypeThenClear: Story = {
           min={0}
           max={1000}
           step={10}
+          precision={0}
         />
         <p className="text-body text-muted-foreground">Value: {value ?? "null"}</p>
       </div>

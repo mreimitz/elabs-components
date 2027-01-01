@@ -201,6 +201,7 @@ function AgentForm({
                 max={50}
                 min={1}
                 onValueChange={(value) => onChange({ maxSteps: value ?? 1 })}
+                precision={0}
                 value={data.maxSteps}
               />
             </FieldControl>
@@ -547,6 +548,7 @@ export function NodeInspector({
                 max={32000}
                 min={256}
                 onValueChange={(value) => onChange({ maxOutputTokens: value ?? 256 })}
+                precision={0}
                 step={256}
                 value={data.maxOutputTokens}
               />
@@ -607,6 +609,7 @@ export function NodeInspector({
                 max={3650}
                 min={0}
                 onValueChange={(value) => onChange({ retentionDays: value ?? 0 })}
+                precision={0}
                 value={data.retentionDays}
               />
             </FieldControl>
@@ -672,6 +675,7 @@ export function NodeInspector({
                 max={168}
                 min={1}
                 onValueChange={(value) => onChange({ slaHours: value ?? 1 })}
+                precision={0}
                 value={data.slaHours}
               />
             </FieldControl>

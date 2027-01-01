@@ -1,5 +1,6 @@
 "use client";
 
+import { type LegendDashedSeries, legendMarkerFields } from "./legend/chart-legend-item";
 import { getChartChildComponentName } from "./chart-defs";
 import { ChartLegendHoverProvider } from "./legend/legend-hover";
 import { ChartParentSize } from "./chart-parent-size";
@@ -881,14 +882,14 @@ const ComposedChartPlot = forwardRef<HTMLDivElement, ComposedChartPlotProps>(fun
   const legendValues = legendWantsValues(legend);
   const [visibleRows, setVisibleRows] = useState<readonly Record<string, unknown>[] | null>(null);
   const legendRows = legendValues ? (visibleRows ?? data) : null;
-  const legendItems: ChartLegendEntry[] = useMemo(
+  const legendItems: (ChartLegendEntry & LegendDashedSeries)[] = useMemo(
     () =>
       composedSeriesForLegend.lines.map((line) => ({
         key: line.dataKey,
         label: line.name ?? line.dataKey,
         color: line.stroke || "var(--chart-line-primary)",
         kind: "series" as const,
-        ...(line.legendMarker ? { marker: line.legendMarker } : {}),
+        ...legendMarkerFields(line.legendMarker),
         ...(legendRows ? { value: lastLegendValue(legendRows, line.dataKey) } : {}),
       })),
     [composedSeriesForLegend, legendRows],

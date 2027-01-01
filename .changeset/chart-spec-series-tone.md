@@ -10,4 +10,6 @@ There are no free colours. `validateChartSpec` now reports a series `color` that
 
 On the components: `Scatter` now draws the `shape` it was given, `RadarData` takes `outline: "dashed"`, and the legend of a line or area chart shows a dashed swatch for a series that is dashed from its first point.
 
+The legend, tooltip and description of a `scatter` spec now use the series `label`; they printed the `key`.
+
 **Migrating:** replace the colour with a `tone`, or remove it and the theme picks one. An app that needs a brand colour defines a theme.
