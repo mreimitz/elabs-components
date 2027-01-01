@@ -29,6 +29,8 @@ import {
 } from "./spec";
 import { checkBinding } from "./binding";
 import { A2UI_VISIBLE_TEXT_PATTERN, isA2uiHttpsUrl } from "./link";
+import { A2UI_LANGUAGE_TAG_PATTERN, pageFindings } from "./page";
+import { type A2uiRichTextInline, parseA2uiRichText } from "./rich-text";
 
 /**
  * What exists around the tree, as plain data: what a stored page may refer to. It says what
@@ -64,8 +66,8 @@ export type A2uiReferenceStatus = "checked" | "not-run";
 
 export type A2uiValidation =
   // `errors` means exactly what it always meant — blocking issues only, so
-  // `errors.length === 0` ⇔ `ok`. Non-blocking issues (`deprecated-prop`, `deprecated-type`) live
-  // in `warnings` (ADR 0042 §8). A surface naming a deprecated prop is still `ok: true` with
+  // `errors.length === 0` ⇔ `ok`. Non-blocking issues (`deprecated-prop`, `deprecated-type`, and
+  // what a page lacks for its readers, `page.ts`) live in `warnings` (ADR 0042 §8). A surface naming a deprecated prop is still `ok: true` with
   // one entry in `warnings` — never in `errors`.
   //
   // `warnings` is typed optional so a caller that constructs this type itself (a typed test
@@ -166,6 +168,26 @@ function checkLength(value: string, max: number | undefined, path: string, repor
   const length = [...value].length;
   if (length <= max) return;
   report({ path, code: "invalid-value", message: `at most ${max} characters; got ${length}` });
+}
+
+/** Rich text: what the subset refuses in it, and the pages and assets its links name. */
+function checkRichText(value: string, path: string, { found, node }: Sink, report: Report): void {
+  const { blocks, problems } = parseA2uiRichText(value);
+  if (problems.length)
+    report({ path, code: "invalid-value", message: `rich text: ${problems.join("; ")}` });
+  const collect = (item: A2uiRichTextInline): void => {
+    if (typeof item === "string") return;
+    if (item.type !== "link") return item.children.forEach(collect);
+    const { page, anchor, asset } = item.to as Record<string, string | undefined>;
+    for (const [kind, name] of [
+      ["page", page],
+      ["anchor", anchor],
+      ["asset", asset],
+    ] as const)
+      if (name !== undefined) found.refs.push({ kind, value: name, beside: { page }, path, node });
+  };
+  for (const block of blocks)
+    (block.type === "list" ? block.items.flat() : block.children).forEach(collect);
 }
 
 /** The containers around the value being checked, innermost first. */
@@ -389,7 +411,10 @@ function checkValue(
     case "string":
     case "text":
       if (typeof value !== "string") bad("a string");
-      else if (
+      else if (schema.format === "site-markdown-1") {
+        checkLength(value, schema.maxLength, path, report);
+        checkRichText(value, path, sink, report);
+      } else if (
         (schema.pattern && !new RegExp(schema.pattern, "u").test(value)) ||
         (schema.format === "https-url" && !isA2uiHttpsUrl(value))
       ) {
@@ -398,7 +423,9 @@ function checkValue(
             ? "must be a full https:// address, without credentials, a port or spaces"
             : schema.pattern === A2UI_VISIBLE_TEXT_PATTERN
               ? "needs text a reader can see"
-              : `must match ${schema.pattern}`;
+              : schema.pattern === A2UI_LANGUAGE_TAG_PATTERN
+                ? 'needs a language tag such as "en" or "pt-BR"'
+                : `must match ${schema.pattern}`;
         report({
           path,
           code: "invalid-value",
@@ -578,6 +605,9 @@ function checkSlot(
   );
 }
 
+/** The landmarks of a document that occur once. They belong to its frame, never to a block. */
+const FRAME_ROLES = ["banner", "navigation", "main", "contentinfo"];
+
 function checkNode(
   node: unknown,
   path: string,
@@ -654,6 +684,14 @@ function checkNode(
         });
       }
     }
+    for (const [name, { requiredUnless: unless }] of Object.entries(entry.props)) {
+      if (unless === undefined || props?.[name] !== undefined || props?.[unless] === true) continue;
+      report({
+        path: `${path}.props.${name}`,
+        code: "missing-prop",
+        message: `"${node.type}" requires "${name}", unless "${unless}" is true`,
+      });
+    }
     if (entry.binding) checkBinding(node.type, entry.binding, props ?? {}, path, report);
     if (props) {
       const beside = namedBeside(entry.props, props);
@@ -682,6 +720,15 @@ function checkNode(
           continue;
         }
         if (schema.deprecated) warnDeprecated(name, schema, `${path}.props.${name}`, warn);
+        if (name === "role" && typeof value === "string") {
+          const landmark = value.split(/\s+/).find((role) => FRAME_ROLES.includes(role));
+          if (landmark !== undefined)
+            warn({
+              path: `${path}.props.role`,
+              code: "stray-landmark",
+              message: `"${landmark}" is a landmark of the whole document: leave it to the frame around the content`,
+            });
+        }
         checkValue(value, schema, `${path}.props.${name}`, sink, inside);
       }
     }
@@ -903,6 +950,8 @@ export function validateA2uiSurface(
   }
   if (roots) checkIds(found, errors);
   if (context) checkReferences(found, context, errors);
+  // A tree that is too deep, or contains itself, may not be walked again.
+  if (!errors.some((e) => e.code === "too-deep")) warnings.push(...pageFindings(input, catalog));
   const references = status(Boolean(context));
   const spec = input as unknown as A2uiSurfaceSpec;
   return errors.length

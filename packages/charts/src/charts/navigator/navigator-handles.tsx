@@ -20,6 +20,7 @@ import {
   type NumericWindow,
   shiftWindow,
 } from "./navigator-window";
+import { shiftTime } from "../chart-x-value-utils";
 
 /** Width of a handle's hit target (px) — the WCAG 2.5.8 24 px minimum. */
 export const NAVIGATOR_HANDLE_TARGET = 24;
@@ -83,10 +84,10 @@ export function windowForKey(
   switch (key) {
     case "ArrowRight":
     case "ArrowUp":
-      return moveWindowEdge(window, edge, current + delta, extent, minSpan);
+      return moveWindowEdge(window, edge, shiftTime(current, delta), extent, minSpan);
     case "ArrowLeft":
     case "ArrowDown":
-      return moveWindowEdge(window, edge, current - delta, extent, minSpan);
+      return moveWindowEdge(window, edge, shiftTime(current, -delta), extent, minSpan);
     case "Home":
       return moveWindowEdge(window, edge, min, extent, minSpan);
     case "End":

@@ -11,6 +11,7 @@ import {
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "../../lib/cn";
+import { useThemeScopeProps } from "../../lib/use-theme-scope-props";
 import { mergeRefs } from "../../lib/merge-refs";
 
 export const Select = SelectPrimitive.Root;
@@ -150,6 +151,7 @@ export const SelectContent = forwardRef<
   ElementRef<typeof SelectPrimitive.Content>,
   ComponentPropsWithoutRef<typeof SelectPrimitive.Content>
 >(function SelectContent({ className, children, position = "popper", ...props }, ref) {
+  const scopedProps = useThemeScopeProps(props);
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content
@@ -163,7 +165,7 @@ export const SelectContent = forwardRef<
             "data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1",
           className,
         )}
-        {...props}
+        {...scopedProps}
       >
         <SelectPrimitive.ScrollUpButton className="flex cursor-default items-center justify-center py-1">
           <ChevronUp className="size-4" />

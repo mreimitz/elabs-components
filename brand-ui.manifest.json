@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T12:24:49.725Z",
+  "generatedAt": "2027-01-01T17:26:05.623Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -2166,9 +2166,51 @@
   ],
   "sites": {
     "profile": "site-safe",
-    "profileVersion": "1.2.0",
+    "profileVersion": "1.1.0",
     "schema": "@elabs-ai/components-ai/a2ui/site-safe.schema.json",
     "blocks": {
+      "Alert": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ui",
+        "summary": "A callout: a short note that stands out from the text, with an icon and a colour for its tone.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Page",
+          "Section",
+          "Grid",
+          "Stack"
+        ],
+        "guidance": {
+          "use": "Point out one thing a reader must not miss: a condition, a deadline, a risk.",
+          "avoid": [
+            "Several callouts in a row",
+            "A callout as decoration, or for the main message of a section"
+          ],
+          "rules": [
+            "Give it a `title`, a RichText, or both.",
+            "Pick the `variant` by meaning. A reader gets it from the icon and its name too, so do not write \"Warning:\" in the title."
+          ],
+          "example": {
+            "type": "Alert",
+            "props": {
+              "variant": "warning",
+              "title": "Prices change on 1 March"
+            },
+            "children": [
+              {
+                "type": "RichText",
+                "props": {
+                  "subset": "site-markdown-1",
+                  "text": "Plans that start before then keep their price for a year."
+                }
+              }
+            ]
+          }
+        },
+        "schema": "#/$defs/Alert"
+      },
       "AssetFrame": {
         "status": "approved",
         "phase": "mvp",
@@ -2186,7 +2228,12 @@
           }
         },
         "parents": [
-          "Page"
+          "Page",
+          "Section",
+          "Grid",
+          "Stack",
+          "Card",
+          "Hero"
         ],
         "guidance": {
           "use": "Put a caption, a source or a revision on an embedded asset.",
@@ -2247,7 +2294,11 @@
         "slots": {},
         "parents": [
           "Page",
-          "AssetFrame"
+          "Section",
+          "AssetFrame",
+          "Grid",
+          "Stack",
+          "Card"
         ],
         "guidance": {
           "use": "Show a comparison or a trend, with inline data or a `binding` to a table.",
@@ -2291,6 +2342,383 @@
         },
         "schema": "#/$defs/AutoChart"
       },
+      "Card": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ui",
+        "summary": "A raised box around one subject, usually one of several in a Grid.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Section",
+          "Grid",
+          "Stack"
+        ],
+        "headings": [
+          {
+            "from": "title",
+            "level": "level"
+          }
+        ],
+        "guidance": {
+          "use": "Set subjects of equal weight beside each other, such as plans, teams or offers.",
+          "avoid": [
+            "A card around a whole section",
+            "A single card where a Section is enough"
+          ],
+          "rules": [
+            "Cards in one Grid have the same parts in the same order.",
+            "`level` 3 is right in a Section with a `title`; under a level-3 heading it is 4.",
+            "The card itself is no link: end it with a SiteLink that says where it goes."
+          ],
+          "example": {
+            "type": "Card",
+            "props": {
+              "title": "Team",
+              "description": "For up to ten people."
+            },
+            "children": [
+              {
+                "type": "RichText",
+                "props": {
+                  "subset": "site-markdown-1",
+                  "text": "Everything in Free, and a shared history."
+                }
+              },
+              {
+                "type": "SiteLink",
+                "props": {
+                  "to": {
+                    "page": "team"
+                  },
+                  "label": "About the team plan"
+                }
+              }
+            ]
+          }
+        },
+        "schema": "#/$defs/Card"
+      },
+      "CTASection": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-marketing",
+        "summary": "A panel in the theme's primary colour with a heading, a sentence and up to two links: what to do next.",
+        "rendering": "server",
+        "slots": {
+          "actions": {
+            "accepts": [
+              "SiteLink"
+            ],
+            "max": 2,
+            "description": "Links under the text."
+          }
+        },
+        "parents": [
+          "Section"
+        ],
+        "headings": [
+          {
+            "from": "title",
+            "level": 2
+          }
+        ],
+        "guidance": {
+          "use": "Close a page with the one thing the reader should do next.",
+          "avoid": [
+            "More than one on a page",
+            "A `Section` with a \"brand\" tone around it",
+            "Invented urgency"
+          ],
+          "rules": [
+            "Put it in a `Section` of its own without a `title`: it has its own level-2 heading.",
+            "Make its main link a \"secondary\" button: a \"default\" one has the colour of the panel."
+          ],
+          "example": {
+            "type": "CTASection",
+            "props": {
+              "title": "Start with a free month",
+              "description": "No card needed.",
+              "actions": {
+                "type": "SiteLink",
+                "props": {
+                  "to": {
+                    "page": "sign-up"
+                  },
+                  "label": "Start free",
+                  "variant": "secondary"
+                }
+              }
+            }
+          }
+        },
+        "schema": "#/$defs/CTASection"
+      },
+      "FeatureGrid": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-marketing",
+        "summary": "A grid of short points, each with a title, a sentence and an optional icon. One column on a phone.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Section"
+        ],
+        "headings": [
+          {
+            "from": "features[].title",
+            "level": 3
+          }
+        ],
+        "guidance": {
+          "use": "Show two to six parallel points, such as what a product does.",
+          "avoid": [
+            "Steps in an order, which a list in a `RichText` shows better",
+            "A point that needs more than two sentences"
+          ],
+          "rules": [
+            "Give the `Section` around it a `title`: the titles of the points are level-3 headings below it.",
+            "Pick `columns` so that the last row is full.",
+            "Give every point an icon or none."
+          ],
+          "example": {
+            "type": "FeatureGrid",
+            "props": {
+              "columns": 2,
+              "features": [
+                {
+                  "title": "Hourly forecasts",
+                  "description": "Every container gets a new arrival time each hour.",
+                  "icon": "clock"
+                },
+                {
+                  "title": "Alerts",
+                  "description": "Your team hears of a delay before the customer does.",
+                  "icon": "bell"
+                }
+              ]
+            }
+          }
+        },
+        "schema": "#/$defs/FeatureGrid"
+      },
+      "Grid": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "builtin",
+        "summary": "Blocks side by side in equal columns, and one below the other on a phone.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Page",
+          "Section"
+        ],
+        "guidance": {
+          "use": "Set cards, images or charts beside each other, or text beside a picture.",
+          "avoid": [
+            "Three or four columns in a Section of width \"prose\"",
+            "Columns to move a block to the right"
+          ],
+          "rules": [
+            "Each child is one cell. Put a Stack in a cell that needs more than one block.",
+            "Blocks fill the rows in reading order, which is also their order on a phone.",
+            "Use as many columns as there are blocks, or a number that fills every row."
+          ],
+          "example": {
+            "type": "Grid",
+            "props": {
+              "columns": 2,
+              "gap": "lg"
+            },
+            "children": [
+              {
+                "type": "RichText",
+                "props": {
+                  "subset": "site-markdown-1",
+                  "text": "Forecasts come from the position of the ship."
+                }
+              },
+              {
+                "type": "RichText",
+                "props": {
+                  "subset": "site-markdown-1",
+                  "text": "They are new **every hour**."
+                }
+              }
+            ]
+          }
+        },
+        "schema": "#/$defs/Grid"
+      },
+      "Heading": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ui",
+        "summary": "A heading inside a section or between blocks.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Page",
+          "Section",
+          "Stack"
+        ],
+        "headings": [
+          {
+            "from": "text",
+            "level": "level"
+          }
+        ],
+        "guidance": {
+          "use": "Divide a long section into parts, or name the page with a level-1 heading.",
+          "avoid": [
+            "A heading for the start of a section, which has a `title`",
+            "A level picked for its size",
+            "A heading with nothing under it"
+          ],
+          "rules": [
+            "The `title` of a Section is level 2, so a heading inside one starts at level 3.",
+            "Use level 1 once, for the name of the page."
+          ],
+          "example": {
+            "type": "Heading",
+            "props": {
+              "text": "What you pay for",
+              "level": 2
+            }
+          }
+        },
+        "schema": "#/$defs/Heading"
+      },
+      "Hero": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-marketing",
+        "summary": "The opening of a page: the page's main heading, a sentence or two, up to two links and a picture beside them.",
+        "rendering": "server",
+        "slots": {
+          "actions": {
+            "accepts": [
+              "SiteLink"
+            ],
+            "max": 2,
+            "description": "Links under the text."
+          },
+          "media": {
+            "accepts": [
+              "Image",
+              "AssetFrame"
+            ],
+            "max": 1,
+            "description": "Beside the text, and below it on a narrow screen. Without it the text is centred."
+          }
+        },
+        "parents": [
+          "Page"
+        ],
+        "headings": [
+          {
+            "from": "title",
+            "level": 1
+          }
+        ],
+        "guidance": {
+          "use": "Open a page that presents something, such as the home page.",
+          "avoid": [
+            "A second hero on a page",
+            "A hero inside a section",
+            "A headline of general praise"
+          ],
+          "rules": [
+            "Put it first on the page. Its title is the page's only level-1 heading.",
+            "Say in the title what the reader gets; leave the details to the sections below.",
+            "Make the main link a \"default\" button and the other one an \"outline\" button.",
+            "Put a chart in `media` inside an `AssetFrame`."
+          ],
+          "example": {
+            "type": "Hero",
+            "props": {
+              "title": "Arrival times you can plan with",
+              "description": "A forecast for every container, updated each hour.",
+              "actions": [
+                {
+                  "type": "SiteLink",
+                  "props": {
+                    "to": {
+                      "page": "sign-up"
+                    },
+                    "label": "Start free",
+                    "variant": "default"
+                  }
+                },
+                {
+                  "type": "SiteLink",
+                  "props": {
+                    "to": {
+                      "page": "pricing"
+                    },
+                    "label": "See pricing",
+                    "variant": "outline"
+                  }
+                }
+              ],
+              "media": {
+                "type": "Image",
+                "props": {
+                  "src": {
+                    "asset": "ws/harbour"
+                  },
+                  "alt": "Containers on a quay",
+                  "aspectRatio": 1.5
+                }
+              }
+            }
+          }
+        },
+        "schema": "#/$defs/Hero"
+      },
+      "Image": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ui",
+        "summary": "One image of the site, in a box of a fixed shape that is there before the image loads.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Page",
+          "Section",
+          "AssetFrame",
+          "Grid",
+          "Stack",
+          "Card",
+          "Hero"
+        ],
+        "guidance": {
+          "use": "Show a photo, a drawing or a screenshot that the site holds.",
+          "avoid": [
+            "An image of text",
+            "A picture of a chart where an AutoChart can show the data",
+            "An `alt` that starts with \"Image of\""
+          ],
+          "rules": [
+            "`src` names an asset of the site. The address of an image somewhere else is refused.",
+            "Say in `alt` what the image shows, or set `decorative` to true when it adds nothing.",
+            "Give `aspectRatio` the shape of the image itself, and the page does not move while it loads.",
+            "Put a caption or a credit on an `AssetFrame` around the image."
+          ],
+          "example": {
+            "type": "Image",
+            "props": {
+              "src": {
+                "asset": "ws/team-photo"
+              },
+              "alt": "The team at a whiteboard",
+              "aspectRatio": 1.5,
+              "fit": "cover"
+            }
+          }
+        },
+        "schema": "#/$defs/Image"
+      },
       "Page": {
         "status": "approved",
         "phase": "mvp",
@@ -2305,11 +2733,17 @@
             "A page inside another page"
           ],
           "rules": [
-            "Takes no props: the page's name is the `title` beside `root`.",
+            "Give every page a name in the `title` beside `root`, and its language in `lang`.",
+            "Use one level-1 heading, and go down one heading level at a time. The validator warns about a second one and about a skipped level.",
+            "No block takes a `role`, `hidden` or `aria-hidden`: the landmarks are in the frame, and a block the reader should not get is left out.",
             "Use an element `id` once on a page."
           ],
           "example": {
             "type": "Page",
+            "props": {
+              "lang": "en",
+              "description": "Plans and prices for every team size."
+            },
             "children": [
               {
                 "type": "AssetFrame",
@@ -2323,6 +2757,321 @@
         },
         "schema": "#/$defs/Page"
       },
+      "RichText": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ai",
+        "summary": "Paragraphs and lists with emphasis and links, written in a small closed subset of Markdown.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Page",
+          "Section",
+          "Grid",
+          "Stack",
+          "Card",
+          "Alert"
+        ],
+        "guidance": {
+          "use": "Write the running text of a page, also in a card or a callout.",
+          "avoid": [
+            "A single introduction or a line of small print, which is a Text",
+            "A heading made of bold text, where a Heading belongs",
+            "A whole article in one block",
+            "HTML of any kind"
+          ],
+          "rules": [
+            "Leave a blank line between paragraphs. A single line break is a space.",
+            "A link names its target: [pricing](page:pricing), [the plans](page:pricing#plans), [price list](asset:ws/price-list), [the docs](https://example.com/docs) or [sales](mailto:sales@example.com).",
+            "The text of a link is plain: write **[pricing](page:pricing)**, with the emphasis outside.",
+            "A list has one level.",
+            "Put a backslash before a character that should not be markup: \\*, \\<."
+          ],
+          "example": {
+            "type": "RichText",
+            "props": {
+              "subset": "site-markdown-1",
+              "text": "Plans start **free**. See [pricing](page:pricing)."
+            }
+          }
+        },
+        "schema": "#/$defs/RichText"
+      },
+      "Section": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ui",
+        "summary": "A band of the page: a ground across the full row, with an optional heading and blocks inside a width.",
+        "rendering": "server",
+        "slots": {
+          "actions": {
+            "accepts": [
+              "SiteLink"
+            ],
+            "max": 2,
+            "description": "Links beside the heading. Shown only with a `title`."
+          }
+        },
+        "parents": [
+          "Page"
+        ],
+        "headings": [
+          {
+            "from": "title",
+            "level": 2
+          }
+        ],
+        "guidance": {
+          "use": "Divide a page into parts, each with one subject.",
+          "avoid": [
+            "A section for a single link",
+            "More than one \"brand\" section on a page",
+            "A section inside a section"
+          ],
+          "rules": [
+            "Give a section a `title` unless it only continues the one before.",
+            "`description`, `eyebrow` and `actions` show only together with a `title`.",
+            "Give it an `id` when a link should lead to it: that is the `anchor` of the link's target.",
+            "On \"brand\", make a link in `actions` a \"secondary\" or \"outline\" button, which has a surface of its own.",
+            "Change the `tone` between neighbours to set them apart; do not use a tone for its meaning."
+          ],
+          "example": {
+            "type": "Section",
+            "id": "plans",
+            "props": {
+              "title": "Plans",
+              "description": "Every plan starts with a free month.",
+              "tone": "muted",
+              "actions": [
+                {
+                  "type": "SiteLink",
+                  "props": {
+                    "to": {
+                      "page": "pricing"
+                    },
+                    "label": "See pricing",
+                    "variant": "outline"
+                  }
+                }
+              ]
+            },
+            "children": [
+              {
+                "type": "AssetFrame",
+                "props": {
+                  "caption": "Users by plan",
+                  "state": "loading"
+                }
+              }
+            ]
+          }
+        },
+        "schema": "#/$defs/Section"
+      },
+      "SiteFooter": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ui",
+        "summary": "The end of every page: the site's name, columns of links, and a last row for legal links and a note.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "SiteFrame"
+        ],
+        "headings": [
+          {
+            "from": "columns[].title",
+            "level": 2
+          }
+        ],
+        "guidance": {
+          "use": "List the pages a reader looks for at the end, and the legal ones.",
+          "avoid": [
+            "A column with one link",
+            "A call to action, which belongs on the page"
+          ],
+          "rules": [
+            "Give each column a title that says what its links have in common.",
+            "Put privacy, terms and an imprint in `legal`, not in a column."
+          ],
+          "example": {
+            "type": "SiteFooter",
+            "props": {
+              "brand": {
+                "name": "Harbourline",
+                "tagline": "Arrival times you can plan with."
+              },
+              "columns": [
+                {
+                  "title": "Product",
+                  "links": [
+                    {
+                      "label": "Pricing",
+                      "to": {
+                        "page": "pricing"
+                      }
+                    },
+                    {
+                      "label": "Customers",
+                      "to": {
+                        "page": "customers"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "legal": [
+                {
+                  "label": "Privacy",
+                  "to": {
+                    "page": "privacy"
+                  }
+                }
+              ],
+              "note": "© 2027 Harbourline"
+            }
+          }
+        },
+        "schema": "#/$defs/SiteFooter"
+      },
+      "SiteFrame": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "builtin",
+        "summary": "The frame of the site: the header and footer around every page. One tree per site, stored beside the pages.",
+        "rendering": "server",
+        "slots": {
+          "header": {
+            "accepts": [
+              "SiteHeader"
+            ],
+            "max": 1,
+            "description": "The top of every page."
+          },
+          "footer": {
+            "accepts": [
+              "SiteFooter"
+            ],
+            "max": 1,
+            "description": "The end of every page."
+          }
+        },
+        "parents": [],
+        "guidance": {
+          "use": "The root of the one frame tree of a site.",
+          "avoid": [
+            "A frame per page",
+            "A page inside the frame tree: the host puts it there"
+          ],
+          "rules": [
+            "Change the navigation or the footer here, and every page of the site has the change.",
+            "The frame brings the skip link and the main region of the document; no page has its own."
+          ],
+          "example": {
+            "type": "SiteFrame",
+            "props": {
+              "header": {
+                "type": "SiteHeader",
+                "props": {
+                  "brand": {
+                    "name": "Harbourline",
+                    "to": {
+                      "page": "home"
+                    }
+                  },
+                  "items": [
+                    {
+                      "label": "Pricing",
+                      "to": {
+                        "page": "pricing"
+                      }
+                    }
+                  ]
+                }
+              },
+              "footer": {
+                "type": "SiteFooter",
+                "props": {
+                  "brand": {
+                    "name": "Harbourline"
+                  },
+                  "columns": [],
+                  "note": "© 2027 Harbourline"
+                }
+              }
+            }
+          }
+        },
+        "schema": "#/$defs/SiteFrame"
+      },
+      "SiteHeader": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ui",
+        "summary": "The top of every page: the site's name and its navigation, which moves into a menu on a phone.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "SiteFrame"
+        ],
+        "guidance": {
+          "use": "Name the site and lead to its main pages.",
+          "avoid": [
+            "An entry for every page of the site",
+            "The same page twice"
+          ],
+          "rules": [
+            "Keep a label to one or two words: eight long ones take a second row.",
+            "Group entries only when there are more than about six.",
+            "Do not mark the current page: the host says which page is open, and its link is marked."
+          ],
+          "example": {
+            "type": "SiteHeader",
+            "props": {
+              "brand": {
+                "name": "Harbourline",
+                "to": {
+                  "page": "home"
+                }
+              },
+              "items": [
+                {
+                  "label": "Pricing",
+                  "to": {
+                    "page": "pricing"
+                  }
+                },
+                {
+                  "label": "Resources",
+                  "items": [
+                    {
+                      "label": "Documentation",
+                      "to": {
+                        "external": "https://example.com/docs"
+                      }
+                    },
+                    {
+                      "label": "Customers",
+                      "to": {
+                        "page": "customers"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "actions": [
+                {
+                  "label": "Start free",
+                  "to": {
+                    "page": "sign-up"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "schema": "#/$defs/SiteHeader"
+      },
       "SiteLink": {
         "status": "approved",
         "phase": "mvp",
@@ -2331,7 +3080,13 @@
         "rendering": "server",
         "slots": {},
         "parents": [
-          "Page"
+          "Page",
+          "Section",
+          "Stack",
+          "Card",
+          "Alert",
+          "Hero",
+          "CTASection"
         ],
         "guidance": {
           "use": "Lead a reader to another page, an asset, an outside address or an e-mail address.",
@@ -2358,6 +3113,140 @@
           }
         },
         "schema": "#/$defs/SiteLink"
+      },
+      "Stack": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "builtin",
+        "summary": "Blocks that belong together, one below the other or in a row that wraps.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Page",
+          "Section",
+          "Grid",
+          "Stack"
+        ],
+        "guidance": {
+          "use": "Put several blocks into one cell of a Grid, or two links beside each other.",
+          "avoid": [
+            "A stack around the blocks of a Section, which stacks them itself",
+            "A row of cards, images or charts: use a Grid"
+          ],
+          "rules": [
+            "Use a \"row\" for links and other small blocks.",
+            "A smaller `gap` shows that blocks belong together."
+          ],
+          "example": {
+            "type": "Stack",
+            "props": {
+              "direction": "row"
+            },
+            "children": [
+              {
+                "type": "SiteLink",
+                "props": {
+                  "to": {
+                    "page": "sign-up"
+                  },
+                  "label": "Start free",
+                  "variant": "default"
+                }
+              },
+              {
+                "type": "SiteLink",
+                "props": {
+                  "to": {
+                    "page": "pricing"
+                  },
+                  "label": "Compare the plans",
+                  "variant": "outline"
+                }
+              }
+            ]
+          }
+        },
+        "schema": "#/$defs/Stack"
+      },
+      "StatsBand": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-marketing",
+        "summary": "A band of headline figures, each with a label. One column on a phone, four on a wider screen.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Section"
+        ],
+        "guidance": {
+          "use": "Show a few figures that carry the message of a page.",
+          "avoid": [
+            "Figures a reader should compare, which an `AutoChart` shows",
+            "A figure without a source on the page or behind a link"
+          ],
+          "rules": [
+            "Use four figures: that fills the row.",
+            "Write the value with its unit, such as \"98 %\" or \"2.4 h\".",
+            "Say in the label what is counted and for when."
+          ],
+          "example": {
+            "type": "StatsBand",
+            "props": {
+              "stats": [
+                {
+                  "value": "412",
+                  "label": "Customers in 2026"
+                },
+                {
+                  "value": "98 %",
+                  "label": "Forecasts within an hour"
+                },
+                {
+                  "value": "61",
+                  "label": "Ports covered"
+                },
+                {
+                  "value": "24 h",
+                  "label": "Notice of a delay"
+                }
+              ]
+            }
+          }
+        },
+        "schema": "#/$defs/StatsBand"
+      },
+      "Text": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ui",
+        "summary": "One plain paragraph that stands apart from the running text: an introduction or small print.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Page",
+          "Section",
+          "Stack",
+          "Card"
+        ],
+        "guidance": {
+          "use": "Open a page or a part of it with one larger sentence, or end it with a condition in small print.",
+          "avoid": [
+            "Running text, a list, or text with a link or emphasis in it: that is RichText",
+            "A heading, or the caption of an image, which goes on an AssetFrame"
+          ],
+          "rules": [
+            "Write one \"lead\" under a heading, not several.",
+            "Markup is not read: a * shows as a *."
+          ],
+          "example": {
+            "type": "Text",
+            "props": {
+              "text": "Know when your container arrives, to the hour.",
+              "variant": "lead"
+            }
+          }
+        },
+        "schema": "#/$defs/Text"
       }
     }
   },
@@ -2378,7 +3267,7 @@
       "group": "a2ui",
       "verb": "validate",
       "usage": "brand-ui a2ui validate <file> [--profile site-safe [--context <file>]] [--json]",
-      "does": "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface. `--context` names a JSON file with the site's `pages` and `assets`; without it the output says that page links and asset references were not checked."
+      "does": "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop; on a page, a missing title or language, a second level-1 heading, a skipped heading level) print separately as warnings and never fail the surface. `--context` names a JSON file with the site's `pages` and `assets`; without it the output says that page links and asset references were not checked."
     },
     {
       "group": "a2ui",
@@ -2585,6 +3474,16 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
+          "name": "A2UI_IMAGE_SOURCE_SCHEMA",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
+          "name": "A2UI_LANGUAGE_TAG_SCHEMA",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/page.ts"
+        },
+        {
           "name": "A2UI_LINK_TARGET_SCHEMA",
           "kind": "value",
           "module": "packages/ai/src/a2ui/core/link.ts"
@@ -2598,6 +3497,16 @@
           "name": "A2UI_PROFILE_VERSION_PATTERN",
           "kind": "value",
           "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2UI_RICH_TEXT_SCHEMA",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/rich-text.ts"
+        },
+        {
+          "name": "A2UI_RICH_TEXT_SUBSET",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/rich-text.ts"
         },
         {
           "name": "A2UI_SURFACE_SCHEMA_ID",
@@ -4240,6 +5149,11 @@
           "module": "packages/ai/src/reasoning.tsx"
         },
         {
+          "name": "RichText",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/rich-text.tsx"
+        },
+        {
           "name": "Sandbox",
           "kind": "value",
           "module": "packages/ai/src/sandbox.tsx"
@@ -4936,6 +5850,10 @@
           "module": "packages/ai/src/a2ui/a2ui-surface.tsx"
         },
         {
+          "name": "A2uiAddressUse",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
           "name": "A2uiBinding",
           "module": "packages/ai/src/a2ui/core/binding.ts"
         },
@@ -5008,8 +5926,16 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
+          "name": "A2uiHeadingRule",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
           "name": "A2uiHostType",
           "module": "packages/ai/src/a2ui/core/host-profile.ts"
+        },
+        {
+          "name": "A2uiImageSource",
+          "module": "packages/ai/src/a2ui/core/link.ts"
         },
         {
           "name": "A2uiJson",
@@ -5026,6 +5952,10 @@
         {
           "name": "A2uiNode",
           "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2uiPageHead",
+          "module": "packages/ai/src/a2ui/core/page.ts"
         },
         {
           "name": "A2uiProfile",
@@ -5072,6 +6002,10 @@
           "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
         },
         {
+          "name": "A2uiResolvedImage",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
           "name": "A2uiResolvedLink",
           "module": "packages/ai/src/a2ui/core/link.ts"
         },
@@ -5080,12 +6014,28 @@
           "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
         },
         {
+          "name": "A2uiRichText",
+          "module": "packages/ai/src/a2ui/core/rich-text.ts"
+        },
+        {
+          "name": "A2uiRichTextBlock",
+          "module": "packages/ai/src/a2ui/core/rich-text.ts"
+        },
+        {
+          "name": "A2uiRichTextInline",
+          "module": "packages/ai/src/a2ui/core/rich-text.ts"
+        },
+        {
           "name": "A2uiSchemaMeta",
           "module": "packages/ai/src/a2ui/core/schema.ts"
         },
         {
           "name": "A2uiSiteContext",
           "module": "packages/ai/src/a2ui/core/validate.ts"
+        },
+        {
+          "name": "A2uiSiteHead",
+          "module": "packages/ai/src/a2ui/core/page.ts"
         },
         {
           "name": "A2uiSiteProfileOptions",
@@ -6652,6 +7602,10 @@
           "module": "packages/ai/src/message-table.tsx"
         },
         {
+          "name": "RichTextProps",
+          "module": "packages/ai/src/a2ui/rich-text.tsx"
+        },
+        {
           "name": "SandboxContentProps",
           "module": "packages/ai/src/sandbox.tsx"
         },
@@ -7194,6 +8148,10 @@
           "module": "packages/ai/src/a2ui/core/link.ts"
         },
         {
+          "name": "a2uiPageHead",
+          "module": "packages/ai/src/a2ui/core/page.ts"
+        },
+        {
           "name": "a2uiReadableVersionPattern",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
@@ -7406,6 +8364,10 @@
           "module": "packages/ai/src/a2ui/core/binding.ts"
         },
         {
+          "name": "parseA2uiRichText",
+          "module": "packages/ai/src/a2ui/core/rich-text.ts"
+        },
+        {
           "name": "parseSurfaceJson",
           "module": "packages/ai/src/a2ui/core/complete-json.ts"
         },
@@ -7422,8 +8384,16 @@
           "module": "packages/ai/src/selection-toolbar.tsx"
         },
         {
+          "name": "resolveA2uiImage",
+          "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
           "name": "resolveA2uiLink",
           "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
+          "name": "resolveBindings",
+          "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
         },
         {
           "name": "rollupStatus",
@@ -7560,13 +8530,25 @@
               "name": "resolveLink",
               "optional": true,
               "type": "A2uiLinkResolver",
-              "description": "Where the pages and assets of a stored page are: `SiteLink` asks for the address of a `to` with a `page` or an `asset`. Keep the function stable between renders (`useCallback`)."
+              "description": "Where the pages and assets of a stored page are: a link asks for the address of a `page` or an `asset`, and an image for that of its file (second argument `\"image\"`). Keep the function stable between renders (`useCallback`)."
+            },
+            {
+              "name": "page",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "For a surface whose root is a `SiteFrame`: the page to draw in its `<main>`, usually an `A2uiSurface` of its own. It shows also when the frame itself cannot be drawn."
+            },
+            {
+              "name": "currentPage",
+              "optional": true,
+              "type": "string",
+              "description": "For a surface whose root is a `SiteFrame`: the `id` of the page the reader is on. Its link in the navigation gets `aria-current=\"page\"`."
             },
             {
               "name": "onError",
               "optional": true,
               "type": "(errors: A2uiError[]) => void",
-              "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target."
+              "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target, and each image without an address as one `unresolved-image`."
             },
             {
               "name": "skeleton",
@@ -12055,6 +13037,25 @@
             }
           ]
         },
+        "RichText": {
+          "extends": [
+            "Omit<HTMLAttributes<HTMLDivElement>, \"children\">"
+          ],
+          "props": [
+            {
+              "name": "subset",
+              "optional": false,
+              "type": "typeof A2UI_RICH_TEXT_SUBSET",
+              "description": "The rules `text` is written in."
+            },
+            {
+              "name": "text",
+              "optional": false,
+              "type": "string",
+              "description": "Paragraphs, `*emphasis*`, `**strong**`, lists of one level, and links such as `[pricing](page:pricing)`. Anything else, HTML included, is shown as the text it is."
+            }
+          ]
+        },
         "Sandbox": {
           "extends": [
             "ComponentProps<typeof Collapsible>"
@@ -14971,6 +15972,26 @@
             "Surfacing a parse error on half-streamed reasoning — suppress transient errors while isStreaming."
           ]
         },
+        "RichText": {
+          "purpose": "The running text of a stored website page: paragraphs, emphasis, one-level lists and checked links in a small closed Markdown subset. HTML and any other markup come out as plain text.",
+          "category": "ai",
+          "relationships": {
+            "usedInside": [
+              "A2uiSurface"
+            ],
+            "pairsWith": [
+              "SiteLink",
+              "parseA2uiRichText"
+            ]
+          },
+          "stateTokens": {
+            "unresolved": "a link without an address is its text; A2uiSurface reports it to onError"
+          },
+          "antiPatterns": [
+            "Showing what a model wrote in a chat — use MarkdownView or MessageResponse; RichText is for stored page text.",
+            "A heading made of bold text — a page has blocks for its structure."
+          ]
+        },
         "Sandbox": {
           "purpose": "Collapsible, tabbed view of the files/commands a code-running tool worked on.",
           "category": "ai",
@@ -15501,7 +16522,9 @@
         "MessageFeedback": "ai-messagefeedback--docs",
         "MessageForm": "ai-messageform--docs",
         "MessageTable": "ai-messagetable--docs",
+        "MicSelector": "ai-micselector--docs",
         "ModelProviderLogo": "ai-modelproviderlogo--docs",
+        "OpenIn": "ai-openin--docs",
         "PermissionModeSelect": "ai-permissionmodeselect--docs",
         "Persona": "ai-persona--docs",
         "Plan": "ai-plan--docs",
@@ -15509,6 +16532,7 @@
         "PromptInputEffort": "ai-composer-promptinputeffort--docs",
         "PromptInputMode": "ai-composer-promptinputmode--docs",
         "PromptInputSlash": "ai-composer-promptinputslash--docs",
+        "RichText": "ai-rich-text--docs",
         "SelectionToolbar": "ai-selectiontoolbar--docs",
         "SessionHeader": "ai-sessionheader--docs",
         "SessionStatusBar": "ai-sessionstatusbar--docs",
@@ -15516,7 +16540,8 @@
         "Suggestions": "ai-suggestion--docs",
         "TestResults": "ai-testresults--docs",
         "ToolResultCard": "ai-toolresultcard--docs",
-        "TurnStatus": "ai-turnstatus--docs"
+        "TurnStatus": "ai-turnstatus--docs",
+        "VoiceSelector": "ai-voiceselector--docs"
       },
       "subpaths": {
         "@elabs-ai/components-ai/a2ui/core": {
@@ -15552,6 +16577,16 @@
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
+              "name": "A2UI_IMAGE_SOURCE_SCHEMA",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
+              "name": "A2UI_LANGUAGE_TAG_SCHEMA",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/page.ts"
+            },
+            {
               "name": "A2UI_LINK_TARGET_SCHEMA",
               "kind": "value",
               "module": "packages/ai/src/a2ui/core/link.ts"
@@ -15565,6 +16600,16 @@
               "name": "A2UI_PROFILE_VERSION_PATTERN",
               "kind": "value",
               "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2UI_RICH_TEXT_SCHEMA",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/rich-text.ts"
+            },
+            {
+              "name": "A2UI_RICH_TEXT_SUBSET",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/rich-text.ts"
             },
             {
               "name": "A2UI_SURFACE_SCHEMA_ID",
@@ -15597,6 +16642,10 @@
             {
               "name": "A2uiAction",
               "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiAddressUse",
+              "module": "packages/ai/src/a2ui/core/link.ts"
             },
             {
               "name": "A2uiBinding",
@@ -15663,8 +16712,16 @@
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
+              "name": "A2uiHeadingRule",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
               "name": "A2uiHostType",
               "module": "packages/ai/src/a2ui/core/host-profile.ts"
+            },
+            {
+              "name": "A2uiImageSource",
+              "module": "packages/ai/src/a2ui/core/link.ts"
             },
             {
               "name": "A2uiJson",
@@ -15681,6 +16738,10 @@
             {
               "name": "A2uiNode",
               "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiPageHead",
+              "module": "packages/ai/src/a2ui/core/page.ts"
             },
             {
               "name": "A2uiProfile",
@@ -15727,6 +16788,10 @@
               "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
             },
             {
+              "name": "A2uiResolvedImage",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
               "name": "A2uiResolvedLink",
               "module": "packages/ai/src/a2ui/core/link.ts"
             },
@@ -15735,12 +16800,28 @@
               "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
             },
             {
+              "name": "A2uiRichText",
+              "module": "packages/ai/src/a2ui/core/rich-text.ts"
+            },
+            {
+              "name": "A2uiRichTextBlock",
+              "module": "packages/ai/src/a2ui/core/rich-text.ts"
+            },
+            {
+              "name": "A2uiRichTextInline",
+              "module": "packages/ai/src/a2ui/core/rich-text.ts"
+            },
+            {
               "name": "A2uiSchemaMeta",
               "module": "packages/ai/src/a2ui/core/schema.ts"
             },
             {
               "name": "A2uiSiteContext",
               "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
+              "name": "A2uiSiteHead",
+              "module": "packages/ai/src/a2ui/core/page.ts"
             },
             {
               "name": "A2uiSiteProfileOptions",
@@ -15775,6 +16856,10 @@
             {
               "name": "a2uiElementId",
               "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
+              "name": "a2uiPageHead",
+              "module": "packages/ai/src/a2ui/core/page.ts"
             },
             {
               "name": "a2uiReadableVersionPattern",
@@ -15829,12 +16914,24 @@
               "module": "packages/ai/src/a2ui/core/binding.ts"
             },
             {
+              "name": "parseA2uiRichText",
+              "module": "packages/ai/src/a2ui/core/rich-text.ts"
+            },
+            {
               "name": "parseSurfaceJson",
               "module": "packages/ai/src/a2ui/core/complete-json.ts"
             },
             {
+              "name": "resolveA2uiImage",
+              "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
               "name": "resolveA2uiLink",
               "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
+              "name": "resolveBindings",
+              "module": "packages/ai/src/a2ui/core/resolve-bindings.ts"
             },
             {
               "name": "stampProfileVersion",
@@ -15843,6 +16940,30 @@
             {
               "name": "validateA2uiSurface",
               "module": "packages/ai/src/a2ui/core/validate.ts"
+            }
+          ]
+        },
+        "@elabs-ai/components-ai/a2ui/static": {
+          "components": [],
+          "hooks": [],
+          "types": [
+            {
+              "name": "A2uiStaticFinding",
+              "module": "packages/ai/src/a2ui/static.tsx"
+            },
+            {
+              "name": "A2uiStaticPage",
+              "module": "packages/ai/src/a2ui/static.tsx"
+            },
+            {
+              "name": "RenderSurfaceOptions",
+              "module": "packages/ai/src/a2ui/static.tsx"
+            }
+          ],
+          "otherExports": [
+            {
+              "name": "renderSurfaceToHtml",
+              "module": "packages/ai/src/a2ui/static.tsx"
             }
           ]
         }
@@ -16038,6 +17159,11 @@
           "module": "packages/charts/src/marks/index.ts"
         },
         {
+          "name": "CHART_TONES",
+          "kind": "value",
+          "module": "packages/charts/src/charts/chart-tone.ts"
+        },
+        {
           "name": "CHART_TYPES",
           "kind": "value",
           "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
@@ -16151,6 +17277,11 @@
           "name": "CHARTS_A2UI_CATALOG_SCHEMA",
           "kind": "value",
           "module": "packages/charts/src/a2ui/catalog.generated.ts"
+        },
+        {
+          "name": "CHARTS_A2UI_STATIC_BINDINGS",
+          "kind": "value",
+          "module": "packages/charts/src/a2ui/charts-catalog.ts"
         },
         {
           "name": "ChartSelectionGestureHitArea",
@@ -18221,6 +19352,10 @@
           "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
         {
+          "name": "ChartSpecHighlight",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
           "name": "ChartSpecKind",
           "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
@@ -18263,6 +19398,10 @@
         {
           "name": "ChartTextAnnotation",
           "module": "packages/charts/src/charts/annotations/index.ts"
+        },
+        {
+          "name": "ChartTone",
+          "module": "packages/charts/src/charts/chart-tone.ts"
         },
         {
           "name": "ChartTooltipBoxProps",
@@ -20679,6 +21818,10 @@
           "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
         },
         {
+          "name": "isChartTone",
+          "module": "packages/charts/src/charts/chart-tone.ts"
+        },
+        {
           "name": "isChartType",
           "module": "packages/charts/src/auto-chart/infer-chart-type.ts"
         },
@@ -21041,6 +22184,10 @@
         {
           "name": "resolveBulletDomain",
           "module": "packages/charts/src/charts/bullet-chart.tsx"
+        },
+        {
+          "name": "resolveChartTone",
+          "module": "packages/charts/src/charts/chart-tone.ts"
         },
         {
           "name": "resolveColorBy",
@@ -21568,6 +22715,13 @@
               "type": "SeriesSymbolsSpec",
               "description": "Placement/style wrapper over `showMarkers`/`markers` (RM-112) — same shape and resolution rule as `Line symbols` (shared helper, `resolveSeriesSymbols`): unset → no symbols; set without a `placement` on a series with more than 12 points → also no symbols (avoid symbols on a dense, regularly-sampled series); otherwise `placement` defaults `\"ends\"`, `style` defaults `\"hollow\"`. Setting this turns markers on regardless of `showMarkers`.",
               "kind": "object"
+            },
+            {
+              "name": "dimmed",
+              "optional": true,
+              "type": "boolean",
+              "description": "Draw this series as context around another one: it rests at a low opacity until the reader points at it or at its legend row. Its name label keeps full contrast. Default: `false`.",
+              "kind": "boolean"
             },
             {
               "name": "dashFromIndex",
@@ -22496,6 +23650,14 @@
               "type": "BarHighlightKey",
               "description": "Mark ONE bar as this series' \"hero\": it draws in `--chart-foreground` ink while every OTHER bar draws from `palette` instead of `fill` — lieflat's one-hero-bar-in-ink convention. A string/number is matched against the bar's category value; a function receives `(datum, index)`. Default: off (every bar draws `fill`).",
               "kind": "union"
+            },
+            {
+              "name": "highlightMode",
+              "optional": true,
+              "type": "\"ink\" | \"dim\"",
+              "description": "How `highlightKey` sets the hero apart. `\"ink\"` (default): the hero draws in `--chart-foreground` and the others from `palette`. `\"dim\"`: every bar keeps its own fill (and `fillStyle`), and the others step back to a low opacity — use it when the colour carries the series, as in a grouped or stacked chart. A function `highlightKey` that matches nothing dims the whole series.",
+              "defaultValue": "\"ink\"",
+              "kind": "enum"
             },
             {
               "name": "palette",
@@ -29743,6 +30905,13 @@
               "type": "ChartValueLabels",
               "description": "Automatic value labels (RM-110): `{ placement: \"first\" | \"last\" | \"all\" | \"peaks\", count?, outline?, matchColor?, format? }`. Placed with every other label through one collision pass — a label that cannot be placed is dropped and restated `sr-only`. `labelPeaks={n}` is the alias `{ placement: \"peaks\", count: n }` (exact, uncompacted numbers).",
               "kind": "object"
+            },
+            {
+              "name": "dimmed",
+              "optional": true,
+              "type": "boolean",
+              "description": "Draw this series as context around another one: it rests at a low opacity until the reader points at it or at its legend row. Its name label keeps full contrast. Default: `false`.",
+              "kind": "boolean"
             },
             {
               "name": "dashFromIndex",
@@ -44967,6 +46136,11 @@
           "module": "packages/marketing/src/logo-strip/logo-strip.tsx"
         },
         {
+          "name": "MARKETING_A2UI_BINDINGS",
+          "kind": "value",
+          "module": "packages/marketing/src/a2ui/marketing-catalog.tsx"
+        },
+        {
           "name": "StatsBand",
           "kind": "value",
           "module": "packages/marketing/src/stats-band/stats-band.tsx"
@@ -45045,7 +46219,9 @@
       ],
       "props": {
         "CTASection": {
-          "extends": [],
+          "extends": [
+            "Omit<HTMLAttributes<HTMLElement>, \"title\" | \"children\">"
+          ],
           "props": [
             {
               "name": "title",
@@ -45067,16 +46243,13 @@
               "optional": true,
               "type": "boolean",
               "description": "Reveal the band on mount. Motion-gated. Defaults to true."
-            },
-            {
-              "name": "className",
-              "optional": true,
-              "type": "string"
             }
           ]
         },
         "FeatureGrid": {
-          "extends": [],
+          "extends": [
+            "Omit<HTMLAttributes<HTMLDivElement>, \"children\">"
+          ],
           "props": [
             {
               "name": "features",
@@ -45099,11 +46272,6 @@
               "optional": true,
               "type": "boolean",
               "description": "Stagger the cells in on mount. Motion-gated. Defaults to true."
-            },
-            {
-              "name": "className",
-              "optional": true,
-              "type": "string"
             }
           ]
         },
@@ -45153,7 +46321,9 @@
           ]
         },
         "Hero": {
-          "extends": [],
+          "extends": [
+            "Omit<HTMLAttributes<HTMLElement>, \"title\" | \"children\">"
+          ],
           "props": [
             {
               "name": "eyebrow",
@@ -45188,11 +46358,6 @@
               "optional": true,
               "type": "boolean",
               "description": "Reveal the text stack (and split media) on mount. Motion-gated. Defaults to true."
-            },
-            {
-              "name": "className",
-              "optional": true,
-              "type": "string"
             }
           ]
         },
@@ -45247,7 +46412,9 @@
           ]
         },
         "StatsBand": {
-          "extends": [],
+          "extends": [
+            "Omit<HTMLAttributes<HTMLDivElement>, \"children\">"
+          ],
           "props": [
             {
               "name": "stats",
@@ -45259,11 +46426,6 @@
               "optional": true,
               "type": "boolean",
               "description": "Stagger the stat blocks in on mount. Motion-gated. Defaults to true."
-            },
-            {
-              "name": "className",
-              "optional": true,
-              "type": "string"
             }
           ]
         },
@@ -47231,7 +48393,7 @@
               "name": "layoutEngine",
               "optional": true,
               "type": "\"dagre\" | \"elk\"",
-              "description": "The layout engine. `\"elk\"` lays the map out with `@elabs-ai/components-flow`'s `layoutFlowElk` and draws its orthogonal edge routes — elkjs, an optional peer, loaded lazily on first use; when it is not installed the map falls back to dagre with a development-only warning. An object-centric map takes the positions but keeps its curves. @default \"dagre\""
+              "description": "The layout engine. `\"elk\"` lays the map out with `@elabs-ai/components-flow`'s `layoutFlowElk` and draws its orthogonal edge routes — elkjs, an optional peer, loaded lazily on first use; when it is not installed the map falls back to dagre with a development-only warning. An object-centric map gets one route, and room for one count, per object type. @default \"dagre\""
             }
           ]
         },
@@ -50278,6 +51440,11 @@
           "name": "useTheme",
           "kind": "value",
           "module": "packages/tokens/src/theme-provider.tsx"
+        },
+        {
+          "name": "useThemeScope",
+          "kind": "value",
+          "module": "packages/tokens/src/theme-provider.tsx"
         }
       ],
       "types": [
@@ -50352,6 +51519,10 @@
         {
           "name": "ThemeScheme",
           "module": "packages/tokens/src/theme-types.ts"
+        },
+        {
+          "name": "ThemeScope",
+          "module": "packages/tokens/src/theme-provider.tsx"
         },
         {
           "name": "ThemeTokenName",
@@ -50518,7 +51689,7 @@
               "name": "attributeTarget",
               "optional": true,
               "type": "HTMLElement | null",
-              "description": "Element that receives the `data-theme` and `data-motion-pref` attributes. Defaults to the document root (`<html>`). Pass a ref'd element for scoped theming. NOTE: the OS-reduce backstop in themes.css is keyed off `:root`, so a scoped target still honors per-instance theme/motion but the document-level backstop continues to track the document root."
+              "description": "Element that receives the `data-theme` and `data-motion-pref` attributes. Defaults to the document root (`<html>`). Pass a ref'd element for scoped theming. NOTE: the OS-reduce backstop in themes.css is keyed off `:root`, so a scoped target still honors per-instance theme/motion but the document-level backstop continues to track the document root. Overlays opened inside a scoped region (Dialog, Sheet, Popover, Select, …) still portal to `<body>`, so the region cannot clip them, and carry the region's theme, dials and `tokenOverrides` with them. Your own portalled content does the same by spreading `useThemeScope()`."
             },
             {
               "name": "transition",
@@ -52171,6 +53342,11 @@
           "module": "packages/ui/src/components/scroll-area/scroll-area.tsx"
         },
         {
+          "name": "Section",
+          "kind": "value",
+          "module": "packages/ui/src/components/section/section.tsx"
+        },
+        {
           "name": "SectionHeader",
           "kind": "value",
           "module": "packages/ui/src/components/section-header/section-header.tsx"
@@ -52389,6 +53565,21 @@
           "name": "SideDock",
           "kind": "value",
           "module": "packages/ui/src/components/side-dock/side-dock.tsx"
+        },
+        {
+          "name": "SiteFooter",
+          "kind": "value",
+          "module": "packages/ui/src/components/site-footer/site-footer.tsx"
+        },
+        {
+          "name": "SiteHeader",
+          "kind": "value",
+          "module": "packages/ui/src/components/site-header/site-header.tsx"
+        },
+        {
+          "name": "SiteNav",
+          "kind": "value",
+          "module": "packages/ui/src/components/site-nav/site-nav.tsx"
         },
         {
           "name": "SiteShell",
@@ -53964,6 +55155,10 @@
           "module": "packages/ui/src/components/section-header/section-header.tsx"
         },
         {
+          "name": "SectionProps",
+          "module": "packages/ui/src/components/section/section.tsx"
+        },
+        {
           "name": "SegmentedFieldOption",
           "module": "packages/ui/src/components/segmented-field/segmented-field.tsx"
         },
@@ -54010,6 +55205,34 @@
         {
           "name": "SideDockProps",
           "module": "packages/ui/src/components/side-dock/side-dock.tsx"
+        },
+        {
+          "name": "SiteFooterColumn",
+          "module": "packages/ui/src/components/site-footer/site-footer.tsx"
+        },
+        {
+          "name": "SiteFooterProps",
+          "module": "packages/ui/src/components/site-footer/site-footer.tsx"
+        },
+        {
+          "name": "SiteHeaderProps",
+          "module": "packages/ui/src/components/site-header/site-header.tsx"
+        },
+        {
+          "name": "SiteNavBrand",
+          "module": "packages/ui/src/components/site-nav/site-nav.tsx"
+        },
+        {
+          "name": "SiteNavGroup",
+          "module": "packages/ui/src/components/site-nav/site-nav-link.tsx"
+        },
+        {
+          "name": "SiteNavLink",
+          "module": "packages/ui/src/components/site-nav/site-nav-link.tsx"
+        },
+        {
+          "name": "SiteNavProps",
+          "module": "packages/ui/src/components/site-nav/site-nav.tsx"
         },
         {
           "name": "SiteShellFooterProps",
@@ -54814,6 +56037,10 @@
           "module": "packages/ui/src/components/token-spotlight/token-spotlight.tsx"
         },
         {
+          "name": "sectionVariants",
+          "module": "packages/ui/src/components/section/section.tsx"
+        },
+        {
           "name": "serializeMentions",
           "module": "packages/ui/src/components/mention-input/mention-value.ts"
         },
@@ -55224,6 +56451,26 @@
           },
           "source": "revisionTimelineVariants"
         },
+        "Section": {
+          "variants": {
+            "tone": [
+              "default",
+              "surface",
+              "muted",
+              "brand"
+            ],
+            "spacing": [
+              "sm",
+              "md",
+              "lg"
+            ]
+          },
+          "defaultVariants": {
+            "tone": "default",
+            "spacing": "md"
+          },
+          "source": "sectionVariants"
+        },
         "SidebarMenuButton": {
           "variants": {
             "variant": [
@@ -55543,7 +56790,13 @@
               "name": "sidebar",
               "optional": true,
               "type": "ReactNode",
-              "description": "Persistent left navigation (often a <Sidebar />). Not rendered when `navigation=\"topbar\"` — put the primary navigation in `topBar`/`topNav` instead."
+              "description": "Persistent left navigation (often a <Sidebar />). Not rendered when `navigation=\"topbar\"` — put the primary navigation in `topBar`/`topNav` instead. Below `md` it moves into a drawer — see `mobileNav`."
+            },
+            {
+              "name": "mobileNav",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "The way to the navigation below `md`, where the `sidebar` column is hidden. It sits at the start of the top bar row. - Omitted (default): a menu button that opens `sidebar` in a drawer. Nothing is added when `sidebar` holds a `<Sidebar>` that already brings its own drawer; give that one a `<SidebarTrigger>`. - A node: rendered instead of that button, e.g. `<SidebarTrigger />`. - `null`: nothing. Use it when your own top bar already opens the navigation."
             },
             {
               "name": "topNav",
@@ -59976,6 +61229,61 @@
           ],
           "props": []
         },
+        "Section": {
+          "extends": [
+            "Omit<HTMLAttributes<HTMLElement>, \"title\">"
+          ],
+          "props": [
+            {
+              "name": "title",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "The heading. Without it there is no header: the next three show only together with it."
+            },
+            {
+              "name": "description",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "One or two sentences under the heading."
+            },
+            {
+              "name": "eyebrow",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "A few words above the heading."
+            },
+            {
+              "name": "actions",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "Links or buttons beside the heading. On `tone=\"brand\"` use one with a surface of its own."
+            },
+            {
+              "name": "titleAs",
+              "optional": true,
+              "type": "SectionHeaderProps[\"as\"]",
+              "description": "The level of the heading. @default \"h2\""
+            },
+            {
+              "name": "tone",
+              "optional": true,
+              "type": "\"default\" | \"surface\" | \"muted\" | \"brand\"",
+              "description": "The ground. `\"brand\"` is the theme's primary colour behind the header; the content then sits on a panel in the page colour, so that every block keeps the contrast it was made for. @default \"default\""
+            },
+            {
+              "name": "width",
+              "optional": true,
+              "type": "\"prose\" | \"content\" | \"wide\"",
+              "description": "How wide the content may get; the ground always fills the row. @default \"content\""
+            },
+            {
+              "name": "spacing",
+              "optional": true,
+              "type": "\"sm\" | \"md\" | \"lg\"",
+              "description": "The space above and below. @default \"md\""
+            }
+          ]
+        },
         "SectionHeader": {
           "extends": [],
           "props": [
@@ -60500,6 +61808,116 @@
               "optional": true,
               "type": "number",
               "description": "Viewport width in px below which the dock renders as an overlay `Sheet` instead of a column. Default `1100`. Deliberately ABOVE the library's 768px mobile breakpoint: a 400px dock at 768px leaves ~360px of content. This is the switch point for the column-only sizing props above — the overlay presentation ignores them entirely."
+            }
+          ]
+        },
+        "SiteFooter": {
+          "extends": [
+            "Omit<HTMLAttributes<HTMLElement>, \"children\">"
+          ],
+          "props": [
+            {
+              "name": "brand",
+              "optional": false,
+              "type": "{ name: string; tagline?: string; logo?: ReactNode }",
+              "description": "Who the site belongs to. `logo` is drawn in place of the name, which is still read."
+            },
+            {
+              "name": "columns",
+              "optional": false,
+              "type": "SiteFooterColumn[]",
+              "description": "Lists of links, each with a title."
+            },
+            {
+              "name": "legal",
+              "optional": true,
+              "type": "SiteNavLink[]",
+              "description": "The links of the last row, such as privacy and terms."
+            },
+            {
+              "name": "note",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "The text of the last row, such as the copyright line."
+            }
+          ]
+        },
+        "SiteHeader": {
+          "extends": [
+            "Omit<SiteShellHeaderProps, \"asChild\">"
+          ],
+          "props": [
+            {
+              "name": "brand",
+              "optional": false,
+              "type": "SiteNavBrand",
+              "description": "Who the site belongs to: the home link."
+            },
+            {
+              "name": "items",
+              "optional": false,
+              "type": "(SiteNavLink | SiteNavGroup)[]",
+              "description": "The entries: links, or groups of links one level deep."
+            },
+            {
+              "name": "actions",
+              "optional": true,
+              "type": "SiteNavLink[]",
+              "description": "Up to two links that look like buttons; the last one is the main action."
+            },
+            {
+              "name": "current",
+              "optional": true,
+              "type": "string",
+              "description": "The `href` of the page the reader is on. Its link gets `aria-current=\"page\"`."
+            },
+            {
+              "name": "sticky",
+              "optional": true,
+              "type": "boolean",
+              "description": "Keep the header in view while the page scrolls. @default true"
+            },
+            {
+              "name": "children",
+              "optional": true,
+              "type": "SiteNavProps[\"children\"]",
+              "description": "Other controls in the bar, before the actions, such as a theme switcher."
+            }
+          ]
+        },
+        "SiteNav": {
+          "extends": [
+            "Omit<HTMLAttributes<HTMLElement>, \"children\">"
+          ],
+          "props": [
+            {
+              "name": "brand",
+              "optional": false,
+              "type": "SiteNavBrand"
+            },
+            {
+              "name": "items",
+              "optional": false,
+              "type": "(SiteNavLink | SiteNavGroup)[]",
+              "description": "The entries: links, or groups of links one level deep."
+            },
+            {
+              "name": "actions",
+              "optional": true,
+              "type": "SiteNavLink[]",
+              "description": "Up to two links that look like buttons. The last one is the main action and stays visible at every width; one before it moves into the menu on a phone."
+            },
+            {
+              "name": "current",
+              "optional": true,
+              "type": "string",
+              "description": "The `href` of the page the reader is on. Its link gets `aria-current=\"page\"`."
+            },
+            {
+              "name": "children",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "Other controls in the bar, before the actions, such as a theme switcher."
             }
           ]
         },
@@ -62610,6 +64028,28 @@
           "category": "layout",
           "antiPatterns": []
         },
+        "Section": {
+          "purpose": "A band of a web page: a ground across the full row, an optional header, and content inside a width.",
+          "category": "layout",
+          "relationships": {
+            "usedInside": [
+              "SiteShellMain"
+            ],
+            "contains": [
+              "SectionHeader"
+            ],
+            "avoidNextTo": [
+              "another Section with tone=brand"
+            ]
+          },
+          "stateTokens": {
+            "tone": "default bg-background · surface bg-card · muted bg-surface-muted · brand bg-primary"
+          },
+          "antiPatterns": [
+            "A Section inside a Section — use a Card or a SectionHeader.",
+            "Grouping panels in an app screen — use SectionHeader and Card."
+          ]
+        },
         "Select": {
           "purpose": "Single-choice dropdown from a known set of options.",
           "category": "input",
@@ -62690,6 +64130,72 @@
             "Rebuilding the Sidebar -> SidebarHeader -> SidebarContent -> SidebarFooter skeleton by hand — that skeleton IS AppSidebar, which takes typed header/footer slots.",
             "Rendering it outside SidebarProvider — the open state, the keyboard shortcut and the cookie persistence all live on the provider.",
             "Conditionally mounting it to collapse it — the collapse is a width tween on an always-mounted rail; a conditional mount cannot animate."
+          ]
+        },
+        "SiteFooter": {
+          "purpose": "The footer of a website: name and tagline, columns of links, legal links and a note.",
+          "category": "layout",
+          "relationships": {
+            "usedInside": [
+              "SiteShell"
+            ],
+            "pairsWith": [
+              "SiteHeader"
+            ]
+          },
+          "stateTokens": {
+            "unresolved": "a link without href is plain text, data-unresolved"
+          },
+          "antiPatterns": [
+            "A call to action in the footer — use a Section or CTASection above.",
+            "A column with one link — merge it into another."
+          ]
+        },
+        "SiteHeader": {
+          "purpose": "The header of a website: brand, navigation and up to two actions, in the banner of a SiteShell.",
+          "category": "layout",
+          "relationships": {
+            "usedInside": [
+              "SiteShell"
+            ],
+            "contains": [
+              "SiteNav"
+            ],
+            "pairsWith": [
+              "SiteFooter",
+              "Section"
+            ],
+            "avoidNextTo": [
+              "another SiteHeader"
+            ]
+          },
+          "stateTokens": {
+            "current": "aria-current=page on the link whose href equals `current`"
+          },
+          "antiPatterns": [
+            "Using it for the top bar of an app — that is AppHeader in an AppShell.",
+            "A header per page — keep one and change only `current`."
+          ]
+        },
+        "SiteNav": {
+          "purpose": "A website's navigation bar: brand, links or groups of links, and actions; CSS turns it into a menu where it is narrow.",
+          "category": "layout",
+          "relationships": {
+            "usedInside": [
+              "SiteHeader",
+              "SiteShellHeader"
+            ],
+            "contains": [
+              "Sheet"
+            ]
+          },
+          "stateTokens": {
+            "current": "aria-current=page on the link whose href equals `current`",
+            "unresolved": "a link without href is plain text, data-unresolved"
+          },
+          "antiPatterns": [
+            "More than about six entries without groups.",
+            "Choosing between links and menu in JavaScript — static HTML is then wrong at one width."
           ]
         },
         "StatusBadge": {
@@ -62986,12 +64492,16 @@
         "RevisionTimeline": "data-revisiontimeline--docs",
         "SchemaForm": "forms-schemaform--docs",
         "ScrollArea": "display-scrollarea--docs",
+        "Section": "layout-section--docs",
         "SectionHeader": "layout-sectionheader--docs",
         "SegmentedField": "forms-segmentedfield--docs",
         "Select": "forms-select--docs",
         "Separator": "display-separator--docs",
         "Sheet": "overlays-sheet--docs",
         "SideDock": "layout-sidedock--docs",
+        "SiteFooter": "layout-sitefooter--docs",
+        "SiteHeader": "layout-siteheader--docs",
+        "SiteNav": "layout-sitenav--docs",
         "Skeleton": "states-skeleton--docs",
         "SkipLink": "navigation-skiplink--docs",
         "Slider": "forms-slider--docs",

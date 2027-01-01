@@ -139,6 +139,7 @@ export const Default: Story = {
   args: {
     options: SMALL_OPTIONS,
     placeholder: "Select a department…",
+    "aria-label": "Department",
   },
   // Regression lock: the virtualizer must measure once the Popover mounts the
   // listbox, so opening the trigger renders options (not an empty listbox).
@@ -148,6 +149,7 @@ export const Default: Story = {
     await userEvent.click(within(canvasElement).getByRole("combobox"));
     const options = await within(document.body).findAllByRole("option");
     await expect(options.length).toBeGreaterThan(0);
+    await expect(within(document.body).getByRole("dialog")).toHaveAccessibleName("Department");
   },
 };
 

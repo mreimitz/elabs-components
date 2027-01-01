@@ -64,7 +64,7 @@ export const A2UI_VERB_DOCS = [
   {
     verb: "validate",
     usage: "brand-ui a2ui validate <file> [--profile site-safe [--context <file>]] [--json]",
-    does: "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface. `--context` names a JSON file with the site's `pages` and `assets`; without it the output says that page links and asset references were not checked.",
+    does: "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop; on a page, a missing title or language, a second level-1 heading, a skipped heading level) print separately as warnings and never fail the surface. `--context` names a JSON file with the site's `pages` and `assets`; without it the output says that page links and asset references were not checked.",
   },
   {
     verb: "example",
@@ -263,6 +263,7 @@ export function contextProblem(context) {
 
 const propLine = (name, p) => {
   const bits = [shapeText(p)];
+  if (p.requiredUnless) bits.push(`required unless ${p.requiredUnless}`);
   if (p.default !== undefined) bits.push(`default ${JSON.stringify(p.default)}`);
   return `      ${name}${p.required ? "" : "?"}: ${bits.join(" · ")}${p.description ? ` — ${p.description}` : ""}`;
 };
@@ -289,6 +290,8 @@ export function renderCatalogText(catalog, type, profile) {
     }
     if (entry.childTypes) lines.push(`  children: ${entry.childTypes.join(", ")}`);
     if (entry.parents) lines.push(`  sits in: ${entry.parents.join(", ") || "the root only"}`);
+    for (const { from, level } of entry.headings ?? [])
+      lines.push(`  heading: ${from}, level ${level}`);
     if (entry.rendering) lines.push(`  rendering: ${entry.rendering}`);
     if (entry.guidance) {
       lines.push(`  use: ${entry.guidance.use}`);

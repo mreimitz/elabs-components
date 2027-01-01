@@ -39,7 +39,7 @@ import {
 } from "./cartesian-shell-hooks";
 import { useChartFormatters } from "./chart-formatters";
 import { type ChartPhase, DEFAULT_CHART_LIFECYCLE } from "./chart-phase";
-import { fallbackXLabel, isInvalidDate } from "./chart-x-value-utils";
+import { fallbackXLabel, isInvalidDate, parseDateValue } from "./chart-x-value-utils";
 import { findYAxisTooltipHint, withYAxisTooltipHint } from "./time-series-chart-shell";
 import { useChartInteraction } from "./use-chart-interaction";
 import {
@@ -205,7 +205,7 @@ export function ScatterChartInner({
         return linearEncoder.xAccessor(d);
       }
       const value = d[xDataKey];
-      return value instanceof Date ? value : new Date(value as string | number);
+      return parseDateValue(value);
     },
     [xDataKey, linearEncoder],
   );

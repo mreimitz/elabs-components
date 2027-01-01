@@ -44,7 +44,7 @@
 
 import type { SpecIssue, ValidationResult } from "@elabs-ai/components-ui/definition";
 
-import type { ChartSpec, ChartType } from "./chart-spec";
+import type { ChartSeriesSpec, ChartSpec, ChartType } from "./chart-spec";
 import {
   CHART_SPEC_PALETTES,
   CHART_TYPES,
@@ -53,6 +53,8 @@ import {
   isChartType,
   secondCategoricalField,
 } from "./infer-chart-type";
+import { HIGHLIGHT_CATEGORY_TYPES, HIGHLIGHT_SERIES_TYPES } from "./chart-spec-highlight";
+import { CHART_TONES, isChartSeriesToken, isChartTone } from "../charts/chart-tone";
 import { CHART_DEFINITIONS } from "../definitions/registry";
 import type { AnyChartDefinition } from "../definitions/define-chart";
 
@@ -175,6 +177,235 @@ function isPlainRow(row: unknown): row is Record<string, unknown> {
   return typeof row === "object" && row !== null && !Array.isArray(row);
 }
 
+/** Spec types that draw a series as bars, so `series[].fillStyle` can hatch it (#674). */
+const FILL_STYLE_SPEC_TYPES: ReadonlySet<ChartType> = new Set([
+  "bar",
+  "diverging-bar",
+  "dual-axis",
+]);
+
+/** The first defect in the SHAPE of a mark field (#674): `highlight`, `series[].fillStyle`. */
+function malformedMarkField(s: ChartSpec): SpecIssue | null {
+  const highlight: unknown = s.highlight;
+  if (highlight !== undefined) {
+    if (!isPlainRow(highlight)) {
+      return issue(
+        "highlight",
+        "wrong-type",
+        `"highlight" must be an object: { series?: string[], categories?: (string | number)[] }`,
+      );
+    }
+    const { series, categories } = highlight;
+    if (
+      series !== undefined &&
+      !(Array.isArray(series) && series.every((v) => typeof v === "string"))
+    ) {
+      return issue("highlight.series", "wrong-type", `"highlight.series" must list series keys`);
+    }
+    if (
+      categories !== undefined &&
+      !(
+        Array.isArray(categories) &&
+        categories.every((v) => typeof v === "string" || typeof v === "number")
+      )
+    ) {
+      return issue(
+        "highlight.categories",
+        "wrong-type",
+        `"highlight.categories" must list values of the "x" field`,
+      );
+    }
+  }
+  for (const [i, entry] of (Array.isArray(s.series) ? s.series : []).entries()) {
+    const fillStyle: unknown = isPlainRow(entry) ? entry.fillStyle : undefined;
+    if (fillStyle !== undefined && fillStyle !== "solid" && fillStyle !== "hatch") {
+      return issue(
+        `series[${i}].fillStyle`,
+        "invalid-value",
+        `"fillStyle" must be solid | hatch — got ${JSON.stringify(fillStyle)}`,
+      );
+    }
+  }
+  return null;
+}
+
+/** Chart types that paint a series in its `tone`. */
+const TONE_SPEC_TYPES: ReadonlySet<ChartType> = new Set([
+  "bar",
+  "diverging-bar",
+  "dual-axis",
+  "line",
+  "area",
+  "stream",
+  "scatter",
+  "radar",
+  "funnel",
+]);
+
+/**
+ * Warnings for a `tone` (#675) that `type` ignores, and for a gain and a loss that end up
+ * looking alike without colour: `negative` brings its own second cue, and here is where the
+ * rest of the spec takes it away again.
+ */
+function toneWarnings(s: ChartSpec, type: ChartType): SpecIssue[] {
+  const series = (Array.isArray(s.series) ? s.series : []).map((entry) =>
+    typeof entry === "string" ? { key: entry } : entry,
+  );
+  if (!TONE_SPEC_TYPES.has(type)) {
+    return series.flatMap(({ tone }, i) =>
+      tone === undefined
+        ? []
+        : issue(
+            `series[${i}].tone`,
+            "not-applicable",
+            `"tone" is honoured by a ${[...TONE_SPEC_TYPES].join("/")} spec only — a "${type}" does not colour by series`,
+            "warning",
+          ),
+    );
+  }
+  const gains = series.filter(({ tone }) => tone === "positive");
+  if (gains.length === 0 || !series.some(({ tone }) => tone === "negative")) return [];
+  if (type === "scatter" && s.shapeBy) {
+    return [
+      issue(
+        "shapeBy",
+        "indistinct-tones",
+        `"shapeBy" sets the point shape, so "positive" and "negative" differ by hue alone — drop it, or tell the two apart another way`,
+        "warning",
+      ),
+    ];
+  }
+  // A diverging bar that is not a stack draws one series, so it has no pair.
+  const drawsBars = type === "bar" || (type === "diverging-bar" && s.stacked === "diverging");
+  const isBar = ({ mark }: ChartSeriesSpec) =>
+    drawsBars || (type === "dual-axis" && mark === "column");
+  const fillOf = ({ fillStyle, tone }: ChartSeriesSpec) =>
+    fillStyle ?? (tone === "negative" ? "hatch" : "solid");
+  return series.flatMap((entry, i) =>
+    entry.tone === "negative" &&
+    isBar(entry) &&
+    gains.some((gain) => isBar(gain) && fillOf(gain) === fillOf(entry))
+      ? issue(
+          `series[${i}].fillStyle`,
+          "indistinct-tones",
+          `"${entry.key}" (negative) and a positive series are both ${fillOf(entry)}, so they differ by hue alone — leave "fillStyle" out of both`,
+          "warning",
+        )
+      : [],
+  );
+}
+
+/** Warnings for a well-formed mark field (#674) that `type` ignores, or that names no mark. */
+function markFieldWarnings(
+  s: ChartSpec,
+  type: ChartType,
+  seriesKeys: readonly unknown[],
+  rows: readonly unknown[],
+): SpecIssue[] {
+  const out: SpecIssue[] = [...toneWarnings(s, type)];
+  const { highlight } = s;
+  for (const key of Object.keys(highlight ?? {})) {
+    if (key !== "series" && key !== "categories") {
+      out.push(
+        issue(
+          `highlight.${key}`,
+          "unknown-field",
+          `"highlight" has no "${key}": it reads "series" and "categories"`,
+          "warning",
+        ),
+      );
+    }
+  }
+  if (highlight && !HIGHLIGHT_SERIES_TYPES.has(type)) {
+    out.push(
+      issue(
+        "highlight",
+        "not-applicable",
+        `"highlight" is honoured by a ${[...HIGHLIGHT_SERIES_TYPES].join("/")} spec only — a "${type}" ignores it`,
+        "warning",
+      ),
+    );
+  } else if (highlight) {
+    for (const [i, key] of (highlight.series ?? []).entries()) {
+      if (!seriesKeys.includes(key)) {
+        out.push(
+          issue(
+            `highlight.series[${i}]`,
+            "unknown-series",
+            `"${key}" is not a series of this chart, so it highlights nothing`,
+            "warning",
+          ),
+        );
+      }
+    }
+    if (highlight.categories?.length && !HIGHLIGHT_CATEGORY_TYPES.has(type)) {
+      out.push(
+        issue(
+          "highlight.categories",
+          "not-applicable",
+          `"highlight.categories" is honoured by a ${[...HIGHLIGHT_CATEGORY_TYPES].join("/")} spec only — a "${type}" reads "highlight.series"`,
+          "warning",
+        ),
+      );
+    } else if (highlight.categories && rows.length > 0) {
+      const known = new Set(rows.filter(isPlainRow).map((row) => String(row[s.x])));
+      for (const [i, category] of highlight.categories.entries()) {
+        if (!known.has(String(category))) {
+          out.push(
+            issue(
+              `highlight.categories[${i}]`,
+              "unknown-category",
+              `no row has ${JSON.stringify(category)} in "${s.x}", so it highlights nothing`,
+              "warning",
+            ),
+          );
+        }
+      }
+    }
+  }
+  if (!FILL_STYLE_SPEC_TYPES.has(type)) {
+    for (const [i, entry] of (Array.isArray(s.series) ? s.series : []).entries()) {
+      if (typeof entry === "object" && entry?.fillStyle !== undefined) {
+        out.push(
+          issue(
+            `series[${i}].fillStyle`,
+            "not-applicable",
+            `"fillStyle" is honoured by a ${[...FILL_STYLE_SPEC_TYPES].join("/")} spec only — a "${type}" ignores it`,
+            "warning",
+          ),
+        );
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * The first series colour this build refuses to paint (#675), or `null`. AutoChart draws such
+ * a series in the theme's palette; here is where the author hears about it.
+ */
+function refusedSeriesColor(series: readonly unknown[]): SpecIssue | null {
+  for (const [i, entry] of series.entries()) {
+    if (!isPlainRow(entry)) continue;
+    if (entry.tone !== undefined && !isChartTone(entry.tone)) {
+      return issue(
+        `series[${i}].tone`,
+        "invalid-value",
+        `"tone" must be one of ${CHART_TONES.join(" | ")} — got ${JSON.stringify(entry.tone)}`,
+      );
+    }
+    if (entry.color !== undefined && !isChartSeriesToken(entry.color)) {
+      return issue(
+        `series[${i}].color`,
+        "invalid-value",
+        `the colour ${JSON.stringify(entry.color)} is refused: a series takes a named theme role — ` +
+          `use "tone" (${CHART_TONES[0]} … positive | negative | neutral), or leave it out`,
+      );
+    }
+  }
+  return null;
+}
+
 /**
  * Validates an untrusted `ChartSpec` (an agent's tool-call JSON, a saved
  * dashboard tile). Never throws — even a garbage `data` array (bare values
@@ -292,6 +523,20 @@ function validateChartSpecInner(spec: unknown): ValidationResult<ChartSpec> {
       issues.push(issue("x", "unknown-column", `"x" names a column that no row has`));
       return { ok: false, issues };
     }
+  }
+
+  // Series colours are theme roles only (#675).
+  const refused = refusedSeriesColor(Array.isArray(s.series) ? s.series : []);
+  if (refused) {
+    issues.push(refused);
+    return { ok: false, issues };
+  }
+
+  // Mark fields (#674): a wrong shape is an error; a mark that is not there only warns, below.
+  const malformed = malformedMarkField(s);
+  if (malformed) {
+    issues.push(malformed);
+    return { ok: false, issues };
   }
 
   // Family-specific rungs, resolved the way `AutoChart` resolves them.
@@ -443,6 +688,8 @@ function validateChartSpecInner(spec: unknown): ValidationResult<ChartSpec> {
       ),
     );
   }
+
+  if (type !== undefined) issues.push(...markFieldWarnings(s, type, seriesKeys, rows));
 
   return { ok: true, value: s, issues };
 }

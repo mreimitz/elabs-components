@@ -4,6 +4,7 @@ import { memo, type ReactNode, useCallback, useEffect, useMemo, useState } from 
 import { cn } from "@elabs-ai/components-ui";
 import type { ChartBrushSelection } from "./chart-brush";
 import { resolveDataXExtent } from "./filter-data-by-x-domain";
+import { parseDateValue } from "./chart-x-value-utils";
 
 export interface ChartBrushLayoutState {
   xDomain: [Date, Date] | undefined;
@@ -29,7 +30,7 @@ export interface ChartBrushLayoutProps {
 function createXAccessor(xDataKey: string) {
   return (d: Record<string, unknown>): Date => {
     const value = d[xDataKey];
-    return value instanceof Date ? value : new Date(value as string | number);
+    return parseDateValue(value);
   };
 }
 

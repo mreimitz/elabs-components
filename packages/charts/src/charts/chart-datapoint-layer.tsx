@@ -57,6 +57,7 @@ import type {
   ChartDatapointLabel,
 } from "./chart-datapoint";
 import { getDateFormat, getNumberFormat } from "./chart-formatters";
+import { hasTimeOfDay } from "./chart-x-value-utils";
 import { resolveMarkState, useChartSelection } from "./chart-selection";
 import { useChartSelectionSession } from "./selection/selection-session-context";
 import { markKeyboardReplay } from "./tooltip/placement/pointer-tracker";
@@ -219,9 +220,9 @@ function formatCategory(category: ChartDatapoint["category"], locale: string): s
     if (Number.isNaN(category.getTime())) {
       return "";
     }
-    const hasTime =
-      category.getHours() !== 0 || category.getMinutes() !== 0 || category.getSeconds() !== 0;
-    return getDateFormat(locale, hasTime ? DATE_TIME_OPTS : DATE_OPTS).format(category);
+    return getDateFormat(locale, hasTimeOfDay(category) ? DATE_TIME_OPTS : DATE_OPTS).format(
+      category,
+    );
   }
   // A numeric category is usually an identifier-like label (a year, a bucket
   // number), so it is NOT grouped — `2024` must never read `2,024`.

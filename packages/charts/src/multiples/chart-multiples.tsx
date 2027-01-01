@@ -38,6 +38,7 @@ import {
 } from "../charts/chart-breakpoint";
 import { type ChartFacetScopeValue, useChartConfig } from "../charts/chart-config-context";
 import { useChartValueFormatter } from "../charts/chart-formatters";
+import { parseDateValue } from "../charts/chart-x-value-utils";
 import type { ChartHoverCategory } from "../charts/chart-hover-link";
 import type { AxisDomain } from "../charts/y-axis-scales";
 import {
@@ -170,7 +171,7 @@ function categoryTime(value: unknown): unknown {
   if (typeof value === "string" && value.trim() !== "") {
     const numeric = Number(value);
     if (!Number.isNaN(numeric)) return numeric;
-    const time = Date.parse(value);
+    const time = parseDateValue(value).getTime();
     return Number.isNaN(time) ? value : time;
   }
   return value;
@@ -200,7 +201,6 @@ function timeExtent(
 function useElementWidth(): [(node: HTMLDivElement | null) => void, number] {
   const [node, setNode] = useState<HTMLDivElement | null>(null);
   const still = useStaticChartWidth();
-  const isStill = still !== null;
   const [width, setWidth] = useState(still?.width ?? 0);
   useLayoutEffect(() => {
     if (!node) return undefined;
@@ -208,11 +208,11 @@ function useElementWidth(): [(node: HTMLDivElement | null) => void, number] {
     if (typeof ResizeObserver === "undefined") return undefined;
     const observer = new ResizeObserver((entries) => {
       const entry = entries[entries.length - 1];
-      if (entry && !(isStill && isCaptureWindow())) setWidth(entry.contentRect.width);
+      if (entry && !isCaptureWindow()) setWidth(entry.contentRect.width);
     });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [node, isStill]);
+  }, [node]);
   return [setNode, still?.fixed ? still.width : width];
 }
 

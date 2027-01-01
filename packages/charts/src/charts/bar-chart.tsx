@@ -383,6 +383,7 @@ function extractBarConfigs(children: ReactNode): LineConfig[] {
         stroke: dotColor,
         strokeWidth: 0,
         yAxisId: props.yAxisId,
+        ...(props.fillStyle === "hatch" ? { legendMarker: "hollow" as const } : {}),
       });
     }
   });
@@ -1914,6 +1915,8 @@ const BarChartPlot = forwardRef<HTMLDivElement, BarChartPlotProps>(function BarC
         label: line.name ?? line.dataKey,
         color: line.stroke || "var(--chart-line-primary)",
         kind: "series" as const,
+        // A hatched series keys as an outline, so the swatch says which bars without hue.
+        ...(line.legendMarker === "hollow" ? { marker: line.legendMarker } : {}),
         ...(legendRows ? { value: sumLegendValue(legendRows, line.dataKey) } : {}),
       })),
       // What `overlays` and `comparison` draw is not a series, but it is ink the reader has to

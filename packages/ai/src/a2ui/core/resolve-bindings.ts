@@ -198,7 +198,7 @@ function* nested(
 }
 
 /** Calls `visit` for every element, a parent before what is inside it. */
-function walk(
+export function walkElements(
   node: A2uiNode,
   path: string,
   catalog: A2uiCatalogSchema,
@@ -206,7 +206,8 @@ function walk(
 ): void {
   if (!isA2uiElement(node)) return;
   visit(node, path);
-  for (const inner of nested(node, path, catalog)) walk(inner.child, inner.path, catalog, visit);
+  for (const inner of nested(node, path, catalog))
+    walkElements(inner.child, inner.path, catalog, visit);
 }
 
 /** `node` with `replaced` nodes put in by path. An untouched subtree is the same object. */
@@ -276,7 +277,7 @@ export async function resolveBindings(
   const spec = checked.spec;
 
   const bound: Bound[] = [];
-  walk(spec.root, "root", catalog, (node, path) => {
+  walkElements(spec.root, "root", catalog, (node, path) => {
     const binding = node.props?.binding as A2uiBinding | undefined;
     if (!catalog[node.type]?.binding || binding === undefined) return;
     bound.push({ node, path, binding, error: missing.get(path) });

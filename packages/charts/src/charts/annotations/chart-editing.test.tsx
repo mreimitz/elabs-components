@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { scaleBand, scaleLinear, scaleLog, scaleTime } from "@visx/scale";
 import { type ReactElement, useState } from "react";
 import { renderToString } from "react-dom/server";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("../chart-parent-size", () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- vi.mock factory is hoisted; lazy require avoids TDZ
@@ -312,6 +312,15 @@ describe("moveAnnotation on every axis", () => {
     expect(moved).toEqual({ x: "2024-01-01T08:00" });
   });
 
+  it("time: a date without a time moves by days and stays one, on an hourly chart too", () => {
+    const x = timeAxis(
+      scaleTime({ domain: [new Date(2024, 0, 1), new Date(2024, 0, 4)], range: [0, 720] }) as never,
+    );
+    const scales = { x, y: linear, ...size };
+    expect(moveAnnotation(line("2024-01-02", "x"), scales, 200, 0)).toEqual({ x: "2024-01-03" });
+    expect(annotationKeyStep(line("2024-01-02", "x"), scales, "x", 1)).toBeCloseTo(240, 0);
+  });
+
   it("category: moves whole categories and stops at the last one", () => {
     const x = bandAxis(scaleBand({ domain: ["a", "b", "c"], range: [0, 300] }) as never);
     const scales: AnnotationScales = { x, y: linear, ...size, category: "x" };
@@ -368,6 +377,71 @@ describe("moveAnnotation on every axis", () => {
     const flat = { point: () => 10, span: () => undefined };
     expect(moveAnnotation(line(5, "y"), { x: flat, y: flat, ...size }, 0, 40)).toEqual({ y: 5 });
   });
+});
+
+describe.each([
+  ["America/Los_Angeles", 420],
+  ["Pacific/Auckland", -720],
+])("a date without a time in %s", (zone, offset) => {
+  const suiteZone = process.env.TZ;
+  beforeAll(() => {
+    process.env.TZ = zone;
+  });
+  afterAll(() => {
+    if (suiteZone === undefined) delete process.env.TZ;
+    else process.env.TZ = suiteZone;
+  });
+  const data = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => ({ on: `2026-07-0${d}`, v: d * 10 }));
+  const chart = (annotation: ChartAnnotation, onAnnotationChange: () => void) => (
+    <LineChart
+      animationDuration={0}
+      annotations={[annotation]}
+      data={data}
+      onAnnotationChange={onAnnotationChange}
+      xDataKey="on"
+    >
+      <Line dataKey="v" />
+    </LineChart>
+  );
+
+  it("a nudged and a dragged note report the day they are on, without a time", () => {
+    expect(new Date(2026, 6, 1).getTimezoneOffset()).toBe(offset);
+    const nudged = vi.fn();
+    render(chart({ id: "n", kind: "text", x: "2026-07-01", y: 50, text: "Go" }, nudged));
+    fireEvent.keyDown(handle(), { key: "ArrowRight" });
+    fireEvent.keyDown(handle(), { key: "Enter" });
+    expect(nudged).toHaveBeenCalledWith("n", { x: "2026-07-02", y: 50 });
+    cleanup();
+    const dragged = vi.fn();
+    render(chart({ id: "r", kind: "range", x1: "2026-07-02", x2: "2026-07-04" }, dragged));
+    // Eight days across the plot, so two days and a bit stay two days.
+    const plot = 900 / 8;
+    drag(handle(), 2 * plot, 0);
+    expect(dragged).toHaveBeenCalledWith("r", { x1: "2026-07-04", x2: "2026-07-06" });
+  });
+});
+
+it("a day that starts at 01:00 keeps the date: clocks that skip midnight", () => {
+  const suiteZone = process.env.TZ;
+  process.env.TZ = "America/Sao_Paulo";
+  try {
+    // 4 November 2018 began at 01:00 there.
+    expect(new Date(2018, 10, 4).getHours()).toBe(1);
+    const x = timeAxis(
+      scaleTime({
+        domain: [new Date(2018, 10, 1), new Date(2018, 10, 11)],
+        range: [0, 1000],
+      }) as never,
+    );
+    const y = valueAxis(scaleLinear({ domain: [0, 100], range: [300, 0] }) as never);
+    const scales = { x, y, innerWidth: 1000, innerHeight: 300 };
+    const at = (day: string): ChartAnnotation => ({ id: "a", kind: "line", x: day });
+    expect(moveAnnotation(at("2018-11-03"), scales, 100, 0)).toEqual({ x: "2018-11-04" });
+    expect(moveAnnotation(at("2018-11-04"), scales, 100, 0)).toEqual({ x: "2018-11-05" });
+  } finally {
+    if (suiteZone === undefined) delete process.env.TZ;
+    else process.env.TZ = suiteZone;
+  }
 });
 
 const ROWS = [

@@ -2705,6 +2705,14 @@
   },
   {
     "section": "components",
+    "slug": "micselector",
+    "name": "MicSelector",
+    "group": "Composer",
+    "package": "ai",
+    "component": "MicSelector"
+  },
+  {
+    "section": "components",
     "slug": "modelpicker",
     "name": "ModelPicker",
     "group": "Core",
@@ -2774,6 +2782,14 @@
     "group": "Forms",
     "package": "ui",
     "component": "NumberInput"
+  },
+  {
+    "section": "components",
+    "slug": "openin",
+    "name": "OpenIn",
+    "group": "Conversation",
+    "package": "ai",
+    "component": "OpenIn"
   },
   {
     "section": "components",
@@ -3017,6 +3033,14 @@
   },
   {
     "section": "components",
+    "slug": "rich-text",
+    "name": "Rich Text",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "RichText"
+  },
+  {
+    "section": "components",
     "slug": "ringchart",
     "name": "RingChart",
     "group": "Part to Whole",
@@ -3070,6 +3094,14 @@
     "group": "Data",
     "package": "data",
     "component": "SearchInput"
+  },
+  {
+    "section": "components",
+    "slug": "section",
+    "name": "Section",
+    "group": "Layout",
+    "package": "ui",
+    "component": "Section"
   },
   {
     "section": "components",
@@ -3169,11 +3201,67 @@
   },
   {
     "section": "components",
+    "slug": "site-frame",
+    "name": "Site Frame",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "A2uiSurface"
+  },
+  {
+    "section": "components",
+    "slug": "site-image",
+    "name": "Site Image",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "SiteImage"
+  },
+  {
+    "section": "components",
+    "slug": "site-layout",
+    "name": "Site Layout",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "A2uiSurface"
+  },
+  {
+    "section": "components",
     "slug": "site-link",
     "name": "Site Link",
     "group": "Generative UI",
     "package": "ai",
     "component": "SiteLink"
+  },
+  {
+    "section": "components",
+    "slug": "site-sections",
+    "name": "Site Sections",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "A2uiSurface"
+  },
+  {
+    "section": "components",
+    "slug": "sitefooter",
+    "name": "SiteFooter",
+    "group": "Layout",
+    "package": "ui",
+    "component": "SiteFooter"
+  },
+  {
+    "section": "components",
+    "slug": "siteheader",
+    "name": "SiteHeader",
+    "group": "Layout",
+    "package": "ui",
+    "component": "SiteHeader"
+  },
+  {
+    "section": "components",
+    "slug": "sitenav",
+    "name": "SiteNav",
+    "group": "Layout",
+    "package": "ui",
+    "component": "SiteNav"
   },
   {
     "section": "components",
@@ -3702,6 +3790,14 @@
     "group": "Forms",
     "package": "ui",
     "component": "VirtualSelect"
+  },
+  {
+    "section": "components",
+    "slug": "voiceselector",
+    "name": "VoiceSelector",
+    "group": "Composer",
+    "package": "ai",
+    "component": "VoiceSelector"
   },
   {
     "section": "components",

@@ -56,6 +56,7 @@ export const Default: Story = {
     await expect(trigger).toBeInTheDocument();
     await userEvent.click(trigger);
     const body = within(canvasElement.ownerDocument.body);
+    await expect(await body.findByRole("dialog")).toHaveAccessibleName("Pick color");
     const group = await body.findByRole("radiogroup", { name: /color swatches/i });
     await expect(group).toBeInTheDocument();
   },

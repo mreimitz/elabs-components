@@ -193,7 +193,8 @@ export type ChartSpecAnnotation = ChartAnnotationOf<string, number | string>;
  * with, so `{ ...annotation, ...position }` is the moved annotation: both
  * coordinates for a `text` note, both edges for a `range`, one value for a
  * `line`, the category for a `row` note. Each value keeps its declared type
- * (`Date`, number, ISO string or category).
+ * (`Date`, number, ISO string or category); a date string without a time moves
+ * by whole days and stays a date without a time.
  */
 export type AnnotationPosition =
   | { x: AnnotationValue; y: AnnotationValue }

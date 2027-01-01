@@ -113,7 +113,8 @@
         "MessageTable",
         "Suggestion",
         "Persona",
-        "SelectionToolbar"
+        "SelectionToolbar",
+        "OpenIn"
       ],
       "Composer": [
         "Composer",
@@ -121,6 +122,8 @@
         "PromptInputEffort",
         "PromptInputMode",
         "PromptInputSlash",
+        "MicSelector",
+        "VoiceSelector",
         "PermissionModeSelect",
         "WithMentionInput"
       ],
@@ -141,6 +144,11 @@
         "A2UI Data Grid",
         "A2UI Agent Ops",
         "Site Link",
+        "Site Frame",
+        "Site Layout",
+        "Site Sections",
+        "Site Image",
+        "Rich Text",
         "Canvas"
       ],
       "Session": ["ContextPanel", "SessionHeader", "SessionStatusBar", "ModelProviderLogo"],

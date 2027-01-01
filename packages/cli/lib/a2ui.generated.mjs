@@ -90,19 +90,19 @@ var A2UI_BOUND_CELLS_SCHEMA = {
 };
 var inlineTargets = ({ rows, columns }) => [rows, ...(columns !== void 0 ? [columns] : [])];
 var isRecord = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-var parentAbsent = (props, path) => path.includes(".") && !isRecord(props[path.split(".")[0]]);
-function isSet(props, path) {
-  const [name, field] = path.split(".");
+var parentAbsent = (props, path2) => path2.includes(".") && !isRecord(props[path2.split(".")[0]]);
+function isSet(props, path2) {
+  const [name, field] = path2.split(".");
   const value = props[name];
   if (field === void 0) return value !== void 0;
   return isRecord(value) && value[field] !== void 0;
 }
-function checkBinding(type, rule, props, path, report) {
+function checkBinding(type, rule, props, path2, report) {
   if (props.binding !== void 0) {
     for (const inline of inlineTargets(rule))
       if (isSet(props, inline))
         report({
-          path: `${path}.props.binding`,
+          path: `${path2}.props.binding`,
           code: "binding-conflict",
           message: `"${type}" takes "${inline}" or "binding", not both`,
         });
@@ -111,15 +111,15 @@ function checkBinding(type, rule, props, path, report) {
   for (const needed of rule.required ?? [])
     if (!isSet(props, needed) && !parentAbsent(props, needed))
       report({
-        path: `${path}.props.${needed}`,
+        path: `${path2}.props.${needed}`,
         code: "missing-prop",
         message: `"${type}" requires "${needed}" or "binding"`,
       });
 }
 function bindingKeywords(rule) {
   if (!rule) return {};
-  const has = (path) => {
-    const [name, field] = path.split(".");
+  const has = (path2) => {
+    const [name, field] = path2.split(".");
     return {
       required: [name],
       ...(field === void 0
@@ -131,11 +131,11 @@ function bindingKeywords(rule) {
   return {
     allOf: [
       { not: { allOf: [bound, { anyOf: inlineTargets(rule).map(has) }] } },
-      ...(rule.required ?? []).map((path) => ({
+      ...(rule.required ?? []).map((path2) => ({
         anyOf: [
           bound,
-          has(path),
-          ...(path.includes(".") ? [{ not: { required: [path.split(".")[0]] } }] : []),
+          has(path2),
+          ...(path2.includes(".") ? [{ not: { required: [path2.split(".")[0]] } }] : []),
         ],
       })),
     ],
@@ -146,8 +146,11 @@ function bindingKeywords(rule) {
 var ID2 = "[A-Za-z0-9][\\w.\\-]{0,63}";
 var PATH = `^${ID2}(?:/${ID2}){0,3}$`;
 var HOST = "(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})";
-var EXTERNAL = `^https://${HOST}(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\"<>]*)?$`;
+var externalUrl = (not = "") =>
+  `^https://${HOST}(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\"<>${not}]*)?$`;
+var EXTERNAL = externalUrl();
 var MAILTO = `^[A-Za-z0-9_][\\w.+'\\-]{0,63}@${HOST}$`;
+var ANCHOR = "^\\w[\\w.\\-]{0,127}$";
 var A2UI_VISIBLE_TEXT_PATTERN =
   "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]";
 var closed = (description, properties, ...requiredProperties) => ({
@@ -156,6 +159,18 @@ var closed = (description, properties, ...requiredProperties) => ({
   properties,
   requiredProperties,
 });
+var ASSET = { type: "string", pattern: PATH, refersTo: "asset" };
+var TARGET_PATTERNS = {
+  path: PATH,
+  anchor: ANCHOR,
+  external: externalUrl("()"),
+  mailto: MAILTO,
+};
+var A2UI_IMAGE_SOURCE_SCHEMA = closed(
+  "An image of the host application, by its asset id. Never an address.",
+  { asset: ASSET },
+  "asset",
+);
 var A2UI_LINK_TARGET_SCHEMA = {
   type: "object",
   description:
@@ -165,15 +180,11 @@ var A2UI_LINK_TARGET_SCHEMA = {
       "A page of this site, optionally the element with this id on it.",
       {
         page: { type: "string", pattern: PATH, refersTo: "page" },
-        anchor: { type: "string", pattern: "^\\w[\\w.\\-]{0,127}$", refersTo: "anchor" },
+        anchor: { type: "string", pattern: ANCHOR, refersTo: "anchor" },
       },
       "page",
     ),
-    closed(
-      "An asset of the host application.",
-      { asset: { type: "string", pattern: PATH, refersTo: "asset" } },
-      "asset",
-    ),
+    closed("An asset of the host application.", { asset: ASSET }, "asset"),
     closed(
       "An address outside the site. It opens in a new tab.",
       {
@@ -213,6 +224,343 @@ var isPlainHttps = (url) =>
 function isA2uiHttpsUrl(value) {
   const url = parse(value);
   return url !== null && isPlainHttps(url);
+}
+function readFields(to, shapes) {
+  if (typeof to !== "object" || to === null || Array.isArray(to)) return null;
+  const fields = Object.entries(to).filter(([, value]) => value !== void 0);
+  const fits = shapes.some(
+    ({ properties, requiredProperties }) =>
+      requiredProperties.every((name) => fields.some(([key]) => key === name)) &&
+      fields.every(([key, value]) => {
+        if (!Object.hasOwn(properties, key) || typeof value !== "string") return false;
+        const { pattern, maxLength = Infinity } = properties[key];
+        return value.length <= maxLength && new RegExp(pattern, "u").test(value);
+      }),
+  );
+  return fits ? Object.fromEntries(fields) : null;
+}
+function isA2uiLinkTarget(to) {
+  const target = readFields(to, A2UI_LINK_TARGET_SCHEMA.anyOf);
+  return target !== null && (target.external === void 0 || isA2uiHttpsUrl(target.external));
+}
+
+// packages/ai/src/a2ui/core/page.ts
+var PART = "[A-Za-z0-9]";
+var A2UI_LANGUAGE_TAG_PATTERN = `^[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:${PART}{5,8}|[0-9]${PART}{3}))*(?:-[0-9A-WY-Za-wy-z](?:-${PART}{2,8})+)*(?:-[xX](?:-${PART}{1,8})+)?$`;
+var isRecord2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var own = (table, key) => (Object.hasOwn(table, key) ? table[key] : void 0);
+var VISIBLE = new RegExp(A2UI_VISIBLE_TEXT_PATTERN, "u");
+var isVisible = (v) => typeof v === "string" && VISIBLE.test(v);
+function textsAt(value, from, path2) {
+  let found = [{ value, path: path2 }];
+  for (const step of from.split(".")) {
+    const name = step.replace(/\[\]$/, "");
+    found = found.flatMap((at) => {
+      const next = isRecord2(at.value) ? own(at.value, name) : void 0;
+      const here = `${at.path}.${name}`;
+      if (name === step) return [{ value: next, path: here }];
+      return Array.isArray(next)
+        ? next.map((item, i) => ({ value: item, path: `${here}[${i}]` }))
+        : [];
+    });
+  }
+  return found.flatMap((at) => (isVisible(at.value) ? [{ text: at.value, path: at.path }] : []));
+}
+function a2uiHeadings(node, catalog, path2 = "root") {
+  const entry = isRecord2(node) && typeof node.type === "string" && own(catalog, node.type);
+  if (!entry) return [];
+  const { props, children } = node;
+  const values2 = isRecord2(props) ? props : {};
+  const out = [];
+  for (const { from, level } of entry.headings ?? []) {
+    const wanted =
+      typeof level === "number"
+        ? level
+        : (own(values2, level) ?? own(entry.props, level)?.default ?? void 0);
+    if (typeof wanted !== "number") continue;
+    for (const at of textsAt(values2, from, `${path2}.props`))
+      out.push({ level: wanted, ...at, node: path2 });
+  }
+  const inside = (value, at) => {
+    if (Array.isArray(value))
+      value.forEach((item, i) => out.push(...a2uiHeadings(item, catalog, `${at}[${i}]`)));
+    else out.push(...a2uiHeadings(value, catalog, at));
+  };
+  for (const name of Object.keys(entry.slots ?? {}))
+    inside(own(values2, name), `${path2}.props.${name}`);
+  if (entry.children) inside(children, `${path2}.children`);
+  return out;
+}
+function pageFindings({ title, root }, catalog) {
+  const type = isRecord2(root) && typeof root.type === "string" ? root.type : void 0;
+  if (type === void 0 || !own(catalog, type)?.page) return [];
+  const { props } = root;
+  const out = [];
+  const add = (code, path2, message, node = "root") =>
+    out.push({ path: path2, node, code, message });
+  if (title === void 0 || (typeof title === "string" && !isVisible(title)))
+    add("missing-title", "title", 'the page needs a "title" beside "root": the name of its tab');
+  if (!isRecord2(props) || props.lang === void 0)
+    add("missing-lang", "root.props.lang", `"${type}" should say its language, such as "en"`);
+  const headings = a2uiHeadings(root, catalog);
+  const first = headings.find(({ level }) => level === 1);
+  let before;
+  for (const heading of headings) {
+    const { level, path: path2, node } = heading;
+    if (level === 1 && heading !== first)
+      add("second-h1", path2, `a page has one level-1 heading, and ${first.path} is it`, node);
+    const most = (before?.level ?? 1) + 1;
+    if (level > most)
+      add(
+        "skipped-heading",
+        path2,
+        before
+          ? `a level-${level} heading after one of level ${before.level} (${before.path}); at most ${most} can follow`
+          : `the first heading of the page has level ${level}; start with 1 or 2`,
+        node,
+      );
+    before = heading;
+  }
+  return out;
+}
+
+// packages/ai/src/a2ui/core/rich-text.ts
+var LINE_END = "(?:[\\r\\n]|$)";
+var MARKER = "(?:[\\-*+]|[0-9]{1,9}[.)])";
+var REFUSED_LINES = [
+  [`[ \\t]*#{1,6}(?:[ \\t]|${LINE_END})`, "a heading is not allowed; use a block of its own"],
+  ["[ \\t]*>", 'a quote is not allowed; write \\> for the character ">"'],
+  [`[ \\t]*(?:-{3,}|\\*{3,}|_{3,}|={3,})[ \\t]*${LINE_END}`, "a dividing line is not allowed"],
+  ["[ \\t]*\\[[^\\]\\r\\n]*\\]:", "a link definition is not allowed; write [text](page:<id>)"],
+  [
+    `(?: {2}|\\t| \\t)[ \\t]*${MARKER}[ \\t]`,
+    "a list inside a list is not allowed; start an item at the beginning of its line",
+  ],
+];
+var LINE_RULES = REFUSED_LINES.map(([source, why]) => ({ test: new RegExp(`^${source}`), why }));
+var TAG_START = "[A-Za-z/!?]";
+var NO_HTML = 'HTML and <address> links are not allowed; write \\< for the character "<"';
+var NO_IMAGE = "an image is not allowed in text; use an Image block";
+var NO_CODE = 'code is not allowed; write \\` for the character "`"';
+var NO_LINK =
+  "a link goes to page:<id>, page:<id>#<anchor>, asset:<id>, https://\u2026 or mailto:<address>, without a title, spaces or parentheses; write \\] for text in brackets before a parenthesis";
+var NO_LABEL = "the text of a link is plain and may not be blank; put emphasis around the link";
+var NO_TEXT = "needs text a reader can see";
+var PUNCTUATION = "[!-\\/:-@\\[-`\\{-~]";
+var bare = (pattern) => pattern.slice(1, -1);
+var { path, anchor, external, mailto } = TARGET_PATTERNS;
+var DESTINATION = [
+  `page:${bare(path)}(?:#${bare(anchor)})?`,
+  `asset:${bare(path)}`,
+  bare(external),
+  `mailto:${bare(mailto)}`,
+].join("|");
+var LINE_START = `(?!${REFUSED_LINES.map(([source]) => source).join("|")})`;
+var PATTERN =
+  `^(?=[\\s\\S]*?${A2UI_VISIBLE_TEXT_PATTERN})${LINE_START}(?:` +
+  [
+    "[^<\\\\\\]!`\\r\\n]",
+    `[\\r\\n]${LINE_START}`,
+    `\\\\${PUNCTUATION}`,
+    `\\\\(?!${PUNCTUATION})`,
+    `<(?!${TAG_START})`,
+    "!(?!\\[)",
+    "\\](?!\\()",
+    `\\]\\((?:${DESTINATION})\\)`,
+  ].join("|") +
+  ")*$";
+var VISIBLE2 = new RegExp(A2UI_VISIBLE_TEXT_PATTERN, "u");
+var TAG = new RegExp(TAG_START);
+var ESCAPED = new RegExp(PUNCTUATION);
+var SPACE = /\s/;
+var MARK = /[\p{P}\p{S}]/u;
+var ITEM = new RegExp(`^[ \\t]*(?:[\\-*+]|([0-9]{1,9})[.)])[ \\t]+(.*)$`);
+function readDestination(text) {
+  const colon = text.indexOf(":");
+  const [kind, rest] = [text.slice(0, colon), text.slice(colon + 1)];
+  let to;
+  if (kind === "page") {
+    const hash = rest.indexOf("#");
+    to = hash < 0 ? { page: rest } : { page: rest.slice(0, hash), anchor: rest.slice(hash + 1) };
+  } else if (kind === "asset") to = { asset: rest };
+  else if (kind === "mailto") to = { mailto: rest };
+  else to = { external: text };
+  return isA2uiLinkTarget(to) ? to : null;
+}
+function destinationAt(text, from) {
+  let end = from + 1;
+  while (end < text.length && !/[()\s]/.test(text[end])) end++;
+  if (text[end] !== ")") return null;
+  const to = readDestination(text.slice(from + 1, end));
+  return to && { to, end: end + 1 };
+}
+function closingBracket(text, from) {
+  for (let i = from + 1; i < text.length; i++) {
+    if (text[i] === "\\") i++;
+    else if (text[i] === "[") return -1;
+    else if (text[i] === "]") return i;
+  }
+  return -1;
+}
+function parseInline(text, report) {
+  const root = [];
+  const open = [];
+  let plain = "";
+  const add = (into, node) => {
+    const last = into.at(-1);
+    if (typeof node === "string" && typeof last === "string") into[into.length - 1] = last + node;
+    else if (node !== "") into.push(node);
+  };
+  const around = (index) => open[index - 1]?.children ?? root;
+  const flush = () => {
+    add(around(open.length), plain);
+    plain = "";
+  };
+  const unwrap = (index) => {
+    const [span] = open.splice(index, 1);
+    add(around(index), span.marker);
+    for (const child of span.children) add(around(index), child);
+  };
+  const find = (test) => {
+    for (let i = open.length - 1; i >= 0; i--) if (test(open[i].marker)) return i;
+    return -1;
+  };
+  const close = (marks) => {
+    let left = marks.length;
+    while (left) {
+      const index = find((m) => m[0] === marks[0] && m.length <= left);
+      if (index < 0) break;
+      const inner = open[index + 1];
+      if (inner?.twin && !open[index].children.length) {
+        [inner.marker, open[index].marker] = [open[index].marker, inner.marker];
+        inner.twin = false;
+        continue;
+      }
+      while (open.length > index + 1) unwrap(open.length - 1);
+      const { marker, children } = open.pop();
+      add(around(open.length), { type: marker.length === 1 ? "em" : "strong", children });
+      left -= marker.length;
+    }
+    return left;
+  };
+  const start = (marker, twin = false) => {
+    const same2 = find((m) => m.length === marker.length);
+    if (same2 >= 0) unwrap(same2);
+    open.push({ marker, children: [], twin });
+  };
+  const run = (i) => {
+    let end = i + 1;
+    while (text[end] === text[i]) end++;
+    const marks = text.slice(i, end);
+    const [before, after] = [text[i - 1] ?? " ", text[end] ?? " "];
+    const opens =
+      !SPACE.test(after) && (!MARK.test(after) || SPACE.test(before) || MARK.test(before));
+    const closes =
+      !SPACE.test(before) && (!MARK.test(before) || SPACE.test(after) || MARK.test(after));
+    const inWord = marks[0] === "_" && opens && closes;
+    if (marks.length > 3) {
+      plain += marks;
+      return end;
+    }
+    flush();
+    let left = closes && (!inWord || MARK.test(after)) ? close(marks) : marks.length;
+    if (left && opens && (!inWord || MARK.test(before))) {
+      if (left !== 2) start(marks[0]);
+      if (left !== 1) start(marks.slice(0, 2), left === 3);
+      left = 0;
+    }
+    plain += marks.slice(0, left);
+    return end;
+  };
+  for (let i = 0; i < text.length; ) {
+    const [char, next = ""] = [text[i], text[i + 1]];
+    if (char === "\\" && ESCAPED.test(next)) {
+      plain += next;
+      i += 2;
+      continue;
+    }
+    if (char === "*" || char === "_") {
+      i = run(i);
+      continue;
+    }
+    if (char === "[") {
+      const closing = closingBracket(text, i);
+      const link =
+        closing > 0 && text[closing + 1] === "(" ? destinationAt(text, closing + 1) : null;
+      if (link) {
+        const [label = "", more] = parseInline(text.slice(i + 1, closing), report);
+        if (typeof label === "string" && more === void 0 && VISIBLE2.test(label)) {
+          flush();
+          add(around(open.length), { type: "link", to: link.to, label: label.trim() });
+          i = link.end;
+          continue;
+        }
+        report(NO_LABEL);
+      }
+    } else if (char === "]" && next === "(") {
+      if (!destinationAt(text, i + 1)) report(NO_LINK);
+    } else if (char === "!" && next === "[") {
+      report(NO_IMAGE);
+      plain += "![";
+      i += 2;
+      continue;
+    } else if (char === "<" && TAG.test(next)) report(NO_HTML);
+    else if (char === "`") report(NO_CODE);
+    plain += char;
+    i++;
+  }
+  flush();
+  while (open.length) unwrap(open.length - 1);
+  return root;
+}
+var hasVisibleText = (nodes) =>
+  nodes.some((node) =>
+    typeof node === "string"
+      ? VISIBLE2.test(node)
+      : node.type === "link" || hasVisibleText(node.children),
+  );
+function parseA2uiRichText(text) {
+  const problems = /* @__PURE__ */ new Set();
+  const report = (problem) => problems.add(problem);
+  const drafts = [];
+  let current;
+  let afterBlank = false;
+  for (const line of text.split(/\r\n?|\n/)) {
+    if (!line.trim()) {
+      afterBlank = true;
+      continue;
+    }
+    for (const { test, why } of LINE_RULES) if (test.test(line)) report(why);
+    const [, number, item] = ITEM.exec(line) ?? [];
+    const inParagraph = current && !current.list && !afterBlank;
+    if (item !== void 0 && !(inParagraph && number !== void 0 && Number(number) !== 1)) {
+      const ordered = number !== void 0;
+      if (current?.list && current.list.ordered === ordered) current.items.push(item);
+      else {
+        current = { list: { ordered, start: ordered ? Number(number) : 1 }, items: [item] };
+        drafts.push(current);
+      }
+    } else if (!current || afterBlank) {
+      current = { lines: line.trim() };
+      drafts.push(current);
+    } else if (current.list) current.items.push(`${current.items.pop()} ${line.trim()}`);
+    else current.lines += ` ${line.trim()}`;
+    afterBlank = false;
+  }
+  const blocks = drafts.map((draft) =>
+    draft.list
+      ? {
+          type: "list",
+          ...draft.list,
+          items: draft.items.map((item) => parseInline(item.trim(), report)),
+        }
+      : { type: "paragraph", children: parseInline(draft.lines, report) },
+  );
+  const visible = blocks.some((block) =>
+    block.type === "list" ? block.items.some(hasVisibleText) : hasVisibleText(block.children),
+  );
+  if (!visible) report(NO_TEXT);
+  return { blocks, problems: [...problems] };
 }
 
 // packages/ai/src/a2ui/core/validate.ts
@@ -254,10 +602,10 @@ function describeShapes(alts) {
   if (shapes.length === 2) return shapes.join(" or ");
   return `${shapes.slice(0, -1).join(", ")}, or ${shapes[shapes.length - 1]}`;
 }
-var isRecord2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-var isA2uiElement = (v) => isRecord2(v) && typeof v.type === "string";
+var isRecord3 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var isA2uiElement = (v) => isRecord3(v) && typeof v.type === "string";
 var ELEMENT_KEYS = /* @__PURE__ */ new Set(["type", "id", "props", "children", "on"]);
-function own(table, key) {
+function own2(table, key) {
   return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : void 0;
 }
 var ENVELOPE_KEYS = /* @__PURE__ */ new Set(["a2ui", "profile", "profileVersion", "title", "root"]);
@@ -268,31 +616,54 @@ function show(value) {
     return Array.isArray(value) ? "an array" : `a ${typeof value}`;
   }
 }
-function checkLength(value, max, path, report) {
+function checkLength(value, max, path2, report) {
   if (max === void 0 || value.length <= max) return;
   const length = [...value].length;
   if (length <= max) return;
-  report({ path, code: "invalid-value", message: `at most ${max} characters; got ${length}` });
+  report({
+    path: path2,
+    code: "invalid-value",
+    message: `at most ${max} characters; got ${length}`,
+  });
+}
+function checkRichText(value, path2, { found, node }, report) {
+  const { blocks, problems } = parseA2uiRichText(value);
+  if (problems.length)
+    report({ path: path2, code: "invalid-value", message: `rich text: ${problems.join("; ")}` });
+  const collect = (item) => {
+    if (typeof item === "string") return;
+    if (item.type !== "link") return item.children.forEach(collect);
+    const { page, anchor: anchor2, asset } = item.to;
+    for (const [kind, name] of [
+      ["page", page],
+      ["anchor", anchor2],
+      ["asset", asset],
+    ])
+      if (name !== void 0)
+        found.refs.push({ kind, value: name, beside: { page }, path: path2, node });
+  };
+  for (const block of blocks)
+    (block.type === "list" ? block.items.flat() : block.children).forEach(collect);
 }
 var below = (value, up) => ({ value, depth: (up?.depth ?? 0) + 1, up });
-function tooDeep(value, up, path, report) {
+function tooDeep(value, up, path2, report) {
   if (typeof value !== "object" || value === null) return false;
   let message = "";
   if ((up?.depth ?? 0) >= A2UI_MAX_DEPTH)
     message = `nested more than ${A2UI_MAX_DEPTH} levels deep; nothing below was checked`;
   for (let at = up; at && !message; at = at.up) if (at.value === value) message = "contains itself";
-  if (message) report({ path, code: "too-deep", message });
+  if (message) report({ path: path2, code: "too-deep", message });
   return Boolean(message);
 }
-function warnDeprecated(name, schema, path, warn) {
+function warnDeprecated(name, schema, path2, warn) {
   const note = (schema.description ?? "").replace(/^Deprecated\s*[—-]\s*/i, "").trim();
   warn({
-    path,
+    path: path2,
     code: "deprecated-prop",
     message: `"${name}" is deprecated${note ? ` \u2014 ${note}` : ""}`,
   });
 }
-function tryAlternative(value, alt, path, outer, up) {
+function tryAlternative(value, alt, path2, outer, up) {
   const errors = [];
   const warnings = [];
   const found = { ids: [], refs: [] };
@@ -304,23 +675,23 @@ function tryAlternative(value, alt, path, outer, up) {
     errors,
     warnings,
   };
-  checkValue(value, alt, path, sink, up);
+  checkValue(value, alt, path2, sink, up);
   return { alt, found, errors, warnings };
 }
 function tagMismatch(value, alt) {
-  if (!isRecord2(value) || !alt.properties) return false;
+  if (!isRecord3(value) || !alt.properties) return false;
   return (alt.requiredProperties ?? []).some((name) => {
     const tag = alt.properties?.[name]?.enum;
     return tag?.length === 1 && value[name] !== tag[0];
   });
 }
 var sameContainer = (value, alt) =>
-  (Array.isArray(value) && alt.type === "array") || (isRecord2(value) && alt.type === "object");
-function noMatchErrors(value, alternatives, trials, path) {
+  (Array.isArray(value) && alt.type === "array") || (isRecord3(value) && alt.type === "object");
+function noMatchErrors(value, alternatives, trials, path2) {
   const expected = `expected ${describeShapes(alternatives)}`;
   const generic = [
     {
-      path,
+      path: path2,
       node: "",
       code: "invalid-value",
       message: `${expected}; got ${Array.isArray(value) ? "array" : typeof value}`,
@@ -352,20 +723,26 @@ function noMatchErrors(value, alternatives, trials, path) {
 function namedBeside(schemas, values2) {
   const named = (kind) => {
     const name = Object.keys(schemas).find((key) => schemas[key]?.refersTo === kind);
-    return name === void 0 ? void 0 : own(values2, name);
+    return name === void 0 ? void 0 : own2(values2, name);
   };
   return { page: named("page"), table: named("table") };
 }
-function checkValue(value, schema, path, sink, up) {
+function checkValue(value, schema, path2, sink, up) {
   const { report, warn, errors, warnings, catalog, found } = sink;
-  if (tooDeep(value, up, path, report)) return;
+  if (tooDeep(value, up, path2, report)) return;
   if (schema.refersTo && typeof value === "string") {
-    found.refs.push({ kind: schema.refersTo, value, beside: sink.beside, path, node: sink.node });
+    found.refs.push({
+      kind: schema.refersTo,
+      value,
+      beside: sink.beside,
+      path: path2,
+      node: sink.node,
+    });
   }
   if (schema.enum) {
     if (!schema.enum.includes(value)) {
       report({
-        path,
+        path: path2,
         code: "invalid-value",
         message: `must be one of ${schema.enum.map((e) => JSON.stringify(e)).join(", ")}; got ${show(value)}`,
       });
@@ -376,10 +753,10 @@ function checkValue(value, schema, path, sink, up) {
     const tagged = schema.anyOf.filter((alt) => !tagMismatch(value, alt));
     const trials = [];
     for (const alt of tagged) {
-      const trial = tryAlternative(value, alt, path, sink, up);
+      const trial = tryAlternative(value, alt, path2, sink, up);
       trials.push(trial);
       if (trial.errors.length) continue;
-      if (alt.deprecated) warnDeprecated(path.slice(path.lastIndexOf(".") + 1), alt, path, warn);
+      if (alt.deprecated) warnDeprecated(path2.slice(path2.lastIndexOf(".") + 1), alt, path2, warn);
       for (const w of trial.warnings) {
         if (w.node) warnings.push(w);
         else warn(w);
@@ -388,7 +765,7 @@ function checkValue(value, schema, path, sink, up) {
       for (const ref of trial.found.refs) found.refs.push(ref);
       return;
     }
-    for (const e of noMatchErrors(value, schema.anyOf, trials, path)) {
+    for (const e of noMatchErrors(value, schema.anyOf, trials, path2)) {
       if (e.node) errors.push(e);
       else report(e);
     }
@@ -397,7 +774,7 @@ function checkValue(value, schema, path, sink, up) {
   const t = schema.type;
   const bad = (expected) =>
     report({
-      path,
+      path: path2,
       code: "invalid-value",
       message: `expected ${expected}; got ${value === null ? "null" : Array.isArray(value) ? "array" : typeof value}`,
     });
@@ -405,7 +782,10 @@ function checkValue(value, schema, path, sink, up) {
     case "string":
     case "text":
       if (typeof value !== "string") bad("a string");
-      else if (
+      else if (schema.format === "site-markdown-1") {
+        checkLength(value, schema.maxLength, path2, report);
+        checkRichText(value, path2, sink, report);
+      } else if (
         (schema.pattern && !new RegExp(schema.pattern, "u").test(value)) ||
         (schema.format === "https-url" && !isA2uiHttpsUrl(value))
       ) {
@@ -414,19 +794,21 @@ function checkValue(value, schema, path, sink, up) {
             ? "must be a full https:// address, without credentials, a port or spaces"
             : schema.pattern === A2UI_VISIBLE_TEXT_PATTERN
               ? "needs text a reader can see"
-              : `must match ${schema.pattern}`;
+              : schema.pattern === A2UI_LANGUAGE_TAG_PATTERN
+                ? 'needs a language tag such as "en" or "pt-BR"'
+                : `must match ${schema.pattern}`;
         report({
-          path,
+          path: path2,
           code: "invalid-value",
           message: `${wanted}; got ${JSON.stringify(value)}`,
         });
-      } else checkLength(value, schema.maxLength, path, report);
+      } else checkLength(value, schema.maxLength, path2, report);
       break;
     case "number":
       if (typeof value !== "number" || !Number.isFinite(value)) bad("a number");
       else if (value < (schema.minimum ?? -Infinity) || value > (schema.maximum ?? Infinity)) {
         report({
-          path,
+          path: path2,
           code: "invalid-value",
           message: `must be${rangeText(schema)}; got ${value}`,
         });
@@ -447,19 +829,19 @@ function checkValue(value, schema, path, sink, up) {
       if (value.length < minItems || value.length > maxItems) {
         const count = minItems === maxItems ? minItems : `${minItems} to ${maxItems}`;
         report({
-          path,
+          path: path2,
           code: "invalid-value",
           message: `expected ${count} items; got ${value.length}`,
         });
       }
       if (items)
         value.forEach((item, i) =>
-          checkValue(item, items, `${path}[${i}]`, sink, below(value, up)),
+          checkValue(item, items, `${path2}[${i}]`, sink, below(value, up)),
         );
       break;
     }
     case "object": {
-      if (!isRecord2(value)) {
+      if (!isRecord3(value)) {
         bad("an object");
         break;
       }
@@ -468,8 +850,8 @@ function checkValue(value, schema, path, sink, up) {
       const fields = { ...sink, beside: namedBeside(properties ?? {}, value) };
       for (const [key, item] of Object.entries(value)) {
         if (item === void 0) continue;
-        const sub = own(properties ?? {}, key);
-        const keyPath = `${path}.${key}`;
+        const sub = own2(properties ?? {}, key);
+        const keyPath = `${path2}.${key}`;
         if (sub) {
           if (sub.deprecated) warnDeprecated(key, sub, keyPath, warn);
           checkValue(item, sub, keyPath, fields, below(value, up));
@@ -486,7 +868,7 @@ function checkValue(value, schema, path, sink, up) {
       for (const req of schema.requiredProperties || []) {
         if (value[req] === void 0) {
           report({
-            path: `${path}.${req}`,
+            path: `${path2}.${req}`,
             code: "invalid-value",
             message: `"${req}" is required`,
           });
@@ -498,7 +880,7 @@ function checkValue(value, schema, path, sink, up) {
       const items = Array.isArray(value) ? value : [value];
       const around = Array.isArray(value) ? below(value, up) : up;
       items.forEach((item, i) => {
-        const p = Array.isArray(value) ? `${path}[${i}]` : path;
+        const p = Array.isArray(value) ? `${path2}[${i}]` : path2;
         if (typeof item === "string" || typeof item === "number") return;
         if (isA2uiElement(item))
           return checkNode(item, p, errors, warnings, catalog, found, around);
@@ -514,10 +896,10 @@ function checkValue(value, schema, path, sink, up) {
       break;
   }
 }
-function checkAction(value, path, report) {
-  if (!isRecord2(value) || typeof value.name !== "string" || !value.name.trim()) {
+function checkAction(value, path2, report) {
+  if (!isRecord3(value) || typeof value.name !== "string" || !value.name.trim()) {
     report({
-      path,
+      path: path2,
       code: "invalid-action",
       message: 'an action is { "name": "<host verb>", "payload"?: <json> }',
     });
@@ -525,13 +907,13 @@ function checkAction(value, path, report) {
   }
   return true;
 }
-function checkPlace(type, { parent, accepts: accepts2, slot }, path, catalog, report) {
-  const parents = own(catalog, type)?.parents;
+function checkPlace(type, { parent, accepts: accepts2, slot }, path2, catalog, report) {
+  const parents = own2(catalog, type)?.parents;
   if ((!accepts2 || accepts2.includes(type)) && (!parents || parents.includes(parent))) return;
   const what = type === A2UI_TEXT_CHILD ? "plain text" : `"${type}"`;
   const where = slot ? `the "${slot}" slot of "${parent}"` : `"${parent}"`;
   report({
-    path,
+    path: path2,
     code: slot ? "slot-violation" : "parent-violation",
     message:
       `${what} may not sit in ${where}` +
@@ -539,12 +921,12 @@ function checkPlace(type, { parent, accepts: accepts2, slot }, path, catalog, re
       (parents ? `; "${type}" sits in: ${parents.join(", ") || "the root only"}` : ""),
   });
 }
-function checkSlot(value, slot, path, place, sink, up) {
+function checkSlot(value, slot, path2, place, sink, up) {
   const { report, errors, warnings, catalog, found } = sink;
   const items = Array.isArray(value) ? value : [value];
   if (slot.max !== void 0 && items.length > slot.max) {
     report({
-      path,
+      path: path2,
       code: "too-many-in-slot",
       message: `the "${place.slot}" slot of "${place.parent}" takes at most ${slot.max}; got ${items.length}`,
     });
@@ -552,7 +934,7 @@ function checkSlot(value, slot, path, place, sink, up) {
   items.forEach((item, i) =>
     checkNode(
       item,
-      Array.isArray(value) ? `${path}[${i}]` : path,
+      Array.isArray(value) ? `${path2}[${i}]` : path2,
       errors,
       warnings,
       catalog,
@@ -562,30 +944,32 @@ function checkSlot(value, slot, path, place, sink, up) {
     ),
   );
 }
-function checkNode(node, path, errors, warnings, catalog, found, up, place) {
-  const report = (e) => errors.push({ ...e, node: path });
-  const warn = (e) => warnings.push({ ...e, node: path });
+var FRAME_ROLES = ["banner", "navigation", "main", "contentinfo"];
+function checkNode(node, path2, errors, warnings, catalog, found, up, place) {
+  const report = (e) => errors.push({ ...e, node: path2 });
+  const warn = (e) => warnings.push({ ...e, node: path2 });
   if (typeof node === "string") {
     if (!place) return;
-    checkPlace(A2UI_TEXT_CHILD, place, path, catalog, report);
-    checkLength(node, place.maxLength, path, report);
+    checkPlace(A2UI_TEXT_CHILD, place, path2, catalog, report);
+    checkLength(node, place.maxLength, path2, report);
     return;
   }
-  if (tooDeep(node, up, path, report)) return;
+  if (tooDeep(node, up, path2, report)) return;
   const inside = below(node, up);
   if (!isA2uiElement(node)) {
     report({
-      path,
+      path: path2,
       code: "invalid-node",
       message: 'a node is a string or { "type": "<catalog type>", \u2026 }',
     });
     return;
   }
-  if (typeof node.id === "string") found.ids.push({ id: node.id, path: `${path}.id`, node: path });
-  const entry = own(catalog, node.type);
+  if (typeof node.id === "string")
+    found.ids.push({ id: node.id, path: `${path2}.id`, node: path2 });
+  const entry = own2(catalog, node.type);
   if (!entry) {
     report({
-      path: `${path}.type`,
+      path: `${path2}.type`,
       code: "unknown-type",
       message: `"${node.type}" is not in the catalog (run \`brand-ui a2ui catalog\`)`,
     });
@@ -593,27 +977,27 @@ function checkNode(node, path, errors, warnings, catalog, found, up, place) {
   }
   if (entry.status === "deprecated") {
     warn({
-      path: `${path}.type`,
+      path: `${path2}.type`,
       code: "deprecated-type",
       message: `"${node.type}" is deprecated${entry.replacedBy ? ` \u2014 use "${entry.replacedBy}"` : ""}`,
     });
   }
-  if (place) checkPlace(node.type, place, path, catalog, report);
+  if (place) checkPlace(node.type, place, path2, catalog, report);
   for (const key of Object.keys(node)) {
     if (!ELEMENT_KEYS.has(key)) {
       report({
-        path: `${path}.${key}`,
+        path: `${path2}.${key}`,
         code: "invalid-node",
         message: `unknown key "${key}" \u2014 a node has type, id, props, children, on`,
       });
     }
   }
   if (node.id !== void 0 && typeof node.id !== "string") {
-    report({ path: `${path}.id`, code: "invalid-value", message: "id must be a string" });
-  } else if (node.id !== void 0) checkLength(node.id, entry.idMaxLength, `${path}.id`, report);
+    report({ path: `${path2}.id`, code: "invalid-value", message: "id must be a string" });
+  } else if (node.id !== void 0) checkLength(node.id, entry.idMaxLength, `${path2}.id`, report);
   const props = node.props;
-  if (props !== void 0 && !isRecord2(props)) {
-    report({ path: `${path}.props`, code: "invalid-value", message: "props must be an object" });
+  if (props !== void 0 && !isRecord3(props)) {
+    report({ path: `${path2}.props`, code: "invalid-value", message: "props must be an object" });
   } else {
     const allowed =
       entry.builtin || entry.commonProps === false
@@ -623,60 +1007,77 @@ function checkNode(node, path, errors, warnings, catalog, found, up, place) {
     for (const [name, schema] of [...Object.entries(entry.props), ...Object.entries(slots)]) {
       if (schema.required && (props === void 0 || props[name] === void 0)) {
         report({
-          path: `${path}.props.${name}`,
+          path: `${path2}.props.${name}`,
           code: "missing-prop",
           message: `"${node.type}" requires "${name}"`,
         });
       }
     }
-    if (entry.binding) checkBinding(node.type, entry.binding, props ?? {}, path, report);
+    for (const [name, { requiredUnless: unless }] of Object.entries(entry.props)) {
+      if (unless === void 0 || props?.[name] !== void 0 || props?.[unless] === true) continue;
+      report({
+        path: `${path2}.props.${name}`,
+        code: "missing-prop",
+        message: `"${node.type}" requires "${name}", unless "${unless}" is true`,
+      });
+    }
+    if (entry.binding) checkBinding(node.type, entry.binding, props ?? {}, path2, report);
     if (props) {
       const beside = namedBeside(entry.props, props);
-      const sink = { report, warn, errors, warnings, catalog, node: path, found, beside };
+      const sink = { report, warn, errors, warnings, catalog, node: path2, found, beside };
       for (const [name, value] of Object.entries(props)) {
-        const slot = own(slots, name);
+        const slot = own2(slots, name);
         if (slot) {
           if (value === void 0) continue;
           checkSlot(
             value,
             slot,
-            `${path}.props.${name}`,
+            `${path2}.props.${name}`,
             { parent: node.type, accepts: slot.accepts, slot: name, maxLength: slot.maxLength },
             sink,
             inside,
           );
           continue;
         }
-        const schema = own(allowed, name);
+        const schema = own2(allowed, name);
         if (!schema) {
           report({
-            path: `${path}.props.${name}`,
+            path: `${path2}.props.${name}`,
             code: "unknown-prop",
             message: `"${name}" is not a prop of "${node.type}" (allowed: ${[...Object.keys(allowed), ...Object.keys(slots)].join(", ") || "none"})`,
           });
           continue;
         }
-        if (schema.deprecated) warnDeprecated(name, schema, `${path}.props.${name}`, warn);
-        checkValue(value, schema, `${path}.props.${name}`, sink, inside);
+        if (schema.deprecated) warnDeprecated(name, schema, `${path2}.props.${name}`, warn);
+        if (name === "role" && typeof value === "string") {
+          const landmark = value.split(/\s+/).find((role) => FRAME_ROLES.includes(role));
+          if (landmark !== void 0)
+            warn({
+              path: `${path2}.props.role`,
+              code: "stray-landmark",
+              message: `"${landmark}" is a landmark of the whole document: leave it to the frame around the content`,
+            });
+        }
+        checkValue(value, schema, `${path2}.props.${name}`, sink, inside);
       }
     }
   }
   if (node.children !== void 0) {
     if (!entry.children) {
       report({
-        path: `${path}.children`,
+        path: `${path2}.children`,
         code: "children-not-allowed",
         message: `"${node.type}" does not take children`,
       });
     } else if (!Array.isArray(node.children)) {
       report({
-        path: `${path}.children`,
+        path: `${path2}.children`,
         code: "invalid-value",
         message: "children must be an array of nodes",
       });
     } else {
       node.children.forEach((child, i) =>
-        checkNode(child, `${path}.children[${i}]`, errors, warnings, catalog, found, inside, {
+        checkNode(child, `${path2}.children[${i}]`, errors, warnings, catalog, found, inside, {
           parent: node.type,
           accepts: entry.childTypes,
         }),
@@ -684,52 +1085,53 @@ function checkNode(node, path, errors, warnings, catalog, found, up, place) {
     }
   }
   if (node.on !== void 0) {
-    if (!isRecord2(node.on)) {
-      report({ path: `${path}.on`, code: "invalid-value", message: "on must be an object" });
+    if (!isRecord3(node.on)) {
+      report({ path: `${path2}.on`, code: "invalid-value", message: "on must be an object" });
     } else {
       for (const [event, action] of Object.entries(node.on)) {
-        if (!own(entry.events, event)) {
+        if (!own2(entry.events, event)) {
           report({
-            path: `${path}.on.${event}`,
+            path: `${path2}.on.${event}`,
             code: "unknown-event",
             message: `"${node.type}" has no "${event}" event (${Object.keys(entry.events).join(", ") || "none"})`,
           });
           continue;
         }
-        checkAction(action, `${path}.on.${event}`, report);
+        checkAction(action, `${path2}.on.${event}`, report);
       }
     }
   }
 }
 function checkIds({ ids }, errors) {
   const first = /* @__PURE__ */ new Map();
-  for (const { id, path, node } of ids) {
+  for (const { id, path: path2, node } of ids) {
     const before = first.get(id);
     if (before === void 0) {
       first.set(id, node);
       continue;
     }
     const message = `${show(id)} is already the id of ${before}`;
-    errors.push({ path, node, code: "duplicate-id", message });
+    errors.push({ path: path2, node, code: "duplicate-id", message });
   }
 }
 function checkReferences({ ids, refs }, context, errors) {
   const refused = new Set(errors.map((e) => e.path));
   const pages = new Map(context.pages.map((page) => [page.id, page]));
   const here = new Set(ids.map(({ id }) => id));
-  for (const { kind, value, beside, path, node } of refs) {
+  for (const { kind, value, beside, path: path2, node } of refs) {
     const { page, table } = beside;
-    if (refused.has(path)) continue;
+    if (refused.has(path2)) continue;
     const name = show(value);
-    const missing = (message) => errors.push({ path, node, code: `unknown-${kind}`, message });
+    const missing = (message) =>
+      errors.push({ path: path2, node, code: `unknown-${kind}`, message });
     if (kind === "page") {
       if (!pages.has(value)) missing(`the site has no page ${name}`);
     } else if (kind === "asset") {
-      if (!own(context.assets, value)) missing(`there is no asset ${name}`);
+      if (!own2(context.assets, value)) missing(`there is no asset ${name}`);
     } else if (kind === "table") {
-      if (!own(context.tables ?? {}, value)) missing(`there is no table ${name}`);
+      if (!own2(context.tables ?? {}, value)) missing(`there is no table ${name}`);
     } else if (kind === "view") {
-      const target = typeof table === "string" ? own(context.tables ?? {}, table) : void 0;
+      const target = typeof table === "string" ? own2(context.tables ?? {}, table) : void 0;
       if (table === void 0 || (target && !target.views?.includes(value)))
         missing(
           table === void 0
@@ -785,7 +1187,7 @@ function validateA2uiSurface(input, catalog, { context } = {}) {
   const errors = [];
   const warnings = [];
   const report = (e) => errors.push({ ...e, node: "root" });
-  if (!isRecord2(input)) {
+  if (!isRecord3(input)) {
     return {
       ok: false,
       spec: null,
@@ -829,7 +1231,7 @@ function validateA2uiSurface(input, catalog, { context } = {}) {
     report({ path: "root", code: "invalid-root", message: "root is required" });
   } else {
     const rootType = isA2uiElement(input.root) ? input.root.type : null;
-    const known = rootType === null || own(catalog, rootType);
+    const known = rootType === null || own2(catalog, rootType);
     if (roots && known && !(rootType !== null && roots.includes(rootType))) {
       report({
         path: "root",
@@ -843,6 +1245,7 @@ function validateA2uiSurface(input, catalog, { context } = {}) {
   }
   if (roots) checkIds(found, errors);
   if (context) checkReferences(found, context, errors);
+  if (!errors.some((e) => e.code === "too-deep")) warnings.push(...pageFindings(input, catalog));
   const references = status(Boolean(context));
   const spec = input;
   return errors.length
@@ -1007,6 +1410,19 @@ function slotSchema(slot, parent, catalog) {
     ],
   };
 }
+var requiredUnlessKeywords = (props) =>
+  Object.entries(props).flatMap(([name, { requiredUnless: unless }]) =>
+    unless === void 0
+      ? []
+      : [
+          {
+            anyOf: [
+              { required: [name] },
+              { required: [unless], properties: { [unless]: { const: true } } },
+            ],
+          },
+        ],
+  );
 function elementSchema(type, entry, catalog) {
   const props =
     entry.builtin || entry.commonProps === false
@@ -1016,8 +1432,14 @@ function elementSchema(type, entry, catalog) {
   const required = [...Object.entries(entry.props), ...Object.entries(slots)]
     .filter(([, p]) => p.required)
     .map(([name]) => name);
+  const between = [
+    ...(bindingKeywords(entry.binding).allOf ?? []),
+    ...requiredUnlessKeywords(entry.props),
+  ];
   const needsProps =
-    required.length > 0 || entry.binding?.required?.some((path) => !path.includes("."));
+    required.length > 0 ||
+    Object.values(entry.props).some((p) => p.requiredUnless !== void 0) ||
+    entry.binding?.required?.some((path2) => !path2.includes("."));
   const properties = {
     type: { const: type },
     id: {
@@ -1031,7 +1453,7 @@ function elementSchema(type, entry, catalog) {
         ...Object.entries(slots).map(([n, s]) => [n, slotSchema(s, type, catalog)]),
       ]),
       ...(required.length ? { required } : {}),
-      ...bindingKeywords(entry.binding),
+      ...(between.length ? { allOf: between } : {}),
       additionalProperties: false,
     },
     on: {
@@ -1094,7 +1516,9 @@ function buildA2uiSurfaceSchema(catalog, meta = {}) {
       },
       title: {
         type: "string",
-        description: "Accessible name of the surface region.",
+        description: roots?.some((type) => catalog[type].page)
+          ? "The title of the page, for its tab and for search results. Every page should have one."
+          : "Accessible name of the surface region.",
         ...(titleMaxLength !== void 0 ? { maxLength: titleMaxLength } : {}),
       },
       root: roots ? nodeOf(roots.sort(), catalog) : { $ref: "#/$defs/node" },
@@ -1126,7 +1550,7 @@ function isProfileVersionStepEnough({ versionStep: versionStep2, requiredStep })
   return versionStep2 !== "backward" && STEPS.indexOf(versionStep2) >= STEPS.indexOf(requiredStep);
 }
 var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-var own2 = (table, key) => (Object.hasOwn(table, key) ? table[key] : void 0);
+var own3 = (table, key) => (Object.hasOwn(table, key) ? table[key] : void 0);
 var union = (...lists) => new Set(lists.flatMap((list) => [...list]));
 var q = (value) => JSON.stringify(value);
 var aKind = (kind) => `${/^a/.test(kind) ? "an" : "a"} ${kind}`;
@@ -1428,7 +1852,10 @@ function propsOf(entry) {
       ...slots.map(([name, slot]) => [name, { slot }]),
     ]),
     required: new Set(
-      [...Object.entries(entry.props), ...slots].filter(([, s]) => s.required).map(([n]) => n),
+      // With a condition counts as required: an old tree may meet neither half.
+      [...Object.entries(entry.props), ...slots]
+        .filter(([, s]) => s.required || ("requiredUnless" in s && s.requiredUnless))
+        .map(([n]) => n),
     ),
     owners: ownersIn(entry.props),
   };
@@ -1507,11 +1934,11 @@ function compareMembers(a, b, prefix, out) {
 var BINDING_KEYS = /* @__PURE__ */ new Set(["rows", "columns", "fields", "required"]);
 var targetsOf = (rule) =>
   new Set(rule ? [rule.rows, ...(rule.columns !== void 0 ? [rule.columns] : [])] : []);
-function alwaysRequired(entry, members, path) {
-  const [name, field] = path.split(".");
+function alwaysRequired(entry, members, path2) {
+  const [name, field] = path2.split(".");
   if (field === void 0) return members.required.has(name);
   if (!members.known[name]) return true;
-  const around = own2(entry.props, name);
+  const around = own3(entry.props, name);
   return Boolean(
     around?.type === "object" &&
     !around.enum &&
@@ -1597,13 +2024,16 @@ var TYPE_KEYS = /* @__PURE__ */ new Set([
   "idMaxLength",
   "titleMaxLength",
   "stamp",
+  // Both only lead to warnings: the same trees validate.
+  "page",
+  "headings",
 ]);
 function welcome(catalog, parent, accepted) {
   return new Set(
     [A2UI_TEXT_CHILD, ...Object.keys(catalog)].filter(
       (type) =>
         (!accepted || accepted.includes(type)) &&
-        (own2(catalog, type)?.parents?.includes(parent) ?? true),
+        (own3(catalog, type)?.parents?.includes(parent) ?? true),
     ),
   );
 }
@@ -1674,7 +2104,7 @@ function compareType(type, catalogs, out) {
   else if (b.children)
     out.push({ kind: "children-added", step: "minor", message: "now takes children" });
   for (const value of union(Object.keys(a.events), Object.keys(b.events))) {
-    const [x2, y2] = [own2(a.events, value), own2(b.events, value)];
+    const [x2, y2] = [own3(a.events, value), own3(b.events, value)];
     if (x2 && !y2)
       out.push({
         kind: "event-removed",
@@ -1771,7 +2201,7 @@ function diffA2uiProfiles(from, to) {
   compareSurface(catalogs, surface);
   add(surface);
   for (const type of [...union(Object.keys(from.components), Object.keys(to.components))].sort()) {
-    const before = own2(from.components, type);
+    const before = own3(from.components, type);
     if (!Object.hasOwn(to.components, type)) {
       const { replacedBy } = before ?? {};
       const message = `no longer in the profile${replacedBy ? `; use ${q(replacedBy)}` : ""}`;
@@ -1802,8 +2232,66 @@ function diffA2uiProfiles(from, to) {
 // fresh-profile:packages/ai/src/a2ui/core/site-safe.generated.ts
 var SITE_SAFE_PROFILE = {
   profile: "site-safe",
-  profileVersion: "1.2.0",
+  profileVersion: "1.1.0",
   components: {
+    Alert: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary:
+        "A callout: a short note that stands out from the text, with an icon and a colour for its tone.",
+      rendering: "server",
+      props: {
+        title: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 120,
+          description: "A few words that say what the note is about. Not a heading of the page.",
+        },
+        variant: {
+          type: "string",
+          enum: ["info", "success", "warning", "destructive"],
+          default: "info",
+          description:
+            'The tone. "destructive" is for what can cost the reader data, money or access.',
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: true,
+      parents: ["Page", "Section", "Grid", "Stack"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Point out one thing a reader must not miss: a condition, a deadline, a risk.",
+        avoid: [
+          "Several callouts in a row",
+          "A callout as decoration, or for the main message of a section",
+        ],
+        rules: [
+          "Give it a `title`, a RichText, or both.",
+          'Pick the `variant` by meaning. A reader gets it from the icon and its name too, so do not write "Warning:" in the title.',
+        ],
+        example: {
+          type: "Alert",
+          props: {
+            variant: "warning",
+            title: "Prices change on 1 March",
+          },
+          children: [
+            {
+              type: "RichText",
+              props: {
+                subset: "site-markdown-1",
+                text: "Plans that start before then keep their price for a year.",
+              },
+            },
+          ],
+        },
+      },
+      childTypes: ["RichText", "SiteLink"],
+    },
     AssetFrame: {
       status: "approved",
       phase: "mvp",
@@ -1853,7 +2341,7 @@ var SITE_SAFE_PROFILE = {
         },
       },
       children: true,
-      parents: ["Page"],
+      parents: ["Page", "Section", "Grid", "Stack", "Card", "Hero"],
       idMaxLength: 128,
       events: {},
       guidance: {
@@ -1904,7 +2392,7 @@ var SITE_SAFE_PROFILE = {
           ],
         },
       },
-      childTypes: ["AutoChart"],
+      childTypes: ["AutoChart", "Image"],
     },
     AutoChart: {
       status: "approved",
@@ -2089,6 +2577,30 @@ var SITE_SAFE_PROFILE = {
                       },
                       label: {
                         type: "text",
+                      },
+                      tone: {
+                        type: "string",
+                        enum: [
+                          "negative",
+                          "neutral",
+                          "positive",
+                          "series-1",
+                          "series-10",
+                          "series-11",
+                          "series-12",
+                          "series-2",
+                          "series-3",
+                          "series-4",
+                          "series-5",
+                          "series-6",
+                          "series-7",
+                          "series-8",
+                          "series-9",
+                        ],
+                      },
+                      fillStyle: {
+                        type: "string",
+                        enum: ["hatch", "solid"],
                       },
                       axis: {
                         type: "string",
@@ -3889,6 +4401,31 @@ var SITE_SAFE_PROFILE = {
               },
               requiredProperties: ["gestures"],
             },
+            highlight: {
+              type: "object",
+              properties: {
+                series: {
+                  type: "array",
+                  items: {
+                    type: "text",
+                  },
+                },
+                categories: {
+                  type: "array",
+                  items: {
+                    type: "any",
+                    anyOf: [
+                      {
+                        type: "text",
+                      },
+                      {
+                        type: "number",
+                      },
+                    ],
+                  },
+                },
+              },
+            },
             divergingCenter: {
               type: "text",
             },
@@ -5388,7 +5925,7 @@ var SITE_SAFE_PROFILE = {
       commonProps: false,
       slots: {},
       children: false,
-      parents: ["Page", "AssetFrame"],
+      parents: ["Page", "Section", "AssetFrame", "Grid", "Stack", "Card"],
       idMaxLength: 128,
       events: {},
       guidance: {
@@ -5429,6 +5966,583 @@ var SITE_SAFE_PROFILE = {
         },
       },
     },
+    Card: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary: "A raised box around one subject, usually one of several in a Grid.",
+      rendering: "server",
+      props: {
+        description: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 300,
+          description: "One or two quiet sentences under the title.",
+        },
+        level: {
+          enum: [2, 3, 4, 5, 6],
+          default: 3,
+          description:
+            "The level of the `title` in the outline of the page. It does not change how it looks.",
+          type: "number",
+        },
+        title: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 120,
+          description: "The heading of the card.",
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: true,
+      parents: ["Section", "Grid", "Stack"],
+      headings: [
+        {
+          from: "title",
+          level: "level",
+        },
+      ],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Set subjects of equal weight beside each other, such as plans, teams or offers.",
+        avoid: ["A card around a whole section", "A single card where a Section is enough"],
+        rules: [
+          "Cards in one Grid have the same parts in the same order.",
+          "`level` 3 is right in a Section with a `title`; under a level-3 heading it is 4.",
+          "The card itself is no link: end it with a SiteLink that says where it goes.",
+        ],
+        example: {
+          type: "Card",
+          props: {
+            title: "Team",
+            description: "For up to ten people.",
+          },
+          children: [
+            {
+              type: "RichText",
+              props: {
+                subset: "site-markdown-1",
+                text: "Everything in Free, and a shared history.",
+              },
+            },
+            {
+              type: "SiteLink",
+              props: {
+                to: {
+                  page: "team",
+                },
+                label: "About the team plan",
+              },
+            },
+          ],
+        },
+      },
+      childTypes: ["AssetFrame", "AutoChart", "Image", "RichText", "SiteLink", "Text"],
+    },
+    CTASection: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-marketing",
+      summary:
+        "A panel in the theme's primary colour with a heading, a sentence and up to two links: what to do next.",
+      rendering: "server",
+      props: {
+        description: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 500,
+          description: "One or two sentences under the heading.",
+        },
+        title: {
+          type: "text",
+          required: true,
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 160,
+          description: "The heading.",
+        },
+      },
+      commonProps: false,
+      slots: {
+        actions: {
+          accepts: ["SiteLink"],
+          max: 2,
+          description: "Links under the text.",
+        },
+      },
+      children: false,
+      parents: ["Section"],
+      headings: [
+        {
+          from: "title",
+          level: 2,
+        },
+      ],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Close a page with the one thing the reader should do next.",
+        avoid: [
+          "More than one on a page",
+          'A `Section` with a "brand" tone around it',
+          "Invented urgency",
+        ],
+        rules: [
+          "Put it in a `Section` of its own without a `title`: it has its own level-2 heading.",
+          'Make its main link a "secondary" button: a "default" one has the colour of the panel.',
+        ],
+        example: {
+          type: "CTASection",
+          props: {
+            title: "Start with a free month",
+            description: "No card needed.",
+            actions: {
+              type: "SiteLink",
+              props: {
+                to: {
+                  page: "sign-up",
+                },
+                label: "Start free",
+                variant: "secondary",
+              },
+            },
+          },
+        },
+      },
+    },
+    FeatureGrid: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-marketing",
+      summary:
+        "A grid of short points, each with a title, a sentence and an optional icon. One column on a phone.",
+      rendering: "server",
+      props: {
+        columns: {
+          type: "number",
+          enum: [2, 3, 4],
+          description: "The most columns on a wide screen.",
+        },
+        features: {
+          type: "array",
+          required: true,
+          minItems: 1,
+          maxItems: 12,
+          description: "The points, in reading order.",
+          items: {
+            type: "object",
+            properties: {
+              title: {
+                type: "text",
+                pattern:
+                  "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                maxLength: 80,
+              },
+              description: {
+                type: "text",
+                pattern:
+                  "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                maxLength: 300,
+              },
+              icon: {
+                type: "string",
+                enum: [
+                  "bell",
+                  "book-open",
+                  "calendar",
+                  "chart-column",
+                  "check",
+                  "clock",
+                  "cloud",
+                  "code",
+                  "credit-card",
+                  "database",
+                  "file-text",
+                  "globe",
+                  "layers",
+                  "lightbulb",
+                  "lock",
+                  "mail",
+                  "map-pin",
+                  "package",
+                  "search",
+                  "settings",
+                  "shield-check",
+                  "trending-up",
+                  "users",
+                  "zap",
+                ],
+                description: "A decorative icon above the title, by name.",
+              },
+            },
+            requiredProperties: ["title", "description"],
+          },
+        },
+        ruled: {
+          type: "boolean",
+          description: "Draw dashed lines between the points instead of a gap.",
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Section"],
+      headings: [
+        {
+          from: "features[].title",
+          level: 3,
+        },
+      ],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Show two to six parallel points, such as what a product does.",
+        avoid: [
+          "Steps in an order, which a list in a `RichText` shows better",
+          "A point that needs more than two sentences",
+        ],
+        rules: [
+          "Give the `Section` around it a `title`: the titles of the points are level-3 headings below it.",
+          "Pick `columns` so that the last row is full.",
+          "Give every point an icon or none.",
+        ],
+        example: {
+          type: "FeatureGrid",
+          props: {
+            columns: 2,
+            features: [
+              {
+                title: "Hourly forecasts",
+                description: "Every container gets a new arrival time each hour.",
+                icon: "clock",
+              },
+              {
+                title: "Alerts",
+                description: "Your team hears of a delay before the customer does.",
+                icon: "bell",
+              },
+            ],
+          },
+        },
+      },
+    },
+    Grid: {
+      status: "approved",
+      phase: "mvp",
+      builtin: true,
+      source: "builtin",
+      summary: "Blocks side by side in equal columns, and one below the other on a phone.",
+      rendering: "server",
+      props: {
+        columns: {
+          enum: [1, 2, 3, 4],
+          default: 2,
+          description: "The most columns. A narrow screen has one, a tablet two.",
+          type: "number",
+        },
+        gap: {
+          enum: ["sm", "md", "lg"],
+          default: "md",
+          description: "The space between the blocks.",
+          type: "string",
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: true,
+      parents: ["Page", "Section"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Set cards, images or charts beside each other, or text beside a picture.",
+        avoid: [
+          'Three or four columns in a Section of width "prose"',
+          "Columns to move a block to the right",
+        ],
+        rules: [
+          "Each child is one cell. Put a Stack in a cell that needs more than one block.",
+          "Blocks fill the rows in reading order, which is also their order on a phone.",
+          "Use as many columns as there are blocks, or a number that fills every row.",
+        ],
+        example: {
+          type: "Grid",
+          props: {
+            columns: 2,
+            gap: "lg",
+          },
+          children: [
+            {
+              type: "RichText",
+              props: {
+                subset: "site-markdown-1",
+                text: "Forecasts come from the position of the ship.",
+              },
+            },
+            {
+              type: "RichText",
+              props: {
+                subset: "site-markdown-1",
+                text: "They are new **every hour**.",
+              },
+            },
+          ],
+        },
+      },
+      childTypes: ["Alert", "AssetFrame", "AutoChart", "Card", "Image", "RichText", "Stack"],
+    },
+    Heading: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary: "A heading inside a section or between blocks.",
+      rendering: "server",
+      props: {
+        level: {
+          type: "number",
+          description:
+            "Its place in the outline of the page, which also sets its size: one more than the heading it belongs under.",
+          enum: [1, 2, 3, 4, 5, 6],
+          required: true,
+        },
+        text: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          required: true,
+          maxLength: 160,
+          description: "The heading.",
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Page", "Section", "Stack"],
+      headings: [
+        {
+          from: "text",
+          level: "level",
+        },
+      ],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Divide a long section into parts, or name the page with a level-1 heading.",
+        avoid: [
+          "A heading for the start of a section, which has a `title`",
+          "A level picked for its size",
+          "A heading with nothing under it",
+        ],
+        rules: [
+          "The `title` of a Section is level 2, so a heading inside one starts at level 3.",
+          "Use level 1 once, for the name of the page.",
+        ],
+        example: {
+          type: "Heading",
+          props: {
+            text: "What you pay for",
+            level: 2,
+          },
+        },
+      },
+    },
+    Hero: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-marketing",
+      summary:
+        "The opening of a page: the page's main heading, a sentence or two, up to two links and a picture beside them.",
+      rendering: "server",
+      props: {
+        description: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 500,
+          description: "One or two sentences under the heading.",
+        },
+        eyebrow: {
+          type: "text",
+          description: "A few words above the heading.",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 60,
+        },
+        title: {
+          type: "text",
+          required: true,
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 160,
+          description: "The main heading of the page.",
+        },
+      },
+      commonProps: false,
+      slots: {
+        actions: {
+          accepts: ["SiteLink"],
+          max: 2,
+          description: "Links under the text.",
+        },
+        media: {
+          accepts: ["Image", "AssetFrame"],
+          max: 1,
+          description:
+            "Beside the text, and below it on a narrow screen. Without it the text is centred.",
+        },
+      },
+      children: false,
+      parents: ["Page"],
+      headings: [
+        {
+          from: "title",
+          level: 1,
+        },
+      ],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Open a page that presents something, such as the home page.",
+        avoid: [
+          "A second hero on a page",
+          "A hero inside a section",
+          "A headline of general praise",
+        ],
+        rules: [
+          "Put it first on the page. Its title is the page's only level-1 heading.",
+          "Say in the title what the reader gets; leave the details to the sections below.",
+          'Make the main link a "default" button and the other one an "outline" button.',
+          "Put a chart in `media` inside an `AssetFrame`.",
+        ],
+        example: {
+          type: "Hero",
+          props: {
+            title: "Arrival times you can plan with",
+            description: "A forecast for every container, updated each hour.",
+            actions: [
+              {
+                type: "SiteLink",
+                props: {
+                  to: {
+                    page: "sign-up",
+                  },
+                  label: "Start free",
+                  variant: "default",
+                },
+              },
+              {
+                type: "SiteLink",
+                props: {
+                  to: {
+                    page: "pricing",
+                  },
+                  label: "See pricing",
+                  variant: "outline",
+                },
+              },
+            ],
+            media: {
+              type: "Image",
+              props: {
+                src: {
+                  asset: "ws/harbour",
+                },
+                alt: "Containers on a quay",
+                aspectRatio: 1.5,
+              },
+            },
+          },
+        },
+      },
+    },
+    Image: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary:
+        "One image of the site, in a box of a fixed shape that is there before the image loads.",
+      rendering: "server",
+      props: {
+        alt: {
+          type: "text",
+          required: false,
+          description:
+            "What the image shows, for a reader who cannot see it. Leave it out of a decorative image.",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          requiredUnless: "decorative",
+          maxLength: 500,
+        },
+        aspectRatio: {
+          type: "number",
+          description: "Width divided by height of the box, such as 1.5.",
+          required: true,
+          minimum: 0.1,
+          maximum: 10,
+        },
+        decorative: {
+          type: "boolean",
+          default: false,
+          description:
+            "The image says nothing the text does not say. A screen reader skips it, also when it has an `alt`.",
+        },
+        fit: {
+          type: "string",
+          enum: ["contain", "cover"],
+          default: "contain",
+          description:
+            '"contain" shows the whole image in the box. "cover" fills the box and may cut the edges off.',
+        },
+        src: {
+          type: "object",
+          description: "An image of the host application, by its asset id. Never an address.",
+          properties: {
+            asset: {
+              type: "string",
+              pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+              refersTo: "asset",
+            },
+          },
+          requiredProperties: ["asset"],
+          required: true,
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Page", "Section", "AssetFrame", "Grid", "Stack", "Card", "Hero"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Show a photo, a drawing or a screenshot that the site holds.",
+        avoid: [
+          "An image of text",
+          "A picture of a chart where an AutoChart can show the data",
+          'An `alt` that starts with "Image of"',
+        ],
+        rules: [
+          "`src` names an asset of the site. The address of an image somewhere else is refused.",
+          "Say in `alt` what the image shows, or set `decorative` to true when it adds nothing.",
+          "Give `aspectRatio` the shape of the image itself, and the page does not move while it loads.",
+          "Put a caption or a credit on an `AssetFrame` around the image.",
+        ],
+        example: {
+          type: "Image",
+          props: {
+            src: {
+              asset: "ws/team-photo",
+            },
+            alt: "The team at a whiteboard",
+            aspectRatio: 1.5,
+            fit: "cover",
+          },
+        },
+      },
+    },
     Page: {
       status: "approved",
       phase: "mvp",
@@ -5436,27 +6550,68 @@ var SITE_SAFE_PROFILE = {
       source: "builtin",
       summary: "One page of the site: its blocks, top to bottom.",
       rendering: "server",
-      props: {},
+      props: {
+        description: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 300,
+          description:
+            "One or two sentences on the page, for search results and link previews. Not shown on the page.",
+        },
+        image: {
+          type: "object",
+          description: "The image of a link preview, by its asset id. Not shown on the page.",
+          properties: {
+            asset: {
+              type: "string",
+              pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+              refersTo: "asset",
+            },
+          },
+          requiredProperties: ["asset"],
+        },
+        lang: {
+          type: "string",
+          pattern:
+            "^[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?$",
+          maxLength: 35,
+          description:
+            'The language of the text, as a BCP 47 tag: "en", "de", "pt-BR". Every page should have one.',
+        },
+        noindex: {
+          type: "boolean",
+          description:
+            "Ask search engines to leave the page out. Without it the host decides; a release that is not public stays out also with false.",
+        },
+      },
       commonProps: false,
       slots: {},
       children: true,
       parents: [],
+      page: true,
       idMaxLength: 128,
       titleMaxLength: 200,
       stamp: {
         profile: "site-safe",
-        profileVersion: "1.2.0",
+        profileVersion: "1.1.0",
       },
       events: {},
       guidance: {
         use: "The root of every stored page.",
         avoid: ["A page inside another page"],
         rules: [
-          "Takes no props: the page's name is the `title` beside `root`.",
+          "Give every page a name in the `title` beside `root`, and its language in `lang`.",
+          "Use one level-1 heading, and go down one heading level at a time. The validator warns about a second one and about a skipped level.",
+          "No block takes a `role`, `hidden` or `aria-hidden`: the landmarks are in the frame, and a block the reader should not get is left out.",
           "Use an element `id` once on a page.",
         ],
         example: {
           type: "Page",
+          props: {
+            lang: "en",
+            description: "Plans and prices for every team size.",
+          },
           children: [
             {
               type: "AssetFrame",
@@ -5468,7 +6623,974 @@ var SITE_SAFE_PROFILE = {
           ],
         },
       },
-      childTypes: ["AssetFrame", "AutoChart", "SiteLink"],
+      childTypes: [
+        "Alert",
+        "AssetFrame",
+        "AutoChart",
+        "Grid",
+        "Heading",
+        "Hero",
+        "Image",
+        "RichText",
+        "Section",
+        "SiteLink",
+        "Stack",
+        "Text",
+      ],
+    },
+    RichText: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ai",
+      summary:
+        "Paragraphs and lists with emphasis and links, written in a small closed subset of Markdown.",
+      rendering: "server",
+      props: {
+        subset: {
+          type: "string",
+          required: true,
+          description: "The rules the text is written in.",
+          enum: ["site-markdown-1"],
+        },
+        text: {
+          type: "text",
+          required: true,
+          description:
+            "Paragraphs with a blank line between them, *emphasis*, **strong**, lists with - or 1. and links: [text](page:<id>), [text](page:<id>#<anchor>), [text](asset:<id>), [text](https://\u2026), [text](mailto:<address>). No other markup and no HTML.",
+          format: "site-markdown-1",
+          pattern:
+            "^(?=[\\s\\S]*?[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0])(?![ \\t]*#{1,6}(?:[ \\t]|(?:[\\r\\n]|$))|[ \\t]*>|[ \\t]*(?:-{3,}|\\*{3,}|_{3,}|={3,})[ \\t]*(?:[\\r\\n]|$)|[ \\t]*\\[[^\\]\\r\\n]*\\]:|(?: {2}|\\t| \\t)[ \\t]*(?:[\\-*+]|[0-9]{1,9}[.)])[ \\t])(?:[^<\\\\\\]!`\\r\\n]|[\\r\\n](?![ \\t]*#{1,6}(?:[ \\t]|(?:[\\r\\n]|$))|[ \\t]*>|[ \\t]*(?:-{3,}|\\*{3,}|_{3,}|={3,})[ \\t]*(?:[\\r\\n]|$)|[ \\t]*\\[[^\\]\\r\\n]*\\]:|(?: {2}|\\t| \\t)[ \\t]*(?:[\\-*+]|[0-9]{1,9}[.)])[ \\t])|\\\\[!-\\/:-@\\[-`\\{-~]|\\\\(?![!-\\/:-@\\[-`\\{-~])|<(?![A-Za-z/!?])|!(?!\\[)|\\](?!\\()|\\]\\((?:page:[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}(?:#\\w[\\w.\\-]{0,127})?|asset:[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}|https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\\"<>()]*)?|mailto:[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59}))\\))*$",
+          maxLength: 5e3,
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Page", "Section", "Grid", "Stack", "Card", "Alert"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Write the running text of a page, also in a card or a callout.",
+        avoid: [
+          "A single introduction or a line of small print, which is a Text",
+          "A heading made of bold text, where a Heading belongs",
+          "A whole article in one block",
+          "HTML of any kind",
+        ],
+        rules: [
+          "Leave a blank line between paragraphs. A single line break is a space.",
+          "A link names its target: [pricing](page:pricing), [the plans](page:pricing#plans), [price list](asset:ws/price-list), [the docs](https://example.com/docs) or [sales](mailto:sales@example.com).",
+          "The text of a link is plain: write **[pricing](page:pricing)**, with the emphasis outside.",
+          "A list has one level.",
+          "Put a backslash before a character that should not be markup: \\*, \\<.",
+        ],
+        example: {
+          type: "RichText",
+          props: {
+            subset: "site-markdown-1",
+            text: "Plans start **free**. See [pricing](page:pricing).",
+          },
+        },
+      },
+    },
+    Section: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary:
+        "A band of the page: a ground across the full row, with an optional heading and blocks inside a width.",
+      rendering: "server",
+      props: {
+        description: {
+          type: "text",
+          description: "One or two sentences under the heading. Shown only with a `title`.",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 500,
+        },
+        eyebrow: {
+          type: "text",
+          description: "A few words above the heading. Shown only with a `title`.",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 60,
+        },
+        spacing: {
+          type: "string",
+          enum: ["sm", "md", "lg"],
+          description: "The space above and below.",
+          default: "md",
+        },
+        title: {
+          type: "text",
+          description: "The heading.",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 160,
+        },
+        tone: {
+          type: "string",
+          enum: ["default", "surface", "muted", "brand"],
+          description: `The ground. "brand" is the theme's primary colour; the blocks then sit on a panel in the page colour.`,
+          default: "default",
+        },
+        width: {
+          type: "string",
+          enum: ["prose", "content", "wide"],
+          description:
+            'How wide the blocks may get: "prose" for reading, "wide" for a large chart.',
+          default: "content",
+        },
+      },
+      commonProps: false,
+      slots: {
+        actions: {
+          accepts: ["SiteLink"],
+          max: 2,
+          description: "Links beside the heading. Shown only with a `title`.",
+        },
+      },
+      children: true,
+      parents: ["Page"],
+      headings: [
+        {
+          from: "title",
+          level: 2,
+        },
+      ],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Divide a page into parts, each with one subject.",
+        avoid: [
+          "A section for a single link",
+          'More than one "brand" section on a page',
+          "A section inside a section",
+        ],
+        rules: [
+          "Give a section a `title` unless it only continues the one before.",
+          "`description`, `eyebrow` and `actions` show only together with a `title`.",
+          "Give it an `id` when a link should lead to it: that is the `anchor` of the link's target.",
+          'On "brand", make a link in `actions` a "secondary" or "outline" button, which has a surface of its own.',
+          "Change the `tone` between neighbours to set them apart; do not use a tone for its meaning.",
+        ],
+        example: {
+          type: "Section",
+          id: "plans",
+          props: {
+            title: "Plans",
+            description: "Every plan starts with a free month.",
+            tone: "muted",
+            actions: [
+              {
+                type: "SiteLink",
+                props: {
+                  to: {
+                    page: "pricing",
+                  },
+                  label: "See pricing",
+                  variant: "outline",
+                },
+              },
+            ],
+          },
+          children: [
+            {
+              type: "AssetFrame",
+              props: {
+                caption: "Users by plan",
+                state: "loading",
+              },
+            },
+          ],
+        },
+      },
+      childTypes: [
+        "Alert",
+        "AssetFrame",
+        "AutoChart",
+        "CTASection",
+        "Card",
+        "FeatureGrid",
+        "Grid",
+        "Heading",
+        "Image",
+        "RichText",
+        "Stack",
+        "StatsBand",
+        "Text",
+      ],
+    },
+    SiteFooter: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary:
+        "The end of every page: the site's name, columns of links, and a last row for legal links and a note.",
+      rendering: "server",
+      props: {
+        brand: {
+          type: "object",
+          required: true,
+          description: "The name of the site, and one line on what it is.",
+          properties: {
+            name: {
+              type: "text",
+              pattern:
+                "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              maxLength: 60,
+            },
+            tagline: {
+              type: "text",
+              maxLength: 200,
+            },
+          },
+          requiredProperties: ["name"],
+        },
+        columns: {
+          type: "array",
+          required: true,
+          description: "Lists of links, each with a title.",
+          maxItems: 6,
+          items: {
+            type: "object",
+            properties: {
+              title: {
+                type: "text",
+                pattern:
+                  "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                maxLength: 60,
+              },
+              links: {
+                type: "array",
+                minItems: 1,
+                maxItems: 12,
+                items: {
+                  type: "object",
+                  properties: {
+                    label: {
+                      type: "text",
+                      pattern:
+                        "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                      maxLength: 60,
+                    },
+                    to: {
+                      type: "object",
+                      description:
+                        "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+                      anyOf: [
+                        {
+                          type: "object",
+                          description:
+                            "A page of this site, optionally the element with this id on it.",
+                          properties: {
+                            page: {
+                              type: "string",
+                              pattern:
+                                "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                              refersTo: "page",
+                            },
+                            anchor: {
+                              type: "string",
+                              pattern: "^\\w[\\w.\\-]{0,127}$",
+                              refersTo: "anchor",
+                            },
+                          },
+                          requiredProperties: ["page"],
+                        },
+                        {
+                          type: "object",
+                          description: "An asset of the host application.",
+                          properties: {
+                            asset: {
+                              type: "string",
+                              pattern:
+                                "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                              refersTo: "asset",
+                            },
+                          },
+                          requiredProperties: ["asset"],
+                        },
+                        {
+                          type: "object",
+                          description: "An address outside the site. It opens in a new tab.",
+                          properties: {
+                            external: {
+                              type: "string",
+                              pattern:
+                                '^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\"<>]*)?$',
+                              maxLength: 2048,
+                              format: "https-url",
+                              description: "A full https:// address.",
+                            },
+                          },
+                          requiredProperties: ["external"],
+                        },
+                        {
+                          type: "object",
+                          description: "An e-mail address.",
+                          properties: {
+                            mailto: {
+                              type: "string",
+                              pattern:
+                                "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                              maxLength: 254,
+                              description: "One address, without mailto:.",
+                            },
+                          },
+                          requiredProperties: ["mailto"],
+                        },
+                      ],
+                    },
+                  },
+                  requiredProperties: ["label", "to"],
+                },
+              },
+            },
+            requiredProperties: ["title", "links"],
+          },
+        },
+        legal: {
+          type: "array",
+          description: "The links of the last row, such as privacy and terms.",
+          maxItems: 8,
+          items: {
+            type: "object",
+            properties: {
+              label: {
+                type: "text",
+                pattern:
+                  "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                maxLength: 60,
+              },
+              to: {
+                type: "object",
+                description:
+                  "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+                anyOf: [
+                  {
+                    type: "object",
+                    description: "A page of this site, optionally the element with this id on it.",
+                    properties: {
+                      page: {
+                        type: "string",
+                        pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                        refersTo: "page",
+                      },
+                      anchor: {
+                        type: "string",
+                        pattern: "^\\w[\\w.\\-]{0,127}$",
+                        refersTo: "anchor",
+                      },
+                    },
+                    requiredProperties: ["page"],
+                  },
+                  {
+                    type: "object",
+                    description: "An asset of the host application.",
+                    properties: {
+                      asset: {
+                        type: "string",
+                        pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                        refersTo: "asset",
+                      },
+                    },
+                    requiredProperties: ["asset"],
+                  },
+                  {
+                    type: "object",
+                    description: "An address outside the site. It opens in a new tab.",
+                    properties: {
+                      external: {
+                        type: "string",
+                        pattern:
+                          '^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\"<>]*)?$',
+                        maxLength: 2048,
+                        format: "https-url",
+                        description: "A full https:// address.",
+                      },
+                    },
+                    requiredProperties: ["external"],
+                  },
+                  {
+                    type: "object",
+                    description: "An e-mail address.",
+                    properties: {
+                      mailto: {
+                        type: "string",
+                        pattern:
+                          "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                        maxLength: 254,
+                        description: "One address, without mailto:.",
+                      },
+                    },
+                    requiredProperties: ["mailto"],
+                  },
+                ],
+              },
+            },
+            requiredProperties: ["label", "to"],
+          },
+        },
+        note: {
+          type: "text",
+          description: "The text of the last row, such as the copyright line.",
+          maxLength: 200,
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["SiteFrame"],
+      headings: [
+        {
+          from: "columns[].title",
+          level: 2,
+        },
+      ],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "List the pages a reader looks for at the end, and the legal ones.",
+        avoid: ["A column with one link", "A call to action, which belongs on the page"],
+        rules: [
+          "Give each column a title that says what its links have in common.",
+          "Put privacy, terms and an imprint in `legal`, not in a column.",
+        ],
+        example: {
+          type: "SiteFooter",
+          props: {
+            brand: {
+              name: "Harbourline",
+              tagline: "Arrival times you can plan with.",
+            },
+            columns: [
+              {
+                title: "Product",
+                links: [
+                  {
+                    label: "Pricing",
+                    to: {
+                      page: "pricing",
+                    },
+                  },
+                  {
+                    label: "Customers",
+                    to: {
+                      page: "customers",
+                    },
+                  },
+                ],
+              },
+            ],
+            legal: [
+              {
+                label: "Privacy",
+                to: {
+                  page: "privacy",
+                },
+              },
+            ],
+            note: "\xA9 2027 Harbourline",
+          },
+        },
+      },
+    },
+    SiteFrame: {
+      status: "approved",
+      phase: "mvp",
+      builtin: true,
+      source: "builtin",
+      summary:
+        "The frame of the site: the header and footer around every page. One tree per site, stored beside the pages.",
+      rendering: "server",
+      props: {},
+      commonProps: false,
+      slots: {
+        header: {
+          accepts: ["SiteHeader"],
+          max: 1,
+          description: "The top of every page.",
+        },
+        footer: {
+          accepts: ["SiteFooter"],
+          max: 1,
+          description: "The end of every page.",
+        },
+      },
+      children: false,
+      parents: [],
+      idMaxLength: 128,
+      titleMaxLength: 200,
+      stamp: {
+        profile: "site-safe",
+        profileVersion: "1.1.0",
+      },
+      events: {},
+      guidance: {
+        use: "The root of the one frame tree of a site.",
+        avoid: ["A frame per page", "A page inside the frame tree: the host puts it there"],
+        rules: [
+          "Change the navigation or the footer here, and every page of the site has the change.",
+          "The frame brings the skip link and the main region of the document; no page has its own.",
+        ],
+        example: {
+          type: "SiteFrame",
+          props: {
+            header: {
+              type: "SiteHeader",
+              props: {
+                brand: {
+                  name: "Harbourline",
+                  to: {
+                    page: "home",
+                  },
+                },
+                items: [
+                  {
+                    label: "Pricing",
+                    to: {
+                      page: "pricing",
+                    },
+                  },
+                ],
+              },
+            },
+            footer: {
+              type: "SiteFooter",
+              props: {
+                brand: {
+                  name: "Harbourline",
+                },
+                columns: [],
+                note: "\xA9 2027 Harbourline",
+              },
+            },
+          },
+        },
+      },
+    },
+    SiteHeader: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary:
+        "The top of every page: the site's name and its navigation, which moves into a menu on a phone.",
+      rendering: "server",
+      props: {
+        actions: {
+          type: "array",
+          description: "Up to two links that look like buttons. The last one is the main action.",
+          maxItems: 2,
+          items: {
+            type: "object",
+            properties: {
+              label: {
+                type: "text",
+                pattern:
+                  "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                maxLength: 60,
+              },
+              to: {
+                type: "object",
+                description:
+                  "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+                anyOf: [
+                  {
+                    type: "object",
+                    description: "A page of this site, optionally the element with this id on it.",
+                    properties: {
+                      page: {
+                        type: "string",
+                        pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                        refersTo: "page",
+                      },
+                      anchor: {
+                        type: "string",
+                        pattern: "^\\w[\\w.\\-]{0,127}$",
+                        refersTo: "anchor",
+                      },
+                    },
+                    requiredProperties: ["page"],
+                  },
+                  {
+                    type: "object",
+                    description: "An asset of the host application.",
+                    properties: {
+                      asset: {
+                        type: "string",
+                        pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                        refersTo: "asset",
+                      },
+                    },
+                    requiredProperties: ["asset"],
+                  },
+                  {
+                    type: "object",
+                    description: "An address outside the site. It opens in a new tab.",
+                    properties: {
+                      external: {
+                        type: "string",
+                        pattern:
+                          '^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\"<>]*)?$',
+                        maxLength: 2048,
+                        format: "https-url",
+                        description: "A full https:// address.",
+                      },
+                    },
+                    requiredProperties: ["external"],
+                  },
+                  {
+                    type: "object",
+                    description: "An e-mail address.",
+                    properties: {
+                      mailto: {
+                        type: "string",
+                        pattern:
+                          "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                        maxLength: 254,
+                        description: "One address, without mailto:.",
+                      },
+                    },
+                    requiredProperties: ["mailto"],
+                  },
+                ],
+              },
+            },
+            requiredProperties: ["label", "to"],
+          },
+        },
+        brand: {
+          type: "object",
+          required: true,
+          description: "The name of the site, and the page it leads to.",
+          properties: {
+            name: {
+              type: "text",
+              pattern:
+                "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              maxLength: 60,
+            },
+            to: {
+              type: "object",
+              description:
+                "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+              anyOf: [
+                {
+                  type: "object",
+                  description: "A page of this site, optionally the element with this id on it.",
+                  properties: {
+                    page: {
+                      type: "string",
+                      pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                      refersTo: "page",
+                    },
+                    anchor: {
+                      type: "string",
+                      pattern: "^\\w[\\w.\\-]{0,127}$",
+                      refersTo: "anchor",
+                    },
+                  },
+                  requiredProperties: ["page"],
+                },
+                {
+                  type: "object",
+                  description: "An asset of the host application.",
+                  properties: {
+                    asset: {
+                      type: "string",
+                      pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                      refersTo: "asset",
+                    },
+                  },
+                  requiredProperties: ["asset"],
+                },
+                {
+                  type: "object",
+                  description: "An address outside the site. It opens in a new tab.",
+                  properties: {
+                    external: {
+                      type: "string",
+                      pattern:
+                        '^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\"<>]*)?$',
+                      maxLength: 2048,
+                      format: "https-url",
+                      description: "A full https:// address.",
+                    },
+                  },
+                  requiredProperties: ["external"],
+                },
+                {
+                  type: "object",
+                  description: "An e-mail address.",
+                  properties: {
+                    mailto: {
+                      type: "string",
+                      pattern:
+                        "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                      maxLength: 254,
+                      description: "One address, without mailto:.",
+                    },
+                  },
+                  requiredProperties: ["mailto"],
+                },
+              ],
+            },
+          },
+          requiredProperties: ["name"],
+        },
+        items: {
+          type: "array",
+          maxItems: 8,
+          items: {
+            type: "object",
+            anyOf: [
+              {
+                type: "object",
+                properties: {
+                  label: {
+                    type: "text",
+                    pattern:
+                      "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                    maxLength: 60,
+                  },
+                  to: {
+                    type: "object",
+                    description:
+                      "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+                    anyOf: [
+                      {
+                        type: "object",
+                        description:
+                          "A page of this site, optionally the element with this id on it.",
+                        properties: {
+                          page: {
+                            type: "string",
+                            pattern:
+                              "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                            refersTo: "page",
+                          },
+                          anchor: {
+                            type: "string",
+                            pattern: "^\\w[\\w.\\-]{0,127}$",
+                            refersTo: "anchor",
+                          },
+                        },
+                        requiredProperties: ["page"],
+                      },
+                      {
+                        type: "object",
+                        description: "An asset of the host application.",
+                        properties: {
+                          asset: {
+                            type: "string",
+                            pattern:
+                              "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                            refersTo: "asset",
+                          },
+                        },
+                        requiredProperties: ["asset"],
+                      },
+                      {
+                        type: "object",
+                        description: "An address outside the site. It opens in a new tab.",
+                        properties: {
+                          external: {
+                            type: "string",
+                            pattern:
+                              '^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\"<>]*)?$',
+                            maxLength: 2048,
+                            format: "https-url",
+                            description: "A full https:// address.",
+                          },
+                        },
+                        requiredProperties: ["external"],
+                      },
+                      {
+                        type: "object",
+                        description: "An e-mail address.",
+                        properties: {
+                          mailto: {
+                            type: "string",
+                            pattern:
+                              "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                            maxLength: 254,
+                            description: "One address, without mailto:.",
+                          },
+                        },
+                        requiredProperties: ["mailto"],
+                      },
+                    ],
+                  },
+                },
+                requiredProperties: ["label", "to"],
+              },
+              {
+                type: "object",
+                properties: {
+                  label: {
+                    type: "text",
+                    pattern:
+                      "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                    maxLength: 60,
+                  },
+                  items: {
+                    type: "array",
+                    minItems: 1,
+                    maxItems: 12,
+                    items: {
+                      type: "object",
+                      properties: {
+                        label: {
+                          type: "text",
+                          pattern:
+                            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                          maxLength: 60,
+                        },
+                        to: {
+                          type: "object",
+                          description:
+                            "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+                          anyOf: [
+                            {
+                              type: "object",
+                              description:
+                                "A page of this site, optionally the element with this id on it.",
+                              properties: {
+                                page: {
+                                  type: "string",
+                                  pattern:
+                                    "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                                  refersTo: "page",
+                                },
+                                anchor: {
+                                  type: "string",
+                                  pattern: "^\\w[\\w.\\-]{0,127}$",
+                                  refersTo: "anchor",
+                                },
+                              },
+                              requiredProperties: ["page"],
+                            },
+                            {
+                              type: "object",
+                              description: "An asset of the host application.",
+                              properties: {
+                                asset: {
+                                  type: "string",
+                                  pattern:
+                                    "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                                  refersTo: "asset",
+                                },
+                              },
+                              requiredProperties: ["asset"],
+                            },
+                            {
+                              type: "object",
+                              description: "An address outside the site. It opens in a new tab.",
+                              properties: {
+                                external: {
+                                  type: "string",
+                                  pattern:
+                                    '^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\"<>]*)?$',
+                                  maxLength: 2048,
+                                  format: "https-url",
+                                  description: "A full https:// address.",
+                                },
+                              },
+                              requiredProperties: ["external"],
+                            },
+                            {
+                              type: "object",
+                              description: "An e-mail address.",
+                              properties: {
+                                mailto: {
+                                  type: "string",
+                                  pattern:
+                                    "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                                  maxLength: 254,
+                                  description: "One address, without mailto:.",
+                                },
+                              },
+                              requiredProperties: ["mailto"],
+                            },
+                          ],
+                        },
+                      },
+                      requiredProperties: ["label", "to"],
+                    },
+                  },
+                },
+                requiredProperties: ["label", "items"],
+              },
+            ],
+          },
+          description: "The entries: links, or groups of links one level deep.",
+        },
+        sticky: {
+          type: "boolean",
+          description: "Keep the header in view while the page scrolls.",
+          default: true,
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["SiteFrame"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Name the site and lead to its main pages.",
+        avoid: ["An entry for every page of the site", "The same page twice"],
+        rules: [
+          "Keep a label to one or two words: eight long ones take a second row.",
+          "Group entries only when there are more than about six.",
+          "Do not mark the current page: the host says which page is open, and its link is marked.",
+        ],
+        example: {
+          type: "SiteHeader",
+          props: {
+            brand: {
+              name: "Harbourline",
+              to: {
+                page: "home",
+              },
+            },
+            items: [
+              {
+                label: "Pricing",
+                to: {
+                  page: "pricing",
+                },
+              },
+              {
+                label: "Resources",
+                items: [
+                  {
+                    label: "Documentation",
+                    to: {
+                      external: "https://example.com/docs",
+                    },
+                  },
+                  {
+                    label: "Customers",
+                    to: {
+                      page: "customers",
+                    },
+                  },
+                ],
+              },
+            ],
+            actions: [
+              {
+                label: "Start free",
+                to: {
+                  page: "sign-up",
+                },
+              },
+            ],
+          },
+        },
+      },
     },
     SiteLink: {
       status: "approved",
@@ -5563,7 +7685,7 @@ var SITE_SAFE_PROFILE = {
       commonProps: false,
       slots: {},
       children: false,
-      parents: ["Page"],
+      parents: ["Page", "Section", "Stack", "Card", "Alert", "Hero", "CTASection"],
       idMaxLength: 128,
       events: {},
       guidance: {
@@ -5587,6 +7709,209 @@ var SITE_SAFE_PROFILE = {
             },
             label: "See pricing",
             variant: "default",
+          },
+        },
+      },
+    },
+    Stack: {
+      status: "approved",
+      phase: "mvp",
+      builtin: true,
+      source: "builtin",
+      summary: "Blocks that belong together, one below the other or in a row that wraps.",
+      rendering: "server",
+      props: {
+        direction: {
+          enum: ["column", "row"],
+          default: "column",
+          description: '"row" puts the blocks beside each other, and wraps where they do not fit.',
+          type: "string",
+        },
+        gap: {
+          enum: ["sm", "md", "lg"],
+          default: "md",
+          description: "The space between the blocks.",
+          type: "string",
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: true,
+      parents: ["Page", "Section", "Grid", "Stack"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Put several blocks into one cell of a Grid, or two links beside each other.",
+        avoid: [
+          "A stack around the blocks of a Section, which stacks them itself",
+          "A row of cards, images or charts: use a Grid",
+        ],
+        rules: [
+          'Use a "row" for links and other small blocks.',
+          "A smaller `gap` shows that blocks belong together.",
+        ],
+        example: {
+          type: "Stack",
+          props: {
+            direction: "row",
+          },
+          children: [
+            {
+              type: "SiteLink",
+              props: {
+                to: {
+                  page: "sign-up",
+                },
+                label: "Start free",
+                variant: "default",
+              },
+            },
+            {
+              type: "SiteLink",
+              props: {
+                to: {
+                  page: "pricing",
+                },
+                label: "Compare the plans",
+                variant: "outline",
+              },
+            },
+          ],
+        },
+      },
+      childTypes: [
+        "Alert",
+        "AssetFrame",
+        "AutoChart",
+        "Card",
+        "Heading",
+        "Image",
+        "RichText",
+        "SiteLink",
+        "Stack",
+        "Text",
+      ],
+    },
+    StatsBand: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-marketing",
+      summary:
+        "A band of headline figures, each with a label. One column on a phone, four on a wider screen.",
+      rendering: "server",
+      props: {
+        stats: {
+          type: "array",
+          required: true,
+          minItems: 1,
+          maxItems: 8,
+          description: "The figures, in reading order.",
+          items: {
+            type: "object",
+            properties: {
+              value: {
+                type: "text",
+                pattern:
+                  "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                maxLength: 24,
+              },
+              label: {
+                type: "text",
+                pattern:
+                  "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                maxLength: 80,
+              },
+            },
+            requiredProperties: ["value", "label"],
+          },
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Section"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Show a few figures that carry the message of a page.",
+        avoid: [
+          "Figures a reader should compare, which an `AutoChart` shows",
+          "A figure without a source on the page or behind a link",
+        ],
+        rules: [
+          "Use four figures: that fills the row.",
+          'Write the value with its unit, such as "98 %" or "2.4 h".',
+          "Say in the label what is counted and for when.",
+        ],
+        example: {
+          type: "StatsBand",
+          props: {
+            stats: [
+              {
+                value: "412",
+                label: "Customers in 2026",
+              },
+              {
+                value: "98 %",
+                label: "Forecasts within an hour",
+              },
+              {
+                value: "61",
+                label: "Ports covered",
+              },
+              {
+                value: "24 h",
+                label: "Notice of a delay",
+              },
+            ],
+          },
+        },
+      },
+    },
+    Text: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary:
+        "One plain paragraph that stands apart from the running text: an introduction or small print.",
+      rendering: "server",
+      props: {
+        text: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          required: true,
+          maxLength: 500,
+          description: "The paragraph, without markup.",
+        },
+        variant: {
+          type: "string",
+          enum: ["lead", "caption"],
+          default: "lead",
+          description: '"lead" is larger than the running text, "caption" is small and quiet.',
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Page", "Section", "Stack", "Card"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Open a page or a part of it with one larger sentence, or end it with a condition in small print.",
+        avoid: [
+          "Running text, a list, or text with a link or emphasis in it: that is RichText",
+          "A heading, or the caption of an image, which goes on an AssetFrame",
+        ],
+        rules: [
+          'Write one "lead" under a heading, not several.',
+          "Markup is not read: a * shows as a *.",
+        ],
+        example: {
+          type: "Text",
+          props: {
+            text: "Know when your container arrives, to the hour.",
+            variant: "lead",
           },
         },
       },
@@ -6727,7 +9052,7 @@ var CHARTS_A2UI_CATALOG_SCHEMA = {
       spec: {
         type: "object",
         required: true,
-        description: `{ data: row[], x: string, series: string[] | { key, label?, axis?: left|right, mark?: line|area|column }[] (type: "dual-axis" only: default axis left, mark line; needs \u22651 line series; a column may sit on either axis), type?: line|area|bar|pie|scatter|radar|funnel|candlestick|heatmap|calendar|waterfall|dumbbell|unit|treemap|histogram|box|strip|bump|stream|diverging-bar|dual-axis|choropleth, xType?: time|category|number, y2?, axes?: { y2?: { align?: independent|ticks, proportional?: boolean, zero?: both|auto } } (type: "dual-axis" only, right axis vs left; default align ticks, zero auto), group?, title?, description?, stacked?: boolean|percent|diverging, orientation?: vertical|horizontal, donut?, legend?: boolean | { position?: top|bottom|left|right|none, layout?: row|stack|split, interactive?: hover|toggle|none (default hover: hovering an item dims the other series; toggle: items hide/show a series), values?: boolean (show each item's value), title?: string } (default: shown when 2+ series are not all end-labelled; candlestick: only when asked), valueFormat?: number|compact|currency|percent, currency?, palette?: mono|sequential|categorical, emphasis?: analytical|editorial, kind?: steps|records|ranking|change (change: a two-measure spec reads as a before/after move, for dumbbell), nulls?: gap|zero|connect (line/area/stream non-numeric sample, default gap), curve?: linear|monotone|natural|step|step-before|step-after (line/area/stream, default monotone), symbols?: { placement?: all|ends|first|last, shape?: circle|square|triangle|diamond|cross|star|plus|hexagon, style?: filled|hollow, size? } (line/area/stream point markers), size?: { key, range?: [lo,hi] } (scatter bubble size), shapeBy?: { key, shapes?: marker-shape[] } (scatter shape by category), trend?: linear|log (scatter trend line), shapes?: [{ kind: line|path, \u2026 }] (scatter reference lines/areas), variant?: dumbbell|slope|arrow|dots (dumbbell only, default dumbbell), valueKeys?: string[] (dumbbell variant dots only: one dot per key, in order, and one legend entry each; default the two measures), delta?: { show, mode: absolute|percent } (dumbbell delta label), groupSmall?: { threshold?, max?, label? } (pie: fold small slices into an Other slice), half?: boolean (pie half-donut, default false), labels?: { series?: end|key|none, values?: { placement: first|last|all|peaks, count?, minGap?, outline?, matchColor?, format? }, points?: { key, mode?: auto|all, priorityKey? }, slices?: { placement?: inside|outside|none, show: (label|value|percent)[], matchColor?, minAngle? }, comparison?: value|difference|none } (label engine), annotations?: [{ kind: text|range|line|row, \u2026 }] (notes, bands, reference lines, row notes in data units), analytics?: [{ kind: line|band|trend|window|forecast|errorBars, of?: series|all, \u2026 }] (computed overlays \u2014 line: { value: mean|median|min|max|sum|number|{ percentile }|{ stddev, around? }, axis?: x|y, label?: none|value|computation|text, ifOverflow?: clip|extend }; band: { from, to } | { spread: { percentiles: [lo,hi] }|{ stddev }|{ ci } }; trend: { model?: linear|log|exp|pow|{ poly: 2..6 }|{ loess }, ci?, extent?: data|domain }; window: { k, reduce?: mean|median|sum|min|max|ewm, replace? }; forecast: { horizon, season?, interval? }; errorBars: { low: field|{ percent }, high?, band? }), selection?: { gestures: (range|rect|lasso|radial)[], confirm?: immediate|explicit, field? } (bar/line/area/scatter/heatmap/histogram/box/strip selection gestures with a toolbar \u2014 a bar chart with range and lasso selection is { gestures: [range, lasso] }; explicit previews until the reader confirms; intents arrive as the selectionIntent event), divergingCenter?: string (neutral series when stacked is diverging), sort?: asc|desc|none|{by,dir} (bar) | start|end|delta|deltaPercent|data|label|none (dumbbell) | desc|none (pie) | data|increasesFirst|decreasesFirst (waterfall, default data), groupBy?: string (bar/dumbbell row grouping; waterfall: a subtotal after each group), colorBy?: { key, scale?: categorical|sequential|diverging, steps? } (bar per-bar / scatter per-point colour), overlays?: [{ kind: value|range, \u2026 }] (bar value markers, range spans), comparison?: { key, label? } (bar muted prior-period column), notes?: string (italic notes under an enclosing ChartFrame), byline?: { kind?: chart|map|table, author } (ChartFrame footer: kind + author), source?: string | { name, href? } (ChartFrame footer attribution), altText?: string (image text alternative, default: description), tooltip?: { variant?: rows|table|inline, focus?: boolean, pin?: boolean } (forwarded to ChartTooltip, default rows), facet?: { by: string | { series: true }, columns?, scales?: { y?: shared|independent, rangeRounding? }, sort?: start|end|delta|deltaPercent|range|title|data, baseline?: { key } | { series }, panelHeight? } (line/area/bar/pie small multiples), dataFormat?: differences|runningTotals (waterfall only, default differences), zoomToDifferences?: boolean (waterfall only, default false), scrollbar?: miniChart|bar|auto|none (bar/diverging-bar/heatmap/calendar and line/area on a category x: an overview strip that scrolls the categories; default none, or auto when maxVisibleItems is set), maxVisibleItems?: number (categories shown at once, the rest scroll behind the strip and the value axis keeps the full domain; for > 30 categories set maxVisibleItems), geo?: GeoJSON FeatureCollection | world|us-states (type: "choropleth" only: the map \u2014 a bundled fixture name, or inline GeoJSON), match?: { row, feature } (type: "choropleth" only: joins a data row to a region \u2014 row[row] === feature.properties[feature]), scale?: { key?, type: continuous|stepped, method?, steps?, domain?, palette? } (type: "choropleth" only: the colour scale; key defaults to the first series key) }`,
+        description: `{ data: row[], x: string, series: string[] | { key, label?, tone?: series-1..series-12|positive|negative|neutral (a named theme role; a free colour is refused; negative is also hatched, dashed or a diamond), axis?: left|right, mark?: line|area|column, fillStyle?: solid|hatch (bar, diverging-bar and dual-axis columns: hatch a forecast or a plan) }[] (type: "dual-axis" only: default axis left, mark line; needs \u22651 line series; a column may sit on either axis), type?: line|area|bar|pie|scatter|radar|funnel|candlestick|heatmap|calendar|waterfall|dumbbell|unit|treemap|histogram|box|strip|bump|stream|diverging-bar|dual-axis|choropleth, xType?: time|category|number, y2?, axes?: { y2?: { align?: independent|ticks, proportional?: boolean, zero?: both|auto } } (type: "dual-axis" only, right axis vs left; default align ticks, zero auto), group?, title?, description?, stacked?: boolean|percent|diverging, orientation?: vertical|horizontal, donut?, legend?: boolean | { position?: top|bottom|left|right|none, layout?: row|stack|split, interactive?: hover|toggle|none (default hover: hovering an item dims the other series; toggle: items hide/show a series), values?: boolean (show each item's value), title?: string } (default: shown when 2+ series are not all end-labelled; candlestick: only when asked), valueFormat?: number|compact|currency|percent, currency?, palette?: mono|sequential|categorical, emphasis?: analytical|editorial, kind?: steps|records|ranking|change (change: a two-measure spec reads as a before/after move, for dumbbell), nulls?: gap|zero|connect (line/area/stream non-numeric sample, default gap), curve?: linear|monotone|natural|step|step-before|step-after (line/area/stream, default monotone), symbols?: { placement?: all|ends|first|last, shape?: circle|square|triangle|diamond|cross|star|plus|hexagon, style?: filled|hollow, size? } (line/area/stream point markers), size?: { key, range?: [lo,hi] } (scatter bubble size), shapeBy?: { key, shapes?: marker-shape[] } (scatter shape by category), trend?: linear|log (scatter trend line), shapes?: [{ kind: line|path, \u2026 }] (scatter reference lines/areas), variant?: dumbbell|slope|arrow|dots (dumbbell only, default dumbbell), valueKeys?: string[] (dumbbell variant dots only: one dot per key, in order, and one legend entry each; default the two measures), delta?: { show, mode: absolute|percent } (dumbbell delta label), groupSmall?: { threshold?, max?, label? } (pie: fold small slices into an Other slice), half?: boolean (pie half-donut, default false), labels?: { series?: end|key|none, values?: { placement: first|last|all|peaks, count?, minGap?, outline?, matchColor?, format? } (line/area/bar/diverging-bar), points?: { key, mode?: auto|all, priorityKey? }, slices?: { placement?: inside|outside|none, show: (label|value|percent)[], matchColor?, minAngle? }, comparison?: value|difference|none } (label engine), annotations?: [{ kind: text|range|line|row, \u2026 }] (notes, bands, reference lines, row notes in data units), analytics?: [{ kind: line|band|trend|window|forecast|errorBars, of?: series|all, \u2026 }] (computed overlays \u2014 line: { value: mean|median|min|max|sum|number|{ percentile }|{ stddev, around? }, axis?: x|y, label?: none|value|computation|text, ifOverflow?: clip|extend }; band: { from, to } | { spread: { percentiles: [lo,hi] }|{ stddev }|{ ci } }; trend: { model?: linear|log|exp|pow|{ poly: 2..6 }|{ loess }, ci?, extent?: data|domain }; window: { k, reduce?: mean|median|sum|min|max|ewm, replace? }; forecast: { horizon, season?, interval? }; errorBars: { low: field|{ percent }, high?, band? }), selection?: { gestures: (range|rect|lasso|radial)[], confirm?: immediate|explicit, field? } (bar/line/area/scatter/heatmap/histogram/box/strip selection gestures with a toolbar \u2014 a bar chart with range and lasso selection is { gestures: [range, lasso] }; explicit previews until the reader confirms; intents arrive as the selectionIntent event), highlight?: { series?: string[], categories?: (string|number)[] } (the marks the chart is about keep their paint, the rest step back; bar/diverging-bar read both lists, line/area/stream read series), divergingCenter?: string (neutral series when stacked is diverging), sort?: asc|desc|none|{by,dir} (bar) | start|end|delta|deltaPercent|data|label|none (dumbbell) | desc|none (pie) | data|increasesFirst|decreasesFirst (waterfall, default data), groupBy?: string (bar/dumbbell row grouping; waterfall: a subtotal after each group), colorBy?: { key, scale?: categorical|sequential|diverging, steps? } (bar per-bar / scatter per-point colour), overlays?: [{ kind: value|range, \u2026 }] (bar value markers, range spans), comparison?: { key, label? } (bar muted prior-period column), notes?: string (italic notes under an enclosing ChartFrame), byline?: { kind?: chart|map|table, author } (ChartFrame footer: kind + author), source?: string | { name, href? } (ChartFrame footer attribution), altText?: string (image text alternative, default: description), tooltip?: { variant?: rows|table|inline, focus?: boolean, pin?: boolean } (forwarded to ChartTooltip, default rows), facet?: { by: string | { series: true }, columns?, scales?: { y?: shared|independent, rangeRounding? }, sort?: start|end|delta|deltaPercent|range|title|data, baseline?: { key } | { series }, panelHeight? } (line/area/bar/pie small multiples), dataFormat?: differences|runningTotals (waterfall only, default differences), zoomToDifferences?: boolean (waterfall only, default false), scrollbar?: miniChart|bar|auto|none (bar/diverging-bar/heatmap/calendar and line/area on a category x: an overview strip that scrolls the categories; default none, or auto when maxVisibleItems is set), maxVisibleItems?: number (categories shown at once, the rest scroll behind the strip and the value axis keeps the full domain; for > 30 categories set maxVisibleItems), geo?: GeoJSON FeatureCollection | world|us-states (type: "choropleth" only: the map \u2014 a bundled fixture name, or inline GeoJSON), match?: { row, feature } (type: "choropleth" only: joins a data row to a region \u2014 row[row] === feature.properties[feature]), scale?: { key?, type: continuous|stepped, method?, steps?, domain?, palette? } (type: "choropleth" only: the colour scale; key defaults to the first series key) }`,
         properties: {
           version: {
             type: "number",
@@ -6807,12 +9132,36 @@ var CHARTS_A2UI_CATALOG_SCHEMA = {
                     label: {
                       type: "string",
                     },
+                    tone: {
+                      type: "string",
+                      enum: [
+                        "negative",
+                        "neutral",
+                        "positive",
+                        "series-1",
+                        "series-10",
+                        "series-11",
+                        "series-12",
+                        "series-2",
+                        "series-3",
+                        "series-4",
+                        "series-5",
+                        "series-6",
+                        "series-7",
+                        "series-8",
+                        "series-9",
+                      ],
+                    },
+                    fillStyle: {
+                      type: "string",
+                      enum: ["hatch", "solid"],
+                    },
                     color: {
                       type: "string",
-                      pattern: "^var\\(--[a-z][a-z0-9-]*\\)$",
+                      pattern: "^var\\(--chart-(?:[1-9]|1[0-2])\\)$",
                       deprecated: true,
                       description:
-                        "Deprecated \u2014 leave it out: series take the theme's chart colours in order. Until 7.0.0 a theme token such as `var(--chart-2)` is still read; a colour value is refused.",
+                        'Deprecated \u2014 name a theme role in `tone` ("series-3", "positive"), or leave it out: series take the theme\'s chart colours in order. Until 7.0.0 a theme token such as `var(--chart-2)` is still read; a colour value is refused.',
                     },
                     axis: {
                       type: "string",
@@ -8714,6 +11063,31 @@ var CHARTS_A2UI_CATALOG_SCHEMA = {
               },
             },
             requiredProperties: ["gestures"],
+          },
+          highlight: {
+            type: "object",
+            properties: {
+              series: {
+                type: "array",
+                items: {
+                  type: "string",
+                },
+              },
+              categories: {
+                type: "array",
+                items: {
+                  type: "any",
+                  anyOf: [
+                    {
+                      type: "string",
+                    },
+                    {
+                      type: "number",
+                    },
+                  ],
+                },
+              },
+            },
           },
           divergingCenter: {
             type: "string",

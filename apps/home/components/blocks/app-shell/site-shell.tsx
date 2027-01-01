@@ -83,6 +83,7 @@ import {
 } from "@elabs-ai/components-ui";
 import { SearchInput } from "@elabs-ai/components-data";
 import { SiteSearch } from "../../catalog/site-search";
+import { VersionBadge } from "../../version-badge";
 import { SITE_SERVICE_LOGOS } from "./service-marks";
 import { buildNav, type NavBranch, type NavGroup, type NavLeaf } from "../../catalog/nav-model";
 import { useNavFilter } from "../../catalog/use-nav-filter";
@@ -262,7 +263,7 @@ function PlainItem({
   );
 }
 
-function SiteNavRail({ pathname }: { pathname: string }) {
+function SiteNavRail({ pathname, version }: { pathname: string; version: string }) {
   const [filter, setFilter] = useState("");
   const needle = filter.trim().toLowerCase();
   const branches = useNavFilter(NAV, filter);
@@ -289,16 +290,16 @@ function SiteNavRail({ pathname }: { pathname: string }) {
         {/* The rail's top is a header band like the top bar beside it: the ONE shared height
             (`h-header`) and a bottom rule, so the two rules sit on one line in every theme
             and at every density. `SidebarHeader`'s own padding would make it content-sized. */}
-        <a
-          href="/"
-          data-slot="sidebar-brand"
-          className="flex h-header shrink-0 items-center gap-2 border-b border-sidebar-border px-3 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 focus-ring-inset"
-        >
-          <AppIcon morph="auto" title={copy.product} height={22} className="shrink-0" />
-          <span className="min-w-0 truncate text-meta text-sidebar-muted-foreground group-data-[collapsible=icon]:hidden">
-            {copy.org}
-          </span>
-        </a>
+        <div className="flex h-header shrink-0 items-center border-b border-sidebar-border">
+          <a
+            href="/"
+            data-slot="sidebar-brand"
+            className="flex h-full items-center px-3 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:w-full group-data-[collapsible=icon]:px-0 focus-ring-inset"
+          >
+            <AppIcon morph="auto" title={copy.product} height={22} className="shrink-0" />
+          </a>
+          <VersionBadge version={version} className="group-data-[collapsible=icon]:hidden" />
+        </div>
         <div className="p-2 group-data-[collapsible=icon]:hidden">
           <SearchInput
             value={filter}
@@ -449,10 +450,12 @@ function trailOf(pathname: string): Crumb[] {
 
 function SiteTopBar({
   pathname,
+  version,
   dockOpen,
   onDockOpenChange,
 }: {
   pathname: string;
+  version: string;
   dockOpen: boolean;
   onDockOpenChange: (open: boolean) => void;
 }) {
@@ -480,7 +483,8 @@ function SiteTopBar({
               const last = index === crumbs.length - 1;
               return (
                 <Fragment key={crumb.href}>
-                  <BreadcrumbItem className="min-w-0">
+                  {/* A phone shows the current page only; the rail holds the way up. */}
+                  <BreadcrumbItem className={last ? "min-w-0" : "min-w-0 max-md:hidden"}>
                     {last ? (
                       <BreadcrumbPage className="truncate capitalize">{crumb.label}</BreadcrumbPage>
                     ) : (
@@ -489,7 +493,7 @@ function SiteTopBar({
                       </BreadcrumbLink>
                     )}
                   </BreadcrumbItem>
-                  {last ? null : <BreadcrumbSeparator />}
+                  {last ? null : <BreadcrumbSeparator className="max-md:hidden" />}
                 </Fragment>
               );
             })}
@@ -503,6 +507,9 @@ function SiteTopBar({
           {copy.nav.overview}
         </span>
       )}
+      {/* Only while the rail's brand band, which carries the same label, is out of sight: below
+          the rail's breakpoint, or with the rail collapsed to icons. CSS, so it holds without JS. */}
+      <VersionBadge version={version} className={open ? "md:hidden" : ""} />
       <div className="flex shrink-0 items-center gap-1">
         <SiteSearch />
         {(
@@ -583,9 +590,11 @@ export interface SiteShellProps {
   hosts: { id: string; label: string; command: string }[];
   /** The agent's routine (`info → search → docs → build → audit`), from cli.json. */
   routine: string;
+  /** The published version of the packages, read on the server from the CLI manifest. */
+  version: string;
 }
 
-export function SiteShell({ children, hosts, routine }: SiteShellProps) {
+export function SiteShell({ children, hosts, routine, version }: SiteShellProps) {
   const pathname = usePathname() ?? "/";
   const [navOpen, setNavOpen] = useState(true);
   const [dockOpen, setDockOpen] = useState(false);
@@ -625,9 +634,14 @@ export function SiteShell({ children, hosts, routine }: SiteShellProps) {
       data-dock={dockOpen ? "open" : "closed"}
     >
       <SkipLink />
-      <SiteNavRail pathname={pathname} />
+      <SiteNavRail pathname={pathname} version={version} />
       <SidebarInset id="main-content" tabIndex={-1} className="min-w-0">
-        <SiteTopBar pathname={pathname} dockOpen={dockOpen} onDockOpenChange={setDockOpen} />
+        <SiteTopBar
+          pathname={pathname}
+          version={version}
+          dockOpen={dockOpen}
+          onDockOpenChange={setDockOpen}
+        />
         <NoScriptNav />
         <div
           ref={port}

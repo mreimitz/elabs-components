@@ -136,7 +136,7 @@ export const TokenUsageContentHeader = ({
   className,
   ...props
 }: TokenUsageContentHeaderProps) => {
-  const { formatNumber } = useLocale();
+  const { formatNumber, t } = useLocale();
   const { usedTokens, maxTokens } = useTokenUsageValue();
   const usedPercent = usedTokens / maxTokens;
   const displayPct = formatNumber(usedPercent, {
@@ -161,7 +161,11 @@ export const TokenUsageContentHeader = ({
             </p>
           </div>
           <div className="space-y-2">
-            <Progress className="bg-muted" value={usedPercent * PERCENT_MAX} />
+            <Progress
+              aria-label={t("ai.tokenUsage.usage")}
+              className="bg-muted"
+              value={usedPercent * PERCENT_MAX}
+            />
           </div>
         </>
       )}

@@ -12,6 +12,7 @@
 
 import type { AnnotationHandleHost } from "./annotation-handles";
 import type { AnnotationPosition, AnnotationValue, ChartAnnotation } from "./annotation-types";
+import { hasTimeOfDay, isDateOnly, parseDateValue, toLocalIsoDay } from "../chart-x-value-utils";
 
 /** A continuous d3 scale (time, linear, log, sqrt). */
 type ContinuousScale = (value: never) => number | undefined;
@@ -54,8 +55,6 @@ export interface AnnotationScales {
   host?: AnnotationHandleHost;
 }
 
-const ISO_DATE = /^(\d{4})-(\d{2})(?:-(\d{2}))?(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?$/;
-
 /**
  * Coerce a value to a `Date` for a time axis. ISO date strings are read in
  * LOCAL time (d3 time intervals are local), numbers as epoch milliseconds.
@@ -63,19 +62,7 @@ const ISO_DATE = /^(\d{4})-(\d{2})(?:-(\d{2}))?(?:[T ](\d{2}):(\d{2})(?::(\d{2})
 export function annotationValueToDate(value: AnnotationValue): Date | undefined {
   if (value instanceof Date) return Number.isFinite(value.getTime()) ? value : undefined;
   if (typeof value === "number") return Number.isFinite(value) ? new Date(value) : undefined;
-  const match = ISO_DATE.exec(value.trim());
-  if (match) {
-    const [, y, m, d, hh, mm, ss] = match;
-    return new Date(
-      Number(y),
-      Number(m) - 1,
-      d ? Number(d) : 1,
-      hh ? Number(hh) : 0,
-      mm ? Number(mm) : 0,
-      ss ? Number(ss) : 0,
-    );
-  }
-  const parsed = new Date(value);
+  const parsed = parseDateValue(value.trim());
   return Number.isFinite(parsed.getTime()) ? parsed : undefined;
 }
 
@@ -169,30 +156,31 @@ const DAY = 24 * HOUR;
 /** Whether every instant is a midnight, all local or all UTC: a chart of whole days. */
 export function isWholeDays(dates: readonly Date[]): boolean {
   if (dates.length === 0) return false;
-  return (
-    dates.every(
-      (d) => d.getHours() + d.getMinutes() + d.getSeconds() + d.getMilliseconds() === 0,
-    ) || dates.every((d) => d.getTime() % DAY === 0)
-  );
+  return !dates.some(hasTimeOfDay) || dates.every((d) => d.getTime() % DAY === 0);
 }
+
+/** An ISO string with a time and no zone, which is local time. */
+const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?$/;
+
+/** Whether `value` was declared as a day without a time: it then moves by days, and stays one. */
+const isDay = (value: AnnotationValue) => typeof value === "string" && isDateOnly(value.trim());
 
 /** Write an instant the way `declared` was written (see `AnnotationPosition`). */
 function formatLike(declared: AnnotationValue, date: Date): AnnotationValue {
   if (declared instanceof Date) return date;
   if (typeof declared === "number") return date.getTime();
-  const match = ISO_DATE.exec(declared.trim());
-  if (!match || date.getMilliseconds() !== 0) return date.toISOString();
+  const day = toLocalIsoDay(date.getTime());
+  if (isDay(declared)) return day;
+  if (!LOCAL_DATE_TIME.test(declared.trim()) || date.getMilliseconds() !== 0)
+    return date.toISOString();
   const pad = (n: number) => String(n).padStart(2, "0");
-  const day = `${String(date.getFullYear()).padStart(4, "0")}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   const seconds = date.getSeconds();
-  const midnight = date.getHours() + date.getMinutes() + seconds === 0;
-  if (match[4] === undefined && midnight) return day;
   return `${day}T${pad(date.getHours())}:${pad(date.getMinutes())}${seconds ? `:${pad(seconds)}` : ""}`;
 }
 
 /**
- * Move along a time axis: by whole local days on a chart of whole days (safe
- * across a daylight-saving change), else by the largest of day, hour, minute
+ * Move along a time axis: by whole local days on a chart of whole days, and for
+ * a value declared without a time (safe across a daylight-saving change), else by the largest of day, hour, minute
  * and second a pixel can tell apart.
  */
 function timeMovement(
@@ -201,8 +189,8 @@ function timeMovement(
   wholeDays: boolean,
 ): Pick<AnnotationAxis, "shift" | "step"> {
   const perPixelAt = (px: number) => invert(px + 0.5) - invert(px - 0.5);
-  const unitAt = (px: number) => {
-    if (wholeDays) return DAY;
+  const unitAt = (px: number, value: AnnotationValue) => {
+    if (wholeDays || isDay(value)) return DAY;
     const perPixel = Math.abs(perPixelAt(px));
     return [DAY, HOUR, MINUTE, SECOND].find((unit) => unit <= perPixel) ?? 1;
   };
@@ -212,13 +200,16 @@ function timeMovement(
       const px = point(value);
       if (!from || px === undefined) return undefined;
       if (deltaPx === 0) return value;
-      const unit = unitAt(px);
+      const unit = unitAt(px, value);
       const steps = Math.round((invert(px + deltaPx) - invert(px)) / unit);
       if (!Number.isFinite(steps)) return undefined;
       if (steps === 0) return value;
       const next = new Date(from);
-      if (unit === DAY) next.setDate(next.getDate() + steps);
-      else next.setTime(next.getTime() + steps * unit);
+      if (unit === DAY) {
+        next.setDate(next.getDate() + steps);
+        // A day can start at 01:00, where the clocks skip midnight.
+        if (!hasTimeOfDay(from)) next.setHours(0, 0, 0, 0);
+      } else next.setTime(next.getTime() + steps * unit);
       return formatLike(value, next);
     },
     step: (value) => {
@@ -227,7 +218,7 @@ function timeMovement(
       const perPixel = perPixelAt(px);
       if (!Number.isFinite(perPixel) || perPixel === 0) return 0;
       // A step nobody can see is no feedback: at least one pixel.
-      const unit = unitAt(px);
+      const unit = unitAt(px, value);
       const steps = [1, 7, 30, 365].find((n) => n * unit >= Math.abs(perPixel)) ?? 365;
       return (steps * unit) / perPixel;
     },

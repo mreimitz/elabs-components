@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
+import { expect, fireEvent, waitFor, within } from "storybook/test";
 import { Textarea } from "@elabs-ai/components-ui";
 import { SelectionToolbar } from "./selection-toolbar";
 import { Message, MessageContent } from "./message";
@@ -21,7 +22,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Default — select any text in the transcript to reveal the Quote toolbar. */
+/**
+ * Default — select any text in the transcript to reveal the Quote toolbar. Ends
+ * with a sentence selected, so the axe run after the play checks the toolbar.
+ */
 export const Default: Story = {
   render: () => (
     <SelectionToolbar onQuote={(text) => console.info("quote", text)}>
@@ -41,6 +45,14 @@ export const Default: Story = {
       </div>
     </SelectionToolbar>
   ),
+  play: async ({ canvas, canvasElement }) => {
+    const text = canvas.getByText(/Q3 revenue totalled/);
+    window.getSelection()?.selectAllChildren(text);
+    fireEvent.pointerUp(text);
+    const body = within(canvasElement.ownerDocument.body);
+    const toolbar = await body.findByRole("toolbar");
+    await waitFor(() => expect(within(toolbar).getByRole("button")).toBeVisible());
+  },
 };
 
 /** Wired to a composer — quoting prepends a `>`-prefixed blockquote into the draft. */

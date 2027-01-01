@@ -46,6 +46,7 @@ import {
   moveAnnotation,
   sameAnnotationPosition,
 } from "./resolve-annotation-position";
+import { hasTimeOfDay } from "../chart-x-value-utils";
 
 /** The smallest grab target, in px (WCAG 2.5.8). */
 export const ANNOTATION_HANDLE_SIZE = 24;
@@ -135,7 +136,7 @@ function AnnotationHandleLayer({ annotations, scales, rects, host }: AnnotationH
     if (value instanceof Date || scales[axis].temporal) {
       const date = annotationValueToDate(value);
       if (date) {
-        const timed = date.getHours() + date.getMinutes() !== 0;
+        const timed = hasTimeOfDay(date);
         return getDateFormat(locale, {
           dateStyle: "medium",
           ...(timed ? { timeStyle: "short" } : {}),

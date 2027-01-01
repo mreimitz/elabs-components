@@ -5,5 +5,6 @@
 export * from "./a2ui-surface";
 export * from "./ui-catalog";
 export * from "./site-safe-bindings";
+export { RichText, type RichTextProps } from "./rich-text";
 export { SiteLink, type SiteLinkProps } from "./site-link";
 export * from "./core";

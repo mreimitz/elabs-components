@@ -77,6 +77,10 @@ export const LINE_PART = /* @__PURE__ */ definePart<LineProps>()({
     name: seriesGroup.fields.name,
     seriesLabel: seriesLabelField,
     valueLabels: valueLabelsField,
+    dimmed: field.boolean({
+      tier: "advanced",
+      description: "Draw the series as quiet context around another one.",
+    }),
     dashFromIndex: field.number({
       tier: "advanced",
       description: "Draw the line dashed from this row on, as a projection.",

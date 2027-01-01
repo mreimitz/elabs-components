@@ -37,6 +37,7 @@ import {
   resolveSignPalette,
 } from "./chart-context";
 import { useChartFormatters } from "./chart-formatters";
+import { parseDateValue } from "./chart-x-value-utils";
 import { type ChartStatus, DEFAULT_CHART_LIFECYCLE } from "./chart-phase";
 import { decimateOhlcData, maxRenderPointsForWidth } from "./decimate-time-series";
 import { filterDataByXDomain } from "./filter-data-by-x-domain";
@@ -200,7 +201,7 @@ const ChartCore = memo(function ChartCore({
   const xAccessor = useCallback(
     (d: Record<string, unknown>): Date => {
       const value = d[xDataKey];
-      return value instanceof Date ? value : new Date(value as string | number);
+      return parseDateValue(value);
     },
     [xDataKey],
   );

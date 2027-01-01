@@ -70,6 +70,7 @@ export const Default: Story = {
     const trigger = canvas.getByRole("button");
     await userEvent.click(trigger);
     const body = within(canvasElement.ownerDocument.body);
+    await expect(await body.findByRole("dialog")).toHaveAccessibleName("Pick a date range");
     // Two-month picker → one grid per month; findByRole (singular) throws.
     const grids = await body.findAllByRole("grid");
     await expect(grids[0]).toBeInTheDocument();
