@@ -1,6 +1,6 @@
 "use client";
 
-import { useReducedMotion } from "@elabs-ai/components-tokens";
+import { useReducedMotion } from "./use-reduced-motion";
 import { motion } from "motion/react";
 import type { Transition } from "motion/react";
 import type { ReactNode } from "react";

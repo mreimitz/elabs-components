@@ -5727,6 +5727,20 @@
   },
   {
     "section": "components",
+    "slug": "still",
+    "name": "Still",
+    "group": "Containers and Specs",
+    "package": "charts",
+    "component": null,
+    "summary": "Inside StaticChartPreviewProvider every chart draws its final state in its first render: no entrance, no reveal, nothing that waits for a measurement.",
+    "question": "",
+    "block": null,
+    "stories": 3,
+    "first": "charts-still--in-the-page",
+    "featured": 0
+  },
+  {
+    "section": "components",
     "slug": "suggestion",
     "name": "Suggestion",
     "group": "Conversation",

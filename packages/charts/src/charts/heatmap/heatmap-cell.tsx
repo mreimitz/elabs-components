@@ -128,7 +128,7 @@ export const HeatmapCell = memo(function HeatmapCell({ cell }: HeatmapCellProps)
 
   const node = (
     <g
-      className={revealed ? CELL_ENTER_CLASS : "opacity-0"}
+      className={revealed === "still" ? undefined : revealed ? CELL_ENTER_CLASS : "opacity-0"}
       data-slot="heatmap-cell"
       data-heatmap-cell={cell.id}
       data-state={cell.state}
@@ -136,7 +136,7 @@ export const HeatmapCell = memo(function HeatmapCell({ cell }: HeatmapCellProps)
       onClick={activateCell ? (event) => activateCell(cell, event) : undefined}
       onMouseEnter={() => setHovered(cell)}
       style={{
-        animationDelay: revealed ? `${(cell.column + cell.row) * staggerMs}ms` : undefined,
+        animationDelay: revealed === true ? `${(cell.column + cell.row) * staggerMs}ms` : undefined,
         // A CSS transform on an SVG element is resolved against the user-space
         // origin unless `fill-mode`'s box is named, which would scale every cell
         // out of the top-left corner of the chart instead of its own centre.

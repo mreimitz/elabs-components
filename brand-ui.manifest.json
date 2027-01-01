@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T10:12:30.009Z",
+  "generatedAt": "2027-01-01T10:48:12.546Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -16784,7 +16784,7 @@
         {
           "name": "StaticChartPreviewProvider",
           "kind": "value",
-          "module": "packages/charts/src/charts/static-chart-preview-context.tsx"
+          "module": "packages/charts/src/charts/static-chart-preview-provider.tsx"
         },
         {
           "name": "STRIP_MAX_ROWS_PER_GROUP",
@@ -19449,6 +19449,10 @@
         {
           "name": "SpringConfig",
           "module": "packages/charts/src/charts/chart-config-context.tsx"
+        },
+        {
+          "name": "StaticChartPreviewProviderProps",
+          "module": "packages/charts/src/charts/static-chart-preview-provider.tsx"
         },
         {
           "name": "Status",
@@ -33717,6 +33721,22 @@
               "from": "ChartA11yProps",
               "kind": "string",
               "group": "a11y"
+            }
+          ]
+        },
+        "StaticChartPreviewProvider": {
+          "extends": [],
+          "props": [
+            {
+              "name": "children",
+              "optional": false,
+              "type": "ReactNode"
+            },
+            {
+              "name": "width",
+              "optional": true,
+              "type": "number",
+              "description": "The width, in px, every chart inside draws its plot at, without measuring. Set it for output that never hydrates (`react-dom/server` HTML, email, a screenshot). Unset, a chart draws at 640 px until the browser measures its container. The height follows from the chart's own `plotHeight` or aspect ratio."
             }
           ]
         },

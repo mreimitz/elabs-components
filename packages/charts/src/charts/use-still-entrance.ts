@@ -1,6 +1,6 @@
 "use client";
 
-import { useReducedMotion } from "@elabs-ai/components-tokens";
+import { useReducedMotion } from "./use-reduced-motion";
 import { useState } from "react";
 
 /**

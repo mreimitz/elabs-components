@@ -17,9 +17,11 @@ import {
   forwardRef,
   type HTMLAttributes,
   type ReactNode,
+  useContext,
   useMemo,
 } from "react";
 import { mergeRefs } from "@elabs-ai/components-ui";
+import { StaticPlotSizeContext } from "./chart-breakpoint";
 import { type LayoutSize, useLayoutMeasure } from "./layout-size";
 
 const FILL_PARENT: CSSProperties = { width: "100%", height: "100%" };
@@ -30,11 +32,16 @@ const MEASURE_OPTIONS = { measureOnAttach: false } as const;
 export interface ChartParentSizeProps extends Omit<HTMLAttributes<HTMLDivElement>, "children"> {
   /** Renders the chart at the measured size (0 × 0 until the first measurement). */
   children: (size: LayoutSize) => ReactNode;
+  /** Px of the plot box a sibling takes from this one, which still mode cannot measure. */
+  staticReserve?: number;
 }
 
 export const ChartParentSize = forwardRef<HTMLDivElement, ChartParentSizeProps>(
-  function ChartParentSize({ children, style, ...props }, forwardedRef) {
-    const [measureRef, size] = useLayoutMeasure(MEASURE_OPTIONS);
+  function ChartParentSize({ children, style, staticReserve = 0, ...props }, forwardedRef) {
+    const box = useContext(StaticPlotSizeContext);
+    const staticSize =
+      box && staticReserve > 0 ? { ...box, height: Math.max(0, box.height - staticReserve) } : box;
+    const [measureRef, size] = useLayoutMeasure({ ...MEASURE_OPTIONS, staticSize });
     const ref = useMemo(() => mergeRefs(measureRef, forwardedRef), [measureRef, forwardedRef]);
     return (
       <div ref={ref} style={style ? { ...FILL_PARENT, ...style } : FILL_PARENT} {...props}>

@@ -297,6 +297,7 @@
     "packages/charts/src/charts/series-markers.tsx": 1,
     "packages/charts/src/charts/series-point-marker.tsx": -1,
     "packages/charts/src/charts/static-chart-preview-context.tsx": 1,
+    "packages/charts/src/charts/static-chart-preview-provider.tsx": 1,
     "packages/charts/src/charts/tree-chart.tsx": -18,
     "packages/charts/src/charts/trend-line.tsx": 0,
     "packages/charts/src/charts/unit-chart.tsx": -4,
