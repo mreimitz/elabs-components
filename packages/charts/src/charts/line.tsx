@@ -1,5 +1,6 @@
 "use client";
 
+import { useDimmedUnlessSelected } from "./chart-selection";
 import { svgIdPart } from "./svg-id";
 import { LinePath } from "@visx/shape";
 import { useCallback, useId, useMemo, useRef, useState } from "react";
@@ -270,7 +271,7 @@ export function Line(rawProps: LineProps) {
     symbols,
     nulls: nullsProp,
     outline,
-    dimmed,
+    dimmed: dimmedProp,
     dashFromIndex,
     dashArray,
     dashStroke,
@@ -298,6 +299,7 @@ export function Line(rawProps: LineProps) {
     chartPhase,
     notifyLoadingPulseComplete,
   } = useChartStable();
+  const dimmed = useDimmedUnlessSelected(dimmedProp);
   const yScale = useYScale(yAxisId);
   const seriesMode = useChartSeriesMode();
   const resolvedNulls: NullsMode = nullsProp ?? seriesMode.nulls ?? "gap";

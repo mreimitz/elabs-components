@@ -48,7 +48,10 @@ export interface TagInputProps extends Omit<
   disabled?: boolean;
   /** id for the underlying text input (useful for external <label>). */
   id?: string;
-  /** Name forwarded to the underlying input. */
+  /**
+   * Form field name. Each tag submits as its own entry under this name
+   * (`formData.getAll(name)`); text not yet added as a tag is not submitted.
+   */
   name?: string;
   /** aria-label for the underlying text input. */
   "aria-label"?: string;
@@ -130,34 +133,44 @@ export const TagInput = forwardRef<HTMLDivElement, TagInputProps>(function TagIn
     [isControlled, onValueChange],
   );
 
-  const addTag = useCallback(
-    (raw: string) => {
-      const trimmed = raw.trim();
-      const tag = normalize ? normalize(trimmed) : trimmed;
-      if (!tag) return;
+  // Takes every candidate at once: a paste holds several, and each one has to be
+  // checked against the ones accepted before it.
+  const addTags = useCallback(
+    (candidates: string[]) => {
+      const next = [...tags];
+      let rejection: string | null = null;
 
-      if (max !== undefined && tags.length >= max) {
-        setError(`Maximum of ${max} tags reached.`);
-        return;
-      }
+      for (const raw of candidates) {
+        const trimmed = raw.trim();
+        const tag = normalize ? normalize(trimmed) : trimmed;
+        if (!tag) continue;
 
-      if (!allowDuplicates && tags.includes(tag)) {
-        setError("Duplicate tag.");
-        return;
-      }
-
-      if (validate) {
-        const result = validate(tag);
-        if (result === false) return;
-        if (typeof result === "string") {
-          setError(result);
-          return;
+        if (max !== undefined && next.length >= max) {
+          rejection = `Maximum of ${max} tags reached.`;
+          break;
         }
+
+        if (!allowDuplicates && next.includes(tag)) {
+          rejection = "Duplicate tag.";
+          continue;
+        }
+
+        const result = validate?.(tag) ?? true;
+        if (result === false) continue;
+        if (typeof result === "string") {
+          rejection = result;
+          continue;
+        }
+
+        next.push(tag);
       }
 
-      setError(null);
-      commit([...tags, tag]);
-      setInputValue("");
+      const added = next.length > tags.length;
+      if (added || rejection) setError(rejection);
+      if (added) {
+        commit(next);
+        setInputValue("");
+      }
     },
     [tags, max, allowDuplicates, validate, normalize, commit],
   );
@@ -176,7 +189,7 @@ export const TagInput = forwardRef<HTMLDivElement, TagInputProps>(function TagIn
       if (e.key === "Enter") {
         // Always prevent form submission when used inside a <form>
         e.preventDefault();
-        addTag(inputValue);
+        addTags([inputValue]);
         return;
       }
 
@@ -190,12 +203,12 @@ export const TagInput = forwardRef<HTMLDivElement, TagInputProps>(function TagIn
       for (const delim of delimiter) {
         if (delim.length === 1 && e.key === delim) {
           e.preventDefault();
-          addTag(inputValue);
+          addTags([inputValue]);
           return;
         }
       }
     },
-    [inputValue, tags, delimiter, addTag, removeTag],
+    [inputValue, tags, delimiter, addTags, removeTag],
   );
 
   const handleChange = useCallback(
@@ -207,16 +220,14 @@ export const TagInput = forwardRef<HTMLDivElement, TagInputProps>(function TagIn
         const parts = val.split(new RegExp(`[${delimiter.map((d) => escapeRegex(d)).join("")}]`));
         const toAdd = parts.slice(0, -1);
         const remaining = parts[parts.length - 1] ?? "";
-        for (const part of toAdd) {
-          addTag(part);
-        }
+        addTags(toAdd);
         setInputValue(remaining);
       } else {
         setInputValue(val);
         setError(null);
       }
     },
-    [delimiter, addTag],
+    [delimiter, addTags],
   );
 
   const atMax = max !== undefined && tags.length >= max;
@@ -262,7 +273,6 @@ export const TagInput = forwardRef<HTMLDivElement, TagInputProps>(function TagIn
         <input
           ref={inputRef}
           id={id}
-          name={name}
           type="text"
           value={inputValue}
           placeholder={atMax ? undefined : placeholder}
@@ -280,11 +290,15 @@ export const TagInput = forwardRef<HTMLDivElement, TagInputProps>(function TagIn
           )}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
-          onBlur={addOnBlur && inputValue.trim() ? () => addTag(inputValue) : undefined}
+          onBlur={addOnBlur && inputValue.trim() ? () => addTags([inputValue]) : undefined}
           autoComplete="off"
           spellCheck={false}
         />
       </InputGroup>
+      {name &&
+        tags.map((tag, i) => (
+          <input key={`${tag}-${i}`} type="hidden" name={name} value={tag} disabled={disabled} />
+        ))}
       {error && (
         // #124: running text (the validation message) — ink rung.
         <p role="alert" className="text-meta text-destructive-text">

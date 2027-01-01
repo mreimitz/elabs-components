@@ -78,4 +78,20 @@ export type LegendItemShape<
 export type LegendRowMarker = Extract<ChartLegendItem["marker"], "dashed" | "hollow">;
 
 /** The markers a chart container publishes on an entry. */
-export type LegendEntryMarker = NonNullable<ChartLegendItem["marker"]>;
+export type LegendEntryMarker = Exclude<NonNullable<ChartLegendItem["marker"]>, "dashed">;
+
+/**
+ * A container's own row for a series it draws dashed from end to end (#675). A flag beside
+ * `marker`, because the published `marker` union is fixed: consumers switch over it.
+ */
+export interface LegendDashedSeries {
+  dashed?: boolean;
+}
+
+/** `LineConfig.legendMarker` as the fields of that series' legend row. */
+export function legendMarkerFields(
+  marker: LegendRowMarker | undefined,
+): { marker?: "hollow" } & LegendDashedSeries {
+  if (marker === "dashed") return { dashed: true };
+  return marker === "hollow" ? { marker } : {};
+}

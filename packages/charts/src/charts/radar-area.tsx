@@ -6,6 +6,7 @@ import { memo, useMemo } from "react";
 import { useSvgId } from "./svg-id";
 import { useStillEntrance } from "./use-still-entrance";
 import { DEFAULT_ANIMATION_DURATION_MS, REDUCED_MOTION_ENTER_TRANSITION } from "./animation";
+import { CHART_DASH } from "./chart-stroke";
 import { radarCssVars, useRadarHover, useRadarStable } from "./radar-context";
 import { isPaletteFill, makeSeriesPattern, seriesPatternId } from "./series-pattern";
 import { useEnterComplete } from "./use-enter-complete";
@@ -161,7 +162,7 @@ export const RadarArea = memo(function RadarArea({
   }
 
   const color = colorProp || getColor(index);
-  const outlineDash = areaData.outline === "dashed" ? "6,4" : undefined;
+  const outlineDash = areaData.outline === "dashed" ? CHART_DASH.dashed : undefined;
   const isHovered = hoveredIndex === index;
   const isOtherHovered = hoveredIndex !== null && hoveredIndex !== index;
 

@@ -32,6 +32,7 @@ import {
 import { SELECTION_EXCLUDED_OPACITY } from "../charts/chart-opacity";
 import { AutoChart } from "./auto-chart";
 import { ChartFrameAltTextContext } from "../charts/chart-a11y";
+import type { ChartSelectionStatesResolver } from "../charts/chart-selection";
 import type { ChartSpec } from "./chart-spec";
 
 beforeAll(() => {
@@ -478,5 +479,52 @@ describe("ChartSpec.highlight on a plain diverging bar", () => {
       />,
     );
     expect(barOpacities(root).flat()).not.toContain(DIM);
+  });
+});
+
+describe("a selection wins over the highlight", () => {
+  const states =
+    (selected?: string): ChartSelectionStatesResolver =>
+    (category) =>
+      selected === undefined ? "associated" : category === selected ? "selected" : "excluded";
+  const markDims = (root: HTMLElement) =>
+    [...root.querySelectorAll('[data-slot="chart-selection-mark"]')].map((mark) => [
+      mark.getAttribute("data-selection"),
+      mark.querySelector('[data-slot="chart-selection-mark-dim"]')?.getAttribute("opacity") ?? null,
+    ]);
+  const highlighted = spec({ highlight: { categories: ["South"] } });
+
+  it("dims an excluded bar once, and the selected bar not at all", () => {
+    const root = draw(<AutoChart spec={highlighted} selectionStates={states("West")} />);
+    expect(markDims(root)).toEqual([
+      ["excluded", DIM],
+      ["excluded", DIM],
+      ["selected", null],
+    ]);
+    const own = [...root.querySelectorAll('[class^="bar-series-"] rect[opacity]')];
+    expect(own.map((rect) => rect.getAttribute("opacity"))).toEqual(["1", "1", "1"]);
+  });
+
+  it("keeps the highlight while nothing is selected", () => {
+    const root = draw(<AutoChart spec={highlighted} selectionStates={states()} />);
+    const own = [...root.querySelectorAll('[class^="bar-series-"] rect[opacity]')];
+    expect(own.map((rect) => rect.getAttribute("opacity"))).toEqual([DIM, "1", DIM]);
+  });
+
+  it.each(["line", "area"] as const)("a %s stops dimming its other series", (type) => {
+    const chart: ChartSpec = {
+      type,
+      x: "d",
+      data: [
+        { d: "2026-01-01", now: 1, plan: 2 },
+        { d: "2026-02-01", now: 3, plan: 4 },
+      ],
+      series: ["now", "plan"],
+      highlight: { series: ["plan"] },
+    };
+    const dimmed = (root: HTMLElement) => root.querySelectorAll('[data-dimmed="true"]').length;
+    expect(dimmed(draw(<AutoChart spec={chart} selectionStates={() => "associated"} />))).toBe(1);
+    cleanup();
+    expect(dimmed(draw(<AutoChart spec={chart} selectionStates={() => "selected"} />))).toBe(0);
   });
 });

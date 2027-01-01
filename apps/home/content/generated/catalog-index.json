@@ -3327,7 +3327,7 @@
     "summary": "Hierarchical file/folder list for a workspace — code (IDE source tree) or document (produced assets) look.",
     "question": "",
     "block": null,
-    "stories": 3,
+    "stories": 4,
     "first": "ai-filetree--default",
     "featured": 0
   },
@@ -4419,7 +4419,7 @@
     "summary": "The WYSIWYG markdown surface; the Monaco SOURCE editor is Editor/CodeEditor and the read-only render is Editor/MarkdownPreview — see [Choosing between similar components](?path=/docs/docs-choosing-between-similar-components--docs).",
     "question": "",
     "block": null,
-    "stories": 11,
+    "stories": 12,
     "first": "editor-markdowneditor--default",
     "featured": 0
   },
@@ -4433,7 +4433,7 @@
     "summary": "The EDITOR preview pane, which understands the brand ::: directives.",
     "question": "",
     "block": null,
-    "stories": 3,
+    "stories": 4,
     "first": "editor-markdownpreview--brand-dialect",
     "featured": 0
   },
@@ -4475,7 +4475,7 @@
     "summary": "A markdown editing workspace: the editor with its outline, preview and toolbar arranged as one document surface.",
     "question": "",
     "block": null,
-    "stories": 9,
+    "stories": 10,
     "first": "editor-markdownworkspace--split",
     "featured": 1
   },
@@ -4839,7 +4839,7 @@
     "summary": "NumberInput — a numeric stepper that composes InputGroup + two step buttons.",
     "question": "",
     "block": null,
-    "stories": 6,
+    "stories": 7,
     "first": "forms-numberinput--default",
     "featured": 0
   },

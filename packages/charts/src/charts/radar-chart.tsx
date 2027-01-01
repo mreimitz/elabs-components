@@ -1,5 +1,6 @@
 "use client";
 
+import type { LegendDashedSeries } from "./legend/chart-legend-item";
 import { Group } from "@visx/group";
 import { ChartParentSize } from "./chart-parent-size";
 import { scaleLinear } from "@visx/scale";
@@ -329,14 +330,14 @@ export const RadarChartBase = forwardRef<HTMLDivElement, RadarChartProps>(functi
     },
     [hoverIsControlled, onHoverChange],
   );
-  const legendItems: ChartLegendEntry[] = useMemo(
+  const legendItems: (ChartLegendEntry & LegendDashedSeries)[] = useMemo(
     () =>
       data.map((d, i) => ({
         key: `${d.label}-${i}`,
         label: d.label,
         color: d.color ?? (resolvePalette(palette, data.length, { explicit: true })[i] as string),
         kind: "series" as const,
-        ...(d.outline === "dashed" ? { marker: "dashed" as const } : {}),
+        ...(d.outline === "dashed" ? { dashed: true } : {}),
         // F09: the polygon's total over the chart's metrics, printed only
         // with `legend={{ values: true }}`.
         value: sumLegendValue(

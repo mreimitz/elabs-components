@@ -136,6 +136,7 @@ export function ShoppingCart({
                           ),
                         )
                       }
+                      precision={0}
                       value={line.quantity}
                     />
                     <span className="w-20 text-end text-body font-medium tabular-nums">

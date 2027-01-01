@@ -16,6 +16,15 @@ vi.mock("../charts/chart-parent-size", async () => {
   };
 });
 
+// ScatterChart measures its own box instead: without a size it draws no plot at all.
+vi.mock("../charts/layout-size", async (importOriginal) => {
+  const measured = [() => undefined, { width: 560, height: 288 }];
+  return {
+    ...(await importOriginal<Record<string, unknown>>()),
+    useLayoutMeasure: () => measured,
+  };
+});
+
 import { chartCssVars, defaultScatterColors } from "../charts/chart-context";
 import { CHART_TONES, isChartSeriesToken, resolveChartTone } from "../charts/chart-tone";
 import { AutoChart } from "./auto-chart";
@@ -197,7 +206,7 @@ describe("negative has a cue beside its hue, and its key shows the same cue", ()
 
   it("radar: a dashed outline and a dashed key", () => {
     const { container } = render(<AutoChart spec={both("radar")} />);
-    const dashed = container.querySelectorAll('path[stroke-dasharray="6,4"]');
+    const dashed = container.querySelectorAll('path[stroke-dasharray="4 3"]');
     expect([...dashed].map((el) => el.getAttribute("stroke"))).toEqual([chartCssVars.signNegative]);
     expect(keyOf(container, "Lost").querySelector(DASHED)).not.toBeNull();
     expect(keyOf(container, "Won").querySelector(DASHED)).toBeNull();
