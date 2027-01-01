@@ -137,7 +137,11 @@ function eventValue(args: unknown[]): unknown {
 }
 
 function renderPropValue(value: A2uiPropValue, path: string, ctx: RenderCtx): unknown {
-  if (Array.isArray(value) && value.some(isA2uiElement)) {
+  if (ctx.invalid.has(path)) return undefined;
+  if (
+    Array.isArray(value) &&
+    value.some((item, i) => isA2uiElement(item) || ctx.invalid.has(`${path}[${i}]`))
+  ) {
     return value.map((item, i) => renderNode(item as A2uiNode, `${path}[${i}]`, ctx));
   }
   if (isA2uiElement(value)) return renderNode(value, path, ctx);
@@ -145,15 +149,17 @@ function renderPropValue(value: A2uiPropValue, path: string, ctx: RenderCtx): un
 }
 
 function renderNode(node: A2uiNode, path: string, ctx: RenderCtx): ReactNode {
-  if (typeof node === "string" || typeof node === "number") return node;
   if (ctx.invalid.has(path)) return null;
+  if (typeof node === "string" || typeof node === "number") return node;
   const entry = ctx.catalog[node.type];
   if (!entry) return null;
   const props: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(node.props ?? {})) {
     const schema = entry.schema.props[name];
     props[name] =
-      schema?.type === "node" ? renderPropValue(value, `${path}.props.${name}`, ctx) : value;
+      schema?.type === "node" || entry.schema.slots?.[name]
+        ? renderPropValue(value, `${path}.props.${name}`, ctx)
+        : value;
   }
   for (const [event, action] of Object.entries(node.on ?? {})) {
     const handlerName = entry.schema.events[event];

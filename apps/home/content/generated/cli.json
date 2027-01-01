@@ -3,8 +3,8 @@
     "a2ui": [
       {
         "verb": "catalog",
-        "usage": "brand-ui a2ui catalog [<Type>] [--json]",
-        "does": "Lists every type an agent may emit in a surface — props with enums and defaults, required props, events (`on.click` → the host action), whether it takes children — or the full entry for one type."
+        "usage": "brand-ui a2ui catalog [<Type>] [--profile site-safe] [--json]",
+        "does": "Lists every type an agent may emit in a surface — props with enums and defaults, required props, events (`on.click` → the host action), whether it takes children — or the full entry for one type. `--profile site-safe` lists the blocks a stored website page may use, with slots, parents and guidance."
       },
       {
         "verb": "example",
@@ -13,12 +13,12 @@
       },
       {
         "verb": "schema",
-        "usage": "brand-ui a2ui schema",
-        "does": "Prints the A2UI surface v1 JSON Schema (draft 2020-12; also published as `@elabs-ai/components-ai/a2ui/schema.json`) — feed it to a structured-output mode."
+        "usage": "brand-ui a2ui schema [--profile site-safe]",
+        "does": "Prints the A2UI surface v1 JSON Schema (draft 2020-12; also published as `@elabs-ai/components-ai/a2ui/schema.json`) — feed it to a structured-output mode. With `--profile site-safe`, the page schema (`@elabs-ai/components-ai/a2ui/site-safe.schema.json`)."
       },
       {
         "verb": "validate",
-        "usage": "brand-ui a2ui validate <file> [--json]",
+        "usage": "brand-ui a2ui validate <file> [--profile site-safe] [--json]",
         "does": "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface."
       }
     ]

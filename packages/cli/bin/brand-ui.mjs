@@ -549,26 +549,39 @@ function cmdChartFor() {
 }
 
 /**
- * `brand-ui a2ui catalog [<Type>] | schema | validate <file> | example` (D2 — the
+ * `brand-ui a2ui catalog [<Type>] | schema | validate <file> | example`
+ * `[--profile site-safe]` (D2 — the
  * generative-UI path) — agent tooling for A2UI surfaces v1. Thin renderer over
  * lib/a2ui.mjs, which runs the `pnpm gen` bundle of the ai package's engine-free
  * core. `validate` and a failed read/parse exit 1. Lazily imported, like `mcp`.
  */
 async function cmdA2ui() {
   const lib = await import("../lib/a2ui.mjs");
-  const [verb, arg] = args;
+  const [verb, arg] = positionals("--profile");
   const fail = (message) => {
     console.error(`a2ui: ${message}`);
     process.exit(1);
   };
-  if (verb === "schema") return console.log(JSON.stringify(lib.a2uiSchema(), null, 2));
+  // A mistyped flag must not fall back to the general catalog and pass.
+  const accepted = /^--(json|profile|profile=.*)$/s;
+  const unknown = argv.find((a) => a.startsWith("-") && !accepted.test(a));
+  if (unknown) fail(`unknown flag "${unknown}"\n${lib.A2UI_USAGE}`);
+  const profile = flagValue("--profile");
+  if (rest.some((a) => /^--profile(=|$)/.test(a))) {
+    const known = Object.keys(lib.A2UI_PROFILES).join(", ");
+    if (!profile || !Object.hasOwn(lib.A2UI_PROFILES, profile))
+      fail(`unknown profile "${profile ?? ""}". Profiles: ${known}`);
+    if (verb === "example") fail("example has no --profile");
+  }
+  if (verb === "schema") return console.log(JSON.stringify(lib.a2uiSchema(profile), null, 2));
   if (verb === "example") return console.log(JSON.stringify(lib.A2UI_EXAMPLE, null, 2));
   if (verb === "catalog") {
-    const catalog = lib.a2uiCatalog(arg);
-    if (arg && !catalog) fail(lib.renderCatalogText(lib.a2uiCatalog(), arg));
+    const catalog = lib.a2uiCatalog(arg, profile);
+    const all = lib.a2uiCatalog(undefined, profile);
+    if (arg && !catalog) fail(lib.renderCatalogText(all, arg));
     return out(
       arg ? { type: arg, ...catalog } : { types: catalog },
-      lib.renderCatalogText(lib.a2uiCatalog(), arg),
+      lib.renderCatalogText(all, arg, profile),
     );
   }
   if (verb === "validate") {
@@ -581,7 +594,7 @@ async function cmdA2ui() {
     } catch (error) {
       return fail(`${arg} is not valid JSON (${error.message})`);
     }
-    const result = lib.validateSurface(spec);
+    const result = lib.validateSurface(spec, profile);
     out({ file: arg, ...result }, lib.renderValidationText(arg, result));
     if (!result.ok) process.exit(1);
     return;
@@ -1203,7 +1216,7 @@ const GENERAL_HELP = `brand-ui <command>
       catalog [<Type>]   rendered by <A2uiSurface> (@elabs-ai/components-ai): the types an
       schema             agent may emit (props, enums, events), the JSON Schema, a validator
       validate <file>    (path, code, message; exit 1 when invalid) and a starter example
-      example
+      example            [--profile site-safe] the blocks and rules of a stored website page
   audit <path> [--json]  Static token/style + content & visual anti-slop lint
                          [--strict] exit 1 on any blocking style finding or content
                          slop (the "blocks done" gate for generated output)
@@ -1258,7 +1271,7 @@ const SUBCOMMAND_HELP = {
   docs: "usage: brand-ui docs <Component...> [--json]\n  Locate a component and print its real props from source (or structured JSON with --json)",
   "chart-for":
     'usage: brand-ui chart-for "<data shape>" [--json]\n  Rank @elabs-ai/components-charts chart containers for a data shape — see skills/brand-ui/reference/chart-selection.md\n  Matching copy-own registry blocks are listed separately (`blocks` in --json).',
-  a2ui: "usage: brand-ui a2ui <catalog [<Type>]|schema|validate <file>|example> [--json]\n  Agent tooling for A2UI surfaces v1 — an agent-designed screen as data, rendered by <A2uiSurface>",
+  a2ui: "usage: brand-ui a2ui <catalog [<Type>]|schema|validate <file>|example> [--profile site-safe] [--json]\n  Agent tooling for A2UI surfaces v1 — an agent-designed screen as data, rendered by <A2uiSurface>",
   audit:
     "usage: brand-ui audit <path> [--json] [--strict] [--register=product|brand]\n  Static token/style + content & visual anti-slop lint",
   create:
