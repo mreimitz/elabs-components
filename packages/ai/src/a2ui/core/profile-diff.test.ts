@@ -417,17 +417,18 @@ describe("diffA2uiProfiles", () => {
     const added = Object.keys(ATLAS_TYPES).sort();
     expect(lines(SITE_SAFE_PROFILE, ATLAS_PROFILE)).toEqual(added.map((t) => `type-added ${t}`));
     const narrow = defineSiteProfile(ATLAS_PROFILE, { allow: ["AssetFrame", "atlas:AtlasChart"] });
-    expect(lines(ATLAS_PROFILE, narrow)).toEqual(
-      [
-        "AutoChart",
-        "Image",
-        "RichText",
-        "SiteLink",
-        "atlas:AtlasGallery",
-        "atlas:AtlasStory",
-        "atlas:AtlasTile",
-      ].map((t) => `type-removed ${t}`),
-    );
+    expect(lines(ATLAS_PROFILE, narrow)).toEqual([
+      "type-removed AutoChart",
+      "type-removed Image",
+      "type-removed RichText",
+      "type-removed Section",
+      "type-removed SiteFooter",
+      "type-removed SiteHeader",
+      "type-removed SiteLink",
+      "type-removed atlas:AtlasGallery",
+      "type-removed atlas:AtlasStory",
+      "type-removed atlas:AtlasTile",
+    ]);
     expect(diffA2uiProfiles(narrow, ATLAS_PROFILE).breaking).toBe(false);
 
     // The stamp does not move with a host's own types, so only the diff shows the break.

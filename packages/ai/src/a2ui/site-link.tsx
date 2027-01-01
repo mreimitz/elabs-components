@@ -24,6 +24,7 @@ import {
   A2UI_VISIBLE_TEXT_PATTERN,
   type A2uiLinkResolver,
   type A2uiLinkTarget,
+  type A2uiResolvedLink,
   resolveA2uiLink,
 } from "./core/link";
 
@@ -39,9 +40,32 @@ export interface SiteLinkContextValue {
     reason: string,
     code?: "unresolved-link" | "unresolved-image",
   ) => void;
+  /** The id of the page the reader is on, for the navigation. */
+  currentPage?: string;
 }
 
 export const SiteLinkContext = createContext<SiteLinkContextValue>({});
+
+/** The attributes of an `<a>` for a resolved target. An outside address opens in a new tab. */
+export const linkAttributes = ({ href, kind }: Extract<A2uiResolvedLink, { ok: true }>) => ({
+  href,
+  target: kind === "external" ? "_blank" : undefined,
+  rel: kind === "external" ? "noopener noreferrer" : undefined,
+});
+
+/** What follows the text of a link that opens in a new tab: a marker, and words for it. */
+export function ExternalMark({ className }: { className?: string }) {
+  const { t } = useLocale();
+  return (
+    <>
+      <ExternalLink aria-hidden="true" className={cn("shrink-0", className)} />
+      <span className="sr-only"> {t("ai.siteLink.external")}</span>
+    </>
+  );
+}
+
+/** The marker inside running text, where nothing else sizes or spaces it. */
+export const INLINE_MARK = "ms-1 inline size-3.5 align-[-0.125em]";
 
 export interface SiteLinkProps extends Omit<
   AnchorHTMLAttributes<HTMLAnchorElement>,
@@ -64,7 +88,6 @@ export const SiteLink = forwardRef<HTMLAnchorElement, SiteLinkProps>(function Si
   { to, label, variant = "link", className, ...props },
   ref,
 ) {
-  const { t } = useLocale();
   const { resolveLink, onUnresolved } = useContext(SiteLinkContext);
   const link = useMemo(() => resolveA2uiLink(to, resolveLink), [to, resolveLink]);
   const named = typeof label === "string" && VISIBLE.test(label);
@@ -87,25 +110,12 @@ export const SiteLink = forwardRef<HTMLAnchorElement, SiteLinkProps>(function Si
     ...props,
     ref,
     "data-slot": "site-link",
-    href: link.href,
-    target: external ? "_blank" : undefined,
-    rel: external ? "noopener noreferrer" : undefined,
+    ...linkAttributes(link),
   };
   const content = (
     <>
       {label}
-      {external ? (
-        <>
-          <ExternalLink
-            aria-hidden="true"
-            className={cn(
-              "shrink-0",
-              variant === "link" && "ms-1 inline size-3.5 align-[-0.125em]",
-            )}
-          />
-          <span className="sr-only"> {t("ai.siteLink.external")}</span>
-        </>
-      ) : null}
+      {external ? <ExternalMark className={variant === "link" ? INLINE_MARK : undefined} /> : null}
     </>
   );
   if (variant === "link")

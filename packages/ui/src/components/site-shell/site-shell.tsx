@@ -33,7 +33,14 @@ export const SiteShell = forwardRef<HTMLDivElement, SiteShellProps>(function Sit
     <SiteShellContext.Provider value={{ mainId }}>
       <div
         ref={ref}
-        className={cn("flex min-h-svh flex-col bg-background text-foreground", className)}
+        className={cn(
+          "flex min-h-svh flex-col bg-background text-foreground",
+          // Targets of an anchor stop below a sticky header: `<main>`, a `Section` with an `id`, and
+          // the elements of a stored page (`site-…`). Not every `id`, as the options of a list in
+          // its own scroller have one too. `:where`, so that a `scroll-mt-*` of your own wins.
+          "[:where(&:has([data-slot=site-shell-header][data-sticky])_:is(main,[data-slot=section][id],[id^=site-]))]:scroll-mt-[calc(var(--spacing)*(var(--header-size)+4))]",
+          className,
+        )}
         data-slot="site-shell"
         {...props}
       >

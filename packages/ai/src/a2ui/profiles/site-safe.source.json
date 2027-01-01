@@ -2,7 +2,10 @@
   "$comment": "The `site-safe` profile SOURCE (#638): the blocks a stored website page may use. `pnpm gen` (packages/cli/scripts/gen-a2ui-catalog.mjs, `buildProfile`) merges each entry with the manifest. To add a block, add ONE entry here and run `pnpm gen`. A name is PascalCase: a colon is reserved for host types (`defineSiteProfile`). Every entry needs: `package` (default ui), `status` \"approved\" (or \"deprecated\" with `replacedBy`, an approved entry: it stays valid, with a warning), `phase`, `summary`, `props` (an allow list; `{}` takes type, default and description from the manifest; a free string becomes `text`, which needs a `maxLength`; a number that sizes something needs a `minimum` and `maximum`, or `ranges` by field name when it is nested; a string that is not shown, such as an id or a link target, needs a `pattern`; one that names a page, an anchor or an asset also needs `refersTo`, so that the validator can look it up; a prop that says where a link goes is `{ \"type\": \"object\", \"shape\": \"LinkTarget\" }`, never a schema of its own, an image is `{ \"type\": \"object\", \"shape\": \"ImageSource\" }`, text with emphasis, lists and links is `\"shape\": \"RichText\"`, and text that may not be blank adds `\"shape\": \"VisibleText\"`; `\"requiredUnless\": \"<boolean prop>\"` instead of `required` lets that prop, when true, stand in for it), `slots` (node props: `{ \"accepts\": [types or \"text\"], \"max\", \"maxLength\" of a text }`), `binding` (optional, for a block with inline data: `{ \"rows\": the prop the rows go to, \"columns\", \"fields\" }`, see `A2uiBindingRule`; it adds the `binding` prop, which excludes the inline data), `children` (false; true for blocks; \"text\" for text and blocks), `parents` ([] for a root), `rendering` and `guidance`. Children are derived from `parents`: a block that names Page as a parent becomes a child of Page. A block a slot accepts must name the slot's owner in `parents`. A prop with a `shape` may leave fields out with `without`. The build stops on anything open (packages/ai/src/a2ui/core/profile-rules.ts; a host's own types obey the same rules): `any`, an untyped array or object, an object with free keys, className, a `style` that is not a closed list, a free-text link or colour. profileVersion is semver of the rules, and every stored tree is stamped with it: MAJOR when some tree that validated before no longer does (a removed block, prop or enum value, a tighter limit, a new required prop), MINOR when every old tree still validates and some new ones do too (a new block or optional prop, a looser limit), PATCH when the same trees validate (a description, guidance, a deprecation). `brand-ui a2ui diff <old file> site-safe` says which one a change needs. `pnpm gen` writes the profile of this version to packages/ai/schemas/profiles/; once a version is released its file is history, so raise profileVersion before changing anything.",
   "profile": "site-safe",
   "profileVersion": "1.1.0",
-  "limits": { "id": 128, "title": 200 },
+  "limits": {
+    "id": 128,
+    "title": 200
+  },
   "$comment-guidance": "An approved entry's `guidance` has `use`, `avoid`, `rules` (how to compose it well) and `example` (one small element of this type, valid in one of its parents). It goes to the manifest's `sites` section with the slots and parents (#646). Words only: no tree becomes valid or invalid by it. Do not repeat parents or slots there; what a prop may name (a page, an asset) is `refersTo` in that prop's schema.",
   "components": {
     "Page": {
@@ -25,7 +28,10 @@
           "children": [
             {
               "type": "AssetFrame",
-              "props": { "caption": "Users by plan", "state": "loading" }
+              "props": {
+                "caption": "Users by plan",
+                "state": "loading"
+              }
             }
           ]
         }
@@ -36,12 +42,16 @@
       "phase": "mvp",
       "summary": "A captioned frame around one embedded asset, such as a chart.",
       "props": {
-        "caption": { "maxLength": 160 },
+        "caption": {
+          "maxLength": 160
+        },
         "alt": {
           "maxLength": 500,
           "description": "Text alternative for a purely visual embed. Leave it out when the content speaks for itself."
         },
-        "asOf": { "maxLength": 60 },
+        "asOf": {
+          "maxLength": 60
+        },
         "aspectRatio": {
           "minimum": 0.1,
           "maximum": 10,
@@ -62,7 +72,7 @@
         }
       },
       "children": true,
-      "parents": ["Page"],
+      "parents": ["Page", "Section"],
       "rendering": "server",
       "guidance": {
         "use": "Put a caption, a source or a revision on an embedded asset.",
@@ -77,7 +87,11 @@
         ],
         "example": {
           "type": "AssetFrame",
-          "props": { "caption": "Users by plan", "state": "ready", "source": "Product analytics" },
+          "props": {
+            "caption": "Users by plan",
+            "state": "ready",
+            "source": "Product analytics"
+          },
           "children": [
             {
               "type": "AutoChart",
@@ -85,11 +99,22 @@
                 "spec": {
                   "type": "bar",
                   "data": [
-                    { "plan": "Free", "users": 120 },
-                    { "plan": "Team", "users": 340 }
+                    {
+                      "plan": "Free",
+                      "users": 120
+                    },
+                    {
+                      "plan": "Team",
+                      "users": 340
+                    }
                   ],
                   "x": "plan",
-                  "series": [{ "key": "users", "label": "Users" }],
+                  "series": [
+                    {
+                      "key": "users",
+                      "label": "Users"
+                    }
+                  ],
                   "altText": "Team has 340 users, Free has 120."
                 }
               }
@@ -111,11 +136,18 @@
           "description": "The chart: rows in `data` (or a `binding` beside `spec`), the category field in `x`, the value fields in `series`; the mark is picked from the data when `type` is left out.",
           "without": ["source.href", "shapes[].style"]
         },
-        "plotHeight": { "ranges": { "": [40, 4000], "aspect": [0.1, 10] } }
+        "plotHeight": {
+          "ranges": {
+            "": [40, 4000],
+            "aspect": [0.1, 10]
+          }
+        }
       },
-      "binding": { "rows": "spec.data" },
+      "binding": {
+        "rows": "spec.data"
+      },
       "children": false,
-      "parents": ["Page", "AssetFrame"],
+      "parents": ["Page", "Section", "AssetFrame"],
       "rendering": "client",
       "guidance": {
         "use": "Show a comparison or a trend, with inline data or a `binding` to a table.",
@@ -133,11 +165,22 @@
             "spec": {
               "type": "bar",
               "data": [
-                { "plan": "Free", "users": 120 },
-                { "plan": "Team", "users": 340 }
+                {
+                  "plan": "Free",
+                  "users": 120
+                },
+                {
+                  "plan": "Team",
+                  "users": 340
+                }
               ],
               "x": "plan",
-              "series": [{ "key": "users", "label": "Users" }],
+              "series": [
+                {
+                  "key": "users",
+                  "label": "Users"
+                }
+              ],
               "title": "Users by plan"
             }
           }
@@ -150,7 +193,11 @@
       "phase": "mvp",
       "summary": "A link to a page or an asset of this site, an outside address or an e-mail address, as text or as a button.",
       "props": {
-        "to": { "type": "object", "shape": "LinkTarget", "required": true },
+        "to": {
+          "type": "object",
+          "shape": "LinkTarget",
+          "required": true
+        },
         "label": {
           "type": "text",
           "shape": "VisibleText",
@@ -165,7 +212,7 @@
         }
       },
       "children": false,
-      "parents": ["Page"],
+      "parents": ["Page", "Section"],
       "rendering": "server",
       "guidance": {
         "use": "Lead a reader to another page, an asset, an outside address or an e-mail address.",
@@ -182,7 +229,13 @@
         ],
         "example": {
           "type": "SiteLink",
-          "props": { "to": { "page": "pricing" }, "label": "See pricing", "variant": "default" }
+          "props": {
+            "to": {
+              "page": "pricing"
+            },
+            "label": "See pricing",
+            "variant": "default"
+          }
         }
       }
     },
@@ -191,7 +244,11 @@
       "phase": "mvp",
       "summary": "One image of the site, in a box of a fixed shape that is there before the image loads.",
       "props": {
-        "src": { "type": "object", "shape": "ImageSource", "required": true },
+        "src": {
+          "type": "object",
+          "shape": "ImageSource",
+          "required": true
+        },
         "alt": {
           "type": "text",
           "shape": "VisibleText",
@@ -218,7 +275,7 @@
         }
       },
       "children": false,
-      "parents": ["Page", "AssetFrame"],
+      "parents": ["Page", "Section", "AssetFrame"],
       "rendering": "server",
       "guidance": {
         "use": "Show a photo, a drawing or a screenshot that the site holds.",
@@ -236,7 +293,9 @@
         "example": {
           "type": "Image",
           "props": {
-            "src": { "asset": "ws/team-photo" },
+            "src": {
+              "asset": "ws/team-photo"
+            },
             "alt": "The team at a whiteboard",
             "aspectRatio": 1.5,
             "fit": "cover"
@@ -255,10 +314,15 @@
           "required": true,
           "description": "The rules the text is written in."
         },
-        "text": { "type": "text", "shape": "RichText", "required": true, "maxLength": 5000 }
+        "text": {
+          "type": "text",
+          "shape": "RichText",
+          "required": true,
+          "maxLength": 5000
+        }
       },
       "children": false,
-      "parents": ["Page"],
+      "parents": ["Page", "Section"],
       "rendering": "server",
       "guidance": {
         "use": "Write the running text of a page.",
@@ -279,6 +343,391 @@
           "props": {
             "subset": "site-markdown-1",
             "text": "Plans start **free**. See [pricing](page:pricing)."
+          }
+        }
+      }
+    },
+    "Section": {
+      "status": "approved",
+      "phase": "mvp",
+      "summary": "A band of the page: a ground across the full row, with an optional heading and blocks inside a width.",
+      "props": {
+        "title": {
+          "type": "text",
+          "shape": "VisibleText",
+          "maxLength": 160,
+          "description": "The heading."
+        },
+        "description": {
+          "type": "text",
+          "shape": "VisibleText",
+          "maxLength": 500,
+          "description": "One or two sentences under the heading. Shown only with a `title`."
+        },
+        "eyebrow": {
+          "type": "text",
+          "shape": "VisibleText",
+          "maxLength": 60,
+          "description": "A few words above the heading. Shown only with a `title`."
+        },
+        "tone": {
+          "enum": ["default", "surface", "muted", "brand"],
+          "default": "default",
+          "description": "The ground. \"brand\" is the theme's primary colour; the blocks then sit on a panel in the page colour."
+        },
+        "width": {
+          "enum": ["prose", "content", "wide"],
+          "default": "content",
+          "description": "How wide the blocks may get: \"prose\" for reading, \"wide\" for a large chart."
+        },
+        "spacing": {
+          "enum": ["sm", "md", "lg"],
+          "default": "md",
+          "description": "The space above and below."
+        }
+      },
+      "slots": {
+        "actions": {
+          "accepts": ["SiteLink"],
+          "max": 2,
+          "description": "Links beside the heading. Shown only with a `title`."
+        }
+      },
+      "children": true,
+      "parents": ["Page"],
+      "rendering": "server",
+      "guidance": {
+        "use": "Divide a page into parts, each with one subject.",
+        "avoid": [
+          "A section for a single link",
+          "More than one \"brand\" section on a page",
+          "A section inside a section"
+        ],
+        "rules": [
+          "Give a section a `title` unless it only continues the one before.",
+          "`description`, `eyebrow` and `actions` show only together with a `title`.",
+          "Give it an `id` when a link should lead to it: that is the `anchor` of the link's target.",
+          "On \"brand\", make a link in `actions` a \"secondary\" or \"outline\" button, which has a surface of its own.",
+          "Change the `tone` between neighbours to set them apart; do not use a tone for its meaning."
+        ],
+        "example": {
+          "type": "Section",
+          "id": "plans",
+          "props": {
+            "title": "Plans",
+            "description": "Every plan starts with a free month.",
+            "tone": "muted",
+            "actions": [
+              {
+                "type": "SiteLink",
+                "props": {
+                  "to": {
+                    "page": "pricing"
+                  },
+                  "label": "See pricing",
+                  "variant": "outline"
+                }
+              }
+            ]
+          },
+          "children": [
+            {
+              "type": "AssetFrame",
+              "props": {
+                "caption": "Users by plan",
+                "state": "loading"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "SiteFrame": {
+      "builtin": true,
+      "status": "approved",
+      "phase": "mvp",
+      "summary": "The frame of the site: the header and footer around every page. One tree per site, stored beside the pages.",
+      "slots": {
+        "header": {
+          "accepts": ["SiteHeader"],
+          "max": 1,
+          "description": "The top of every page."
+        },
+        "footer": {
+          "accepts": ["SiteFooter"],
+          "max": 1,
+          "description": "The end of every page."
+        }
+      },
+      "children": false,
+      "parents": [],
+      "rendering": "client",
+      "guidance": {
+        "use": "The root of the one frame tree of a site.",
+        "avoid": ["A frame per page", "A page inside the frame tree: the host puts it there"],
+        "rules": [
+          "Change the navigation or the footer here, and every page of the site has the change.",
+          "The frame brings the skip link and the main region of the document; no page has its own."
+        ],
+        "example": {
+          "type": "SiteFrame",
+          "props": {
+            "header": {
+              "type": "SiteHeader",
+              "props": {
+                "brand": {
+                  "name": "Harbourline",
+                  "to": {
+                    "page": "home"
+                  }
+                },
+                "items": [
+                  {
+                    "label": "Pricing",
+                    "to": {
+                      "page": "pricing"
+                    }
+                  }
+                ]
+              }
+            },
+            "footer": {
+              "type": "SiteFooter",
+              "props": {
+                "brand": {
+                  "name": "Harbourline"
+                },
+                "columns": [],
+                "note": "© 2027 Harbourline"
+              }
+            }
+          }
+        }
+      }
+    },
+    "SiteHeader": {
+      "status": "approved",
+      "phase": "mvp",
+      "summary": "The top of every page: the site's name and its navigation, which moves into a menu on a phone.",
+      "props": {
+        "brand": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "shape": "VisibleText",
+              "maxLength": 60
+            },
+            "to": {
+              "shape": "LinkTarget"
+            }
+          },
+          "requiredProperties": ["name"],
+          "description": "The name of the site, and the page it leads to."
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "anyOf": [
+              {
+                "shape": "LabelledLink"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "shape": "VisibleText",
+                    "maxLength": 60
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 12,
+                    "items": {
+                      "shape": "LabelledLink"
+                    }
+                  }
+                },
+                "requiredProperties": ["label", "items"]
+              }
+            ]
+          },
+          "description": "The entries: links, or groups of links one level deep."
+        },
+        "actions": {
+          "type": "array",
+          "maxItems": 2,
+          "items": {
+            "shape": "LabelledLink"
+          },
+          "description": "Up to two links that look like buttons. The last one is the main action."
+        },
+        "sticky": {
+          "type": "boolean",
+          "default": true,
+          "description": "Keep the header in view while the page scrolls."
+        }
+      },
+      "children": false,
+      "parents": ["SiteFrame"],
+      "rendering": "client",
+      "guidance": {
+        "use": "Name the site and lead to its main pages.",
+        "avoid": ["An entry for every page of the site", "The same page twice"],
+        "rules": [
+          "Keep a label to one or two words: eight long ones take a second row.",
+          "Group entries only when there are more than about six.",
+          "Do not mark the current page: the host says which page is open, and its link is marked."
+        ],
+        "example": {
+          "type": "SiteHeader",
+          "props": {
+            "brand": {
+              "name": "Harbourline",
+              "to": {
+                "page": "home"
+              }
+            },
+            "items": [
+              {
+                "label": "Pricing",
+                "to": {
+                  "page": "pricing"
+                }
+              },
+              {
+                "label": "Resources",
+                "items": [
+                  {
+                    "label": "Documentation",
+                    "to": {
+                      "external": "https://example.com/docs"
+                    }
+                  },
+                  {
+                    "label": "Customers",
+                    "to": {
+                      "page": "customers"
+                    }
+                  }
+                ]
+              }
+            ],
+            "actions": [
+              {
+                "label": "Start free",
+                "to": {
+                  "page": "sign-up"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "SiteFooter": {
+      "status": "approved",
+      "phase": "mvp",
+      "summary": "The end of every page: the site's name, columns of links, and a last row for legal links and a note.",
+      "props": {
+        "brand": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "shape": "VisibleText",
+              "maxLength": 60
+            },
+            "tagline": {
+              "type": "text",
+              "maxLength": 200
+            }
+          },
+          "requiredProperties": ["name"],
+          "description": "The name of the site, and one line on what it is."
+        },
+        "columns": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "shape": "VisibleText",
+                "maxLength": 60
+              },
+              "links": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 12,
+                "items": {
+                  "shape": "LabelledLink"
+                }
+              }
+            },
+            "requiredProperties": ["title", "links"]
+          },
+          "description": "Lists of links, each with a title."
+        },
+        "legal": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "shape": "LabelledLink"
+          },
+          "description": "The links of the last row, such as privacy and terms."
+        },
+        "note": {
+          "type": "text",
+          "maxLength": 200,
+          "description": "The text of the last row, such as the copyright line."
+        }
+      },
+      "children": false,
+      "parents": ["SiteFrame"],
+      "rendering": "server",
+      "guidance": {
+        "use": "List the pages a reader looks for at the end, and the legal ones.",
+        "avoid": ["A column with one link", "A call to action, which belongs on the page"],
+        "rules": [
+          "Give each column a title that says what its links have in common.",
+          "Put privacy, terms and an imprint in `legal`, not in a column."
+        ],
+        "example": {
+          "type": "SiteFooter",
+          "props": {
+            "brand": {
+              "name": "Harbourline",
+              "tagline": "Arrival times you can plan with."
+            },
+            "columns": [
+              {
+                "title": "Product",
+                "links": [
+                  {
+                    "label": "Pricing",
+                    "to": {
+                      "page": "pricing"
+                    }
+                  },
+                  {
+                    "label": "Customers",
+                    "to": {
+                      "page": "customers"
+                    }
+                  }
+                ]
+              }
+            ],
+            "legal": [
+              {
+                "label": "Privacy",
+                "to": {
+                  "page": "privacy"
+                }
+              }
+            ],
+            "note": "© 2027 Harbourline"
           }
         }
       }
