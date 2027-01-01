@@ -403,7 +403,11 @@ export {
 export { useHighDecoration, useHighDecorationOf } from "./use-high-decoration";
 // Theme --radius → px resolver for SVG bar geometry (#165)
 export { useResolvedRadius, useResolvedRadiusOf } from "./use-resolved-radius";
-export { StaticChartPreviewProvider, useStaticChartPreview } from "./static-chart-preview-context";
+export { useStaticChartPreview } from "./static-chart-preview-context";
+export {
+  StaticChartPreviewProvider,
+  type StaticChartPreviewProviderProps,
+} from "./static-chart-preview-provider";
 // Tooltip components
 export {
   ChartTooltip,

@@ -3,6 +3,7 @@
 import { type GeoPermissibleObjects, Mercator } from "@visx/geo";
 import { geoCentroid, type GeoProjection } from "d3-geo";
 import { ChartParentSize } from "../chart-parent-size";
+import { useStaticChartPreview } from "../static-chart-preview-context";
 import { useSvgId } from "../svg-id";
 import type { TransformMatrix } from "@visx/zoom";
 import { Zoom } from "@visx/zoom";
@@ -463,6 +464,7 @@ const ChoroplethSvg = memo(function ChoroplethSvg({
   // gesture target is detached (the zoom keeps its transform, `initialZoom`
   // included) and the page keeps its own scroll.
   const { active } = useChartInteractionPolicy();
+  const still = useStaticChartPreview();
 
   const handleMouseLeave = useCallback(() => {
     setHoveredFeatureIndex(null);
@@ -485,7 +487,8 @@ const ChoroplethSvg = memo(function ChoroplethSvg({
       {back}
       <g
         style={{
-          transition: zoom?.isDragging ? "none" : "transform var(--t-fast) var(--ease-entrance)",
+          transition:
+            still || zoom?.isDragging ? "none" : "transform var(--t-fast) var(--ease-entrance)",
         }}
         transform={zoom ? zoom.toString() : undefined}
       >
@@ -762,7 +765,8 @@ function ChoroplethChartInner({
   children: ReactNode;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [isLoaded, setIsLoaded] = useState(false);
+  const still = useStaticChartPreview();
+  const [isLoaded, setIsLoaded] = useState(still);
   const [revealEpoch, setRevealEpoch] = useState(0);
 
   const innerWidth = Math.max(0, width - margin.left - margin.right);
@@ -795,13 +799,17 @@ function ChoroplethChartInner({
 
   // revealSignature replays enter.
   useEffect(() => {
+    if (still) {
+      setIsLoaded(true);
+      return;
+    }
     setRevealEpoch((n) => n + 1);
     setIsLoaded(false);
     const timeout = setTimeout(() => {
       setIsLoaded(true);
     }, animationDuration);
     return () => clearTimeout(timeout);
-  }, [animationDuration, revealSignature]);
+  }, [animationDuration, revealSignature, still]);
 
   // The size key draws its circles at the same narrow shrink as the symbols.
   useEffect(() => {

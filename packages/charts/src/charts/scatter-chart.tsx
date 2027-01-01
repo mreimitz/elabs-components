@@ -60,6 +60,7 @@ import {
   DEFAULT_CHART_PLOT_HEIGHT,
   type Responsive,
   warnChartOnce,
+  useStaticPlotSize,
 } from "./chart-breakpoint";
 import { CHART_TOUCH_ACTION } from "./gestures/touch-action";
 import type { ResolvedProps } from "@elabs-ai/components-ui/definition";
@@ -415,7 +416,9 @@ const ScatterChartBase = forwardRef<HTMLDivElement, ScatterChartBaseProps>(funct
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
   const margin = resolveChartMargin(marginProp, DEFAULT_CARTESIAN_MARGIN);
-  const [measureRef, bounds] = useLayoutMeasure();
+  const plotBox = { aspectRatio, plotHeight, defaultPlotHeight: DEFAULT_CHART_PLOT_HEIGHT };
+  const staticSize = useStaticPlotSize(plotBox);
+  const [measureRef, bounds] = useLayoutMeasure({ staticSize });
 
   // Legend engine (RM-118), hover only — Scatter has no per-series hide, so
   // `maxInteractive: "hover"` downgrades a caller's `interactive: "toggle"`
@@ -517,7 +520,6 @@ const ScatterChartBase = forwardRef<HTMLDivElement, ScatterChartBaseProps>(funct
   const width = bounds.width ?? 0;
   const height = bounds.height ?? 0;
 
-  const plotBox = { aspectRatio, plotHeight, defaultPlotHeight: DEFAULT_CHART_PLOT_HEIGHT };
   // RM-182: while loading, the same plot box holds a skeleton; the legend (read
   // from the children) keeps its place, so nothing moves when the data lands.
   if (status === "loading") {

@@ -1,5 +1,40 @@
 # @elabs-ai/components-process
 
+## 6.3.0
+
+### Minor Changes
+
+- 97c358f: `ProcessMap layoutEngine="elk"` draws the edges the way ELK routed them: orthogonal, around the activities, with room kept for every count. Before, ELK placed the activities but the edges were still the default curves. The dagre default does not change. An object-centric map keeps its curves.
+  - `layoutFlowElk` returns `edgeRoutes`, the route of every edge by edge id. Put one in an edge's `data.route` and `FlowWeightedEdge` or `FlowSelfLoopEdge` draws the line, label, tokens and hit area along it. When a node is dragged away, its edges go back to their usual path.
+  - `layoutFlowElk` takes `edgeLabelSize` to keep room for a label on every edge.
+  - ELK now finds the same backward edges as dagre, whatever order the nodes come in. Before, a map could start in its middle and dash its first transition.
+  - ELK attaches edges to the handle dots and keeps a wider gap between edges and nodes, so its node positions differ from before.
+
+### Patch Changes
+
+- 98d3ba9: `PerformanceSpectrum` repaints when a case in the middle of a row changes. Before, it repainted only when the number of cases, the first start or the last end changed.
+- Updated dependencies [481210a]
+- Updated dependencies [46d4da4]
+- Updated dependencies [00918c5]
+- Updated dependencies [a2d694b]
+- Updated dependencies [2e243d4]
+- Updated dependencies [65ef410]
+- Updated dependencies [97c358f]
+- Updated dependencies [3d98516]
+- Updated dependencies [36528af]
+- Updated dependencies [f871031]
+- Updated dependencies [98d3ba9]
+- Updated dependencies [3214045]
+- Updated dependencies [9ca43dc]
+- Updated dependencies [cc349cd]
+- Updated dependencies [8469dcd]
+- Updated dependencies [2ede10b]
+  - @elabs-ai/components-ui@6.3.0
+  - @elabs-ai/components-charts@6.3.0
+  - @elabs-ai/components-flow@6.3.0
+  - @elabs-ai/components-tokens@6.3.0
+  - @elabs-ai/components-data@6.3.0
+
 ## 6.2.0
 
 ### Patch Changes

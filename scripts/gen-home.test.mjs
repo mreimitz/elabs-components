@@ -255,9 +255,14 @@ test("live-repo counts (Acceptance, #460) — asserted, not typed, so a new pack
 // `background` alone is deliberately near-white/near-black in every family, so the swatch
 // card needs a second, more saturated colour to tell the nine families apart at a glance.
 
-test("themes.json: every mode resolves chart1, not just primary/background (#586)", () => {
+test("themes.json: every mode resolves chart1 (#586) and foreground (#502), not just primary/background", () => {
   for (const family of committedThemes) {
     for (const mode of family.modes) {
+      assert.match(
+        mode.foreground ?? "",
+        /^oklch\(/,
+        `${family.slug} ${mode.mode} foreground should resolve to a literal oklch()`,
+      );
       assert.match(
         mode.chart1 ?? "",
         /^oklch\(/,
