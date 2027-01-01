@@ -676,18 +676,18 @@ function ChartInner({
     [stackLayout],
   );
 
+  const visibleLines = useMemo(
+    () => lines.filter((line) => !hiddenKeys?.has(line.dataKey)),
+    [lines, hiddenKeys],
+  );
   const yScaleDomainMax = useMemo(
     () =>
       percentLayout
         ? 1
         : stacked && barDataKeys.length > 0
-          ? computeComposedYScaleDomainMax(
-              data,
-              lines.filter((line) => !hiddenKeys?.has(line.dataKey)),
-              barDataKeys,
-            )
+          ? computeComposedYScaleDomainMax(data, visibleLines, barDataKeys)
           : undefined,
-    [data, lines, barDataKeys, hiddenKeys, stacked, percentLayout],
+    [data, visibleLines, barDataKeys, stacked, percentLayout],
   );
 
   // With every bar toggled off the columns keep their room, so the lines stay put.
@@ -697,13 +697,14 @@ function ChartInner({
   // clip to the FIRST chart's rect (`url(#…)` resolves document-wide).
   const clipPathId = `composed-chart-grow-clip-${useSvgId()}`;
   // #610: `SeriesBar` and `Line`/`Area`'s `SeriesHoverDim` dim through
-  // `ChartLegendHoverProvider`, by position in `lines` — map the hovered
-  // legend KEY to that index (same seam `ScatterChart` mounts).
+  // `ChartLegendHoverProvider`, by position among the series on show (the
+  // shell drops the hidden ones) — map the hovered legend KEY to that index
+  // (same seam `ScatterChart` mounts). A hidden series dims nothing.
   const legendHoveredIndex = useMemo(() => {
     if (legendHoveredKey == null) return null;
-    const index = lines.findIndex((line) => line.dataKey === legendHoveredKey);
+    const index = visibleLines.findIndex((line) => line.dataKey === legendHoveredKey);
     return index >= 0 ? index : null;
-  }, [legendHoveredKey, lines]);
+  }, [legendHoveredKey, visibleLines]);
   const chart = (
     // Same seam Line/Area mount `ChartSeriesModeProvider` at (RM-118): wraps
     // the WHOLE `TimeSeriesChartInner` tree so `legendHoveredKey` reaches the
