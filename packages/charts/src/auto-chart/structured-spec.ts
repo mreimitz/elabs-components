@@ -16,7 +16,6 @@
  */
 import type { SpecIssue } from "@elabs-ai/components-ui/definition";
 
-import { itemLabels } from "../charts/chart-x-value-utils";
 import type { NetworkLayout } from "../charts/network/network-types";
 import type { SankeyChartSpec, StructuredChartSpec, TreeChartSpec } from "./chart-spec";
 
@@ -418,18 +417,13 @@ export interface StructuredTreeNode {
 export function treeRoot(
   rows: TreeChartSpec["data"],
   keys: Pick<TreeChartSpec, "idKey" | "parentKey" | "labelKey">,
-  locale?: string,
 ): StructuredTreeNode {
   const { idKey, parentKey, labelKey } = keys;
   const nodes = new Map<string, StructuredTreeNode>();
-  const label = (row: Entry) => {
-    const own = labelKey === undefined ? undefined : row[labelKey];
-    return isBlank(own) ? row[idKey] : own;
-  };
-  const names = itemLabels(rows.map(label), locale);
-  for (const [i, row] of rows.entries()) {
+  for (const row of rows) {
     const id = idOf(row[idKey]) as string;
-    nodes.set(id, { id, name: names[i] as string, data: row });
+    const label = labelKey === undefined ? undefined : row[labelKey];
+    nodes.set(id, { id, name: isBlank(label) ? id : String(label), data: row });
   }
   let root: StructuredTreeNode | undefined;
   for (const node of nodes.values()) {

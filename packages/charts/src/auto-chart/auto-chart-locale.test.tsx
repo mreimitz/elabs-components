@@ -52,6 +52,7 @@ import {
   Grid,
   Line,
   LineChart,
+  ParallelCoordinatesChart,
   Scatter,
   ScatterChart,
   XAxis,
@@ -278,8 +279,7 @@ const STRUCTURED_SPECS: Record<StructuredChartType, StructuredChartSpec> = {
     type: "tree",
     data: [
       { id: 1, parent: null, name: "Releases" },
-      { id: 2, parent: 1, name: 2.5 },
-      { id: 3, parent: 1, name: "2024-10-15" },
+      { id: 2, parent: 1, name: "2024-10-01" },
     ],
     idKey: "id",
     parentKey: "parent",
@@ -406,6 +406,8 @@ describe("ChartSpec.locale (#676)", () => {
       { timeout: 4000 },
     );
     expect(box.textContent).toContain("4.567,5");
+    // The pill splits "1. Okt." at the space: the shared "1." once, then every row's month.
+    expect(document.body.textContent).toContain("1.MärzMaiOkt.Dez.");
   });
 
   it("reaches an enclosing ChartFrame's table, and stays while the table shows", () => {
@@ -513,8 +515,6 @@ describe("numbers for screen readers (#676)", () => {
     ["parallel", "North, before 1.234,5, after 2.345,75, load 9.876,5"],
     ["sankey", "2.345,5"],
     ["network", "1.234,5"],
-    ["tree", "2,5"],
-    ["tree", "15. Okt. 2024"],
   ] as const)('"%s" prints %j', (type, expected) => {
     render(
       <AutoChart
@@ -524,6 +524,24 @@ describe("numbers for screen readers (#676)", () => {
       />,
     );
     expect(texts(chartOf("chart")).join(" | ")).toContain(expected);
+  });
+
+  it("tree: a name stays as written, on screen and in the click", () => {
+    const onClick = vi.fn();
+    render(
+      <AutoChart
+        onDatapointClick={onClick}
+        spec={{ ...STRUCTURED_SPECS.tree, locale: "de-DE" } as AnyChartSpec}
+      />,
+    );
+    const leaf = screen.getByRole("treeitem", { name: /^2024-10-01/ });
+    expect(screen.getAllByText("2024-10-01").length).toBeGreaterThan(0);
+    fireEvent.click(leaf);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onClick.mock.calls[0]?.[0]).toMatchObject({
+      category: "2024-10-01",
+      datum: { name: "2024-10-01" },
+    });
   });
 
   it("choropleth: a region is named with its value in German", () => {
@@ -628,6 +646,27 @@ describe("one day in every date text (#676)", () => {
       /Sep 30, 2024, 8:00\sPM, a 1.*Sep 30, 2024, 9:00\sPM, a 2/,
     );
     expect(names([{ at: "2024-10-01" }, { at: "2024-12-01" }])).toContain("Oct 1, 2024, a 1");
+    // No such day: as written, not rolled over to March 2.
+    expect(names([{ at: "2024-02-31" }, { at: "2024-12-01" }])).toContain("2024-02-31, a 1");
+  });
+
+  it("a hand-composed parallel chart keeps the day of a date without a time (#694)", () => {
+    render(
+      <ChartConfigProvider value={{ locale: "en-US", dateOptions: { timeZone: "Pacific/Niue" } }}>
+        <div data-testid="chart">
+          <ParallelCoordinatesChart
+            data={[
+              { at: "2024-10-01", a: 1, b: 2, c: 3 },
+              { at: "2024-12-01", a: 2, b: 3, c: 1 },
+            ]}
+            dimensions={["a", "b", "c"].map((key) => ({ key, label: key }))}
+            entity="at"
+            onDatapointClick={noop}
+          />
+        </div>
+      </ChartConfigProvider>,
+    );
+    expect(texts(chartOf("chart")).join(" | ")).toContain("Oct 1, 2024, a 1");
   });
 
   it("the hover title names that day too", async () => {

@@ -17,7 +17,6 @@ import { SankeyTooltip } from "../charts/sankey/sankey-tooltip";
 import { TreeChart } from "../charts/tree-chart";
 import type { ChartPlotHeight, Responsive } from "../charts/chart-breakpoint";
 import type { ChartDatapointClickHandler } from "../charts/chart-datapoint";
-import { useChartLocale } from "../charts/chart-locale";
 import { useChartValueFormatter } from "../charts/chart-formatters";
 import type {
   NetworkChartSpec,
@@ -96,10 +95,9 @@ function TreeSpecChart({
   onDatapointClick,
 }: StructuredChartProps<TreeChartSpec>) {
   const { data: rows, idKey, parentKey, labelKey } = spec;
-  const { locale } = useChartLocale();
   const root = useMemo(
-    () => treeRoot(rows, { idKey, parentKey, labelKey }, locale),
-    [rows, idKey, parentKey, labelKey, locale],
+    () => treeRoot(rows, { idKey, parentKey, labelKey }),
+    [rows, idKey, parentKey, labelKey],
   );
   return (
     <TreeChart

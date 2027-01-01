@@ -16,7 +16,7 @@ Also without a `locale` of its own, a chart now follows the app's in three more 
 
 - Screen readers hear grouped numbers for choropleth regions and unit charts: `1,234.5` in English, where it was `1234.5`.
 - An x value with a fraction uses the decimal mark of the app's locale, `2,5` in German. Whole numbers such as years stay ungrouped.
-- A line of a parallel-coordinates chart or a node of a tree spec that is named by a date reads as that day, `Oct 1, 2024`, where it was the raw `2024-10-01`.
+- A line of a parallel-coordinates chart that is named by a date reads as that day, `Oct 1, 2024`, where it was the raw `2024-10-01`.
 
 If only some x values are dates without a time, a requested time zone is ignored for the whole chart. `validateChartSpec` now warns about that, and so does the console in development.
 

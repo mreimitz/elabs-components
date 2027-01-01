@@ -44,12 +44,18 @@ export function fallbackXLabel(rawValue: unknown, locale?: string): string {
   return rawValue == null ? "" : String(rawValue);
 }
 
+/** Whether a `YYYY-MM-DD` exists: `Date` rolls `2024-02-31` over to March 2. */
+function isCalendarDay(day: string): boolean {
+  const date = new Date(day);
+  return !isInvalidDate(date) && date.toISOString().startsWith(day);
+}
+
 /** A whole string that is an ISO day, with or without a time. */
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}\S*)?$/;
 
 /**
- * Names for the items of a chart without a date axis (the lines of a parallel plot, the nodes
- * of a tree), in row order. A name that is a date prints as that day in the chart's locale and
+ * Names for the items of a chart without a date axis (the lines of a parallel plot), in row
+ * order. A name that is a date prints as that day in the chart's locale and
  * zone, with the time as well when two moments fall on one day; anything else prints as
  * {@link fallbackXLabel} does.
  */
@@ -59,7 +65,9 @@ export function itemLabels(
   dateOptions?: ChartDateOptions,
 ): string[] {
   const dates = values.map((value) =>
-    typeof value === "string" && !ISO_DATE.test(value) ? undefined : chartRowDate(value),
+    typeof value === "string" && !(ISO_DATE.test(value) && isCalendarDay(value.slice(0, 10)))
+      ? undefined
+      : chartRowDate(value),
   );
   if (!dates.some(Boolean)) return values.map((value) => fallbackXLabel(value, locale));
   const print = (options: Intl.DateTimeFormatOptions) => {
