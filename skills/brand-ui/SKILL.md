@@ -52,12 +52,12 @@ connected they answer the same without a shell. Examples below say `brand-ui`.
 <!-- brand-ui:gen:catalogue:start -->
 <!-- Generated from the manifest by `pnpm gen`; package purposes are PKG_PURPOSE in the CLI. -->
 
-**Themes (2):** dark, light (default) · **Tokens:** 312 · **Registry blocks:** 245 · **Components:** 477 in 13 packages
+**Themes (2):** dark, light (default) · **Tokens:** 312 · **Registry blocks:** 245 · **Components:** 478 in 13 packages
 
 - `@elabs-ai/components-tokens` (2): Semantic CSS-variable themes + ThemeProvider/useTheme.
 - `@elabs-ai/components-icons` (32): Brand/product-vocabulary icons + BrandLogo (generic glyphs use lucide-react).
 - `@elabs-ai/components-ui` (142): Foundation + app UI (Button, Card, Dialog, Tabs, AppShell, …).
-- `@elabs-ai/components-data` (16): TanStack DataTable, FilterBar, SearchInput, FacetFilter, ColumnPicker.
+- `@elabs-ai/components-data` (17): TanStack DataTable, FilterBar, SearchInput, FacetFilter, ColumnPicker.
 - `@elabs-ai/components-ai` (76): ChatShell, Conversation, Message, PromptInput, Tool, Reasoning, citations.
 - `@elabs-ai/components-flow` (23): Branded React Flow canvas, nodes, edges, controls, inspector.
 - `@elabs-ai/components-maps` (18): MapLibre GL maps: MapCanvas, markers, popups, controls, routes, arcs, GeoJSON, clusters.
