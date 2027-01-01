@@ -21,7 +21,7 @@ import {
   type DocsContainerProps,
 } from "@storybook/addon-docs/blocks";
 import { Intent } from "./intent-block";
-import { RecentChanges } from "./recent-changes";
+import { RecentChanges } from "./recent-changes-block";
 import { withExpandFit } from "./expand-fit";
 import { backtickHtmlTags, enhanceArgTypes, stripCustomTags, unwrapInlineCode } from "./docgen";
 import { themes } from "storybook/theming";
