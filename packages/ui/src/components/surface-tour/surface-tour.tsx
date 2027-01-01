@@ -241,6 +241,11 @@ export interface SurfaceTourTab {
   actions?: ReactNode;
   /** Corner hint shown once per session, when the surface first comes into view. */
   hint?: ReactNode;
+  /**
+   * Moves this tab's hint off its default top end corner when the surface has controls or text
+   * there, for example `"top-auto bottom-3"` (bottom end) or `"top-16"` (below a toolbar).
+   */
+  hintClassName?: string;
   /** Renders the surface. May suspend (a `React.lazy` or `next/dynamic` component). */
   render: () => ReactNode;
   /** Starts loading the surface's code; called on tab hover/focus, never on scroll. */
@@ -541,6 +546,7 @@ export const SurfaceTour = forwardRef<HTMLElement, SurfaceTourProps>(function Su
                     {tab.hint && !layer.leaving ? (
                       <AffordanceHint
                         storageKey={`surface-tour-hint:${hashKey ?? "tour"}:${tab.id}`}
+                        className={tab.hintClassName}
                       >
                         {tab.hint}
                       </AffordanceHint>
