@@ -153,6 +153,18 @@ describe("LinkPreviewCard", () => {
     expect(container.querySelector('[data-slot="link-preview-card-actions"]')).toBeNull();
   });
 
+  it.each([
+    ["an empty array", []],
+    ["only false and null", [false, null]],
+    ["an empty string", ""],
+  ])("treats %s as no actions", (_, empty) => {
+    const { container } = render(
+      <LinkPreviewCard title="Plain" image="https://example.com/og.png" actions={empty} />,
+    );
+    expect(container.querySelector('[data-slot="link-preview-card-actions"]')).toBeNull();
+    expect(container.querySelector("img")?.closest(".rounded-ee-none")).toBeNull();
+  });
+
   it("reserves the actions slot while loading without exposing the actions", () => {
     const { container } = render(<LinkPreviewCard loading actions={actions} />);
     expect(container.querySelector('[data-slot="link-preview-card-actions"]')).not.toBeNull();
