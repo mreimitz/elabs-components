@@ -12,4 +12,4 @@ axis, series, legend entry, annotation or title was selected, without also calli
 `onDatapointClick`. Without either callback, and in a still chart (`StaticChartPreviewProvider`), the DOM is unchanged.
 
 The `site-safe` profile is now 1.1.0: a stored chart annotation may carry an `id`. Every tree stamped
-1.0.0 stays valid.
+1.0.0 or 1.0.1 stays valid.

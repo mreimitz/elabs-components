@@ -261,6 +261,35 @@ The same contract ships as JSON Schema, `@elabs-ai/components-ai/a2ui/site-safe.
 From a terminal, use `brand-ui a2ui catalog --profile site-safe`, and the same flag on `schema`
 and `validate`.
 
+### The approved blocks, for an assistant
+
+`@elabs-ai/components-ai/a2ui/sites.json` lists every block in the profile with its `status`
+(`approved` or `deprecated`), `phase`, `slots`, `parents` and `guidance`: when to use it, when not,
+how to compose it, and one valid example. It is the `sites` section of `brand-ui.manifest.json`, as
+a small file of its own. Give an assistant the names first, and a schema when it asks:
+
+```js
+import sites from "@elabs-ai/components-ai/a2ui/sites.json" with { type: "json" };
+import schema from "@elabs-ai/components-ai/a2ui/site-safe.schema.json" with { type: "json" };
+
+// 1. Names, each with one line.
+const names = Object.entries(sites.blocks)
+  .filter(([, block]) => block.status === "approved")
+  .map(([type, block]) => ({ type, use: block.guidance.use }));
+
+// 2. One block: its guidance, and its props and children as JSON Schema.
+const { guidance, slots, parents } = sites.blocks.AssetFrame;
+const props = schema.$defs.AssetFrame; // sites.blocks.AssetFrame.schema is "#/$defs/AssetFrame"
+```
+
+- **A `$ref` points into the whole document.** A block's schema names the blocks inside it as
+  `#/$defs/…`, so send those along, or check the finished page with `validateA2uiSurface`.
+- **What a prop may name**, such as a page or an asset, is in that prop's schema, not in the
+  guidance. `SITE_SAFE_PROFILE.components` marks it with `refersTo`.
+- **Your own types are not in this file.** It lists the library's blocks only. Merge the types you
+  add with `defineSiteProfile` yourself; their `guidance` takes `rules` and an `example` too. The
+  library does not check that example.
+
 ### Your own block types
 
 An app that embeds its own assets adds block types under its own prefix, `<host>:<Type>`. No

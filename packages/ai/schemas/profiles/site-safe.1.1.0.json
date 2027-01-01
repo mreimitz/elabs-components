@@ -56,7 +56,48 @@
         "avoid": [
           "A caption that names an asset the reader may not see",
           "A frame around plain text"
-        ]
+        ],
+        "rules": [
+          "Put one asset in a frame: the caption, source and date speak for all of its content.",
+          "The caption shows in every state, also when the reader may not see the asset.",
+          "Leave `alt` out around an `AutoChart`: it turns the content into one image and hides the chart's own text from a screen reader."
+        ],
+        "example": {
+          "type": "AssetFrame",
+          "props": {
+            "caption": "Users by plan",
+            "state": "ready",
+            "source": "Product analytics"
+          },
+          "children": [
+            {
+              "type": "AutoChart",
+              "props": {
+                "spec": {
+                  "type": "bar",
+                  "data": [
+                    {
+                      "plan": "Free",
+                      "users": 120
+                    },
+                    {
+                      "plan": "Team",
+                      "users": 340
+                    }
+                  ],
+                  "x": "plan",
+                  "series": [
+                    {
+                      "key": "users",
+                      "label": "Users"
+                    }
+                  ],
+                  "altText": "Team has 340 users, Free has 120."
+                }
+              }
+            }
+          ]
+        }
       },
       "childTypes": ["AutoChart"]
     },
@@ -3545,7 +3586,40 @@
       "events": {},
       "guidance": {
         "use": "Show a comparison or a trend, with inline data or a `binding` to a table.",
-        "avoid": ["A single figure", "A chart without `altText` or a title"]
+        "avoid": ["A single figure", "A chart without `altText` or a title"],
+        "rules": [
+          "Put the rows in `spec.data` or name a table in `binding`, never both on one chart.",
+          "`x` and `series` name fields of the rows, spelled as they are there.",
+          "Without rows or without `series` the reader sees an empty state; only a treemap with a `hierarchy` needs neither.",
+          "`title` is drawn above the chart. `altText` says what the chart shows, for a screen reader.",
+          "`notes`, `byline` and `source` are not drawn on a page: name the source on an `AssetFrame` around the chart."
+        ],
+        "example": {
+          "type": "AutoChart",
+          "props": {
+            "spec": {
+              "type": "bar",
+              "data": [
+                {
+                  "plan": "Free",
+                  "users": 120
+                },
+                {
+                  "plan": "Team",
+                  "users": 340
+                }
+              ],
+              "x": "plan",
+              "series": [
+                {
+                  "key": "users",
+                  "label": "Users"
+                }
+              ],
+              "title": "Users by plan"
+            }
+          }
+        }
       }
     },
     "Page": {
@@ -3569,7 +3643,23 @@
       "events": {},
       "guidance": {
         "use": "The root of every stored page.",
-        "avoid": ["A page inside another page"]
+        "avoid": ["A page inside another page"],
+        "rules": [
+          "Takes no props: the page's name is the `title` beside `root`.",
+          "Use an element `id` once on a page."
+        ],
+        "example": {
+          "type": "Page",
+          "children": [
+            {
+              "type": "AssetFrame",
+              "props": {
+                "caption": "Users by plan",
+                "state": "loading"
+              }
+            }
+          ]
+        }
       },
       "childTypes": ["AssetFrame", "AutoChart"]
     }

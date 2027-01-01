@@ -276,10 +276,13 @@ test("brand-ui a2ui --profile site-safe: schema, catalog and validate", () => {
   assert.ok(files.includes("schemas"));
   assert.deepEqual(readJson(join("packages/ai", shipped)), printed);
 
-  assert.match(run("catalog", "--profile=site-safe").stdout, /site-safe profile 1\.0\.0/);
+  const list = run("catalog", "--profile=site-safe").stdout;
+  assert.ok(list.includes(`site-safe profile ${source.profileVersion} `), list);
   const one = run("catalog", "AssetFrame", "--profile", "site-safe").stdout;
   assert.match(one, /source\?: slot for text · at most 1/);
   assert.match(one, /sits in: Page/);
+  assert.match(one, /rule: Put one asset in a frame/);
+  assert.match(one, /example: \{"type":"AssetFrame"/);
   assert.doesNotMatch(one, /also: id/);
   assert.equal(run("catalog", "Slider", "--profile", "site-safe").status, 1);
   assert.match(run("schema", "--profile", "nope").stderr, /unknown profile "nope"/);
@@ -357,15 +360,15 @@ test("brand-ui a2ui diff: two profiles, exit 1 when a stored tree can break", ()
   const kept = join(REPO_ROOT, profileVersionPath(source));
   const equal = run(kept, "site-safe");
   assert.equal(equal.status, 0, equal.stderr);
-  assert.equal(equal.stdout, "site-safe 1.1.0 → 1.1.0: no changes\n");
+  const { profileVersion } = source;
+  assert.equal(equal.stdout, `site-safe ${profileVersion} → ${profileVersion}: no changes\n`);
 
-  // A released version's file stays as it was; 1.1.0 added the optional `id` of an annotation.
-  const first = run(
-    join(REPO_ROOT, profileVersionPath({ ...source, profileVersion: "1.0.0" })),
-    "site-safe",
-  );
-  assert.equal(first.status, 0, first.stdout);
-  assert.match(first.stdout, /site-safe 1\.0\.0 → 1\.1\.0: 6 changes, 0 breaking/);
+  // The file of an earlier version stays as it was; 1.1.0 added the optional `id` of an annotation.
+  const first = profileVersionPath({ ...source, profileVersion: "1.0.1" });
+  const since = run(join(REPO_ROOT, first), "site-safe");
+  assert.equal(since.status, 0, since.stdout);
+  assert.match(since.stdout, /AutoChart\.spec\.annotations\[\]\.id +prop-added/);
+  assert.match(since.stdout, /needs a minor version$/m);
 
   const dir = mkdtempSync(join(tmpdir(), "brand-ui-diff-"));
   try {
@@ -383,7 +386,8 @@ test("brand-ui a2ui diff: two profiles, exit 1 when a stored tree can break", ()
     });
     const broken = run(kept, file);
     assert.equal(broken.status, 1);
-    assert.match(broken.stdout, /site-safe 1\.1\.0 → 1\.2\.0: 2 changes, 1 breaking/);
+    const head = `site-safe ${profileVersion} → 1.2.0: 2 changes, 1 breaking`;
+    assert.ok(broken.stdout.includes(head), broken.stdout);
     assert.match(broken.stdout, /AssetFrame\.asOf +prop-removed +no longer accepted/);
     assert.match(broken.stdout, /needs a major version, but 1\.2\.0 is only a minor/);
 

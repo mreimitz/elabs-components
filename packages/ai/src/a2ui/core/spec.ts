@@ -188,6 +188,13 @@ export interface A2uiSlotSchema {
 export interface A2uiGuidance {
   use: string;
   avoid: string[];
+  /**
+   * How to put it together well, beyond what the validator checks. Where the type may sit and
+   * what its slots take are `parents` and `slots`, never a sentence here.
+   */
+  rules?: string[];
+  /** One small element of this type. It is valid inside one of the type's `parents`. */
+  example?: A2uiElement;
 }
 
 /** One catalog type — what an agent may emit for it. */
