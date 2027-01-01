@@ -21,7 +21,9 @@ export type { AxisSpec } from "./chart-spec";
 // Labels — RM-110
 export type { ChartLabelsSpec } from "./chart-spec";
 // Highlight — #674
-export type { ChartSpecHighlight } from "./chart-spec";
+export type { ChartSpecFillBetween, ChartSpecHighlight } from "./chart-spec";
+// Waterfall tones — #679
+export type { ChartSpecStepTones } from "./chart-spec";
 // Selection chrome — RM-145
 export type { ChartSpecSelection } from "./chart-spec";
 // Pie/donut labels, grouping, sort, half preset — RM-114
@@ -71,4 +73,4 @@ export {
 
 // Spec validation — never throws; see `../test/contract.ts`'s
 // `assertChartSpecContract` for the throwing wrapper the test double uses.
-export { validateChartSpec } from "./validate-chart-spec";
+export { validateChartSpec, type ValidateChartSpecOptions } from "./validate-chart-spec";

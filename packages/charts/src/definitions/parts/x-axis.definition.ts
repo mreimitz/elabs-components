@@ -72,7 +72,7 @@ export const X_AXIS_PART = /* @__PURE__ */ definePart<XAxisProps>()({
       tier: "advanced",
       description: "Ticks spread evenly across the domain, or one per data row.",
     }),
-    // A formatter function stays code-only.
+    // A formatter function or an Intl options object stays code-only.
     dateFormat: partialFieldFor<XAxisProps["dateFormat"]>()(
       field.enum({
         values: ["year", "yearShort", "month", "day", "weekday", "hour", "minute"],

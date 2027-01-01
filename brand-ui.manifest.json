@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T17:55:17.740Z",
+  "generatedAt": "2027-01-01T19:47:32.745Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -18721,6 +18721,10 @@
           "module": "packages/charts/src/charts/annotations/index.ts"
         },
         {
+          "name": "AnnotationChangeHandler",
+          "module": "packages/charts/src/charts/annotations/index.ts"
+        },
+        {
           "name": "AnnotationColor",
           "module": "packages/charts/src/charts/annotations/index.ts"
         },
@@ -18738,6 +18742,10 @@
         },
         {
           "name": "AnnotationPlanEntry",
+          "module": "packages/charts/src/charts/annotations/index.ts"
+        },
+        {
+          "name": "AnnotationPosition",
           "module": "packages/charts/src/charts/annotations/index.ts"
         },
         {
@@ -19053,8 +19061,16 @@
           "module": "packages/charts/src/charts/chart-datapoint-layer.tsx"
         },
         {
+          "name": "ChartDateOptions",
+          "module": "packages/charts/src/charts/chart-locale-tag.ts"
+        },
+        {
           "name": "ChartDensity",
           "module": "packages/charts/src/charts/chart-config-context.tsx"
+        },
+        {
+          "name": "ChartEditingProps",
+          "module": "packages/charts/src/charts/annotations/index.ts"
         },
         {
           "name": "ChartEmptyState",
@@ -19103,6 +19119,10 @@
         {
           "name": "ChartFrameSourceLink",
           "module": "packages/charts/src/chart-frame/chart-frame-context.tsx"
+        },
+        {
+          "name": "ChartHighlightKey",
+          "module": "packages/charts/src/charts/highlight-key.ts"
         },
         {
           "name": "ChartHostPlotHeight",
@@ -19203,6 +19223,14 @@
         {
           "name": "ChartPalette",
           "module": "packages/charts/src/charts/chart-context.tsx"
+        },
+        {
+          "name": "ChartPart",
+          "module": "packages/charts/src/charts/annotations/index.ts"
+        },
+        {
+          "name": "ChartPartSelectHandler",
+          "module": "packages/charts/src/charts/annotations/index.ts"
         },
         {
           "name": "ChartPhase",
@@ -19345,6 +19373,10 @@
           "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
         {
+          "name": "ChartSpecFillBetween",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
           "name": "ChartSpecHighlight",
           "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
@@ -19370,6 +19402,10 @@
         },
         {
           "name": "ChartSpecSelection",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
+          "name": "ChartSpecStepTones",
           "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
         {
@@ -21161,6 +21197,10 @@
           "module": "packages/charts/src/charts/tooltip/index.ts"
         },
         {
+          "name": "ValidateChartSpecOptions",
+          "module": "packages/charts/src/auto-chart/validate-chart-spec.ts"
+        },
+        {
           "name": "ValueFormat",
           "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
@@ -21214,6 +21254,10 @@
         },
         {
           "name": "WaterfallStep",
+          "module": "packages/charts/src/charts/waterfall-chart.tsx"
+        },
+        {
+          "name": "WaterfallStepFillStyle",
           "module": "packages/charts/src/charts/waterfall-chart.tsx"
         },
         {
@@ -22858,7 +22902,7 @@
               "name": "lowKey",
               "optional": true,
               "type": "string",
-              "description": "Key in data for the band's lower edge. Ignored (and optional) when `from=\"zero\"` — the low edge is the value-axis zero line instead."
+              "description": "Key in data for the band's lower edge. Ignored (and optional) when `from` is set — the low edge is then one fixed value instead of a series."
             },
             {
               "name": "highKey",
@@ -22869,8 +22913,8 @@
             {
               "name": "from",
               "optional": true,
-              "type": "\"zero\"",
-              "description": "Bracket the band between `highKey` and the value-axis zero line instead of a second series (Datawrapper: area fill \"between a line and zero\"). `lowKey` is ignored when set."
+              "type": "\"zero\" | number",
+              "description": "Bracket the band between `highKey` and one fixed value instead of a second series: a number (a target, a threshold), or `\"zero\"` for the value-axis zero line. The value axis grows to include it, except in a `ComposedChart` with `yAxes`, which sets its own axes. `lowKey` is ignored when set."
             },
             {
               "name": "fill",
@@ -22882,19 +22926,43 @@
               "name": "fillOpacity",
               "optional": true,
               "type": "number",
-              "description": "Fill opacity. Default 1 — the token itself already carries the wash."
+              "description": "Opacity of a solid fill. Default 1 — the token itself already carries the wash. A hatched side ignores it: its rules are hairlines and would fade away."
+            },
+            {
+              "name": "fillStyle",
+              "optional": true,
+              "type": "SeriesFillStyle",
+              "description": "How `fill` is painted: `\"solid\"` (default) or `\"hatch\"`."
             },
             {
               "name": "negativeFill",
               "optional": true,
               "type": "string",
-              "description": "Fill colour for any segment where the high edge dips BELOW the low edge (`highKey < lowKey`, or `highKey < 0` under `from=\"zero\"`) — Datawrapper's negative-difference fill (River bar-line combination recipe). Unset: the whole band paints `fill` regardless of sign — today's behaviour."
+              "description": "Fill colour where the high edge runs BELOW the low edge (`highKey < lowKey`, or `highKey < from`). The colour changes exactly where the two drawn edges cross, also on a curve. Unset: the whole band paints `fill` regardless of sign."
+            },
+            {
+              "name": "negativeFillStyle",
+              "optional": true,
+              "type": "SeriesFillStyle",
+              "description": "How `negativeFill` is painted. Default `\"hatch\"`, so the two sides also read apart without colour; `\"solid\"` only when something else in the chart tells them apart."
+            },
+            {
+              "name": "nulls",
+              "optional": true,
+              "type": "NullsMode",
+              "description": "How the band treats a missing sample. Default: the chart's own `nulls`, else `\"gap\"` — the same as the `Line` it follows."
+            },
+            {
+              "name": "dimmed",
+              "optional": true,
+              "type": "boolean",
+              "description": "The band steps back with a `dimmed` `Line` / `Area` on the same `highKey`."
             },
             {
               "name": "curve",
               "optional": true,
               "type": "CurveFactory | CurveAlias",
-              "description": "Curve function, matching the series it brackets. Default `curveMonotoneX`."
+              "description": "Curve function. Give it the `curve` of the series it brackets, so that the fill ends on the drawn line. Default `\"monotone\"`, like `Line` and `Area`."
             },
             {
               "name": "yAxisId",
@@ -22918,6 +22986,7 @@
             "FrameSizeGroupProps",
             "Pick<LegendGroupProps, \"legend\">",
             "Pick<ChartStateGroupProps, \"status\">",
+            "ChartEditingProps",
             "Pick<TooltipGroupProps, \"tooltip\">"
           ],
           "props": [
@@ -23174,6 +23243,12 @@
               "kind": "union"
             },
             {
+              "name": "onPartSelect",
+              "optional": true,
+              "type": "ChartPartSelectHandler",
+              "description": "Reports which part was selected: an axis, a series, a legend entry or an annotation with an `id`. With `offset` a click anywhere in a band selects its series; without it the areas overlap, so the click has to be on the line. A click that selects a series does not also call `onDatapointClick`."
+            },
+            {
               "name": "annotations",
               "optional": true,
               "type": "readonly ChartAnnotation[]",
@@ -23372,6 +23447,13 @@
               "from": "ChartSelectionGestureProps",
               "kind": "enum",
               "group": "selection-gesture"
+            },
+            {
+              "name": "onAnnotationChange",
+              "optional": true,
+              "type": "AnnotationChangeHandler",
+              "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+              "from": "ChartEditingProps"
             }
           ]
         },
@@ -23528,6 +23610,30 @@
               "optional": true,
               "type": "ChartSelectionIntentHandler",
               "description": "Selection intents from the gestures `spec.selection.gestures` enables (RM-145, ADR 0040 §3) — on bar, line, area, scatter, heatmap and the distribution families. With `spec.selection` unset nothing mounts."
+            },
+            {
+              "name": "onAnnotationChange",
+              "optional": true,
+              "type": "AnnotationChangeHandler",
+              "description": "Lets the reader move every `spec.annotations` entry that has an `id`, on the families that draw annotations, except `choropleth`: a note on a map can neither be moved nor selected. Write the position back into the spec: `{ ...annotation, ...position }`."
+            },
+            {
+              "name": "onPartSelect",
+              "optional": true,
+              "type": "ChartPartSelectHandler",
+              "description": "Reports which part was selected: an axis, a series, a legend entry, an annotation with an `id`, or the title `AutoChart` draws itself. A title a `ChartFrame` draws is reported by the frame's own `onPartSelect`. With `spec.facet`, a part inside a panel also names its `panel`. These types report their title only: `sankey`, `network`, `tree`, `parallel`, `heatmap`, `calendar`, `unit`, `histogram`, `box`, `choropleth` and `funnel` (plus its legend entry when it shows a legend). A `strip` adds its series, a `bump` one series per entity, keyed by the entity's name."
+            },
+            {
+              "name": "onUnmatchedRows",
+              "optional": true,
+              "type": "(report: ChartUnmatchedRows) => void",
+              "description": "`type: \"choropleth\"` only: the data rows that matched no region (#682). The map can only leave them out, so this is where a host learns that numbers are missing from it. Called after the map loaded, again whenever the outcome changes, and with empty `rows` once a report no longer holds. Never called for a map that matched from the start. WHEN TO USE. In an editor or an import check, to show which keys to fix. In development the same facts are a console warning without it."
+            },
+            {
+              "name": "onDuplicateRows",
+              "optional": true,
+              "type": "(report: ChartDuplicateRows) => void",
+              "description": "`type: \"choropleth\"` only: rows left out because a later row names the same region, for example a country listed once per year. Called like `onUnmatchedRows`. WHEN TO USE. With `onUnmatchedRows`, wherever a host checks a chart's data."
             }
           ]
         },
@@ -23702,6 +23808,7 @@
             "Pick<LegendGroupProps, \"legend\">",
             "Pick<ChartStateGroupProps, \"status\">",
             "ChartCategoryNavigatorProps",
+            "ChartEditingProps",
             "Pick<TooltipGroupProps, \"tooltip\">"
           ],
           "props": [
@@ -24171,6 +24278,20 @@
               "from": "ChartNavigatorProps",
               "kind": "boolean",
               "group": "category-navigator"
+            },
+            {
+              "name": "onAnnotationChange",
+              "optional": true,
+              "type": "AnnotationChangeHandler",
+              "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+              "from": "ChartEditingProps"
+            },
+            {
+              "name": "onPartSelect",
+              "optional": true,
+              "type": "ChartPartSelectHandler",
+              "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button. Shading (`AreaBand`) and a waterfall's `callouts` are not parts: neither can be selected or moved.",
+              "from": "ChartEditingProps"
             }
           ]
         },
@@ -24729,12 +24850,19 @@
         },
         "CandlestickChart": {
           "extends": [
+            "ChartEditingProps",
             "Omit<ChartNavigatorProps, \"maxVisibleItems\" | \"windowDomain\">",
             "FrameSizeGroupProps",
             "Pick<ChartStateGroupProps, \"status\">",
             "Pick<TooltipGroupProps, \"tooltip\">"
           ],
           "props": [
+            {
+              "name": "onPartSelect",
+              "optional": true,
+              "type": "ChartPartSelectHandler",
+              "description": "Reports which part was selected: an axis or an annotation with an `id`. The candles are one price record, so a click on a candle reports no series."
+            },
             {
               "name": "data",
               "optional": false,
@@ -24918,6 +25046,13 @@
               "type": "ChartPalette",
               "description": "Colour ramp for the candles (RM-186): rising candles take the palette's gain colour and falling ones its loss colour (`\"diverging\"` is the sign pair, any other palette its first two colours). Unset: `--chart-1` / `--chart-5`, as before. Whatever the palette, a rising body is drawn hollow and a falling one solid, so the two never differ by colour alone.",
               "kind": "enum"
+            },
+            {
+              "name": "onAnnotationChange",
+              "optional": true,
+              "type": "AnnotationChangeHandler",
+              "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+              "from": "ChartEditingProps"
             },
             {
               "name": "scrollbar",
@@ -25644,6 +25779,12 @@
               "description": "Furniture tier (`\"xs\" | \"sm\" | \"md\" | \"lg\"`, default `\"md\"`). Forwarded to every chart family through `useChartConfig()`; the frame itself drops `description` and the source row at `xs` and clamps the title to one line at `xs`/`sm`. Optionally per breakpoint (ADR 0039): inside a `narrow` chart `md`/`lg` become `sm` unless an explicit `narrow` entry says otherwise (`{ base: \"md\", narrow: \"md\" }` keeps the legend and value axis)."
             },
             {
+              "name": "onPartSelect",
+              "optional": true,
+              "type": "ChartPartSelectHandler",
+              "description": "Lets the reader select the frame's title: called with `{ kind: \"title\" }` by a click or from the keyboard. The chart inside reports its own parts through its own `onPartSelect`."
+            },
+            {
               "name": "children",
               "optional": false,
               "type": "ReactNode",
@@ -25988,8 +26129,8 @@
             {
               "name": "children",
               "optional": false,
-              "type": "(panel: ChartMultiplesPanel<T>) => ReactNode",
-              "description": "Renders one panel's chart."
+              "type": "(panel: ChartMultiplesPanel<T>, panels: readonly ChartMultiplesPanel<T>[]) => ReactNode",
+              "description": "Renders one panel's chart. `panels` are all the panels drawn at this width, in drawn order."
             }
           ]
         },
@@ -27238,6 +27379,7 @@
             "FrameSizeGroupProps",
             "Pick<LegendGroupProps, \"legend\">",
             "Pick<ChartStateGroupProps, \"status\">",
+            "ChartEditingProps",
             "Pick<TooltipGroupProps, \"tooltip\">"
           ],
           "props": [
@@ -27664,6 +27806,20 @@
               "from": "ChartSelectionGestureProps",
               "kind": "enum",
               "group": "selection-gesture"
+            },
+            {
+              "name": "onAnnotationChange",
+              "optional": true,
+              "type": "AnnotationChangeHandler",
+              "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+              "from": "ChartEditingProps"
+            },
+            {
+              "name": "onPartSelect",
+              "optional": true,
+              "type": "ChartPartSelectHandler",
+              "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button. Shading (`AreaBand`) and a waterfall's `callouts` are not parts: neither can be selected or moved.",
+              "from": "ChartEditingProps"
             }
           ]
         },
@@ -28479,12 +28635,19 @@
         },
         "DumbbellChart": {
           "extends": [
+            "ChartEditingProps",
             "ChartSelectionProps",
             "ChartInteractionProps",
             "FrameSizeGroupProps",
             "Pick<ChartStateGroupProps, \"status\">"
           ],
           "props": [
+            {
+              "name": "onPartSelect",
+              "optional": true,
+              "type": "ChartPartSelectHandler",
+              "description": "Reports which part was selected: a legend entry or an annotation with an `id`. A row compares two measures, so a click on it stays a datapoint click and reports no series; the axes here are not selectable."
+            },
             {
               "name": "messages",
               "optional": true,
@@ -28676,6 +28839,13 @@
               "description": "Per-row colour override — return a `var(--…)` token to recolour that row's connector/markers/labels, or `undefined` to keep the row on the resolved `palette`. The one seam an \"argument, not a chart\" infographic needs to emphasise a row or two (a status tone) while the rest stay on the shared palette — never a second palette, since most rows should read as unremarkable, not as a competing category. Unset (default) is byte-identical to today's per-row palette colouring."
             },
             {
+              "name": "highlightKey",
+              "optional": true,
+              "type": "ChartHighlightKey<DumbbellRow>",
+              "description": "The row this chart is about, by its `category` value, or a test for more than one: it keeps its paint and the marks of the other rows dim. Every label stays at full strength. Default: none.",
+              "kind": "union"
+            },
+            {
               "name": "valueFormat",
               "optional": true,
               "type": "ChartValueFormat",
@@ -28766,6 +28936,13 @@
               "type": "string",
               "description": "`legend`'s end-marker entry label, two-marker variants only. Default: `endKey`.",
               "kind": "string"
+            },
+            {
+              "name": "onAnnotationChange",
+              "optional": true,
+              "type": "AnnotationChangeHandler",
+              "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+              "from": "ChartEditingProps"
             },
             {
               "name": "selectionStates",
@@ -30153,6 +30330,12 @@
               "description": "Every row this predicate matches (by its \\`y\\` label) gets a dashed rail around the whole row plus a bold row label -- emphasis for \"the finding is about this ROW\", not just one cell in it (#280). Shape + weight, never hue alone (WCAG 1.4.1). Default \\`undefined\\` -- no row emphasis."
             },
             {
+              "name": "columnHighlight",
+              "optional": true,
+              "type": "(columnLabel: string) => boolean",
+              "description": "The same rail for every column this predicate matches (by its `x` label), with a bold column label. Together with `rowHighlight`, only the cells where both match are outlined: \"the finding is about this CELL\". Ignored on `variant=\"calendar\"`. Default: none."
+            },
+            {
               "name": "showValueHalo",
               "optional": true,
               "type": "boolean",
@@ -30944,6 +31127,7 @@
             "FrameSizeGroupProps",
             "Pick<LegendGroupProps, \"legend\">",
             "Pick<ChartStateGroupProps, \"status\">",
+            "ChartEditingProps",
             "Pick<TooltipGroupProps, \"tooltip\">"
           ],
           "props": [
@@ -31375,6 +31559,20 @@
               "from": "ChartSelectionGestureProps",
               "kind": "enum",
               "group": "selection-gesture"
+            },
+            {
+              "name": "onAnnotationChange",
+              "optional": true,
+              "type": "AnnotationChangeHandler",
+              "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+              "from": "ChartEditingProps"
+            },
+            {
+              "name": "onPartSelect",
+              "optional": true,
+              "type": "ChartPartSelectHandler",
+              "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button. Shading (`AreaBand`) and a waterfall's `callouts` are not parts: neither can be selected or moved.",
+              "from": "ChartEditingProps"
             }
           ]
         },
@@ -33018,6 +33216,12 @@
               "optional": true,
               "type": "number",
               "description": "Paper-seam stroke (px) between this slice and its neighbors — RM-030's `seams`. Injected automatically by `PieChart` via `cloneElement` when its `seams` prop is > 0. Default: no stroke (today's behavior)."
+            },
+            {
+              "name": "dimmed",
+              "optional": true,
+              "type": "boolean",
+              "description": "This slice is context around a highlighted one, so it rests dimmed. Default: false"
             }
           ]
         },
@@ -34503,6 +34707,7 @@
         },
         "ScatterChart": {
           "extends": [
+            "ChartEditingProps",
             "ChartSelectionProps",
             "ChartSelectionGestureProps",
             "FrameSizeGroupProps",
@@ -34511,6 +34716,12 @@
             "Pick<TooltipGroupProps, \"tooltip\">"
           ],
           "props": [
+            {
+              "name": "onPartSelect",
+              "optional": true,
+              "type": "ChartPartSelectHandler",
+              "description": "Reports which part was selected: an axis, a legend entry or an annotation with an `id`. A click on a point reports no series: this chart has no per-point targets, so a series is reachable through its legend entry only."
+            },
             {
               "name": "data",
               "optional": false,
@@ -34662,6 +34873,13 @@
               "type": "ChartPalette",
               "description": "Colour ramp for the series (RM-186): each `Scatter` that sets no `fill` / `stroke` of its own takes the next colour of `resolvePalette(palette, n)`. Unset: series cycle the twelve categorical colours, as before.",
               "kind": "enum"
+            },
+            {
+              "name": "onAnnotationChange",
+              "optional": true,
+              "type": "AnnotationChangeHandler",
+              "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+              "from": "ChartEditingProps"
             },
             {
               "name": "selectionStates",
@@ -36093,6 +36311,7 @@
         },
         "WaterfallChart": {
           "extends": [
+            "ChartEditingProps",
             "ChartInteractionProps<WaterfallStep>",
             "ChartSelectionProps<WaterfallRow>",
             "FrameSizeGroupProps",
@@ -36100,6 +36319,12 @@
             "Pick<ValueFormatGroupProps, \"valueFormat\">"
           ],
           "props": [
+            {
+              "name": "onPartSelect",
+              "optional": true,
+              "type": "ChartPartSelectHandler",
+              "description": "Reports which part was selected: an axis or an annotation with an `id`. Every bar is a step of one running total, so a click on a bar stays a datapoint click and reports no series."
+            },
             {
               "name": "messages",
               "optional": true,
@@ -36234,6 +36459,13 @@
               "kind": "color"
             },
             {
+              "name": "stepFillStyle",
+              "optional": true,
+              "type": "WaterfallStepFillStyle",
+              "description": "Hatch one kind of step in its own fill: `{ decrease: \"hatch\" }` tells a loss from a gain without colour. Not applied to `unit` rungs. Default: every kind solid.",
+              "kind": "object"
+            },
+            {
               "name": "unit",
               "optional": true,
               "type": "number",
@@ -36245,6 +36477,13 @@
               "optional": true,
               "type": "ChartValueFormat",
               "description": "Value/label format. Default `\"compact\"`.",
+              "kind": "union"
+            },
+            {
+              "name": "highlightKey",
+              "optional": true,
+              "type": "ChartHighlightKey<WaterfallStep>",
+              "description": "The step this chart is about, by `label`, or a test for more than one: it keeps its fill and the other steps dim. Every value label stays at full strength. Default: none.",
               "kind": "union"
             },
             {
@@ -36334,6 +36573,13 @@
               "type": "ChartPalette",
               "description": "Colour ramp for the steps (RM-186): increases take the palette's gain colour and decreases its loss colour (`\"diverging\"` is the sign pair, any other palette its first two colours). `positiveFill` / `negativeFill` still win. Unset: `--chart-1` / `--chart-2`, as before.",
               "kind": "enum"
+            },
+            {
+              "name": "onAnnotationChange",
+              "optional": true,
+              "type": "AnnotationChangeHandler",
+              "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+              "from": "ChartEditingProps"
             },
             {
               "name": "onDatapointClick",
@@ -36486,8 +36732,8 @@
             {
               "name": "dateFormat",
               "optional": true,
-              "type": "DateFormatPreset | ((value: Date) => string)",
-              "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), or a formatter function for full control. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
+              "type": "DateFormatPreset | Intl.DateTimeFormatOptions | ((value: Date) => string)",
+              "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), an `Intl.DateTimeFormat` options object (`{ month: \"long\" }`: plain JSON, follows the locale's own order), or a formatter function for full control. It shapes this axis' ticks; the tooltip keeps its fuller date. A `timeZone` here therefore moves the ticks alone: for the whole chart set `ChartConfigProvider`'s `dateOptions` (a `ChartSpec` does that for you). It is ignored when any x value is a date without a time (`\"2026-07-01\"`). Options `Intl` refuses are ignored with a development warning: the automatic rung stays. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
               "kind": "enum"
             },
             {
@@ -41235,7 +41481,7 @@
               "name": "value",
               "optional": true,
               "type": "string",
-              "description": "Controlled markdown value. Pair with `onChange`."
+              "description": "Controlled markdown value. Pair with `onChange`. To show another file, change both in the same render, and add a `key` per file if two can hold the same text."
             },
             {
               "name": "defaultValue",
@@ -41247,7 +41493,7 @@
               "name": "onChange",
               "optional": true,
               "type": "(markdown: string) => void",
-              "description": "Fires on every edit with the full markdown document."
+              "description": "Fires with the full markdown document, up to 200 ms after an edit. If `value` changes before that, the edit goes to the `onChange` passed with the old `value`."
             },
             {
               "name": "readOnly",
@@ -47240,6 +47486,14 @@
           "module": "packages/process/src/process-map/use-process-layout.ts"
         },
         {
+          "name": "ProcessMapComparison",
+          "module": "packages/process/src/process-compare/diff-state.ts"
+        },
+        {
+          "name": "ProcessMapComparisonEntry",
+          "module": "packages/process/src/process-compare/diff-state.ts"
+        },
+        {
           "name": "ProcessMapEdge",
           "module": "packages/process/src/process-map/map-model.ts"
         },
@@ -48155,6 +48409,18 @@
               "description": "@default \"TB\""
             },
             {
+              "name": "syncViewports",
+              "optional": true,
+              "type": "boolean",
+              "description": "Side by side, panning or zooming one map moves the other the same way; \"Fit view\" fits each map to its own content. No effect on a superimposed comparison. @default true"
+            },
+            {
+              "name": "layoutEngine",
+              "optional": true,
+              "type": "ProcessMapProps[\"layoutEngine\"]",
+              "description": "Forwarded to every map. `\"elk\"` keeps room for the label pills, so none sits on an activity or on another pill; it needs the optional peer elkjs. @default \"dagre\""
+            },
+            {
               "name": "loading",
               "optional": true,
               "type": "boolean",
@@ -48352,6 +48618,12 @@
               "optional": true,
               "type": "ConformanceResult",
               "description": "A replay result (RM-061's `tokenReplay`) to overlay (RM-062). When given, every node and edge carries `data-conformance=\"both\" | \"logOnly\" | \"modelOnly\"` — additive to `data-selection` — painted as a status tone PLUS a glyph and a line style, with the state's word in the accessible name and a Conformance column in the table twin. Omit for today's map, unchanged. Usually reached through `ConformanceOverlay`."
+            },
+            {
+              "name": "comparison",
+              "optional": true,
+              "type": "ProcessMapComparison",
+              "description": "A comparison of two graphs to mark on the map (RM-064), where `graph` is their union. Every node and edge it names carries `data-diff-state=\"common\" | \"aOnly\" | \"bOnly\"`: a glyph plus an outline (nodes) or a line body (edges), the state's words and the change in the accessible name, and two columns in the table twin. Takes precedence over `conformance`. Usually reached through `ProcessCompare`. Omit for the map unchanged. Ignored with `objectCentric`, which draws one line per object type."
             },
             {
               "name": "objectCentric",

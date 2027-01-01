@@ -48,7 +48,7 @@ interface UseChartInteractionParams {
    * coordinates so the caller can pick the closest SERIES on a multi-line chart.
    */
   onPlotClick?: (
-    resolved: { tooltip: TooltipData; pointerY: number },
+    resolved: { tooltip: TooltipData; pointerX: number; pointerY: number },
     event: React.MouseEvent<SVGGElement>,
   ) => void;
 }
@@ -181,7 +181,7 @@ export function useChartInteraction({
       }
       const tooltip = resolveTooltipFromX(chartPoint.x);
       if (tooltip) {
-        onPlotClick({ tooltip, pointerY: chartPoint.y }, event);
+        onPlotClick({ tooltip, pointerX: chartPoint.x, pointerY: chartPoint.y }, event);
       }
     },
     [getChartPoint, onPlotClick, resolveTooltipFromX],

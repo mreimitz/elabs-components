@@ -30,6 +30,7 @@
 
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getDateFormat, getNumberFormat } from "../chart-formatters";
+import type { ChartDateOptions } from "../chart-locale-tag";
 import { shiftTime } from "../chart-x-value-utils";
 import type { GesturePoint, GestureState } from "./gesture-machine";
 import { bandCategoriesInRange, bandCategoryAt, type GestureAxis } from "./geometry";
@@ -78,6 +79,8 @@ export interface RangeAxisModel {
 
 export interface RangeAxisModelOptions {
   locale?: string;
+  /** The chart's time zone and calendar, for a time axis. */
+  dateOptions?: ChartDateOptions;
   label: string;
   /** Formats a linear value (a chart's value formatter). Default: grouped, step precision. */
   formatValue?: (value: number) => string;
@@ -118,7 +121,7 @@ export function buildRangeAxisModel(
   size: number,
   options: RangeAxisModelOptions,
 ): RangeAxisModel {
-  const { locale, label } = options;
+  const { locale, dateOptions, label } = options;
   if (gestureAxis.kind === "band") {
     const scale = gestureAxis.scale;
     const categories = scale.domain();
@@ -161,6 +164,7 @@ export function buildRangeAxisModel(
       withTime
         ? { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }
         : { month: "short", day: "numeric", year: "numeric" },
+      dateOptions,
     );
     const snap = (ms: number) => {
       if (withTime) return Math.round(ms / 60_000) * 60_000;

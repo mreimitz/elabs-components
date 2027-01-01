@@ -19,6 +19,13 @@
  * - `"use client"` — uses hooks and relies on ResizeObserver internally.
  */
 
+import {
+  type AnnotationChangeHandler,
+  ChartEditingProvider,
+  type ChartPartSelectHandler,
+  useChartPartSelect,
+} from "../charts/annotations/chart-editing-context";
+import { ChartTitlePart } from "../charts/chart-title-part";
 import type { ScatterLabels } from "../charts/labels/point-labels";
 import { hasDisplayName, resolveSeriesLabelMode } from "../charts/labels/use-chart-labels";
 import {
@@ -27,6 +34,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type HTMLAttributes,
   type ReactNode,
@@ -40,13 +48,14 @@ import type { ChartDatapointClickHandler } from "../charts/chart-datapoint";
 import type { ChartHoverCategory } from "../charts/chart-hover-link";
 import type { ChartSelectionStatesResolver } from "../charts/chart-selection";
 import type { ChartSelectionIntentHandler } from "../charts/selection/types"; // Selection chrome — RM-145
-import { resolvePalette } from "../charts/chart-context";
+import { chartCssVars, resolvePalette } from "../charts/chart-context";
 import { useChartValueFormatter } from "../charts/chart-formatters";
 import { parseDateValue } from "../charts/chart-x-value-utils";
 
 import {
   AreaChart,
   Area,
+  AreaBand,
   BarChart,
   Bar,
   BarXAxis,
@@ -61,7 +70,6 @@ import {
   ChoroplethChart,
   type ChoroplethFeature,
   ChoroplethFeatureComponent,
-  type ChoroplethFeatureProperties,
   type ChoroplethScaleSpec,
   type ChoroplethSymbolsConfig,
   ChoroplethTooltip,
@@ -87,6 +95,7 @@ import {
   RadarLabels,
   type RadarData,
   type RadarMetric,
+  ReferenceLine,
   ScatterChart,
   Scatter,
   CustomShapes,
@@ -114,6 +123,15 @@ import type {
 } from "../charts/legend/use-container-legend";
 import { SharedLegendHoverProvider } from "../charts/legend/legend-hover";
 import type { XAxisProps } from "../charts/x-axis";
+import { useChartConfig } from "../charts/chart-config-context";
+import { FILL_BETWEEN_OPACITY } from "../charts/chart-opacity";
+import { chartRowDate } from "../charts/chart-x-value-utils";
+import {
+  ChartDateScope,
+  ChartLocaleScope,
+  useChartLocale,
+  useOwnChartLocale,
+} from "../charts/chart-locale";
 import type { YAxisProps } from "../charts/y-axis";
 import {
   ChartPlotRoot,
@@ -133,12 +151,24 @@ import type {
   ChartSpec,
   ChartSeriesSpec,
   // Choropleth — RM-124
-  ChartSpecGeo,
   ChartType,
   FacetSpec,
 } from "./chart-spec";
 // Choropleth — RM-124
-import type { FeatureCollection, Geometry } from "geojson";
+import {
+  BUNDLED_GEO_SETS,
+  type ChartGeoCollection,
+  type ChartGeoSets,
+  type ChartDuplicateRows,
+  type ChartUnmatchedRows,
+  duplicateRowsMessage,
+  findGeoSet,
+  joinGeoRows,
+  knownGeoNames,
+  readGeoCollection,
+  unknownGeoMessage,
+  unmatchedRowsMessage,
+} from "../charts/choropleth/geo-sets";
 import type { SeriesSymbolsSpec } from "../charts/series-markers";
 import type { SeriesFillStyle } from "../charts/series-pattern";
 import type { BarProps } from "../charts/bar";
@@ -147,18 +177,30 @@ import { spacedTopK } from "../charts/line";
 import { resolveChartValueFormatSpec } from "../charts/value-format";
 import { ChartDescriptionNoteContext } from "../charts/chart-a11y";
 import {
-  HIGHLIGHT_SERIES_TYPES,
+  CONTEXT_PANEL_SERIES,
+  HIGHLIGHT_TYPES,
+  drawnMarks,
+  type DrawnMarks,
+  drawnSteps,
   highlightedMarkNames,
+  pick,
   resolveSpecHighlight,
   type SeriesHighlight,
+  waterfallDatum,
+  waterfallSortOf,
 } from "./chart-spec-highlight";
+import { facetTitleFigure, isFacetApplied } from "./chart-spec-facet";
+import { FacetPanelTitle } from "../multiples/facet-panel-title";
+import { fillTargetsBySeries, resolveSpecFills, type SpecFill } from "./chart-spec-fill";
 import {
   isChartSeriesToken,
   isChartTone,
   isNegativeTone,
   resolveChartTone,
+  type ChartTone,
 } from "../charts/chart-tone";
-import { ChartMultiples } from "../multiples/chart-multiples"; // ChartMultiples — RM-120
+import { ChartMultiples, type ChartMultiplesProps } from "../multiples/chart-multiples"; // ChartMultiples — RM-120
+import { useStableValue } from "../charts/use-stable-value";
 import { ComposedChart } from "../charts/composed-chart"; // Dual-axis — RM-121
 import { SeriesBar } from "../charts/series-bar"; // Dual-axis — RM-121
 import {
@@ -167,7 +209,6 @@ import {
   isChartSpecPalette,
   isChartType,
   readsAsBeforeAfterPair,
-  readsAsTotalRow,
   secondCategoricalField,
   isStructuredChartSpec,
 } from "./infer-chart-type";
@@ -248,14 +289,8 @@ function coerceDatesToDate(
   xKey: string,
 ): Record<string, unknown>[] {
   return data.map((row) => {
-    const v = row[xKey];
-    if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v)) {
-      const d = parseDateValue(v);
-      if (!Number.isNaN(d.getTime())) {
-        return { ...row, [xKey]: d };
-      }
-    }
-    return row;
+    const d = typeof row[xKey] === "string" ? chartRowDate(row[xKey]) : undefined;
+    return d ? { ...row, [xKey]: d } : row;
   });
 }
 
@@ -403,7 +438,10 @@ function usesLegendEngine(type: ChartType): boolean {
 
 /** What a legend row needs of a series (or of a pie slice). */
 type AutoLegendItem = Pick<NormalizedSeries, "key" | "label" | "color"> &
-  Partial<Pick<NormalizedSeries, "fillStyle" | "dashFromIndex">>;
+  Partial<Pick<NormalizedSeries, "fillStyle" | "dashFromIndex">> & {
+    /** A hollow swatch, like the start marker of a dumbbell. */
+    isHollow?: boolean;
+  };
 
 interface AutoLegendProps {
   series: AutoLegendItem[];
@@ -469,6 +507,30 @@ function dumbbellKeys(spec: ChartSpec, series: NormalizedSeries[]): [string, str
   }
   const keyOf = (label: string) => series.find((x) => x.label === label)?.key ?? label;
   return [keyOf(ordered[0]), keyOf(ordered[1])];
+}
+
+/** The columns a dumbbell measures: its dots, or its two ends. */
+function dumbbellMeasures(spec: ChartSpec, series: NormalizedSeries[]): string[] {
+  const ends = dumbbellKeys(spec, series);
+  return dumbbellVariantOf(spec) === "dots" ? (spec.valueKeys ?? ends) : ends;
+}
+
+/**
+ * The one legend a faceted dumbbell shares, with the entries `DumbbellChart` draws for itself:
+ * one per dot column, or a hollow start and a filled end.
+ */
+function dumbbellLegendItems(spec: ChartSpec, series: NormalizedSeries[]): AutoLegendItem[] {
+  const keys = dumbbellMeasures(spec, series);
+  if (dumbbellVariantOf(spec) === "dots") {
+    const colors = resolvePalette("categorical", keys.length, { explicit: true });
+    return keys.map((key, i) => ({ key, label: key, color: colors[i % colors.length] ?? "" }));
+  }
+  return keys.map((key, i) => ({
+    key: `${i === 0 ? "start" : "end"}-${key}`,
+    label: series.find((s) => s.key === key)?.label ?? key,
+    color: chartCssVars.foreground,
+    isHollow: i === 0,
+  }));
 }
 
 // ---------------------------------------------------------------------------
@@ -671,70 +733,21 @@ function renderDualAxisChart(
 // by `scale` (the `colorScaleFor` ramps), with the ramp legend, place labels
 // and proportional symbols the container already owns.
 
-/** The bundled fixtures a spec can name instead of inlining a FeatureCollection. */
-type ChoroplethGeoName = Exclude<ChartSpecGeo, object>;
-
-type ChoroplethGeoCollection = FeatureCollection<Geometry, ChoroplethFeatureProperties>;
-
-/**
- * The bundled maps, loaded on demand. A static import would put the 135 kB
- * world outline in every bundle that reaches `AutoChart`, including the specs
- * that draw a bar chart — so naming a fixture costs a chunk, and an inline
- * `geo` costs nothing.
- */
-const CHOROPLETH_GEO_LOADERS: Record<ChoroplethGeoName, () => Promise<ChoroplethGeoCollection>> = {
-  world: () => import("../charts/choropleth/world-fixture").then((m) => m.worldFeatureCollection()),
-  "us-states": () => import("../charts/choropleth/us-states-fixture").then((m) => m.usStatesData),
-};
+type ChoroplethGeoCollection = ChartGeoCollection;
 
 /**
  * Why a `"choropleth"` spec cannot be drawn, or `null`. One thing is fatal:
  * no map. Everything else (no `match`, no `scale`) has a documented default.
  */
-function choroplethSpecProblem(spec: ChartSpec): string | null {
+function choroplethSpecProblem(spec: ChartSpec, sets: ChartGeoSets | undefined): string | null {
   const geo = spec.geo;
   if (typeof geo === "string") {
-    return geo in CHOROPLETH_GEO_LOADERS
-      ? null
-      : `a "choropleth" spec names no bundled map called ${JSON.stringify(geo)}`;
+    return findGeoSet(geo, sets) ? null : unknownGeoMessage(geo, Object.keys(sets ?? {}));
   }
   if (!geo || !Array.isArray((geo as ChoroplethGeoCollection).features)) {
-    return 'a "choropleth" spec needs `geo`: a GeoJSON FeatureCollection, "world" or "us-states"';
+    return `a "choropleth" spec needs \`geo\`: a GeoJSON FeatureCollection or the name of a region set (${knownGeoNames(Object.keys(sets ?? {})).join(", ")})`;
   }
   return null;
-}
-
-/**
- * The join (RM-124): `row[match.row] === feature.properties[match.feature]`,
- * compared as strings so a numeric ISO code and its `"276"` spelling meet.
- * `match.row` defaults to `spec.x`, `match.feature` to `"id"` (a feature with
- * no such property falls back to its GeoJSON `id`).
- *
- * A matched row's fields are merged ONTO the feature's properties (the row
- * wins), so `scale.key`, `labels.places.priority` and `symbols.sizeKey` all
- * read one flat record — the shape the container's own props document.
- */
-function joinChoroplethRows(
-  geo: ChoroplethGeoCollection,
-  rows: Record<string, unknown>[],
-  matchRow: string,
-  matchFeature: string,
-): ChoroplethGeoCollection {
-  const byMatch = new Map<string, Record<string, unknown>>();
-  for (const row of rows) {
-    const joinValue = row[matchRow];
-    if (joinValue === undefined || joinValue === null) continue;
-    byMatch.set(String(joinValue), row);
-  }
-  return {
-    ...geo,
-    features: geo.features.map((feature) => {
-      const raw =
-        feature.properties?.[matchFeature] ?? (matchFeature === "id" ? feature.id : undefined);
-      const row = raw === undefined || raw === null ? undefined : byMatch.get(String(raw));
-      return row ? { ...feature, properties: { ...feature.properties, ...row } } : feature;
-    }),
-  };
 }
 
 /** `spec.symbols` read as the choropleth's proportional-symbol layer, not line markers. */
@@ -748,18 +761,80 @@ function choroplethSymbolsSpec(spec: ChartSpec): ChoroplethSymbolsConfig | undef
   return { key, sizeKey, shape, colorBy, maxSize, points };
 }
 
+interface AutoChoroplethProps {
+  spec: ChartSpec;
+  series: NormalizedSeries[];
+  plotHeight: Responsive<ChartPlotHeight> | undefined;
+  yFormat: (value: number) => string;
+  onUnmatchedRows?: AutoChartProps["onUnmatchedRows"];
+  onDuplicateRows?: AutoChartProps["onDuplicateRows"];
+}
+
+/**
+ * Tells the host and the console about rows the map leaves out (#682): once per outcome, not
+ * per render, since a host building its spec inline hands over a new `data` array every time.
+ */
+function useLeftOutRows(
+  report: ChartUnmatchedRows,
+  message: string,
+  onReport: ((report: ChartUnmatchedRows) => void) | undefined,
+): void {
+  const onReportRef = useRef(onReport);
+  onReportRef.current = onReport;
+  const reportedRef = useRef("");
+  const outcome = report.rows.length > 0 ? `${message}|${report.values.join("|")}` : "";
+  useEffect(() => {
+    if (reportedRef.current === outcome) return;
+    reportedRef.current = outcome;
+    if (outcome) warnChartOnce(`AutoChart.rows:${message}`, `[AutoChart] ${message}.`);
+    onReportRef.current?.(report);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `outcome` IS the identity of `report` and `message`.
+  }, [outcome]);
+}
+
 /** `type: "choropleth"` with an inline — or already loaded — map. */
-function choroplethChartElement(
-  spec: ChartSpec,
-  geo: ChoroplethGeoCollection,
-  series: NormalizedSeries[],
-  plotHeight: Responsive<ChartPlotHeight> | undefined,
-  yFormat: (value: number) => string,
-): ReactNode {
+function AutoChoroplethMap({
+  spec,
+  geo,
+  setKey,
+  isNamedSet = false,
+  fitToData,
+  series,
+  plotHeight,
+  yFormat,
+  onUnmatchedRows,
+  onDuplicateRows,
+}: AutoChoroplethProps & {
+  geo: ChoroplethGeoCollection;
+  setKey?: string;
+  /** A registered or bundled set: its own properties are never the chart's data. */
+  isNamedSet?: boolean;
+  fitToData?: boolean;
+}): ReactNode {
   const valueKey = spec.scale?.key ?? series[0]?.key ?? "value";
   const matchRow = spec.match?.row ?? spec.x;
-  const matchFeature = spec.match?.feature ?? "id";
-  const data = joinChoroplethRows(geo, spec.data ?? [], matchRow, matchFeature);
+  const matchFeature = spec.match?.feature ?? setKey ?? "id";
+  const rows = spec.data;
+  const symbols = choroplethSymbolsSpec(spec);
+  const dataKeys = isNamedSet
+    ? [
+        valueKey,
+        ...series.map((item) => item.key),
+        symbols && (symbols.key ?? "value"),
+        symbols?.sizeKey,
+        symbols?.colorBy,
+      ]
+        .filter((key) => key !== undefined)
+        .join("\n")
+    : "";
+  const { data, unmatched, duplicates } = useMemo(
+    () =>
+      joinGeoRows(geo, rows ?? [], matchRow, matchFeature, dataKeys ? dataKeys.split("\n") : []),
+    [geo, rows, matchRow, matchFeature, dataKeys],
+  );
+  const total = rows?.length ?? 0;
+  useLeftOutRows(unmatched, unmatchedRowsMessage(unmatched, total), onUnmatchedRows);
+  useLeftOutRows(duplicates, duplicateRowsMessage(duplicates, total), onDuplicateRows);
   const scale: ChoroplethScaleSpec = { type: "continuous", ...spec.scale, key: valueKey };
   const valueLabel = series[0]?.label ?? valueKey;
   const readValue = (feature: ChoroplethFeature): number | undefined => {
@@ -770,6 +845,7 @@ function choroplethChartElement(
     <ChoroplethChart
       data={data}
       plotHeight={plotHeight}
+      fitToData={fitToData}
       scale={scale}
       legend={
         spec.legend === false
@@ -777,14 +853,21 @@ function choroplethChartElement(
           : { title: valueLabel, valueFormat: spec.valueFormat, currency: spec.currency }
       }
       labels={spec.labels?.places}
-      symbols={choroplethSymbolsSpec(spec)}
+      symbols={symbols}
       annotations={spec.annotations}
       accessibleLabel={spec.title}
       accessibleDescription={withAnnotationDescription(
         spec.description ?? spec.altText,
         spec.annotations,
       )}
-      keyboardNav={{ getFeatureValue: readValue, valueLabel }}
+      keyboardNav={{
+        getFeatureValue: (feature) => {
+          const value = readValue(feature);
+          // Without a `valueFormat` the tooltip compacts; a spoken name keeps every digit.
+          return value === undefined || spec.valueFormat === undefined ? value : yFormat(value);
+        },
+        valueLabel,
+      }}
     >
       <ChoroplethFeatureComponent />
       <ChoroplethTooltip
@@ -797,37 +880,65 @@ function choroplethChartElement(
 }
 
 /**
- * A named fixture is fetched on mount; until it lands the box is a skeleton of
+ * A named region set is fetched on mount; until it lands the box is a skeleton of
  * the same size, so the map does not shift the page when it arrives.
  */
-function AutoChoroplethFixture({
-  name,
-  plotHeight,
-  render,
-}: {
-  name: ChoroplethGeoName;
-  plotHeight: Responsive<ChartPlotHeight> | undefined;
-  render: (geo: ChoroplethGeoCollection) => ReactNode;
-}): ReactNode {
+function AutoChoroplethSet({ name, ...rest }: AutoChoroplethProps & { name: string }): ReactNode {
   const { t } = useLocale();
-  const [geo, setGeo] = useState<ChoroplethGeoCollection | null>(null);
+  const set = findGeoSet(name, useChartConfig().geo);
+  // A host may build its `geo` value inline, so the set's identity says nothing: a name
+  // loads once per chart, with the loader current at that moment.
+  const setRef = useRef(set);
+  setRef.current = set;
+  const [result, setResult] = useState<{
+    name: string;
+    geo: ChoroplethGeoCollection | null;
+  } | null>(null);
   useEffect(() => {
     let cancelled = false;
-    void CHOROPLETH_GEO_LOADERS[name]().then((loaded) => {
-      if (!cancelled) setGeo(loaded);
-    });
+    // `async`, so a loader that throws before it returns a promise lands in `catch` too.
+    const load = async () => readGeoCollection(name, await setRef.current?.load());
+    load().then(
+      (geo) => {
+        if (!cancelled) setResult({ name, geo });
+      },
+      (error: unknown) => {
+        if (cancelled) return;
+        warnChartOnce(
+          `AutoChart.geo:${name}`,
+          `[AutoChart] could not load the region set ${JSON.stringify(name)}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        setResult({ name, geo: null });
+      },
+    );
     return () => {
       cancelled = true;
     };
   }, [name]);
-  if (geo) return <>{render(geo)}</>;
+  const plotBox = { plotHeight: rest.plotHeight, defaultPlotHeight: "16 / 9" } as const;
+  if (result?.name === name) {
+    if (result.geo) {
+      // The bundled maps keep their fixed scale. An app's own set can be one city's
+      // districts, a dot at that scale, so it is framed on the regions with data.
+      const isRegistered = !Object.values(BUNDLED_GEO_SETS).some((bundled) => bundled === set);
+      return (
+        <AutoChoroplethMap
+          {...rest}
+          geo={result.geo}
+          isNamedSet
+          setKey={set?.key}
+          fitToData={isRegistered}
+        />
+      );
+    }
+    return (
+      <ChartPlotRoot className="w-full" plotBox={plotBox}>
+        <ChartFallback className="size-full" kind="unsupported" />
+      </ChartPlotRoot>
+    );
+  }
   return (
-    <ChartPlotRoot
-      className="w-full"
-      plotBox={{ plotHeight, defaultPlotHeight: "16 / 9" }}
-      role="status"
-      aria-live="polite"
-    >
+    <ChartPlotRoot className="w-full" plotBox={plotBox} role="status" aria-live="polite">
       <span className="sr-only">{t("charts.chart.loading")}</span>
       <Skeleton className="size-full" />
     </ChartPlotRoot>
@@ -835,23 +946,13 @@ function AutoChoroplethFixture({
 }
 
 /** `type: "choropleth"` (RM-124) — explicit only; never inferred. */
-function renderChoroplethChart(
-  spec: ChartSpec,
-  series: NormalizedSeries[],
-  plotHeight: Responsive<ChartPlotHeight> | undefined,
-  yFormat: (value: number) => string,
-): ReactNode {
-  const geo = spec.geo;
-  if (typeof geo === "string") {
-    return (
-      <AutoChoroplethFixture
-        name={geo}
-        plotHeight={plotHeight}
-        render={(loaded) => choroplethChartElement(spec, loaded, series, plotHeight, yFormat)}
-      />
-    );
-  }
-  return choroplethChartElement(spec, geo as ChoroplethGeoCollection, series, plotHeight, yFormat);
+function renderChoroplethChart(props: AutoChoroplethProps): ReactNode {
+  const geo = props.spec.geo;
+  return typeof geo === "string" ? (
+    <AutoChoroplethSet {...props} name={geo} />
+  ) : (
+    <AutoChoroplethMap {...props} geo={geo as ChoroplethGeoCollection} />
+  );
 }
 
 function renderChart(
@@ -939,6 +1040,7 @@ function renderChart(
           {...categoryScrollProps(spec)}
         >
           <Grid horizontal mode={axisProps.gridMode} />
+          {fillBands(resolveSpecFills(spec, type, series, timeData), series, curve)}
           {series.map((s) => (
             <Line
               curve={curve}
@@ -969,6 +1071,7 @@ function renderChart(
     case "area":
     case "stream": {
       const timeData = timeCoercedData;
+      const fills = resolveSpecFills(spec, type, series, timeData);
       return (
         <AreaChart
           {...selectionSpecProps(spec, links)} // Selection chrome — RM-145
@@ -993,6 +1096,7 @@ function renderChart(
           {...categoryScrollProps(spec)}
         >
           <Grid horizontal mode={axisProps.gridMode} />
+          {fillBands(fills, series, curve)}
           {series.map((s) => (
             <Area
               curve={curve}
@@ -1000,6 +1104,10 @@ function renderChart(
               dimmed={s.highlight?.dimmed}
               dataKey={s.key}
               fill={s.color}
+              // The shading to the target takes the place of the wash down to the axis.
+              fillOpacity={
+                fills.some((fill) => fill.hasArea && fill.seriesKey === s.key) ? 0 : undefined
+              }
               key={s.key}
               stroke={s.color}
               symbols={symbols}
@@ -1110,7 +1218,7 @@ function renderChart(
         >
           {pieData.map((_d, i) => (
             // pie slices are position-indexed, so the index is a stable key
-            <PieSlice key={i} index={i} />
+            <PieSlice key={i} dimmed={series[0]?.highlight?.dimmed} index={i} />
           ))}
           {donut ? <PieCenter /> : null}
         </PieChart>
@@ -1303,6 +1411,10 @@ function renderChart(
           yDataKey={yKey}
           valueKey={valueKey}
           variant={type === "calendar" ? "calendar" : "matrix"}
+          xOrder={spec.xOrder}
+          yOrder={spec.yOrder}
+          labels={spec.labels?.values?.placement === "all" ? true : undefined}
+          {...heatmapHighlightProps(series[0]?.highlight)}
           valueFormat={spec.valueFormat}
           accessibleLabel={spec.title}
           accessibleDescription={spec.description ?? spec.altText}
@@ -1315,28 +1427,21 @@ function renderChart(
     // ── Waterfall ─────────────────────────────────────────────────────────────
     case "waterfall": {
       const valueKey = series[0]?.key ?? "";
-      const steps: WaterfallDatum[] = resolvedData.map((row) => {
-        const label = String(row[x] ?? "");
-        return {
-          label,
-          value: numberAt(row, valueKey),
-          // Same classifier the `waterfall` rule used to recognise the shape.
-          kind: readsAsTotalRow(label) ? "total" : "step",
-          // RM-122: `spec.groupBy` (the one shared grouping field, D-rules
-          // "one ChartSpec field per concept") carries the row's own group
-          // value through so `WaterfallChart subtotalBy` — reading it
-          // generically off every datum — can group by it. A no-op when
-          // `spec.groupBy` is unset.
-          ...(spec.groupBy ? { [spec.groupBy]: row[spec.groupBy] } : null),
-        };
+      const isHighlighted = series[0]?.highlight?.isHighlighted;
+      const callouts = Array.isArray(spec.callouts) ? spec.callouts : [];
+      // The chart knows a step by its drawn name, the spec by the one in the data.
+      const drawnAs = isHighlighted || callouts.length > 0 ? drawnSteps(spec) : [];
+      const drawnCallouts = callouts.flatMap(({ label: name, note }) => {
+        const step = drawnAs.find((entry) => entry.name === name);
+        return step ? [{ label: step.label, note }] : [];
       });
-      // `spec.sort` is `BarSort | DumbbellSortBy | WaterfallSort` (see
-      // chart-spec.ts) — in the waterfall branch it is only ever authored as
-      // a `WaterfallSort` literal.
-      const waterfallSort =
-        spec.sort === "data" || spec.sort === "increasesFirst" || spec.sort === "decreasesFirst"
-          ? spec.sort
-          : undefined;
+      const steps: WaterfallDatum[] = resolvedData.map((row) => ({
+        ...waterfallDatum(spec, row, valueKey),
+        // RM-122: `spec.groupBy` (the one shared grouping field, D-rules "one ChartSpec field per
+        // concept") carries the row's own group value through so `WaterfallChart subtotalBy` —
+        // reading it generically off every datum — can group by it. A no-op when it is unset.
+        ...(spec.groupBy ? { [spec.groupBy]: row[spec.groupBy] } : null),
+      }));
       return (
         <WaterfallChart
           analytics={spec.analytics} // Analytics — RM-138 / RM-139
@@ -1344,7 +1449,15 @@ function renderChart(
           dataFormat={spec.dataFormat}
           plotHeight={plotHeight}
           orientation={orientation ?? "vertical"}
-          sort={waterfallSort}
+          highlightKey={
+            isHighlighted
+              ? (step: WaterfallStep) => {
+                  const row = drawnAs[step.index]?.row;
+                  return row !== undefined && isHighlighted(row);
+                }
+              : undefined
+          }
+          sort={waterfallSortOf(spec)}
           subtotalBy={spec.groupBy}
           valueFormat={spec.valueFormat}
           accessibleLabel={spec.title}
@@ -1352,6 +1465,18 @@ function renderChart(
           annotations={spec.annotations} // Annotations — RM-111: the prop paints, keys and describes.
           copyValueOnActivate={copyValueOnActivate}
           zoomToDifferences={spec.zoomToDifferences}
+          connectors={spec.connectors}
+          start={spec.start}
+          end={spec.end}
+          labels={spec.labels?.steps}
+          callouts={drawnCallouts.length > 0 ? drawnCallouts : undefined}
+          // A note stands above its step, so the tallest one needs headroom.
+          margin={
+            drawnCallouts.length > 0 && orientation !== "horizontal"
+              ? { top: CALLOUT_HEADROOM }
+              : undefined
+          }
+          {...stepToneProps(spec.stepTones)}
           // WaterfallChart types its handler on its own `WaterfallStep` datum; the spec-driven
           // link is family-agnostic, so it is cast the same way `WaterfallChart` itself casts
           // an internal handler (see its own `onDatapointClick={onDatapointClick as
@@ -1383,8 +1508,12 @@ function renderChart(
       // the "before"/"after" names a spec author gave them, falling back to
       // the bare key inside `DumbbellChart` itself when a series has none.
       const dots = variant === "dots";
+      const { dimmed = false, isHighlighted } = series[0]?.highlight ?? {};
       return (
         <DumbbellChart
+          highlightKey={
+            dimmed ? NOTHING_HIGHLIGHTED : isHighlighted && ((row) => isHighlighted(row.datum))
+          }
           valueKeys={dots ? (spec.valueKeys ?? [startKey, endKey]) : undefined}
           legend={containerLegend}
           startLabel={dots ? undefined : series.find((s) => s.key === startKey)?.label}
@@ -1626,7 +1755,14 @@ function renderChart(
 
     // Choropleth — RM-124
     case "choropleth": {
-      return renderChoroplethChart(spec, series, plotHeight, yFormat);
+      return renderChoroplethChart({
+        spec,
+        series,
+        plotHeight,
+        yFormat,
+        onUnmatchedRows: links.onUnmatchedRows,
+        onDuplicateRows: links.onDuplicateRows,
+      });
     }
 
     // Parallel coordinates — #681: `x` names the entity, each series is an axis.
@@ -1783,6 +1919,41 @@ export interface AutoChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "ti
    * distribution families. With `spec.selection` unset nothing mounts.
    */
   onSelectionIntent?: ChartSelectionIntentHandler;
+  /**
+   * Lets the reader move every `spec.annotations` entry that has an `id`, on
+   * the families that draw annotations, except `choropleth`: a note on a map can
+   * neither be moved nor selected. Write the position back into the spec:
+   * `{ ...annotation, ...position }`.
+   */
+  onAnnotationChange?: AnnotationChangeHandler;
+  /**
+   * Reports which part was selected: an axis, a series, a legend entry, an
+   * annotation with an `id`, or the title `AutoChart` draws itself. A title a
+   * `ChartFrame` draws is reported by the frame's own `onPartSelect`. With
+   * `spec.facet`, a part inside a panel also names its `panel`. These types report
+   * their title only: `sankey`, `network`, `tree`, `parallel`, `heatmap`,
+   * `calendar`, `unit`, `histogram`, `box`, `choropleth` and `funnel` (plus its
+   * legend entry when it shows a legend). A `strip` adds its series, a `bump` one
+   * series per entity, keyed by the entity's name.
+   */
+  onPartSelect?: ChartPartSelectHandler;
+  /**
+   * `type: "choropleth"` only: the data rows that matched no region (#682). The map can
+   * only leave them out, so this is where a host learns that numbers are missing from it.
+   * Called after the map loaded, again whenever the outcome changes, and with empty `rows`
+   * once a report no longer holds. Never called for a map that matched from the start.
+   *
+   * WHEN TO USE. In an editor or an import check, to show which keys to fix. In
+   * development the same facts are a console warning without it.
+   */
+  onUnmatchedRows?: (report: ChartUnmatchedRows) => void;
+  /**
+   * `type: "choropleth"` only: rows left out because a later row names the same region, for
+   * example a country listed once per year. Called like `onUnmatchedRows`.
+   *
+   * WHEN TO USE. With `onUnmatchedRows`, wherever a host checks a chart's data.
+   */
+  onDuplicateRows?: (report: ChartDuplicateRows) => void;
 }
 
 /** The link inputs `AutoChart` forwards to its container. */
@@ -1794,6 +1965,8 @@ type AutoChartLinkProps = Pick<
   | "selectionStates"
   | "onDatapointClick"
   | "onSelectionIntent"
+  | "onUnmatchedRows"
+  | "onDuplicateRows"
 >;
 
 /**
@@ -1834,6 +2007,15 @@ function resolveSpecSelection(
   };
 }
 
+/** The title `AutoChart` draws outside a frame, selectable when a host listens. */
+function AutoChartTitle({ children }: { children: ReactNode }) {
+  return (
+    <ChartTitlePart onPartSelect={useChartPartSelect()}>
+      <p className="mb-1 text-subtitle text-foreground">{children}</p>
+    </ChartTitlePart>
+  );
+}
+
 /** What the flat-spec hooks read while a structured spec is on screen (#681). */
 const NO_FLAT_SPEC: ChartSpec = { data: [], x: "", series: [] };
 
@@ -1846,7 +2028,21 @@ const NO_FLAT_SPEC: ChartSpec = { data: [], x: "", series: [] };
  * The component is intentionally bare: no built-in ChartFrame wrapper.
  * Consumers add expand / flip / download by wrapping with `<ChartFrame>`.
  */
-export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function AutoChart(
+export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function AutoChart(props, ref) {
+  // A sankey, network or tree spec has a `locale` but no x column and no dates.
+  const flat = isStructuredChartSpec(props.spec) ? NO_FLAT_SPEC : props.spec;
+  // #676: one scope at the root, so every hook below (this component's own included)
+  // formats in the spec's locale and no family needs a prop for it.
+  return (
+    <ChartLocaleScope dateFormat={flat.dateFormat} locale={props.spec.locale}>
+      <ChartDateScope data={flat.data} xDataKey={flat.x}>
+        <AutoChartBody {...props} ref={ref} />
+      </ChartDateScope>
+    </ChartLocaleScope>
+  );
+});
+
+const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoChartBody(
   {
     spec: anySpec,
     plotHeight,
@@ -1860,11 +2056,17 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
     selectionStates,
     onDatapointClick,
     onSelectionIntent,
+    onAnnotationChange,
+    onPartSelect,
+    onUnmatchedRows,
+    onDuplicateRows,
     ...props
   },
   ref,
 ) {
   const { t } = useLocale();
+  const { geo: geoSets } = useChartConfig();
+  const { dateOptions } = useChartLocale();
   // Structured specs — #681: drawn by `StructuredChart` below. The hooks still
   // run, over a flat spec with nothing in it.
   const structured = isStructuredChartSpec(anySpec) ? anySpec : null;
@@ -1891,6 +2093,9 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
     notes: anySpec.notes,
     byline: anySpec.byline,
     source: anySpec.source,
+    locale: useOwnChartLocale(),
+    dateOptions,
+    dateColumn: spec.x,
   });
   // `height` is the deprecated alias; `plotHeight` wins when both are set.
   if (height !== undefined) {
@@ -1932,24 +2137,30 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
   // `series`, or neither yet. These run above the guards below, so they must take a partial spec
   // without throwing; the guards then draw the empty box until the rest lands.
   const highlightType = spec.highlight ? highlightChartType(spec) : null;
+  const highlightRowKey = highlightType === "heatmap" ? secondCategoricalField(spec) : null;
+  const drawn = useMemo(
+    () => (highlightType ? drawnMarks(spec, highlightType, highlightRowKey) : null),
+    [spec, highlightType, highlightRowKey],
+  );
   const series = useMemo(() => {
     const specSeries = Array.isArray(spec.series) ? spec.series : [];
     const keys = specSeries.map((s) => (typeof s === "string" ? s : s.key));
     // Read against the WHOLE data, once: every panel of a facet then dims alike.
-    const highlightOf = highlightType
-      ? resolveSpecHighlight(spec.highlight, {
-          type: highlightType,
-          x: spec.x,
-          // A diverging bar that is not a stack draws its first series only.
-          seriesKeys:
-            highlightType === "diverging-bar" && spec.stacked !== "diverging"
-              ? keys.slice(0, 1)
-              : keys,
-          rows: Array.isArray(spec.data) ? spec.data : [],
-        })
-      : null;
+    const highlightOf =
+      highlightType && drawn
+        ? resolveSpecHighlight(spec.highlight, {
+            type: highlightType,
+            x: spec.x,
+            // A diverging bar that is not a stack draws its first series only.
+            seriesKeys:
+              highlightType === "diverging-bar" && spec.stacked !== "diverging"
+                ? keys.slice(0, 1)
+                : keys,
+            drawn,
+          })
+        : null;
     return normalizeSeries(specSeries, highlightOf);
-  }, [spec.series, spec.highlight, spec.data, spec.x, spec.stacked, highlightType]);
+  }, [spec.series, spec.highlight, spec.x, spec.stacked, drawn, highlightType]);
   const timeCoercedData = useMemo(
     () => coerceDatesToDate(Array.isArray(spec.data) ? spec.data : [], spec.x),
     [spec.data, spec.x],
@@ -2013,7 +2224,9 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
         {...props}
       >
         {structured.title && !showsChromeTitle ? (
-          <p className="mb-1 text-subtitle text-foreground">{structured.title}</p>
+          <ChartEditingProvider onPartSelect={onPartSelect}>
+            <AutoChartTitle>{structured.title}</AutoChartTitle>
+          </ChartEditingProvider>
         ) : null}
         <AutoChartErrorBoundary
           fallback={<ChartFallback message="Unable to display this chart" style={fallbackStyle} />}
@@ -2103,7 +2316,7 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
   }
 
   // Choropleth — RM-124: explicit only; without a map there is nothing to draw.
-  const choroplethProblem = type === "choropleth" ? choroplethSpecProblem(spec) : null;
+  const choroplethProblem = type === "choropleth" ? choroplethSpecProblem(spec, geoSets) : null;
   if (choroplethProblem) {
     warnChartOnce(`AutoChart.choropleth:${choroplethProblem}`, `[AutoChart] ${choroplethProblem}.`);
     return (
@@ -2204,7 +2417,7 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
         // F09: one legend spans every panel, so no single number is each
         // entry's own yet. NaN is `ChartLegend`'s "no value": with
         // `legend: { values: true }` the column stays blank, never a false 0.
-        items: legendItems.map((s) => ({
+        items: (type === "dumbbell" ? dumbbellLegendItems(spec, series) : legendItems).map((s) => ({
           key: s.key,
           label: s.label,
           color: s.color,
@@ -2215,14 +2428,18 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
           ...((type === "line" || type === "area") && s.dashFromIndex === 0
             ? { marker: "dashed" as const }
             : {}),
+          ...(type === "dumbbell" && s.isHollow ? { marker: "hollow" as const } : {}),
         })),
         showValue: legendConfig?.values === true,
         title: legendConfig?.title as string | undefined,
         "aria-label": t("charts.legend.label"),
         interactive:
-          type === "pie" && legendConfig?.interactive === "toggle"
-            ? "hover"
-            : (legendConfig?.interactive ?? "hover"),
+          // A dumbbell legend keys the two ends of every row, so there is no mark to single out.
+          type === "dumbbell"
+            ? "none"
+            : type === "pie" && legendConfig?.interactive === "toggle"
+              ? "hover"
+              : (legendConfig?.interactive ?? "hover"),
       }
     : undefined;
 
@@ -2235,45 +2452,53 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
     selectionStates: resolveSpecSelection(spec, selectionStates),
     onDatapointClick,
     onSelectionIntent,
+    onUnmatchedRows,
+    onDuplicateRows,
   };
 
   // ── Render ────────────────────────────────────────────────────────────────
   let chartNode: ReactNode = null;
   try {
-    chartNode =
-      spec.facet && FACETED_CHART_TYPES.has(type) ? (
-        <FacetedAutoChart
-          type={type}
-          spec={spec}
-          facet={spec.facet}
-          series={series}
-          timeCoercedData={timeCoercedData}
-          yFormat={yFormat}
-          copyValueOnActivate={copyValueOnActivate}
-          links={links}
-          facetLegend={facetLegend}
-        />
-      ) : (
-        renderChart(
-          type,
-          spec,
-          series,
-          spec.data,
-          timeCoercedData,
-          effectivePlotHeight,
-          yFormat,
-          copyValueOnActivate,
-          links,
-          usesLegendEngine(type) ? showLegend : undefined,
-        )
-      );
+    chartNode = isFacetApplied(spec.facet, type) ? (
+      <FacetedAutoChart
+        type={type}
+        spec={spec}
+        facet={spec.facet}
+        series={series}
+        timeCoercedData={timeCoercedData}
+        yFormat={yFormat}
+        copyValueOnActivate={copyValueOnActivate}
+        links={links}
+        facetLegend={facetLegend}
+      />
+    ) : (
+      renderChart(
+        type,
+        spec,
+        series,
+        spec.data,
+        timeCoercedData,
+        effectivePlotHeight,
+        yFormat,
+        copyValueOnActivate,
+        links,
+        usesLegendEngine(type) ? showLegend : undefined,
+      )
+    );
     // Around every chart, not only a highlighted one: a wrapper that came and went with the
     // field would remount the chart and replay its entrance.
-    if (chartNode !== null && !(spec.facet && FACETED_CHART_TYPES.has(type))) {
+    if (chartNode !== null && !isFacetApplied(spec.facet, type)) {
       chartNode = (
-        <HighlightNote series={series} rows={spec.data} x={spec.x}>
+        <MarksNote
+          fills={resolveSpecFills(spec, type, series, spec.data)}
+          rows={drawn?.rows ?? spec.data}
+          renamed={drawn?.renamed}
+          series={series}
+          valueFormat={yFormat}
+          x={spec.x}
+        >
           {chartNode}
-        </HighlightNote>
+        </MarksNote>
       );
     }
   } catch {
@@ -2315,65 +2540,122 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
     </AutoChartErrorBoundary>
   );
   return (
-    <div
-      ref={ref}
-      className={cn("flex w-full flex-col", fillsFrame && "h-full min-h-0", className)}
-      {...props}
-    >
-      {/* Outside a frame, with no frame yet drawing this title as its
+    <ChartEditingProvider onAnnotationChange={onAnnotationChange} onPartSelect={onPartSelect}>
+      <div
+        ref={ref}
+        className={cn("flex w-full flex-col", fillsFrame && "h-full min-h-0", className)}
+        {...props}
+      >
+        {/* Outside a frame, with no frame yet drawing this title as its
           own header (bare, a tile with `headerSlot`, an explicit frame
           title, first paint before the frame confirms), or during SSR — this
           paragraph is the title. Once the frame confirms it draws the same
           title, this yields to it, never the other way around. */}
-      {title && !showsChromeTitle ? (
-        <p className="mb-1 text-subtitle text-foreground">{title}</p>
-      ) : null}
-      {showLegend && AUTO_LEGEND_FALLBACK_TYPES.has(type) ? (
-        <AutoLegend series={legendItems} title={legendConfig?.title} />
-      ) : null}
-      {spec.annotations?.length && ANNOTATED_CHART_TYPES.has(type) ? (
-        // Annotations — RM-111: one layout scope for the plot and its key, so
-        // the key lists the notes the layer had to demote to a marker.
-        <AnnotationLayoutProvider>
-          {chartBody}
-          <AnnotationKey annotations={spec.annotations} />
-        </AnnotationLayoutProvider>
-      ) : (
-        chartBody
-      )}
-    </div>
+        {title && !showsChromeTitle ? <AutoChartTitle>{title}</AutoChartTitle> : null}
+        {showLegend && AUTO_LEGEND_FALLBACK_TYPES.has(type) ? (
+          <AutoLegend series={legendItems} title={legendConfig?.title} />
+        ) : null}
+        {spec.annotations?.length && ANNOTATED_CHART_TYPES.has(type) ? (
+          // Annotations — RM-111: one layout scope for the plot and its key, so
+          // the key lists the notes the layer had to demote to a marker.
+          <AnnotationLayoutProvider>
+            {chartBody}
+            <AnnotationKey annotations={spec.annotations} />
+          </AnnotationLayoutProvider>
+        ) : (
+          chartBody
+        )}
+      </div>
+    </ChartEditingProvider>
   );
 });
 
 // Highlight — #674
 /** The chart type `highlight` is read for; `null` while the spec is still arriving. */
 function highlightChartType(spec: ChartSpec): ChartType | null {
-  if (spec.type) return HIGHLIGHT_SERIES_TYPES.has(spec.type) ? spec.type : null;
+  if (spec.type && !HIGHLIGHT_TYPES.has(spec.type)) return null;
   if (!Array.isArray(spec.data) || spec.data.length === 0) return null;
   if (!Array.isArray(spec.series) || spec.series.length === 0) return null;
-  return inferChartType(spec);
+  return spec.type ?? inferChartType(spec);
+}
+
+// Fill to a target — #680
+/** Words `ReferenceLine label` reads as an instruction; SVG drops the space that makes them text. */
+const LABEL_KEYWORDS = new Set(["none", "value", "computation"]);
+
+/** The shadings of `fillBetween`, and a dashed line for each named fixed target. */
+function fillBands(
+  fills: readonly SpecFill[],
+  series: readonly NormalizedSeries[],
+  curve: ChartSpec["curve"],
+): ReactNode[] {
+  const named = new Set<string>();
+  return fills.flatMap(({ id, seriesKey, target, above, below }) => {
+    const isFixed = "value" in target;
+    const band = (
+      <AreaBand
+        curve={curve}
+        dimmed={series.find((s) => s.key === seriesKey)?.highlight?.dimmed}
+        fill={above.color}
+        fillOpacity={FILL_BETWEEN_OPACITY}
+        fillStyle={above.style}
+        from={isFixed ? target.value : undefined}
+        highKey={seriesKey}
+        key={`fill-${id}`}
+        lowKey={isFixed ? undefined : target.seriesKey}
+        negativeFill={below.color}
+        negativeFillStyle={below.style}
+      />
+    );
+    if (!isFixed || target.label === undefined) return [band];
+    // Two series against one budget: one line.
+    const rule = `${target.value}:${target.label}`;
+    if (named.has(rule)) return [band];
+    named.add(rule);
+    return [
+      band,
+      <ReferenceLine
+        key={`fill-target-${rule}`}
+        label={LABEL_KEYWORDS.has(target.label) ? `${target.label} ` : target.label}
+        value={target.value}
+      />,
+    ];
+  });
 }
 
 /**
- * Says what `highlight` sets apart at the end of the description of the chart inside: the
- * emphasis is ink only, so a screen reader would never hear of it.
+ * Says what `fillBetween` shades and then what `highlight` sets apart, at the end of the
+ * description of the chart inside: both are ink only, so a screen reader would never hear of them.
  */
-function HighlightNote({
+function MarksNote({
   series,
+  fills,
+  valueFormat,
   rows,
   x,
+  panel,
+  renamed,
   children,
 }: {
   series: readonly NormalizedSeries[];
+  fills: readonly SpecFill[];
+  valueFormat: (value: number) => string;
   rows: readonly Record<string, unknown>[];
   x: string;
+  /** The title of a highlighted facet panel, when the panel itself is all that is set apart. */
+  panel?: string;
+  /** Rows drawn under another name than the one in the data. */
+  renamed?: DrawnMarks["renamed"];
   children: ReactNode;
 }) {
   const { t, locale } = useLocale();
-  const names = highlightedMarkNames(series, rows, x);
+  const names =
+    panel === undefined
+      ? highlightedMarkNames(series, rows, x, renamed)
+      : { series: [panel], categories: [] };
   const list = (items: string[]) =>
     new Intl.ListFormat(locale, { type: "conjunction" }).format(items);
-  const note = !names
+  const highlightNote = !names
     ? undefined
     : names.series.length > 0 && names.categories.length > 0
       ? t("charts.highlight.marksIn", {
@@ -2381,13 +2663,25 @@ function HighlightNote({
           categories: list(names.categories),
         })
       : t("charts.highlight.marks", { marks: list([...names.series, ...names.categories]) });
+  const shaded = fills.filter((fill) => fill.hasArea);
+  const fillNotes = shaded.map(({ seriesLabel, target, above }) => {
+    const value = "value" in target ? valueFormat(target.value) : undefined;
+    const name =
+      value === undefined || target.label === undefined
+        ? (value ?? target.label ?? "")
+        : t("charts.fillBetween.labelledTarget", { label: target.label, value });
+    return t(
+      above.style === "hatch"
+        ? "charts.fillBetween.hatchedAbove"
+        : "charts.fillBetween.hatchedBelow",
+      { series: seriesLabel, target: name },
+    );
+  });
+  const note = [...fillNotes, highlightNote].filter(Boolean).join(" ") || undefined;
   return <ChartDescriptionNoteContext value={note}>{children}</ChartDescriptionNoteContext>;
 }
 
 // ChartMultiples — RM-120
-/** Spec types `ChartSpec.facet` applies to (the rest ignore it). */
-const FACETED_CHART_TYPES: ReadonlySet<ChartType> = new Set(["line", "area", "bar", "pie"]);
-
 /**
  * `facetLegend` → the one shared `ChartLegend` `FacetedAutoChart` mounts
  * above the grid for a faceted line/area/bar/pie spec — same show/hide
@@ -2447,6 +2741,7 @@ function FacetedAutoChart({
   links,
   facetLegend,
 }: FacetedAutoChartProps) {
+  const onPartSelect = useChartPartSelect();
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [hiddenKeys, setHiddenKeys] = useState<ReadonlySet<string>>(NO_HIDDEN_KEYS);
   const interactive = facetLegend?.interactive ?? "none";
@@ -2475,22 +2770,56 @@ function FacetedAutoChart({
 
   const bySeries = typeof facet.by !== "string";
   const data = type === "line" || type === "area" ? timeCoercedData : spec.data;
+  const { showAt, panelTitle: titleSpec } = facet;
+  const panelTitle: ChartMultiplesProps["panelTitle"] = titleSpec
+    ? (panel, hovered) => (
+        <FacetPanelTitle
+          title={panel.title}
+          {...facetTitleFigure(titleSpec, panel.stats, hovered?.value, spec.valueFormat)}
+          currency={spec.currency}
+        />
+      )
+    : undefined;
+  // Fill to a target — #680: the axis the panels share holds every target.
+  const fillTargets = useStableValue(
+    fillTargetsBySeries(resolveSpecFills(spec, type, visibleSeries, data)),
+  );
   const grid = (
     <ChartMultiples
       baseline={facet.baseline}
       by={facet.by}
       columns={facet.columns}
       data={data}
-      dataKeys={visibleSeries.map((s) => s.key)}
+      dataKeys={
+        type === "dumbbell" ? dumbbellMeasures(spec, series) : visibleSeries.map((s) => s.key)
+      }
+      minPanelWidth={facet.minPanelWidth}
       panelHeight={facet.panelHeight}
-      scales={{ ...facet.scales, yDomain: spec.axes?.y?.domain }}
+      panelTitle={panelTitle}
+      reverse={facet.reverse}
+      scales={{ ...facet.scales, yDomain: spec.axes?.y?.domain, include: fillTargets }}
+      showAt={
+        showAt
+          ? (panel) => (Object.hasOwn(showAt, panel.key) ? showAt[panel.key] : undefined) ?? true
+          : undefined
+      }
       sort={facet.sort}
+      syncHover={facet.syncHover}
       xDataKey={spec.x}
     >
-      {(panel) => {
-        const panelSeries = bySeries
+      {(panel, drawnPanels) => {
+        // Highlight — #679: read against the panels drawn at this width. A list that names none
+        // of them (the baseline, or one that is hidden here) highlights nothing.
+        const wanted = pick(spec.highlight?.panels, new Set(drawnPanels.map(({ key }) => key)));
+        const highlightedPanels = wanted?.size ? wanted : null;
+        const ownSeries = bySeries
           ? visibleSeries.filter((s) => s.key === panel.key)
           : visibleSeries;
+        const isContext = highlightedPanels?.has(panel.key) === false;
+        const panelSeries = isContext
+          ? ownSeries.map((s) => ({ ...s, highlight: CONTEXT_PANEL_SERIES }))
+          : ownSeries;
+        const isNamed = highlightedPanels !== null && !isContext;
         const chart = renderChart(
           type,
           { ...spec, data: panel.data, facet: undefined, title: panel.title },
@@ -2503,9 +2832,16 @@ function FacetedAutoChart({
           links,
         );
         return (
-          <HighlightNote series={panelSeries} rows={panel.data} x={spec.x}>
+          <MarksNote
+            fills={resolveSpecFills(spec, type, panelSeries, panel.data)}
+            panel={isNamed && ownSeries.every((s) => !s.highlight) ? panel.title : undefined}
+            rows={panel.data}
+            series={panelSeries}
+            valueFormat={yFormat}
+            x={spec.x}
+          >
             {chart}
-          </HighlightNote>
+          </MarksNote>
         );
       }}
     </ChartMultiples>
@@ -2533,6 +2869,12 @@ function FacetedAutoChart({
         onHover={interactive === "none" ? undefined : setHoveredIndex}
         hiddenKeys={interactive === "toggle" ? hiddenKeys : undefined}
         onToggleKey={interactive === "toggle" ? toggleKey : undefined}
+        toggleControl={interactive === "toggle" && onPartSelect ? "checkbox" : undefined}
+        onItemClick={
+          onPartSelect
+            ? (item) => onPartSelect({ kind: "legend-item", key: item.key ?? item.label })
+            : undefined
+        }
       />
       <SharedLegendHoverProvider hoveredKey={sharedHoveredKey}>{grid}</SharedLegendHoverProvider>
     </div>
@@ -2567,9 +2909,47 @@ function barRichnessProps(spec: ChartSpec) {
   };
 }
 
+// Highlight — #679
+/**
+ * `highlight` as the props of a heatmap. Its shade is the value, so nothing dims: rows, columns
+ * or cells are outlined, and the ring on the largest value gives way.
+ */
+function heatmapHighlightProps(highlight: NormalizedSeries["highlight"]) {
+  if (!highlight?.grid) return {};
+  const { rows, columns } = highlight.grid;
+  return {
+    highlight: "none" as const,
+    ...(rows ? { rowHighlight: (label: string) => rows.has(label) } : {}),
+    ...(columns ? { columnHighlight: (label: string) => columns.has(label) } : {}),
+  };
+}
+
+// Waterfall — #679
+/** The top margin (px) that fits a callout above the tallest step. */
+const CALLOUT_HEADROOM = 64;
+
+/**
+ * `stepTones` as the fills of a `WaterfallChart`. The negative tone also hatches its step, as it
+ * does a bar. A name that is not a role paints nothing: the chart keeps its own fill.
+ */
+function stepToneProps(tones: ChartSpec["stepTones"]) {
+  const fill = (tone: ChartTone | undefined) =>
+    isChartTone(tone) ? resolveChartTone(tone) : undefined;
+  const style = (tone: ChartTone | undefined) => (isNegativeTone(tone) ? "hatch" : undefined);
+  const { increase, decrease, total } = tones ?? {};
+  return {
+    positiveFill: fill(increase),
+    negativeFill: fill(decrease),
+    totalFill: fill(total),
+    stepFillStyle: [increase, decrease, total].some(isNegativeTone)
+      ? ({ increase: style(increase), decrease: style(decrease), total: style(total) } as const)
+      : undefined,
+  };
+}
+
 // Marks — #674
-/** `Bar highlightKey` of a series that steps back as a whole. */
-const NO_BAR = () => false;
+/** The `highlightKey` of a series, or a whole chart, that steps back. */
+const NOTHING_HIGHLIGHTED = () => false;
 
 /** `highlight` and `labels.values` as the props of one `Bar`. Neither set: no props. */
 function barMarkProps(
@@ -2579,7 +2959,7 @@ function barMarkProps(
   rows: Record<string, unknown>[],
 ): Pick<BarProps, "highlightKey" | "highlightMode" | "labels" | "valueFormat"> {
   const { highlight } = own;
-  const highlightKey = highlight?.dimmed ? NO_BAR : highlight?.isHighlighted;
+  const highlightKey = highlight?.dimmed ? NOTHING_HIGHLIGHTED : highlight?.isHighlighted;
   return {
     ...(highlightKey ? { highlightKey, highlightMode: "dim" as const } : {}),
     ...barValueLabelProps(spec, own.key, series, rows),

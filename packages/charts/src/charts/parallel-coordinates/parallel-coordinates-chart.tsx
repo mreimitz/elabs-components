@@ -61,8 +61,10 @@
 import { curveLinear, curveMonotoneX } from "@visx/curve";
 import { line as d3Line } from "d3-shape";
 import { forwardRef, useCallback, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { useChartLocale, withoutTimeZone } from "../chart-locale";
+import { dateOnlyX, itemLabels } from "../chart-x-value-utils";
 import { useLayoutMeasure } from "../layout-size";
-import { cn, mergeRefs, Skeleton, StatePanel, useLocale } from "@elabs-ai/components-ui";
+import { cn, mergeRefs, Skeleton, StatePanel } from "@elabs-ai/components-ui";
 import { CHART_STAGGER_BAR_MS, DrawPath, HaloText, seededRnd, stagger } from "../../marks";
 import { ChartA11yLabel, type ChartA11yProps, useChartA11yContainerProps } from "../chart-a11y";
 import { warnChartOnce } from "../chart-breakpoint";
@@ -503,6 +505,8 @@ interface PlotProps {
   height: number;
   margin: Margin;
   rows: ParallelCoordinatesRow[];
+  /** The column with each row's name. */
+  entity: string;
   axes: ParallelCoordinatesAxis[];
   heroEntity?: string;
   curve: ParallelCoordinatesCurve;
@@ -541,6 +545,7 @@ function ParallelCoordinatesPlot({
   height,
   margin,
   rows,
+  entity,
   axes,
   heroEntity,
   curve,
@@ -554,7 +559,8 @@ function ParallelCoordinatesPlot({
   const tChart = useChartTranslate();
   const datapointsEnabled = useChartDatapointsEnabled();
   const activateDatapoint = useActivateDatapoint();
-  const { locale } = useLocale();
+  const { locale } = useChartLocale();
+  const labels = useEntityLabels(rows, entity);
 
   const entityColors = useMemo(
     () => resolveParallelEntityColors(rows, heroEntity, palette),
@@ -766,7 +772,7 @@ function ParallelCoordinatesPlot({
                     x={lastPoint[0] + HERO_LABEL_OFFSET}
                     y={lastPoint[1]}
                   >
-                    {row.entity}
+                    {labels.get(row.index)}
                   </HaloText>
                 ) : null}
               </g>
@@ -793,7 +799,7 @@ function ParallelCoordinatesPlot({
               dimFormatters,
               tChart("charts.chart.noValue"),
             )}
-            title={hoveredRow.entity}
+            title={labels.get(hoveredRow.index)}
           />
         ) : null}
       </ChartTooltipBox>
@@ -806,6 +812,21 @@ interface BodyProps extends PlotProps {
   copyValueOnActivate?: boolean;
   datapointLabel?: ChartDatapointLabel;
   maxInteractiveDatapoints?: number;
+}
+
+/** Each row's name as it is shown, by row index; `row.entity` stays the raw key (#676). */
+function useEntityLabels(
+  rows: ParallelCoordinatesRow[],
+  entity: string,
+): ReadonlyMap<number, string> {
+  const { locale, dateOptions } = useChartLocale();
+  return useMemo(() => {
+    const data = rows.map((row) => row.datum);
+    const options = dateOnlyX(data, entity) === "none" ? dateOptions : withoutTimeZone(dateOptions);
+    const values = data.map((datum) => datum[entity]);
+    const names = itemLabels(values, locale, options);
+    return new Map(rows.map((row, i) => [row.index, names[i] as string]));
+  }, [rows, entity, locale, dateOptions]);
 }
 
 /**
@@ -826,18 +847,20 @@ interface BodyProps extends PlotProps {
 function useDefaultParallelDatapointLabel(
   rows: ParallelCoordinatesRow[],
   axes: ParallelCoordinatesAxis[],
+  entity: string,
 ): ChartDatapointLabel {
-  const { locale } = useLocale();
+  const { locale } = useChartLocale();
   const dimFormatters = useMemo(
     () => axes.map((axis) => makeValueFmt(locale, axis.format)),
     [axes, locale],
   );
   const tChart = useChartTranslate();
+  const labels = useEntityLabels(rows, entity);
   // By index, never by name: two rows may share one.
   const rowByIndex = useMemo(() => new Map(rows.map((row) => [row.index, row])), [rows]);
   return useCallback(
     (point: Omit<ChartDatapoint, "source">) => {
-      const head = point.category == null ? "" : String(point.category);
+      const head = labels.get(point.index) ?? String(point.category ?? "");
       const row = rowByIndex.get(point.index);
       if (!row) {
         return head;
@@ -848,7 +871,7 @@ function useDefaultParallelDatapointLabel(
       );
       return [head, ...dimParts].join(", ");
     },
-    [axes, dimFormatters, rowByIndex, tChart],
+    [axes, dimFormatters, labels, rowByIndex, tChart],
   );
 }
 
@@ -859,7 +882,11 @@ function ParallelCoordinatesBody({
   maxInteractiveDatapoints,
   ...plotProps
 }: BodyProps) {
-  const defaultDatapointLabel = useDefaultParallelDatapointLabel(plotProps.rows, plotProps.axes);
+  const defaultDatapointLabel = useDefaultParallelDatapointLabel(
+    plotProps.rows,
+    plotProps.axes,
+    plotProps.entity,
+  );
   const core = <ParallelCoordinatesPlot {...plotProps} />;
   return (
     <AutoChartDatapointProvider
@@ -981,6 +1008,7 @@ const ParallelCoordinatesChartUnscoped = forwardRef<HTMLDivElement, ParallelCoor
               copyValueOnActivate={copyValueOnActivate}
               curve={curve}
               datapointLabel={datapointLabel}
+              entity={entity}
               height={height}
               heroEntity={heroEntity}
               margin={margin}

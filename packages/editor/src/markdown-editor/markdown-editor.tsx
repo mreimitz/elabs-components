@@ -146,17 +146,25 @@ export interface MarkdownEditorSessionHandle extends MarkdownEditorHandle {
    * Safe while booting: the engine then starts with it.
    */
   load: (markdown: string) => void;
+  /** Send an edit `onChange` has not seen yet now, instead of up to 200 ms late. */
+  reportPendingEdit: () => void;
 }
 
 export interface MarkdownEditorProps extends Omit<
   HTMLAttributes<HTMLDivElement>,
   "onChange" | "defaultValue"
 > {
-  /** Controlled markdown value. Pair with `onChange`. */
+  /**
+   * Controlled markdown value. Pair with `onChange`. To show another file, change
+   * both in the same render, and add a `key` per file if two can hold the same text.
+   */
   value?: string;
   /** Initial markdown for uncontrolled use. */
   defaultValue?: string;
-  /** Fires on every edit with the full markdown document. */
+  /**
+   * Fires with the full markdown document, up to 200 ms after an edit. If `value`
+   * changes before that, the edit goes to the `onChange` passed with the old `value`.
+   */
   onChange?: (markdown: string) => void;
   /** Render the editor read-only (still selectable, not editable). */
   readOnly?: boolean;
@@ -279,8 +287,8 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
   ref,
 ) {
   // Latest onChange via a ref so the create effect can run once per `readOnly`.
+  // Updated below the effect that loads a new `value`.
   const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
   // Tracks the editor's current markdown — both the "preserve across recreate"
   // value and the echo-guard for controlled `value` syncing.
   const lastMarkdown = useRef(initialValue);
@@ -431,18 +439,6 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
 
   const [loading, getInstance] = useInstance();
 
-  // Controlled sync: push external `value` into the editor only when it diverges
-  // from what the editor last emitted (avoids clobbering on our own echo).
-  useEffect(() => {
-    if (loading || value === undefined) return;
-    if (value === lastMarkdown.current) return;
-    const editor = getInstance();
-    if (!editor) return;
-    lastMarkdown.current = value;
-    editor.action(replaceAll(splitBom(value).text));
-    reported.current = editor.action(getMarkdown());
-  }, [loading, value, getInstance]);
-
   // The listener waits 200 ms after the last keystroke, and is cancelled when the
   // engine goes: report what was typed since.
   const reportPendingEdit = useCallback(() => {
@@ -462,6 +458,25 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
     reported.current = markdown;
     onChangeRef.current?.(markdown);
   }, [getInstance]);
+
+  // Controlled sync: push external `value` into the editor only when it diverges
+  // from what the editor last emitted (avoids clobbering on our own echo).
+  useEffect(() => {
+    if (loading || value === undefined) return;
+    if (value === lastMarkdown.current) return;
+    const editor = getInstance();
+    if (!editor) return;
+    reportPendingEdit();
+    lastMarkdown.current = value;
+    editor.action(replaceAll(splitBom(value).text));
+    reported.current = editor.action(getMarkdown());
+  }, [loading, value, getInstance, reportPendingEdit]);
+
+  // Must stay below the effect above: an edit still pending when another file's
+  // `value` arrives belongs to the previous `onChange`.
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
 
   // Before the engine is destroyed: on unmount, and when a prop change rebuilds it
   // (the deps of `useEditor`). Declared above `useImperativeHandle`, because the
@@ -580,6 +595,7 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
 
         // For MarkdownWorkspace only (MarkdownEditorSessionHandle).
         loaded: () => loadedRef.current,
+        reportPendingEdit,
         load: (markdown: string) => {
           const editor = getInstance();
           // Still booting: the `mounted` listener picks up `lastMarkdown`.

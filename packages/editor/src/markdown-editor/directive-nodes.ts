@@ -19,11 +19,13 @@ import { directiveFromMarkdown, directiveToMarkdown } from "mdast-util-directive
 import { directive } from "micromark-extension-directive";
 import type { Processor } from "unified";
 
+import { buildsCompletely } from "./directive-build";
 import {
   attachDirectiveSources,
   keepSource,
   keptSource,
   rememberBody,
+  wrapHtmlBlocks,
   type DirectiveMdast,
 } from "./directive-source";
 
@@ -57,6 +59,9 @@ function remarkBlockDirectives(this: Processor) {
   const { flow } = directive();
   micromark.push({ flow });
   from.push(directiveFromMarkdown());
+  // While parsing, so before the preset's own plugins: one of them removes a bare
+  // `<br />`, which is how an empty paragraph is saved.
+  from.push({ transforms: [(tree: unknown) => wrapHtmlBlocks(tree as DirectiveMdast)] });
   const serializer = directiveToMarkdown();
   serializer.unsafe = (serializer.unsafe ?? []).filter(
     (rule) => !(rule.character === ":" && rule.inConstruct !== undefined && !rule.atBreak),
@@ -88,6 +93,8 @@ export const containerDirectiveSchema = $nodeSchema("brand_container_directive",
     label: { default: null },
     /** The markdown this node was parsed from, a `DirectiveSource`. */
     source: { default: null },
+    /** Its content could not be built: the body is its source text, under the alert. */
+    unsupported: { default: false },
   },
   parseDOM: [
     {
@@ -130,14 +137,21 @@ export const containerDirectiveSchema = $nodeSchema("brand_container_directive",
       const label = ctx.get(customDirectiveNames.key).has(name) ? source?.label : undefined;
       const children = d.children ?? [];
       const body = label === undefined ? children : children.filter((c) => !c.data?.directiveLabel);
-      state.openNode(type, {
-        name,
-        attributes: d.attributes ?? {},
-        label: label ?? null,
-        source: source ?? null,
+      const attrs = { name, attributes: d.attributes ?? {}, source: source ?? null };
+      const built = buildsCompletely(state, () => {
+        state.openNode(type, { ...attrs, label: label ?? null });
+        state.next(body as never);
+        state.closeNode();
       });
-      state.next(body as never);
-      state.closeNode();
+      if (!built) {
+        const { paragraph, html } = type.schema.nodes;
+        state.openNode(type, { ...attrs, label: source?.label ?? null, unsupported: true });
+        state.openNode(paragraph!);
+        // The HTML node shows its value as text and is saved verbatim.
+        state.addNode(html!, { value: source?.text ?? "" });
+        state.closeNode();
+        state.closeNode();
+      }
       const created = state.top()?.content.at(-1);
       if (source && created?.type === type) rememberBody(source, created.content);
     },

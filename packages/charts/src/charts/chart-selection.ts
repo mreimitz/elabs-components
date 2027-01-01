@@ -252,6 +252,14 @@ export function isSelectionActive(state: SelectionState | undefined): boolean {
   return state === "selected" || state === "excluded";
 }
 
+/** Is any of these marks selected or excluded? A highlight steps aside while one is (#674, #679). */
+export function hasActiveSelection<TDatum = Record<string, unknown>>(
+  selection: ChartSelectionProps<TDatum> | null | undefined,
+  points: readonly ChartSelectionPoint<TDatum>[],
+): boolean {
+  return points.some((point) => isSelectionActive(resolveMarkState(selection, point)));
+}
+
 /**
  * `dimmed` of a line or area, off while a selection is active (#674): what the reader picks
  * wins over what the author set apart, and a mark never dims twice.

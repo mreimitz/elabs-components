@@ -45,7 +45,14 @@
  */
 "use client";
 
-import { Children, forwardRef, isValidElement, type CSSProperties, type ReactNode } from "react";
+import {
+  Children,
+  forwardRef,
+  isValidElement,
+  useContext,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { type AliasInput, applyAliases } from "@elabs-ai/components-ui/definition";
 import { ChartA11yLabel, useChartA11yContainerProps } from "../charts/chart-a11y";
 import { getChartChildComponentName } from "../charts/chart-defs";
@@ -445,9 +452,12 @@ export const NetworkChart = createChartContainerDouble<NetworkChartProps>(
 // ── AutoChart (a special shape: `spec`, not `data`) ──────────────────────────
 
 import type { AutoChartProps } from "../auto-chart/auto-chart";
+import { knownGeoNames, unknownGeoMessage } from "../charts/choropleth/geo-sets";
+import { RegisteredGeoNamesContext } from "./geo-names-context";
 
 export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(
   function AutoChartTestDouble(props, ref) {
+    const geoNames = useContext(RegisteredGeoNamesContext);
     const record = props as unknown as Record<string, unknown>;
     assertChartContract("AutoChart", record, { dataKind: "none", requiredProps: ["spec"] });
     // The spec's own value-contract (RM-038) — the type union, the declared
@@ -472,7 +482,7 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(
     // Dual-axis — RM-121
     assertDualAxisSpecContract(props.spec);
     // Choropleth — RM-124
-    assertChoroplethSpecContract(props.spec);
+    assertChoroplethSpecContract(props.spec, geoNames);
     return (
       <div
         ref={ref}
@@ -1190,9 +1200,17 @@ export const ChartMultiples = forwardRef<HTMLDivElement, ChartMultiplesProps>(
       const rule = entry.input.showAt ?? showAt?.({ ...entry, index, annotations: [] }) ?? true;
       return typeof rule === "object" ? rule.base : rule;
     });
+    const drawn = visible.map(({ key, title, data: rows, stats }, index) => ({
+      key,
+      title,
+      data: rows,
+      stats,
+      index,
+      annotations: [],
+    }));
     return (
       <div className="grid" data-columns={1} data-slot="chart-multiples" ref={ref} {...props}>
-        {visible.map((entry, index) => (
+        {drawn.map((entry) => (
           <div
             data-panel-key={entry.key}
             data-slot="chart-multiples-panel"
@@ -1200,14 +1218,7 @@ export const ChartMultiples = forwardRef<HTMLDivElement, ChartMultiplesProps>(
             role="group"
             aria-label={entry.title}
           >
-            {children({
-              key: entry.key,
-              title: entry.title,
-              data: entry.data,
-              stats: entry.stats,
-              index,
-              annotations: [],
-            })}
+            {children(entry, drawn)}
           </div>
         ))}
       </div>
@@ -1269,7 +1280,6 @@ function assertDualAxisSpecContract(spec: unknown): void {
 }
 
 // Choropleth — RM-124
-const CHOROPLETH_GEO_NAMES: readonly unknown[] = ["world", "us-states"];
 const COLOR_SCALE_TYPES: readonly unknown[] = ["continuous", "stepped"];
 const CONTINUOUS_SCALE_METHODS: readonly unknown[] = [
   "linear",
@@ -1293,7 +1303,7 @@ const STEPPED_SCALE_METHODS: readonly unknown[] = [
  * `AutoChart` answers with `ChartFallback kind="unsupported"` (no map) or
  * silently drops back to the default scale (a method the other family owns).
  */
-function assertChoroplethSpecContract(spec: unknown): void {
+function assertChoroplethSpecContract(spec: unknown, geoNames: readonly string[]): void {
   const { type, geo, match, scale } = (spec ?? {}) as {
     type?: unknown;
     geo?: unknown;
@@ -1303,8 +1313,8 @@ function assertChoroplethSpecContract(spec: unknown): void {
   if (type !== "choropleth") return;
 
   if (typeof geo === "string") {
-    if (!CHOROPLETH_GEO_NAMES.includes(geo)) {
-      axisViolation("AutoChart", "spec.geo", geo, `the bundled maps are "world" and "us-states"`);
+    if (!knownGeoNames(geoNames).includes(geo)) {
+      axisViolation("AutoChart", "spec.geo", geo, unknownGeoMessage(geo, geoNames));
     }
   } else if (
     typeof geo !== "object" ||
@@ -1315,7 +1325,7 @@ function assertChoroplethSpecContract(spec: unknown): void {
       "AutoChart",
       "spec.geo",
       geo,
-      `a "choropleth" spec needs a GeoJSON FeatureCollection, "world" or "us-states"`,
+      `a "choropleth" spec needs a GeoJSON FeatureCollection, "world" or "us-states-schematic"`,
     );
   }
 

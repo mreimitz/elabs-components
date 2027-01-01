@@ -1,5 +1,9 @@
 "use client";
 
+import type {
+  ChartEditingProps,
+  ChartPartSelectHandler,
+} from "./annotations/chart-editing-context";
 import { type LegendDashedSeries, legendMarkerFields } from "./legend/chart-legend-item";
 import { getChartChildComponentName } from "./chart-defs";
 import { ChartParentSize } from "./chart-parent-size";
@@ -725,7 +729,14 @@ const AreaChartPlot = forwardRef<HTMLDivElement, AreaChartPlotProps>(function Ar
 });
 
 // Annotations — RM-111
-export interface AreaChartProps {
+export interface AreaChartProps extends ChartEditingProps {
+  /**
+   * Reports which part was selected: an axis, a series, a legend entry or an
+   * annotation with an `id`. With `offset` a click anywhere in a band selects its
+   * series; without it the areas overlap, so the click has to be on the line. A
+   * click that selects a series does not also call `onDatapointClick`.
+   */
+  onPartSelect?: ChartPartSelectHandler;
   /** Declarative annotations in data units: text notes, ranges, reference lines, row notes. */
   annotations?: readonly ChartAnnotation[];
 }

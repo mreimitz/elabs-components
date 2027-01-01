@@ -33,3 +33,9 @@ export const HOVER_DIM_OPACITY = 0.15;
 
 /** Fill opacity of an analytic's uncertainty band (the forecast interval, ADR 0040). */
 export const ANALYTIC_BAND_OPACITY = 0.22;
+
+/** Opacity of the plain side of a `ChartSpec.fillBetween` shading: lines and grid stay readable. */
+export const FILL_BETWEEN_OPACITY = 0.3;
+
+/** Opacity of an `AreaBand` whose series steps back: a wash, so it dims less than a line. */
+export const AREA_BAND_DIM_OPACITY = 0.6;

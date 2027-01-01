@@ -2081,7 +2081,7 @@
     "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
     "question": "",
     "block": null,
-    "stories": 54,
+    "stories": 68,
     "first": "charts-autochart--line-inferred",
     "featured": 0
   },
@@ -3193,6 +3193,20 @@
   },
   {
     "section": "components",
+    "slug": "editing",
+    "name": "Editing",
+    "group": "Analytics and Interaction",
+    "package": "charts",
+    "component": "ChartAnnotations",
+    "summary": "Two opt-in callbacks for an authoring surface.",
+    "question": "",
+    "block": null,
+    "stories": 6,
+    "first": "charts-editing--move-and-select",
+    "featured": 0
+  },
+  {
+    "section": "components",
     "slug": "editorialmarks",
     "name": "EditorialMarks",
     "group": "Chart Parts",
@@ -4111,7 +4125,7 @@
     "summary": "Trend over a continuous (usually time) axis.",
     "question": "",
     "block": null,
-    "stories": 33,
+    "stories": 34,
     "first": "charts-linechart--default",
     "featured": 2
   },
@@ -4419,7 +4433,7 @@
     "summary": "The WYSIWYG markdown surface; the Monaco SOURCE editor is Editor/CodeEditor and the read-only render is Editor/MarkdownPreview — see [Choosing between similar components](?path=/docs/docs-choosing-between-similar-components--docs).",
     "question": "",
     "block": null,
-    "stories": 12,
+    "stories": 13,
     "first": "editor-markdowneditor--default",
     "featured": 0
   },
@@ -5021,7 +5035,7 @@
     "summary": "Two process maps compared, side by side or superimposed, e.g. before and after.",
     "question": "",
     "block": null,
-    "stories": 6,
+    "stories": 8,
     "first": "process-processcompare--side-by-side",
     "featured": 6
   },

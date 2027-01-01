@@ -603,6 +603,13 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // `{series}` and `{categories}` are lists in the reader's language.
   "charts.highlight.marks": "Highlighted: {marks}.",
   "charts.highlight.marksIn": "Highlighted: {series} in {categories}.",
+  // ChartSpec.fillBetween (#680), said in the same place. `{target}` is a series name, a
+  // formatted value, or `labelledTarget` when the target has a name.
+  "charts.fillBetween.hatchedBelow":
+    "The area between {series} and {target} is shaded, with a hatch where {series} is below.",
+  "charts.fillBetween.hatchedAbove":
+    "The area between {series} and {target} is shaded, with a hatch where {series} is above.",
+  "charts.fillBetween.labelledTarget": "{label} ({value})",
   "charts.legend.label": "Chart legend",
   // ChartLegend `toggleControl="checkbox"`: the per-entry show/hide checkbox.
   "charts.legend.showItem": "Show {label}",
@@ -611,6 +618,19 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // series, a positioned sibling of the chart's own aria-hidden <svg>.
   "charts.seriesFocus.groupLabel": "Spotlight a series",
   "charts.seriesFocus.itemLabel": "Spotlight {series}",
+  // Chart editing (issue 673): the targets `onAnnotationChange` and
+  // `onPartSelect` add beside the chart, and the live region of a move.
+  "charts.edit.annotations": "Annotations",
+  "charts.edit.annotation": "Annotation: {label}",
+  "charts.edit.moveAnnotation": "Move annotation: {label}",
+  "charts.edit.moveHint": "Arrow keys move, Shift moves further, Enter places, Escape cancels.",
+  "charts.edit.moved": "{label} moved to {position}",
+  "charts.edit.cancelled": "Move of {label} cancelled",
+  "charts.edit.axisX": "Select x axis",
+  "charts.edit.axisY": "Select y axis",
+  "charts.edit.axisY2": "Select second y axis",
+  "charts.edit.series": "Select series {series}",
+  "charts.edit.title": "Select chart title",
   // ChartNavigator (RM-140): the overview strip's slider group, its two
   // thumbs, an index thumb's value text and the live-region range announcement.
   "charts.navigator.label": "Chart navigator",
@@ -1802,6 +1822,10 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   "process.compare.legendTitle": "Comparison",
   "process.compare.diffSuffixCommon": "common",
   "process.compare.diffSuffixOnly": "{label} only",
+  // `{change}` is a formatted signed percentage ("+180%"); `{label}` is side A.
+  "process.compare.changeName": "{change} compared with {label}",
+  "process.compare.columnChange": "Change from {label}",
+  "process.compare.changeNote": "Percentages show the change from {aLabel} to {bLabel}.",
   "process.compare.cases": "{label} — cases",
   "process.compare.medianThroughput": "{label} — median throughput",
 };

@@ -402,8 +402,10 @@
       "codeOnly": [
         "children",
         "datapointLabel",
+        "onAnnotationChange",
         "onDatapointClick",
         "onHoverCategory",
+        "onPartSelect",
         "onPhaseChange",
         "onSelectionIntent",
         "onWindowChange",
@@ -1258,7 +1260,9 @@
       "codeOnly": [
         "children",
         "datapointLabel",
+        "onAnnotationChange",
         "onDatapointClick",
+        "onPartSelect",
         "onPhaseChange",
         "onSelectionIntent",
         "onWindowChange",
@@ -2717,7 +2721,14 @@
     },
     "CandlestickChart": {
       "aliases": [],
-      "codeOnly": ["children", "onWindowChange", "style", "xDomain"],
+      "codeOnly": [
+        "children",
+        "onAnnotationChange",
+        "onPartSelect",
+        "onWindowChange",
+        "style",
+        "xDomain"
+      ],
       "contract": {
         "dataKind": "array",
         "hasStatus": false,
@@ -3501,8 +3512,10 @@
       "codeOnly": [
         "children",
         "datapointLabel",
+        "onAnnotationChange",
         "onDatapointClick",
         "onHoverCategory",
+        "onPartSelect",
         "onPhaseChange",
         "onSelectionIntent",
         "onWindowChange",
@@ -4918,7 +4931,9 @@
         "deltaLabelFormat",
         "keyColors",
         "markers",
+        "onAnnotationChange",
         "onDatapointClick",
+        "onPartSelect",
         "referenceLine",
         "rowColor",
         "selectionStates",
@@ -5070,6 +5085,20 @@
           "description": "Buckets rows by this column, with a header before each group.",
           "group": null,
           "kind": "string",
+          "tier": "advanced"
+        },
+        "highlightKey": {
+          "description": "The one row that keeps its paint while the others dim.",
+          "group": null,
+          "kind": "union",
+          "of": [
+            {
+              "kind": "string"
+            },
+            {
+              "kind": "number"
+            }
+          ],
           "tier": "advanced"
         },
         "legend": {
@@ -6632,6 +6661,7 @@
         }
       ],
       "codeOnly": [
+        "columnHighlight",
         "datapointLabel",
         "onDatapointClick",
         "onSelectionIntent",
@@ -7627,8 +7657,10 @@
       "codeOnly": [
         "children",
         "datapointLabel",
+        "onAnnotationChange",
         "onDatapointClick",
         "onHoverCategory",
+        "onPartSelect",
         "onPhaseChange",
         "onSelectionIntent",
         "onWindowChange",
@@ -10839,7 +10871,14 @@
     },
     "ScatterChart": {
       "aliases": [],
-      "codeOnly": ["children", "onPhaseChange", "onSelectionIntent", "selectionStates"],
+      "codeOnly": [
+        "children",
+        "onAnnotationChange",
+        "onPartSelect",
+        "onPhaseChange",
+        "onSelectionIntent",
+        "selectionStates"
+      ],
       "contract": {
         "dataKind": "array",
         "hasStatus": false,
@@ -12247,7 +12286,13 @@
           "transform": "boolean-to-labels"
         }
       ],
-      "codeOnly": ["datapointLabel", "onDatapointClick", "selectionStates"],
+      "codeOnly": [
+        "datapointLabel",
+        "onAnnotationChange",
+        "onDatapointClick",
+        "onPartSelect",
+        "selectionStates"
+      ],
       "contract": {
         "dataKind": "array",
         "hasStatus": false,
@@ -12417,6 +12462,20 @@
           "tier": "advanced",
           "unit": "px"
         },
+        "highlightKey": {
+          "description": "The one step that keeps its paint while the others dim.",
+          "group": null,
+          "kind": "union",
+          "of": [
+            {
+              "kind": "string"
+            },
+            {
+              "kind": "number"
+            }
+          ],
+          "tier": "advanced"
+        },
         "labels": {
           "default": true,
           "description": "Print the signed value on each step, or a per-row value-label config.",
@@ -12581,6 +12640,26 @@
           "kind": "enum",
           "tier": "advanced",
           "values": ["loading", "ready"]
+        },
+        "stepFillStyle": {
+          "description": "Hatch one kind of step, so a gain and a loss read apart without colour.",
+          "fields": {
+            "decrease": {
+              "kind": "enum",
+              "values": ["solid", "hatch"]
+            },
+            "increase": {
+              "kind": "enum",
+              "values": ["solid", "hatch"]
+            },
+            "total": {
+              "kind": "enum",
+              "values": ["solid", "hatch"]
+            }
+          },
+          "group": null,
+          "kind": "object",
+          "tier": "advanced"
         },
         "subtotalBy": {
           "description": "Insert a subtotal after each run of rows sharing this field’s value.",

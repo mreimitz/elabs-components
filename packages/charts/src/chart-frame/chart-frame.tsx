@@ -90,6 +90,8 @@ import {
   type ChartFooterLabels,
   type ChartFrameAction,
 } from "./chart-footer";
+import type { ChartPartSelectHandler } from "../charts/annotations/chart-editing-context";
+import { ChartTitlePart } from "../charts/chart-title-part";
 import { ChartFrameAltTextContext } from "../charts/chart-a11y";
 // Selection chrome — RM-145: a framed chart's toolbar joins the action row.
 import {
@@ -98,7 +100,9 @@ import {
   ChartFrameSelectionSlot,
 } from "../charts/selection/selection-frame-slot";
 import type { ChartFrameSelectionOptions } from "../charts/selection/selection-session-context";
-import { useChartValueFormatter } from "../charts/chart-formatters";
+import { formatExactDate, useChartValueFormatter } from "../charts/chart-formatters";
+import { useChartLocale } from "../charts/chart-locale";
+import { chartRowDate } from "../charts/chart-x-value-utils";
 import { exactValueString } from "../charts/value-format";
 import { ChartSourceRow } from "../chart-card/chart-card";
 import {
@@ -216,9 +220,18 @@ function DefaultTable({
    * need a copy button on each one, which is 30+ tab stops to recover digits
    * that were already on screen a moment ago.
    */
-  const formatNumber = useChartValueFormatter("number");
-  const formatCell = (v: unknown): string =>
-    typeof v === "number" ? formatNumber(v) : localStringify(v);
+  // The chart in the body may print in its own locale (#676): its table must match it.
+  const { meta } = useChartFrame();
+  const formatNumber = useChartValueFormatter("number", undefined, undefined, meta.locale);
+  const { locale } = useChartLocale();
+  // A chart that prints its dates in a zone of its own must not name another day here.
+  const formatCell = (v: unknown, key: string): string => {
+    if (meta.dateOptions && key === meta.dateColumn) {
+      const date = chartRowDate(v);
+      if (date) return formatExactDate(date, meta.locale ?? locale, meta.dateOptions);
+    }
+    return typeof v === "number" ? formatNumber(v) : localStringify(v);
+  };
 
   return (
     <Table>
@@ -243,7 +256,7 @@ function DefaultTable({
                 key={c.key}
                 className={isNumericColumn(rows, c.key) ? "text-end tabular-nums" : undefined}
               >
-                {formatCell(row[c.key])}
+                {formatCell(row[c.key], c.key)}
               </TableCell>
             ))}
           </TableRow>
@@ -392,7 +405,7 @@ function DefaultDetail() {
   const stats = computeStats(rows, columns);
   // The summary is a glanceable panel in a narrow pane, so it compacts — and
   // each figure carries its own unrounded value to the clipboard.
-  const format = useChartValueFormatter();
+  const format = useChartValueFormatter(undefined, undefined, undefined, meta.locale);
   const { t } = useLocale();
 
   /*
@@ -747,6 +760,12 @@ export interface ChartFrameProps extends Omit<HTMLAttributes<HTMLDivElement>, "t
    * otherwise (`{ base: "md", narrow: "md" }` keeps the legend and value axis).
    */
   density?: Responsive<ChartDensity>;
+  /**
+   * Lets the reader select the frame's title: called with `{ kind: "title" }`
+   * by a click or from the keyboard. The chart inside reports its own parts
+   * through its own `onPartSelect`.
+   */
+  onPartSelect?: ChartPartSelectHandler;
   /** The chart content. Rendered in both inline and expanded modal positions. */
   children: ReactNode;
 }
@@ -761,6 +780,7 @@ export const ChartFrame = forwardRef<HTMLDivElement, ChartFrameProps>(function C
     features: featuresProp,
     plotHeight,
     height,
+    onPartSelect,
     renderTable,
     onDownload,
     onExport,
@@ -850,6 +870,7 @@ export const ChartFrame = forwardRef<HTMLDivElement, ChartFrameProps>(function C
           titleSize={titleSize}
           headerSlot={headerSlot}
           menuSlot={menuSlot}
+          onPartSelect={interactions?.select === false ? undefined : onPartSelect}
           className={className}
           plotHeight={plotHeight ?? height}
           densityInput={density}
@@ -932,6 +953,7 @@ interface ChartFrameInnerProps extends Omit<HTMLAttributes<HTMLDivElement>, "tit
   titleSize: "default" | "headline";
   headerSlot?: ReactNode;
   menuSlot?: ChartFrameProps["menuSlot"];
+  onPartSelect?: ChartPartSelectHandler;
   children: ReactNode;
 }
 
@@ -953,6 +975,7 @@ const ChartFrameInner = forwardRef<HTMLDivElement, ChartFrameInnerProps>(functio
     titleSize,
     headerSlot,
     menuSlot,
+    onPartSelect,
     className,
     children,
     ...props
@@ -1387,9 +1410,11 @@ const ChartFrameInner = forwardRef<HTMLDivElement, ChartFrameInnerProps>(functio
               ) : (
                 <div className="min-w-0 flex-1 space-y-1">
                   {title && (
-                    <CardTitle className={cn(headline && HEADLINE_TITLE, compact && "truncate")}>
-                      <ChartFrameTitleText store={valueTitleStore} title={title} />
-                    </CardTitle>
+                    <ChartTitlePart onPartSelect={onPartSelect}>
+                      <CardTitle className={cn(headline && HEADLINE_TITLE, compact && "truncate")}>
+                        <ChartFrameTitleText store={valueTitleStore} title={title} />
+                      </CardTitle>
+                    </ChartTitlePart>
                   )}
                   {visibleDescription && (
                     <CardDescription className={cn(headline && HEADLINE_DESCRIPTION)}>
@@ -1464,11 +1489,13 @@ const ChartFrameInner = forwardRef<HTMLDivElement, ChartFrameInnerProps>(functio
             )}
           >
             {title && (
-              <CardTitle
-                className={cn(headline ? HEADLINE_TITLE : "text-base", compact && "truncate")}
-              >
-                <ChartFrameTitleText store={valueTitleStore} title={title} />
-              </CardTitle>
+              <ChartTitlePart onPartSelect={onPartSelect}>
+                <CardTitle
+                  className={cn(headline ? HEADLINE_TITLE : "text-base", compact && "truncate")}
+                >
+                  <ChartFrameTitleText store={valueTitleStore} title={title} />
+                </CardTitle>
+              </ChartTitlePart>
             )}
             {visibleDescription && (
               <CardDescription className={cn(headline && HEADLINE_DESCRIPTION)}>

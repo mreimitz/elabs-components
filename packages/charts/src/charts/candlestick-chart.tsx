@@ -1,5 +1,9 @@
 "use client";
 
+import type {
+  ChartEditingProps,
+  ChartPartSelectHandler,
+} from "./annotations/chart-editing-context";
 import { ChartParentSize } from "./chart-parent-size";
 import { useChartEnterReveal, useDateBisector } from "./cartesian-shell-hooks";
 import { isChartDefsComponent, isNamedChartChild } from "./chart-defs";
@@ -70,9 +74,15 @@ export interface OHLCDataPoint {
 
 export interface CandlestickChartProps
   extends
+    ChartEditingProps,
     Omit<ChartNavigatorProps, "maxVisibleItems" | "windowDomain">,
     FrameSizeGroupProps,
     Pick<ChartStateGroupProps, "status"> {
+  /**
+   * Reports which part was selected: an axis or an annotation with an `id`.
+   * The candles are one price record, so a click on a candle reports no series.
+   */
+  onPartSelect?: ChartPartSelectHandler;
   /** OHLC data array */
   data: OHLCDataPoint[];
   /** Key in data for the x-axis (date). Default: "date" */

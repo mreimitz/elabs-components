@@ -1,6 +1,7 @@
 "use client";
 
 import { scaleLinear, scaleTime } from "@visx/scale";
+import { useChartLocale } from "./chart-locale";
 import { getChartChildComponentName } from "./chart-defs";
 import { extent } from "d3-array";
 import type { Transition } from "motion/react";
@@ -20,7 +21,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useControllableState, useLocale } from "@elabs-ai/components-ui";
+import { useControllableState } from "@elabs-ai/components-ui";
 // Navigator — RM-140
 import { ChartNavigator, navigatorThickness } from "./navigator/chart-navigator";
 import {
@@ -81,6 +82,7 @@ import {
   type TooltipData,
 } from "./chart-context";
 import { stackedValueExtent } from "./bar-stacking";
+import { useChartPartSelect } from "./annotations/chart-editing-context";
 import {
   ChartDatapointLayer,
   type ChartDatapointTarget,
@@ -164,7 +166,31 @@ import {
   useAnalyticsReplacedKeys,
 } from "./analytics/analytics-context";
 import { widenDomainForAnalytics } from "./analytics/resolve-analytics";
+import { collectAreaBandTargets, isAreaBandOn, withPositiveTargets } from "./area-band-targets";
+import { useStableValue } from "./use-stable-value";
 import type { ChartValueFormat } from "./value-format";
+
+/** How near a line a click must land to select its series, in px (a 24px target). */
+const SERIES_HIT_RADIUS = 12;
+/**
+ * How far from a stacked band a click still counts as on its edge line, in px: half the line
+ * (`Area`'s default `strokeWidth` is 2), plus the up to 1px a browser takes off a click's
+ * position when it rounds it down to a whole pixel.
+ */
+const STACK_EDGE_REACH = 2;
+
+function distanceToSegment(
+  x: number,
+  y: number,
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const length = dx * dx + dy * dy;
+  const t = length === 0 ? 0 : Math.min(Math.max(((x - a.x) * dx + (y - a.y) * dy) / length, 0), 1);
+  return Math.hypot(x - (a.x + t * dx), y - (a.y + t * dy));
+}
 
 /** Stable empty array so a non-interactive chart never re-registers targets. */
 const EMPTY_DATAPOINT_TARGETS: ChartDatapointTarget[] = [];
@@ -567,7 +593,7 @@ export function TimeSeriesNavigatorHost({
   } = navigator;
   const facet = useChartFacetScope();
   const breakpoint = useChartBreakpoint();
-  const { locale, t } = useLocale();
+  const { locale, dateOptions, t } = useChartLocale();
 
   const explicit = scrollbar === "miniChart" || scrollbar === "bar";
   const windowGiven = windowProp !== undefined || defaultWindow !== undefined;
@@ -684,20 +710,24 @@ export function TimeSeriesNavigatorHost({
   const describeWindow = useCallback(
     (w: NumericWindow) => {
       const step = times ? medianStep(times) : 0;
-      const fmt = getDateFormat(locale, {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-        ...(step > 0 && step < 86_400_000 && times?.some(hasTimeOfDay)
-          ? { hour: "2-digit", minute: "2-digit" }
-          : {}),
-      });
+      const fmt = getDateFormat(
+        locale,
+        {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+          ...(step > 0 && step < 86_400_000 && times?.some(hasTimeOfDay)
+            ? { hour: "2-digit", minute: "2-digit" }
+            : {}),
+        },
+        dateOptions,
+      );
       return t("charts.navigator.announce", {
         start: fmt.format(new Date(w.start)),
         end: fmt.format(new Date(w.end)),
       });
     },
-    [locale, t, times],
+    [locale, dateOptions, t, times],
   );
   const handleZoomChange = useCallback(
     (next: NumericWindow, meta: NavigatorChangeMeta) => {
@@ -1126,7 +1156,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   // depends on label TEXT widths only, never on positions, so it is acyclic).
   const breakpoint = useChartBreakpoint();
   const unpaintedStore = useUnpaintedLabelsStore();
-  const { locale } = useLocale();
+  const { locale, dateOptions } = useChartLocale();
   const { currency: configCurrency } = useChartConfig();
   const { measure: measureLabel } = useTextMeasurerOf(containerRef);
   const areaStacked = useAreaStacked();
@@ -1164,6 +1194,8 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   const analyticsHorizonX = useAnalyticsHorizonX();
   const analyticsReplaced = useAnalyticsReplacedKeys();
   const barStackExtents = useContext(SeriesBarStackExtentsContext);
+  // The value an `AreaBand` shades to belongs on the axis (#680).
+  const bandTargets = useStableValue(collectAreaBandTargets(children, lines, hiddenKeys));
   const resolveYDomain = useCallback(
     (
       sourceData: Record<string, unknown>[],
@@ -1194,7 +1226,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
             ? resolveAreaStackYDomain(sourceData, dataKeys, areaStacker(stackRows), areaStackOffset)
             : resolveTimeSeriesYDomain(sourceData, dataKeys, domainMax),
         ),
-        analyticsExtents,
+        [...analyticsExtents, ...bandTargets],
         dataKeys,
       );
     },
@@ -1202,6 +1234,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       analyticsExtents,
       areaStacker,
       areaStackOffset,
+      bandTargets,
       barStackExtents,
       composedBarDataKeys,
       composedStacked,
@@ -1267,15 +1300,16 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   // no data yet), never the decimated or brushed slice — otherwise a category's
   // slot would move as the visible window changes.
   const encoderSource = data.length > 0 ? data : skeletonData;
-  const { xAccessor, labelOf, xValueToPosition } = useMemo(
+  const { xAccessor, labelOf, xValueToPosition, xPositionToValue, xCategories } = useMemo(
     () =>
       buildXValueEncoder({
         data: encoderSource,
         type: xScaleResolution.type,
         xDataKey,
         locale,
+        dateOptions,
       }),
-    [encoderSource, xScaleResolution.type, xDataKey, locale],
+    [encoderSource, xScaleResolution.type, xDataKey, locale, dateOptions],
   );
 
   const bisectDate = useDateBisector(xAccessor);
@@ -1495,7 +1529,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
         ? applyValueAxisConfigs({
             autoDomainsByAxis: animatedYDomainsByAxis,
             configs: valueAxisConfigs,
-            data: valueAxisData,
+            data: withPositiveTargets(valueAxisData, bandTargets),
             // Stacked areas start at their baseline, so a log request is refused.
             extentOf: areaStacker
               ? (dataKeys) =>
@@ -1516,6 +1550,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
     [
       animatedYDomainsByAxis,
       areaStacker,
+      bandTargets,
       data,
       hasComposedBars,
       hasValueAxisConfigs,
@@ -1705,9 +1740,70 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
 
   useRegisterDatapointTargets("series", datapointTargets);
 
+  // `onPartSelect`: the series drawn under the pointer, or `null` over empty plot.
+  const partSelect = useChartPartSelect();
+  const seriesAt = useCallback(
+    (x: number, y: number, rowIndex: number, target: EventTarget): string | null => {
+      const mark = target instanceof Element ? target.closest("[data-series-key]") : null;
+      const markKey = mark?.getAttribute("data-series-key") ?? null;
+      const isBand = areaStacked && (mark === null || mark.matches("path"));
+      if (markKey !== null && !isBand) return markKey;
+      if (isBand) {
+        // A stacked band is drawn at running totals: ask the painted shapes. The event
+        // target is not enough, because a band's edge line and its neighbour overlap.
+        const bands =
+          containerRef.current?.querySelectorAll<SVGPathElement>("path[data-series-key]");
+        if (!bands || typeof DOMPoint !== "function") return markKey;
+        // The edge line is centred on the band's boundary, so half of it lies outside the
+        // band: look just below the pointer first, then at it, then just above.
+        for (const dy of [STACK_EDGE_REACH, 0, -STACK_EDGE_REACH]) {
+          const point = new DOMPoint(x, y + dy);
+          const hit = [...bands].find((band) => band.isPointInFill?.(point));
+          if (hit) return hit.getAttribute("data-series-key");
+        }
+        return markKey;
+      }
+      let best: string | null = null;
+      let bestDistance = SERIES_HIT_RADIUS;
+      for (const line of lines) {
+        if (composedBarDataKeys?.includes(line.dataKey) || hiddenKeys?.has(line.dataKey)) continue;
+        const axisScale = yScales[normalizeYAxisId(line.yAxisId)] ?? yScale;
+        const pointAt = (index: number) => {
+          const row = visiblePlotData[index];
+          const value = row?.[line.dataKey];
+          return row && typeof value === "number"
+            ? { x: xScale(xAccessor(row)) ?? 0, y: axisScale(value) ?? 0 }
+            : null;
+        };
+        const at = pointAt(rowIndex);
+        if (!at) continue;
+        for (const end of [pointAt(rowIndex - 1), at, pointAt(rowIndex + 1)]) {
+          const distance = end ? distanceToSegment(x, y, at, end) : Number.POSITIVE_INFINITY;
+          if (distance <= bestDistance) {
+            bestDistance = distance;
+            best = line.dataKey;
+          }
+        }
+      }
+      return best;
+    },
+    [
+      areaStacked,
+      composedBarDataKeys,
+      containerRef,
+      hiddenKeys,
+      lines,
+      visiblePlotData,
+      xAccessor,
+      xScale,
+      yScale,
+      yScales,
+    ],
+  );
+
   const handlePlotClick = useCallback(
     (
-      { pointerY, tooltip }: { tooltip: TooltipData; pointerY: number },
+      { pointerX, pointerY, tooltip }: { tooltip: TooltipData; pointerX: number; pointerY: number },
       event: React.MouseEvent<SVGGElement>,
     ) => {
       if (!activateDatapoint) {
@@ -1728,12 +1824,20 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
           bestIndex = seriesIndex;
         }
       });
+      if (partSelect) {
+        const hit = seriesAt(pointerX, pointerY, tooltip.index, event.target);
+        if (hit !== null) {
+          partSelect({ kind: "series", key: hit });
+          return;
+        }
+      }
       const target = buildTarget(tooltip.index, bestIndex < 0 ? 0 : bestIndex);
       if (target) {
-        activateDatapoint(target, event);
+        // A click on the empty plot selects no series: it stays a datapoint click.
+        activateDatapoint(target, event, "pointer", true);
       }
     },
-    [activateDatapoint, buildTarget, lines],
+    [activateDatapoint, buildTarget, lines, partSelect, seriesAt],
   );
 
   const { tooltipData, setTooltipData, interactionHandlers, interactionStyle } =
@@ -1787,6 +1891,14 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
     }
     // Analytics — RM-139: a `replace` window paints in place of its measure.
     if (typeof childDataKey === "string" && analyticsReplaced.has(childDataKey)) {
+      return;
+    }
+    // #680: a band on a series that is not painted would shade up to nothing.
+    const childName = getChartChildComponentName(child);
+    if (
+      isAreaBandOn(childName, child.props as object, hiddenKeys) ||
+      isAreaBandOn(childName, child.props as object, analyticsReplaced)
+    ) {
       return;
     }
 
@@ -1850,6 +1962,8 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       notifyLoadingPulseComplete,
       xAccessor,
       xValueToPosition,
+      xPositionToValue,
+      xCategories,
       xScaleType: xScaleResolution.type,
       dateLabels,
       xDomain,
@@ -1896,6 +2010,8 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       notifyLoadingPulseComplete,
       xAccessor,
       xValueToPosition,
+      xPositionToValue,
+      xCategories,
       xScaleResolution.type,
       dateLabels,
       xDomain,

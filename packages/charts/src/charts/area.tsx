@@ -34,6 +34,7 @@ import {
   seriesDashArray,
   seriesPatternId,
 } from "./series-pattern";
+import { useChartPartSelect } from "./annotations/chart-editing-context";
 import { useChartSeriesMode, type NullsMode } from "./time-series-chart-shell";
 import { useHighDecoration } from "./use-high-decoration";
 import { AREA_PART } from "../definitions/parts/area.definition";
@@ -315,6 +316,7 @@ export function Area(rawProps: AreaProps) {
   // `undefined` outside an `offset`-configured `AreaChart`, so an ordinary
   // `Area` computes nothing extra here and renders exactly as before.
   const stackConfig = useAreaStackConfig();
+  const partSelect = useChartPartSelect();
   // The shell stacks the rows once and sizes the y-axis from the same bands
   // (#664), so a band is drawn on the chart's own `yScale`: its edge, the axis,
   // the tooltip dot and a reference line all agree.
@@ -499,6 +501,7 @@ export function Area(rawProps: AreaProps) {
         <VisxArea
           curve={resolvedCurve}
           data={renderData}
+          data-series-key={partSelect ? dataKey : undefined}
           fill={areaFill}
           x={(d) => xScale(xAccessor(d)) ?? 0}
           y0={fillY0}

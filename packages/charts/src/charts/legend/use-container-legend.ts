@@ -64,6 +64,7 @@ export type {
   ContainerLegendPosition,
   ContainerLegendProp,
 } from "./container-legend-types";
+import { useChartPartSelect } from "../annotations/chart-editing-context";
 import { useChartTranslate } from "../chart-messages";
 
 const DEFAULT_POSITION: Responsive<ContainerLegendPosition> = { base: "top", narrow: "top" };
@@ -166,6 +167,7 @@ export function useContainerLegend(options: UseContainerLegendOptions): Containe
 
   const { density } = useChartConfig();
   const t = useChartTranslate();
+  const onPartSelect = useChartPartSelect();
   const { ref, breakpoint } = useMeasuredChartBreakpoint<HTMLDivElement>();
 
   const [internalHovered, setInternalHovered] = useState<number | null>(null);
@@ -279,11 +281,20 @@ export function useContainerLegend(options: UseContainerLegendOptions): Containe
                 toggleKey(key);
               }
             : undefined,
-        toggleControl: interactive === "toggle" ? configProp?.toggleControl : undefined,
-        onItemClick: onItemClickProp
-          ? (item: LegendItem, _index: number, event: ReactMouseEvent | ReactKeyboardEvent) =>
-              onItemClickProp(item.key ?? item.label, event)
-          : undefined,
+        // Selecting an entry and hiding its series are two actions: with
+        // `onPartSelect` the toggle moves to a checkbox unless the caller chose.
+        toggleControl:
+          interactive === "toggle"
+            ? (configProp?.toggleControl ?? (onPartSelect ? "checkbox" : undefined))
+            : undefined,
+        onItemClick:
+          onItemClickProp || onPartSelect
+            ? (item: LegendItem, _index: number, event: ReactMouseEvent | ReactKeyboardEvent) => {
+                const key = item.key ?? item.label;
+                onItemClickProp?.(key, event);
+                onPartSelect?.({ kind: "legend-item", key });
+              }
+            : undefined,
         showValue: configProp?.values === true,
         valueFormat,
         currency,

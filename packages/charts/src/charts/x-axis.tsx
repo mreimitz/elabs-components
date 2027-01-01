@@ -1,13 +1,18 @@
 "use client";
 
 import { memo, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { cn, useLocale } from "@elabs-ai/components-ui";
+import { cn } from "@elabs-ai/components-ui";
 import { HairlineFloor } from "../marks/hairline-floor";
+import { ChartAxisPart } from "./chart-axis-part";
 import { ChartHtmlLayer, type ChartHtmlTarget, useChartHtmlTarget } from "./chart-html-layer";
 import { useStaticChartPreview } from "./static-chart-preview-context";
 import { AxisTitle, type AxisTitlePlacement, crosshairLabelOpacity } from "./axis-title";
 import { CHART_DENSITY_SM_MAX_TICKS, useChartConfig } from "./chart-config-context";
+import { warnChartOnce } from "./chart-breakpoint";
 import { useChart, useChartStable } from "./chart-context";
+import { useChartLocale, useIsDateOnlyChart, useMixedDatesWarning } from "./chart-locale";
+import { chartDateFormatProblem } from "./chart-locale-tag";
+import { getDateFormat } from "./intl-cache";
 import { useChartFrameSeriesBridge } from "../chart-frame/inline-chip";
 import { makeDateFmtForPreset, makeShortDateFmt, useChartFormatters } from "./chart-formatters";
 import { DEFAULT_Y_DOMAIN_TWEEN_MS } from "./chart-phase";
@@ -203,7 +208,14 @@ export interface XAxisProps {
   /**
    * The date-format LADDER (RM-109): a preset from `date-format.ts`
    * (`"year"` → `"yearShort"` → `"month"` → `"day"` → `"weekday"` →
-   * `"hour"` → `"minute"`), or a formatter function for full control.
+   * `"hour"` → `"minute"`), an `Intl.DateTimeFormat` options object (`{ month:
+   * "long" }`: plain JSON, follows the locale's own order), or a formatter function for
+   * full control. It shapes this axis' ticks; the tooltip keeps its fuller date. A
+   * `timeZone` here therefore moves the ticks alone: for the whole chart set
+   * `ChartConfigProvider`'s `dateOptions` (a `ChartSpec` does that for you).
+   * It is ignored when any x value is a date without a time (`"2026-07-01"`).
+   *
+   * Options `Intl` refuses are ignored with a development warning: the automatic rung stays.
    *
    * Unset (default) — the axis picks a rung itself via `dateFormatForSpan`,
    * from the time domain's span and how many ticks are on screen, instead of
@@ -214,7 +226,7 @@ export interface XAxisProps {
    * escape hatch this package has always had; `dateFormat` is the smart
    * default underneath it. Same time-scale-only caveat as `tickFormat` (#352).
    */
-  dateFormat?: DateFormatPreset | ((value: Date) => string);
+  dateFormat?: DateFormatPreset | Intl.DateTimeFormatOptions | ((value: Date) => string);
   /**
    * Render exactly these tick positions, bypassing tick generation AND the
    * default label-collision de-dupe entirely — use when the default de-dupe
@@ -1219,7 +1231,7 @@ const XAxisInner = memo(function XAxisInner({
     innerWidth,
     innerHeight,
   } = useChart();
-  const { locale } = useLocale();
+  const { locale, dateOptions } = useChartLocale();
   // RM-187: every fallback date label below prints in the provider locale.
   const { shortDateFmt } = useChartFormatters();
 
@@ -1282,9 +1294,43 @@ const XAxisInner = memo(function XAxisInner({
   // `density === "sm"`) is what actually swings the year rung between
   // `"year"` and `"yearShort"` — a ten-year series reads `’16 ’18 …` at
   // narrow (density forces `sm`) and `2016 … 2025` at medium/wide.
+  // #676: an options object is one fixed format, like a function. Keyed by its JSON, so an
+  // inline literal does not rebuild the axis on every render.
+  const isDateOnlyChart = useIsDateOnlyChart();
+  useMixedDatesWarning(
+    typeof dateFormat === "object" && dateFormat ? dateFormat.timeZone : undefined,
+  );
+  const dateOptionsKey =
+    typeof dateFormat === "object" && dateFormat !== null ? JSON.stringify(dateFormat) : undefined;
+  const dateOptionsFormat = useMemo(() => {
+    if (dateOptionsKey === undefined) return undefined;
+    const options = JSON.parse(dateOptionsKey) as Intl.DateTimeFormatOptions;
+    if (isDateOnlyChart) delete options.timeZone;
+    const problem = chartDateFormatProblem(options);
+    if (problem) {
+      warnChartOnce(
+        `XAxis.dateFormat:${dateOptionsKey}`,
+        `[XAxis] dateFormat ${problem}; the automatic date labels are used instead.`,
+      );
+      return undefined;
+    }
+    const format = getDateFormat(locale, options, dateOptions);
+    return (date: Date) => format.format(date);
+  }, [dateOptionsKey, isDateOnlyChart, locale, dateOptions]);
+  const fixedDateFormat = typeof dateFormat === "function" ? dateFormat : dateOptionsFormat;
+  // An unknown preset would print one fixed shape on every tick.
+  const presetProblem = typeof dateFormat === "string" ? chartDateFormatProblem(dateFormat) : null;
+  if (presetProblem) {
+    warnChartOnce(
+      `XAxis.dateFormat:${String(dateFormat)}`,
+      `[XAxis] dateFormat ${presetProblem}; the automatic date labels are used instead.`,
+    );
+  }
+  const datePreset = typeof dateFormat === "string" && !presetProblem ? dateFormat : undefined;
+
   const ladderPreset = useMemo<DateFormatPreset>(() => {
-    if (dateFormat != null && typeof dateFormat !== "function") {
-      return dateFormat;
+    if (datePreset !== undefined) {
+      return datePreset;
     }
     const [start, end] = xScale.domain();
     if (!start || !end || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
@@ -1306,7 +1352,7 @@ const XAxisInner = memo(function XAxisInner({
     const preset = dateFormatForSpan([start, end], numTicks, locale, { cramped });
     return dateOnly && (preset === "hour" || preset === "minute") ? "day" : preset;
   }, [
-    dateFormat,
+    datePreset,
     dateOnly,
     xScale,
     usesCalendarStepSelection,
@@ -1319,19 +1365,17 @@ const XAxisInner = memo(function XAxisInner({
 
   // The axis' own tick formatter for the resolved rung.
   const ladderDateFormat = useMemo(
-    () =>
-      typeof dateFormat === "function" ? dateFormat : makeDateFmtForPreset(locale, ladderPreset),
-    [dateFormat, locale, ladderPreset],
+    () => fixedDateFormat ?? makeDateFmtForPreset(locale, ladderPreset, dateOptions),
+    [fixedDateFormat, locale, ladderPreset, dateOptions],
   );
   // Tooltips/hover read the FINER sibling rung (RM-109) — an axis showing
   // "year" ticks still wants a hovered point to read "month", not repeat the
   // same year the visible tick already named.
   const hoveredDateFormat = useMemo(
     () =>
-      typeof dateFormat === "function"
-        ? dateFormat
-        : makeDateFmtForPreset(locale, finerDateFormatPreset(ladderPreset)),
-    [dateFormat, locale, ladderPreset],
+      fixedDateFormat ??
+      makeDateFmtForPreset(locale, finerDateFormatPreset(ladderPreset), dateOptions),
+    [fixedDateFormat, locale, ladderPreset, dateOptions],
   );
 
   // #352: on a band/linear axis the scale's domain holds SYNTHETIC instants, so
@@ -1545,74 +1589,78 @@ const XAxisInner = memo(function XAxisInner({
       : null;
 
   return (
-    <ChartHtmlLayer target={container}>
-      <>
-        {periodTickDates && periodTickDates.length > 0 ? (
-          <svg
-            aria-hidden="true"
+    <>
+      <ChartAxisPart axis="x" side={position} />
+      <ChartHtmlLayer target={container}>
+        <>
+          {periodTickDates && periodTickDates.length > 0 ? (
+            <svg
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              data-slot="x-axis-period-ticks"
+              height={height}
+              width={width}
+            >
+              <HairlineFloor
+                every={(date: Date) =>
+                  isLongPeriodTick(effectivePeriodTicks as XAxisPeriodTicks, date)
+                }
+                longHeight={7}
+                // The long tick is the mark's ONLY navigational cue (#253) — give
+                // it a rung a reader can actually resolve. Short ticks stay at
+                // the default `--chart-grid` weight; this is grid FURNITURE, so
+                // a token, never a literal.
+                longStroke="var(--chart-foreground-muted)"
+                periods={periodTickDates}
+                scale={(date: Date) => {
+                  const x = xScale(date);
+                  return x === undefined ? undefined : x + margin.left;
+                }}
+                y={margin.top + innerHeight}
+              />
+            </svg>
+          ) : null}
+          <div
             className="pointer-events-none absolute inset-0"
-            data-slot="x-axis-period-ticks"
-            height={height}
-            width={width}
+            // RM-192: `data-orientation` is a DOM attribute, not a prop, and keeps its name
+            // (`axis-title.tsx` reads it) — its value now reflects the renamed `position` prop.
+            data-orientation={position}
+            data-slot="x-axis"
+            data-tick-count={labelsToShow.length}
           >
-            <HairlineFloor
-              every={(date: Date) =>
-                isLongPeriodTick(effectivePeriodTicks as XAxisPeriodTicks, date)
-              }
-              longHeight={7}
-              // The long tick is the mark's ONLY navigational cue (#253) — give
-              // it a rung a reader can actually resolve. Short ticks stay at
-              // the default `--chart-grid` weight; this is grid FURNITURE, so
-              // a token, never a literal.
-              longStroke="var(--chart-foreground-muted)"
-              periods={periodTickDates}
-              scale={(date: Date) => {
-                const x = xScale(date);
-                return x === undefined ? undefined : x + margin.left;
-              }}
-              y={margin.top + innerHeight}
-            />
-          </svg>
-        ) : null}
-        <div
-          className="pointer-events-none absolute inset-0"
-          // RM-192: `data-orientation` is a DOM attribute, not a prop, and keeps its name
-          // (`axis-title.tsx` reads it) — its value now reflects the renamed `position` prop.
-          data-orientation={position}
-          data-slot="x-axis"
-          data-tick-count={labelsToShow.length}
-        >
-          {labelsToShow.map((item) => (
-            <XAxisLabel
-              animatePosition={xDomain == null}
-              crosshairX={crosshairX}
-              hoveredLabel={hoveredLabel}
-              isHovering={isHovering}
-              // `item.label` is included because a non-Date-coercible xDataKey value
-              // (#352 — dateLabels' text fallback) produces an Invalid Date whose
-              // `.getTime()` is `NaN` for every such tick; `NaN-${x}` alone collided
-              // across ticks (React "duplicate key" warning). The label disambiguates.
-              key={`${item.label}-${item.date.getTime()}-${item.x}`}
-              label={item.label}
-              orientation={position}
-              tickerHalfWidth={tickerHalfWidth}
-              x={item.x}
-            />
-          ))}
-          <AxisTitle
-            height={height}
-            innerHeight={innerHeight}
-            innerWidth={innerWidth}
-            margin={margin}
-            placement={titlePlacement}
-            side={position}
-            width={width}
-          >
-            {title}
-          </AxisTitle>
-        </div>
-      </>
-    </ChartHtmlLayer>
+            {labelsToShow.map((item) => (
+              <XAxisLabel
+                animatePosition={xDomain == null}
+                crosshairX={crosshairX}
+                hoveredLabel={hoveredLabel}
+                isHovering={isHovering}
+                // `item.label` is included because a non-Date-coercible xDataKey value
+                // (#352 — dateLabels' text fallback) produces an Invalid Date whose
+                // `.getTime()` is `NaN` for every such tick; `NaN-${x}` alone collided
+                // across ticks (React "duplicate key" warning). The label disambiguates.
+                key={`${item.label}-${item.date.getTime()}-${item.x}`}
+                label={item.label}
+                orientation={position}
+                tickerHalfWidth={tickerHalfWidth}
+                x={item.x}
+              />
+            ))}
+            <AxisTitle
+              axis="x"
+              height={height}
+              innerHeight={innerHeight}
+              innerWidth={innerWidth}
+              margin={margin}
+              placement={titlePlacement}
+              side={position}
+              width={width}
+            >
+              {title}
+            </AxisTitle>
+          </div>
+        </>
+      </ChartHtmlLayer>
+    </>
   );
 });
 
