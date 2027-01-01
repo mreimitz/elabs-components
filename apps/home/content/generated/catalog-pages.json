@@ -9532,7 +9532,7 @@
             "name": "onViewChange",
             "optional": true,
             "type": "(view: ChartSpecView) => void",
-            "description": "Called when the reader changes what the chart shows, once per zoom or pan when it ends, with the whole `view` to store: put it in `spec.view` and the chart draws the same picture again, also after `JSON.stringify`. Back at all of the data the view has no `window`. Setting it makes the view CONTROLLED: the chart always shows `spec.view`, so a host that does not store the report puts the reader back. Without it `spec.view` is a start the reader can change, and the chart moves again when `spec.view` changes. Never called for a change the host made, so storing every report does not loop. Highlight is not changed by any gesture; it comes back as it was given."
+            "description": "Called when the reader changes what the chart shows, once per zoom or pan when it ends, with the whole `view` to store: put it in `spec.view` and the chart draws the same picture again, also after `JSON.stringify`. Back at all of the data the view has no `window`. Setting it makes the view CONTROLLED: the chart always shows `spec.view`, so a host that does not store the report puts the reader back. Without it `spec.view` is a start the reader can change, and the chart moves again when `spec.view` changes. In a `facet` over dates a reader can zoom, and the zoom is reported, when the panels share one date range; when their ranges differ there is no zoom and nothing is reported. Never called for a change the host made, so storing every report does not loop. Highlight is not changed by any gesture; it comes back as it was given."
           },
           {
             "name": "onUnmatchedRows",
