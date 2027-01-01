@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T11:06:05.311Z",
+  "generatedAt": "2027-01-01T10:57:42.660Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -2164,6 +2164,167 @@
       "template": "templates/settings.tsx"
     }
   ],
+  "sites": {
+    "profile": "site-safe",
+    "profileVersion": "1.0.1",
+    "schema": "@elabs-ai/components-ai/a2ui/site-safe.schema.json",
+    "blocks": {
+      "AssetFrame": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ui",
+        "summary": "A captioned frame around one embedded asset, such as a chart.",
+        "rendering": "server",
+        "slots": {
+          "source": {
+            "accepts": [
+              "text"
+            ],
+            "max": 1,
+            "maxLength": 200,
+            "description": "Where the asset comes from."
+          }
+        },
+        "parents": [
+          "Page"
+        ],
+        "guidance": {
+          "use": "Put a caption, a source or a revision on an embedded asset.",
+          "avoid": [
+            "A caption that names an asset the reader may not see",
+            "A frame around plain text"
+          ],
+          "rules": [
+            "Put one asset in a frame: the caption, source and date speak for all of its content.",
+            "The caption shows in every state, also when the reader may not see the asset.",
+            "Leave `alt` out around an `AutoChart`: it turns the content into one image and hides the chart's own text from a screen reader."
+          ],
+          "example": {
+            "type": "AssetFrame",
+            "props": {
+              "caption": "Users by plan",
+              "state": "ready",
+              "source": "Product analytics"
+            },
+            "children": [
+              {
+                "type": "AutoChart",
+                "props": {
+                  "spec": {
+                    "type": "bar",
+                    "data": [
+                      {
+                        "plan": "Free",
+                        "users": 120
+                      },
+                      {
+                        "plan": "Team",
+                        "users": 340
+                      }
+                    ],
+                    "x": "plan",
+                    "series": [
+                      {
+                        "key": "users",
+                        "label": "Users"
+                      }
+                    ],
+                    "altText": "Team has 340 users, Free has 120."
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "schema": "#/$defs/AssetFrame"
+      },
+      "AutoChart": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-charts",
+        "summary": "One chart from a serializable ChartSpec. Colours come from the theme.",
+        "rendering": "client",
+        "slots": {},
+        "parents": [
+          "Page",
+          "AssetFrame"
+        ],
+        "guidance": {
+          "use": "Show a comparison or a trend, with inline data or a `binding` to a table.",
+          "avoid": [
+            "A single figure",
+            "A chart without `altText` or a title"
+          ],
+          "rules": [
+            "Put the rows in `spec.data` or name a table in `binding`, never both on one chart.",
+            "`x` and `series` name fields of the rows, spelled as they are there.",
+            "Without rows or without `series` the reader sees an empty state; only a treemap with a `hierarchy` needs neither.",
+            "`title` is drawn above the chart. `altText` says what the chart shows, for a screen reader.",
+            "`notes`, `byline` and `source` are not drawn on a page: name the source on an `AssetFrame` around the chart."
+          ],
+          "example": {
+            "type": "AutoChart",
+            "props": {
+              "spec": {
+                "type": "bar",
+                "data": [
+                  {
+                    "plan": "Free",
+                    "users": 120
+                  },
+                  {
+                    "plan": "Team",
+                    "users": 340
+                  }
+                ],
+                "x": "plan",
+                "series": [
+                  {
+                    "key": "users",
+                    "label": "Users"
+                  }
+                ],
+                "title": "Users by plan"
+              }
+            }
+          }
+        },
+        "schema": "#/$defs/AutoChart"
+      },
+      "Page": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "builtin",
+        "summary": "One page of the site: its blocks, top to bottom.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [],
+        "guidance": {
+          "use": "The root of every stored page.",
+          "avoid": [
+            "A page inside another page"
+          ],
+          "rules": [
+            "Takes no props: the page's name is the `title` beside `root`.",
+            "Use an element `id` once on a page."
+          ],
+          "example": {
+            "type": "Page",
+            "children": [
+              {
+                "type": "AssetFrame",
+                "props": {
+                  "caption": "Users by plan",
+                  "state": "loading"
+                }
+              }
+            ]
+          }
+        },
+        "schema": "#/$defs/Page"
+      }
+    }
+  },
   "cliVerbs": [
     {
       "group": "a2ui",
@@ -17583,10 +17744,6 @@
           "module": "packages/charts/src/charts/chart-datapoint-layer.tsx"
         },
         {
-          "name": "ChartDateOptions",
-          "module": "packages/charts/src/charts/chart-locale-tag.ts"
-        },
-        {
           "name": "ChartDensity",
           "module": "packages/charts/src/charts/chart-config-context.tsx"
         },
@@ -19645,10 +19802,6 @@
         {
           "name": "UseTooltipPinOptions",
           "module": "packages/charts/src/charts/tooltip/index.ts"
-        },
-        {
-          "name": "ValidateChartSpecOptions",
-          "module": "packages/charts/src/auto-chart/validate-chart-spec.ts"
         },
         {
           "name": "ValueFormat",
@@ -21991,18 +22144,6 @@
               "optional": true,
               "type": "ChartSelectionIntentHandler",
               "description": "Selection intents from the gestures `spec.selection.gestures` enables (RM-145, ADR 0040 §3) — on bar, line, area, scatter, heatmap and the distribution families. With `spec.selection` unset nothing mounts."
-            },
-            {
-              "name": "onUnmatchedRows",
-              "optional": true,
-              "type": "(report: ChartUnmatchedRows) => void",
-              "description": "`type: \"choropleth\"` only: the data rows that matched no region (#682). The map can only leave them out, so this is where a host learns that numbers are missing from it. Called after the map loaded, again whenever the outcome changes, and with empty `rows` once a report no longer holds. Never called for a map that matched from the start. WHEN TO USE. In an editor or an import check, to show which keys to fix. In development the same facts are a console warning without it."
-            },
-            {
-              "name": "onDuplicateRows",
-              "optional": true,
-              "type": "(report: ChartDuplicateRows) => void",
-              "description": "`type: \"choropleth\"` only: rows left out because a later row names the same region, for example a country listed once per year. Called like `onUnmatchedRows`. WHEN TO USE. With `onUnmatchedRows`, wherever a host checks a chart's data."
             }
           ]
         },
@@ -34946,8 +35087,8 @@
             {
               "name": "dateFormat",
               "optional": true,
-              "type": "DateFormatPreset | Intl.DateTimeFormatOptions | ((value: Date) => string)",
-              "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), an `Intl.DateTimeFormat` options object (`{ month: \"long\" }`: plain JSON, follows the locale's own order), or a formatter function for full control. It shapes this axis' ticks; the tooltip keeps its fuller date. A `timeZone` here therefore moves the ticks alone: for the whole chart set `ChartConfigProvider`'s `dateOptions` (a `ChartSpec` does that for you). Options `Intl` refuses are ignored with a development warning: the automatic rung stays. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
+              "type": "DateFormatPreset | ((value: Date) => string)",
+              "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), or a formatter function for full control. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
               "kind": "enum"
             },
             {

@@ -647,6 +647,44 @@ const INTENT_STOPWORDS = new Set([
 ]);
 
 /**
+ * The `sites` section (#646): the blocks a stored website page may use, with slots, parents and
+ * guidance, and where the schema of each one is. Read from the profile SOURCE, which nothing
+ * generates: `gen-a2ui-catalog.mjs` builds the profile from the same file plus this manifest,
+ * so reading a built profile here would be a loop. Undefined where there is no source.
+ */
+export function loadSites(repoRoot) {
+  const raw = read(join(repoRoot, "packages/ai/src/a2ui/profiles/site-safe.source.json"));
+  if (!raw) return undefined;
+  const { profile, profileVersion, components } = JSON.parse(raw);
+  const block = ([type, src]) => [
+    type,
+    {
+      status: src.status,
+      ...(src.replacedBy ? { replacedBy: src.replacedBy } : {}),
+      phase: src.phase,
+      source: src.builtin ? "builtin" : (src.package ?? "@elabs-ai/components-ui"),
+      summary: src.summary,
+      rendering: src.rendering,
+      slots: src.slots ?? {},
+      parents: src.parents,
+      guidance: src.guidance,
+      // A place in the document `schema` names: the props and children, about 140 kB in all.
+      schema: `#/$defs/${type}`,
+    },
+  ];
+  return {
+    profile,
+    profileVersion,
+    schema: `@elabs-ai/components-ai/a2ui/${profile}.schema.json`,
+    blocks: Object.fromEntries(
+      Object.entries(components)
+        .map(block)
+        .sort(([a], [b]) => a.localeCompare(b)),
+    ),
+  };
+}
+
+/**
  * Match a free-text INTENT against the manifest's playbooks (archetype, intent
  * sentence and keywords). This is what turns "build a dashboard" into
  * `docs/playbooks/dashboard.md` — the gap #66/#84 recorded, where `search
@@ -2314,6 +2352,8 @@ export function generateManifest(repoRoot, opts = {}) {
     // from each playbook's own front matter so a new docs/playbooks/<a>.md is
     // auto-registered here (and therefore in `search`, `context` and the MCP server).
     playbooks: loadPlaybooks(repoRoot),
+    // What a stored website page may hold (#646). JSON drops it where there is no profile.
+    sites: loadSites(repoRoot),
     // Standalone CLI verbs (e.g. `a2ui catalog|schema|validate|example`,
     // RM-086 #427) — real tooling with no component/registry/playbook shape of
     // its own, so it needs its own manifest arm to be reachable from `search`.

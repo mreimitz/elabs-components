@@ -25,5 +25,6 @@ export const {
   closedProp,
   closedSlots,
   composeTypes,
+  copyGuidance,
   hasFreeText,
 } = await import(`data:text/javascript;base64,${code}`);
