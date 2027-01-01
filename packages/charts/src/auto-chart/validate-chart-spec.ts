@@ -64,6 +64,7 @@ import {
   STRUCTURED_CHART_TYPES,
   WATERFALL_ROW_KINDS,
 } from "./infer-chart-type";
+import { malformedView, viewNotApplicable, viewWarnings } from "./validate-chart-spec-view"; // View — #678
 import { FILL_BETWEEN_TYPES, replacedSeriesKeys } from "./chart-spec-fill";
 import {
   chartDateFormatProblem,
@@ -79,6 +80,7 @@ import {
   duplicateRowsMessage,
   unmatchedRowsMessage,
 } from "../charts/choropleth/geo-sets";
+import { VIEW_TYPES } from "./chart-spec-view";
 import { parallelSpecIssue, parallelSpecWarnings } from "./parallel-spec";
 import { structuredSpecIssue } from "./structured-spec";
 import {
@@ -246,24 +248,33 @@ const HIGHLIGHT_LISTS = {
   panels: { holds: isText, lists: "facet panels" },
 } as const;
 
-/** The first defect in the SHAPE of a mark field (#674): `highlight`, `series[].fillStyle`. */
-function malformedMarkField(s: ChartSpec): SpecIssue | null {
-  const highlight: unknown = s.highlight;
+/** The first defect in the SHAPE of a highlight: the spec's own (#674) or its view's (#678). */
+function malformedHighlight(
+  highlight: unknown,
+  path: "highlight" | "view.highlight",
+): SpecIssue | null {
   if (highlight !== undefined) {
     if (!isPlainRow(highlight)) {
       return issue(
-        "highlight",
+        path,
         "wrong-type",
-        `"highlight" must be an object: { series?: string[], categories?: (string | number)[], rows?: (string | number)[], panels?: string[] }`,
+        `"${path}" must be an object: { series?: string[], categories?: (string | number)[], rows?: (string | number)[], panels?: string[] }`,
       );
     }
     for (const [key, { holds, lists }] of Object.entries(HIGHLIGHT_LISTS)) {
       const names = highlight[key];
       if (names !== undefined && !(Array.isArray(names) && names.every(holds))) {
-        return issue(`highlight.${key}`, "wrong-type", `"highlight.${key}" must list ${lists}`);
+        return issue(`${path}.${key}`, "wrong-type", `"${path}.${key}" must list ${lists}`);
       }
     }
   }
+  return null;
+}
+
+/** The first defect in the SHAPE of a mark field (#674): `highlight`, `series[].fillStyle`. */
+function malformedMarkField(s: ChartSpec): SpecIssue | null {
+  const malformed = malformedHighlight(s.highlight, "highlight");
+  if (malformed) return malformed;
   for (const [i, entry] of (Array.isArray(s.series) ? s.series : []).entries()) {
     const fillStyle: unknown = isPlainRow(entry) ? entry.fillStyle : undefined;
     if (fillStyle !== undefined && fillStyle !== "solid" && fillStyle !== "hatch") {
@@ -866,6 +877,36 @@ function highlightWarnings(
   return out;
 }
 
+// View — #678
+/**
+ * Warnings for a well-formed `view`. Its two halves apply to different chart types, so each is
+ * reported by itself; a type that reads neither gets one warning for the whole view.
+ */
+function viewIssues(
+  s: ChartSpec,
+  type: ChartType,
+  seriesKeys: readonly unknown[],
+  rows: readonly unknown[],
+): SpecIssue[] {
+  const { view } = s;
+  if (!view) return [];
+  if (!VIEW_TYPES.has(type) && !HIGHLIGHT_TYPES.has(type) && !isFacetApplied(s.facet, type)) {
+    return [viewNotApplicable(type)];
+  }
+  const keys = seriesKeys.filter((key): key is string => typeof key === "string");
+  return [
+    ...viewWarnings(s, type, keys, rows.filter(isPlainRow)),
+    // The same checks as for `highlight`, under the path of this one.
+    ...(view.highlight ? highlightWarnings(s, view.highlight, type, seriesKeys, rows) : []).map(
+      (found) => ({
+        ...found,
+        path: `view.${found.path}`,
+        message: found.message.replaceAll('"highlight', '"view.highlight'),
+      }),
+    ),
+  ];
+}
+
 /** The options of a flat spec (#482, #679) that a sankey, a network or a tree never reads. */
 const FLAT_OPTION_KEYS = [
   "fillBetween",
@@ -1064,6 +1105,8 @@ function validateChartSpecInner(
     if (locale) issues.push(locale);
     if (locale && locale.severity !== "warning") return { ok: false, issues };
     if (s.highlight !== undefined) issues.push(highlightNotApplicable(structured.type));
+    // View — #678
+    if (s.view !== undefined) issues.push(viewNotApplicable(structured.type));
     for (const key of FLAT_OPTION_KEYS) {
       if (s[key] === undefined || s[key] === null) continue;
       issues.push(
@@ -1171,7 +1214,9 @@ function validateChartSpecInner(
     malformedMarkField(s) ??
     malformedFillBetween(s) ??
     malformedOption(s) ??
-    malformedFacet(s.facet);
+    malformedFacet(s.facet) ??
+    malformedView(s.view) ??
+    malformedHighlight(s.view?.highlight, "view.highlight");
   if (malformed) {
     issues.push(malformed);
     return { ok: false, issues };
@@ -1398,6 +1443,7 @@ function validateChartSpecInner(
       ...fillBetweenWarnings(s, type, seriesKeys),
       ...optionWarnings(s, type, rows),
       ...facetWarnings(s, type, seriesKeys, rows),
+      ...viewIssues(s, type, seriesKeys, rows),
     );
   }
 

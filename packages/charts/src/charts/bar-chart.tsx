@@ -956,13 +956,16 @@ const ChartCore = memo(function ChartCore({
       isHorizontal ? "left" : "bottom",
       lineHeightPx,
     ),
+    { gestures: !isHorizontal },
   );
   // The strip mounts only while `active`; a pinch zoom slices the same window
   // with no strip (`categoryWindow.zoomed`). Vertical bars only: horizontal
   // bars keep their categories on the y axis, where a pinch is the page's.
   const windowActive = categoryWindow.active && !isLoadingStatus;
   const zoomOn = !isHorizontal && !isLoadingStatus;
-  const windowSliced = windowActive || (zoomOn && categoryWindow.zoomed);
+  const windowSliced =
+    windowActive ||
+    ((zoomOn || (categoryWindow.held && !isLoadingStatus)) && categoryWindow.zoomed);
   const windowStart = windowSliced ? categoryWindow.start : 0;
   const windowEnd = windowSliced ? categoryWindow.end : data.length;
   const stripThickness = useCategoryStripThickness(categoryWindow);

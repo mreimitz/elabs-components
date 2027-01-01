@@ -33,7 +33,9 @@ import {
   type NumericWindow,
   medianStep,
   toNumericWindow,
+  windowInExtent,
 } from "./navigator/navigator-window";
+import { useMovedWindow, useNavigatorView } from "./navigator/navigator-view";
 import { ChartZoomControls } from "./gestures/chart-zoom-controls";
 import { CHART_ZOOM_STEP, useWindowZoom } from "./gestures/use-window-zoom";
 import type { ChartNavigatorProps, NavigatorChangeMeta, NavigatorWindow } from "./navigator/types";
@@ -606,7 +608,12 @@ export function TimeSeriesNavigatorHost({
     xDomainProp === undefined &&
     facet?.xDomain === undefined;
   const timeX = (xScaleType === undefined || xScaleType === "time") && data.length > 1;
-  const candidate = scrollbar !== "none" && timeX && (explicit || windowGiven || autoByRows);
+  // A stored view (#678): see `navigator-view.tsx`. It reads the window its own way and, in a
+  // faceted grid, narrows the extent every panel shares.
+  const view = useNavigatorView();
+  const held = view?.held === true && timeX && xDomainProp === undefined;
+  const candidate =
+    scrollbar !== "none" && timeX && (explicit || (windowGiven && !held) || autoByRows);
   // Pinch zoom narrows the same window with no strip mounted. A caller (or a
   // facet grid) driving `xDomain` owns the axis, so the gestures stay off; so
   // does a host policy with `active: false` (RM-167).
@@ -615,10 +622,10 @@ export function TimeSeriesNavigatorHost({
     zoom && activeLayer && timeX && xDomainProp === undefined && facet?.xDomain === undefined;
 
   const times = useMemo(() => {
-    if (!candidate && !zoomCandidate) return null;
+    if (!candidate && !zoomCandidate && !held) return null;
     const out = data.map((row) => coerceTime(row[xDataKey]));
     return out.every(Number.isFinite) ? out : null;
-  }, [candidate, zoomCandidate, data, xDataKey]);
+  }, [candidate, zoomCandidate, held, data, xDataKey]);
   const timesValid = times !== null && times.length > 1;
   const active = candidate && timesValid;
   const zoomable = zoomCandidate && timesValid;
@@ -634,7 +641,12 @@ export function TimeSeriesNavigatorHost({
     () => analyticsHorizonMax(horizonX, (raw) => new Date(coerceTime(raw)), dataLast),
     [dataLast, horizonX],
   );
-  const extent = useMemo<[number, number]>(() => [first, last], [first, last]);
+  const facetFirst = held ? facet?.xDomain?.[0].getTime() : undefined;
+  const facetLast = held ? facet?.xDomain?.[1].getTime() : undefined;
+  const extent = useMemo<[number, number]>(
+    () => [facetFirst ?? first, facetLast ?? last],
+    [facetFirst, facetLast, first, last],
+  );
   const minSpan = useMemo(
     () => minSpanProp ?? (times ? defaultMinSpan("time", times) : 0),
     [minSpanProp, times],
@@ -668,10 +680,24 @@ export function TimeSeriesNavigatorHost({
     windowProp === undefined ? undefined : windowProp ? toTimeWindow(windowProp) : null,
     null,
   );
-  const rawWindow: NumericWindow =
-    storedWindow ??
-    (windowProp === undefined ? defaultNumeric : { start: extent[0], end: extent[1] });
-  const settled = clampWindow(rawWindow, extent, minSpan);
+  const restWindow: NumericWindow =
+    windowProp === undefined || (held && active)
+      ? defaultNumeric
+      : { start: extent[0], end: extent[1] };
+  const viewWindow = useMemo<NumericWindow | null>(() => {
+    if (!held || !windowProp || !timesValid) return null;
+    if (windowProp.kind === "time") return windowInExtent(toNumericWindow(windowProp), extent);
+    const rows = windowInExtent(windowProp, [0, times.length]);
+    const span = rows && indexWindowToTimeWindow(rows, times);
+    // One row is an instant: show its surroundings.
+    return span && (span.end > span.start ? span : clampWindow(span, extent, minSpan));
+  }, [extent, held, minSpan, times, timesValid, windowProp]);
+  const [shownWindow, stopMove] = useMovedWindow(
+    held ? viewWindow : storedWindow,
+    restWindow,
+    view?.moveId,
+  );
+  const settled = clampWindow(shownWindow ?? restWindow, extent, held ? 0 : minSpan);
   const windowStart = settled.start;
   const windowEnd = settled.end;
 
@@ -691,22 +717,30 @@ export function TimeSeriesNavigatorHost({
 
   const handleWindowChange = useCallback(
     (next: NavigatorWindow, meta: NavigatorChangeMeta) => {
+      stopMove();
       setStoredWindow(toNumericWindow(next));
       onWindowChange?.(next, meta);
     },
-    [onWindowChange, setStoredWindow],
+    [onWindowChange, setStoredWindow, stopMove],
   );
 
   // ── Pinch / trackpad / keyboard zoom (on by default) ──────────────────────
   // Without a strip the chart rests on the full extent with `storedWindow`
   // null — the DOM and `xDomain` are exactly what they were before zoom
   // existed. A zoom stores a window; zooming back out to everything clears it.
-  const zoomed = !active && zoomable && storedWindow !== null;
+  const zoomed = !active && (zoomable || held) && timesValid && shownWindow !== null;
   const zoomWindowNow: NumericWindow =
     active || zoomed ? settled : { start: extent[0], end: extent[1] };
   // `null` until the first zoom: the live region then mounts EMPTY on that
   // gesture's first frame, so its commit text is a change AT announces.
   const [zoomAnnouncement, setZoomAnnouncement] = useState<string | null>(null);
+  // Once the host moves the view (#678) the text would name a range no longer shown; what is
+  // shown then is named by `AutoChart`'s own region.
+  const [announcedMove, setAnnouncedMove] = useState(view?.moveId);
+  if (announcedMove !== view?.moveId) {
+    setAnnouncedMove(view?.moveId);
+    setZoomAnnouncement((prev) => prev && "");
+  }
   const describeWindow = useCallback(
     (w: NumericWindow) => {
       const step = times ? medianStep(times) : 0;
@@ -731,6 +765,7 @@ export function TimeSeriesNavigatorHost({
   );
   const handleZoomChange = useCallback(
     (next: NumericWindow, meta: NavigatorChangeMeta) => {
+      stopMove();
       const full = next.start <= extent[0] && next.end >= extent[1];
       if (full && !active) {
         setStoredWindow(null);
@@ -746,7 +781,7 @@ export function TimeSeriesNavigatorHost({
       if (meta.phase === "commit") setZoomAnnouncement(describeWindow(next));
       else setZoomAnnouncement((prev) => prev ?? "");
     },
-    [active, describeWindow, extent, onWindowChange, setStoredWindow],
+    [active, describeWindow, extent, onWindowChange, setStoredWindow, stopMove],
   );
   const { zoomBy, reset: resetZoom } = useWindowZoom({
     enabled: zoomable,
@@ -785,7 +820,7 @@ export function TimeSeriesNavigatorHost({
   }, [active, containerRef, stripMounted, thickness]);
 
   if (!active) {
-    if (!zoomable) {
+    if (!zoomable && !zoomed) {
       return <>{children({ xDomain: xDomainProp, xDomainSlotCount: xDomainSlotCountProp })}</>;
     }
     return (
@@ -793,7 +828,7 @@ export function TimeSeriesNavigatorHost({
         {zoomed
           ? children({ xDomain: navigatorXDomain, xDomainSlotCount: navigatorSlotCount })
           : children({ xDomain: xDomainProp, xDomainSlotCount: xDomainSlotCountProp })}
-        {zoomed ? (
+        {zoomed && zoomable ? (
           <ChartZoomControls
             canZoomIn={settled.end - settled.start > minSpan}
             onReset={() => {
@@ -975,19 +1010,26 @@ export function TimeSeriesChartInner(props: TimeSeriesChartInnerProps) {
     (navigator.scrollbar !== undefined ||
       navigator.window !== undefined ||
       navigator.defaultWindow !== undefined);
-  const bandX =
-    props.xScaleType === "band" ||
-    (props.xScaleType === undefined &&
-      wantsStrip &&
+  // Under `AutoChart` the axis decides alone: a view that comes or goes must not swap the host
+  // below, which would remount the chart (#678).
+  const view = useNavigatorView();
+  const readsAxis = props.xScaleType === undefined && (wantsStrip || view !== null);
+  const fallsBackToBand = useMemo(
+    () =>
+      readsAxis &&
       resolveXScaleType({ data: props.data, xDataKey: props.xDataKey, xScaleType: undefined })
-        .type === "band");
+        .type === "band",
+    [props.data, props.xDataKey, readsAxis],
+  );
+  const bandX = props.xScaleType === "band" || fallsBackToBand;
   if (bandX) {
     return (
       <CategorySeriesNavigatorHost
         containerRef={props.containerRef}
         data={props.data}
         margin={props.margin}
-        navigator={navigator}
+        // No strip and no stored view: the gestures stay off, as they always were here.
+        navigator={wantsStrip || !view || view.held ? navigator : { ...navigator, zoom: false }}
         stacked={areaStacked || Boolean(props.composedStacked)}
         valueKeys={valueKeys}
         width={width}
@@ -1029,6 +1071,7 @@ export function TimeSeriesChartInner(props: TimeSeriesChartInnerProps) {
             {...coreProps}
             xDomain={domain.xDomain}
             xDomainSlotCount={domain.xDomainSlotCount}
+            yDomainFromAllRows={view?.held}
           />
         )
       }
