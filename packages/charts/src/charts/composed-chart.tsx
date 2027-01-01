@@ -161,9 +161,10 @@ export interface ComposedChartProps
    */
   stackGap?: number;
   /**
-   * Keep the first and last column inside the plot: the x range is inset by half a slot, so
-   * no column runs over an axis. Default `true` — a point scale centres the end columns ON
-   * the plot edges and hangs half of each one outside it (a-3). Pass `false` for that older,
+   * Keep the first and last column inside the plot: the x range is inset by half a slot, or
+   * by half the bar group when that is wider (at most a quarter of the plot), so no column
+   * runs over an axis. Default `true` — a point scale centres the end columns ON the plot
+   * edges and hangs half of each one outside it (a-3). Pass `false` for that older,
    * overhanging geometry.
    */
   insetBars?: boolean;

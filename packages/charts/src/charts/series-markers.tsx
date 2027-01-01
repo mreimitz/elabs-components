@@ -45,6 +45,22 @@ function filterByPlacement<T>(points: T[], placement: SeriesMarkersProps["placem
   return first === last ? [first] : [first, last];
 }
 
+/**
+ * Drop points that sit too close to the last kept one, so that at least one
+ * marker's width of bare line shows between two neighbours.
+ */
+function spacePoints<T extends { cx: number }>(points: T[], markerRadius: number): T[] {
+  const minDistance = markerRadius * 4;
+  const kept: T[] = [];
+  for (const point of points) {
+    const previous = kept[kept.length - 1];
+    if (previous === undefined || Math.abs(point.cx - previous.cx) >= minDistance) {
+      kept.push(point);
+    }
+  }
+  return kept;
+}
+
 /** `Line`/`Area` `symbols` prop shape (RM-112) — one definition, shared by both. */
 export interface SeriesSymbolsSpec {
   placement?: "all" | "ends" | "first" | "last";
@@ -107,6 +123,12 @@ interface MarkerStyle {
   shape?: SeriesPointMarkerStyle["shape"];
 }
 
+/** Package-internal: not part of the exported `SeriesMarkersProps`. */
+interface SpacedMarkersProps {
+  /** Thin the markers so they never crowd: the ones `Line` adds at high decoration. */
+  spaced?: boolean;
+}
+
 export function SeriesMarkers({
   dataKey,
   fill,
@@ -125,7 +147,8 @@ export function SeriesMarkers({
   shape,
   placement,
   pointSlot,
-}: SeriesMarkersProps) {
+  spaced = false,
+}: SeriesMarkersProps & SpacedMarkersProps) {
   // Stable slice only. Hover-driven dim + active-highlight live in the inner
   // <SeriesMarkersDimWrapper> / <SeriesMarkersActiveHighlight> components, so
   // mouse motion does not re-render the full point grid.
@@ -201,7 +224,11 @@ export function SeriesMarkers({
   // above to first/last/ends/all BEFORE either render branch below — the
   // active-highlight lookup by `tooltipData.index` still works unchanged
   // since it searches by index, not position.
-  const placedPoints = useMemo(() => filterByPlacement(points, placement), [points, placement]);
+  const outerRadius = radius + (strokeWidth > 0 ? ringGap + strokeWidth : 0) + outlineWidth;
+  const placedPoints = useMemo(() => {
+    const placed = filterByPlacement(points, placement);
+    return spaced ? spacePoints(placed, outerRadius) : placed;
+  }, [points, placement, spaced, outerRadius]);
 
   // Memo so the inner <SeriesMarkersActiveHighlight> sees a stable prop and
   // can be cheaply re-rendered on hover without re-creating the spread.

@@ -1,5 +1,8 @@
 /**
- * `/opengraph-image?theme=<slug>` (RM-093, concept §6 "OG image ... 9 OG variants"). A Route
+ * `/opengraph-image?theme=<family>&mode=<light|dark>`, read exactly as the page reads its own
+ * address (`readThemeQuery`), so `?theme=ocean-dark` works too (RM-093, #502). Text is drawn in
+ * the theme's `foreground`; `primary` is an accent only, because several families' primary is
+ * far too pale to read on their light background. A Route
  * Handler rather than the `opengraph-image.tsx` metadata-file convention: that convention's
  * default export never sees the request's search params (only route `params`), and `?theme=`
  * is exactly the state RM-091 already makes shareable in the page URL — the OG image is meant
@@ -11,22 +14,10 @@
 import { ImageResponse } from "next/og";
 import themes from "../../content/generated/themes.json";
 import { shellCopy } from "../../content/copy";
+import type { ThemeFamily, ThemeSwatch } from "../../lib/content";
+import { FAMILY_THEMES, MODE_PARAM, readThemeQuery, THEME_PARAM } from "../../lib/theme-query";
 
 export const runtime = "nodejs";
-
-interface ThemeSwatch {
-  mode: "light" | "dark";
-  value: string;
-  label: string;
-  primary: string | null;
-  background: string | null;
-}
-interface ThemeFamily {
-  slug: string;
-  displayName: string;
-  isDefault: boolean;
-  modes: ThemeSwatch[];
-}
 
 const FAMILIES = themes as ThemeFamily[];
 
@@ -65,18 +56,30 @@ function oklchToRgbString(input: string | null, fallback: string): string {
   return `rgb(${r}, ${g}, ${b2})`; // home-tokens-exempt: literal pixel value, not an authored colour
 }
 
-function familyBySlug(slug: string | null): ThemeFamily {
-  return FAMILIES.find((f) => f.slug === slug) ?? FAMILIES.find((f) => f.isDefault) ?? FAMILIES[0]!;
+function swatchFor(family: ThemeFamily, mode: ThemeSwatch["mode"]): ThemeSwatch {
+  return family.modes.find((m) => m.mode === mode) ?? family.modes[0]!;
 }
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const family = familyBySlug(searchParams.get("theme"));
-  const light = family.modes.find((m) => m.mode === "light") ?? family.modes[0]!;
+  const asked = readThemeQuery(
+    FAMILY_THEMES,
+    searchParams.get(THEME_PARAM),
+    searchParams.get(MODE_PARAM),
+  );
+  // An unknown family still gets an image: the default one. A crawler has no colour scheme, so
+  // no mode means light.
+  const family =
+    FAMILIES.find((f) => f.slug === asked.family) ??
+    FAMILIES.find((f) => f.isDefault) ??
+    FAMILIES[0]!;
+  const mode = asked.mode ?? "light";
+  const swatch = swatchFor(family, mode);
   // Named CSS colours, not functional notation — never hit in practice (every shipped theme
-  // resolves both tokens), kept nameable-only so this line needs no raw-colour exemption.
-  const background = oklchToRgbString(light.background, "whitesmoke");
-  const primary = oklchToRgbString(light.primary, "slategray");
+  // resolves all three tokens), kept nameable-only so these lines need no raw-colour exemption.
+  const background = oklchToRgbString(swatch.background, mode === "dark" ? "black" : "whitesmoke");
+  const foreground = oklchToRgbString(swatch.foreground, mode === "dark" ? "white" : "black");
+  const primary = oklchToRgbString(swatch.primary, "slategray");
 
   return new ImageResponse(
     <div
@@ -88,17 +91,20 @@ export async function GET(request: Request) {
         justifyContent: "space-between",
         padding: "64px",
         backgroundColor: background,
-        color: primary,
+        color: foreground,
         fontFamily: "sans-serif",
       }}
     >
-      <div style={{ fontSize: 56, fontWeight: 700, display: "flex" }}>{shellCopy.wordmark}</div>
+      <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+        <div style={{ fontSize: 56, fontWeight: 700, display: "flex" }}>{shellCopy.wordmark}</div>
+        <div style={{ width: "96px", height: "8px", backgroundColor: primary }} />
+      </div>
       <div style={{ fontSize: 30, maxWidth: "1000px", display: "flex", lineHeight: 1.4 }}>
         {shellCopy.titleDefault}
       </div>
       <div style={{ display: "flex", gap: "12px" }}>
         {FAMILIES.map((f) => {
-          const swatch = f.modes.find((m) => m.mode === "light") ?? f.modes[0]!;
+          const chip = swatchFor(f, mode);
           return (
             <div
               key={f.slug}
@@ -106,8 +112,8 @@ export async function GET(request: Request) {
                 width: "40px",
                 height: "40px",
                 borderRadius: "9999px",
-                backgroundColor: oklchToRgbString(swatch.background, background),
-                border: `3px solid ${oklchToRgbString(swatch.primary, primary)}`,
+                backgroundColor: oklchToRgbString(chip.background, background),
+                border: `3px solid ${oklchToRgbString(chip.primary, primary)}`,
               }}
             />
           );

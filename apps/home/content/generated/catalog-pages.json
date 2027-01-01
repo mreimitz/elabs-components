@@ -13308,7 +13308,7 @@
             "name": "insetBars",
             "optional": true,
             "type": "boolean",
-            "description": "Keep the first and last column inside the plot: the x range is inset by half a slot, so no column runs over an axis. Default `true` — a point scale centres the end columns ON the plot edges and hangs half of each one outside it (a-3). Pass `false` for that older, overhanging geometry.",
+            "description": "Keep the first and last column inside the plot: the x range is inset by half a slot, or by half the bar group when that is wider (at most a quarter of the plot), so no column runs over an axis. Default `true` — a point scale centres the end columns ON the plot edges and hangs half of each one outside it (a-3). Pass `false` for that older, overhanging geometry.",
             "defaultValue": "true",
             "kind": "boolean"
           },
@@ -18730,7 +18730,7 @@
             "name": "showMarkers",
             "optional": true,
             "type": "boolean",
-            "description": "Render scatter-style circle markers at each data point. Default: false",
+            "description": "Render scatter-style circle markers at each data point. Default: false. At high decoration (`--decoration` 8–10) an unset value lets a chart with two or more series add spaced-out markers, whose shapes tell the series apart without colour. `true` or `false` always wins.",
             "defaultValue": "false",
             "kind": "boolean"
           },
@@ -26788,6 +26788,16 @@
         "description": "Three palette-stroke line series. Under high decoration each gets a distinct stroke-dasharray and marker shape. At decoration 0 the lines render as solid strokes with no forced markers."
       },
       {
+        "id": "charts-seriespattern--single-series-line",
+        "name": "Single Series Line",
+        "description": "One line at decoration 10: nothing to tell it apart from, so decoration adds no markers and the line stays readable (#505)."
+      },
+      {
+        "id": "charts-seriespattern--dense-multi-series-line",
+        "name": "Dense Multi Series Line",
+        "description": "Two dense lines at decoration 10: each keeps its dash and marker shape, and the markers are spaced out so the line shows between them (#505)."
+      },
+      {
         "id": "charts-seriespattern--two-series-pie",
         "name": "Two Series Pie",
         "description": "Two-slice pie inside a high-decoration region. Each slice should get a distinct pattern fill injected via <defs>."
@@ -31458,6 +31468,11 @@
         "description": "Several named changes side by side: the `comparisons` row puts month over month beside year over year (or actual vs target vs last year) as chips under the tile body. Each chip carries an arrow, the sign and a tone, and a bad-news chip also differs in shape — a dashed outline — so the row still reads in greyscale. `delta` stays the one headline change beside the value."
       },
       {
+        "id": "core-metriccard--comparisons-narrow",
+        "name": "Comparisons Narrow",
+        "description": "In a narrow tile the chips that do not fit move to the next line; no figure is cut off."
+      },
+      {
         "id": "core-metriccard--neutral",
         "name": "Neutral",
         "description": ""
@@ -31511,6 +31526,11 @@
         "id": "core-metriccard--size-large",
         "name": "Size Large",
         "description": "`size=\"lg\"` — the kpi value rung with room for the trend slot (RM-072)."
+      },
+      {
+        "id": "core-metriccard--narrow-tiles",
+        "name": "Narrow Tiles",
+        "description": "Tiles too narrow for value and delta side by side: the delta moves below, whole (#495)."
       }
     ],
     "block": null,
@@ -46520,6 +46540,16 @@
         "id": "layout-surfacetour--affordance-hint-once",
         "name": "Affordance Hint Once",
         "description": "The corner hint appears after a beat, leaves on the first interaction and stays gone this session."
+      },
+      {
+        "id": "layout-surfacetour--affordance-hint-below-fold",
+        "name": "Affordance Hint Below Fold",
+        "description": "Below the fold the hint waits: it is neither shown nor used up until its corner is on screen."
+      },
+      {
+        "id": "layout-surfacetour--affordance-hint-moved",
+        "name": "Affordance Hint Moved",
+        "description": "A surface with controls in its top end corner moves the hint off them with `hintClassName`."
       },
       {
         "id": "layout-surfacetour--hash-deep-link",

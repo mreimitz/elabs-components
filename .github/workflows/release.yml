@@ -208,7 +208,13 @@ jobs:
           # setup-node's own line resolves as well.
           npmrc="${NPM_CONFIG_USERCONFIG:-${HOME}/.npmrc}"
           printf '//registry.npmjs.org/:_authToken=%s\n' "${NPM_TOKEN}" >> "${npmrc}"
-          echo "npm identity: $(npm whoami --registry https://registry.npmjs.org)"
+          # An assignment, not `echo "$(npm whoami)"`: echo hides the failure, so 6.2.0's
+          # rejected token passed this step and only failed at the publish.
+          if ! identity="$(npm whoami --registry https://registry.npmjs.org)"; then
+            echo "::error::npm rejected secrets.NPM_TOKEN (expired or revoked). Create a new token with publish rights for @elabs-ai, replace the secret, then re-run the failed jobs." >&2
+            exit 1
+          fi
+          echo "npm identity: ${identity}"
 
       # `access: public` lives in .changeset/config.json (a scoped package defaults to
       # restricted). NPM_CONFIG_PROVENANCE is an env var, not a flag, so a pnpm that

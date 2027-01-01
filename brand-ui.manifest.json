@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T02:30:09.706Z",
+  "generatedAt": "2027-01-01T06:19:07.117Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -2168,26 +2168,32 @@
     {
       "group": "a2ui",
       "verb": "catalog",
-      "usage": "brand-ui a2ui catalog [<Type>] [--json]",
-      "does": "Lists every type an agent may emit in a surface — props with enums and defaults, required props, events (`on.click` → the host action), whether it takes children — or the full entry for one type."
+      "usage": "brand-ui a2ui catalog [<Type>] [--profile site-safe] [--json]",
+      "does": "Lists every type an agent may emit in a surface — props with enums and defaults, required props, events (`on.click` → the host action), whether it takes children — or the full entry for one type. `--profile site-safe` lists the blocks a stored website page may use, with slots, parents and guidance."
     },
     {
       "group": "a2ui",
       "verb": "schema",
-      "usage": "brand-ui a2ui schema",
-      "does": "Prints the A2UI surface v1 JSON Schema (draft 2020-12; also published as `@elabs-ai/components-ai/a2ui/schema.json`) — feed it to a structured-output mode."
+      "usage": "brand-ui a2ui schema [--profile site-safe]",
+      "does": "Prints the A2UI surface v1 JSON Schema (draft 2020-12; also published as `@elabs-ai/components-ai/a2ui/schema.json`) — feed it to a structured-output mode. With `--profile site-safe`, the page schema (`@elabs-ai/components-ai/a2ui/site-safe.schema.json`)."
     },
     {
       "group": "a2ui",
       "verb": "validate",
-      "usage": "brand-ui a2ui validate <file> [--json]",
-      "does": "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface."
+      "usage": "brand-ui a2ui validate <file> [--profile site-safe [--context <file>]] [--json]",
+      "does": "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface. `--context` names a JSON file with the site's `pages` and `assets`; without it the output says that page links and asset references were not checked."
     },
     {
       "group": "a2ui",
       "verb": "example",
       "usage": "brand-ui a2ui example",
       "does": "Prints a small valid surface (Card → Grid of MetricCards → Button with an `on.click` action) to start from."
+    },
+    {
+      "group": "a2ui",
+      "verb": "diff",
+      "usage": "brand-ui a2ui diff <from> <to> [--json]",
+      "does": "Compares two versions of a profile and lists every change, each marked breaking or not for the trees stored under `<from>`, with the version step it needs — exit 1 when any is breaking. Each side is a profile file (`node_modules/@elabs-ai/components-ai/schemas/profiles/site-safe.1.0.0.json`) or `site-safe`, the one in this CLI."
     }
   ],
   "agentOutput": {
@@ -2367,9 +2373,24 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
+          "name": "A2UI_MAX_DEPTH",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2UI_PROFILE_VERSION_PATTERN",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
           "name": "A2UI_SURFACE_SCHEMA_ID",
           "kind": "value",
           "module": "packages/ai/src/a2ui/core/schema.ts"
+        },
+        {
+          "name": "A2UI_TEXT_CHILD",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
           "name": "A2UI_VERSION",
@@ -4122,6 +4143,11 @@
           "module": "packages/ai/src/shimmer.tsx"
         },
         {
+          "name": "SITE_SAFE_UI_BINDINGS",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/site-safe-bindings.ts"
+        },
+        {
           "name": "Snippet",
           "kind": "value",
           "module": "packages/ai/src/snippet.tsx"
@@ -4711,11 +4737,39 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
+          "name": "A2uiGuidance",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2uiHostType",
+          "module": "packages/ai/src/a2ui/core/host-profile.ts"
+        },
+        {
           "name": "A2uiJson",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
           "name": "A2uiNode",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2uiProfile",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2uiProfileChange",
+          "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+        },
+        {
+          "name": "A2uiProfileChangeKind",
+          "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+        },
+        {
+          "name": "A2uiProfileDiff",
+          "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+        },
+        {
+          "name": "A2uiProfileStamp",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
@@ -4731,6 +4785,30 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
+          "name": "A2uiReferenceKind",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2uiReferenceStatus",
+          "module": "packages/ai/src/a2ui/core/validate.ts"
+        },
+        {
+          "name": "A2uiSchemaMeta",
+          "module": "packages/ai/src/a2ui/core/schema.ts"
+        },
+        {
+          "name": "A2uiSiteContext",
+          "module": "packages/ai/src/a2ui/core/validate.ts"
+        },
+        {
+          "name": "A2uiSiteProfileOptions",
+          "module": "packages/ai/src/a2ui/core/host-profile.ts"
+        },
+        {
+          "name": "A2uiSlotSchema",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
           "name": "A2uiSurfaceProps",
           "module": "packages/ai/src/a2ui/a2ui-surface.tsx"
         },
@@ -4743,8 +4821,16 @@
           "module": "packages/ai/src/a2ui/a2ui-surface.tsx"
         },
         {
+          "name": "A2uiValidateOptions",
+          "module": "packages/ai/src/a2ui/core/validate.ts"
+        },
+        {
           "name": "A2uiValidation",
           "module": "packages/ai/src/a2ui/core/validate.ts"
+        },
+        {
+          "name": "A2uiVersionStep",
+          "module": "packages/ai/src/a2ui/core/profile-diff.ts"
         },
         {
           "name": "AgentContentProps",
@@ -6809,6 +6895,22 @@
       ],
       "otherExports": [
         {
+          "name": "a2uiReadableVersionPattern",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "a2uiRequiredStamp",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "a2uiRootTypes",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "a2uiTitleMaxLength",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
           "name": "agentMessageVariants",
           "module": "packages/ai/src/message.tsx"
         },
@@ -6819,6 +6921,10 @@
         {
           "name": "booleanFieldSchema",
           "module": "packages/ai/src/message-form-spec.ts"
+        },
+        {
+          "name": "buildA2uiProfileSchema",
+          "module": "packages/ai/src/a2ui/core/schema.ts"
         },
         {
           "name": "buildA2uiSurfaceSchema",
@@ -6863,6 +6969,14 @@
         {
           "name": "defineA2uiType",
           "module": "packages/ai/src/a2ui/ui-catalog.tsx"
+        },
+        {
+          "name": "defineSiteProfile",
+          "module": "packages/ai/src/a2ui/core/host-profile.ts"
+        },
+        {
+          "name": "diffA2uiProfiles",
+          "module": "packages/ai/src/a2ui/core/profile-diff.ts"
         },
         {
           "name": "diffRowVariants",
@@ -6945,6 +7059,10 @@
           "module": "packages/ai/src/message-table-spec.ts"
         },
         {
+          "name": "isProfileVersionStepEnough",
+          "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+        },
+        {
           "name": "lazyMermaid",
           "module": "packages/ai/src/_lazy-mermaid.ts"
         },
@@ -7003,6 +7121,10 @@
         {
           "name": "rollupStatus",
           "module": "packages/ai/src/part-groups.ts"
+        },
+        {
+          "name": "stampProfileVersion",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
           "name": "statusFromToolState",
@@ -15036,6 +15158,234 @@
         "TestResults": "ai-testresults--docs",
         "ToolResultCard": "ai-toolresultcard--docs",
         "TurnStatus": "ai-turnstatus--docs"
+      },
+      "subpaths": {
+        "@elabs-ai/components-ai/a2ui/core": {
+          "components": [
+            {
+              "name": "A2UI_CATALOG_SCHEMA",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/catalog.generated.ts"
+            },
+            {
+              "name": "A2UI_CATALOG_VERSION",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/catalog.generated.ts"
+            },
+            {
+              "name": "A2UI_COMMON_PROPS",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2UI_MAX_DEPTH",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2UI_PROFILE_VERSION_PATTERN",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2UI_SURFACE_SCHEMA_ID",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/schema.ts"
+            },
+            {
+              "name": "A2UI_TEXT_CHILD",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2UI_VERSION",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "SITE_SAFE_PROFILE",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/site-safe.generated.ts"
+            }
+          ],
+          "hooks": [],
+          "types": [
+            {
+              "name": "A2uiAction",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiCatalogSchema",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiCatalogTypeSchema",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiElement",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiError",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiErrorCode",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiGuidance",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiHostType",
+              "module": "packages/ai/src/a2ui/core/host-profile.ts"
+            },
+            {
+              "name": "A2uiJson",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiNode",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiProfile",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiProfileChange",
+              "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+            },
+            {
+              "name": "A2uiProfileChangeKind",
+              "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+            },
+            {
+              "name": "A2uiProfileDiff",
+              "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+            },
+            {
+              "name": "A2uiProfileStamp",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiPropSchema",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiPropType",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiPropValue",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiReferenceKind",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiReferenceStatus",
+              "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
+              "name": "A2uiSchemaMeta",
+              "module": "packages/ai/src/a2ui/core/schema.ts"
+            },
+            {
+              "name": "A2uiSiteContext",
+              "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
+              "name": "A2uiSiteProfileOptions",
+              "module": "packages/ai/src/a2ui/core/host-profile.ts"
+            },
+            {
+              "name": "A2uiSlotSchema",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiSurfaceSpec",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiValidateOptions",
+              "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
+              "name": "A2uiValidation",
+              "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
+              "name": "A2uiVersionStep",
+              "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+            }
+          ],
+          "otherExports": [
+            {
+              "name": "a2uiReadableVersionPattern",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "a2uiRequiredStamp",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "a2uiRootTypes",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "a2uiTitleMaxLength",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "buildA2uiProfileSchema",
+              "module": "packages/ai/src/a2ui/core/schema.ts"
+            },
+            {
+              "name": "buildA2uiSurfaceSchema",
+              "module": "packages/ai/src/a2ui/core/schema.ts"
+            },
+            {
+              "name": "completeJson",
+              "module": "packages/ai/src/a2ui/core/complete-json.ts"
+            },
+            {
+              "name": "defineSiteProfile",
+              "module": "packages/ai/src/a2ui/core/host-profile.ts"
+            },
+            {
+              "name": "diffA2uiProfiles",
+              "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+            },
+            {
+              "name": "invalidNodePaths",
+              "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
+              "name": "isA2uiElement",
+              "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
+              "name": "isProfileVersionStepEnough",
+              "module": "packages/ai/src/a2ui/core/profile-diff.ts"
+            },
+            {
+              "name": "parseSurfaceJson",
+              "module": "packages/ai/src/a2ui/core/complete-json.ts"
+            },
+            {
+              "name": "stampProfileVersion",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "validateA2uiSurface",
+              "module": "packages/ai/src/a2ui/core/validate.ts"
+            }
+          ]
+        }
       }
     },
     "@elabs-ai/components-charts": {
@@ -25357,7 +25707,7 @@
               "name": "insetBars",
               "optional": true,
               "type": "boolean",
-              "description": "Keep the first and last column inside the plot: the x range is inset by half a slot, so no column runs over an axis. Default `true` — a point scale centres the end columns ON the plot edges and hangs half of each one outside it (a-3). Pass `false` for that older, overhanging geometry.",
+              "description": "Keep the first and last column inside the plot: the x range is inset by half a slot, or by half the bar group when that is wider (at most a quarter of the plot), so no column runs over an axis. Default `true` — a point scale centres the end columns ON the plot edges and hangs half of each one outside it (a-3). Pass `false` for that older, overhanging geometry.",
               "defaultValue": "true",
               "kind": "boolean"
             },
@@ -28753,7 +29103,7 @@
               "name": "showMarkers",
               "optional": true,
               "type": "boolean",
-              "description": "Render scatter-style circle markers at each data point. Default: false",
+              "description": "Render scatter-style circle markers at each data point. Default: false. At high decoration (`--decoration` 8–10) an unset value lets a chart with two or more series add spaced-out markers, whose shapes tell the series apart without colour. `true` or `false` always wins.",
               "defaultValue": "false",
               "kind": "boolean"
             },
@@ -54348,7 +54698,7 @@
               "name": "delay",
               "optional": true,
               "type": "number",
-              "description": "ms after mount before the hint appears; skipped entirely when the motion gate is closed. Default 800."
+              "description": "ms the hint's corner must stay on screen before the hint appears; 0 when motion is reduced. Default 800."
             }
           ]
         },

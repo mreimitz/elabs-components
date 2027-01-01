@@ -29,7 +29,7 @@ function run(args) {
   });
 }
 
-const A2UI_VERBS = ["catalog", "schema", "validate", "example"];
+const A2UI_VERBS = ["catalog", "schema", "validate", "example", "diff"];
 
 test("manifest.cliVerbs carries all four a2ui verbs", (t) => {
   if (!repoRoot) return t.skip("not inside the monorepo — manifest generation unavailable");

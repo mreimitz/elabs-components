@@ -782,6 +782,7 @@ export const SidebarMenuButton = forwardRef<
 ) {
   const Comp = asChild ? Slot : "button";
   const { isMobile, state } = useSidebar();
+  const [tooltipOpen, setTooltipOpen] = useState(false);
 
   const button = (
     <Comp
@@ -796,17 +797,15 @@ export const SidebarMenuButton = forwardRef<
   );
 
   if (!tooltip) return button;
-  const tooltipProps = typeof tooltip === "string" ? { children: tooltip } : tooltip;
+  const { hidden = state !== "collapsed" || isMobile, ...tooltipProps } =
+    typeof tooltip === "string" ? { children: tooltip } : tooltip;
 
   return (
-    <Tooltip>
+    // Kept closed, not merely invisible: an open tooltip is the topmost dismissable layer, so
+    // a hidden one still swallowed the first Escape meant for the mobile menu's Sheet.
+    <Tooltip open={tooltipOpen && !hidden} onOpenChange={setTooltipOpen}>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent
-        side="right"
-        align="center"
-        hidden={state !== "collapsed" || isMobile}
-        {...tooltipProps}
-      />
+      <TooltipContent side="right" align="center" {...tooltipProps} />
     </Tooltip>
   );
 });
