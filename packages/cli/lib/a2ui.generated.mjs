@@ -770,16 +770,26 @@ function propSchema(p) {
       return base;
   }
 }
-function nodeOf(accepts, catalog, maxLength) {
+var refusesParent = (type, parent, catalog) => catalog[type]?.parents?.includes(parent) === false;
+function nodeOf(accepts, catalog, parent, maxLength) {
   const alternatives = accepts.flatMap((t) => {
     if (t === A2UI_TEXT_CHILD)
       return [{ type: "string", ...(maxLength !== void 0 ? { maxLength } : {}) }];
-    return Object.hasOwn(catalog, t) ? [{ $ref: `#/$defs/${t}` }] : [];
+    if (!Object.hasOwn(catalog, t)) return [];
+    if (parent !== void 0 && refusesParent(t, parent, catalog)) return [];
+    return [{ $ref: `#/$defs/${t}` }];
   });
   return alternatives.length ? { anyOf: alternatives } : { not: {} };
 }
-function slotSchema(slot, catalog) {
-  const one = nodeOf(slot.accepts, catalog, slot.maxLength);
+function childSchema(parent, { childTypes }, catalog) {
+  if (childTypes) return nodeOf(childTypes, catalog, parent);
+  const types = Object.keys(catalog).sort();
+  return types.some((t) => refusesParent(t, parent, catalog))
+    ? nodeOf([A2UI_TEXT_CHILD, ...types], catalog, parent)
+    : { $ref: "#/$defs/node" };
+}
+function slotSchema(slot, parent, catalog) {
+  const one = nodeOf(slot.accepts, catalog, parent, slot.maxLength);
   return {
     ...(slot.description ? { description: slot.description } : {}),
     anyOf: [
@@ -807,7 +817,7 @@ function elementSchema(type, entry, catalog) {
       type: "object",
       properties: Object.fromEntries([
         ...Object.entries(props).map(([n, p]) => [n, propSchema(p)]),
-        ...Object.entries(slots).map(([n, s]) => [n, slotSchema(s, catalog)]),
+        ...Object.entries(slots).map(([n, s]) => [n, slotSchema(s, type, catalog)]),
       ]),
       ...(required.length ? { required } : {}),
       additionalProperties: false,
@@ -823,7 +833,7 @@ function elementSchema(type, entry, catalog) {
   if (entry.children) {
     properties.children = {
       type: "array",
-      items: entry.childTypes ? nodeOf(entry.childTypes, catalog) : { $ref: "#/$defs/node" },
+      items: childSchema(type, entry, catalog),
     };
   }
   return {
@@ -834,11 +844,12 @@ function elementSchema(type, entry, catalog) {
     additionalProperties: false,
   };
 }
-function buildA2uiProfileSchema({ profile, profileVersion, components }) {
+function buildA2uiProfileSchema({ profile, profileVersion, components }, meta = {}) {
   return buildA2uiSurfaceSchema(components, {
     id: A2UI_SURFACE_SCHEMA_ID.replace("a2ui-surface.v1", `a2ui-surface.${profile}.v1`),
     title: `A2UI surface v1, ${profile} profile ${profileVersion} (brand-ui)`,
     description: `A stored page as data, under the ${profile} profile: every type, prop, slot and parent is listed, and nothing else is accepted.`,
+    ...meta,
   });
 }
 function buildA2uiSurfaceSchema(catalog, meta = {}) {

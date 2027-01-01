@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T05:51:04.040Z",
+  "generatedAt": "2027-01-01T06:04:13.964Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -4735,6 +4735,10 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
+          "name": "A2uiHostType",
+          "module": "packages/ai/src/a2ui/core/host-profile.ts"
+        },
+        {
           "name": "A2uiJson",
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
@@ -4777,6 +4781,10 @@
         {
           "name": "A2uiSiteContext",
           "module": "packages/ai/src/a2ui/core/validate.ts"
+        },
+        {
+          "name": "A2uiSiteProfileOptions",
+          "module": "packages/ai/src/a2ui/core/host-profile.ts"
         },
         {
           "name": "A2uiSlotSchema",
@@ -6939,6 +6947,10 @@
         {
           "name": "defineA2uiType",
           "module": "packages/ai/src/a2ui/ui-catalog.tsx"
+        },
+        {
+          "name": "defineSiteProfile",
+          "module": "packages/ai/src/a2ui/core/host-profile.ts"
         },
         {
           "name": "diffRowVariants",
@@ -15197,6 +15209,10 @@
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
+              "name": "A2uiHostType",
+              "module": "packages/ai/src/a2ui/core/host-profile.ts"
+            },
+            {
               "name": "A2uiJson",
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
@@ -15239,6 +15255,10 @@
             {
               "name": "A2uiSiteContext",
               "module": "packages/ai/src/a2ui/core/validate.ts"
+            },
+            {
+              "name": "A2uiSiteProfileOptions",
+              "module": "packages/ai/src/a2ui/core/host-profile.ts"
             },
             {
               "name": "A2uiSlotSchema",
@@ -15285,6 +15305,10 @@
             {
               "name": "completeJson",
               "module": "packages/ai/src/a2ui/core/complete-json.ts"
+            },
+            {
+              "name": "defineSiteProfile",
+              "module": "packages/ai/src/a2ui/core/host-profile.ts"
             },
             {
               "name": "invalidNodePaths",
