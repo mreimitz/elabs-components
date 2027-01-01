@@ -12597,6 +12597,16 @@
         "description": "One shared scale: value labels paint on the first column only."
       },
       {
+        "id": "charts-chartmultiples--stacked-area-multiples",
+        "name": "Stacked Area Multiples",
+        "description": "Stacked areas: the shared scale fits the tallest stack, not the largest single series."
+      },
+      {
+        "id": "charts-chartmultiples--stacked-to-full-multiples",
+        "name": "Stacked To Full Multiples",
+        "description": "`offset=\"expand\"` in panels: every panel reads each band's share, 0 to 100%."
+      },
+      {
         "id": "charts-chartmultiples--sorted-with-baseline-multiples",
         "name": "Sorted With Baseline Multiples",
         "description": "Sorted by % change, with the all-chip average repeated muted behind every panel."
@@ -19420,6 +19430,11 @@
         "id": "charts-linechart--default",
         "name": "Default",
         "description": ""
+      },
+      {
+        "id": "charts-linechart--zoom-keeps-the-value-axis",
+        "name": "Zoom Keeps The Value Axis",
+        "description": "Zooming (pinch, Ctrl + wheel, `+` and `0`) moves the x axis only. The value axis keeps the range of all rows, so no pan can push the line off the plot."
       },
       {
         "id": "charts-linechart--with-reference-line",
