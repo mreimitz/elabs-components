@@ -3502,6 +3502,10 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       parents: [],
       idMaxLength: 128,
       titleMaxLength: 200,
+      stamp: {
+        profile: "site-safe",
+        profileVersion: "1.0.0",
+      },
       events: {},
       guidance: {
         use: "The root of every stored page.",

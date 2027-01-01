@@ -15,6 +15,15 @@ function a2uiTitleMaxLength(catalog) {
   const limits = (a2uiRootTypes(catalog) ?? []).flatMap((t) => catalog[t]?.titleMaxLength ?? []);
   return limits.length ? Math.min(...limits) : void 0;
 }
+function a2uiRequiredStamp(catalog) {
+  return (a2uiRootTypes(catalog) ?? []).flatMap((t) => catalog[t]?.stamp ?? [])[0];
+}
+var VERSION_PART = "(?:0|[1-9][0-9]*)";
+var A2UI_PROFILE_VERSION_PATTERN = `^${VERSION_PART}\\.${VERSION_PART}\\.${VERSION_PART}$`;
+function a2uiReadableVersionPattern(version) {
+  const majors = Array.from({ length: Number(version.split(".")[0]) + 1 }, (_, major) => major);
+  return `^(?:${majors.join("|")})\\.${VERSION_PART}\\.${VERSION_PART}$`;
+}
 var A2UI_COMMON_PROPS = {
   id: { type: "string" },
   title: { type: "string" },
@@ -73,7 +82,7 @@ var ELEMENT_KEYS = /* @__PURE__ */ new Set(["type", "id", "props", "children", "
 function own(table, key) {
   return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : void 0;
 }
-var ENVELOPE_KEYS = /* @__PURE__ */ new Set(["a2ui", "title", "root"]);
+var ENVELOPE_KEYS = /* @__PURE__ */ new Set(["a2ui", "profile", "profileVersion", "title", "root"]);
 function show(value) {
   try {
     return JSON.stringify(value);
@@ -105,18 +114,20 @@ function warnDeprecated(name, schema, path, warn) {
     message: `"${name}" is deprecated${note ? ` \u2014 ${note}` : ""}`,
   });
 }
-function tryAlternative(value, alt, path, catalog, up) {
+function tryAlternative(value, alt, path, outer, up) {
   const errors = [];
   const warnings = [];
+  const found = { ids: [], refs: [] };
   const sink = {
+    ...outer,
+    found,
     report: (e) => errors.push({ ...e, node: "" }),
     warn: (e) => warnings.push({ ...e, node: "" }),
     errors,
     warnings,
-    catalog,
   };
   checkValue(value, alt, path, sink, up);
-  return { alt, errors, warnings };
+  return { alt, found, errors, warnings };
 }
 function tagMismatch(value, alt) {
   if (!isRecord(value) || !alt.properties) return false;
@@ -160,9 +171,16 @@ function noMatchErrors(value, alternatives, trials, path) {
       : { ...e, message: `not accepted here \u2014 ${expected}` },
   );
 }
+function namedPage(schemas, values) {
+  const name = Object.keys(schemas).find((key) => schemas[key]?.refersTo === "page");
+  return name === void 0 ? void 0 : own(values, name);
+}
 function checkValue(value, schema, path, sink, up) {
-  const { report, warn, errors, warnings, catalog } = sink;
+  const { report, warn, errors, warnings, catalog, found } = sink;
   if (tooDeep(value, up, path, report)) return;
+  if (schema.refersTo && typeof value === "string") {
+    found.refs.push({ kind: schema.refersTo, value, page: sink.page, path, node: sink.node });
+  }
   if (schema.enum) {
     if (!schema.enum.includes(value)) {
       report({
@@ -177,7 +195,7 @@ function checkValue(value, schema, path, sink, up) {
     const tagged = schema.anyOf.filter((alt) => !tagMismatch(value, alt));
     const trials = [];
     for (const alt of tagged) {
-      const trial = tryAlternative(value, alt, path, catalog, up);
+      const trial = tryAlternative(value, alt, path, sink, up);
       trials.push(trial);
       if (trial.errors.length) continue;
       if (alt.deprecated) warnDeprecated(path.slice(path.lastIndexOf(".") + 1), alt, path, warn);
@@ -185,6 +203,8 @@ function checkValue(value, schema, path, sink, up) {
         if (w.node) warnings.push(w);
         else warn(w);
       }
+      for (const id of trial.found.ids) found.ids.push(id);
+      for (const ref of trial.found.refs) found.refs.push(ref);
       return;
     }
     for (const e of noMatchErrors(value, schema.anyOf, trials, path)) {
@@ -255,15 +275,16 @@ function checkValue(value, schema, path, sink, up) {
       }
       const { properties, additionalProperties } = schema;
       if (!properties && !additionalProperties) break;
+      const fields = { ...sink, page: namedPage(properties ?? {}, value) };
       for (const [key, item] of Object.entries(value)) {
         if (item === void 0) continue;
         const sub = own(properties ?? {}, key);
         const keyPath = `${path}.${key}`;
         if (sub) {
           if (sub.deprecated) warnDeprecated(key, sub, keyPath, warn);
-          checkValue(item, sub, keyPath, sink, below(value, up));
+          checkValue(item, sub, keyPath, fields, below(value, up));
         } else if (additionalProperties) {
-          checkValue(item, additionalProperties, keyPath, sink, below(value, up));
+          checkValue(item, additionalProperties, keyPath, fields, below(value, up));
         } else {
           report({
             path: keyPath,
@@ -289,7 +310,8 @@ function checkValue(value, schema, path, sink, up) {
       items.forEach((item, i) => {
         const p = Array.isArray(value) ? `${path}[${i}]` : path;
         if (typeof item === "string" || typeof item === "number") return;
-        if (isA2uiElement(item)) return checkNode(item, p, errors, warnings, catalog, around);
+        if (isA2uiElement(item))
+          return checkNode(item, p, errors, warnings, catalog, found, around);
         report({
           path: p,
           code: "invalid-value",
@@ -328,7 +350,7 @@ function checkPlace(type, { parent, accepts, slot }, path, catalog, report) {
   });
 }
 function checkSlot(value, slot, path, place, sink, up) {
-  const { report, errors, warnings, catalog } = sink;
+  const { report, errors, warnings, catalog, found } = sink;
   const items = Array.isArray(value) ? value : [value];
   if (slot.max !== void 0 && items.length > slot.max) {
     report({
@@ -344,12 +366,13 @@ function checkSlot(value, slot, path, place, sink, up) {
       errors,
       warnings,
       catalog,
+      found,
       up,
       place,
     ),
   );
 }
-function checkNode(node, path, errors, warnings, catalog, up, place) {
+function checkNode(node, path, errors, warnings, catalog, found, up, place) {
   const report = (e) => errors.push({ ...e, node: path });
   const warn = (e) => warnings.push({ ...e, node: path });
   if (typeof node === "string") {
@@ -368,6 +391,7 @@ function checkNode(node, path, errors, warnings, catalog, up, place) {
     });
     return;
   }
+  if (typeof node.id === "string") found.ids.push({ id: node.id, path: `${path}.id`, node: path });
   const entry = own(catalog, node.type);
   if (!entry) {
     report({
@@ -409,6 +433,8 @@ function checkNode(node, path, errors, warnings, catalog, up, place) {
       }
     }
     if (props) {
+      const page = namedPage(entry.props, props);
+      const sink = { report, warn, errors, warnings, catalog, node: path, found, page };
       for (const [name, value] of Object.entries(props)) {
         const slot = own(slots, name);
         if (slot) {
@@ -418,7 +444,7 @@ function checkNode(node, path, errors, warnings, catalog, up, place) {
             slot,
             `${path}.props.${name}`,
             { parent: node.type, accepts: slot.accepts, slot: name, maxLength: slot.maxLength },
-            { report, warn, errors, warnings, catalog },
+            sink,
             inside,
           );
           continue;
@@ -433,7 +459,6 @@ function checkNode(node, path, errors, warnings, catalog, up, place) {
           continue;
         }
         if (schema.deprecated) warnDeprecated(name, schema, `${path}.props.${name}`, warn);
-        const sink = { report, warn, errors, warnings, catalog };
         checkValue(value, schema, `${path}.props.${name}`, sink, inside);
       }
     }
@@ -453,7 +478,7 @@ function checkNode(node, path, errors, warnings, catalog, up, place) {
       });
     } else {
       node.children.forEach((child, i) =>
-        checkNode(child, `${path}.children[${i}]`, errors, warnings, catalog, inside, {
+        checkNode(child, `${path}.children[${i}]`, errors, warnings, catalog, found, inside, {
           parent: node.type,
           accepts: entry.childTypes,
         }),
@@ -478,7 +503,76 @@ function checkNode(node, path, errors, warnings, catalog, up, place) {
     }
   }
 }
-function validateA2uiSurface(input, catalog) {
+function checkIds({ ids }, errors) {
+  const first = /* @__PURE__ */ new Map();
+  for (const { id, path, node } of ids) {
+    const before = first.get(id);
+    if (before === void 0) {
+      first.set(id, node);
+      continue;
+    }
+    const message = `${show(id)} is already the id of ${before}`;
+    errors.push({ path, node, code: "duplicate-id", message });
+  }
+}
+function checkReferences({ ids, refs }, context, errors) {
+  const refused = new Set(errors.map((e) => e.path));
+  const pages = new Map(context.pages.map((page) => [page.id, page]));
+  const here = new Set(ids.map(({ id }) => id));
+  for (const { kind, value, page, path, node } of refs) {
+    if (refused.has(path)) continue;
+    const name = show(value);
+    const missing = (message) => errors.push({ path, node, code: `unknown-${kind}`, message });
+    if (kind === "page") {
+      if (!pages.has(value)) missing(`the site has no page ${name}`);
+    } else if (kind === "asset") {
+      if (!own(context.assets, value)) missing(`there is no asset ${name}`);
+    } else if (page === void 0 || page === context.currentPage) {
+      if (!here.has(value)) missing(`no element on this page has the id ${name}`);
+    } else {
+      const target = typeof page === "string" ? pages.get(page) : void 0;
+      if (target && !target.anchors.includes(value))
+        missing(`page ${show(page)} has no anchor ${name}`);
+    }
+  }
+}
+function checkStamp(input, wanted, report) {
+  for (const key of ["profile", "profileVersion"]) {
+    if (input[key] !== void 0) continue;
+    report({
+      path: key,
+      code: "missing-stamp",
+      message: `"${key}" is required: a stored tree names the rules it was written against ("profile": "${wanted.profile}", "profileVersion": "${wanted.profileVersion}"; \`stampProfileVersion\` adds both)`,
+    });
+  }
+  const { profile, profileVersion: version } = input;
+  if (profile !== void 0 && profile !== wanted.profile) {
+    report({
+      path: "profile",
+      code: "wrong-profile",
+      message: `expected "profile": "${wanted.profile}"; got ${show(profile)}`,
+    });
+    return;
+  }
+  if (version === void 0) return;
+  if (typeof version !== "string" || !new RegExp(A2UI_PROFILE_VERSION_PATTERN).test(version)) {
+    report({
+      path: "profileVersion",
+      code: "invalid-value",
+      message: `expected a version such as "${wanted.profileVersion}" (MAJOR.MINOR.PATCH); got ${show(version)}`,
+    });
+  } else if (!new RegExp(a2uiReadableVersionPattern(wanted.profileVersion)).test(version)) {
+    report({
+      path: "profileVersion",
+      code: "unsupported-version",
+      message: `the tree was written against ${wanted.profile} ${version}, a newer major version than this library knows (${wanted.profileVersion}); update the library`,
+    });
+  }
+}
+function validateA2uiSurface(input, catalog, { context } = {}) {
+  const roots = a2uiRootTypes(catalog);
+  const status = (ran) => (context || roots ? { references: ran ? "checked" : "not-run" } : {});
+  const found = { ids: [], refs: [] };
   const errors = [];
   const warnings = [];
   const report = (e) => errors.push({ ...e, node: "root" });
@@ -495,6 +589,7 @@ function validateA2uiSurface(input, catalog) {
         },
       ],
       warnings: [],
+      ...status(false),
     };
   }
   if (input.a2ui !== A2UI_VERSION) {
@@ -509,7 +604,8 @@ function validateA2uiSurface(input, catalog) {
   } else if (input.title !== void 0) {
     checkLength(input.title, a2uiTitleMaxLength(catalog), "title", report);
   }
-  const roots = a2uiRootTypes(catalog);
+  const stamp = a2uiRequiredStamp(catalog);
+  if (stamp) checkStamp(input, stamp, report);
   if (roots) {
     for (const key of Object.keys(input)) {
       if (ENVELOPE_KEYS.has(key)) continue;
@@ -534,12 +630,15 @@ function validateA2uiSurface(input, catalog) {
           : "this catalog has no root type, so it accepts no surface",
       });
     }
-    checkNode(input.root, "root", errors, warnings, catalog);
+    checkNode(input.root, "root", errors, warnings, catalog, found);
   }
+  if (roots) checkIds(found, errors);
+  if (context) checkReferences(found, context, errors);
+  const references = status(Boolean(context));
   const spec = input;
   return errors.length
-    ? { ok: false, spec, errors, warnings }
-    : { ok: true, spec, errors: [], warnings };
+    ? { ok: false, spec, errors, warnings, ...references }
+    : { ok: true, spec, errors: [], warnings, ...references };
 }
 function invalidNodePaths(errors) {
   return new Set(errors.map((e) => e.node));
@@ -746,6 +845,7 @@ function buildA2uiSurfaceSchema(catalog, meta = {}) {
   const types = Object.keys(catalog).sort();
   const roots = a2uiRootTypes(catalog);
   const titleMaxLength = a2uiTitleMaxLength(catalog);
+  const stamp = a2uiRequiredStamp(catalog);
   return {
     $schema: "https://json-schema.org/draft/2020-12/schema",
     $id: meta.id ?? A2UI_SURFACE_SCHEMA_ID,
@@ -756,6 +856,18 @@ function buildA2uiSurfaceSchema(catalog, meta = {}) {
     type: "object",
     properties: {
       a2ui: { const: A2UI_VERSION },
+      profile: {
+        ...(stamp ? { const: stamp.profile } : {}),
+        description: "The profile the tree was written against.",
+      },
+      profileVersion: {
+        ...(stamp
+          ? { type: "string", pattern: a2uiReadableVersionPattern(stamp.profileVersion) }
+          : {}),
+        description: stamp
+          ? `The version of the profile's rules, MAJOR.MINOR.PATCH. Write "${stamp.profileVersion}"; a newer major version is refused.`
+          : "The version of that profile's rules, MAJOR.MINOR.PATCH.",
+      },
       title: {
         type: "string",
         description: "Accessible name of the surface region.",
@@ -763,8 +875,10 @@ function buildA2uiSurfaceSchema(catalog, meta = {}) {
       },
       root: roots ? nodeOf(roots.sort(), catalog) : { $ref: "#/$defs/node" },
     },
-    required: ["a2ui", "root"],
-    additionalProperties: false,
+    required: ["a2ui", ...(stamp ? ["profile", "profileVersion"] : []), "root"],
+    // Closed for a catalog that declares its roots; otherwise the validator ignores unknown
+    // keys of the envelope, and so does the schema.
+    ...(roots ? { additionalProperties: false } : {}),
     $defs: {
       action: {
         type: "object",
@@ -4282,6 +4396,10 @@ var SITE_SAFE_PROFILE = {
       parents: [],
       idMaxLength: 128,
       titleMaxLength: 200,
+      stamp: {
+        profile: "site-safe",
+        profileVersion: "1.0.0",
+      },
       events: {},
       guidance: {
         use: "The root of every stored page.",
