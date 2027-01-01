@@ -19,12 +19,12 @@ import { act, cleanup, render } from "@testing-library/react";
 import { Activity, StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AutoChart } from "../auto-chart";
-import { STILL_ELEMENTS, STILL_SPECS } from "../test/still-fixtures";
+import { STILL_ELEMENTS, STILL_SPECS } from "../auto-chart/still-charts.fixtures";
 import { ChartParentSize } from "./chart-parent-size";
 import { FunnelChart } from "./funnel-chart";
 import { CHART_RESIZE_DEBOUNCE_MS, ChartResizeObserver, useLayoutMeasure } from "./layout-size";
 import { NetworkChart } from "./network/network-chart";
-import { StaticChartPreviewProvider } from "./static-chart-preview-context";
+import { StaticChartPreviewProvider } from "./static-chart-preview-provider";
 
 // ── The layout box every element reports (jsdom lays nothing out) ───────────
 const box = { width: 600, height: 300 };

@@ -8,7 +8,7 @@ import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { StaticChartPreviewProvider } from "../charts";
-import { STILL_ELEMENTS, STILL_SPECS } from "../test/still-fixtures";
+import { STILL_ELEMENTS, STILL_SPECS } from "./still-charts.fixtures";
 import { AutoChart } from "./auto-chart";
 import { CHART_TYPES } from "./infer-chart-type";
 
