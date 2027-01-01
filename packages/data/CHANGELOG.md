@@ -1,5 +1,23 @@
 # @elabs-ai/components-data
 
+## 6.3.0
+
+### Patch Changes
+
+- Updated dependencies [481210a]
+- Updated dependencies [46d4da4]
+- Updated dependencies [2e243d4]
+- Updated dependencies [36528af]
+- Updated dependencies [98d3ba9]
+- Updated dependencies [3214045]
+- Updated dependencies [9ca43dc]
+- Updated dependencies [cc349cd]
+- Updated dependencies [8469dcd]
+- Updated dependencies [2ede10b]
+  - @elabs-ai/components-ui@6.3.0
+  - @elabs-ai/components-tokens@6.3.0
+  - @elabs-ai/components-icons@6.3.0
+
 ## 6.2.0
 
 ### Patch Changes
