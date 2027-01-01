@@ -159,6 +159,9 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   "ui.tableOfContents.title": "On this page",
   // Timeline (plain variant): sr-only suffix on the current step's title.
   "ui.timeline.current": "(current)",
+  // AppShell's narrow-width navigation drawer: its trigger and its dialog name.
+  "ui.appShell.openNavigation": "Open navigation",
+  "ui.appShell.navigation": "Navigation",
   // Sidebar's mobile Sheet title (sr-only header — the sheet itself has no
   // visible chrome, so this is only ever read by assistive tech).
   "ui.sidebar.title": "Sidebar",

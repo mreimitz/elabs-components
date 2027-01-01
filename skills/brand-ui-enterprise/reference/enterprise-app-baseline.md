@@ -128,6 +128,7 @@ import "@elabs-ai/components-tokens/styles.css";
   <SidebarProvider>                             // 0  — shell state (collapse)
     {/* AI workspaces only: wrap in <ContextPanelProvider> from @elabs-ai/components-ai (1e) */}
       <AppShell sidebar={<AppSidebar header={<BrandLogo/>} …/>}  // 0 + 1a
+                mobileNav={<SidebarTrigger/>}   // opens the AppSidebar drawer on phones
                 topNav={<TopNav end={<>…ThemeSwitcher…SettingsTrigger…</>}/>}>
         {/* routed page content */}
       </AppShell>

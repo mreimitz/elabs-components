@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T15:13:02.317Z",
+  "generatedAt": "2027-01-01T15:29:52.757Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -56582,7 +56582,13 @@
               "name": "sidebar",
               "optional": true,
               "type": "ReactNode",
-              "description": "Persistent left navigation (often a <Sidebar />). Not rendered when `navigation=\"topbar\"` — put the primary navigation in `topBar`/`topNav` instead."
+              "description": "Persistent left navigation (often a <Sidebar />). Not rendered when `navigation=\"topbar\"` — put the primary navigation in `topBar`/`topNav` instead. Below `md` it moves into a drawer — see `mobileNav`."
+            },
+            {
+              "name": "mobileNav",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "The way to the navigation below `md`, where the `sidebar` column is hidden. It sits at the start of the top bar row. - Omitted (default): a menu button that opens `sidebar` in a drawer. Nothing is added when `sidebar` holds a `<Sidebar>` that already brings its own drawer; give that one a `<SidebarTrigger>`. - A node: rendered instead of that button, e.g. `<SidebarTrigger />`. - `null`: nothing. Use it when your own top bar already opens the navigation."
             },
             {
               "name": "topNav",
