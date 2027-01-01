@@ -30,7 +30,8 @@
  * - `"month"` — `Jan '24`.
  * - `"day"` — `3 Mar`.
  * - `"weekday"` — `Mon, 3 Mar`.
- * - `"hour"` — `14:00`.
+ * - `"hour"` — `14:00`; a day's first tick reads `3 Mar` instead of `00:00`
+ *   (added by `makeDateFmtForPreset`, #516).
  * - `"minute"` — `14:32`.
  */
 export type DateFormatPreset =

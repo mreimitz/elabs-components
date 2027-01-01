@@ -100,7 +100,7 @@ Per-package peers worth knowing:
 | `@elabs-ai/components-ai`       | `@xyflow/react` if you render the agent canvas (required); **three more peers are optional** — `ai`, `mermaid`, `@rive-app/react-webgl2` — install only what you render (see §6)      |
 | `@elabs-ai/components-terminal` | `@xterm/xterm` + `@xterm/addon-fit` are **optional**, and only `InteractiveTerminal` needs them; the read-only `Terminal` has no peers at all (see §6)                                |
 | `@elabs-ai/components-flow`     | `@xyflow/react` (a context singleton — install it yourself); also import `@xyflow/react/dist/style.css` once                                                                          |
-| `@elabs-ai/components-editor`   | `monaco-editor` (owns `globalThis.MonacoEnvironment`); import `@elabs-ai/components-editor/monaco-environment` once (Vite)                                                            |
+| `@elabs-ai/components-editor`   | `monaco-editor` (owns `globalThis.MonacoEnvironment`); import `@elabs-ai/components-editor/monaco-environment` once (Vite) or `…/monaco-environment-url` (Next.js, webpack)           |
 | `@elabs-ai/components-viewer`   | **optional** parser peers, one per format — install only what you need (see §6). Install none and every format still builds; unsupported ones show a panel naming the missing package |
 | everything else                 | `@elabs-ai/components-tokens` + `@elabs-ai/components-ui` (already in your deps)                                                                                                      |
 
@@ -410,8 +410,11 @@ const overrides = deriveTheme({ primary: tenant.brandColor }); // e.g. "oklch(0.
 - **`@elabs-ai/components-flow`** — `import "@xyflow/react/dist/style.css"` once.
 - **`@elabs-ai/components-editor`** — `import "@elabs-ai/components-editor/monaco-environment"`
   once at the app entry to enable Monaco's language workers (completions,
-  diagnostics). Vite-only; other bundlers wire `self.MonacoEnvironment.getWorker`
-  themselves. Without it the editor still renders and highlights.
+  diagnostics). That one is Vite-only; in Next.js (Turbopack or webpack) import
+  `@elabs-ai/components-editor/monaco-environment-url` instead, in the client module
+  that loads the editor. Other bundlers wire `self.MonacoEnvironment.getWorker`
+  themselves. Without it the editor still renders and highlights, but Monaco runs its
+  worker code on the main thread.
   Subpaths: `…/markdown` (the authoring + preview suite), `…/markdown/parse` and
   `…/markdown/frontmatter` (pure, Monaco-free, server-safe).
   You do **not** import the editor's CSS — the bundles import their own.

@@ -39,7 +39,7 @@ import { ThemeProvider } from "@elabs-ai/components-tokens";
 ## This package specifically
 
 - `monaco-editor` is a peer — it owns `globalThis.MonacoEnvironment`, so two copies break it.
-- Import `.../monaco-environment` once at your app entry to enable language workers (Vite-only).
+- Import `.../monaco-environment` once at your app entry to enable language workers (Vite; in Next.js or webpack import `.../monaco-environment-url`).
 - `./markdown/parse` and `./markdown/frontmatter` are pure, Monaco-free and server-safe.
 
 ## What's in it
@@ -125,8 +125,10 @@ import "@elabs-ai/components-editor/monaco-environment";
 ```
 
 Without it the editor still renders and highlights, but completions/diagnostics
-are unavailable. `?worker` is a Vite-only transform — non-Vite bundlers must set
-`self.MonacoEnvironment.getWorker(Url)` themselves.
+are unavailable, and Monaco runs its worker code on the main thread. `?worker` is a
+Vite-only transform: Next.js (Turbopack or webpack) apps import
+`@elabs-ai/components-editor/monaco-environment-url` instead, in the client module that
+loads the editor. Any other bundler sets `self.MonacoEnvironment.getWorker(Url)` itself.
 
 ## Usage
 

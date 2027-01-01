@@ -263,7 +263,6 @@ type MarkContext = Pick<
   | "barXAccessor"
   | "orientation"
   | "stacked"
-  | "stackOffsets"
   | "stackExtents"
   | "barCrossInset"
 >;
@@ -284,8 +283,8 @@ function rowCategory(
 }
 
 /**
- * Bar rects, the arithmetic `Bar` draws with: extents layout, cumulative
- * stack, or grouped slots split evenly across the band (a `Bar groupGap` is
+ * Bar rects, the arithmetic `Bar` draws with: a stack's extents, or
+ * grouped slots split evenly across the band (a `Bar groupGap` is
  * ignored — it only narrows the gaps a hit-test cannot see anyway).
  */
 export function barMarksFromContext(chart: MarkContext, field: string): ChartMarkGeometry[] {
@@ -308,14 +307,7 @@ export function barMarksFromContext(chart: MarkContext, field: string): ChartMar
         ? chart.yScale
         : (chart.yScales[normalizeYAxisId(line.yAxisId)] ?? chart.yScale);
       const extent = chart.stackExtents?.get(index)?.get(line.dataKey);
-      let lo = 0;
-      let hi = value;
-      if (extent) {
-        [lo, hi] = extent;
-      } else if (chart.stacked && chart.stackOffsets) {
-        lo = chart.stackOffsets.get(index)?.get(line.dataKey) ?? 0;
-        hi = lo + value;
-      }
+      const [lo, hi] = extent ?? [0, value];
       const a = scale(lo) ?? 0;
       const b = scale(hi) ?? 0;
       const valueStart = Math.min(a, b);

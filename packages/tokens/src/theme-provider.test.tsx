@@ -942,3 +942,51 @@ describe("ThemeProvider transition hook (RM-091)", () => {
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
   });
 });
+
+describe("ThemeProvider — blocked storage", () => {
+  /** A sandboxed frame, or a browser with site data blocked. */
+  function blockStorage() {
+    const blocked = () => {
+      throw new DOMException("The operation is insecure.", "SecurityError");
+    };
+    vi.spyOn(window, "localStorage", "get").mockReturnValue({
+      getItem: blocked,
+      setItem: blocked,
+      removeItem: blocked,
+      clear: blocked,
+      key: blocked,
+      length: 0,
+    } as Storage);
+  }
+
+  it("mounts the tree and applies every setting when storage throws", () => {
+    blockStorage();
+    let api: ReturnType<typeof useTheme> | undefined;
+    function Probe() {
+      api = useTheme();
+      return <p>mounted</p>;
+    }
+
+    act(() =>
+      root.render(
+        <ThemeProvider defaultTheme="light">
+          <Probe />
+        </ThemeProvider>,
+      ),
+    );
+    expect(container.textContent).toBe("mounted");
+
+    act(() => api?.setTheme("dark"));
+    act(() => api?.setMotionPreference("reduced"));
+    act(() => api?.setDecoration(3));
+    act(() => api?.setDensity("compact"));
+    act(() => api?.setRegister(api.register));
+    // The removing branches: back to "follow the theme" / the default density.
+    act(() => api?.setDecoration(null));
+    act(() => api?.setDensity("comfortable"));
+
+    expect(api?.theme).toBe("dark");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    expect(api?.motionPreference).toBe("reduced");
+  });
+});

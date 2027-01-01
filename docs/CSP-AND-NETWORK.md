@@ -359,8 +359,11 @@ The tempting fix is to add `'allow-duplicates'` to the `trusted-types` directive
 real relaxation for a bug that is not yours. Monaco checks
 `MonacoEnvironment.createTrustedTypesPolicy` before falling back to
 `trustedTypes.createPolicy`, so the fix is a memoizing hook.
-`@elabs-ai/components-editor/monaco-environment` installs one — if you
-wire `MonacoEnvironment` yourself, cache by policy name:
+`@elabs-ai/components-editor/monaco-environment` and `…/monaco-environment-url` install
+one. Either must have evaluated **before** `monaco-editor` is imported: Monaco creates
+these policies while its modules evaluate, so a hook set later (or in parallel with a
+lazy editor import) misses them. Worker startup itself is not affected by that order.
+If you wire `MonacoEnvironment` yourself, cache by policy name:
 
 ```ts
 const cache = new Map();

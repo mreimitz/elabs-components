@@ -1,4 +1,4 @@
-import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { act, cleanup, render, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("maplibre-gl", async () => {
@@ -8,7 +8,13 @@ vi.mock("maplibre-gl", async () => {
 
 import { MockMap, MockMarker, MockPopup, resetMaplibreMock } from "../test-utils/maplibre-mock";
 import { MapCanvas } from "../map-canvas";
-import { MapMarker, MapMarkerContent, MapMarkerLabel, MapMarkerTooltip } from "./map-marker";
+import {
+  MapMarker,
+  MapMarkerContent,
+  MapMarkerLabel,
+  MapMarkerPopup,
+  MapMarkerTooltip,
+} from "./map-marker";
 
 afterEach(() => {
   cleanup();
@@ -457,5 +463,30 @@ describe("MapMarker — a label stays inside the map box (c-7, c-8)", () => {
     );
     await waitFor(() => expect(MockMarker.instances).toHaveLength(1));
     expect(MockMarker.instances[0]!.element.classList.contains("focus-ring")).toBe(true);
+  });
+});
+
+describe("MapMarker — 24 px targets (RM-223)", () => {
+  it("gives the 16 px default dot and the popup close button a 24 px hit area", async () => {
+    render(
+      <MapCanvas>
+        <MapMarker longitude={0} latitude={0}>
+          <MapMarkerContent />
+          <MapMarkerPopup closeButton>Berlin</MapMarkerPopup>
+        </MapMarker>
+      </MapCanvas>,
+    );
+    await waitFor(() => expect(MockPopup.instances[0]?.content).toBeTruthy());
+    const dot = await waitFor(() => {
+      const el = MockMarker.instances[0]!.element.querySelector(".bg-primary");
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    expect(dot).toHaveClass("size-4", "after:-inset-1.5");
+    const button = await waitFor(() =>
+      within(MockPopup.instances[0]!.content!).getByRole("button"),
+    );
+    expect(button).toHaveAccessibleName("Close popup");
+    expect(button).toHaveClass("size-5", "after:-inset-0.5");
   });
 });

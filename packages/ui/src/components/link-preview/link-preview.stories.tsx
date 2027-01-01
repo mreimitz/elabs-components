@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { Button } from "../button";
 import { LinkPreviewCard } from "./link-preview";
 
@@ -247,16 +247,34 @@ const playActions: Story["play"] = async ({ canvasElement }) => {
     await expect(hitTest(element)).toBe(link);
   }
 
+  // The gap between two actions is part of the card, so it opens the link.
+  const left = preview.getBoundingClientRect();
+  const right = open.getBoundingClientRect();
+  await expect(right.left).toBeGreaterThan(left.right);
+  await expect(
+    document.elementFromPoint((left.right + right.left) / 2, left.top + left.height / 2),
+  ).toBe(link);
+
+  // A disabled action still takes its own clicks instead of passing them to the link.
+  preview.setAttribute("disabled", "");
+  await expect(preview.contains(hitTest(preview))).toBe(true);
+  preview.removeAttribute("disabled");
+
   // Tab order: title link, then the actions. Enter and Space work on each.
+  // The card shows its focus ring for the title link only.
+  const card = canvasElement.querySelector('[data-slot="link-preview-card"]')!;
+  const cardHasRing = () => getComputedStyle(card).boxShadow.includes("0px 0px 0px 2px");
   (document.activeElement as HTMLElement | null)?.blur();
   await userEvent.tab();
   await expect(link).toHaveFocus();
+  await waitFor(() => expect(cardHasRing()).toBe(true));
   for (const [button, spy] of [
     [preview, onPreview],
     [open, onOpen],
   ] as const) {
     await userEvent.tab();
     await expect(button).toHaveFocus();
+    await waitFor(() => expect(cardHasRing()).toBe(false));
     spy.mockClear();
     await userEvent.keyboard("{Enter}");
     await userEvent.keyboard(" ");

@@ -342,7 +342,7 @@
     "group": "AI and Terminal",
     "package": "patterns",
     "component": "CodeWorkspaceBlock",
-    "summary": "Multi-file Monaco code editor with brand-ui tabs and token theming (wire @elabs-ai/components-editor/monaco-environment once at the app entry).",
+    "summary": "Multi-file Monaco code editor with brand-ui tabs and token theming (wire Monaco's workers once: @elabs-ai/components-editor/monaco-environment in Vite, @elabs-ai/components-editor/monaco-environment-url in Next.js or webpack).",
     "question": "",
     "block": "code-workspace",
     "stories": 1,
@@ -2165,7 +2165,7 @@
     "summary": "Categorical comparison — composed from Bar + BarXAxis/BarYAxis inside its provider.",
     "question": "",
     "block": null,
-    "stories": 39,
+    "stories": 41,
     "first": "charts-barchart--default",
     "featured": 1
   },
@@ -3327,7 +3327,7 @@
     "summary": "Hierarchical file/folder list for a workspace — code (IDE source tree) or document (produced assets) look.",
     "question": "",
     "block": null,
-    "stories": 3,
+    "stories": 4,
     "first": "ai-filetree--default",
     "featured": 0
   },
@@ -4419,7 +4419,7 @@
     "summary": "The WYSIWYG markdown surface; the Monaco SOURCE editor is Editor/CodeEditor and the read-only render is Editor/MarkdownPreview — see [Choosing between similar components](?path=/docs/docs-choosing-between-similar-components--docs).",
     "question": "",
     "block": null,
-    "stories": 11,
+    "stories": 12,
     "first": "editor-markdowneditor--default",
     "featured": 0
   },
@@ -4433,7 +4433,7 @@
     "summary": "The EDITOR preview pane, which understands the brand ::: directives.",
     "question": "",
     "block": null,
-    "stories": 3,
+    "stories": 4,
     "first": "editor-markdownpreview--brand-dialect",
     "featured": 0
   },
@@ -4475,7 +4475,7 @@
     "summary": "A markdown editing workspace: the editor with its outline, preview and toolbar arranged as one document surface.",
     "question": "",
     "block": null,
-    "stories": 9,
+    "stories": 10,
     "first": "editor-markdownworkspace--split",
     "featured": 1
   },
@@ -4839,7 +4839,7 @@
     "summary": "NumberInput — a numeric stepper that composes InputGroup + two step buttons.",
     "question": "",
     "block": null,
-    "stories": 6,
+    "stories": 7,
     "first": "forms-numberinput--default",
     "featured": 0
   },
@@ -5245,7 +5245,7 @@
     "summary": "Fades and lifts its content in the first time it scrolls into view — once, never re-hiding.",
     "question": "",
     "block": null,
-    "stories": 5,
+    "stories": 6,
     "first": "display-revealonenter--default",
     "featured": 0
   },
@@ -5749,7 +5749,7 @@
     "summary": "A tour of full-size surfaces behind a sticky tab strip: the frame stays put while surfaces crossfade, lazy surfaces show a Skeleton until their code arrives, a one-time corner hint nudges the first interaction, and an actions row sits under the frame.",
     "question": "",
     "block": null,
-    "stories": 4,
+    "stories": 6,
     "first": "layout-surfacetour--default",
     "featured": 0
   },
@@ -6449,7 +6449,7 @@
     "summary": "Gross-to-net bridge: running-total steps and subtotal bars showing what added and subtracted along the way.",
     "question": "",
     "block": null,
-    "stories": 16,
+    "stories": 17,
     "first": "charts-waterfallchart--default",
     "featured": 9
   },

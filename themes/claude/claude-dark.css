@@ -3,7 +3,8 @@
   color-scheme: dark;
   --radius-base: 0.5rem;
   --font-sans:
-    "Styrene B", StyreneB, Inter, var(--font-cjk-sans), "Helvetica Neue", Arial, sans-serif;
+    "Styrene B", StyreneB, Inter, "Inter Fallback", var(--font-cjk-sans), "Helvetica Neue", Arial,
+    sans-serif;
   --font-display: Copernicus, "Tiempos Headline", Georgia, var(--font-cjk-sans), serif;
   --font-mono:
     "JetBrains Mono", "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;

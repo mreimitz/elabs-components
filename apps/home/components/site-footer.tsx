@@ -54,7 +54,8 @@ export function SiteFooter() {
         <FooterColumn heading={shellCopy.footer.agentsHeading}>
           <FooterLink href="/llms.txt">{shellCopy.footer.llmsTxt}</FooterLink>
           <FooterLink href="/.well-known/mcp.json">{shellCopy.footer.mcpDiscovery}</FooterLink>
-          <FooterLink href="/mcp">{shellCopy.footer.hostedMcp}</FooterLink>
+          {/* The setup steps, not `/mcp`: that endpoint answers a browser with an empty 405 (#506). */}
+          <FooterLink href="/start#connect">{shellCopy.footer.hostedMcp}</FooterLink>
           <FooterLink href={storybookPath(shellCopy.footer.mcpServerDocId)}>
             {shellCopy.footer.mcpServerDoc}
           </FooterLink>
@@ -74,8 +75,8 @@ export function SiteFooter() {
       </div>
       <div className="flex w-full items-center justify-between border-t border-border pt-6 text-caption text-muted-foreground">
         <span>{shellCopy.footer.license}</span>
-        <span aria-label={shellCopy.footer.versionLabel} className="tabular-nums">
-          v{cliPackageJson.version}
+        <span className="tabular-nums">
+          {shellCopy.footer.versionLabel} {cliPackageJson.version}
         </span>
       </div>
     </div>

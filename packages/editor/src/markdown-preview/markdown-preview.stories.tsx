@@ -128,3 +128,28 @@ export const HeadingActions: Story = {
     );
   },
 };
+
+/**
+ * `{#id}` at the end of a heading pins its id: links keep working when the
+ * heading is renamed. The marker itself is never shown.
+ */
+export const ExplicitHeadingIds: Story = {
+  args: {
+    toc: true,
+    children: `::toc\n\n# Migration plan\n\n## What it costs {#budget}\n\nThe id stays \`budget\`, whatever the heading says.\n\n## Timeline\n\nSee [the budget](#budget).`,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const heading = await canvas.findByRole(
+      "heading",
+      { name: "What it costs" },
+      { timeout: 8000 },
+    );
+    await expect(heading).toHaveAttribute("id", "budget");
+    await expect(canvas.getByRole("link", { name: "What it costs" })).toHaveAttribute(
+      "href",
+      "#budget",
+    );
+    await expect(canvasElement).not.toHaveTextContent("{#");
+  },
+};

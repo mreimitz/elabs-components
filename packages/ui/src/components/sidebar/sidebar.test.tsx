@@ -1,3 +1,6 @@
+import { act } from "react";
+import { hydrateRoot, type Root } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -9,6 +12,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSkeleton,
   SidebarProvider,
   SidebarTrigger,
 } from "./sidebar";
@@ -154,5 +158,56 @@ describe("Sidebar containerPosition", () => {
     expect(container?.className).not.toContain("fixed");
     // The absolute container needs a positioned ancestor of the rail's own height.
     expect(root.querySelector('[data-slot="sidebar"]')?.className).toContain("relative");
+  });
+});
+
+describe("SidebarMenuSkeleton — server rendering", () => {
+  const rows = (
+    <>
+      {Array.from({ length: 8 }, (_, i) => (
+        <SidebarMenuSkeleton key={i} />
+      ))}
+    </>
+  );
+  const widths = (root: Element) =>
+    Array.from(root.querySelectorAll<HTMLElement>('[data-sidebar="menu-skeleton-text"]'), (el) =>
+      el.style.getPropertyValue("--skeleton-width"),
+    );
+
+  it("hydrates the server markup without a mismatch", async () => {
+    const serverMarkup = renderToString(rows);
+    const container = document.createElement("div");
+    container.innerHTML = serverMarkup;
+    document.body.appendChild(container);
+    const serverWidths = widths(container);
+
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const onRecoverableError = vi.fn();
+    let root: Root | undefined;
+    await act(async () => {
+      root = hydrateRoot(container, rows, { onRecoverableError });
+    });
+
+    expect(errors).not.toHaveBeenCalled();
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(container.innerHTML).toBe(serverMarkup);
+    expect(widths(container)).toEqual(serverWidths);
+    // The same tree renders the same markup every time.
+    expect(renderToString(rows)).toBe(serverMarkup);
+
+    act(() => root?.unmount());
+    container.remove();
+    errors.mockRestore();
+  });
+
+  it("still varies the width from row to row, between 50% and 89%", () => {
+    const host = document.createElement("div");
+    host.innerHTML = renderToString(rows);
+    const all = widths(host);
+    expect(new Set(all).size).toBeGreaterThan(3);
+    for (const width of all) {
+      expect(Number.parseInt(width, 10)).toBeGreaterThanOrEqual(50);
+      expect(Number.parseInt(width, 10)).toBeLessThanOrEqual(89);
+    }
   });
 });

@@ -2,8 +2,9 @@
  * Code workspace scaffold (copy-owned block).
  *
  * A multi-file Monaco editor with brand-ui tabs + token theming. Wire Monaco's
- * language workers once at the app entry (Vite):
- *   import "@elabs-ai/components-editor/monaco-environment";
+ * language workers once, before an editor mounts:
+ *   import "@elabs-ai/components-editor/monaco-environment";       // Vite
+ *   import "@elabs-ai/components-editor/monaco-environment-url";   // Next.js / webpack
  *
  * Depends on installed @elabs-ai/components-editor (+ its peers @elabs-ai/components-ui, @elabs-ai/components-tokens, and
  * monaco-editor).
