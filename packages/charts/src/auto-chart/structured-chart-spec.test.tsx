@@ -130,7 +130,7 @@ async function renderLoaded(ui: ReactElement) {
 
 /** The chart region's markup, with the ids React and the charts mint per mount blanked. */
 async function regionHtml(ui: ReactElement): Promise<string> {
-  const { container, unmount } = await renderLoaded(ui);
+  const { container, unmount } = render(ui);
   const region = container.querySelector("[data-chart-breakpoint]");
   expect(region).not.toBeNull();
   const html = region?.outerHTML ?? "";
@@ -146,6 +146,12 @@ function problem(spec: unknown) {
 }
 
 describe("AutoChart draws the same as the hand-composed chart", () => {
+  // The chart's code is here before the first render, so both sides are read at
+  // the same moment of their entrance.
+  beforeAll(async () => {
+    (await renderLoaded(<AutoChart spec={SANKEY} />)).unmount();
+  });
+
   it("sankey", async () => {
     const format = (value: number) => String(value);
     const html = await regionHtml(<AutoChart spec={{ ...SANKEY, title: "Visits" }} />);
@@ -404,7 +410,7 @@ describe("validation", () => {
 
   it("draws two nodes with one label, each on its own", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const { getAllByText } = await renderLoaded(
+    const { container } = await renderLoaded(
       <AutoChart
         spec={{
           type: "sankey",
@@ -413,7 +419,8 @@ describe("validation", () => {
         }}
       />,
     );
-    expect(getAllByText("Other")).toHaveLength(2);
+    const names = [...container.querySelectorAll('[data-slot="sankey-node-name"]')];
+    expect(names.map((name) => name.textContent)).toEqual(["Other", "Other", "c"]);
     expect(error).not.toHaveBeenCalled();
   });
 
@@ -481,8 +488,9 @@ describe("size limits", () => {
       const source = i % (n - 1);
       return { source: String(source), target: String(source + 1), value: 1 };
     });
-  const graph = (type: string, n: number, m: number) => ({
+  const graph = (type: string, n: number, m: number, layout?: NetworkLayout) => ({
     type,
+    layout,
     nodes: nodes(n),
     links: links(n, m),
   });
@@ -500,8 +508,30 @@ describe("size limits", () => {
   it.each([
     ["sankey nodes", graph("sankey", sankey.nodes + 1, 5), "nodes", sankey.nodes],
     ["sankey links", graph("sankey", 5, sankey.links + 1), "links", sankey.links],
-    ["network nodes", graph("network", network.nodes + 1, 5), "nodes", network.nodes],
-    ["network links", graph("network", 5, network.links + 1), "links", network.links],
+    [
+      "force network nodes",
+      graph("network", network.force.nodes + 1, 5),
+      "nodes",
+      network.force.nodes,
+    ],
+    [
+      "force network links",
+      graph("network", 5, network.force.links + 1),
+      "links",
+      network.force.links,
+    ],
+    [
+      "circular network nodes",
+      graph("network", network.circular.nodes + 1, 5, "circular"),
+      "nodes",
+      network.circular.nodes,
+    ],
+    [
+      "arc network links",
+      graph("network", 5, network.arc.links + 1, "arc"),
+      "links",
+      network.arc.links,
+    ],
     ["tree rows", rows(tree.rows + 1, 2), "data", tree.rows],
     ["tree levels", rows(tree.depth + 1, tree.depth + 1), "data", tree.depth],
     ["a huge, very deep tree", rows(50_000, 50_000), "data", tree.rows],
@@ -521,7 +551,12 @@ describe("size limits", () => {
 
   it.each([
     ["sankey", graph("sankey", sankey.nodes, sankey.links)],
-    ["network", graph("network", network.nodes, network.links)],
+    ["force network", graph("network", network.force.nodes, network.force.links)],
+    [
+      "circular network",
+      graph("network", network.circular.nodes, network.circular.links, "circular"),
+    ],
+    ["arc network", graph("network", network.arc.nodes, network.arc.links, "arc")],
     ["tree", rows(tree.rows, tree.depth)],
   ])("draws the largest %s that validates", async (_name, spec) => {
     vi.spyOn(console, "warn").mockImplementation(() => {});

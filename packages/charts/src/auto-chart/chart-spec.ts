@@ -955,6 +955,7 @@ export interface SankeySpecLink {
  * visits to checkout, budget to teams, energy to losses. The flow must run one
  * way — a loop has no left and right, and is reported as a problem. For plain
  * relationships use `"network"`; for one path through fixed stages `"funnel"`.
+ * At most 200 nodes and 400 links; group or filter a larger flow first.
  */
 export interface SankeyChartSpec extends StructuredChartSpecBase {
   type: "sankey";
@@ -1013,9 +1014,15 @@ export interface NetworkSpecLink {
  */
 export interface NetworkChartSpec extends StructuredChartSpecBase {
   type: "network";
-  /** The things. Past about 200 the drawing stops being readable. */
+  /**
+   * The things: at most 100 with `layout: "force"`, 500 with `"circular"` or
+   * `"arc"`. Past about 200 the names stop being readable in any layout.
+   */
   nodes: NetworkSpecNode[];
-  /** The connections. One that names a missing node is reported, never dropped quietly. */
+  /**
+   * The connections: at most 300 with `layout: "force"`, 1,000 with the others.
+   * One that names a missing node is reported, never dropped quietly.
+   */
   links: NetworkSpecLink[];
   /**
    * How the nodes are arranged. Default `"force"`.
@@ -1038,7 +1045,7 @@ export interface NetworkChartSpec extends StructuredChartSpecBase {
  */
 export interface TreeChartSpec extends StructuredChartSpecBase {
   type: "tree";
-  /** One row per node, in the order siblings should appear. */
+  /** One row per node, in the order siblings should appear. At most 1,000 rows, 200 levels deep. */
   data: Record<string, unknown>[];
   /** The column with each node's unique id (text or a number). */
   idKey: string;

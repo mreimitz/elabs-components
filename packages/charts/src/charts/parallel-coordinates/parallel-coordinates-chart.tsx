@@ -705,7 +705,7 @@ function ParallelCoordinatesPlot({
             const points = rowPoints.get(row.index) ?? [];
             const d = lineGenerator(points) ?? undefined;
             const color = entityColors.get(row.entity) ?? "var(--chart-foreground)";
-            const lastPoint = points.findLast((point) => point !== null);
+            const lastPoint = points.filter((point) => point !== null).at(-1);
             const dots = lonePoints(points);
             return (
               <g data-slot="parallel-coordinates-line" key={row.index}>

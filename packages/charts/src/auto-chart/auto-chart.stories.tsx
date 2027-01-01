@@ -1238,7 +1238,8 @@ export const SankeySpec: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText("Trial started")).toBeInTheDocument();
+    // Narrow, the name is there twice: drawn, and as text for screen readers.
+    await expect((await canvas.findAllByText("Trial started"))[0]).toBeInTheDocument();
     await expect(canvasElement.querySelector('[data-slot="chart-fallback"]')).toBeNull();
   },
 };

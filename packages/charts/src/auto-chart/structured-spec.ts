@@ -24,15 +24,20 @@ const NETWORK_LAYOUTS = ["force", "circular", "arc"] as const satisfies readonly
 /**
  * The largest spec that is drawn. A layout runs in one go on the page's own
  * thread, so past these sizes a chart would freeze it, and nobody could read
- * the picture anyway. Chosen from measurements in Chromium so that laying out
- * and drawing the largest one takes about LIMIT_MS ms or less.
+ * the picture anyway. Chosen from measurements in Chromium on a fast laptop so
+ * that laying out and drawing the largest one blocks the page for less than
+ * about 200 ms. A force layout is by far the slowest, so it has its own limit.
  *
  * `depth` counts the levels of a tree, its root included.
  */
 export const STRUCTURED_SPEC_LIMITS = {
-  sankey: { nodes: 100, links: 200 },
-  network: { nodes: 200, links: 400 },
-  tree: { rows: 300, depth: 50 },
+  sankey: { nodes: 200, links: 400 },
+  network: {
+    force: { nodes: 100, links: 300 },
+    circular: { nodes: 500, links: 1000 },
+    arc: { nodes: 500, links: 1000 },
+  },
+  tree: { rows: 1000, depth: 200 },
 } as const;
 
 /** How many names a loop is spelled out with before it is cut short. */
@@ -72,24 +77,31 @@ export function structuredSpecIssue(spec: StructuredChartSpec): SpecIssue | null
   );
 }
 
-function tooLarge(path: string, type: string, limit: number, what: string, got: number): SpecIssue {
+function tooLarge(path: string, kind: string, limit: number, what: string, got: number): SpecIssue {
   return issue(
     path,
     "too-large",
-    `a "${type}" spec draws at most ${limit} ${what} — got ${got}; group or filter them first`,
+    `a ${kind} spec draws at most ${limit} ${what} — got ${got}; group or filter them first`,
   );
 }
 
 function sizeIssue(type: StructuredChartSpec["type"], fields: Entry): SpecIssue | null {
-  const over = (path: string, what: string, limit: number) => {
+  const over = (path: string, what: string, limit: number, kind = `"${type}"`) => {
     const list = fields[path];
     return Array.isArray(list) && list.length > limit
-      ? tooLarge(path, type, limit, what, list.length)
+      ? tooLarge(path, kind, limit, what, list.length)
       : null;
   };
   if (type === "tree") return over("data", "rows", STRUCTURED_SPEC_LIMITS.tree.rows);
-  const { nodes, links } = STRUCTURED_SPEC_LIMITS[type];
-  return over("nodes", "nodes", nodes) ?? over("links", "links", links);
+  if (type === "sankey") {
+    const { nodes, links } = STRUCTURED_SPEC_LIMITS.sankey;
+    return over("nodes", "nodes", nodes) ?? over("links", "links", links);
+  }
+  // An unknown layout is reported later; until then it has the default's limit.
+  const layout = NETWORK_LAYOUTS.find((name) => name === fields.layout) ?? "force";
+  const { nodes, links } = STRUCTURED_SPEC_LIMITS.network[layout];
+  const kind = `"network" (layout "${layout}")`;
+  return over("nodes", "nodes", nodes, kind) ?? over("links", "links", links, kind);
 }
 
 /**
@@ -352,7 +364,7 @@ function treeIssue(fields: Entry): SpecIssue | null {
   }
   const depth = treeDepth(rowOf.keys(), parents);
   const { depth: deepest } = STRUCTURED_SPEC_LIMITS.tree;
-  return depth > deepest ? tooLarge("data", "tree", deepest, "levels", depth) : null;
+  return depth > deepest ? tooLarge("data", `"tree"`, deepest, "levels", depth) : null;
 }
 
 /** How many levels the rows make, root included. Only for parents without a loop. */
