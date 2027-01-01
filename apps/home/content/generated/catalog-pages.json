@@ -6496,6 +6496,11 @@
         "description": "The same stored frame around two pages: a change of the navigation is a change of both."
       },
       {
+        "id": "ai-site-frame--keyboard",
+        "name": "Keyboard",
+        "description": "Tab and Shift+Tab reach every link and control, in order. Each shows its focus, lies clear of the sticky header, and is large enough to hit."
+      },
+      {
         "id": "ai-site-frame--unknown-target",
         "name": "Unknown Target",
         "description": "A page was deleted: its entry is plain text, and the app gets the path of the target."
@@ -47329,6 +47334,11 @@
         "description": "The target of an anchor stops below the sticky header."
       },
       {
+        "id": "layout-siteheader--focus-below-header",
+        "name": "Focus Below Header",
+        "description": "Tabbing back up: a link that the sticky header covers moves out from under it."
+      },
+      {
         "id": "layout-siteheader--list-inside-page",
         "name": "List Inside Page",
         "description": "Only the targets of anchors keep clear of the header. A list with a scroller of its own, whose rows have an `id`, scrolls a row to its very top; a `scroll-mt-*` of your own wins."
@@ -64264,7 +64274,7 @@
             "name": "layoutEngine",
             "optional": true,
             "type": "\"dagre\" | \"elk\"",
-            "description": "The layout engine. `\"elk\"` lays the map out with `@elabs-ai/components-flow`'s `layoutFlowElk` and draws its orthogonal edge routes — elkjs, an optional peer, loaded lazily on first use; when it is not installed the map falls back to dagre with a development-only warning. An object-centric map takes the positions but keeps its curves. @default \"dagre\""
+            "description": "The layout engine. `\"elk\"` lays the map out with `@elabs-ai/components-flow`'s `layoutFlowElk` and draws its orthogonal edge routes — elkjs, an optional peer, loaded lazily on first use; when it is not installed the map falls back to dagre with a development-only warning. An object-centric map gets one route, and room for one count, per object type. @default \"dagre\""
           }
         ],
         "variants": null,

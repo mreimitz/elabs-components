@@ -17,7 +17,15 @@ import {
  */
 type Block = Pick<
   A2uiCatalogTypeSchema,
-  "status" | "replacedBy" | "phase" | "source" | "summary" | "rendering" | "slots" | "parents"
+  | "status"
+  | "replacedBy"
+  | "phase"
+  | "source"
+  | "summary"
+  | "rendering"
+  | "slots"
+  | "parents"
+  | "headings"
 > & { guidance: A2uiGuidance; schema: string };
 const sites = sitesJson as unknown as {
   profile: string;
@@ -40,7 +48,8 @@ function pageAround(element: A2uiElement): A2uiElement {
   return pageAround({ type: parent, props, ...(slot ? {} : { children: [element] }) });
 }
 
-const surface = (root: unknown) => stampProfileVersion({ a2ui: "1", root }, SITE_SAFE_PROFILE);
+const surface = (root: unknown) =>
+  stampProfileVersion({ a2ui: "1", title: "Plans", root }, SITE_SAFE_PROFILE);
 
 describe("the `sites` section", () => {
   it("lists the blocks of the validator and of the schema, no more and no fewer", () => {
@@ -71,6 +80,7 @@ describe("the `sites` section", () => {
       rendering: entry.rendering,
       slots: entry.slots,
       parents: entry.parents,
+      ...(entry.headings ? { headings: entry.headings } : {}),
       guidance: entry.guidance,
     });
     expect(schema).toBe(`#/$defs/${type}`);

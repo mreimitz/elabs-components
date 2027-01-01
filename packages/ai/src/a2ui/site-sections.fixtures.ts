@@ -79,7 +79,8 @@ export const sitePage = (...children: object[]) =>
     a2ui: "1",
     profile: SITE_SAFE_PROFILE.profile,
     profileVersion: SITE_SAFE_PROFILE.profileVersion,
-    root: { type: "Page", children },
+    title: "Arrival times",
+    root: { type: "Page", props: { lang: "en" }, children },
   }) as unknown as A2uiSurfaceSpec;
 
 export const inSection = (child: object) => section({ title: "A title" }, child);

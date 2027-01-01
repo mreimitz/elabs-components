@@ -20,6 +20,7 @@ import type { ActivityStats, DurationStats, ProcessGraph, TransitionStats } from
 import { useProcessExplorer } from "../use-process-explorer";
 import { PROCESS_MAP_LEGIBLE_ZOOM, ProcessMap } from "./process-map";
 import type { ProcessSelection } from "./map-model";
+import { routeCrossings } from "./process-map.story-measure";
 
 const log = generateSyntheticLog({ cases: 240, seed: 42 });
 const graph = discoverGraph(log);
@@ -596,24 +597,6 @@ export const LeftToRight: Story = {
 };
 
 // elkjs adapter — RM-067
-/** The activities an edge runs behind: a sample of its path strictly inside a card. */
-function routeCrossings(canvasElement: HTMLElement, path: SVGPathElement): string[] {
-  const ctm = path.getScreenCTM()!;
-  const cards = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="flow-node"]')];
-  const hits = new Set<string>();
-  const length = path.getTotalLength();
-  for (let at = 0; at <= length; at += 4) {
-    const { x, y } = path.getPointAtLength(at).matrixTransform(ctm);
-    for (const card of cards) {
-      const box = card.getBoundingClientRect();
-      if (x > box.left + 2 && x < box.right - 2 && y > box.top + 2 && y < box.bottom - 2) {
-        hits.add(card.textContent ?? "?");
-      }
-    }
-  }
-  return [...hits];
-}
-
 /**
  * The same graph laid out by ELK (`layoutEngine="elk"`) instead of dagre. elkjs is loaded
  * lazily on first layout. Every transition follows ELK’s orthogonal route around the

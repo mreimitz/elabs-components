@@ -260,6 +260,9 @@ test("an entry that leaves something open or contradictory stops the build", () 
       { props: { ratio: { type: "number", ranges: { size: [1, 2] } } } },
       /"Hero\.ratio" has a range for "size", which is no number/,
     ],
+    [{ page: true }, /"Hero" has "page", which is true on a root/],
+    [{ headings: [] }, /"Hero\.headings" needs a list/],
+    [{ headings: [{ from: "nope", level: 1 }] }, /"Hero\.headings" names no text prop: "nope"/],
     [{ children: true }, /takes children, but no entry names it as a parent/],
     [
       { props: { to: { type: "string", pattern: "^x$", refersTo: "pages" } } },
@@ -315,6 +318,11 @@ test("a host's own type is refused for the same reasons as a shipped block (#657
     { props: { p: { type: "string", enum: ["#ff0000"] } } },
     { slots: { media: { accepts: ["AutoChart"] } } },
     { slots: { media: { accepts: ["text"] } } },
+    { headings: {} },
+    { headings: [{ from: "title", level: 2 }] },
+    { headings: [{ from: "title", level: 7 }], props: { title: text } },
+    { headings: [{ from: "title", level: "title" }], props: { title: text } },
+    { headings: [{ from: "title", level: 2, tag: "h2" }], props: { title: text } },
   ]) {
     const shipped = reason(() => build({ Hero: hero({ slots: {}, props: {}, ...extra }) }));
     assert.ok(shipped, JSON.stringify(extra));
@@ -412,6 +420,32 @@ test("brand-ui a2ui --profile site-safe: schema, catalog and validate", () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("brand-ui a2ui validate prints what a page lacks, and still accepts it (#645)", () => {
+  const { profileVersion } = readJson("packages/ai/src/a2ui/profiles/site-safe.source.json");
+  const section = (title) => ({ type: "Section", props: { title } });
+  const dir = mkdtempSync(join(tmpdir(), "a2ui-"));
+  const file = join(dir, "page.json");
+  const run = (page) => {
+    writeFileSync(file, JSON.stringify(page));
+    const args = [BIN, "a2ui", "validate", file, "--profile", "site-safe", "--json"];
+    return spawnSync(process.execPath, args, { encoding: "utf8" });
+  };
+  const page = { a2ui: "1", profile: "site-safe", profileVersion, root: { type: "Page" } };
+  const bare = run(page);
+  assert.equal(bare.status, 0, bare.stdout + bare.stderr);
+  assert.deepEqual(
+    JSON.parse(bare.stdout).warnings.map((w) => `${w.code}@${w.path}`),
+    ["missing-title@title", "missing-lang@root.props.lang"],
+  );
+  const whole = run({
+    ...page,
+    title: "Plans",
+    root: { type: "Page", props: { lang: "en" }, children: [section("a"), section("b")] },
+  });
+  assert.deepEqual(JSON.parse(whole.stdout).warnings ?? [], []);
+  rmSync(dir, { recursive: true });
 });
 
 test("a deprecated entry keeps its rules and names its replacement", () => {

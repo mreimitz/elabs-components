@@ -14,6 +14,7 @@ import {
   SITE_SAFE_PROFILE,
   validateA2uiSurface,
 } from "./core-entry";
+import { a2uiHeadings } from "./core/page";
 import { SITE_SAFE_UI_BINDINGS } from "./site-safe-bindings";
 import {
   CTA,
@@ -47,8 +48,9 @@ const link = { type: "SiteLink", props: { to: { page: "p" }, label: "l" } };
 const chart = { type: "AutoChart", props: { spec: { series: ["a"], data: [{ a: 1 }] } } };
 
 describe("the rules", () => {
-  it("accept the whole page", () => {
-    expect(validateA2uiSurface(WHOLE_PAGE, SITE).errors).toEqual([]);
+  it("accept the whole page, without a warning", () => {
+    const { errors, warnings } = validateA2uiSurface(WHOLE_PAGE, SITE);
+    expect([...errors, ...(warnings ?? [])]).toEqual([]);
     expect(accepts(WHOLE_PAGE)).toBe(true);
   });
 
@@ -104,6 +106,13 @@ describe("the rules", () => {
     }
   });
 
+  it("warn about points without a heading above them: their section needs a title", () => {
+    const warned = (...blocks: object[]) =>
+      (validateA2uiSurface(sitePage(...blocks), SITE).warnings ?? []).map((w) => w.code);
+    expect(warned(HERO, inSection(FEATURES))).toEqual([]);
+    expect(warned(HERO, { type: "Section", children: [FEATURES] })).toEqual(["skipped-heading"]);
+  });
+
   it("break no tree stored under 1.0.1", () => {
     const diff = diffA2uiProfiles(profile101 as unknown as A2uiProfile, SITE_SAFE_PROFILE);
     expect(diff.changes.filter((change) => change.breaking)).toEqual([]);
@@ -152,8 +161,11 @@ describe("the drawn page", () => {
         onError={onError}
       />,
     );
-    const levels = screen.getAllByRole("heading").map((h) => h.tagName);
-    expect(levels).toEqual(["H1", "H2", "H3", "H3", "H3", "H2"]);
+    const drawn = screen.getAllByRole("heading").map((h) => [h.tagName, h.textContent]);
+    expect(drawn.map(([tag]) => tag)).toEqual(["H1", "H2", "H3", "H3", "H3", "H2"]);
+    // The profile's `headings` say what the components draw.
+    const declared = a2uiHeadings(WHOLE_PAGE.root, SITE);
+    expect(declared.map(({ level, text }) => [`H${level}`, text])).toEqual(drawn);
     const hero = within(container.querySelector<HTMLElement>("#site-top")!);
     expect(hero.getByRole("link", { name: "Start free" })).toHaveAttribute("href", "/sign-up");
     expect(hero.getByRole("img", { name: "Hills under a low sun" })).toBeInTheDocument();

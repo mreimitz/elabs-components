@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T13:08:14.276Z",
+  "generatedAt": "2027-01-01T14:07:31.793Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -2312,6 +2312,12 @@
         "parents": [
           "Section"
         ],
+        "headings": [
+          {
+            "from": "title",
+            "level": 2
+          }
+        ],
         "guidance": {
           "use": "Close a page with the one thing the reader should do next.",
           "avoid": [
@@ -2352,6 +2358,12 @@
         "slots": {},
         "parents": [
           "Section"
+        ],
+        "headings": [
+          {
+            "from": "features[].title",
+            "level": 3
+          }
         ],
         "guidance": {
           "use": "Show two to six parallel points, such as what a product does.",
@@ -2410,6 +2422,12 @@
         },
         "parents": [
           "Page"
+        ],
+        "headings": [
+          {
+            "from": "title",
+            "level": 1
+          }
         ],
         "guidance": {
           "use": "Open a page that presents something, such as the home page.",
@@ -2520,11 +2538,17 @@
             "A page inside another page"
           ],
           "rules": [
-            "Takes no props: the page's name is the `title` beside `root`.",
+            "Give every page a name in the `title` beside `root`, and its language in `lang`.",
+            "Use one level-1 heading, and go down one heading level at a time. The validator warns about a second one and about a skipped level.",
+            "No block takes a `role`, `hidden` or `aria-hidden`: the landmarks are in the frame, and a block the reader should not get is left out.",
             "Use an element `id` once on a page."
           ],
           "example": {
             "type": "Page",
+            "props": {
+              "lang": "en",
+              "description": "Plans and prices for every team size."
+            },
             "children": [
               {
                 "type": "AssetFrame",
@@ -2591,6 +2615,12 @@
         "parents": [
           "Page"
         ],
+        "headings": [
+          {
+            "from": "title",
+            "level": 2
+          }
+        ],
         "guidance": {
           "use": "Divide a page into parts, each with one subject.",
           "avoid": [
@@ -2647,6 +2677,12 @@
         "slots": {},
         "parents": [
           "SiteFrame"
+        ],
+        "headings": [
+          {
+            "from": "columns[].title",
+            "level": 2
+          }
         ],
         "guidance": {
           "use": "List the pages a reader looks for at the end, and the legal ones.",
@@ -2941,7 +2977,7 @@
       "group": "a2ui",
       "verb": "validate",
       "usage": "brand-ui a2ui validate <file> [--profile site-safe [--context <file>]] [--json]",
-      "does": "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface. `--context` names a JSON file with the site's `pages` and `assets`; without it the output says that page links and asset references were not checked."
+      "does": "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop; on a page, a missing title or language, a second level-1 heading, a skipped heading level) print separately as warnings and never fail the surface. `--context` names a JSON file with the site's `pages` and `assets`; without it the output says that page links and asset references were not checked."
     },
     {
       "group": "a2ui",
@@ -3151,6 +3187,11 @@
           "name": "A2UI_IMAGE_SOURCE_SCHEMA",
           "kind": "value",
           "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
+          "name": "A2UI_LANGUAGE_TAG_SCHEMA",
+          "kind": "value",
+          "module": "packages/ai/src/a2ui/core/page.ts"
         },
         {
           "name": "A2UI_LINK_TARGET_SCHEMA",
@@ -5595,6 +5636,10 @@
           "module": "packages/ai/src/a2ui/core/spec.ts"
         },
         {
+          "name": "A2uiHeadingRule",
+          "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
           "name": "A2uiHostType",
           "module": "packages/ai/src/a2ui/core/host-profile.ts"
         },
@@ -5617,6 +5662,10 @@
         {
           "name": "A2uiNode",
           "module": "packages/ai/src/a2ui/core/spec.ts"
+        },
+        {
+          "name": "A2uiPageHead",
+          "module": "packages/ai/src/a2ui/core/page.ts"
         },
         {
           "name": "A2uiProfile",
@@ -5693,6 +5742,10 @@
         {
           "name": "A2uiSiteContext",
           "module": "packages/ai/src/a2ui/core/validate.ts"
+        },
+        {
+          "name": "A2uiSiteHead",
+          "module": "packages/ai/src/a2ui/core/page.ts"
         },
         {
           "name": "A2uiSiteProfileOptions",
@@ -7803,6 +7856,10 @@
         {
           "name": "a2uiElementId",
           "module": "packages/ai/src/a2ui/core/link.ts"
+        },
+        {
+          "name": "a2uiPageHead",
+          "module": "packages/ai/src/a2ui/core/page.ts"
         },
         {
           "name": "a2uiReadableVersionPattern",
@@ -16228,6 +16285,11 @@
               "module": "packages/ai/src/a2ui/core/link.ts"
             },
             {
+              "name": "A2UI_LANGUAGE_TAG_SCHEMA",
+              "kind": "value",
+              "module": "packages/ai/src/a2ui/core/page.ts"
+            },
+            {
               "name": "A2UI_LINK_TARGET_SCHEMA",
               "kind": "value",
               "module": "packages/ai/src/a2ui/core/link.ts"
@@ -16353,6 +16415,10 @@
               "module": "packages/ai/src/a2ui/core/spec.ts"
             },
             {
+              "name": "A2uiHeadingRule",
+              "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
               "name": "A2uiHostType",
               "module": "packages/ai/src/a2ui/core/host-profile.ts"
             },
@@ -16375,6 +16441,10 @@
             {
               "name": "A2uiNode",
               "module": "packages/ai/src/a2ui/core/spec.ts"
+            },
+            {
+              "name": "A2uiPageHead",
+              "module": "packages/ai/src/a2ui/core/page.ts"
             },
             {
               "name": "A2uiProfile",
@@ -16453,6 +16523,10 @@
               "module": "packages/ai/src/a2ui/core/validate.ts"
             },
             {
+              "name": "A2uiSiteHead",
+              "module": "packages/ai/src/a2ui/core/page.ts"
+            },
+            {
               "name": "A2uiSiteProfileOptions",
               "module": "packages/ai/src/a2ui/core/host-profile.ts"
             },
@@ -16485,6 +16559,10 @@
             {
               "name": "a2uiElementId",
               "module": "packages/ai/src/a2ui/core/link.ts"
+            },
+            {
+              "name": "a2uiPageHead",
+              "module": "packages/ai/src/a2ui/core/page.ts"
             },
             {
               "name": "a2uiReadableVersionPattern",
@@ -47789,7 +47867,7 @@
               "name": "layoutEngine",
               "optional": true,
               "type": "\"dagre\" | \"elk\"",
-              "description": "The layout engine. `\"elk\"` lays the map out with `@elabs-ai/components-flow`'s `layoutFlowElk` and draws its orthogonal edge routes — elkjs, an optional peer, loaded lazily on first use; when it is not installed the map falls back to dagre with a development-only warning. An object-centric map takes the positions but keeps its curves. @default \"dagre\""
+              "description": "The layout engine. `\"elk\"` lays the map out with `@elabs-ai/components-flow`'s `layoutFlowElk` and draws its orthogonal edge routes — elkjs, an optional peer, loaded lazily on first use; when it is not installed the map falls back to dagre with a development-only warning. An object-centric map gets one route, and room for one count, per object type. @default \"dagre\""
             }
           ]
         },

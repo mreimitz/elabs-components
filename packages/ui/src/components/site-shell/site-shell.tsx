@@ -39,6 +39,9 @@ export const SiteShell = forwardRef<HTMLDivElement, SiteShellProps>(function Sit
           // the elements of a stored page (`site-…`). Not every `id`, as the options of a list in
           // its own scroller have one too. `:where`, so that a `scroll-mt-*` of your own wins.
           "[:where(&:has([data-slot=site-shell-header][data-sticky])_:is(main,[data-slot=section][id],[id^=site-]))]:scroll-mt-[calc(var(--spacing)*(var(--header-size)+4))]",
+          // The same for what the keyboard reaches, which the header would otherwise cover when the
+          // reader tabs back up (WCAG 2.4.11). The header's own controls never lie under it.
+          "[:where(&:has([data-slot=site-shell-header][data-sticky])_:focus-visible:not([data-slot=site-shell-header]_*))]:scroll-mt-[calc(var(--spacing)*(var(--header-size)+4))]",
           className,
         )}
         data-slot="site-shell"

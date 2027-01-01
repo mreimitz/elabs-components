@@ -244,6 +244,86 @@ function isA2uiLinkTarget(to) {
   return target !== null && (target.external === void 0 || isA2uiHttpsUrl(target.external));
 }
 
+// packages/ai/src/a2ui/core/page.ts
+var PART = "[A-Za-z0-9]";
+var A2UI_LANGUAGE_TAG_PATTERN = `^[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:${PART}{5,8}|[0-9]${PART}{3}))*(?:-[0-9A-WY-Za-wy-z](?:-${PART}{2,8})+)*(?:-[xX](?:-${PART}{1,8})+)?$`;
+var isRecord2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var own = (table, key) => (Object.hasOwn(table, key) ? table[key] : void 0);
+var VISIBLE = new RegExp(A2UI_VISIBLE_TEXT_PATTERN, "u");
+var isVisible = (v) => typeof v === "string" && VISIBLE.test(v);
+function textsAt(value, from, path2) {
+  let found = [{ value, path: path2 }];
+  for (const step of from.split(".")) {
+    const name = step.replace(/\[\]$/, "");
+    found = found.flatMap((at) => {
+      const next = isRecord2(at.value) ? own(at.value, name) : void 0;
+      const here = `${at.path}.${name}`;
+      if (name === step) return [{ value: next, path: here }];
+      return Array.isArray(next)
+        ? next.map((item, i) => ({ value: item, path: `${here}[${i}]` }))
+        : [];
+    });
+  }
+  return found.flatMap((at) => (isVisible(at.value) ? [{ text: at.value, path: at.path }] : []));
+}
+function a2uiHeadings(node, catalog, path2 = "root") {
+  const entry = isRecord2(node) && typeof node.type === "string" && own(catalog, node.type);
+  if (!entry) return [];
+  const { props, children } = node;
+  const values2 = isRecord2(props) ? props : {};
+  const out = [];
+  for (const { from, level } of entry.headings ?? []) {
+    const wanted =
+      typeof level === "number"
+        ? level
+        : (own(values2, level) ?? own(entry.props, level)?.default ?? void 0);
+    if (typeof wanted !== "number") continue;
+    for (const at of textsAt(values2, from, `${path2}.props`))
+      out.push({ level: wanted, ...at, node: path2 });
+  }
+  const inside = (value, at) => {
+    if (Array.isArray(value))
+      value.forEach((item, i) => out.push(...a2uiHeadings(item, catalog, `${at}[${i}]`)));
+    else out.push(...a2uiHeadings(value, catalog, at));
+  };
+  for (const name of Object.keys(entry.slots ?? {}))
+    inside(own(values2, name), `${path2}.props.${name}`);
+  if (entry.children) inside(children, `${path2}.children`);
+  return out;
+}
+function pageFindings({ title, root }, catalog) {
+  const type = isRecord2(root) && typeof root.type === "string" ? root.type : void 0;
+  if (type === void 0 || !own(catalog, type)?.page) return [];
+  const { props } = root;
+  const out = [];
+  const add = (code, path2, message, node = "root") =>
+    out.push({ path: path2, node, code, message });
+  if (title === void 0 || (typeof title === "string" && !isVisible(title)))
+    add("missing-title", "title", 'the page needs a "title" beside "root": the name of its tab');
+  if (!isRecord2(props) || props.lang === void 0)
+    add("missing-lang", "root.props.lang", `"${type}" should say its language, such as "en"`);
+  const headings = a2uiHeadings(root, catalog);
+  const first = headings.find(({ level }) => level === 1);
+  let before;
+  for (const heading of headings) {
+    const { level, path: path2, node } = heading;
+    if (level === 1 && heading !== first)
+      add("second-h1", path2, `a page has one level-1 heading, and ${first.path} is it`, node);
+    const most = (before?.level ?? 1) + 1;
+    if (level > most)
+      add(
+        "skipped-heading",
+        path2,
+        before
+          ? `a level-${level} heading after one of level ${before.level} (${before.path}); at most ${most} can follow`
+          : `the first heading of the page has level ${level}; start with 1 or 2`,
+        node,
+      );
+    before = heading;
+  }
+  return out;
+}
+
 // packages/ai/src/a2ui/core/rich-text.ts
 var LINE_END = "(?:[\\r\\n]|$)";
 var MARKER = "(?:[\\-*+]|[0-9]{1,9}[.)])";
@@ -289,7 +369,7 @@ var PATTERN =
     `\\]\\((?:${DESTINATION})\\)`,
   ].join("|") +
   ")*$";
-var VISIBLE = new RegExp(A2UI_VISIBLE_TEXT_PATTERN, "u");
+var VISIBLE2 = new RegExp(A2UI_VISIBLE_TEXT_PATTERN, "u");
 var TAG = new RegExp(TAG_START);
 var ESCAPED = new RegExp(PUNCTUATION);
 var SPACE = /\s/;
@@ -409,7 +489,7 @@ function parseInline(text, report) {
         closing > 0 && text[closing + 1] === "(" ? destinationAt(text, closing + 1) : null;
       if (link) {
         const [label = "", more] = parseInline(text.slice(i + 1, closing), report);
-        if (typeof label === "string" && more === void 0 && VISIBLE.test(label)) {
+        if (typeof label === "string" && more === void 0 && VISIBLE2.test(label)) {
           flush();
           add(around(open.length), { type: "link", to: link.to, label: label.trim() });
           i = link.end;
@@ -436,7 +516,7 @@ function parseInline(text, report) {
 var hasVisibleText = (nodes) =>
   nodes.some((node) =>
     typeof node === "string"
-      ? VISIBLE.test(node)
+      ? VISIBLE2.test(node)
       : node.type === "link" || hasVisibleText(node.children),
   );
 function parseA2uiRichText(text) {
@@ -522,10 +602,10 @@ function describeShapes(alts) {
   if (shapes.length === 2) return shapes.join(" or ");
   return `${shapes.slice(0, -1).join(", ")}, or ${shapes[shapes.length - 1]}`;
 }
-var isRecord2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-var isA2uiElement = (v) => isRecord2(v) && typeof v.type === "string";
+var isRecord3 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var isA2uiElement = (v) => isRecord3(v) && typeof v.type === "string";
 var ELEMENT_KEYS = /* @__PURE__ */ new Set(["type", "id", "props", "children", "on"]);
-function own(table, key) {
+function own2(table, key) {
   return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : void 0;
 }
 var ENVELOPE_KEYS = /* @__PURE__ */ new Set(["a2ui", "profile", "profileVersion", "title", "root"]);
@@ -599,14 +679,14 @@ function tryAlternative(value, alt, path2, outer, up) {
   return { alt, found, errors, warnings };
 }
 function tagMismatch(value, alt) {
-  if (!isRecord2(value) || !alt.properties) return false;
+  if (!isRecord3(value) || !alt.properties) return false;
   return (alt.requiredProperties ?? []).some((name) => {
     const tag = alt.properties?.[name]?.enum;
     return tag?.length === 1 && value[name] !== tag[0];
   });
 }
 var sameContainer = (value, alt) =>
-  (Array.isArray(value) && alt.type === "array") || (isRecord2(value) && alt.type === "object");
+  (Array.isArray(value) && alt.type === "array") || (isRecord3(value) && alt.type === "object");
 function noMatchErrors(value, alternatives, trials, path2) {
   const expected = `expected ${describeShapes(alternatives)}`;
   const generic = [
@@ -643,7 +723,7 @@ function noMatchErrors(value, alternatives, trials, path2) {
 function namedBeside(schemas, values2) {
   const named = (kind) => {
     const name = Object.keys(schemas).find((key) => schemas[key]?.refersTo === kind);
-    return name === void 0 ? void 0 : own(values2, name);
+    return name === void 0 ? void 0 : own2(values2, name);
   };
   return { page: named("page"), table: named("table") };
 }
@@ -714,7 +794,9 @@ function checkValue(value, schema, path2, sink, up) {
             ? "must be a full https:// address, without credentials, a port or spaces"
             : schema.pattern === A2UI_VISIBLE_TEXT_PATTERN
               ? "needs text a reader can see"
-              : `must match ${schema.pattern}`;
+              : schema.pattern === A2UI_LANGUAGE_TAG_PATTERN
+                ? 'needs a language tag such as "en" or "pt-BR"'
+                : `must match ${schema.pattern}`;
         report({
           path: path2,
           code: "invalid-value",
@@ -759,7 +841,7 @@ function checkValue(value, schema, path2, sink, up) {
       break;
     }
     case "object": {
-      if (!isRecord2(value)) {
+      if (!isRecord3(value)) {
         bad("an object");
         break;
       }
@@ -768,7 +850,7 @@ function checkValue(value, schema, path2, sink, up) {
       const fields = { ...sink, beside: namedBeside(properties ?? {}, value) };
       for (const [key, item] of Object.entries(value)) {
         if (item === void 0) continue;
-        const sub = own(properties ?? {}, key);
+        const sub = own2(properties ?? {}, key);
         const keyPath = `${path2}.${key}`;
         if (sub) {
           if (sub.deprecated) warnDeprecated(key, sub, keyPath, warn);
@@ -815,7 +897,7 @@ function checkValue(value, schema, path2, sink, up) {
   }
 }
 function checkAction(value, path2, report) {
-  if (!isRecord2(value) || typeof value.name !== "string" || !value.name.trim()) {
+  if (!isRecord3(value) || typeof value.name !== "string" || !value.name.trim()) {
     report({
       path: path2,
       code: "invalid-action",
@@ -826,7 +908,7 @@ function checkAction(value, path2, report) {
   return true;
 }
 function checkPlace(type, { parent, accepts: accepts2, slot }, path2, catalog, report) {
-  const parents = own(catalog, type)?.parents;
+  const parents = own2(catalog, type)?.parents;
   if ((!accepts2 || accepts2.includes(type)) && (!parents || parents.includes(parent))) return;
   const what = type === A2UI_TEXT_CHILD ? "plain text" : `"${type}"`;
   const where = slot ? `the "${slot}" slot of "${parent}"` : `"${parent}"`;
@@ -862,6 +944,7 @@ function checkSlot(value, slot, path2, place, sink, up) {
     ),
   );
 }
+var FRAME_ROLES = ["banner", "navigation", "main", "contentinfo"];
 function checkNode(node, path2, errors, warnings, catalog, found, up, place) {
   const report = (e) => errors.push({ ...e, node: path2 });
   const warn = (e) => warnings.push({ ...e, node: path2 });
@@ -883,7 +966,7 @@ function checkNode(node, path2, errors, warnings, catalog, found, up, place) {
   }
   if (typeof node.id === "string")
     found.ids.push({ id: node.id, path: `${path2}.id`, node: path2 });
-  const entry = own(catalog, node.type);
+  const entry = own2(catalog, node.type);
   if (!entry) {
     report({
       path: `${path2}.type`,
@@ -913,7 +996,7 @@ function checkNode(node, path2, errors, warnings, catalog, found, up, place) {
     report({ path: `${path2}.id`, code: "invalid-value", message: "id must be a string" });
   } else if (node.id !== void 0) checkLength(node.id, entry.idMaxLength, `${path2}.id`, report);
   const props = node.props;
-  if (props !== void 0 && !isRecord2(props)) {
+  if (props !== void 0 && !isRecord3(props)) {
     report({ path: `${path2}.props`, code: "invalid-value", message: "props must be an object" });
   } else {
     const allowed =
@@ -943,7 +1026,7 @@ function checkNode(node, path2, errors, warnings, catalog, found, up, place) {
       const beside = namedBeside(entry.props, props);
       const sink = { report, warn, errors, warnings, catalog, node: path2, found, beside };
       for (const [name, value] of Object.entries(props)) {
-        const slot = own(slots, name);
+        const slot = own2(slots, name);
         if (slot) {
           if (value === void 0) continue;
           checkSlot(
@@ -956,7 +1039,7 @@ function checkNode(node, path2, errors, warnings, catalog, found, up, place) {
           );
           continue;
         }
-        const schema = own(allowed, name);
+        const schema = own2(allowed, name);
         if (!schema) {
           report({
             path: `${path2}.props.${name}`,
@@ -966,6 +1049,15 @@ function checkNode(node, path2, errors, warnings, catalog, found, up, place) {
           continue;
         }
         if (schema.deprecated) warnDeprecated(name, schema, `${path2}.props.${name}`, warn);
+        if (name === "role" && typeof value === "string") {
+          const landmark = value.split(/\s+/).find((role) => FRAME_ROLES.includes(role));
+          if (landmark !== void 0)
+            warn({
+              path: `${path2}.props.role`,
+              code: "stray-landmark",
+              message: `"${landmark}" is a landmark of the whole document: leave it to the frame around the content`,
+            });
+        }
         checkValue(value, schema, `${path2}.props.${name}`, sink, inside);
       }
     }
@@ -993,11 +1085,11 @@ function checkNode(node, path2, errors, warnings, catalog, found, up, place) {
     }
   }
   if (node.on !== void 0) {
-    if (!isRecord2(node.on)) {
+    if (!isRecord3(node.on)) {
       report({ path: `${path2}.on`, code: "invalid-value", message: "on must be an object" });
     } else {
       for (const [event, action] of Object.entries(node.on)) {
-        if (!own(entry.events, event)) {
+        if (!own2(entry.events, event)) {
           report({
             path: `${path2}.on.${event}`,
             code: "unknown-event",
@@ -1035,11 +1127,11 @@ function checkReferences({ ids, refs }, context, errors) {
     if (kind === "page") {
       if (!pages.has(value)) missing(`the site has no page ${name}`);
     } else if (kind === "asset") {
-      if (!own(context.assets, value)) missing(`there is no asset ${name}`);
+      if (!own2(context.assets, value)) missing(`there is no asset ${name}`);
     } else if (kind === "table") {
-      if (!own(context.tables ?? {}, value)) missing(`there is no table ${name}`);
+      if (!own2(context.tables ?? {}, value)) missing(`there is no table ${name}`);
     } else if (kind === "view") {
-      const target = typeof table === "string" ? own(context.tables ?? {}, table) : void 0;
+      const target = typeof table === "string" ? own2(context.tables ?? {}, table) : void 0;
       if (table === void 0 || (target && !target.views?.includes(value)))
         missing(
           table === void 0
@@ -1095,7 +1187,7 @@ function validateA2uiSurface(input, catalog, { context } = {}) {
   const errors = [];
   const warnings = [];
   const report = (e) => errors.push({ ...e, node: "root" });
-  if (!isRecord2(input)) {
+  if (!isRecord3(input)) {
     return {
       ok: false,
       spec: null,
@@ -1139,7 +1231,7 @@ function validateA2uiSurface(input, catalog, { context } = {}) {
     report({ path: "root", code: "invalid-root", message: "root is required" });
   } else {
     const rootType = isA2uiElement(input.root) ? input.root.type : null;
-    const known = rootType === null || own(catalog, rootType);
+    const known = rootType === null || own2(catalog, rootType);
     if (roots && known && !(rootType !== null && roots.includes(rootType))) {
       report({
         path: "root",
@@ -1153,6 +1245,7 @@ function validateA2uiSurface(input, catalog, { context } = {}) {
   }
   if (roots) checkIds(found, errors);
   if (context) checkReferences(found, context, errors);
+  if (!errors.some((e) => e.code === "too-deep")) warnings.push(...pageFindings(input, catalog));
   const references = status(Boolean(context));
   const spec = input;
   return errors.length
@@ -1423,7 +1516,9 @@ function buildA2uiSurfaceSchema(catalog, meta = {}) {
       },
       title: {
         type: "string",
-        description: "Accessible name of the surface region.",
+        description: roots?.some((type) => catalog[type].page)
+          ? "The title of the page, for its tab and for search results. Every page should have one."
+          : "Accessible name of the surface region.",
         ...(titleMaxLength !== void 0 ? { maxLength: titleMaxLength } : {}),
       },
       root: roots ? nodeOf(roots.sort(), catalog) : { $ref: "#/$defs/node" },
@@ -1455,7 +1550,7 @@ function isProfileVersionStepEnough({ versionStep: versionStep2, requiredStep })
   return versionStep2 !== "backward" && STEPS.indexOf(versionStep2) >= STEPS.indexOf(requiredStep);
 }
 var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-var own2 = (table, key) => (Object.hasOwn(table, key) ? table[key] : void 0);
+var own3 = (table, key) => (Object.hasOwn(table, key) ? table[key] : void 0);
 var union = (...lists) => new Set(lists.flatMap((list) => [...list]));
 var q = (value) => JSON.stringify(value);
 var aKind = (kind) => `${/^a/.test(kind) ? "an" : "a"} ${kind}`;
@@ -1843,7 +1938,7 @@ function alwaysRequired(entry, members, path2) {
   const [name, field] = path2.split(".");
   if (field === void 0) return members.required.has(name);
   if (!members.known[name]) return true;
-  const around = own2(entry.props, name);
+  const around = own3(entry.props, name);
   return Boolean(
     around?.type === "object" &&
     !around.enum &&
@@ -1929,13 +2024,16 @@ var TYPE_KEYS = /* @__PURE__ */ new Set([
   "idMaxLength",
   "titleMaxLength",
   "stamp",
+  // Both only lead to warnings: the same trees validate.
+  "page",
+  "headings",
 ]);
 function welcome(catalog, parent, accepted) {
   return new Set(
     [A2UI_TEXT_CHILD, ...Object.keys(catalog)].filter(
       (type) =>
         (!accepted || accepted.includes(type)) &&
-        (own2(catalog, type)?.parents?.includes(parent) ?? true),
+        (own3(catalog, type)?.parents?.includes(parent) ?? true),
     ),
   );
 }
@@ -2006,7 +2104,7 @@ function compareType(type, catalogs, out) {
   else if (b.children)
     out.push({ kind: "children-added", step: "minor", message: "now takes children" });
   for (const value of union(Object.keys(a.events), Object.keys(b.events))) {
-    const [x2, y2] = [own2(a.events, value), own2(b.events, value)];
+    const [x2, y2] = [own3(a.events, value), own3(b.events, value)];
     if (x2 && !y2)
       out.push({
         kind: "event-removed",
@@ -2103,7 +2201,7 @@ function diffA2uiProfiles(from, to) {
   compareSurface(catalogs, surface);
   add(surface);
   for (const type of [...union(Object.keys(from.components), Object.keys(to.components))].sort()) {
-    const before = own2(from.components, type);
+    const before = own3(from.components, type);
     if (!Object.hasOwn(to.components, type)) {
       const { replacedBy } = before ?? {};
       const message = `no longer in the profile${replacedBy ? `; use ${q(replacedBy)}` : ""}`;
@@ -5777,6 +5875,12 @@ var SITE_SAFE_PROFILE = {
       },
       children: false,
       parents: ["Section"],
+      headings: [
+        {
+          from: "title",
+          level: 2,
+        },
+      ],
       idMaxLength: 128,
       events: {},
       guidance: {
@@ -5886,6 +5990,12 @@ var SITE_SAFE_PROFILE = {
       slots: {},
       children: false,
       parents: ["Section"],
+      headings: [
+        {
+          from: "features[].title",
+          level: 3,
+        },
+      ],
       idMaxLength: 128,
       events: {},
       guidance: {
@@ -5966,6 +6076,12 @@ var SITE_SAFE_PROFILE = {
       },
       children: false,
       parents: ["Page"],
+      headings: [
+        {
+          from: "title",
+          level: 1,
+        },
+      ],
       idMaxLength: 128,
       events: {},
       guidance: {
@@ -6113,11 +6229,46 @@ var SITE_SAFE_PROFILE = {
       source: "builtin",
       summary: "One page of the site: its blocks, top to bottom.",
       rendering: "server",
-      props: {},
+      props: {
+        description: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 300,
+          description:
+            "One or two sentences on the page, for search results and link previews. Not shown on the page.",
+        },
+        image: {
+          type: "object",
+          description: "The image of a link preview, by its asset id. Not shown on the page.",
+          properties: {
+            asset: {
+              type: "string",
+              pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+              refersTo: "asset",
+            },
+          },
+          requiredProperties: ["asset"],
+        },
+        lang: {
+          type: "string",
+          pattern:
+            "^[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?$",
+          maxLength: 35,
+          description:
+            'The language of the text, as a BCP 47 tag: "en", "de", "pt-BR". Every page should have one.',
+        },
+        noindex: {
+          type: "boolean",
+          description:
+            "Ask search engines to leave the page out. Without it the host decides; a release that is not public stays out also with false.",
+        },
+      },
       commonProps: false,
       slots: {},
       children: true,
       parents: [],
+      page: true,
       idMaxLength: 128,
       titleMaxLength: 200,
       stamp: {
@@ -6129,11 +6280,17 @@ var SITE_SAFE_PROFILE = {
         use: "The root of every stored page.",
         avoid: ["A page inside another page"],
         rules: [
-          "Takes no props: the page's name is the `title` beside `root`.",
+          "Give every page a name in the `title` beside `root`, and its language in `lang`.",
+          "Use one level-1 heading, and go down one heading level at a time. The validator warns about a second one and about a skipped level.",
+          "No block takes a `role`, `hidden` or `aria-hidden`: the landmarks are in the frame, and a block the reader should not get is left out.",
           "Use an element `id` once on a page.",
         ],
         example: {
           type: "Page",
+          props: {
+            lang: "en",
+            description: "Plans and prices for every team size.",
+          },
           children: [
             {
               type: "AssetFrame",
@@ -6256,6 +6413,12 @@ var SITE_SAFE_PROFILE = {
       },
       children: true,
       parents: ["Page"],
+      headings: [
+        {
+          from: "title",
+          level: 2,
+        },
+      ],
       idMaxLength: 128,
       events: {},
       guidance: {
@@ -6534,6 +6697,12 @@ var SITE_SAFE_PROFILE = {
       slots: {},
       children: false,
       parents: ["SiteFrame"],
+      headings: [
+        {
+          from: "columns[].title",
+          level: 2,
+        },
+      ],
       idMaxLength: 128,
       events: {},
       guidance: {

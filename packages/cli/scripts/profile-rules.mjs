@@ -19,6 +19,7 @@ const code = Buffer.from(outputFiles[0].contents).toString("base64");
 
 export const {
   A2UI_IMAGE_SOURCE_SCHEMA,
+  A2UI_LANGUAGE_TAG_SCHEMA,
   A2UI_LINK_TARGET_SCHEMA,
   A2UI_RICH_TEXT_SCHEMA,
   A2UI_VISIBLE_TEXT_PATTERN,
@@ -27,6 +28,7 @@ export const {
   checkConditions,
   checkDeclaration,
   closedBinding,
+  closedHeadings,
   closedProp,
   closedSlots,
   composeTypes,

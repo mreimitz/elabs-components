@@ -1,5 +1,5 @@
 {
-  "$comment": "The `site-safe` profile SOURCE (#638): the blocks a stored website page may use. `pnpm gen` (packages/cli/scripts/gen-a2ui-catalog.mjs, `buildProfile`) merges each entry with the manifest. To add a block, add ONE entry here and run `pnpm gen`. A name is PascalCase: a colon is reserved for host types (`defineSiteProfile`). Every entry needs: `package` (default ui), `status` \"approved\" (or \"deprecated\" with `replacedBy`, an approved entry: it stays valid, with a warning), `phase`, `summary`, `props` (an allow list; `{}` takes type, default and description from the manifest; a free string becomes `text`, which needs a `maxLength`; a number that sizes something needs a `minimum` and `maximum`, or `ranges` by field name when it is nested; a string that is not shown, such as an id or a link target, needs a `pattern`; one that names a page, an anchor or an asset also needs `refersTo`, so that the validator can look it up; a prop that says where a link goes is `{ \"type\": \"object\", \"shape\": \"LinkTarget\" }`, never a schema of its own, an image is `{ \"type\": \"object\", \"shape\": \"ImageSource\" }`, text with emphasis, lists and links is `\"shape\": \"RichText\"`, and text that may not be blank adds `\"shape\": \"VisibleText\"`; `\"requiredUnless\": \"<boolean prop>\"` instead of `required` lets that prop, when true, stand in for it), `slots` (node props: `{ \"accepts\": [types or \"text\"], \"max\", \"maxLength\" of a text }`), `binding` (optional, for a block with inline data: `{ \"rows\": the prop the rows go to, \"columns\", \"fields\" }`, see `A2uiBindingRule`; it adds the `binding` prop, which excludes the inline data), `children` (false; true for blocks; \"text\" for text and blocks), `parents` ([] for a root), `rendering` and `guidance`. Children are derived from `parents`: a block that names Page as a parent becomes a child of Page. A block a slot accepts must name the slot's owner in `parents`. A prop with a `shape` may leave fields out with `without`. The build stops on anything open (packages/ai/src/a2ui/core/profile-rules.ts; a host's own types obey the same rules): `any`, an untyped array or object, an object with free keys, className, a `style` that is not a closed list, a free-text link or colour. profileVersion is semver of the rules, and every stored tree is stamped with it: MAJOR when some tree that validated before no longer does (a removed block, prop or enum value, a tighter limit, a new required prop), MINOR when every old tree still validates and some new ones do too (a new block or optional prop, a looser limit), PATCH when the same trees validate (a description, guidance, a deprecation). `brand-ui a2ui diff <old file> site-safe` says which one a change needs. `pnpm gen` writes the profile of this version to packages/ai/schemas/profiles/; once a version is released its file is history, so raise profileVersion before changing anything.",
+  "$comment": "The `site-safe` profile SOURCE (#638): the blocks a stored website page may use. `pnpm gen` (packages/cli/scripts/gen-a2ui-catalog.mjs, `buildProfile`) merges each entry with the manifest. To add a block, add ONE entry here and run `pnpm gen`. A name is PascalCase: a colon is reserved for host types (`defineSiteProfile`). Every entry needs: `package` (default ui), `status` \"approved\" (or \"deprecated\" with `replacedBy`, an approved entry: it stays valid, with a warning), `phase`, `summary`, `props` (an allow list; `{}` takes type, default and description from the manifest; a free string becomes `text`, which needs a `maxLength`; a number that sizes something needs a `minimum` and `maximum`, or `ranges` by field name when it is nested; a string that is not shown, such as an id or a link target, needs a `pattern`; one that names a page, an anchor or an asset also needs `refersTo`, so that the validator can look it up; a prop that says where a link goes is `{ \"type\": \"object\", \"shape\": \"LinkTarget\" }`, never a schema of its own, an image is `{ \"type\": \"object\", \"shape\": \"ImageSource\" }`, text with emphasis, lists and links is `\"shape\": \"RichText\"`, and text that may not be blank adds `\"shape\": \"VisibleText\"`; `\"requiredUnless\": \"<boolean prop>\"` instead of `required` lets that prop, when true, stand in for it), `slots` (node props: `{ \"accepts\": [types or \"text\"], \"max\", \"maxLength\" of a text }`), `binding` (optional, for a block with inline data: `{ \"rows\": the prop the rows go to, \"columns\", \"fields\" }`, see `A2uiBindingRule`; it adds the `binding` prop, which excludes the inline data), `children` (false; true for blocks; \"text\" for text and blocks), `parents` ([] for a root), `headings` (for a block that draws one: `[{ \"from\": the text prop, such as \"title\" or \"features[].title\", \"level\": 1 to 6 or the prop that says it }]`; the validator computes the page's outline from it), `rendering` and `guidance`. Children are derived from `parents`: a block that names Page as a parent becomes a child of Page. A block a slot accepts must name the slot's owner in `parents`. A prop with a `shape` may leave fields out with `without`. The build stops on anything open (packages/ai/src/a2ui/core/profile-rules.ts; a host's own types obey the same rules): `any`, an untyped array or object, an object with free keys, className, a `style` that is not a closed list, a free-text link or colour. profileVersion is semver of the rules, and every stored tree is stamped with it: MAJOR when some tree that validated before no longer does (a removed block, prop or enum value, a tighter limit, a new required prop), MINOR when every old tree still validates and some new ones do too (a new block or optional prop, a looser limit), PATCH when the same trees validate (a description, guidance, a deprecation). `brand-ui a2ui diff <old file> site-safe` says which one a change needs. `pnpm gen` writes the profile of this version to packages/ai/schemas/profiles/; once a version is released its file is history, so raise profileVersion before changing anything.",
   "profile": "site-safe",
   "profileVersion": "1.1.0",
   "limits": {
@@ -13,18 +13,47 @@
       "status": "approved",
       "phase": "mvp",
       "summary": "One page of the site: its blocks, top to bottom.",
+      "props": {
+        "lang": {
+          "type": "string",
+          "shape": "LanguageTag",
+          "description": "The language of the text, as a BCP 47 tag: \"en\", \"de\", \"pt-BR\". Every page should have one."
+        },
+        "description": {
+          "type": "text",
+          "shape": "VisibleText",
+          "maxLength": 300,
+          "description": "One or two sentences on the page, for search results and link previews. Not shown on the page."
+        },
+        "image": {
+          "type": "object",
+          "shape": "ImageSource",
+          "description": "The image of a link preview, by its asset id. Not shown on the page."
+        },
+        "noindex": {
+          "type": "boolean",
+          "description": "Ask search engines to leave the page out. Without it the host decides; a release that is not public stays out also with false."
+        }
+      },
       "children": true,
       "parents": [],
+      "page": true,
       "rendering": "server",
       "guidance": {
         "use": "The root of every stored page.",
         "avoid": ["A page inside another page"],
         "rules": [
-          "Takes no props: the page's name is the `title` beside `root`.",
+          "Give every page a name in the `title` beside `root`, and its language in `lang`.",
+          "Use one level-1 heading, and go down one heading level at a time. The validator warns about a second one and about a skipped level.",
+          "No block takes a `role`, `hidden` or `aria-hidden`: the landmarks are in the frame, and a block the reader should not get is left out.",
           "Use an element `id` once on a page."
         ],
         "example": {
           "type": "Page",
+          "props": {
+            "lang": "en",
+            "description": "Plans and prices for every team size."
+          },
           "children": [
             {
               "type": "AssetFrame",
@@ -395,6 +424,7 @@
       },
       "children": true,
       "parents": ["Page"],
+      "headings": [{ "from": "title", "level": 2 }],
       "rendering": "server",
       "guidance": {
         "use": "Divide a page into parts, each with one subject.",
@@ -481,6 +511,7 @@
       },
       "children": false,
       "parents": ["Page"],
+      "headings": [{ "from": "title", "level": 1 }],
       "rendering": "server",
       "guidance": {
         "use": "Open a page that presents something, such as the home page.",
@@ -601,6 +632,7 @@
       },
       "children": false,
       "parents": ["Section"],
+      "headings": [{ "from": "features[].title", "level": 3 }],
       "rendering": "server",
       "guidance": {
         "use": "Show two to six parallel points, such as what a product does.",
@@ -727,6 +759,7 @@
       },
       "children": false,
       "parents": ["Section"],
+      "headings": [{ "from": "title", "level": 2 }],
       "rendering": "server",
       "guidance": {
         "use": "Close a page with the one thing the reader should do next.",
@@ -1001,6 +1034,7 @@
       },
       "children": false,
       "parents": ["SiteFrame"],
+      "headings": [{ "from": "columns[].title", "level": 2 }],
       "rendering": "server",
       "guidance": {
         "use": "List the pages a reader looks for at the end, and the legal ones.",

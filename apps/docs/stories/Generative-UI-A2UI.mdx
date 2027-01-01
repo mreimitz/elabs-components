@@ -637,13 +637,70 @@ sections leaves them out of its profile with `defineSiteProfile` and `allow`.
   `Section`, which gives them their width and the space around them.
 - **Headings.** `Hero` has the level-1 heading of the page. `CTASection` has one of level 2, like a
   `Section`, and each point of a `FeatureGrid` one of level 3. So give the `Section` around a
-  `FeatureGrid` a `title`, and the one around a `CTASection` none.
+  `FeatureGrid` a `title`, or the validator warns of a `skipped-heading`. The one around a
+  `CTASection` needs none.
 - **Slots.** `actions` takes up to two `SiteLink` blocks. `media` of a `Hero` takes one `Image`, or one
   `AssetFrame` with a chart or an embed of your own.
 - **An icon** is one name from a closed list, which the schema holds. There is no way to send one.
 - **Nothing animates**, and there is no prop for it.
 
 <Canvas of={SiteSectionsStories.WholePage} />
+
+### Title, language and headings of a page
+
+A page carries what its document needs: its name in `title`, beside `root`, and the rest as props of
+`Page`. None of it is drawn on the page.
+
+```json
+{
+  "a2ui": "1",
+  "profile": "site-safe",
+  "profileVersion": "1.1.0",
+  "title": "Plans and prices",
+  "root": {
+    "type": "Page",
+    "props": {
+      "lang": "en",
+      "description": "What tracking a container costs.",
+      "image": { "asset": "covers/plans" },
+      "noindex": false
+    }
+  }
+}
+```
+
+`a2uiPageHead` returns the values for the head of the document. It takes what you know about the site
+for what the page leaves out, so a title and a language are always there. It writes no tags: escape
+the text, and turn `image` into an address with `resolveA2uiImage`.
+
+```tsx
+import { a2uiPageHead } from "@elabs-ai/components-ai/a2ui/core";
+
+const head = a2uiPageHead(page, {
+  title: "Harbourline",
+  lang: "en",
+  noindex: !release.isPublic, // a page can close itself, but never open a closed release
+});
+// { title, lang, description?, image?, noindex }
+```
+
+The validator also reports what a reader would miss. These are `warnings`: the page stays valid and
+is drawn, so a page stored under an older version does not break. Show them where a page is edited,
+or refuse to publish with them; `brand-ui a2ui validate` prints them too.
+
+| Code              | Reported when                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------ |
+| `missing-title`   | The tree has no `title`, or a blank one.                                             |
+| `missing-lang`    | `Page` has no `lang`. A value that is no language tag, such as `en_US`, is an error. |
+| `second-h1`       | A second block draws a level-1 heading.                                              |
+| `skipped-heading` | A heading is more than one level below the one before it.                            |
+| `stray-landmark`  | A block takes a `role` that belongs to the frame, such as `main`.                    |
+
+- **A block says which headings it draws**, as `headings` in the profile: `[{ "from": "title",
+"level": 2 }]`. Give your own types the same field in `defineSiteProfile`, or their headings are
+  not counted.
+- **No shipped block takes `role`, `hidden` or `aria-hidden`.** Each is refused as `unknown-prop`.
+  The landmarks are in the frame, and a block that readers should not get is left out of the page.
 
 ### Data from your own tables
 
@@ -827,13 +884,13 @@ follow-up questions as `Button`s so the conversation keeps going.
 
 > **Generated** by `pnpm gen` from the CLI's a2ui module — edit there, not here.
 
-| Command                                                                           | What it does                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `brand-ui a2ui catalog [<Type>] [--profile site-safe] [--json]`                   | Lists every type an agent may emit in a surface — props with enums and defaults, required props, events (`on.click` → the host action), whether it takes children — or the full entry for one type. `--profile site-safe` lists the blocks a stored website page may use, with slots, parents and guidance.                                                                                                                            |
-| `brand-ui a2ui schema [--profile site-safe]`                                      | Prints the A2UI surface v1 JSON Schema (draft 2020-12; also published as `@elabs-ai/components-ai/a2ui/schema.json`) — feed it to a structured-output mode. With `--profile site-safe`, the page schema (`@elabs-ai/components-ai/a2ui/site-safe.schema.json`).                                                                                                                                                                        |
-| `brand-ui a2ui validate <file> [--profile site-safe [--context <file>]] [--json]` | Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface. `--context` names a JSON file with the site's `pages` and `assets`; without it the output says that page links and asset references were not checked. |
-| `brand-ui a2ui example`                                                           | Prints a small valid surface (Card → Grid of MetricCards → Button with an `on.click` action) to start from.                                                                                                                                                                                                                                                                                                                            |
-| `brand-ui a2ui diff <from> <to> [--json]`                                         | Compares two versions of a profile and lists every change, each marked breaking or not for the trees stored under `<from>`, with the version step it needs — exit 1 when any is breaking. Each side is a profile file (`node_modules/@elabs-ai/components-ai/schemas/profiles/site-safe.1.0.0.json`) or `site-safe`, the one in this CLI.                                                                                              |
+| Command                                                                           | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `brand-ui a2ui catalog [<Type>] [--profile site-safe] [--json]`                   | Lists every type an agent may emit in a surface — props with enums and defaults, required props, events (`on.click` → the host action), whether it takes children — or the full entry for one type. `--profile site-safe` lists the blocks a stored website page may use, with slots, parents and guidance.                                                                                                                                                                                                                       |
+| `brand-ui a2ui schema [--profile site-safe]`                                      | Prints the A2UI surface v1 JSON Schema (draft 2020-12; also published as `@elabs-ai/components-ai/a2ui/schema.json`) — feed it to a structured-output mode. With `--profile site-safe`, the page schema (`@elabs-ai/components-ai/a2ui/site-safe.schema.json`).                                                                                                                                                                                                                                                                   |
+| `brand-ui a2ui validate <file> [--profile site-safe [--context <file>]] [--json]` | Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop; on a page, a missing title or language, a second level-1 heading, a skipped heading level) print separately as warnings and never fail the surface. `--context` names a JSON file with the site's `pages` and `assets`; without it the output says that page links and asset references were not checked. |
+| `brand-ui a2ui example`                                                           | Prints a small valid surface (Card → Grid of MetricCards → Button with an `on.click` action) to start from.                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `brand-ui a2ui diff <from> <to> [--json]`                                         | Compares two versions of a profile and lists every change, each marked breaking or not for the trees stored under `<from>`, with the version step it needs — exit 1 when any is breaking. Each side is a profile file (`node_modules/@elabs-ai/components-ai/schemas/profiles/site-safe.1.0.0.json`) or `site-safe`, the one in this CLI.                                                                                                                                                                                         |
 
 {/* brand-ui:gen:a2ui:end */}
 

@@ -42,5 +42,11 @@ export {
   resolveA2uiImage,
   resolveA2uiLink,
 } from "./link";
+export {
+  A2UI_LANGUAGE_TAG_SCHEMA,
+  type A2uiPageHead,
+  a2uiPageHead,
+  type A2uiSiteHead,
+} from "./page";
 export * from "./profile-diff";
 export { A2UI_CATALOG_SCHEMA, A2UI_CATALOG_VERSION } from "./catalog.generated";

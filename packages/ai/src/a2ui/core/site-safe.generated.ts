@@ -3648,6 +3648,12 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       },
       children: false,
       parents: ["Section"],
+      headings: [
+        {
+          from: "title",
+          level: 2,
+        },
+      ],
       idMaxLength: 128,
       events: {},
       guidance: {
@@ -3757,6 +3763,12 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       slots: {},
       children: false,
       parents: ["Section"],
+      headings: [
+        {
+          from: "features[].title",
+          level: 3,
+        },
+      ],
       idMaxLength: 128,
       events: {},
       guidance: {
@@ -3837,6 +3849,12 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       },
       children: false,
       parents: ["Page"],
+      headings: [
+        {
+          from: "title",
+          level: 1,
+        },
+      ],
       idMaxLength: 128,
       events: {},
       guidance: {
@@ -3984,11 +4002,46 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       source: "builtin",
       summary: "One page of the site: its blocks, top to bottom.",
       rendering: "server",
-      props: {},
+      props: {
+        description: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 300,
+          description:
+            "One or two sentences on the page, for search results and link previews. Not shown on the page.",
+        },
+        image: {
+          type: "object",
+          description: "The image of a link preview, by its asset id. Not shown on the page.",
+          properties: {
+            asset: {
+              type: "string",
+              pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+              refersTo: "asset",
+            },
+          },
+          requiredProperties: ["asset"],
+        },
+        lang: {
+          type: "string",
+          pattern:
+            "^[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?$",
+          maxLength: 35,
+          description:
+            'The language of the text, as a BCP 47 tag: "en", "de", "pt-BR". Every page should have one.',
+        },
+        noindex: {
+          type: "boolean",
+          description:
+            "Ask search engines to leave the page out. Without it the host decides; a release that is not public stays out also with false.",
+        },
+      },
       commonProps: false,
       slots: {},
       children: true,
       parents: [],
+      page: true,
       idMaxLength: 128,
       titleMaxLength: 200,
       stamp: {
@@ -4000,11 +4053,17 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
         use: "The root of every stored page.",
         avoid: ["A page inside another page"],
         rules: [
-          "Takes no props: the page's name is the `title` beside `root`.",
+          "Give every page a name in the `title` beside `root`, and its language in `lang`.",
+          "Use one level-1 heading, and go down one heading level at a time. The validator warns about a second one and about a skipped level.",
+          "No block takes a `role`, `hidden` or `aria-hidden`: the landmarks are in the frame, and a block the reader should not get is left out.",
           "Use an element `id` once on a page.",
         ],
         example: {
           type: "Page",
+          props: {
+            lang: "en",
+            description: "Plans and prices for every team size.",
+          },
           children: [
             {
               type: "AssetFrame",
@@ -4128,6 +4187,12 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       },
       children: true,
       parents: ["Page"],
+      headings: [
+        {
+          from: "title",
+          level: 2,
+        },
+      ],
       idMaxLength: 128,
       events: {},
       guidance: {
@@ -4406,6 +4471,12 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       slots: {},
       children: false,
       parents: ["SiteFrame"],
+      headings: [
+        {
+          from: "columns[].title",
+          level: 2,
+        },
+      ],
       idMaxLength: 128,
       events: {},
       guidance: {
