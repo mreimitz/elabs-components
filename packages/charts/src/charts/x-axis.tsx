@@ -4,6 +4,7 @@ import { memo, type ReactNode, useContext, useEffect, useMemo, useRef, useState 
 import { cn, useLocale } from "@elabs-ai/components-ui";
 import { HairlineFloor } from "../marks/hairline-floor";
 import { ChartHtmlLayer, type ChartHtmlTarget, useChartHtmlTarget } from "./chart-html-layer";
+import { useStaticChartPreview } from "./static-chart-preview-context";
 import { AxisTitle, type AxisTitlePlacement, crosshairLabelOpacity } from "./axis-title";
 import { CHART_DENSITY_SM_MAX_TICKS, useChartConfig } from "./chart-config-context";
 import { useChart, useChartStable } from "./chart-context";
@@ -263,6 +264,8 @@ function XAxisLabel({
   animatePosition,
   orientation,
 }: XAxisLabelProps) {
+  // Still mode (#647): a label is where it belongs in every frame.
+  const still = useStaticChartPreview();
   // RM-188: the one crosshair-label fade (`axis-title.tsx`).
   const opacity = crosshairLabelOpacity({
     x,
@@ -281,9 +284,10 @@ function XAxisLabel({
         width: 0,
         display: "flex",
         justifyContent: "center",
-        transition: animatePosition
-          ? `left ${X_AXIS_POSITION_TWEEN_MS}ms cubic-bezier(${LINE_LOADING_PULSE_EASE.join(", ")})`
-          : undefined,
+        transition:
+          animatePosition && !still
+            ? `left ${X_AXIS_POSITION_TWEEN_MS}ms cubic-bezier(${LINE_LOADING_PULSE_EASE.join(", ")})`
+            : undefined,
       }}
     >
       <span

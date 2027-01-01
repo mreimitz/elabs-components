@@ -49,9 +49,12 @@ describe("still charts in react-dom/server", () => {
   });
 
   it("no chart part slides to its place with a CSS transition", () => {
-    for (const element of Object.values(CASES)) {
-      expect(still(element())).not.toMatch(/style="[^"]*transition:\s*(transform|left|top|width)/);
-    }
+    const sliding = Object.entries(CASES).flatMap(([name, element]) =>
+      (still(element()).match(/transition:\s*(transform|left|top|width)[^;"]*/g) ?? []).map(
+        (transition) => `${name}: ${transition}`,
+      ),
+    );
+    expect([...new Set(sliding)]).toEqual([]);
   });
 
   it("draws at the given width, and at 640 px without one", () => {

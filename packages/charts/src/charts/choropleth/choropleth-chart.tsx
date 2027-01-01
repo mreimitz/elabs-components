@@ -464,6 +464,7 @@ const ChoroplethSvg = memo(function ChoroplethSvg({
   // gesture target is detached (the zoom keeps its transform, `initialZoom`
   // included) and the page keeps its own scroll.
   const { active } = useChartInteractionPolicy();
+  const still = useStaticChartPreview();
 
   const handleMouseLeave = useCallback(() => {
     setHoveredFeatureIndex(null);
@@ -486,7 +487,8 @@ const ChoroplethSvg = memo(function ChoroplethSvg({
       {back}
       <g
         style={{
-          transition: zoom?.isDragging ? "none" : "transform var(--t-fast) var(--ease-entrance)",
+          transition:
+            still || zoom?.isDragging ? "none" : "transform var(--t-fast) var(--ease-entrance)",
         }}
         transform={zoom ? zoom.toString() : undefined}
       >
