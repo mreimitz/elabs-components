@@ -69,6 +69,9 @@ interface Coords {
   left: number;
 }
 
+/** With less room than this the box clips, so its padding stays off the caret line. */
+const CLIP_BELOW = 64;
+
 /** Where the popup goes once it has been measured. */
 interface Placement {
   top: number;
@@ -78,11 +81,12 @@ interface Placement {
 }
 
 /**
- * Below the caret line if the popup fits there, else above, else the roomier side
- * with a height limit. A popup already above stays there while it fits, so it
- * does not jump as filtering shrinks it.
+ * Measures the popup and places it beside the caret line, limiting its height to
+ * the room on that side. `keptSide` holds it on a side already chosen. Without
+ * one: below if it fits there, else above, else the roomier side; a popup already
+ * above stays there while it fits.
  */
-function placeMenu(menu: HTMLElement, coords: Coords, wasAbove: boolean) {
+function placeMenu(menu: HTMLElement, coords: Coords, keptSide: boolean | null, wasAbove: boolean) {
   // Measure without the previous limit. Lifting it lets the listbox drop its
   // scroll position, so put that back.
   const list = menu.querySelector<HTMLElement>('[role="listbox"]');
@@ -97,7 +101,7 @@ function placeMenu(menu: HTMLElement, coords: Coords, wasAbove: boolean) {
   const below = window.innerHeight - VIEWPORT_MARGIN - coords.top;
   const above = coords.lineTop - VIEWPORT_MARGIN;
   const fitsBelow = height <= below;
-  const up = height <= above ? wasAbove || !fitsBelow : !fitsBelow && above > below;
+  const up = keptSide ?? (height <= above ? wasAbove || !fitsBelow : !fitsBelow && above > below);
   const room = Math.max(up ? above : below, 0);
   const rightmost = window.innerWidth - VIEWPORT_MARGIN - width;
 
@@ -139,7 +143,8 @@ export function MonacoSlashMenu({
   const [coords, setCoords] = useState<Coords | null>(null);
   const [place, setPlace] = useState<Placement | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const aboveRef = useRef(false);
+  // The chosen side, and the caret line and window size it was chosen for.
+  const sideRef = useRef<{ up: boolean; at: string } | null>(null);
 
   // Insert the chosen snippet. Typed-`/` mode REPLACES the `/` (triggerRange) with
   // the block; hotkey mode inserts via insertDirective at the caret/line. Always
@@ -237,19 +242,23 @@ export function MonacoSlashMenu({
     };
   }, [open, editor]);
 
-  // Choose the side before paint, and again when the caret moves or the query
-  // changes the popup's height.
+  // Choose the side before paint, and again only when the caret line moves
+  // vertically or the window changes size. A query (its chip makes the popup
+  // taller), new commands or a move along the line keep it.
   useLayoutEffect(() => {
     if (!open) {
-      aboveRef.current = false;
+      sideRef.current = null;
       setCoords(null);
       setPlace(null);
       return;
     }
     const menu = menuRef.current;
     if (!menu || !coords) return;
-    const { up, ...next } = placeMenu(menu, coords, aboveRef.current);
-    aboveRef.current = up;
+    const at = [coords.lineTop, coords.top, window.innerWidth, window.innerHeight].join();
+    const side = sideRef.current;
+    const keptSide = side?.at === at ? side.up : null;
+    const { up, ...next } = placeMenu(menu, coords, keptSide, side?.up ?? false);
+    sideRef.current = { up, at };
     setPlace(next);
   }, [open, coords, query, commands]);
 
@@ -404,6 +413,8 @@ export function MonacoSlashMenu({
         top: place?.top ?? coords.top,
         left: place?.left ?? coords.left,
         maxHeight: place?.maxHeight,
+        overflow:
+          place?.maxHeight !== undefined && place.maxHeight < CLIP_BELOW ? "hidden" : undefined,
         zIndex: 50,
       }}
       // Prevent the mousedown from stealing focus from the editor.

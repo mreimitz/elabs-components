@@ -9,7 +9,7 @@
  * stands in for `MonacoCodeEditor` (the `editor-content-access.test.ts`
  * precedent) — `MonacoSlashMenu` only calls a handful of methods on it.
  */
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { IRange } from "monaco-editor";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -214,11 +214,26 @@ describe("MonacoSlashMenu — stays inside the window (#668)", () => {
   function renderAt(lineTop: number, left = 10) {
     const editor = makeEditor();
     editor.getScrolledVisiblePosition.mockReturnValue({ top: lineTop, left, height: 20 });
-    render(
-      <MonacoSlashMenu editor={editor as never} commands={commands} open onOpenChange={vi.fn()} />,
+    const onOpenChange = vi.fn();
+    const element = (list: SlashCommand[], open: boolean) => (
+      <MonacoSlashMenu
+        editor={editor as never}
+        commands={list}
+        open={open}
+        onOpenChange={onOpenChange}
+      />
     );
+    const view = render(element(commands, true));
     const menu = screen.getByRole("listbox").parentElement as HTMLElement;
-    return { editor, menu };
+    const rerender = (list: SlashCommand[]) => view.rerender(element(list, true));
+    const close = () => view.rerender(element(commands, false));
+    return { editor, menu, rerender, close };
+  }
+
+  /** Fires the listener the menu registered for caret moves. */
+  function caretMoved(editor: ReturnType<typeof makeEditor>) {
+    const [[listener]] = editor.onDidChangeCursorPosition.mock.calls as unknown as [[() => void]];
+    listener();
   }
 
   beforeEach(() => {
@@ -276,10 +291,91 @@ describe("MonacoSlashMenu — stays inside the window (#668)", () => {
 
   it("re-measures when the window resizes", () => {
     const { menu } = renderAt(500);
+    expect(menu.style.top).toBe("200px");
     setViewport(1024, 1200);
     natural = 600;
     fireEvent(window, new Event("resize"));
     expect(menu.style.top).toBe("520px");
+  });
+
+  // The caret line spans 420 … 440 in a 768px window: 320px of room below.
+  // A first filter letter adds the "Filter: …" chip, which makes the menu taller.
+  it("opened below, stays below when the filter chip no longer fits", () => {
+    const { menu, editor } = renderAt(420);
+    expect(menu.style.top).toBe("440px");
+    natural = 330;
+    fireEvent.keyDown(editor.domNode, { key: "c" });
+    expect(menu.style.top).toBe("440px");
+    expect(menu.style.maxHeight).toBe("320px");
+    natural = HEIGHT;
+    fireEvent.keyDown(editor.domNode, { key: "Backspace" });
+    expect(menu.style.top).toBe("440px");
+    expect(menu.style.maxHeight).toBe("");
+  });
+
+  it("keeps the side when the caret only moves along its line", () => {
+    const { menu, editor } = renderAt(420);
+    natural = 330;
+    editor.getScrolledVisiblePosition.mockReturnValue({ top: 420, left: 60, height: 20 });
+    act(() => caretMoved(editor));
+    expect(menu.style.left).toBe("60px");
+    expect(menu.style.top).toBe("440px");
+    expect(menu.style.maxHeight).toBe("320px");
+  });
+
+  it("keeps the side when the commands change", () => {
+    const { menu, rerender } = renderAt(420);
+    natural = 330;
+    rerender([...commands, { id: "brand-more", label: "More", snippet: "x", run: () => {} }]);
+    expect(menu.style.top).toBe("440px");
+    expect(menu.style.maxHeight).toBe("320px");
+  });
+
+  it("chooses the side again when the caret line moves", () => {
+    const { menu, editor } = renderAt(420);
+    editor.getScrolledVisiblePosition.mockReturnValue({ top: 500, left: 10, height: 20 });
+    act(() => caretMoved(editor));
+    expect(menu.style.top).toBe(`${500 - HEIGHT}px`);
+    // Above already, so it stays there while it fits, room below or not.
+    editor.getScrolledVisiblePosition.mockReturnValue({ top: 400, left: 10, height: 20 });
+    act(() => caretMoved(editor));
+    expect(menu.style.top).toBe(`${400 - HEIGHT}px`);
+  });
+
+  it("lifts the height limit when room returns", () => {
+    setViewport(1024, 400);
+    const { menu } = renderAt(150);
+    expect(menu.style.maxHeight).toBe("222px");
+    setViewport(1024, 768);
+    fireEvent(window, new Event("resize"));
+    expect(menu.style.maxHeight).toBe("");
+    expect(menu.style.top).toBe("170px");
+  });
+
+  it("clips the box only when there is hardly any room", () => {
+    setViewport(1024, 80);
+    const { menu } = renderAt(30);
+    expect(menu.style.maxHeight).toBe("22px");
+    expect(menu.style.overflow).toBe("hidden");
+    // With more room the box stays unclipped, so the list keeps its shadow.
+    setViewport(1024, 200);
+    fireEvent(window, new Event("resize"));
+    expect(menu.style.maxHeight).toBe("142px");
+    expect(menu.style.overflow).toBe("");
+  });
+
+  it("removes its window listeners on close", () => {
+    const add = vi.spyOn(window, "addEventListener");
+    const remove = vi.spyOn(window, "removeEventListener");
+    const { close } = renderAt(100);
+    const added = add.mock.calls.filter(([type]) => type === "resize" || type === "scroll");
+    expect(added.map(([type]) => type).sort()).toEqual(["resize", "scroll"]);
+    close();
+    for (const [type, listener, options] of added) {
+      expect(remove.mock.calls).toContainEqual(
+        options === undefined ? [type, listener] : [type, listener, options],
+      );
+    }
   });
 
   it("stays inside the right window edge", () => {
