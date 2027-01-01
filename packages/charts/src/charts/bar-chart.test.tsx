@@ -391,6 +391,81 @@ describe("BarChart", () => {
       expect(container.querySelector("svg > g > line")).not.toBeNull();
     });
 
+    describe("sits at zero of the axis the bars use (issue 686)", () => {
+      const twoSeries = [
+        { month: "Jan", a: 40, b: 10 },
+        { month: "Feb", a: -20, b: -5 },
+      ];
+      let plot = { width: 0, height: 0 };
+      let zeroOf: (axisId: string) => number = () => Number.NaN;
+      function Probe() {
+        const { innerWidth, innerHeight, yScale, yScales } = useChart();
+        plot = { width: innerWidth, height: innerHeight };
+        zeroOf = (axisId) => (yScales[axisId] ?? yScale)(0) ?? Number.NaN;
+        return null;
+      }
+      const lineOf = (container: HTMLElement, attribute: string) =>
+        Number(container.querySelector("svg > g > line")?.getAttribute(attribute) ?? Number.NaN);
+
+      const cases = (["left", "right"] as const).flatMap((axis) =>
+        (["vertical", "horizontal"] as const).flatMap((orientation) =>
+          [false, true].map((stacked) => ({ axis, orientation, stacked })),
+        ),
+      );
+
+      it.each(cases)("$axis axis, $orientation, stacked: $stacked", (testCase) => {
+        const { axis, orientation, stacked } = testCase;
+        const { container } = render(
+          <BarChart data={twoSeries} orientation={orientation} stacked={stacked} xDataKey="month">
+            <Bar dataKey="a" fill="var(--chart-1)" yAxisId={axis} />
+            <Bar dataKey="b" fill="var(--chart-2)" yAxisId={axis} />
+            <YAxis position={axis} yAxisId={axis} />
+            <Probe />
+          </BarChart>,
+        );
+        const standing = orientation === "vertical";
+        // Grouped: -20..40 pads and rounds to a -25..45 axis. Stacked: -25..50 to -30..60.
+        const share = stacked ? 30 / 90 : 25 / 70;
+        const zero = standing ? plot.height * (1 - share) : plot.width * share;
+        expect(lineOf(container, standing ? "y1" : "x1")).toBeCloseTo(zero, 3);
+        expect(lineOf(container, standing ? "y2" : "x2")).toBeCloseTo(zero, 3);
+        expect(zeroOf(axis)).toBeCloseTo(zero, 3);
+      });
+
+      it("follows a domain set on the right axis", () => {
+        const { container } = render(
+          <BarChart data={twoSeries} xDataKey="month">
+            <Bar dataKey="a" fill="var(--chart-1)" yAxisId="right" />
+            <YAxis domain={[-50, 50]} position="right" yAxisId="right" />
+            <Probe />
+          </BarChart>,
+        );
+        expect(lineOf(container, "y1")).toBeCloseTo(plot.height / 2, 3);
+      });
+
+      it("is the top edge when every right-axis value is negative", () => {
+        const { container } = render(
+          <BarChart data={[{ month: "Jan", a: -30 }]} xDataKey="month">
+            <Bar dataKey="a" fill="var(--chart-1)" yAxisId="right" />
+            <Probe />
+          </BarChart>,
+        );
+        expect(lineOf(container, "y1")).toBeCloseTo(0, 3);
+      });
+
+      it("stays on the left axis when both axes have bars", () => {
+        const { container } = render(
+          <BarChart data={[{ month: "Jan", a: 40, b: -90 }, ...twoSeries]} xDataKey="month">
+            <Bar dataKey="b" fill="var(--chart-2)" yAxisId="right" />
+            <Bar dataKey="a" fill="var(--chart-1)" />
+            <Probe />
+          </BarChart>,
+        );
+        expect(zeroOf("left")).not.toBeCloseTo(zeroOf("right"), 0);
+        expect(lineOf(container, "y1")).toBeCloseTo(zeroOf("left"), 3);
+      });
+    });
+
     it("renders a negative bar as an asymmetric-radius <path>, not a <rect>, and never emits negative geometry", () => {
       const { container } = render(
         <BarChart data={divergingData} xDataKey="month">
