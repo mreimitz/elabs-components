@@ -8,6 +8,8 @@ import { SiteShell } from "../components/blocks/app-shell/site-shell";
 import { AGENT_HOSTS } from "../lib/agent-hosts";
 import { cli } from "../lib/content";
 import { shellCopy } from "../content/copy";
+// The manifest the footer and the hero read, so every version on the site is the same one.
+import cliPackageJson from "../../../packages/cli/package.json";
 import "./globals.css";
 
 const OG_IMAGE = "/opengraph-image?theme=default";
@@ -59,7 +61,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           {/* The frame is the registry's flagship app shell: nav rail, top bar, summoned dock.
               Its `<main>` is the one landmark and the scroll container, so routes render plain
               `<div>` roots. */}
-          <SiteShell hosts={AGENT_HOSTS} routine={cli.routine}>
+          <SiteShell hosts={AGENT_HOSTS} routine={cli.routine} version={cliPackageJson.version}>
             {children}
           </SiteShell>
         </SiteThemeProvider>
