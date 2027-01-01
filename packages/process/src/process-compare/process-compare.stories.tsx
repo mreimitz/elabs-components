@@ -300,6 +300,47 @@ export const Superimposed: Story = {
   },
 };
 
+/**
+ * The default layout on a discovered log. It reserves no room for labels, so one may reach over
+ * the edge of a card; it then lies on top, and its state mark and number stay readable.
+ */
+export const SuperimposedDefaultLayout: Story = {
+  args: { mode: "superimposed" },
+  play: async ({ canvasElement }) => {
+    await settledViewports(canvasElement);
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Fit view" }));
+    const pills = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="edge-label-pill"]')];
+    expect(pills.length).toBeGreaterThan(10);
+    await waitFor(() => {
+      const covered = pills.filter((pill) => {
+        const { left, right, top, height } = pill.getBoundingClientRect();
+        return [left + 4, right - 4].some(
+          (x) => !pill.contains(document.elementFromPoint(x, top + height / 2)),
+        );
+      });
+      expect(covered.map((pill) => pill.textContent)).toEqual([]);
+    });
+  },
+};
+
+/** The same pair in a narrow panel on a wide screen: the two maps stack. */
+export const NarrowPanel: Story = {
+  args: { ...invoiceSides, layoutEngine: "elk" },
+  decorators: [
+    (Story) => (
+      <div className="max-w-sm">
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const [first, second] = [...canvasElement.querySelectorAll('[data-slot="compare-side"]')];
+    expect(second!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      first!.getBoundingClientRect().bottom,
+    );
+  },
+};
+
 /** The same pair side by side. The table view switches both sides at once. */
 export const BeforeAfter: Story = {
   args: { ...invoiceSides, layoutEngine: "elk" },

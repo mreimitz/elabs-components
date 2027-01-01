@@ -190,7 +190,7 @@ export const ProcessCompare = forwardRef<HTMLDivElement, ProcessCompareProps>(
           <div data-slot="process-compare-superimposed" className="flex flex-col gap-3">
             <DiffLegend aLabel={a.label} bLabel={b.label} />
             {/* A definite height: the canvas fills its parent and collapses in an auto-height one. */}
-            <div className="h-128">
+            <div className={tableView ? undefined : "h-128"}>
               <ProcessMap
                 graph={unionGraph}
                 metric={metric}
@@ -211,39 +211,42 @@ export const ProcessCompare = forwardRef<HTMLDivElement, ProcessCompareProps>(
           </div>
         ) : (
           <ProcessMapViewportContext value={syncViewports ? viewportSync : null}>
-            <div data-slot="process-compare-sides" className="grid gap-4 md:grid-cols-2">
-              <CompareSide
-                label={a.label}
-                map={{
-                  graph: a.graph,
-                  log: a.log,
-                  metric,
-                  abstraction: mapAbstraction,
-                  direction,
-                  layoutEngine,
-                  // The overview would cover half of a pane this size.
-                  showMiniMap: false,
-                  tableView,
-                  loading,
-                  label: t("process.compare.mapLabel", { label: a.label }),
-                }}
-              />
-              <CompareSide
-                label={b.label}
-                map={{
-                  graph: b.graph,
-                  log: b.log,
-                  metric,
-                  abstraction: mapAbstraction,
-                  direction,
-                  layoutEngine,
-                  // The overview would cover half of a pane this size.
-                  showMiniMap: false,
-                  tableView,
-                  loading,
-                  label: t("process.compare.mapLabel", { label: b.label }),
-                }}
-              />
+            {/* Measured on the comparison's own width: two maps in a narrow panel stack. */}
+            <div className="@container">
+              <div data-slot="process-compare-sides" className="grid gap-4 @2xl:grid-cols-2">
+                <CompareSide
+                  label={a.label}
+                  map={{
+                    graph: a.graph,
+                    log: a.log,
+                    metric,
+                    abstraction: mapAbstraction,
+                    direction,
+                    layoutEngine,
+                    // The overview would cover half of a pane this size.
+                    showMiniMap: false,
+                    tableView,
+                    loading,
+                    label: t("process.compare.mapLabel", { label: a.label }),
+                  }}
+                />
+                <CompareSide
+                  label={b.label}
+                  map={{
+                    graph: b.graph,
+                    log: b.log,
+                    metric,
+                    abstraction: mapAbstraction,
+                    direction,
+                    layoutEngine,
+                    // The overview would cover half of a pane this size.
+                    showMiniMap: false,
+                    tableView,
+                    loading,
+                    label: t("process.compare.mapLabel", { label: b.label }),
+                  }}
+                />
+              </div>
             </div>
           </ProcessMapViewportContext>
         )}

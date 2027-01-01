@@ -289,7 +289,10 @@ export function useProcessLayout({
       const started = performance.now();
       const layoutOptions = {
         direction,
-        nodeSpacing: NODE_SPACING,
+        // A comparison widens the pills, and dagre reserves nothing for them.
+        nodeSpacing: currentEdges.some(({ data }) => data?.diff)
+          ? Math.max(NODE_SPACING, pillSize(currentEdges).width)
+          : NODE_SPACING,
         rankSpacing: RANK_SPACING[direction],
       };
       const settle = (

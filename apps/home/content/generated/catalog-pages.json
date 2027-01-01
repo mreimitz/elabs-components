@@ -63988,6 +63988,16 @@
         "description": "One map over both runs. Every activity and transition is marked as common, only before or only after, and what both runs have prints its change."
       },
       {
+        "id": "process-processcompare--superimposed-default-layout",
+        "name": "Superimposed Default Layout",
+        "description": "The default layout on a discovered log. It reserves no room for labels, so one may reach over the edge of a card; it then lies on top, and its state mark and number stay readable."
+      },
+      {
+        "id": "process-processcompare--narrow-panel",
+        "name": "Narrow Panel",
+        "description": "The same pair in a narrow panel on a wide screen: the two maps stack."
+      },
+      {
         "id": "process-processcompare--before-after",
         "name": "Before After",
         "description": "The same pair side by side. The table view switches both sides at once."

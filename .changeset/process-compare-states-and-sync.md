@@ -10,5 +10,6 @@
 - An activity's title no longer ends in its state ("Check invoice · common"). One-sided activities print "Before only" beside their number instead.
 - Side by side, panning or zooming one map moves the other the same way, and "Fit view" fits both. This is on by default; `syncViewports={false}` restores two independent maps.
 - A superimposed map no longer collapses to nothing in a parent without a fixed height, and the maps in a comparison drop the minimap, which covered half of them.
+- In a narrow panel the two maps stack, whatever the width of the screen.
 - `layoutEngine="elk"` is passed on to the maps and keeps every label clear of the activities.
 - `ProcessMap` takes an optional `comparison` to draw the same marks. Without it the map is unchanged.

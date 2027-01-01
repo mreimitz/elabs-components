@@ -1161,7 +1161,11 @@ export function ProcessMap({
             // before the first node in the shipped fixture. Keys pressed on the pill still
             // reach this component through `ProcessMapEdgeKeyContext`.
             edgesFocusable={false}
-            className={PROCESS_MAP_NODE_MOTION_CLASS}
+            className={cn(
+              PROCESS_MAP_NODE_MOTION_CLASS,
+              // A comparison's pills carry the state, so a card never lies over one.
+              comparison && "[&_[class*=edgelabel-renderer]]:z-10",
+            )}
             aria-label={mapLabel}
             onNodeClick={(_event, node) =>
               applySelection(
