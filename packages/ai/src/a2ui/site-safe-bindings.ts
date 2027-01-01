@@ -6,6 +6,7 @@ import type { ComponentType } from "react";
 import { RichText } from "./rich-text";
 import { SiteImage } from "./site-image";
 import { SiteFooterBlock, SiteHeaderBlock } from "./site-frame";
+import { SiteAlert, SiteCard, SiteHeading, SiteText } from "./site-layout";
 import { SiteLink } from "./site-link";
 
 /**
@@ -28,11 +29,15 @@ export const SITE_SAFE_UI_BINDINGS: Record<
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- erased at the catalog boundary; props are validated against the schema
   ComponentType<any>
 > = {
+  Alert: SiteAlert,
   AssetFrame,
+  Card: SiteCard,
+  Heading: SiteHeading,
   Image: SiteImage,
   RichText,
   Section,
   SiteFooter: SiteFooterBlock,
   SiteHeader: SiteHeaderBlock,
   SiteLink,
+  Text: SiteText,
 };

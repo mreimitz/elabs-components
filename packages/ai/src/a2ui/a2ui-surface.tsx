@@ -130,7 +130,7 @@ const COLUMNS: Record<number, string> = {
   4: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
 };
 
-function builtinClass(type: string, props: Record<string, unknown>): string {
+function builtinClass(type: string, props: Record<string, unknown>, stored: boolean): string {
   const gap = GAP[String(props.gap ?? "md")] ?? GAP.md;
   if (type === "Grid") {
     return cn("grid", COLUMNS[Number(props.columns ?? 2)] ?? COLUMNS[2], gap);
@@ -143,6 +143,8 @@ function builtinClass(type: string, props: Record<string, unknown>): string {
     props.wrap ? "flex-wrap" : "",
     ALIGN[String(props.align ?? "stretch")],
     JUSTIFY[String(props.justify ?? "start")],
+    // A row of a stored page has no say in this: it must fit every width.
+    stored && props.direction === "row" && "flex-wrap items-center *:min-w-0",
     gap,
   );
 }
@@ -246,7 +248,7 @@ function renderNode(node: A2uiNode, path: string, ctx: RenderCtx): ReactNode {
       "div",
       {
         key,
-        className: builtinClass(node.type, props),
+        className: builtinClass(node.type, props, entry.schema.parents !== undefined),
         // The language of the page, which may differ from that of the app around it.
         ...(node.type === "Page" ? { lang: props.lang } : {}),
         ...dataAttrs,

@@ -64,6 +64,9 @@
     "element": {
       "oneOf": [
         {
+          "$ref": "#/$defs/Alert"
+        },
+        {
           "$ref": "#/$defs/AssetFrame"
         },
         {
@@ -73,7 +76,16 @@
           "$ref": "#/$defs/CTASection"
         },
         {
+          "$ref": "#/$defs/Card"
+        },
+        {
           "$ref": "#/$defs/FeatureGrid"
+        },
+        {
+          "$ref": "#/$defs/Grid"
+        },
+        {
+          "$ref": "#/$defs/Heading"
         },
         {
           "$ref": "#/$defs/Hero"
@@ -103,9 +115,65 @@
           "$ref": "#/$defs/SiteLink"
         },
         {
+          "$ref": "#/$defs/Stack"
+        },
+        {
           "$ref": "#/$defs/StatsBand"
+        },
+        {
+          "$ref": "#/$defs/Text"
         }
       ]
+    },
+    "Alert": {
+      "type": "object",
+      "description": "A callout: a short note that stands out from the text, with an icon and a colour for its tone.",
+      "properties": {
+        "type": {
+          "const": "Alert"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "description": "A few words that say what the note is about. Not a heading of the page.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 120
+            },
+            "variant": {
+              "description": "The tone. \"destructive\" is for what can cost the reader data, money or access.",
+              "default": "info",
+              "enum": ["info", "success", "warning", "destructive"]
+            }
+          },
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/RichText"
+              },
+              {
+                "$ref": "#/$defs/SiteLink"
+              }
+            ]
+          }
+        }
+      },
+      "required": ["type"],
+      "additionalProperties": false
     },
     "AssetFrame": {
       "type": "object",
@@ -3627,6 +3695,74 @@
       "required": ["type", "props"],
       "additionalProperties": false
     },
+    "Card": {
+      "type": "object",
+      "description": "A raised box around one subject, usually one of several in a Grid.",
+      "properties": {
+        "type": {
+          "const": "Card"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "description": {
+              "description": "One or two quiet sentences under the title.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 300
+            },
+            "level": {
+              "description": "The level of the `title` in the outline of the page. It does not change how it looks.",
+              "default": 3,
+              "enum": [2, 3, 4, 5, 6]
+            },
+            "title": {
+              "description": "The heading of the card.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 120
+            }
+          },
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/AssetFrame"
+              },
+              {
+                "$ref": "#/$defs/AutoChart"
+              },
+              {
+                "$ref": "#/$defs/Image"
+              },
+              {
+                "$ref": "#/$defs/RichText"
+              },
+              {
+                "$ref": "#/$defs/SiteLink"
+              },
+              {
+                "$ref": "#/$defs/Text"
+              }
+            ]
+          }
+        }
+      },
+      "required": ["type"],
+      "additionalProperties": false
+    },
     "FeatureGrid": {
       "type": "object",
       "description": "A grid of short points, each with a title, a sentence and an optional icon. One column on a phone.",
@@ -3703,6 +3839,107 @@
             }
           },
           "required": ["features"],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
+      "additionalProperties": false
+    },
+    "Grid": {
+      "type": "object",
+      "description": "Blocks side by side in equal columns, and one below the other on a phone.",
+      "properties": {
+        "type": {
+          "const": "Grid"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "columns": {
+              "description": "The most columns. A narrow screen has one, a tablet two.",
+              "default": 2,
+              "enum": [1, 2, 3, 4]
+            },
+            "gap": {
+              "description": "The space between the blocks.",
+              "default": "md",
+              "enum": ["sm", "md", "lg"]
+            }
+          },
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Alert"
+              },
+              {
+                "$ref": "#/$defs/AssetFrame"
+              },
+              {
+                "$ref": "#/$defs/AutoChart"
+              },
+              {
+                "$ref": "#/$defs/Card"
+              },
+              {
+                "$ref": "#/$defs/Image"
+              },
+              {
+                "$ref": "#/$defs/RichText"
+              },
+              {
+                "$ref": "#/$defs/Stack"
+              }
+            ]
+          }
+        }
+      },
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "Heading": {
+      "type": "object",
+      "description": "A heading inside a section or between blocks.",
+      "properties": {
+        "type": {
+          "const": "Heading"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "level": {
+              "description": "Its place in the outline of the page, which also sets its size: one more than the heading it belongs under.",
+              "enum": [1, 2, 3, 4, 5, 6]
+            },
+            "text": {
+              "description": "The heading.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 160
+            }
+          },
+          "required": ["level", "text"],
           "additionalProperties": false
         },
         "on": {
@@ -3944,10 +4181,19 @@
           "items": {
             "anyOf": [
               {
+                "$ref": "#/$defs/Alert"
+              },
+              {
                 "$ref": "#/$defs/AssetFrame"
               },
               {
                 "$ref": "#/$defs/AutoChart"
+              },
+              {
+                "$ref": "#/$defs/Grid"
+              },
+              {
+                "$ref": "#/$defs/Heading"
               },
               {
                 "$ref": "#/$defs/Hero"
@@ -3963,6 +4209,12 @@
               },
               {
                 "$ref": "#/$defs/SiteLink"
+              },
+              {
+                "$ref": "#/$defs/Stack"
+              },
+              {
+                "$ref": "#/$defs/Text"
               }
             ]
           }
@@ -4091,6 +4343,9 @@
           "items": {
             "anyOf": [
               {
+                "$ref": "#/$defs/Alert"
+              },
+              {
                 "$ref": "#/$defs/AssetFrame"
               },
               {
@@ -4100,7 +4355,16 @@
                 "$ref": "#/$defs/CTASection"
               },
               {
+                "$ref": "#/$defs/Card"
+              },
+              {
                 "$ref": "#/$defs/FeatureGrid"
+              },
+              {
+                "$ref": "#/$defs/Grid"
+              },
+              {
+                "$ref": "#/$defs/Heading"
               },
               {
                 "$ref": "#/$defs/Image"
@@ -4109,7 +4373,13 @@
                 "$ref": "#/$defs/RichText"
               },
               {
+                "$ref": "#/$defs/Stack"
+              },
+              {
                 "$ref": "#/$defs/StatsBand"
+              },
+              {
+                "$ref": "#/$defs/Text"
               }
             ]
           }
@@ -4867,6 +5137,79 @@
       "required": ["type", "props"],
       "additionalProperties": false
     },
+    "Stack": {
+      "type": "object",
+      "description": "Blocks that belong together, one below the other or in a row that wraps.",
+      "properties": {
+        "type": {
+          "const": "Stack"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "direction": {
+              "description": "\"row\" puts the blocks beside each other, and wraps where they do not fit.",
+              "default": "column",
+              "enum": ["column", "row"]
+            },
+            "gap": {
+              "description": "The space between the blocks.",
+              "default": "md",
+              "enum": ["sm", "md", "lg"]
+            }
+          },
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Alert"
+              },
+              {
+                "$ref": "#/$defs/AssetFrame"
+              },
+              {
+                "$ref": "#/$defs/AutoChart"
+              },
+              {
+                "$ref": "#/$defs/Card"
+              },
+              {
+                "$ref": "#/$defs/Heading"
+              },
+              {
+                "$ref": "#/$defs/Image"
+              },
+              {
+                "$ref": "#/$defs/RichText"
+              },
+              {
+                "$ref": "#/$defs/SiteLink"
+              },
+              {
+                "$ref": "#/$defs/Stack"
+              },
+              {
+                "$ref": "#/$defs/Text"
+              }
+            ]
+          }
+        }
+      },
+      "required": ["type"],
+      "additionalProperties": false
+    },
     "StatsBand": {
       "type": "object",
       "description": "A band of headline figures, each with a label. One column on a phone, four on a wider screen.",
@@ -4906,6 +5249,44 @@
             }
           },
           "required": ["stats"],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
+      "additionalProperties": false
+    },
+    "Text": {
+      "type": "object",
+      "description": "One plain paragraph that stands apart from the running text: an introduction or small print.",
+      "properties": {
+        "type": {
+          "const": "Text"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "description": "The paragraph, without markup.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 500
+            },
+            "variant": {
+              "description": "\"lead\" is larger than the running text, \"caption\" is small and quiet.",
+              "default": "lead",
+              "enum": ["lead", "caption"]
+            }
+          },
+          "required": ["text"],
           "additionalProperties": false
         },
         "on": {

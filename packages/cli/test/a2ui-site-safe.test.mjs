@@ -86,13 +86,18 @@ test("a new entry: listed props only, slots kept apart, children derived from pa
   assert.deepEqual(built.Hero.props.title, { required: true, type: "text", maxLength: 120 });
   assert.deepEqual(built.Hero.slots, { media: { accepts: ["AssetFrame"], max: 1 } });
   assert.deepEqual(built.Page.childTypes, [
+    "Alert",
     "AssetFrame",
     "AutoChart",
+    "Grid",
+    "Heading",
     "Hero",
     "Image",
     "RichText",
     "Section",
     "SiteLink",
+    "Stack",
+    "Text",
   ]);
 });
 
@@ -357,7 +362,7 @@ test("brand-ui a2ui --profile site-safe: schema, catalog and validate", () => {
   assert.match(list, /SiteLink +ai +/);
   const one = run("catalog", "AssetFrame", "--profile", "site-safe").stdout;
   assert.match(one, /source\?: slot for text · at most 1/);
-  assert.match(one, /sits in: Page, Section/);
+  assert.match(one, /sits in: Page, Section, Grid, Stack, Card/);
   assert.match(one, /rule: Put one asset in a frame/);
   assert.match(one, /example: \{"type":"AssetFrame"/);
   assert.doesNotMatch(one, /also: id/);

@@ -1192,6 +1192,11 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   "ai.a2ui.moreErrors": { one: "…and {count} more problem", other: "…and {count} more problems" },
   // SiteLink: read after the link text, in place of the external-link icon.
   "ai.siteLink.external": "(external link, opens in a new tab)",
+  // A callout of a stored page (the `Alert` block): the name of its icon, read before its text.
+  "ai.siteAlert.info": "Note",
+  "ai.siteAlert.success": "Success",
+  "ai.siteAlert.warning": "Warning",
+  "ai.siteAlert.destructive": "Important",
   // FileTree's expand/collapse chevron control.
   "ai.fileTree.expandFolder": "Expand {name}",
   "ai.fileTree.collapseFolder": "Collapse {name}",
