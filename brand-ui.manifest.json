@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T14:06:31.028Z",
+  "generatedAt": "2027-01-01T15:17:07.880Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -15143,7 +15143,9 @@
         "MessageFeedback": "ai-messagefeedback--docs",
         "MessageForm": "ai-messageform--docs",
         "MessageTable": "ai-messagetable--docs",
+        "MicSelector": "ai-micselector--docs",
         "ModelProviderLogo": "ai-modelproviderlogo--docs",
+        "OpenIn": "ai-openin--docs",
         "PermissionModeSelect": "ai-permissionmodeselect--docs",
         "Persona": "ai-persona--docs",
         "Plan": "ai-plan--docs",
@@ -15157,7 +15159,8 @@
         "Suggestions": "ai-suggestion--docs",
         "TestResults": "ai-testresults--docs",
         "ToolResultCard": "ai-toolresultcard--docs",
-        "TurnStatus": "ai-turnstatus--docs"
+        "TurnStatus": "ai-turnstatus--docs",
+        "VoiceSelector": "ai-voiceselector--docs"
       },
       "subpaths": {
         "@elabs-ai/components-ai/a2ui/core": {

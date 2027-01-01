@@ -123,6 +123,7 @@ export const MenubarSubContent = forwardRef<
   ElementRef<typeof MenubarPrimitive.SubContent>,
   ComponentPropsWithoutRef<typeof MenubarPrimitive.SubContent>
 >(function MenubarSubContent({ className, ...props }, ref) {
+  const scopedProps = useThemeScopeProps(props);
   return (
     <MenubarPrimitive.Portal>
       <MenubarPrimitive.SubContent
@@ -134,7 +135,7 @@ export const MenubarSubContent = forwardRef<
           "data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2",
           className,
         )}
-        {...props}
+        {...scopedProps}
       />
     </MenubarPrimitive.Portal>
   );

@@ -3,7 +3,14 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider, useTheme, type ThemeProviderProps } from "@elabs-ai/components-tokens";
 import { AlertDialog, AlertDialogContent, AlertDialogTitle } from "../components/alert-dialog";
-import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "../components/context-menu";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+  ContextMenuTrigger,
+} from "../components/context-menu";
 import { Dialog, DialogContent, DialogTitle } from "../components/dialog";
 import { Drawer, DrawerContent, DrawerTitle } from "../components/drawer";
 import {
@@ -15,7 +22,15 @@ import {
   DropdownMenuTrigger,
 } from "../components/dropdown-menu";
 import { LocaleProvider } from "../components/locale-provider";
-import { Menubar, MenubarContent, MenubarMenu, MenubarTrigger } from "../components/menubar";
+import {
+  Menubar,
+  MenubarContent,
+  MenubarMenu,
+  MenubarSub,
+  MenubarSubContent,
+  MenubarSubTrigger,
+  MenubarTrigger,
+} from "../components/menubar";
 import { Popover, PopoverContent, PopoverTrigger } from "../components/popover";
 import { Select, SelectContent, SelectTrigger } from "../components/select";
 import { Sheet, SheetContent, SheetTitle } from "../components/sheet";
@@ -147,6 +162,43 @@ const OVERLAYS: { name: string; ui: ReactElement; painted: string[]; open?: () =
         <MenubarMenu value="file">
           <MenubarTrigger>File</MenubarTrigger>
           <MenubarContent data-testid="content">Body</MenubarContent>
+        </MenubarMenu>
+      </Menubar>
+    ),
+  },
+  {
+    name: "ContextMenu submenu",
+    painted: ["[data-slot=context-menu-sub-content]"],
+    open: () => {
+      fireEvent.contextMenu(screen.getByText("Area"));
+      fireEvent.keyDown(screen.getByText("More"), { key: "ArrowRight" });
+    },
+    ui: (
+      <ContextMenu>
+        <ContextMenuTrigger>Area</ContextMenuTrigger>
+        <ContextMenuContent>
+          <ContextMenuSub>
+            <ContextMenuSubTrigger>More</ContextMenuSubTrigger>
+            <ContextMenuSubContent>Body</ContextMenuSubContent>
+          </ContextMenuSub>
+        </ContextMenuContent>
+      </ContextMenu>
+    ),
+  },
+  {
+    name: "Menubar submenu",
+    painted: ["[data-slot=menubar-sub-content]"],
+    open: () => fireEvent.keyDown(screen.getByText("More"), { key: "ArrowRight" }),
+    ui: (
+      <Menubar defaultValue="file">
+        <MenubarMenu value="file">
+          <MenubarTrigger>File</MenubarTrigger>
+          <MenubarContent>
+            <MenubarSub>
+              <MenubarSubTrigger>More</MenubarSubTrigger>
+              <MenubarSubContent>Body</MenubarSubContent>
+            </MenubarSub>
+          </MenubarContent>
         </MenubarMenu>
       </Menubar>
     ),
