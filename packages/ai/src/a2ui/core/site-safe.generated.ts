@@ -29,6 +29,8 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
         aspectRatio: {
           type: "number",
           description: "Width divided by height of the content box, reserved in every state.",
+          minimum: 0.1,
+          maximum: 10,
         },
         caption: {
           type: "text",
@@ -49,11 +51,13 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
         source: {
           accepts: ["text"],
           max: 1,
+          maxLength: 200,
           description: "Where the asset comes from.",
         },
       },
       children: true,
       parents: ["Page"],
+      idMaxLength: 128,
       events: {},
       guidance: {
         use: "Put a caption, a source or a revision on an embedded asset.",
@@ -76,12 +80,16 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
           anyOf: [
             {
               type: "number",
+              minimum: 40,
+              maximum: 4000,
             },
             {
               type: "object",
               properties: {
                 aspect: {
                   type: "number",
+                  minimum: 0.1,
+                  maximum: 10,
                 },
               },
               requiredProperties: ["aspect"],
@@ -94,12 +102,16 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                   anyOf: [
                     {
                       type: "number",
+                      minimum: 40,
+                      maximum: 4000,
                     },
                     {
                       type: "object",
                       properties: {
                         aspect: {
                           type: "number",
+                          minimum: 0.1,
+                          maximum: 10,
                         },
                       },
                       requiredProperties: ["aspect"],
@@ -111,12 +123,16 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                   anyOf: [
                     {
                       type: "number",
+                      minimum: 40,
+                      maximum: 4000,
                     },
                     {
                       type: "object",
                       properties: {
                         aspect: {
                           type: "number",
+                          minimum: 0.1,
+                          maximum: 10,
                         },
                       },
                       requiredProperties: ["aspect"],
@@ -128,12 +144,16 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                   anyOf: [
                     {
                       type: "number",
+                      minimum: 40,
+                      maximum: 4000,
                     },
                     {
                       type: "object",
                       properties: {
                         aspect: {
                           type: "number",
+                          minimum: 0.1,
+                          maximum: 10,
                         },
                       },
                       requiredProperties: ["aspect"],
@@ -3461,6 +3481,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       slots: {},
       children: false,
       parents: ["Page", "AssetFrame"],
+      idMaxLength: 128,
       events: {},
       guidance: {
         use: "Show a comparison or a trend with inline data.",
@@ -3479,6 +3500,8 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       slots: {},
       children: true,
       parents: [],
+      idMaxLength: 128,
+      titleMaxLength: 200,
       events: {},
       guidance: {
         use: "The root of every stored page.",

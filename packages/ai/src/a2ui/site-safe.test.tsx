@@ -606,7 +606,7 @@ describe("rendering", () => {
   it("draws a page: children in place, slots as nodes", () => {
     render(
       <A2uiSurface
-        catalog={catalog}
+        catalog={siteCatalog()}
         surface={
           page({
             type: "AssetFrame",

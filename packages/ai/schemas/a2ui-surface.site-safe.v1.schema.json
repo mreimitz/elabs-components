@@ -10,7 +10,8 @@
     },
     "title": {
       "type": "string",
-      "description": "Accessible name of the surface region."
+      "description": "Accessible name of the surface region.",
+      "maxLength": 200
     },
     "root": {
       "anyOf": [
@@ -69,7 +70,8 @@
           "const": "AssetFrame"
         },
         "id": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 128
         },
         "props": {
           "type": "object",
@@ -86,7 +88,9 @@
             },
             "aspectRatio": {
               "description": "Width divided by height of the content box, reserved in every state.",
-              "type": "number"
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 10
             },
             "caption": {
               "description": "Required: the visible caption, and the accessible name of the figure in every state. It is shown for `not-permitted` too, so it must be text the page itself …",
@@ -103,7 +107,8 @@
                 {
                   "anyOf": [
                     {
-                      "type": "string"
+                      "type": "string",
+                      "maxLength": 200
                     }
                   ]
                 },
@@ -112,7 +117,8 @@
                   "items": {
                     "anyOf": [
                       {
-                        "type": "string"
+                        "type": "string",
+                        "maxLength": 200
                       }
                     ]
                   },
@@ -151,7 +157,8 @@
           "const": "AutoChart"
         },
         "id": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 128
         },
         "props": {
           "type": "object",
@@ -160,13 +167,17 @@
               "description": "Height of the drawing area only; the title and legend stack around it. A number of pixels, `{ aspect }` (width / height), or a per-breakpoint `{ base, medium…",
               "anyOf": [
                 {
-                  "type": "number"
+                  "type": "number",
+                  "minimum": 40,
+                  "maximum": 4000
                 },
                 {
                   "type": "object",
                   "properties": {
                     "aspect": {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 0.1,
+                      "maximum": 10
                     }
                   },
                   "required": ["aspect"],
@@ -179,13 +190,17 @@
                     "base": {
                       "anyOf": [
                         {
-                          "type": "number"
+                          "type": "number",
+                          "minimum": 40,
+                          "maximum": 4000
                         },
                         {
                           "type": "object",
                           "properties": {
                             "aspect": {
-                              "type": "number"
+                              "type": "number",
+                              "minimum": 0.1,
+                              "maximum": 10
                             }
                           },
                           "required": ["aspect"],
@@ -196,13 +211,17 @@
                     "medium": {
                       "anyOf": [
                         {
-                          "type": "number"
+                          "type": "number",
+                          "minimum": 40,
+                          "maximum": 4000
                         },
                         {
                           "type": "object",
                           "properties": {
                             "aspect": {
-                              "type": "number"
+                              "type": "number",
+                              "minimum": 0.1,
+                              "maximum": 10
                             }
                           },
                           "required": ["aspect"],
@@ -213,13 +232,17 @@
                     "narrow": {
                       "anyOf": [
                         {
-                          "type": "number"
+                          "type": "number",
+                          "minimum": 40,
+                          "maximum": 4000
                         },
                         {
                           "type": "object",
                           "properties": {
                             "aspect": {
-                              "type": "number"
+                              "type": "number",
+                              "minimum": 0.1,
+                              "maximum": 10
                             }
                           },
                           "required": ["aspect"],
@@ -3430,7 +3453,8 @@
           "const": "Page"
         },
         "id": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 128
         },
         "props": {
           "type": "object",

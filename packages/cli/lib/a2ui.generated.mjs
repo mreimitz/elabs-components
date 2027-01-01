@@ -2,11 +2,18 @@
 // packages/ai/src/a2ui/core (D2, A2UI) — do not edit; run `pnpm gen`.
 /* eslint-disable */
 // packages/ai/src/a2ui/core/spec.ts
+var A2UI_MAX_DEPTH = 256;
 var A2UI_VERSION = "1";
 var A2UI_TEXT_CHILD = "text";
 function a2uiRootTypes(catalog) {
-  const roots = Object.keys(catalog).filter((type) => catalog[type]?.parents?.length === 0);
-  return roots.length ? roots : null;
+  const entries = Object.entries(catalog);
+  if (!entries.some(([, entry]) => entry.parents)) return null;
+  const roots = entries.filter(([, entry]) => entry.parents?.length === 0);
+  return (roots.length ? roots : entries.filter(([, entry]) => !entry.parents)).map(([t]) => t);
+}
+function a2uiTitleMaxLength(catalog) {
+  const limits = (a2uiRootTypes(catalog) ?? []).flatMap((t) => catalog[t]?.titleMaxLength ?? []);
+  return limits.length ? Math.min(...limits) : void 0;
 }
 var A2UI_COMMON_PROPS = {
   id: { type: "string" },
@@ -22,6 +29,11 @@ var A2UI_COMMON_PROPS = {
 };
 
 // packages/ai/src/a2ui/core/validate.ts
+function rangeText({ minimum, maximum }) {
+  if (minimum !== void 0 && maximum !== void 0) return ` from ${minimum} to ${maximum}`;
+  if (minimum !== void 0) return ` at least ${minimum}`;
+  return maximum !== void 0 ? ` at most ${maximum}` : "";
+}
 function describeShape(s) {
   if (s.enum) return s.enum.map((v) => JSON.stringify(v)).join("|");
   if (s.properties) {
@@ -36,7 +48,7 @@ function describeShape(s) {
     case "text":
       return "text";
     case "number":
-      return "a number";
+      return `a number${rangeText(s)}`;
     case "boolean":
       return "a boolean";
     case "array":
@@ -62,6 +74,29 @@ function own(table, key) {
   return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : void 0;
 }
 var ENVELOPE_KEYS = /* @__PURE__ */ new Set(["a2ui", "title", "root"]);
+function show(value) {
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return Array.isArray(value) ? "an array" : `a ${typeof value}`;
+  }
+}
+function checkLength(value, max, path, report) {
+  if (max === void 0 || value.length <= max) return;
+  const length = [...value].length;
+  if (length <= max) return;
+  report({ path, code: "invalid-value", message: `at most ${max} characters; got ${length}` });
+}
+var below = (value, up) => ({ value, depth: (up?.depth ?? 0) + 1, up });
+function tooDeep(value, up, path, report) {
+  if (typeof value !== "object" || value === null) return false;
+  let message = "";
+  if ((up?.depth ?? 0) >= A2UI_MAX_DEPTH)
+    message = `nested more than ${A2UI_MAX_DEPTH} levels deep; nothing below was checked`;
+  for (let at = up; at && !message; at = at.up) if (at.value === value) message = "contains itself";
+  if (message) report({ path, code: "too-deep", message });
+  return Boolean(message);
+}
 function warnDeprecated(name, schema, path, warn) {
   const note = (schema.description ?? "").replace(/^Deprecated\s*[—-]\s*/i, "").trim();
   warn({
@@ -70,16 +105,17 @@ function warnDeprecated(name, schema, path, warn) {
     message: `"${name}" is deprecated${note ? ` \u2014 ${note}` : ""}`,
   });
 }
-function tryAlternative(value, alt, path, catalog) {
+function tryAlternative(value, alt, path, catalog, up) {
   const errors = [];
   const warnings = [];
-  checkValue(value, alt, path, {
+  const sink = {
     report: (e) => errors.push({ ...e, node: "" }),
     warn: (e) => warnings.push({ ...e, node: "" }),
     errors,
     warnings,
     catalog,
-  });
+  };
+  checkValue(value, alt, path, sink, up);
   return { alt, errors, warnings };
 }
 function tagMismatch(value, alt) {
@@ -107,24 +143,32 @@ function noMatchErrors(value, alternatives, trials, path) {
   const [first, ...rest] = plausible.filter((t) => t.errors.length === fewest);
   if (!first) return generic;
   if (!rest.length) return first.errors;
-  const shared = first.errors.filter((e) =>
-    rest.every((t) => t.errors.some((other) => other.path === e.path)),
-  );
+  const others = rest.map((t) => {
+    const byPath = /* @__PURE__ */ new Map();
+    for (const e of t.errors) {
+      const messages = byPath.get(e.path);
+      if (messages) messages.add(e.message);
+      else byPath.set(e.path, /* @__PURE__ */ new Set([e.message]));
+    }
+    return byPath;
+  });
+  const shared = first.errors.filter((e) => others.every((byPath) => byPath.has(e.path)));
   if (!shared.length) return generic;
   return shared.map((e) =>
-    rest.every((t) => t.errors.some((o) => o.path === e.path && o.message === e.message))
+    others.every((byPath) => byPath.get(e.path)?.has(e.message))
       ? e
       : { ...e, message: `not accepted here \u2014 ${expected}` },
   );
 }
-function checkValue(value, schema, path, sink) {
+function checkValue(value, schema, path, sink, up) {
   const { report, warn, errors, warnings, catalog } = sink;
+  if (tooDeep(value, up, path, report)) return;
   if (schema.enum) {
     if (!schema.enum.includes(value)) {
       report({
         path,
         code: "invalid-value",
-        message: `must be one of ${schema.enum.map((e) => JSON.stringify(e)).join(", ")}; got ${JSON.stringify(value)}`,
+        message: `must be one of ${schema.enum.map((e) => JSON.stringify(e)).join(", ")}; got ${show(value)}`,
       });
     }
     return;
@@ -133,7 +177,7 @@ function checkValue(value, schema, path, sink) {
     const tagged = schema.anyOf.filter((alt) => !tagMismatch(value, alt));
     const trials = [];
     for (const alt of tagged) {
-      const trial = tryAlternative(value, alt, path, catalog);
+      const trial = tryAlternative(value, alt, path, catalog, up);
       trials.push(trial);
       if (trial.errors.length) continue;
       if (alt.deprecated) warnDeprecated(path.slice(path.lastIndexOf(".") + 1), alt, path, warn);
@@ -166,16 +210,17 @@ function checkValue(value, schema, path, sink) {
           code: "invalid-value",
           message: `must match ${schema.pattern}; got ${JSON.stringify(value)}`,
         });
-      } else if (schema.maxLength !== void 0 && [...value].length > schema.maxLength) {
-        report({
-          path,
-          code: "invalid-value",
-          message: `at most ${schema.maxLength} characters; got ${[...value].length}`,
-        });
-      }
+      } else checkLength(value, schema.maxLength, path, report);
       break;
     case "number":
       if (typeof value !== "number" || !Number.isFinite(value)) bad("a number");
+      else if (value < (schema.minimum ?? -Infinity) || value > (schema.maximum ?? Infinity)) {
+        report({
+          path,
+          code: "invalid-value",
+          message: `must be${rangeText(schema)}; got ${value}`,
+        });
+      }
       break;
     case "boolean":
       if (typeof value !== "boolean") bad("a boolean");
@@ -197,7 +242,10 @@ function checkValue(value, schema, path, sink) {
           message: `expected ${count} items; got ${value.length}`,
         });
       }
-      if (items) value.forEach((item, i) => checkValue(item, items, `${path}[${i}]`, sink));
+      if (items)
+        value.forEach((item, i) =>
+          checkValue(item, items, `${path}[${i}]`, sink, below(value, up)),
+        );
       break;
     }
     case "object": {
@@ -213,9 +261,9 @@ function checkValue(value, schema, path, sink) {
         const keyPath = `${path}.${key}`;
         if (sub) {
           if (sub.deprecated) warnDeprecated(key, sub, keyPath, warn);
-          checkValue(item, sub, keyPath, sink);
+          checkValue(item, sub, keyPath, sink, below(value, up));
         } else if (additionalProperties) {
-          checkValue(item, additionalProperties, keyPath, sink);
+          checkValue(item, additionalProperties, keyPath, sink, below(value, up));
         } else {
           report({
             path: keyPath,
@@ -237,10 +285,11 @@ function checkValue(value, schema, path, sink) {
     }
     case "node": {
       const items = Array.isArray(value) ? value : [value];
+      const around = Array.isArray(value) ? below(value, up) : up;
       items.forEach((item, i) => {
         const p = Array.isArray(value) ? `${path}[${i}]` : path;
         if (typeof item === "string" || typeof item === "number") return;
-        if (isA2uiElement(item)) return checkNode(item, p, errors, warnings, catalog);
+        if (isA2uiElement(item)) return checkNode(item, p, errors, warnings, catalog, around);
         report({
           path: p,
           code: "invalid-value",
@@ -278,7 +327,7 @@ function checkPlace(type, { parent, accepts, slot }, path, catalog, report) {
       (parents ? `; "${type}" sits in: ${parents.join(", ") || "the root only"}` : ""),
   });
 }
-function checkSlot(value, slot, path, place, sink) {
+function checkSlot(value, slot, path, place, sink, up) {
   const { report, errors, warnings, catalog } = sink;
   const items = Array.isArray(value) ? value : [value];
   if (slot.max !== void 0 && items.length > slot.max) {
@@ -295,15 +344,22 @@ function checkSlot(value, slot, path, place, sink) {
       errors,
       warnings,
       catalog,
+      up,
       place,
     ),
   );
 }
-function checkNode(node, path, errors, warnings, catalog, place) {
+function checkNode(node, path, errors, warnings, catalog, up, place) {
   const report = (e) => errors.push({ ...e, node: path });
   const warn = (e) => warnings.push({ ...e, node: path });
-  if (place && typeof node === "string") checkPlace(A2UI_TEXT_CHILD, place, path, catalog, report);
-  if (typeof node === "string") return;
+  if (typeof node === "string") {
+    if (!place) return;
+    checkPlace(A2UI_TEXT_CHILD, place, path, catalog, report);
+    checkLength(node, place.maxLength, path, report);
+    return;
+  }
+  if (tooDeep(node, up, path, report)) return;
+  const inside = below(node, up);
   if (!isA2uiElement(node)) {
     report({
       path,
@@ -333,7 +389,7 @@ function checkNode(node, path, errors, warnings, catalog, place) {
   }
   if (node.id !== void 0 && typeof node.id !== "string") {
     report({ path: `${path}.id`, code: "invalid-value", message: "id must be a string" });
-  }
+  } else if (node.id !== void 0) checkLength(node.id, entry.idMaxLength, `${path}.id`, report);
   const props = node.props;
   if (props !== void 0 && !isRecord(props)) {
     report({ path: `${path}.props`, code: "invalid-value", message: "props must be an object" });
@@ -361,8 +417,9 @@ function checkNode(node, path, errors, warnings, catalog, place) {
             value,
             slot,
             `${path}.props.${name}`,
-            { parent: node.type, accepts: slot.accepts, slot: name },
+            { parent: node.type, accepts: slot.accepts, slot: name, maxLength: slot.maxLength },
             { report, warn, errors, warnings, catalog },
+            inside,
           );
           continue;
         }
@@ -376,13 +433,8 @@ function checkNode(node, path, errors, warnings, catalog, place) {
           continue;
         }
         if (schema.deprecated) warnDeprecated(name, schema, `${path}.props.${name}`, warn);
-        checkValue(value, schema, `${path}.props.${name}`, {
-          report,
-          warn,
-          errors,
-          warnings,
-          catalog,
-        });
+        const sink = { report, warn, errors, warnings, catalog };
+        checkValue(value, schema, `${path}.props.${name}`, sink, inside);
       }
     }
   }
@@ -401,7 +453,7 @@ function checkNode(node, path, errors, warnings, catalog, place) {
       });
     } else {
       node.children.forEach((child, i) =>
-        checkNode(child, `${path}.children[${i}]`, errors, warnings, catalog, {
+        checkNode(child, `${path}.children[${i}]`, errors, warnings, catalog, inside, {
           parent: node.type,
           accepts: entry.childTypes,
         }),
@@ -449,11 +501,13 @@ function validateA2uiSurface(input, catalog) {
     report({
       path: "a2ui",
       code: "unsupported-version",
-      message: `expected "a2ui": "${A2UI_VERSION}"; got ${JSON.stringify(input.a2ui)}`,
+      message: `expected "a2ui": "${A2UI_VERSION}"; got ${show(input.a2ui)}`,
     });
   }
   if (input.title !== void 0 && typeof input.title !== "string") {
     report({ path: "title", code: "invalid-value", message: "title must be a string" });
+  } else if (input.title !== void 0) {
+    checkLength(input.title, a2uiTitleMaxLength(catalog), "title", report);
   }
   const roots = a2uiRootTypes(catalog);
   if (roots) {
@@ -475,7 +529,9 @@ function validateA2uiSurface(input, catalog) {
       report({
         path: "root",
         code: "invalid-root",
-        message: `the root must be one of ${roots.join(", ")}; got ${rootType ?? "a value that is no element"}`,
+        message: roots.length
+          ? `the root must be one of ${roots.join(", ")}; got ${rootType ?? "a value that is no element"}`
+          : "this catalog has no root type, so it accepts no surface",
       });
     }
     checkNode(input.root, "root", errors, warnings, catalog);
@@ -566,6 +622,12 @@ function propSchema(p) {
         ...(p.maxLength !== void 0 ? { maxLength: p.maxLength } : {}),
       };
     case "number":
+      return {
+        ...base,
+        type: "number",
+        ...(p.minimum !== void 0 ? { minimum: p.minimum } : {}),
+        ...(p.maximum !== void 0 ? { maximum: p.maximum } : {}),
+      };
     case "boolean":
     case "null":
       return { ...base, type: p.type };
@@ -609,13 +671,16 @@ function propSchema(p) {
       return base;
   }
 }
-var nodeOf = (accepts) => ({
-  anyOf: accepts.map((t) =>
-    t === A2UI_TEXT_CHILD ? { type: "string" } : { $ref: `#/$defs/${t}` },
-  ),
-});
-function slotSchema(slot) {
-  const one = nodeOf(slot.accepts);
+function nodeOf(accepts, catalog, maxLength) {
+  const alternatives = accepts.flatMap((t) => {
+    if (t === A2UI_TEXT_CHILD)
+      return [{ type: "string", ...(maxLength !== void 0 ? { maxLength } : {}) }];
+    return Object.hasOwn(catalog, t) ? [{ $ref: `#/$defs/${t}` }] : [];
+  });
+  return alternatives.length ? { anyOf: alternatives } : { not: {} };
+}
+function slotSchema(slot, catalog) {
+  const one = nodeOf(slot.accepts, catalog, slot.maxLength);
   return {
     ...(slot.description ? { description: slot.description } : {}),
     anyOf: [
@@ -624,7 +689,7 @@ function slotSchema(slot) {
     ],
   };
 }
-function elementSchema(type, entry) {
+function elementSchema(type, entry, catalog) {
   const props =
     entry.builtin || entry.commonProps === false
       ? entry.props
@@ -635,12 +700,15 @@ function elementSchema(type, entry) {
     .map(([name]) => name);
   const properties = {
     type: { const: type },
-    id: { type: "string" },
+    id: {
+      type: "string",
+      ...(entry.idMaxLength !== void 0 ? { maxLength: entry.idMaxLength } : {}),
+    },
     props: {
       type: "object",
       properties: Object.fromEntries([
         ...Object.entries(props).map(([n, p]) => [n, propSchema(p)]),
-        ...Object.entries(slots).map(([n, s]) => [n, slotSchema(s)]),
+        ...Object.entries(slots).map(([n, s]) => [n, slotSchema(s, catalog)]),
       ]),
       ...(required.length ? { required } : {}),
       additionalProperties: false,
@@ -656,7 +724,7 @@ function elementSchema(type, entry) {
   if (entry.children) {
     properties.children = {
       type: "array",
-      items: entry.childTypes ? nodeOf(entry.childTypes) : { $ref: "#/$defs/node" },
+      items: entry.childTypes ? nodeOf(entry.childTypes, catalog) : { $ref: "#/$defs/node" },
     };
   }
   return {
@@ -677,6 +745,7 @@ function buildA2uiProfileSchema({ profile, profileVersion, components }) {
 function buildA2uiSurfaceSchema(catalog, meta = {}) {
   const types = Object.keys(catalog).sort();
   const roots = a2uiRootTypes(catalog);
+  const titleMaxLength = a2uiTitleMaxLength(catalog);
   return {
     $schema: "https://json-schema.org/draft/2020-12/schema",
     $id: meta.id ?? A2UI_SURFACE_SCHEMA_ID,
@@ -687,8 +756,12 @@ function buildA2uiSurfaceSchema(catalog, meta = {}) {
     type: "object",
     properties: {
       a2ui: { const: A2UI_VERSION },
-      title: { type: "string", description: "Accessible name of the surface region." },
-      root: roots ? nodeOf(roots.sort()) : { $ref: "#/$defs/node" },
+      title: {
+        type: "string",
+        description: "Accessible name of the surface region.",
+        ...(titleMaxLength !== void 0 ? { maxLength: titleMaxLength } : {}),
+      },
+      root: roots ? nodeOf(roots.sort(), catalog) : { $ref: "#/$defs/node" },
     },
     required: ["a2ui", "root"],
     additionalProperties: false,
@@ -704,7 +777,7 @@ function buildA2uiSurfaceSchema(catalog, meta = {}) {
       },
       node: { anyOf: [{ type: "string" }, { $ref: "#/$defs/element" }] },
       element: { oneOf: types.map((t) => ({ $ref: `#/$defs/${t}` })) },
-      ...Object.fromEntries(types.map((t) => [t, elementSchema(t, catalog[t])])),
+      ...Object.fromEntries(types.map((t) => [t, elementSchema(t, catalog[t], catalog)])),
     },
   };
 }
@@ -736,6 +809,8 @@ var SITE_SAFE_PROFILE = {
         aspectRatio: {
           type: "number",
           description: "Width divided by height of the content box, reserved in every state.",
+          minimum: 0.1,
+          maximum: 10,
         },
         caption: {
           type: "text",
@@ -756,11 +831,13 @@ var SITE_SAFE_PROFILE = {
         source: {
           accepts: ["text"],
           max: 1,
+          maxLength: 200,
           description: "Where the asset comes from.",
         },
       },
       children: true,
       parents: ["Page"],
+      idMaxLength: 128,
       events: {},
       guidance: {
         use: "Put a caption, a source or a revision on an embedded asset.",
@@ -783,12 +860,16 @@ var SITE_SAFE_PROFILE = {
           anyOf: [
             {
               type: "number",
+              minimum: 40,
+              maximum: 4e3,
             },
             {
               type: "object",
               properties: {
                 aspect: {
                   type: "number",
+                  minimum: 0.1,
+                  maximum: 10,
                 },
               },
               requiredProperties: ["aspect"],
@@ -801,12 +882,16 @@ var SITE_SAFE_PROFILE = {
                   anyOf: [
                     {
                       type: "number",
+                      minimum: 40,
+                      maximum: 4e3,
                     },
                     {
                       type: "object",
                       properties: {
                         aspect: {
                           type: "number",
+                          minimum: 0.1,
+                          maximum: 10,
                         },
                       },
                       requiredProperties: ["aspect"],
@@ -818,12 +903,16 @@ var SITE_SAFE_PROFILE = {
                   anyOf: [
                     {
                       type: "number",
+                      minimum: 40,
+                      maximum: 4e3,
                     },
                     {
                       type: "object",
                       properties: {
                         aspect: {
                           type: "number",
+                          minimum: 0.1,
+                          maximum: 10,
                         },
                       },
                       requiredProperties: ["aspect"],
@@ -835,12 +924,16 @@ var SITE_SAFE_PROFILE = {
                   anyOf: [
                     {
                       type: "number",
+                      minimum: 40,
+                      maximum: 4e3,
                     },
                     {
                       type: "object",
                       properties: {
                         aspect: {
                           type: "number",
+                          minimum: 0.1,
+                          maximum: 10,
                         },
                       },
                       requiredProperties: ["aspect"],
@@ -4168,6 +4261,7 @@ var SITE_SAFE_PROFILE = {
       slots: {},
       children: false,
       parents: ["Page", "AssetFrame"],
+      idMaxLength: 128,
       events: {},
       guidance: {
         use: "Show a comparison or a trend with inline data.",
@@ -4186,6 +4280,8 @@ var SITE_SAFE_PROFILE = {
       slots: {},
       children: true,
       parents: [],
+      idMaxLength: 128,
+      titleMaxLength: 200,
       events: {},
       guidance: {
         use: "The root of every stored page.",
