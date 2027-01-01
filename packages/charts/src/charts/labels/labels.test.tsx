@@ -260,17 +260,18 @@ describe("label engine — series end labels", () => {
       valueLabels: null,
     }));
     const measure = (text: string) => text.length * 6;
-    const { keyItems } = reserveChartLabels(
+    const { keyItems, keyLayout } = reserveChartLabels(
       { series, hasLegend: false },
       "narrow",
       measure,
       0,
       200,
     );
-    expect(keyItems.map((item) => item.dataKey)).toEqual(["a", "b"]);
-    expect(keyItems[0]?.name).toMatch(/^Donau.*…$/);
-    expect(measure(keyItems[0]?.name ?? "")).toBeLessThan(200);
-    expect(keyItems[1]?.name).toBe("Hamburg");
+    // The names other parts read stay whole; only the drawn row is cut.
+    expect(keyItems.map((item) => item.name)).toEqual([long, "Hamburg"]);
+    expect(keyLayout[0]?.name).toMatch(/^Donau.*…$/);
+    expect(measure(keyLayout[0]?.name ?? "")).toBeLessThan(200);
+    expect(keyLayout[1]?.name).toBe("Hamburg");
   });
 
   it("leaves a stacked AreaChart's bands to labelBands", () => {
