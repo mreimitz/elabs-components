@@ -2795,7 +2795,7 @@
     "summary": "One cartesian frame that layers several series types (bars + lines + areas) together.",
     "question": "",
     "block": null,
-    "stories": 9,
+    "stories": 11,
     "first": "charts-composedchart--default",
     "featured": 0
   },

@@ -15905,6 +15905,16 @@
         "description": "Two bar series stacked, plus a trend line."
       },
       {
+        "id": "charts-composedchart--stacked-negative",
+        "name": "Stacked Negative",
+        "description": "Losses stack down from zero while gains stack up, so a negative part never eats into the parts after it, and the net line shares the same axis."
+      },
+      {
+        "id": "charts-composedchart--grouped-negative",
+        "name": "Grouped Negative",
+        "description": "The same months side by side: every bar starts at the zero line, whatever its sign."
+      },
+      {
         "id": "charts-composedchart--loading",
         "name": "Loading",
         "description": "Loading vs ready (#268) — shares AreaChart/LineChart's skeleton + grid-shimmer chrome."

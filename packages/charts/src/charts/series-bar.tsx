@@ -40,6 +40,8 @@ function computeSeriesBarLayout(input: {
   value: number;
   yScale: (n: number) => number | undefined;
   innerHeight: number;
+  /** The zero line in px: every bar's length is measured from it. */
+  baseline: number;
   xCenter: number;
   barWidth: number;
   seriesCount: number;
@@ -50,7 +52,7 @@ function computeSeriesBarLayout(input: {
   radius: number;
   /** Percent stacking — RM-121: this segment's `[lo, hi]` in the scale's fraction space. */
   stackExtent?: readonly [number, number];
-  /** RM-164: the row's `stackBounds`, needed only when `stackGap` is above 0. */
+  /** The row's `stackBounds`: where `stackGap` cuts, and which parts are outermost. */
   rowBounds?: BarStackBounds;
 }): {
   barLeft: number;
@@ -66,6 +68,7 @@ function computeSeriesBarLayout(input: {
     value,
     yScale,
     innerHeight,
+    baseline,
     xCenter,
     barWidth,
     seriesCount,
@@ -100,38 +103,37 @@ function computeSeriesBarLayout(input: {
 
   if (stacked && composedStackOffsets) {
     const offset = composedStackOffsets.get(rowIndex)?.get(dataKey) ?? 0;
-    const valuePos = yScale(value) ?? 0;
-    let barHeight = innerHeight - valuePos;
-    const offsetY = yScale(offset) ?? innerHeight;
-    let valueY = offsetY - barHeight;
+    const end = offset + value;
+    let fromY = yScale(offset) ?? baseline;
+    // The part's own length, measured from the zero line: negative px is up, positive is down.
+    const length = (yScale(value) ?? baseline) - baseline;
+    let toY = fromY + length;
+    let barHeight = Math.abs(length);
     // RM-164: `stackGap` comes out of the internal boundaries only.
     if (stackGap > 0 && rowBounds) {
-      const [from, to] = insetStackSegment(
-        [offset, offset + value],
-        [offsetY, valueY],
-        rowBounds,
-        stackGap,
-      );
-      valueY = to;
-      barHeight = from - to;
+      [fromY, toY] = insetStackSegment([offset, end], [fromY, toY], rowBounds, stackGap);
+      barHeight = Math.abs(fromY - toY);
     }
-    const barLeft = xCenter - barWidth / 2;
-    const applyRounding = stackGap > 0 || isLastSeries;
+    // A stack that crosses zero has an outer part on each side; otherwise it is the last series.
+    const isOuterPart =
+      rowBounds && rowBounds.min < 0
+        ? end === (value < 0 ? rowBounds.min : rowBounds.max)
+        : isLastSeries;
     return {
-      barLeft,
+      barLeft: xCenter - barWidth / 2,
       barHeight,
-      effectiveRadius: applyRounding ? radius : 0,
-      valueY,
+      effectiveRadius: stackGap > 0 || isOuterPart ? radius : 0,
+      valueY: Math.min(fromY, toY),
     };
   }
 
   const groupWidth = computeSeriesBarGroupWidth({ barWidth, seriesCount, gap });
-  const valueY = yScale(value) ?? innerHeight;
+  const valueY = yScale(value) ?? baseline;
   return {
     barLeft: xCenter - groupWidth / 2 + seriesIndex * (barWidth + gap),
-    barHeight: innerHeight - valueY,
+    barHeight: Math.abs(baseline - valueY),
     effectiveRadius: radius,
-    valueY,
+    valueY: Math.min(baseline, valueY),
   };
 }
 
@@ -208,10 +210,14 @@ export function SeriesBar({
     composedBarGap,
     composedStacked,
     composedStackOffsets,
+    composedRowIndexes,
     composedStackGap,
   } = useComposedChartContext();
   const stackExtents = useContext(SeriesBarStackExtentsContext);
   const yScale = useYScale(yAxisId);
+  // A `ComposedChart` axis that carries bars always holds zero. Another host
+  // (`LineChart`) may leave it out: the bar then stops at the plot's own edge.
+  const baseline = Math.min(innerHeight, Math.max(0, yScale(0) ?? innerHeight));
 
   // While the chart shows loading chrome, rows are fabricated placeholder data
   // (generateChartSkeletonData) — paint bars with a neutral skeleton fill +
@@ -306,21 +312,24 @@ export function SeriesBar({
       {useHatch && <defs>{makeHairlineHatch(patternId, fill)}</defs>}
       {data.map((d, i) => {
         const value = d[dataKey];
-        if (typeof value !== "number") {
+        if (typeof value !== "number" || !Number.isFinite(value)) {
           return null;
         }
 
         const xCenter = xScale(xAccessor(d)) ?? 0;
-        const rowExtents = stackExtents?.get(i);
+        // The stack is keyed by data row; a window shows only some of them.
+        const rowIndex = composedRowIndexes?.[i] ?? i;
+        const rowExtents = stackExtents?.get(rowIndex);
 
         const { barLeft, valueY, barHeight, effectiveRadius } = computeSeriesBarLayout({
           stacked,
           composedStackOffsets,
-          rowIndex: i,
+          rowIndex,
           dataKey,
           value,
           yScale,
           innerHeight,
+          baseline,
           xCenter,
           barWidth,
           seriesCount: n,
@@ -331,11 +340,11 @@ export function SeriesBar({
           radius: resolvedRadius,
           stackExtent: rowExtents?.get(dataKey),
           rowBounds:
-            stacked && stackGap > 0
+            stacked && (stackGap > 0 || !rowExtents)
               ? stackBounds(
                   rowExtents
                     ? rowExtents.values()
-                    : cumulativeStackSegments(d, barKeys, composedStackOffsets?.get(i)),
+                    : cumulativeStackSegments(d, barKeys, composedStackOffsets?.get(rowIndex)),
                 )
               : undefined,
         });
@@ -354,7 +363,7 @@ export function SeriesBar({
               fadedOpacity={fadedOpacity}
               fill={resolvedFill}
               index={i}
-              innerHeight={innerHeight}
+              baseline={baseline}
               isFaded={isFaded}
               key={`${dataKey}-${categoryLabel}-${revealEpoch}`}
               outline={outline}
@@ -399,7 +408,8 @@ interface SeriesBarRectProps {
   fill: string;
   radius: number;
   index: number;
-  innerHeight: number;
+  /** The zero line in px, which the bar grows from. */
+  baseline: number;
   calculatedStaggerDelay: number;
   enterTransition?: Transition;
   revealEpoch: number;
@@ -419,7 +429,7 @@ function SeriesBarRect({
   fill,
   radius,
   index,
-  innerHeight,
+  baseline,
   calculatedStaggerDelay,
   enterTransition,
   revealEpoch,
@@ -439,7 +449,7 @@ function SeriesBarRect({
       }}
       className={className}
       fill={fill}
-      initial={{ height: 0, y: innerHeight, opacity: 1 }}
+      initial={{ height: 0, y: baseline, opacity: 1 }}
       key={`series-bar-${index}-${revealEpoch}`}
       rx={radius}
       ry={radius}

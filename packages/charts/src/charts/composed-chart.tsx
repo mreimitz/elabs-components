@@ -73,7 +73,8 @@ import { SeriesBar, type SeriesBarProps, SeriesBarStackExtentsContext } from "./
 import {
   applyPercentStackAxes,
   computeBarStackLayout,
-  cumulativeStackOffsets,
+  stackedValueExtent,
+  stackStartOffsets,
 } from "./bar-stacking";
 import { ChartSeriesModeProvider, TimeSeriesChartInner } from "./time-series-chart-shell";
 import type { ChartNavigatorProps } from "./navigator/types"; // Navigator — RM-140
@@ -313,28 +314,8 @@ function computeComposedYScaleDomainMax(
   lines: LineConfig[],
   barDataKeys: string[],
 ): number | undefined {
-  const barSet = new Set(barDataKeys);
-  let max = 0;
-  for (const d of data) {
-    let barSum = 0;
-    for (const k of barDataKeys) {
-      const v = d[k];
-      if (typeof v === "number") {
-        barSum += v;
-      }
-    }
-    let rowMaxOther = 0;
-    for (const line of lines) {
-      if (barSet.has(line.dataKey)) {
-        continue;
-      }
-      const v = d[line.dataKey];
-      if (typeof v === "number") {
-        rowMaxOther = Math.max(rowMaxOther, v);
-      }
-    }
-    max = Math.max(max, barSum, rowMaxOther);
-  }
+  const otherKeys = lines.map((line) => line.dataKey).filter((key) => !barDataKeys.includes(key));
+  const max = Math.max(stackedValueExtent(data, barDataKeys)[1], valueExtent(data, otherKeys)[1]);
   return max > 0 ? max : undefined;
 }
 
@@ -381,7 +362,7 @@ function collectDualAxisSeries(children: ReactNode): DualAxisSeries[] {
   return series;
 }
 
-/** `[min, max]` of an axis' values, counting a stacked column set as its row sums. */
+/** `[min, max]` of an axis' values, counting a stacked column set as its two towers. */
 function dualAxisExtent(
   data: Record<string, unknown>[],
   series: DualAxisSeries[],
@@ -389,21 +370,11 @@ function dualAxisExtent(
 ): [number, number] {
   const barKeys = stacked ? series.filter((s) => s.bar).map((s) => s.dataKey) : [];
   const otherKeys = series.filter((s) => !barKeys.includes(s.dataKey)).map((s) => s.dataKey);
-  let [lo, hi] = otherKeys.length > 0 ? valueExtent(data, otherKeys) : [0, 0];
-  let seen = otherKeys.length > 0;
-  if (barKeys.length > 0) {
-    for (const row of data) {
-      let sum = 0;
-      for (const key of barKeys) {
-        const v = row[key];
-        if (typeof v === "number" && Number.isFinite(v)) sum += v;
-      }
-      lo = seen ? Math.min(lo, sum) : sum;
-      hi = seen ? Math.max(hi, sum) : sum;
-      seen = true;
-    }
-  }
-  return [lo, hi];
+  const others = valueExtent(data, otherKeys);
+  if (barKeys.length === 0) return others;
+  // Zero-including, like every axis that carries a column.
+  const [lo, hi] = stackedValueExtent(data, barKeys);
+  return [Math.min(lo, others[0]), Math.max(hi, others[1])];
 }
 
 /** The two resolved axes of a dual-axis `ComposedChart`, keyed by their ids. */
@@ -671,46 +642,56 @@ function ChartInner({
   // See `use-stable-value.ts`: collapses back to the previous reference when
   // the extracted series content is unchanged, even though `children` gets a
   // fresh identity from React on every parent render.
-  const { lines, barDataKeys } = useStableValue(
+  const { lines, barDataKeys: allBarDataKeys } = useStableValue(
     useMemo(() => extractComposedSeries(children), [children]),
+  );
+  // As in `BarChart`, a series toggled off in the legend leaves the stack (or the
+  // group) and the axis: the others close up.
+  const barDataKeys = useMemo(
+    () => allBarDataKeys.filter((key) => !hiddenKeys?.has(key)),
+    [allBarDataKeys, hiddenKeys],
   );
   const shellChildren = useMemo(
     () => (dualPlan ? withDualAxisTooltipRows(plotChildren, lines, hiddenKeys) : plotChildren),
     [dualPlan, plotChildren, lines, hiddenKeys],
   );
 
-  // Percent stacking — RM-121: each x's segments as shares of its positive total.
-  const percentLayout = useMemo(
+  // The layout `BarChart` stacks with: positive and negative parts apart, or
+  // (RM-121) each x's segments as shares of its positive total.
+  const stackLayout = useMemo(
     () =>
-      stacked === "percent" && barDataKeys.length > 0
-        ? computeBarStackLayout({ data, keys: barDataKeys, mode: "percent" })
+      stacked && barDataKeys.length > 0
+        ? computeBarStackLayout({
+            data,
+            keys: barDataKeys,
+            mode: stacked === "percent" ? "percent" : "stacked",
+          })
         : null,
     [data, barDataKeys, stacked],
   );
+  const percentLayout = stackLayout?.mode === "percent" ? stackLayout : null;
 
-  const composedStackOffsets = useMemo(() => {
-    if (!(stacked && barDataKeys.length > 0)) {
-      return undefined;
-    }
-    if (percentLayout) {
-      const offsets = new Map<number, Map<string, number>>();
-      for (const [index, extents] of percentLayout.extents) {
-        offsets.set(index, new Map(Array.from(extents, ([key, [lo]]) => [key, lo])));
-      }
-      return offsets;
-    }
-    return cumulativeStackOffsets(data, barDataKeys);
-  }, [data, barDataKeys, stacked, percentLayout]);
+  const composedStackOffsets = useMemo(
+    () => (stackLayout ? stackStartOffsets(stackLayout.extents) : undefined),
+    [stackLayout],
+  );
 
   const yScaleDomainMax = useMemo(
     () =>
       percentLayout
         ? 1
         : stacked && barDataKeys.length > 0
-          ? computeComposedYScaleDomainMax(data, lines, barDataKeys)
+          ? computeComposedYScaleDomainMax(
+              data,
+              lines.filter((line) => !hiddenKeys?.has(line.dataKey)),
+              barDataKeys,
+            )
           : undefined,
-    [data, lines, barDataKeys, stacked, percentLayout],
+    [data, lines, barDataKeys, hiddenKeys, stacked, percentLayout],
   );
+
+  // With every bar toggled off the columns keep their room, so the lines stay put.
+  const layoutBarDataKeys = barDataKeys.length > 0 ? barDataKeys : allBarDataKeys;
 
   // One clip per chart instance: a fixed id makes every chart on a page
   // clip to the FIRST chart's rect (`url(#…)` resolves document-wide).
@@ -738,7 +719,7 @@ function ChartInner({
           animationDuration={animationDuration}
           animationEasing={animationEasing}
           clipPathId={clipPathId}
-          composedBarDataKeys={barDataKeys.length > 0 ? barDataKeys : undefined}
+          composedBarDataKeys={layoutBarDataKeys.length > 0 ? layoutBarDataKeys : undefined}
           composedBarGap={groupGap}
           composedBarInset={insetBars}
           composedBarSize={barSize}

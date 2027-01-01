@@ -3,7 +3,6 @@
 import { localPoint } from "@visx/event";
 import type { scaleLinear, scaleTime } from "@visx/scale";
 import { useCallback, useEffect, useRef } from "react";
-import { type AreaBandOf, areaPlottedValue } from "./area-stacked";
 import type { LineConfig, Margin, TooltipData } from "./chart-context";
 import { useScheduledTooltip } from "./use-scheduled-tooltip";
 import { normalizeYAxisId } from "./y-axis-scales";
@@ -30,14 +29,18 @@ interface UseChartInteractionParams {
   xScale: ScaleTime;
   yScale: ScaleLinear;
   yScales: Record<string, ScaleLinear>;
-  /** A stacked area's bands: its dots sit on the band's edge (#664). */
-  areaBandOf?: AreaBandOf;
   data: Record<string, unknown>[];
   lines: LineConfig[];
   margin: Margin;
   xAccessor: (d: Record<string, unknown>) => Date;
   bisectDate: (data: Record<string, unknown>[], date: Date, lo: number) => number;
   canInteract: boolean;
+  /**
+   * The axis value a series' mark ends at, when that is not its own value: the
+   * outer end of a stacked column's part, or the edge of a stacked area's band
+   * (#664). Unset: the raw value.
+   */
+  plottedValue?: (rowIndex: number, dataKey: string, value: number) => number;
   /**
    * Fires on a click inside the plot area, with the nearest datapoint already
    * resolved by the SAME bisector lookup the tooltip uses (#349) — the drill-down
@@ -68,13 +71,13 @@ export function useChartInteraction({
   xScale,
   yScale,
   yScales,
-  areaBandOf,
   data,
   lines,
   margin,
   xAccessor,
   bisectDate,
   canInteract,
+  plottedValue,
   onPlotClick,
 }: UseChartInteractionParams): ChartInteractionResult {
   const {
@@ -116,7 +119,7 @@ export function useChartInteraction({
         if (typeof value === "number") {
           const axisScale = yScales[normalizeYAxisId(line.yAxisId)] ?? yScale;
           yPositions[line.dataKey] =
-            axisScale(areaPlottedValue(areaBandOf, d, line.dataKey, value)) ?? 0;
+            axisScale(plottedValue?.(finalIndex, line.dataKey, value) ?? value) ?? 0;
         }
       }
 
@@ -127,7 +130,7 @@ export function useChartInteraction({
         yPositions,
       };
     },
-    [xScale, yScale, yScales, areaBandOf, data, lines, xAccessor, bisectDate],
+    [xScale, yScale, yScales, data, lines, xAccessor, bisectDate, plottedValue],
   );
 
   const getChartPoint = useCallback(
