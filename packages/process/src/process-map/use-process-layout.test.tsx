@@ -263,3 +263,44 @@ describe("PROCESS_MAP_NODE_MOTION_CLASS is scanner-visible", () => {
     expect(definition).not.toMatch(/\$\{/);
   });
 });
+
+describe("useProcessLayout — ELK's edge routes (#218)", () => {
+  const small = chainGraph(8);
+  const model = (metric: "absolute" | "absolute_case") =>
+    buildProcessMapModel({ graph: small, metric: { node: metric, edge: metric } });
+
+  it("has a route per transition with elk, keeps it over a metric change, drops it for dagre", async () => {
+    const first = model("absolute");
+    const { result, rerender } = renderHook(
+      (props: {
+        nodes: typeof first.nodes;
+        edges: typeof first.edges;
+        layoutEngine: "dagre" | "elk";
+      }) =>
+        useProcessLayout({
+          ...props,
+          structureKey: processGraphStructureKey(small),
+          direction: "LR",
+          debounceMs: 0,
+        }),
+      {
+        initialProps: {
+          nodes: first.nodes,
+          edges: first.edges,
+          layoutEngine: "elk" as "dagre" | "elk",
+        },
+      },
+    );
+    await waitFor(() => expect(result.current.layoutRuns).toBe(1), { timeout: 10_000 });
+    const routes = result.current.edgeRoutes;
+    expect(Object.keys(routes).sort()).toEqual(first.edges.map((edge) => edge.id).sort());
+
+    const second = model("absolute_case");
+    rerender({ nodes: second.nodes, edges: second.edges, layoutEngine: "elk" });
+    expect(result.current.edgeRoutes).toBe(routes);
+
+    rerender({ nodes: second.nodes, edges: second.edges, layoutEngine: "dagre" });
+    await waitFor(() => expect(result.current.layoutRuns).toBe(2));
+    expect(result.current.edgeRoutes).toEqual({});
+  });
+});

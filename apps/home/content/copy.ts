@@ -116,7 +116,7 @@ export const heroCopy = {
   },
   trust: {
     label: "Facts about the library",
-    npm: "On npm",
+    npm: (version: string) => `On npm v${version}`,
     packages: (n: number) => `${n} packages`,
     license: "MIT",
     axe: "axe on every story",

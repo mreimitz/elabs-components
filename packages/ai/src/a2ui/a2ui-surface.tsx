@@ -13,7 +13,7 @@
  * `onError`. Interaction is data too: a node's `on.<event>` names a host action
  * that arrives at `onAction` — the app decides what "approve" means (D5).
  */
-import { Skeleton, useLocale } from "@elabs-ai/components-ui";
+import { Skeleton, StatePanel, useLocale } from "@elabs-ai/components-ui";
 import { cn } from "@elabs-ai/components-ui/lib/cn";
 import { AlertCircle } from "lucide-react";
 import type { ComponentProps, ReactNode, SyntheticEvent } from "react";
@@ -119,6 +119,18 @@ interface RenderCtx {
   catalog: A2uiCatalog;
   invalid: Set<string>;
   onAction?: A2uiActionHandler;
+  /** Content is still arriving: a block without its data is loading, not unavailable. */
+  pending: boolean;
+}
+
+/** A block whose `binding` has no rows (`resolveBindings`): still loading, or not to be had. */
+function UnresolvedBlock({ pending }: { pending: boolean }) {
+  const { t } = useLocale();
+  return pending ? (
+    <StatePanel kind="loading" />
+  ) : (
+    <StatePanel kind="error" title={t("ai.a2ui.dataUnavailable")} description="" />
+  );
 }
 
 const isEvent = (v: unknown): v is SyntheticEvent =>
@@ -137,7 +149,11 @@ function eventValue(args: unknown[]): unknown {
 }
 
 function renderPropValue(value: A2uiPropValue, path: string, ctx: RenderCtx): unknown {
-  if (Array.isArray(value) && value.some(isA2uiElement)) {
+  if (ctx.invalid.has(path)) return undefined;
+  if (
+    Array.isArray(value) &&
+    value.some((item, i) => isA2uiElement(item) || ctx.invalid.has(`${path}[${i}]`))
+  ) {
     return value.map((item, i) => renderNode(item as A2uiNode, `${path}[${i}]`, ctx));
   }
   if (isA2uiElement(value)) return renderNode(value, path, ctx);
@@ -145,15 +161,29 @@ function renderPropValue(value: A2uiPropValue, path: string, ctx: RenderCtx): un
 }
 
 function renderNode(node: A2uiNode, path: string, ctx: RenderCtx): ReactNode {
-  if (typeof node === "string" || typeof node === "number") return node;
   if (ctx.invalid.has(path)) return null;
+  if (typeof node === "string" || typeof node === "number") return node;
   const entry = ctx.catalog[node.type];
   if (!entry) return null;
+  const key = path;
+  const dataAttrs = {
+    "data-a2ui-type": node.type,
+    ...(node.id ? { "data-a2ui-id": node.id } : {}),
+  };
+  if (entry.schema.binding && node.props?.binding !== undefined) {
+    return (
+      <div key={key} {...dataAttrs}>
+        <UnresolvedBlock pending={ctx.pending} />
+      </div>
+    );
+  }
   const props: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(node.props ?? {})) {
     const schema = entry.schema.props[name];
     props[name] =
-      schema?.type === "node" ? renderPropValue(value, `${path}.props.${name}`, ctx) : value;
+      schema?.type === "node" || entry.schema.slots?.[name]
+        ? renderPropValue(value, `${path}.props.${name}`, ctx)
+        : value;
   }
   for (const [event, action] of Object.entries(node.on ?? {})) {
     const handlerName = entry.schema.events[event];
@@ -168,11 +198,6 @@ function renderNode(node: A2uiNode, path: string, ctx: RenderCtx): ReactNode {
   const children = entry.schema.children
     ? (node.children ?? []).map((child, i) => renderNode(child, `${path}.children[${i}]`, ctx))
     : undefined;
-  const key = path;
-  const dataAttrs = {
-    "data-a2ui-type": node.type,
-    ...(node.id ? { "data-a2ui-id": node.id } : {}),
-  };
   if (entry.schema.builtin) {
     return createElement(
       "div",
@@ -193,13 +218,15 @@ const SurfaceTree = memo(function SurfaceTree({
   catalog,
   invalid,
   onAction,
+  pending,
 }: {
   spec: A2uiSurfaceSpec;
   catalog: A2uiCatalog;
   invalid: Set<string>;
   onAction?: A2uiActionHandler;
+  pending: boolean;
 }) {
-  return <>{renderNode(spec.root, "root", { catalog, invalid, onAction })}</>;
+  return <>{renderNode(spec.root, "root", { catalog, invalid, onAction, pending })}</>;
 });
 
 /**
@@ -348,6 +375,7 @@ export const A2uiSurface = forwardRef<HTMLDivElement, A2uiSurfaceProps>(function
           catalog={shown.catalog}
           invalid={shown.invalid}
           onAction={onAction}
+          pending={pending}
         />
       ) : null}
       {status === "error" && validation && !validation.ok ? (
