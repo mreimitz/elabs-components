@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import type { Decorator, Preview } from "@storybook/react-vite";
-import { GLOBALS_UPDATED, NAVIGATE_URL, SET_GLOBALS } from "storybook/internal/core-events";
+import { GLOBALS_UPDATED, NAVIGATE_URL } from "storybook/internal/core-events";
 import { addons } from "storybook/preview-api";
 import {
   BUILT_IN_THEME_DEFINITIONS,
@@ -123,13 +123,18 @@ function ThemedDocsContainer(props: DocsContainerProps) {
   const { context } = props;
   useEffect(() => {
     const { channel } = context;
-    const write = ({ globals }: { globals: Record<string, unknown> }) => {
-      // A story here writes it, and may pin its own (`themeOverride`).
-      if (storiesInThisDocument > 0) return;
-      document.documentElement.setAttribute("data-theme", themeOf(globals));
+    // This document's own toolbar state. The event's payload is no source: a story in a frame
+    // sends its events here too, and its toolbar state is always the default.
+    const { store } = context as unknown as {
+      store: { userGlobals: { get(): Record<string, unknown> } };
     };
-    const known = channel.last(GLOBALS_UPDATED) ?? channel.last(SET_GLOBALS);
-    if (known) write(known[0]);
+    const setTheme = () =>
+      document.documentElement.setAttribute("data-theme", themeOf(store.userGlobals.get()));
+    const write = () => {
+      // A story here writes it, and may pin its own (`themeOverride`).
+      if (storiesInThisDocument === 0) setTheme();
+    };
+    setTheme();
     channel.on(GLOBALS_UPDATED, write);
     return () => channel.off(GLOBALS_UPDATED, write);
   }, [context]);
