@@ -87,6 +87,10 @@ describe("the guidance of every approved block", () => {
     const tree = surface(pageAround(example!));
     expect(validateA2uiSurface(tree, components)).toMatchObject({ errors: [], warnings: [] });
     expect(accepts(tree), JSON.stringify(accepts.errors)).toBe(true);
+    // Stored under the first release of the profile, before there was guidance to follow.
+    const old = { ...tree, profileVersion: "1.0.0" };
+    expect(validateA2uiSurface(old, components).ok).toBe(true);
+    expect(accepts(old)).toBe(true);
   });
 
   it("changes no stored tree: new words are a patch of the profile", () => {

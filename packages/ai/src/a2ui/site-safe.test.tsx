@@ -414,7 +414,7 @@ describe("the envelope: the validator and the published schema agree", () => {
   it("names both versions when the stamp is too new", () => {
     const { errors } = validateA2uiSurface({ ...page(), profileVersion: "2.1.0" }, SITE);
     expect(errors[0]!.message).toBe(
-      "the tree was written against site-safe 2.1.0, a newer major version than this library knows (1.0.0); update the library",
+      `the tree was written against site-safe 2.1.0, a newer major version than this library knows (${SITE_SAFE_PROFILE.profileVersion}); update the library`,
     );
   });
 
