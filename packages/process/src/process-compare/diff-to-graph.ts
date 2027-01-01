@@ -1,14 +1,12 @@
 /**
  * diffToProcessGraph — turn a `ProcessGraphDiff` (`/core`'s `diffGraphs`, RM-064) into the
  * ONE `ProcessGraph` `ProcessCompare`'s superimposed mode hands to a single `ProcessMap`,
- * plus a synthetic `ActivityColorScale` that paints by diff state instead of by identity.
+ * plus a synthetic `ActivityColorScale` that paints by diff state instead of by identity,
+ * for a host that draws its own view. `ProcessCompare` itself marks states through
+ * `ProcessMap`'s `comparison` prop (see `diff-state.ts`), not through a colour scale.
  *
- * `ProcessMap` (RM-051) is never forked or given a new prop for this: its existing
- * `colorScale` prop (RM-054) is the only per-activity colour hook it exposes, and
- * `ActivityColorScale` is a plain interface — nothing stops a second caller building one
- * keyed by diff state rather than by rank. Pure, no React; lives beside `process-compare.tsx`
- * rather than under `/core` because it is presentation shaping for ONE component (label
- * suffixes, colour tokens), not a reusable process-mining derivation.
+ * Pure, no React; lives beside `process-compare.tsx` rather than under `/core` because it is
+ * presentation shaping, not a reusable process-mining derivation.
  */
 import type {
   ActivityColor,
@@ -28,13 +26,13 @@ export const EMPTY_PROCESS_GRAPH: ProcessGraph = {
 };
 
 /**
- * The three diff tokens the design asks for (RM-064's spec): `common` reads as success,
- * `aOnly` as the first chart series, `bOnly` as destructive. Semantic tokens only — no
- * literal colour is authored (`.claude/rules/conventions.md`'s styling rule).
+ * The colour of each diff state: `common` is success, `aOnly` info, `bOnly` destructive. All
+ * three are status fills, which keep 3:1 against the canvas in every theme; a chart series
+ * colour does not (the first one is a pale lime in some themes), and these are thin lines.
  */
 export const DIFF_STATE_TOKEN: Record<DiffState, string> = {
   common: "--success",
-  aOnly: "--chart-1",
+  aOnly: "--info",
   bOnly: "--destructive",
 };
 

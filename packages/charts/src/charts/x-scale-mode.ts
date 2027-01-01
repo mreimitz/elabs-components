@@ -38,7 +38,8 @@
 
 import { createContext } from "react";
 import { makeShortDateFmt } from "./chart-formatters";
-import { fallbackXLabel, isInvalidDate } from "./chart-x-value-utils";
+import type { ChartDateOptions } from "./chart-locale-tag";
+import { fallbackXLabel, isInvalidDate, parseDateValue } from "./chart-x-value-utils";
 
 /**
  * How a cartesian chart interprets its `xDataKey` values.
@@ -168,7 +169,7 @@ export function resolveXScaleType({
   let labellableCount = 0;
   for (const row of data) {
     const raw = row[xDataKey];
-    const date = raw instanceof Date ? raw : new Date(raw as string | number);
+    const date = parseDateValue(raw);
     if (isInvalidDate(date)) {
       invalidCount += 1;
       if (isLabellable(raw)) {
@@ -220,15 +221,18 @@ export function buildXValueEncoder({
   xDataKey,
   numericAxis,
   locale,
+  dateOptions,
 }: {
   data: Record<string, unknown>[];
   type: ChartXScaleType;
   xDataKey: string;
   /**
-   * `time` mode only (RM-187): the locale a row's date label prints in —
-   * the chart's `LocaleProvider` locale. Omitted, the host default.
+   * The locale a row's label prints in (RM-187): the chart's, for a date and for the
+   * decimal mark of a number. Omitted, the host default.
    */
   locale?: string;
+  /** `time` mode only: the chart's time zone and calendar for that label. */
+  dateOptions?: ChartDateOptions;
   /**
    * `linear` mode only (RM-108): project onto this raw-unit domain with this
    * spacing instead of the data's own min/max, linearly. Values outside the
@@ -246,7 +250,7 @@ export function buildXValueEncoder({
     }
     return {
       xAccessor: (d) => new Date(ordinals.get(categoryKey(d[xDataKey])) ?? 0),
-      labelOf: (d) => fallbackXLabel(d[xDataKey]),
+      labelOf: (d) => fallbackXLabel(d[xDataKey], locale),
       xValueToPosition: (raw) => new Date(ordinals.get(categoryKey(raw)) ?? 0),
     };
   }
@@ -279,7 +283,7 @@ export function buildXValueEncoder({
     };
     return {
       xAccessor: (d) => positionOf(toNumber(d[xDataKey])),
-      labelOf: (d) => fallbackXLabel(d[xDataKey]),
+      labelOf: (d) => fallbackXLabel(d[xDataKey], locale),
       xValueToPosition: (raw) => positionOf(toNumber(raw)),
     };
   }
@@ -287,13 +291,15 @@ export function buildXValueEncoder({
   return {
     xAccessor: (d) => {
       const value = d[xDataKey];
-      return value instanceof Date ? value : new Date(value as string | number);
+      return parseDateValue(value);
     },
     labelOf: (d) => {
       const value = d[xDataKey];
-      const date = value instanceof Date ? value : new Date(value as string | number);
-      return isInvalidDate(date) ? fallbackXLabel(value) : makeShortDateFmt(locale).format(date);
+      const date = parseDateValue(value);
+      return isInvalidDate(date)
+        ? fallbackXLabel(value, locale)
+        : makeShortDateFmt(locale, dateOptions).format(date);
     },
-    xValueToPosition: (raw) => (raw instanceof Date ? raw : new Date(raw as string | number)),
+    xValueToPosition: parseDateValue,
   };
 }

@@ -8,7 +8,7 @@
  * - `ChartDefinitionId` and `ChartFamilyName` are the SAME set (RM-176: every family the test
  *   double knows now has a definition, so the one-way "every registered id is a known family"
  *   check RM-175 shipped with is tightened to full equality both ways);
- * - the `specTypes` every chart definition declares, unioned, is exactly `ChartType` — every
+ * - the `specTypes` every chart definition declares, unioned, is exactly `AnyChartType` — every
  *   spec type dispatches to some definition and no definition claims one that does not exist;
  * - every chart, part and surface definition accounts for each of its component's props;
  * - `components.ts` binds each id (chart, part or surface) to a component taking its
@@ -19,7 +19,7 @@ import { expectTypeOf } from "vitest";
 
 import type { DefinitionIsComplete, PropsOf } from "@elabs-ai/components-ui/definition";
 
-import type { ChartType } from "../auto-chart/chart-spec";
+import type { AnyChartType } from "../auto-chart/chart-spec";
 import type { AreaProps } from "../charts/area";
 import type { BarChartProps } from "../charts/bar-chart";
 import type { GaugeProps } from "../charts/gauge";
@@ -55,13 +55,13 @@ expectTypeOf<KeyIdMismatch<Surfaces>>().toEqualTypeOf<never>();
 expectTypeOf<Exclude<ChartDefinitionId, ChartFamilyName>>().toEqualTypeOf<never>();
 expectTypeOf<Exclude<ChartFamilyName, ChartDefinitionId>>().toEqualTypeOf<never>();
 
-// Every `specTypes` entry, across every chart definition, is exactly `ChartType` — full
-// equality both ways (RM-176: with 18 more families seeded, every `ChartType` a real
+// Every `specTypes` entry, across every chart definition, is exactly `AnyChartType` — full
+// equality both ways (RM-176: with 18 more families seeded, every type a real
 // `AutoChart` dispatch reaches is now claimed by some definition, and none claims a value
 // outside the type).
 type SpecTypes = Charts[ChartDefinitionId]["specTypes"][number];
-expectTypeOf<Exclude<SpecTypes, ChartType>>().toEqualTypeOf<never>();
-expectTypeOf<Exclude<ChartType, SpecTypes>>().toEqualTypeOf<never>();
+expectTypeOf<Exclude<SpecTypes, AnyChartType>>().toEqualTypeOf<never>();
+expectTypeOf<Exclude<AnyChartType, SpecTypes>>().toEqualTypeOf<never>();
 expectTypeOf<Charts["BarChart"]["specTypes"]>().toEqualTypeOf<readonly ["bar", "diverging-bar"]>();
 
 // The kinds.

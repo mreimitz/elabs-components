@@ -41,7 +41,7 @@ export const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(functio
           {label}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="start">
+      <PopoverContent className="w-auto p-0" align="start" aria-label={placeholder}>
         <Calendar mode="single" selected={date} onSelect={setDate} autoFocus />
       </PopoverContent>
     </Popover>

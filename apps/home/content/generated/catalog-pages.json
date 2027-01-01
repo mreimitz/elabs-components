@@ -71,10 +71,28 @@
             "description": "No surface yet (fetch-then-show) — forces the skeleton."
           },
           {
+            "name": "resolveLink",
+            "optional": true,
+            "type": "A2uiLinkResolver",
+            "description": "Where the pages and assets of a stored page are: a link asks for the address of a `page` or an `asset`, and an image for that of its file (second argument `\"image\"`). Keep the function stable between renders (`useCallback`)."
+          },
+          {
+            "name": "page",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "For a surface whose root is a `SiteFrame`: the page to draw in its `<main>`, usually an `A2uiSurface` of its own. It shows also when the frame itself cannot be drawn."
+          },
+          {
+            "name": "currentPage",
+            "optional": true,
+            "type": "string",
+            "description": "For a surface whose root is a `SiteFrame`: the `id` of the page the reader is on. Its link in the navigation gets `aria-current=\"page\"`."
+          },
+          {
             "name": "onError",
             "optional": true,
             "type": "(errors: A2uiError[]) => void",
-            "description": "Fires once per settled, invalid surface with the validation errors."
+            "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target, and each image without an address as one `unresolved-image`."
           },
           {
             "name": "skeleton",
@@ -174,10 +192,28 @@
             "description": "No surface yet (fetch-then-show) — forces the skeleton."
           },
           {
+            "name": "resolveLink",
+            "optional": true,
+            "type": "A2uiLinkResolver",
+            "description": "Where the pages and assets of a stored page are: a link asks for the address of a `page` or an `asset`, and an image for that of its file (second argument `\"image\"`). Keep the function stable between renders (`useCallback`)."
+          },
+          {
+            "name": "page",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "For a surface whose root is a `SiteFrame`: the page to draw in its `<main>`, usually an `A2uiSurface` of its own. It shows also when the frame itself cannot be drawn."
+          },
+          {
+            "name": "currentPage",
+            "optional": true,
+            "type": "string",
+            "description": "For a surface whose root is a `SiteFrame`: the `id` of the page the reader is on. Its link in the navigation gets `aria-current=\"page\"`."
+          },
+          {
             "name": "onError",
             "optional": true,
             "type": "(errors: A2uiError[]) => void",
-            "description": "Fires once per settled, invalid surface with the validation errors."
+            "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target, and each image without an address as one `unresolved-image`."
           },
           {
             "name": "skeleton",
@@ -302,10 +338,28 @@
             "description": "No surface yet (fetch-then-show) — forces the skeleton."
           },
           {
+            "name": "resolveLink",
+            "optional": true,
+            "type": "A2uiLinkResolver",
+            "description": "Where the pages and assets of a stored page are: a link asks for the address of a `page` or an `asset`, and an image for that of its file (second argument `\"image\"`). Keep the function stable between renders (`useCallback`)."
+          },
+          {
+            "name": "page",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "For a surface whose root is a `SiteFrame`: the page to draw in its `<main>`, usually an `A2uiSurface` of its own. It shows also when the frame itself cannot be drawn."
+          },
+          {
+            "name": "currentPage",
+            "optional": true,
+            "type": "string",
+            "description": "For a surface whose root is a `SiteFrame`: the `id` of the page the reader is on. Its link in the navigation gets `aria-current=\"page\"`."
+          },
+          {
             "name": "onError",
             "optional": true,
             "type": "(errors: A2uiError[]) => void",
-            "description": "Fires once per settled, invalid surface with the validation errors."
+            "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target, and each image without an address as one `unresolved-image`."
           },
           {
             "name": "skeleton",
@@ -400,10 +454,28 @@
             "description": "No surface yet (fetch-then-show) — forces the skeleton."
           },
           {
+            "name": "resolveLink",
+            "optional": true,
+            "type": "A2uiLinkResolver",
+            "description": "Where the pages and assets of a stored page are: a link asks for the address of a `page` or an `asset`, and an image for that of its file (second argument `\"image\"`). Keep the function stable between renders (`useCallback`)."
+          },
+          {
+            "name": "page",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "For a surface whose root is a `SiteFrame`: the page to draw in its `<main>`, usually an `A2uiSurface` of its own. It shows also when the frame itself cannot be drawn."
+          },
+          {
+            "name": "currentPage",
+            "optional": true,
+            "type": "string",
+            "description": "For a surface whose root is a `SiteFrame`: the `id` of the page the reader is on. Its link in the navigation gets `aria-current=\"page\"`."
+          },
+          {
             "name": "onError",
             "optional": true,
             "type": "(errors: A2uiError[]) => void",
-            "description": "Fires once per settled, invalid surface with the validation errors."
+            "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target, and each image without an address as one `unresolved-image`."
           },
           {
             "name": "skeleton",
@@ -1150,7 +1222,7 @@
       {
         "id": "ai-attachments--preview",
         "name": "Preview",
-        "description": "Preview — an inline chip that opens a larger preview on hover."
+        "description": "Preview — an inline chip that opens a larger preview on hover. Ends open, so the axe run after the play checks the card."
       }
     ],
     "block": null,
@@ -3581,7 +3653,7 @@
       {
         "id": "ai-contextpanel--mobile",
         "name": "Mobile",
-        "description": "Below the mobile breakpoint the same state drives a Sheet (research 09 §B.4)."
+        "description": "Below the mobile breakpoint the same state drives a Sheet (research 09 §B.4). Ends open, so the axe run after the play checks the sheet."
       }
     ],
     "block": null,
@@ -5380,6 +5452,173 @@
     "block": null,
     "template": null
   },
+  "components/ai/micselector": {
+    "section": "components",
+    "slug": "micselector",
+    "name": "MicSelector",
+    "title": "AI/MicSelector",
+    "group": "Composer",
+    "package": "ai",
+    "component": "MicSelector",
+    "importFrom": "@elabs-ai/components-ai",
+    "docsId": "ai-micselector--docs",
+    "file": "packages/ai/src/mic-selector.stories.tsx",
+    "summary": "Input-device picker for voice capture — a searchable Command list in a Popover.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "Input-device picker for voice capture — a searchable Command list in a Popover.",
+      "category": "ai",
+      "relationships": {
+        "contains": [
+          "MicSelectorTrigger",
+          "MicSelectorContent",
+          "MicSelectorList",
+          "MicSelectorItem"
+        ],
+        "pairsWith": ["SpeechInput", "VoiceSelector"]
+      },
+      "antiPatterns": [
+        "Enumerating devices before the user asks — device labels need permission, so an unprompted list reads as empty/garbled.",
+        "Rendering the raw `deviceId` — show the human label; the id is machine detail.",
+        "Skipping MicSelectorEmpty — no devices (or no permission) is a real state, not a blank popover."
+      ]
+    },
+    "api": [
+      {
+        "name": "MicSelector",
+        "extends": ["ComponentProps<typeof Popover>"],
+        "props": [
+          {
+            "name": "defaultValue",
+            "optional": true,
+            "type": "string"
+          },
+          {
+            "name": "value",
+            "optional": true,
+            "type": "string | undefined"
+          },
+          {
+            "name": "onValueChange",
+            "optional": true,
+            "type": "(value: string | undefined) => void"
+          },
+          {
+            "name": "open",
+            "optional": true,
+            "type": "boolean"
+          },
+          {
+            "name": "onOpenChange",
+            "optional": true,
+            "type": "(open: boolean) => void"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "MicSelectorContent",
+        "extends": ["ComponentProps<typeof Command>"],
+        "props": [
+          {
+            "name": "popoverOptions",
+            "optional": true,
+            "type": "ComponentProps<typeof PopoverContent>"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "MicSelectorEmpty",
+        "extends": ["ComponentProps<typeof CommandEmpty>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "MicSelectorInput",
+        "extends": ["ComponentProps<typeof CommandInput>"],
+        "props": [
+          {
+            "name": "value",
+            "optional": true,
+            "type": "string"
+          },
+          {
+            "name": "defaultValue",
+            "optional": true,
+            "type": "string"
+          },
+          {
+            "name": "onValueChange",
+            "optional": true,
+            "type": "(value: string) => void"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "MicSelectorItem",
+        "extends": ["ComponentProps<typeof CommandItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "MicSelectorLabel",
+        "extends": ["ComponentProps<\"span\">"],
+        "props": [
+          {
+            "name": "device",
+            "optional": false,
+            "type": "MediaDeviceInfo"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "MicSelectorList",
+        "extends": ["Omit<ComponentProps<typeof CommandList>, \"children\">"],
+        "props": [
+          {
+            "name": "children",
+            "optional": false,
+            "type": "(devices: MediaDeviceInfo[]) => ReactNode"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "MicSelectorTrigger",
+        "extends": ["ComponentProps<typeof Button>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "MicSelectorValue",
+        "extends": ["ComponentProps<\"span\">"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "ai-micselector--default",
+        "name": "Default",
+        "description": "The microphone list. Ends open, so the axe run after the play checks the popover."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
   "components/ai/modelproviderlogo": {
     "section": "components",
     "slug": "modelproviderlogo",
@@ -5464,6 +5703,135 @@
         "id": "ai-modelproviderlogo--live-remote-logos",
         "name": "Live Remote Logos",
         "description": "Live logos from the default remote origin. ⚠️ The only story here that reaches the network (`models.dev`). Each falls back to the neutral glyph if blocked."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/ai/openin": {
+    "section": "components",
+    "slug": "openin",
+    "name": "OpenIn",
+    "title": "AI/OpenIn",
+    "group": "Conversation",
+    "package": "ai",
+    "component": "OpenIn",
+    "importFrom": "@elabs-ai/components-ai",
+    "docsId": "ai-openin--docs",
+    "file": "packages/ai/src/open-in-chat.stories.tsx",
+    "summary": "A menu that hands the current prompt off to an external chat product via a deep link.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "A menu that hands the current prompt off to an external chat product via a deep link.",
+      "category": "ai",
+      "relationships": {
+        "contains": ["OpenInTrigger", "OpenInContent", "OpenInItem", "OpenInLabel"],
+        "pairsWith": ["Composer", "PromptInput"]
+      },
+      "antiPatterns": [
+        "Adding a provider by pasting a new origin inline — every shipped https origin has to be allow-listed and documented (`pnpm check --rule remote-origins`).",
+        "Sending anything but the prompt — the deep link leaves your app, so it must not carry conversation or user data.",
+        "Presenting it as a primary action — it is an escape hatch beside the answer, not the way to continue the chat."
+      ]
+    },
+    "api": [
+      {
+        "name": "OpenIn",
+        "extends": ["ComponentProps<typeof DropdownMenu>"],
+        "props": [
+          {
+            "name": "query",
+            "optional": false,
+            "type": "string"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInChatGPT",
+        "extends": ["ComponentProps<typeof DropdownMenuItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInClaude",
+        "extends": ["ComponentProps<typeof DropdownMenuItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInContent",
+        "extends": ["ComponentProps<typeof DropdownMenuContent>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInCursor",
+        "extends": ["ComponentProps<typeof DropdownMenuItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInItem",
+        "extends": ["ComponentProps<typeof DropdownMenuItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInLabel",
+        "extends": ["ComponentProps<typeof DropdownMenuLabel>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInScira",
+        "extends": ["ComponentProps<typeof DropdownMenuItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInSeparator",
+        "extends": ["ComponentProps<typeof DropdownMenuSeparator>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInT3",
+        "extends": ["ComponentProps<typeof DropdownMenuItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInTrigger",
+        "extends": ["ComponentProps<typeof DropdownMenuTrigger>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "OpenInv0",
+        "extends": ["ComponentProps<typeof DropdownMenuItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "ai-openin--default",
+        "name": "Default",
+        "description": "The list of products. Ends open, so the axe run after the play checks the menu."
       }
     ],
     "block": null,
@@ -5874,6 +6242,87 @@
     "block": null,
     "template": null
   },
+  "components/ai/rich-text": {
+    "section": "components",
+    "slug": "rich-text",
+    "name": "Rich Text",
+    "title": "AI/Rich Text",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "RichText",
+    "importFrom": "@elabs-ai/components-ai",
+    "docsId": "ai-rich-text--docs",
+    "file": "packages/ai/src/a2ui/rich-text.stories.tsx",
+    "summary": "The running text of a stored website page: paragraphs, emphasis, one-level lists and checked links in a small closed Markdown subset. HTML and any other markup come out as plain text.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "The running text of a stored website page: paragraphs, emphasis, one-level lists and checked links in a small closed Markdown subset. HTML and any other markup come out as plain text.",
+      "category": "ai",
+      "relationships": {
+        "usedInside": ["A2uiSurface"],
+        "pairsWith": ["SiteLink", "parseA2uiRichText"]
+      },
+      "stateTokens": {
+        "unresolved": "a link without an address is its text; A2uiSurface reports it to onError"
+      },
+      "antiPatterns": [
+        "Showing what a model wrote in a chat — use MarkdownView or MessageResponse; RichText is for stored page text.",
+        "A heading made of bold text — a page has blocks for its structure."
+      ]
+    },
+    "api": [
+      {
+        "name": "RichText",
+        "extends": ["Omit<HTMLAttributes<HTMLDivElement>, \"children\">"],
+        "props": [
+          {
+            "name": "subset",
+            "optional": false,
+            "type": "typeof A2UI_RICH_TEXT_SUBSET",
+            "description": "The rules `text` is written in."
+          },
+          {
+            "name": "text",
+            "optional": false,
+            "type": "string",
+            "description": "Paragraphs, `*emphasis*`, `**strong**`, lists of one level, and links such as `[pricing](page:pricing)`. Anything else, HTML included, is shown as the text it is."
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "ai-rich-text--default",
+        "name": "Default",
+        "description": ""
+      },
+      {
+        "id": "ai-rich-text--everything",
+        "name": "Everything",
+        "description": "All of it: what the subset has, and the four kinds of link."
+      },
+      {
+        "id": "ai-rich-text--hostile-text",
+        "name": "Hostile Text",
+        "description": "What an attacker would store, drawn without the validator in front. All of it is text: no element, no handler and no link comes out of it."
+      },
+      {
+        "id": "ai-rich-text--narrow",
+        "name": "Narrow",
+        "description": "A long word or address wraps instead of leaving a narrow screen."
+      },
+      {
+        "id": "ai-rich-text--unknown-target",
+        "name": "Unknown Target",
+        "description": "The app does not know the page: the reader sees the words, and the app gets a report."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
   "components/ai/selectiontoolbar": {
     "section": "components",
     "slug": "selectiontoolbar",
@@ -5945,7 +6394,7 @@
       {
         "id": "ai-selectiontoolbar--default",
         "name": "Default",
-        "description": "Default — select any text in the transcript to reveal the Quote toolbar."
+        "description": "Default — select any text in the transcript to reveal the Quote toolbar. Ends with a sentence selected, so the axe run after the play checks the toolbar."
       },
       {
         "id": "ai-selectiontoolbar--quote-into-composer",
@@ -6220,6 +6669,570 @@
         "id": "ai-sessionstatusbar--empty",
         "name": "Empty",
         "description": "No segment supplied — the bar renders nothing at all, not an empty shell."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/ai/site-frame": {
+    "section": "components",
+    "slug": "site-frame",
+    "name": "Site Frame",
+    "title": "AI/Site Frame",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "A2uiSurface",
+    "importFrom": "@elabs-ai/components-ai",
+    "docsId": "ai-site-frame--docs",
+    "file": "packages/ai/src/a2ui/site-frame.stories.tsx",
+    "summary": "The SAFE generative-UI path: renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "The SAFE generative-UI path (D2): renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
+      "category": "ai",
+      "relationships": {
+        "usedInside": ["Message", "ToolOutput", "Artifact"],
+        "pairsWith": ["uiCatalog", "createA2uiCatalog", "validateA2uiSurface"],
+        "avoidNextTo": [
+          "JSXPreview for the same surface — pick the data path or the escape hatch, not both"
+        ]
+      },
+      "stateTokens": {
+        "loading": "layout-shaped Skeleton + role=status live region until the first node paints",
+        "streaming": "isStreaming → the JSON prefix is completed, valid nodes draw, invalid-yet nodes are pruned; no error until the input settles",
+        "error": "settled + invalid → role=alert listing every problem with its path; onError once"
+      },
+      "antiPatterns": [
+        "Letting the agent emit className, style or code — a surface is data; the validator rejects anything outside `brand-ui a2ui catalog`.",
+        "Resolving actions inside the surface — `on.<event>` names a host verb; the app's onAction decides what it means (D5).",
+        "Reaching for A2UI for a chat that only shows messages — that is a conversation (UIMessage); A2UI is for screens the agent designs.",
+        "Extending the catalog with a component that owns its own colours — every catalog type renders on semantic tokens so a surface inherits the app's theme."
+      ]
+    },
+    "api": [
+      {
+        "name": "A2uiSurface",
+        "extends": ["Omit<ComponentProps<\"div\">, \"children\" | \"onError\">"],
+        "props": [
+          {
+            "name": "surface",
+            "optional": false,
+            "type": "A2uiSurfaceSpec | string | null | undefined",
+            "description": "The agent's surface: a parsed spec, or its JSON text (may be a streaming prefix)."
+          },
+          {
+            "name": "catalog",
+            "optional": true,
+            "type": "A2uiCatalog",
+            "description": "Which types render, and how. Defaults to the shipped `uiCatalog`."
+          },
+          {
+            "name": "onAction",
+            "optional": true,
+            "type": "A2uiActionHandler",
+            "description": "Receives every `on.<event>` binding the user triggers."
+          },
+          {
+            "name": "isStreaming",
+            "optional": true,
+            "type": "boolean",
+            "description": "Content is arriving incrementally — build up, suppress transient errors."
+          },
+          {
+            "name": "loading",
+            "optional": true,
+            "type": "boolean",
+            "description": "No surface yet (fetch-then-show) — forces the skeleton."
+          },
+          {
+            "name": "resolveLink",
+            "optional": true,
+            "type": "A2uiLinkResolver",
+            "description": "Where the pages and assets of a stored page are: a link asks for the address of a `page` or an `asset`, and an image for that of its file (second argument `\"image\"`). Keep the function stable between renders (`useCallback`)."
+          },
+          {
+            "name": "page",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "For a surface whose root is a `SiteFrame`: the page to draw in its `<main>`, usually an `A2uiSurface` of its own. It shows also when the frame itself cannot be drawn."
+          },
+          {
+            "name": "currentPage",
+            "optional": true,
+            "type": "string",
+            "description": "For a surface whose root is a `SiteFrame`: the `id` of the page the reader is on. Its link in the navigation gets `aria-current=\"page\"`."
+          },
+          {
+            "name": "onError",
+            "optional": true,
+            "type": "(errors: A2uiError[]) => void",
+            "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target, and each image without an address as one `unresolved-image`."
+          },
+          {
+            "name": "skeleton",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Replace the default skeleton (shown before the first paint while pending)."
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "ai-site-frame--default",
+        "name": "Default",
+        "description": "The frame and a page, both from stored data."
+      },
+      {
+        "id": "ai-site-frame--whole-page",
+        "name": "Whole Page",
+        "description": "A page with every kind of block. `renderSurfaceToHtml` writes this one as a document (#644)."
+      },
+      {
+        "id": "ai-site-frame--two-pages",
+        "name": "Two Pages",
+        "description": "The same stored frame around two pages: a change of the navigation is a change of both."
+      },
+      {
+        "id": "ai-site-frame--keyboard",
+        "name": "Keyboard",
+        "description": "Tab and Shift+Tab reach every link and control, in order. Each shows its focus, lies clear of the sticky header, and is large enough to hit. Without a group: a browser stops at a `<summary>` and skips what is closed, but the Tab key that `userEvent` plays knows neither."
+      },
+      {
+        "id": "ai-site-frame--unknown-target",
+        "name": "Unknown Target",
+        "description": "A page was deleted: its entry is plain text, and the app gets the path of the target."
+      },
+      {
+        "id": "ai-site-frame--phone-menu",
+        "name": "Phone Menu",
+        "description": "In a narrow pane the navigation is in the menu."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/ai/site-image": {
+    "section": "components",
+    "slug": "site-image",
+    "name": "Site Image",
+    "title": "AI/Site Image",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "SiteImage",
+    "importFrom": null,
+    "docsId": "ai-site-image--docs",
+    "file": "packages/ai/src/a2ui/site-image.stories.tsx",
+    "summary": "The Image block of a stored website page.",
+    "question": "",
+    "about": "",
+    "intent": null,
+    "api": [],
+    "stories": [
+      {
+        "id": "ai-site-image--default",
+        "name": "Default",
+        "description": ""
+      },
+      {
+        "id": "ai-site-image--fit",
+        "name": "Fit",
+        "description": "`contain` shows the whole image, `cover` fills the box and may cut its edges off."
+      },
+      {
+        "id": "ai-site-image--with-caption",
+        "name": "With Caption",
+        "description": "In an `AssetFrame` the image has a caption and a credit."
+      },
+      {
+        "id": "ai-site-image--decorative",
+        "name": "Decorative",
+        "description": "Left out of what a screen reader says: the image adds nothing to the text."
+      },
+      {
+        "id": "ai-site-image--narrow",
+        "name": "Narrow",
+        "description": "Its box shrinks with the column and keeps its shape."
+      },
+      {
+        "id": "ai-site-image--not-there",
+        "name": "Not There",
+        "description": "An asset the app does not know, and a file that does not load. Both keep the box and the words. Only the first is an `unresolved-image`: the app gave the second its address."
+      },
+      {
+        "id": "ai-site-image--hostile-svg",
+        "name": "Hostile Svg",
+        "description": "An SVG that carries scripts, event handlers and references to another server. In an `<img>` the browser runs none of it and asks for none of it."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/ai/site-layout": {
+    "section": "components",
+    "slug": "site-layout",
+    "name": "Site Layout",
+    "title": "AI/Site Layout",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "A2uiSurface",
+    "importFrom": "@elabs-ai/components-ai",
+    "docsId": "ai-site-layout--docs",
+    "file": "packages/ai/src/a2ui/site-layout.stories.tsx",
+    "summary": "The SAFE generative-UI path: renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "The SAFE generative-UI path (D2): renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
+      "category": "ai",
+      "relationships": {
+        "usedInside": ["Message", "ToolOutput", "Artifact"],
+        "pairsWith": ["uiCatalog", "createA2uiCatalog", "validateA2uiSurface"],
+        "avoidNextTo": [
+          "JSXPreview for the same surface — pick the data path or the escape hatch, not both"
+        ]
+      },
+      "stateTokens": {
+        "loading": "layout-shaped Skeleton + role=status live region until the first node paints",
+        "streaming": "isStreaming → the JSON prefix is completed, valid nodes draw, invalid-yet nodes are pruned; no error until the input settles",
+        "error": "settled + invalid → role=alert listing every problem with its path; onError once"
+      },
+      "antiPatterns": [
+        "Letting the agent emit className, style or code — a surface is data; the validator rejects anything outside `brand-ui a2ui catalog`.",
+        "Resolving actions inside the surface — `on.<event>` names a host verb; the app's onAction decides what it means (D5).",
+        "Reaching for A2UI for a chat that only shows messages — that is a conversation (UIMessage); A2UI is for screens the agent designs.",
+        "Extending the catalog with a component that owns its own colours — every catalog type renders on semantic tokens so a surface inherits the app's theme."
+      ]
+    },
+    "api": [
+      {
+        "name": "A2uiSurface",
+        "extends": ["Omit<ComponentProps<\"div\">, \"children\" | \"onError\">"],
+        "props": [
+          {
+            "name": "surface",
+            "optional": false,
+            "type": "A2uiSurfaceSpec | string | null | undefined",
+            "description": "The agent's surface: a parsed spec, or its JSON text (may be a streaming prefix)."
+          },
+          {
+            "name": "catalog",
+            "optional": true,
+            "type": "A2uiCatalog",
+            "description": "Which types render, and how. Defaults to the shipped `uiCatalog`."
+          },
+          {
+            "name": "onAction",
+            "optional": true,
+            "type": "A2uiActionHandler",
+            "description": "Receives every `on.<event>` binding the user triggers."
+          },
+          {
+            "name": "isStreaming",
+            "optional": true,
+            "type": "boolean",
+            "description": "Content is arriving incrementally — build up, suppress transient errors."
+          },
+          {
+            "name": "loading",
+            "optional": true,
+            "type": "boolean",
+            "description": "No surface yet (fetch-then-show) — forces the skeleton."
+          },
+          {
+            "name": "resolveLink",
+            "optional": true,
+            "type": "A2uiLinkResolver",
+            "description": "Where the pages and assets of a stored page are: a link asks for the address of a `page` or an `asset`, and an image for that of its file (second argument `\"image\"`). Keep the function stable between renders (`useCallback`)."
+          },
+          {
+            "name": "page",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "For a surface whose root is a `SiteFrame`: the page to draw in its `<main>`, usually an `A2uiSurface` of its own. It shows also when the frame itself cannot be drawn."
+          },
+          {
+            "name": "currentPage",
+            "optional": true,
+            "type": "string",
+            "description": "For a surface whose root is a `SiteFrame`: the `id` of the page the reader is on. Its link in the navigation gets `aria-current=\"page\"`."
+          },
+          {
+            "name": "onError",
+            "optional": true,
+            "type": "(errors: A2uiError[]) => void",
+            "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target, and each image without an address as one `unresolved-image`."
+          },
+          {
+            "name": "skeleton",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Replace the default skeleton (shown before the first paint while pending)."
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "ai-site-layout--everything",
+        "name": "Everything",
+        "description": "One page that uses them all."
+      },
+      {
+        "id": "ai-site-layout--callouts",
+        "name": "Callouts",
+        "description": "The four tones of a callout. The icon and its name say the tone without the colour."
+      },
+      {
+        "id": "ai-site-layout--columns",
+        "name": "Columns",
+        "description": "Two, three and four columns, and the three gaps."
+      },
+      {
+        "id": "ai-site-layout--cards",
+        "name": "Cards",
+        "description": "With and without a title, and with each kind of content."
+      },
+      {
+        "id": "ai-site-layout--headings-and-text",
+        "name": "Headings And Text",
+        "description": "The six levels, and the two kinds of text."
+      },
+      {
+        "id": "ai-site-layout--narrow",
+        "name": "Narrow",
+        "description": "In a narrow pane: a row wraps, and a long word breaks."
+      },
+      {
+        "id": "ai-site-layout--row-of-large-blocks",
+        "name": "Row Of Large Blocks",
+        "description": "Blocks the guidance sends to a `Grid` keep their size in a row too."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/ai/site-link": {
+    "section": "components",
+    "slug": "site-link",
+    "name": "Site Link",
+    "title": "AI/Site Link",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "SiteLink",
+    "importFrom": "@elabs-ai/components-ai",
+    "docsId": "ai-site-link--docs",
+    "file": "packages/ai/src/a2ui/site-link.stories.tsx",
+    "summary": "A link of a stored website page: names a page, an asset, an outside address or an e-mail address, checks it before it is drawn, and shows plain text when the target is unknown.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "A link of a stored website page: names a page, an asset, an outside address or an e-mail address, checks it before it is drawn, and shows plain text when the target is unknown.",
+      "category": "ai",
+      "relationships": {
+        "usedInside": ["A2uiSurface"],
+        "pairsWith": ["resolveA2uiLink"]
+      },
+      "stateTokens": {
+        "unresolved": "the label as plain text, data-unresolved; A2uiSurface reports it to onError",
+        "external": "ExternalLink icon + sr-only text from the locale seam; opens a new tab"
+      },
+      "antiPatterns": [
+        "Using it in code you write yourself — use Button asChild or ProseLink with your router's link; SiteLink is for stored data.",
+        "A label such as 'click here' — say where the link goes."
+      ]
+    },
+    "api": [
+      {
+        "name": "SiteLink",
+        "extends": [
+          "Omit<\n  AnchorHTMLAttributes<HTMLAnchorElement>,\n  \"href\" | \"target\" | \"rel\" | \"children\"\n>"
+        ],
+        "props": [
+          {
+            "name": "to",
+            "optional": false,
+            "type": "A2uiLinkTarget",
+            "description": "Where the link goes: one of a page, an asset, an https address or an e-mail address."
+          },
+          {
+            "name": "label",
+            "optional": false,
+            "type": "string",
+            "description": "The link text. Say where the link goes, not \"click here\"."
+          },
+          {
+            "name": "variant",
+            "optional": true,
+            "type": "\"default\" | \"secondary\" | \"outline\" | \"ghost\" | \"link\"",
+            "description": "`link` is a text link; the others look like a button."
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "ai-site-link--default",
+        "name": "Default",
+        "description": ""
+      },
+      {
+        "id": "ai-site-link--targets",
+        "name": "Targets",
+        "description": "The four kinds of target, as text links. Only an outside address opens a new tab."
+      },
+      {
+        "id": "ai-site-link--variants",
+        "name": "Variants",
+        "description": "Every variant, inside the site and outside it. Tab shows the focus ring."
+      },
+      {
+        "id": "ai-site-link--long-label",
+        "name": "Long Label",
+        "description": "A long label wraps instead of leaving a narrow screen."
+      },
+      {
+        "id": "ai-site-link--unknown-target",
+        "name": "Unknown Target",
+        "description": "The app does not know the page. The reader sees the words, without a link that goes nowhere, and the app gets an `unresolved-link` with the path."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/ai/site-sections": {
+    "section": "components",
+    "slug": "site-sections",
+    "name": "Site Sections",
+    "title": "AI/Site Sections",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "A2uiSurface",
+    "importFrom": "@elabs-ai/components-ai",
+    "docsId": "ai-site-sections--docs",
+    "file": "packages/ai/src/a2ui/site-sections.stories.tsx",
+    "summary": "The SAFE generative-UI path: renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "The SAFE generative-UI path (D2): renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
+      "category": "ai",
+      "relationships": {
+        "usedInside": ["Message", "ToolOutput", "Artifact"],
+        "pairsWith": ["uiCatalog", "createA2uiCatalog", "validateA2uiSurface"],
+        "avoidNextTo": [
+          "JSXPreview for the same surface — pick the data path or the escape hatch, not both"
+        ]
+      },
+      "stateTokens": {
+        "loading": "layout-shaped Skeleton + role=status live region until the first node paints",
+        "streaming": "isStreaming → the JSON prefix is completed, valid nodes draw, invalid-yet nodes are pruned; no error until the input settles",
+        "error": "settled + invalid → role=alert listing every problem with its path; onError once"
+      },
+      "antiPatterns": [
+        "Letting the agent emit className, style or code — a surface is data; the validator rejects anything outside `brand-ui a2ui catalog`.",
+        "Resolving actions inside the surface — `on.<event>` names a host verb; the app's onAction decides what it means (D5).",
+        "Reaching for A2UI for a chat that only shows messages — that is a conversation (UIMessage); A2UI is for screens the agent designs.",
+        "Extending the catalog with a component that owns its own colours — every catalog type renders on semantic tokens so a surface inherits the app's theme."
+      ]
+    },
+    "api": [
+      {
+        "name": "A2uiSurface",
+        "extends": ["Omit<ComponentProps<\"div\">, \"children\" | \"onError\">"],
+        "props": [
+          {
+            "name": "surface",
+            "optional": false,
+            "type": "A2uiSurfaceSpec | string | null | undefined",
+            "description": "The agent's surface: a parsed spec, or its JSON text (may be a streaming prefix)."
+          },
+          {
+            "name": "catalog",
+            "optional": true,
+            "type": "A2uiCatalog",
+            "description": "Which types render, and how. Defaults to the shipped `uiCatalog`."
+          },
+          {
+            "name": "onAction",
+            "optional": true,
+            "type": "A2uiActionHandler",
+            "description": "Receives every `on.<event>` binding the user triggers."
+          },
+          {
+            "name": "isStreaming",
+            "optional": true,
+            "type": "boolean",
+            "description": "Content is arriving incrementally — build up, suppress transient errors."
+          },
+          {
+            "name": "loading",
+            "optional": true,
+            "type": "boolean",
+            "description": "No surface yet (fetch-then-show) — forces the skeleton."
+          },
+          {
+            "name": "resolveLink",
+            "optional": true,
+            "type": "A2uiLinkResolver",
+            "description": "Where the pages and assets of a stored page are: a link asks for the address of a `page` or an `asset`, and an image for that of its file (second argument `\"image\"`). Keep the function stable between renders (`useCallback`)."
+          },
+          {
+            "name": "page",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "For a surface whose root is a `SiteFrame`: the page to draw in its `<main>`, usually an `A2uiSurface` of its own. It shows also when the frame itself cannot be drawn."
+          },
+          {
+            "name": "currentPage",
+            "optional": true,
+            "type": "string",
+            "description": "For a surface whose root is a `SiteFrame`: the `id` of the page the reader is on. Its link in the navigation gets `aria-current=\"page\"`."
+          },
+          {
+            "name": "onError",
+            "optional": true,
+            "type": "(errors: A2uiError[]) => void",
+            "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target, and each image without an address as one `unresolved-image`."
+          },
+          {
+            "name": "skeleton",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Replace the default skeleton (shown before the first paint while pending)."
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "ai-site-sections--whole-page",
+        "name": "Whole Page",
+        "description": "All four, each where it belongs: `Hero` on the page, the others in a `Section`."
+      },
+      {
+        "id": "ai-site-sections--hero-without-media",
+        "name": "Hero Without Media",
+        "description": "Without `media` the text of a `Hero` is centred."
+      },
+      {
+        "id": "ai-site-sections--ruled-features",
+        "name": "Ruled Features",
+        "description": "`ruled` draws lines between the points instead of a gap."
+      },
+      {
+        "id": "ai-site-sections--long-words",
+        "name": "Long Words",
+        "description": "A word that is longer than a phone is wide breaks; the page does not scroll sideways."
       }
     ],
     "block": null,
@@ -6588,6 +7601,176 @@
         "id": "ai-turnstatus--live",
         "name": "Live",
         "description": "A live-ticking demo — elapsed time advances every second until Stop settles the turn."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/ai/voiceselector": {
+    "section": "components",
+    "slug": "voiceselector",
+    "name": "VoiceSelector",
+    "title": "AI/VoiceSelector",
+    "group": "Composer",
+    "package": "ai",
+    "component": "VoiceSelector",
+    "importFrom": "@elabs-ai/components-ai",
+    "docsId": "ai-voiceselector--docs",
+    "file": "packages/ai/src/voice-selector.stories.tsx",
+    "summary": "Voice picker for speech output — searchable list with per-voice attributes and preview.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "Voice picker for speech output — searchable list with per-voice attributes and preview.",
+      "category": "ai",
+      "relationships": {
+        "contains": [
+          "VoiceSelectorTrigger",
+          "VoiceSelectorContent",
+          "VoiceSelectorList",
+          "VoiceSelectorPreview"
+        ],
+        "pairsWith": ["AudioPlayer", "MicSelector"]
+      },
+      "antiPatterns": [
+        "Listing voices with no preview — a name tells the user nothing about how the voice sounds.",
+        "Auto-playing a preview on hover — playback is a click, not a pointer side effect.",
+        "Describing a voice by gender/age alone — the attributes are supplementary; the label is the identity."
+      ]
+    },
+    "api": [
+      {
+        "name": "VoiceSelector",
+        "extends": ["ComponentProps<typeof Dialog>"],
+        "props": [
+          {
+            "name": "value",
+            "optional": true,
+            "type": "string"
+          },
+          {
+            "name": "defaultValue",
+            "optional": true,
+            "type": "string"
+          },
+          {
+            "name": "onValueChange",
+            "optional": true,
+            "type": "(value: string | undefined) => void"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorAccent",
+        "extends": ["ComponentProps<\"span\">"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorAge",
+        "extends": ["ComponentProps<\"span\">"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorAttributes",
+        "extends": ["ComponentProps<\"div\">"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorBullet",
+        "extends": ["ComponentProps<\"span\">"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorContent",
+        "extends": ["ComponentProps<typeof DialogContent>"],
+        "props": [
+          {
+            "name": "title",
+            "optional": true,
+            "type": "ReactNode"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorDescription",
+        "extends": ["ComponentProps<\"span\">"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorDialog",
+        "extends": ["ComponentProps<typeof CommandDialog>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorEmpty",
+        "extends": ["ComponentProps<typeof CommandEmpty>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorGender",
+        "extends": ["ComponentProps<\"span\">"],
+        "props": [
+          {
+            "name": "value",
+            "optional": true,
+            "type": "\"male\" | \"female\" | \"transgender\" | \"androgyne\" | \"non-binary\" | \"intersex\""
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorGroup",
+        "extends": ["ComponentProps<typeof CommandGroup>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorInput",
+        "extends": ["ComponentProps<typeof CommandInput>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorItem",
+        "extends": ["ComponentProps<typeof CommandItem>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "VoiceSelectorList",
+        "extends": ["ComponentProps<typeof CommandList>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "ai-voiceselector--default",
+        "name": "Default",
+        "description": "The voice list. Ends open, so the axe run after the play checks the dialog."
       }
     ],
     "block": null,
@@ -7131,7 +8314,7 @@
             "name": "offset",
             "optional": true,
             "type": "AreaStackOffset",
-            "description": "Streamgraph baseline (RM-029) — maps to `d3-shape`'s `stackOffsetNone` / `Silhouette` / `Wiggle` / `Expand`. Unset (default): no stacking — every child `Area` renders independently, exactly as today. Set it to stack every child `Area` (in JSX order) using that baseline; `\"silhouette\"` is the F16 lieflat \"Stream Ribbon\" look.",
+            "description": "Streamgraph baseline (RM-029) — maps to `d3-shape`'s `stackOffsetNone` / `Silhouette` / `Wiggle` / `Expand`. Unset (default): no stacking — every child `Area` renders independently, exactly as today. Set it to stack every child `Area` (in JSX order) using that baseline; `\"silhouette\"` is the F16 lieflat \"Stream Ribbon\" look. The bands are drawn on the chart's own y-axis, each `yAxisId` stacked by itself, and the axis fits them (a `YAxis domain` still wins). A `Line` child is not stacked. What the axis reads: - `\"none\"`: the running total. A band's upper edge is the sum up to it. - `\"expand\"`: each band's share of its row, 0 to 1. A `YAxis` prints percent unless it sets its own format; the tooltip keeps the raw values. - `\"silhouette\"` / `\"wiggle\"`: distance from a baseline that is centred or moves. Only a band's thickness is its value, so consider leaving the `YAxis` out.",
             "kind": "enum"
           },
           {
@@ -7499,6 +8682,13 @@
             "kind": "object"
           },
           {
+            "name": "dimmed",
+            "optional": true,
+            "type": "boolean",
+            "description": "Draw this series as context around another one: it rests at a low opacity until the reader points at it or at its legend row. Its name label keeps full contrast. Default: `false`.",
+            "kind": "boolean"
+          },
+          {
             "name": "dashFromIndex",
             "optional": true,
             "type": "number",
@@ -7591,7 +8781,7 @@
             "name": "lowKey",
             "optional": true,
             "type": "string",
-            "description": "Key in data for the band's lower edge. Ignored (and optional) when `from=\"zero\"` — the low edge is the value-axis zero line instead."
+            "description": "Key in data for the band's lower edge. Ignored (and optional) when `from` is set — the low edge is then one fixed value instead of a series."
           },
           {
             "name": "highKey",
@@ -7602,8 +8792,8 @@
           {
             "name": "from",
             "optional": true,
-            "type": "\"zero\"",
-            "description": "Bracket the band between `highKey` and the value-axis zero line instead of a second series (Datawrapper: area fill \"between a line and zero\"). `lowKey` is ignored when set."
+            "type": "\"zero\" | number",
+            "description": "Bracket the band between `highKey` and one fixed value instead of a second series: a number (a target, a threshold), or `\"zero\"` for the value-axis zero line. The value axis grows to include it, except in a `ComposedChart` with `yAxes`, which sets its own axes. `lowKey` is ignored when set."
           },
           {
             "name": "fill",
@@ -7615,19 +8805,43 @@
             "name": "fillOpacity",
             "optional": true,
             "type": "number",
-            "description": "Fill opacity. Default 1 — the token itself already carries the wash."
+            "description": "Opacity of a solid fill. Default 1 — the token itself already carries the wash. A hatched side ignores it: its rules are hairlines and would fade away."
+          },
+          {
+            "name": "fillStyle",
+            "optional": true,
+            "type": "SeriesFillStyle",
+            "description": "How `fill` is painted: `\"solid\"` (default) or `\"hatch\"`."
           },
           {
             "name": "negativeFill",
             "optional": true,
             "type": "string",
-            "description": "Fill colour for any segment where the high edge dips BELOW the low edge (`highKey < lowKey`, or `highKey < 0` under `from=\"zero\"`) — Datawrapper's negative-difference fill (River bar-line combination recipe). Unset: the whole band paints `fill` regardless of sign — today's behaviour."
+            "description": "Fill colour where the high edge runs BELOW the low edge (`highKey < lowKey`, or `highKey < from`). The colour changes exactly where the two drawn edges cross, also on a curve. Unset: the whole band paints `fill` regardless of sign."
+          },
+          {
+            "name": "negativeFillStyle",
+            "optional": true,
+            "type": "SeriesFillStyle",
+            "description": "How `negativeFill` is painted. Default `\"hatch\"`, so the two sides also read apart without colour; `\"solid\"` only when something else in the chart tells them apart."
+          },
+          {
+            "name": "nulls",
+            "optional": true,
+            "type": "NullsMode",
+            "description": "How the band treats a missing sample. Default: the chart's own `nulls`, else `\"gap\"` — the same as the `Line` it follows."
+          },
+          {
+            "name": "dimmed",
+            "optional": true,
+            "type": "boolean",
+            "description": "The band steps back with a `dimmed` `Line` / `Area` on the same `highKey`."
           },
           {
             "name": "curve",
             "optional": true,
             "type": "CurveFactory | CurveAlias",
-            "description": "Curve function, matching the series it brackets. Default `curveMonotoneX`."
+            "description": "Curve function. Give it the `curve` of the series it brackets, so that the fill ends on the drawn line. Default `\"monotone\"`, like `Line` and `Area`."
           },
           {
             "name": "yAxisId",
@@ -7832,8 +9046,8 @@
           {
             "name": "dateFormat",
             "optional": true,
-            "type": "DateFormatPreset | ((value: Date) => string)",
-            "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), or a formatter function for full control. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
+            "type": "DateFormatPreset | Intl.DateTimeFormatOptions | ((value: Date) => string)",
+            "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), an `Intl.DateTimeFormat` options object (`{ month: \"long\" }`: plain JSON, follows the locale's own order), or a formatter function for full control. It shapes this axis' ticks; the tooltip keeps its fuller date. A `timeZone` here therefore moves the ticks alone: for the whole chart set `ChartConfigProvider`'s `dateOptions` (a `ChartSpec` does that for you). It is ignored when any x value is a date without a time (`\"2026-07-01\"`). Options `Intl` refuses are ignored with a development warning: the automatic rung stays. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
             "kind": "enum"
           },
           {
@@ -8150,6 +9364,16 @@
         "description": ""
       },
       {
+        "id": "charts-areachart--stacked",
+        "name": "Stacked",
+        "description": "`offset=\"none\"`: the axis reads the running total, and every band stands on it. The first two series always sum to 100, so their edge lies on the reference line. New data moves the axis with the stack."
+      },
+      {
+        "id": "charts-areachart--stacked-to-full",
+        "name": "Stacked To Full",
+        "description": "`offset=\"expand\"`: each band's share of its row. The axis runs 0 to 100%."
+      },
+      {
         "id": "charts-areachart--streamgraph",
         "name": "Streamgraph",
         "description": "`AreaChart offset=\"silhouette\"` — three product lines composed into a streamgraph, centered around zero rather than a hard baseline. Band order (bottom → top) follows JSX order: desktop, tablet, mobile."
@@ -8214,11 +9438,11 @@
     "importFrom": "@elabs-ai/components-charts",
     "docsId": "charts-autochart--docs",
     "file": "packages/charts/src/auto-chart/auto-chart.stories.tsx",
-    "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart.",
+    "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
     "question": "",
     "about": "",
     "intent": {
-      "purpose": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart.",
+      "purpose": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
       "category": "chart",
       "relationships": {
         "usedInside": ["ChartFrame", "ChartCard"],
@@ -8241,8 +9465,8 @@
           {
             "name": "spec",
             "optional": false,
-            "type": "ChartSpec",
-            "description": "The serializable chart specification produced by an LLM tool-call. `spec.type` is optional; omit it and the data shape decides (see `explainChartType`). The full `ChartType` union AutoChart renders is: `line` | `area` | `bar` | `pie` | `scatter` | `radar` | `funnel` | `candlestick` | `heatmap` | `calendar` | `waterfall` | `dumbbell` | `unit` | `treemap` | `histogram` | `box` | `strip` | `bump` | `stream` | `diverging-bar` | `dual-axis` | `choropleth`. Anything else — including `network`, `parallel`, `tree` and `sankey`, which stay explicit-container-only — renders `ChartFallback` instead. That list is not hand-kept prose: `auto-chart.test.tsx` parses it back out of this comment and asserts it equals `CHART_TYPES`, so a type added to the union without being documented here fails the suite."
+            "type": "AnyChartSpec",
+            "description": "The serializable chart specification produced by an LLM tool-call. `spec.type` is optional; omit it and the data shape decides (see `explainChartType`). The full `ChartType` union AutoChart renders is: `line` | `area` | `bar` | `pie` | `scatter` | `radar` | `funnel` | `candlestick` | `heatmap` | `calendar` | `waterfall` | `dumbbell` | `unit` | `treemap` | `histogram` | `box` | `strip` | `bump` | `stream` | `diverging-bar` | `dual-axis` | `choropleth` | `parallel`. Three more types have a spec shape of their own, because connections do not fit rows and columns: `sankey` and `network` take `nodes` and `links`, `tree` takes rows with an `idKey` and a `parentKey`. Name the type; these three and `parallel` are never inferred. A link to a missing node, a duplicate id, or a loop where none is allowed renders `ChartFallback`; `validateChartSpec` says which. Any other type renders `ChartFallback` too. That list is not hand-kept prose: `auto-chart.test.tsx` parses it back out of this comment and asserts it equals `CHART_TYPES`, so a type added to the union without being documented here fails the suite."
           },
           {
             "name": "plotHeight",
@@ -8296,13 +9520,25 @@
             "name": "onDatapointClick",
             "optional": true,
             "type": "ChartDatapointClickHandler",
-            "description": "Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar, dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar). Absent on scatter/radar/candlestick — those containers don't accept it yet. Unset by default, so the default render stays byte-identical (#349's own rule: \"with it unset the chart renders exactly as before\")."
+            "description": "Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar, dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar, parallel, network, tree). A tree's `datum.data` is the row from the spec. Absent on scatter/radar/candlestick/sankey — those containers don't accept it yet. Unset by default, so the default render stays byte-identical (#349's own rule: \"with it unset the chart renders exactly as before\")."
           },
           {
             "name": "onSelectionIntent",
             "optional": true,
             "type": "ChartSelectionIntentHandler",
             "description": "Selection intents from the gestures `spec.selection.gestures` enables (RM-145, ADR 0040 §3) — on bar, line, area, scatter, heatmap and the distribution families. With `spec.selection` unset nothing mounts."
+          },
+          {
+            "name": "onUnmatchedRows",
+            "optional": true,
+            "type": "(report: ChartUnmatchedRows) => void",
+            "description": "`type: \"choropleth\"` only: the data rows that matched no region (#682). The map can only leave them out, so this is where a host learns that numbers are missing from it. Called after the map loaded, again whenever the outcome changes, and with empty `rows` once a report no longer holds. Never called for a map that matched from the start. WHEN TO USE. In an editor or an import check, to show which keys to fix. In development the same facts are a console warning without it."
+          },
+          {
+            "name": "onDuplicateRows",
+            "optional": true,
+            "type": "(report: ChartDuplicateRows) => void",
+            "description": "`type: \"choropleth\"` only: rows left out because a later row names the same region, for example a country listed once per year. Called like `onUnmatchedRows`. WHEN TO USE. With `onUnmatchedRows`, wherever a host checks a chart's data."
           }
         ],
         "variants": null,
@@ -8491,14 +9727,164 @@
         "description": "A dual-axis spec with no line series cannot be drawn honestly: `ChartFallback` says so."
       },
       {
+        "id": "charts-autochart--locale-per-chart",
+        "name": "Locale Per Chart",
+        "description": "`spec.locale` sets the locale of ONE chart: the same rows read `Mai 24` and `2.000` on the left, `May 24` and `2,000` on the right, whatever the app around them uses. The third chart passes `Intl.DateTimeFormat` options as `dateFormat`, so the locale also decides the order of day, month and year."
+      },
+      {
         "id": "charts-autochart--choropleth-spec",
         "name": "Choropleth Spec",
-        "description": "`type: \"choropleth\"`: the rows join the bundled US-states map on their postal code, and a stepped quantile scale gives every class the same number of states. The map is fetched only when a spec names one, so a bar-chart spec never pays for it. At the narrow tier the colour key moves below the map and the place names step aside."
+        "description": "`type: \"choropleth\"`: the rows join the bundled US-states map, a schematic one (a square per state, not its borders), on their postal code, and a stepped quantile scale gives every class the same number of states. The map is fetched only when a spec names one, so a bar-chart spec never pays for it. At the narrow tier the colour key moves below the map and the place names step aside."
+      },
+      {
+        "id": "charts-autochart--choropleth-registered-set",
+        "name": "Choropleth Registered Set",
+        "description": "A region set the app registers by name: `ChartConfigProvider value={{ geo: { \"alpine-countries\": { load, key: \"iso\" } } }}`. The spec stays small, and its rows match on the set's own `key`. The map is framed on the countries that have data. One row says `SLO` where the map says `SI`, so `onUnmatchedRows` reports it and Slovenia keeps the no-data fill."
       },
       {
         "id": "charts-autochart--choropleth-spec-without-map",
         "name": "Choropleth Spec Without Map",
         "description": "A choropleth spec with no map cannot be drawn: `ChartFallback` says so."
+      },
+      {
+        "id": "charts-autochart--series-tones",
+        "name": "Series Tones",
+        "description": "A series names a theme role, never a colour. `positive` and `negative` share one lightness, so the negative series is hatched as well, and its legend swatch is hollow."
+      },
+      {
+        "id": "charts-autochart--series-tones-line",
+        "name": "Series Tones Line",
+        "description": "On a line, `negative` is dashed: hue is never the only cue."
+      },
+      {
+        "id": "charts-autochart--series-tones-area",
+        "name": "Series Tones Area",
+        "description": "An area takes the same dashed edge, and the same dashed key."
+      },
+      {
+        "id": "charts-autochart--series-tones-dual-axis",
+        "name": "Series Tones Dual Axis",
+        "description": "On two axes each key matches its mark: hollow for the hatched columns, dashed for the line."
+      },
+      {
+        "id": "charts-autochart--series-tones-scatter",
+        "name": "Series Tones Scatter",
+        "description": "Points have no line to dash: `negative` is a diamond, in the plot and in the key."
+      },
+      {
+        "id": "charts-autochart--series-tones-radar",
+        "name": "Series Tones Radar",
+        "description": "A radar outline is dashed for `negative`."
+      },
+      {
+        "id": "charts-autochart--bar-highlight",
+        "name": "Bar Highlight",
+        "description": "`highlight.categories` sets one bar apart; `labels.values` prints the number it is about."
+      },
+      {
+        "id": "charts-autochart--line-highlight",
+        "name": "Line Highlight",
+        "description": "`highlight.series` sets one line apart: the others stay readable as context."
+      },
+      {
+        "id": "charts-autochart--bar-hatched-plan",
+        "name": "Bar Hatched Plan",
+        "description": "`fillStyle: \"hatch\"` marks numbers of another kind — here a plan beside the actuals."
+      },
+      {
+        "id": "charts-autochart--waterfall-totals-by-column",
+        "name": "Waterfall Totals By Column",
+        "description": "`kindKey` marks the totals, whatever they are called; `highlight` sets one step apart."
+      },
+      {
+        "id": "charts-autochart--dumbbell-highlight",
+        "name": "Dumbbell Highlight",
+        "description": "One dumbbell row set apart: the other rows dim, their names stay readable."
+      },
+      {
+        "id": "charts-autochart--heatmap-highlight",
+        "name": "Heatmap Highlight",
+        "description": "`rows` and `categories` together outline the cell where they cross."
+      },
+      {
+        "id": "charts-autochart--facet-panel-highlight",
+        "name": "Facet Panel Highlight",
+        "description": "`highlight.panels` sets one facet panel apart from the others."
+      },
+      {
+        "id": "charts-autochart--facet-title-and-visibility",
+        "name": "Facet Title And Visibility",
+        "description": "The change of each panel in its title, largest first; the SRAM panel is left out on a phone."
+      },
+      {
+        "id": "charts-autochart--facet-dumbbell",
+        "name": "Facet Dumbbell",
+        "description": "A dumbbell per year, on one shared scale and under one legend."
+      },
+      {
+        "id": "charts-autochart--waterfall-step-options",
+        "name": "Waterfall Step Options",
+        "description": "`stepTones` paints the steps in theme roles: a negative tone is hatched too, never hue alone."
+      },
+      {
+        "id": "charts-autochart--waterfall-callouts",
+        "name": "Waterfall Callouts",
+        "description": "`callouts` ties a short note to the step that explains the result, by its name in the data."
+      },
+      {
+        "id": "charts-autochart--heatmap-order-and-values",
+        "name": "Heatmap Order And Values",
+        "description": "`xOrder` / `yOrder` put the grid in its own order; `labels.values` prints every cell."
+      },
+      {
+        "id": "charts-autochart--fill-between-target",
+        "name": "Fill Between Target",
+        "description": "`fillBetween` shades a line against a fixed value; `label` names it on the plot."
+      },
+      {
+        "id": "charts-autochart--fill-between-series",
+        "name": "Fill Between Series",
+        "description": "`to: { series }` shades between two lines, in tones that carry no judgement."
+      },
+      {
+        "id": "charts-autochart--fill-between-area",
+        "name": "Fill Between Area",
+        "description": "On an area chart the shading takes the place of the wash; below zero is the loss."
+      },
+      {
+        "id": "charts-autochart--sankey-spec",
+        "name": "Sankey Spec",
+        "description": "`type: \"sankey\"`: a quantity moving one way. The nodes have ids, the links refer to them. For plain relationships use a network; for one path through fixed stages a funnel."
+      },
+      {
+        "id": "charts-autochart--network-spec",
+        "name": "Network Spec",
+        "description": "`type: \"network\"`: who is connected to whom, loops allowed. `group` colours the nodes; a node with no `value` is sized by how many links it has."
+      },
+      {
+        "id": "charts-autochart--tree-spec",
+        "name": "Tree Spec",
+        "description": "`type: \"tree\"`: flat rows, one per node, each naming its parent. It shows membership only; when every branch has a size worth comparing use a treemap."
+      },
+      {
+        "id": "charts-autochart--parallel-spec",
+        "name": "Parallel Spec",
+        "description": "`type: \"parallel\"`: each series is an axis and each row a line across them. Use it to compare entities over three to six measures in different units. The rows alone would read as grouped bars, so the type has to be named."
+      },
+      {
+        "id": "charts-autochart--parallel-spec-with-gaps",
+        "name": "Parallel Spec With Gaps",
+        "description": "A row with no number on an axis keeps its line, broken at the gap; a number between two gaps is a dot. Its name and hover box say “no value”."
+      },
+      {
+        "id": "charts-autochart--network-spec-too-large",
+        "name": "Network Spec Too Large",
+        "description": "Past `STRUCTURED_SPEC_LIMITS` the chart says so instead of freezing the page."
+      },
+      {
+        "id": "charts-autochart--sankey-spec-with-loop",
+        "name": "Sankey Spec With Loop",
+        "description": "A flow that loops back has no left and right: `ChartFallback`, and `validateChartSpec` names the loop."
       }
     ],
     "block": null,
@@ -9424,6 +10810,14 @@
             "kind": "union"
           },
           {
+            "name": "highlightMode",
+            "optional": true,
+            "type": "\"ink\" | \"dim\"",
+            "description": "How `highlightKey` sets the hero apart. `\"ink\"` (default): the hero draws in `--chart-foreground` and the others from `palette`. `\"dim\"`: every bar keeps its own fill (and `fillStyle`), and the others step back to a low opacity — use it when the colour carries the series, as in a grouped or stacked chart. A function `highlightKey` that matches nothing dims the whole series.",
+            "defaultValue": "\"ink\"",
+            "kind": "enum"
+          },
+          {
             "name": "palette",
             "optional": true,
             "type": "ChartPalette",
@@ -9986,6 +11380,11 @@
         "id": "charts-barchart--diverging-decorated",
         "name": "Diverging — high decoration",
         "description": "#254: `Diverging` pinned to high decoration — the render path `Diverging`'s own lock cannot see. At `--decoration` 8-10 `bar.tsx` swaps the palette fill for a `url(#bp-series-…)` pattern (ADR 0011); this story proves that swap actually fires (not merely that a selector tolerates it) so the broadened `data-slot` selector above is verified on both render paths, not just one."
+      },
+      {
+        "id": "charts-barchart--highlight-dim",
+        "name": "Highlight Dim",
+        "description": "`highlightMode=\"dim\"` keeps every bar's own colour and lets the others step back, so a grouped chart can set one bar apart without losing which series is which."
       },
       {
         "id": "charts-barchart--highlight",
@@ -12567,8 +13966,8 @@
           {
             "name": "children",
             "optional": false,
-            "type": "(panel: ChartMultiplesPanel<T>) => ReactNode",
-            "description": "Renders one panel's chart."
+            "type": "(panel: ChartMultiplesPanel<T>, panels: readonly ChartMultiplesPanel<T>[]) => ReactNode",
+            "description": "Renders one panel's chart. `panels` are all the panels drawn at this width, in drawn order."
           }
         ],
         "variants": null,
@@ -12585,6 +13984,16 @@
         "id": "charts-chartmultiples--shared-scale-multiples",
         "name": "Shared Scale Multiples",
         "description": "One shared scale: value labels paint on the first column only."
+      },
+      {
+        "id": "charts-chartmultiples--stacked-area-multiples",
+        "name": "Stacked Area Multiples",
+        "description": "Stacked areas: the shared scale fits the tallest stack, not the largest single series."
+      },
+      {
+        "id": "charts-chartmultiples--stacked-to-full-multiples",
+        "name": "Stacked To Full Multiples",
+        "description": "`offset=\"expand\"` in panels: every panel reads each band's share, 0 to 100%."
       },
       {
         "id": "charts-chartmultiples--sorted-with-baseline-multiples",
@@ -13696,8 +15105,8 @@
           {
             "name": "dateFormat",
             "optional": true,
-            "type": "DateFormatPreset | ((value: Date) => string)",
-            "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), or a formatter function for full control. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
+            "type": "DateFormatPreset | Intl.DateTimeFormatOptions | ((value: Date) => string)",
+            "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), an `Intl.DateTimeFormat` options object (`{ month: \"long\" }`: plain JSON, follows the locale's own order), or a formatter function for full control. It shapes this axis' ticks; the tooltip keeps its fuller date. A `timeZone` here therefore moves the ticks alone: for the whole chart set `ChartConfigProvider`'s `dateOptions` (a `ChartSpec` does that for you). It is ignored when any x value is a date without a time (`\"2026-07-01\"`). Options `Intl` refuses are ignored with a development warning: the automatic rung stays. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
             "kind": "enum"
           },
           {
@@ -15704,6 +17113,13 @@
             "description": "Per-row colour override — return a `var(--…)` token to recolour that row's connector/markers/labels, or `undefined` to keep the row on the resolved `palette`. The one seam an \"argument, not a chart\" infographic needs to emphasise a row or two (a status tone) while the rest stay on the shared palette — never a second palette, since most rows should read as unremarkable, not as a competing category. Unset (default) is byte-identical to today's per-row palette colouring."
           },
           {
+            "name": "highlightKey",
+            "optional": true,
+            "type": "ChartHighlightKey<DumbbellRow>",
+            "description": "The row this chart is about, by its `category` value, or a test for more than one: it keeps its paint and the marks of the other rows dim. Every label stays at full strength. Default: none.",
+            "kind": "union"
+          },
+          {
             "name": "valueFormat",
             "optional": true,
             "type": "ChartValueFormat",
@@ -17646,6 +19062,12 @@
             "description": "Every row this predicate matches (by its \\`y\\` label) gets a dashed rail around the whole row plus a bold row label -- emphasis for \"the finding is about this ROW\", not just one cell in it (#280). Shape + weight, never hue alone (WCAG 1.4.1). Default \\`undefined\\` -- no row emphasis."
           },
           {
+            "name": "columnHighlight",
+            "optional": true,
+            "type": "(columnLabel: string) => boolean",
+            "description": "The same rail for every column this predicate matches (by its `x` label), with a bold column label. Together with `rowHighlight`, only the cells where both match are outlined: \"the finding is about this CELL\". Ignored on `variant=\"calendar\"`. Default: none."
+          },
+          {
             "name": "showValueHalo",
             "optional": true,
             "type": "boolean",
@@ -18813,6 +20235,13 @@
             "kind": "object"
           },
           {
+            "name": "dimmed",
+            "optional": true,
+            "type": "boolean",
+            "description": "Draw this series as context around another one: it rests at a low opacity until the reader points at it or at its legend row. Its name label keeps full contrast. Default: `false`.",
+            "kind": "boolean"
+          },
+          {
             "name": "dashFromIndex",
             "optional": true,
             "type": "number",
@@ -19114,8 +20543,8 @@
           {
             "name": "dateFormat",
             "optional": true,
-            "type": "DateFormatPreset | ((value: Date) => string)",
-            "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), or a formatter function for full control. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
+            "type": "DateFormatPreset | Intl.DateTimeFormatOptions | ((value: Date) => string)",
+            "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), an `Intl.DateTimeFormat` options object (`{ month: \"long\" }`: plain JSON, follows the locale's own order), or a formatter function for full control. It shapes this axis' ticks; the tooltip keeps its fuller date. A `timeZone` here therefore moves the ticks alone: for the whole chart set `ChartConfigProvider`'s `dateOptions` (a `ChartSpec` does that for you). It is ignored when any x value is a date without a time (`\"2026-07-01\"`). Options `Intl` refuses are ignored with a development warning: the automatic rung stays. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
             "kind": "enum"
           },
           {
@@ -19412,6 +20841,11 @@
         "description": ""
       },
       {
+        "id": "charts-linechart--zoom-keeps-the-value-axis",
+        "name": "Zoom Keeps The Value Axis",
+        "description": "Zooming (pinch, Ctrl + wheel, `+` and `0`) moves the x axis only. The value axis keeps the range of all rows, so no pan can push the line off the plot."
+      },
+      {
         "id": "charts-linechart--with-reference-line",
         "name": "With Reference Line",
         "description": "A labelled threshold on the series’ own y-scale — a target, a budget, an SLA. Drawn in `--chart-foreground` with a dash (meaning, not gridline) and a haloed label; it stays outside the reveal clip like `Grid`."
@@ -19495,6 +20929,11 @@
         "id": "charts-linechart--with-reference-band",
         "name": "With Reference Band",
         "description": ""
+      },
+      {
+        "id": "charts-linechart--fill-to-target",
+        "name": "Fill To Target",
+        "description": "`AreaBand from={10}` with `negativeFill` shades a line against a target. The side changes where the drawn curve crosses the target, the lower side is hatched, and a missing week leaves a gap in the shading as it does in the line."
       },
       {
         "id": "charts-linechart--nulls-gap",
@@ -20975,6 +22414,14 @@
             "kind": "union"
           },
           {
+            "name": "highlightMode",
+            "optional": true,
+            "type": "\"ink\" | \"dim\"",
+            "description": "How `highlightKey` sets the hero apart. `\"ink\"` (default): the hero draws in `--chart-foreground` and the others from `palette`. `\"dim\"`: every bar keeps its own fill (and `fillStyle`), and the others step back to a low opacity — use it when the colour carries the series, as in a grouped or stacked chart. A function `highlightKey` that matches nothing dims the whole series.",
+            "defaultValue": "\"ink\"",
+            "kind": "enum"
+          },
+          {
             "name": "palette",
             "optional": true,
             "type": "ChartPalette",
@@ -21792,7 +23239,31 @@
       ],
       "dataShapes": ["many numeric dimensions compared across entities at once"],
       "avoidWhen": "more than about 2 entities need per-entity detail — use small-multiple radar",
-      "avoidWhens": ["more than about 2 entities need per-entity detail — use small-multiple radar"]
+      "avoidWhens": [
+        "more than about 2 entities need per-entity detail — use small-multiple radar"
+      ],
+      "targets": [
+        {
+          "from": {
+            "prop": "entity"
+          },
+          "id": "entity",
+          "label": "Entity",
+          "max": 1,
+          "min": 1,
+          "role": "dimension"
+        },
+        {
+          "from": {
+            "prop": "dimensions"
+          },
+          "id": "axes",
+          "label": "Axes",
+          "max": 6,
+          "min": 3,
+          "role": "measure"
+        }
+      ]
     },
     "api": [
       {
@@ -22691,6 +24162,12 @@
             "optional": true,
             "type": "number",
             "description": "Paper-seam stroke (px) between this slice and its neighbors — RM-030's `seams`. Injected automatically by `PieChart` via `cloneElement` when its `seams` prop is > 0. Default: no stroke (today's behavior)."
+          },
+          {
+            "name": "dimmed",
+            "optional": true,
+            "type": "boolean",
+            "description": "This slice is context around a highlighted one, so it rests dimmed. Default: false"
           }
         ],
         "variants": null,
@@ -23880,7 +25357,7 @@
             "name": "margin",
             "optional": true,
             "type": "Partial<Margin>",
-            "description": "Chart margins"
+            "description": "Chart margins. Default: 180 px left and right for the labels; below 768 px only what the names need, at most a quarter of the width per side."
           },
           {
             "name": "animationDuration",
@@ -24233,6 +25710,11 @@
         "id": "charts-sankeychart--pipeline",
         "name": "Pipeline",
         "description": ""
+      },
+      {
+        "id": "charts-sankeychart--phone-width",
+        "name": "Phone Width",
+        "description": "In a phone-sized box the labels take at most a quarter of the width per side. A long name is shortened; the hover box and the text a screen reader gets keep it in full. An explicit `margin` still wins."
       },
       {
         "id": "charts-sankeychart--threads",
@@ -24908,8 +26390,8 @@
           {
             "name": "dateFormat",
             "optional": true,
-            "type": "DateFormatPreset | ((value: Date) => string)",
-            "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), or a formatter function for full control. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
+            "type": "DateFormatPreset | Intl.DateTimeFormatOptions | ((value: Date) => string)",
+            "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), an `Intl.DateTimeFormat` options object (`{ month: \"long\" }`: plain JSON, follows the locale's own order), or a formatter function for full control. It shapes this axis' ticks; the tooltip keeps its fuller date. A `timeZone` here therefore moves the ticks alone: for the whole chart set `ChartConfigProvider`'s `dateOptions` (a `ChartSpec` does that for you). It is ignored when any x value is a date without a time (`\"2026-07-01\"`). Options `Intl` refuses are ignored with a development warning: the automatic rung stays. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
             "kind": "enum"
           },
           {
@@ -26344,6 +27826,14 @@
             "kind": "union"
           },
           {
+            "name": "highlightMode",
+            "optional": true,
+            "type": "\"ink\" | \"dim\"",
+            "description": "How `highlightKey` sets the hero apart. `\"ink\"` (default): the hero draws in `--chart-foreground` and the others from `palette`. `\"dim\"`: every bar keeps its own fill (and `fillStyle`), and the others step back to a low opacity — use it when the colour carries the series, as in a grouped or stacked chart. A function `highlightKey` that matches nothing dims the whole series.",
+            "defaultValue": "\"ink\"",
+            "kind": "enum"
+          },
+          {
             "name": "palette",
             "optional": true,
             "type": "ChartPalette",
@@ -27198,6 +28688,42 @@
         "id": "charts-sparkline--not-interactive",
         "name": "interactive={false}",
         "description": "`interactive={false}` restores today's inert SVG byte-for-byte — no tab stop, no hover mark, no readout. Reach for it wherever a Sparkline sits inside a link or button (a focusable `<svg>` nested in one would be a second, competing tab stop) or is pure decoration."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/charts/still": {
+    "section": "components",
+    "slug": "still",
+    "name": "Still",
+    "title": "Charts/Still",
+    "group": "Containers and Specs",
+    "package": "charts",
+    "component": null,
+    "importFrom": null,
+    "docsId": "charts-still--docs",
+    "file": "packages/charts/src/charts/still-charts.stories.tsx",
+    "summary": "Inside StaticChartPreviewProvider every chart draws its final state in its first render: no entrance, no reveal, nothing that waits for a measurement.",
+    "question": "",
+    "about": "",
+    "intent": null,
+    "api": [],
+    "stories": [
+      {
+        "id": "charts-still--in-the-page",
+        "name": "In The Page",
+        "description": "In the page: finished from the first frame, and as wide as the container."
+      },
+      {
+        "id": "charts-still--narrow-container",
+        "name": "Narrow Container",
+        "description": "Narrower than the 640 px of the first render: once measured, a chart takes its container's width, also in a grid track that sizes to its content."
+      },
+      {
+        "id": "charts-still--server-html",
+        "name": "Server Html",
+        "description": "The HTML string `react-dom/server` returns, shown as it is: no React runs on it."
       }
     ],
     "block": null,
@@ -29861,6 +31387,13 @@
             "kind": "color"
           },
           {
+            "name": "stepFillStyle",
+            "optional": true,
+            "type": "WaterfallStepFillStyle",
+            "description": "Hatch one kind of step in its own fill: `{ decrease: \"hatch\" }` tells a loss from a gain without colour. Not applied to `unit` rungs. Default: every kind solid.",
+            "kind": "object"
+          },
+          {
             "name": "unit",
             "optional": true,
             "type": "number",
@@ -29872,6 +31405,13 @@
             "optional": true,
             "type": "ChartValueFormat",
             "description": "Value/label format. Default `\"compact\"`.",
+            "kind": "union"
+          },
+          {
+            "name": "highlightKey",
+            "optional": true,
+            "type": "ChartHighlightKey<WaterfallStep>",
+            "description": "The step this chart is about, by `label`, or a test for more than one: it keeps its fill and the other steps dim. Every value label stays at full strength. Default: none.",
             "kind": "union"
           },
           {
@@ -32776,7 +34316,7 @@
       {
         "id": "data-columnpicker--custom-label",
         "name": "Custom Label",
-        "description": "The trigger label is overridable when \"Columns\" is the wrong word for the domain."
+        "description": "The trigger label is overridable when \"Columns\" is the wrong word for the domain. Ends open, so the axe run after the play checks the menu."
       }
     ],
     "block": null,
@@ -33434,6 +34974,16 @@
         "description": "Tab into the grid, then use the arrow keys; Shift+arrows or a drag select a range."
       },
       {
+        "id": "data-datagrid--column-menu-open",
+        "name": "Column Menu Open",
+        "description": "The column menu (Alt+↓ on a header). Ends open, so the axe run checks the menu."
+      },
+      {
+        "id": "data-datagrid--cell-menu-open",
+        "name": "Cell Menu Open",
+        "description": "The right-click menu on a cell. Ends open, so the axe run checks the menu."
+      },
+      {
         "id": "data-datagrid--virtualized",
         "name": "Virtualized",
         "description": "20,000 rows, virtualized: arrow keys and Page Up / Down scroll the focused cell into view."
@@ -33451,7 +35001,7 @@
       {
         "id": "data-datagrid--filtering",
         "name": "Filtering",
-        "description": "Every header has a filter button: text conditions (Trade), a value checklist with counts (Desk, Side, Trader), number conditions (Quantity … P&L), dates with relative ranges (Trade date) and yes / no (Settled). The floating row under the headers filters as you type — try `>5000` in Quantity or `-1000..0` in P&L. Active filters show as chips above the grid."
+        "description": "Every header has a filter button: text conditions (Trade), a value checklist with counts (Desk, Side, Trader), number conditions (Quantity … P&L), dates with relative ranges (Trade date) and yes / no (Settled). The floating row under the headers filters as you type — try `>5000` in Quantity or `-1000..0` in P&L. Active filters show as chips above the grid. Ends with the Desk filter open, so the axe run after the play checks the panel."
       },
       {
         "id": "data-datagrid--filtering-large",
@@ -34360,6 +35910,16 @@
         "id": "data-datatable--exact-search",
         "name": "Exact Search",
         "description": "`searchMode=\"exact\"` matches a whole cell value (case-insensitive) instead of a substring: \"lyon\" finds Lyon, \"ly\" finds nothing."
+      },
+      {
+        "id": "data-datatable--bullet-cells",
+        "name": "Bullet Cells",
+        "description": "A bullet per row: the bar is the value, the tick its target. Every row shares one scale, so bars and ticks compare down the column. The second column adds bands; the last row has no target and draws no tick."
+      },
+      {
+        "id": "data-datatable--bullet-cells-past-the-range",
+        "name": "Bullet Cells Past The Range",
+        "description": "A fixed `range`, with numbers past it: an arrow outside the track instead of a full bar with the tick on its end, which would read as “target met”. The larger of two numbers past the same end stands further out."
       }
     ],
     "block": null,
@@ -34420,7 +35980,7 @@
       {
         "id": "data-facetfilter--with-selection",
         "name": "With Selection",
-        "description": "With a selection the trigger carries a count badge and the menu gains \"Clear filters\"."
+        "description": "With a selection the trigger carries a count badge and the menu gains \"Clear filters\". Ends open, so the axe run after the play checks the menu."
       },
       {
         "id": "data-facetfilter--toolbar-alignment",
@@ -38878,7 +40438,7 @@
             "name": "value",
             "optional": true,
             "type": "string",
-            "description": "Controlled markdown value. Pair with `onChange`."
+            "description": "Controlled markdown value. Pair with `onChange`. To show another file, change both in the same render, and add a `key` per file if two can hold the same text."
           },
           {
             "name": "defaultValue",
@@ -38890,7 +40450,7 @@
             "name": "onChange",
             "optional": true,
             "type": "(markdown: string) => void",
-            "description": "Fires on every edit with the full markdown document."
+            "description": "Fires with the full markdown document, up to 200 ms after an edit. If `value` changes before that, the edit goes to the `onChange` passed with the old `value`."
           },
           {
             "name": "readOnly",
@@ -38994,6 +40554,11 @@
         "id": "editor-markdowneditor--focus-indicator",
         "name": "Keyboard focus",
         "description": "#309 — the editable's own compound focus indicator. Resolves the governing theme element FROM THE SUBJECT (`el.closest(\"[data-theme]\")`, never a guessed ancestor — quality-gates.md § Theme-safe), reads RESOLVED computed values (not the class string — a class-string assertion passed on the previous, invisible wrapper ring, which is exactly how this shipped), and asserts at least one of the indicator's two layers clears 3:1 against the ground the editable sits on. `markdown-editor.focus.test.ts` locks the stylesheet TEXT; this is the rendered-surface proof."
+      },
+      {
+        "id": "editor-markdowneditor--directive-with-raw-html",
+        "name": "Directive With Raw Html",
+        "description": "Raw HTML inside a directive is shown as its source and kept when saving."
       },
       {
         "id": "editor-markdowneditor--custom-directive-views",
@@ -43371,6 +44936,11 @@
         "description": ""
       },
       {
+        "id": "forms-select--open-list",
+        "name": "Open list with groups",
+        "description": "Every part of the list: group labels, a separator, a disabled option and the selected one. Ends open, so the axe run after the play checks the list."
+      },
+      {
         "id": "forms-select--clipped-value-gets-title",
         "name": "Clipped Value Gets Title",
         "description": "A long, composed value clipped by `line-clamp-1`, recovered on mouse hover by the automatic native `title` — the zero-extra-code path. The trigger measures its own content, so the `title` appears here and NOT on a short value (see `Default`, which has none). `aria-label` is on the trigger because the value is not a name: the `title` is a hover affordance, never the field's label."
@@ -44716,6 +46286,11 @@
         "id": "foundations-theming--dials",
         "name": "Orthogonal dials",
         "description": ""
+      },
+      {
+        "id": "foundations-theming--region-overlays",
+        "name": "Overlays in a themed region",
+        "description": "A dark region in a light page: what opens from the region keeps the region's look."
       }
     ],
     "block": null,
@@ -45329,7 +46904,7 @@
       {
         "id": "layout-app-shell-dashboard--frame",
         "name": "Frame",
-        "description": "Chrome only: the frame with an empty content slot. The lock is the shell’s standards — a skip link, one `<main id=\"main-content\">` focus target, the named primary nav and the command trigger — so a later refactor that quietly drops one fails here rather than in review."
+        "description": "Chrome only: the frame with an empty content slot. The lock is the shell’s standards — a skip link, one `<main id=\"main-content\">` focus target, the named primary nav and no search control without a handler — so a later refactor that quietly drops one fails here rather than in review."
       },
       {
         "id": "layout-app-shell-dashboard--collapsed",
@@ -45543,6 +47118,11 @@
         "id": "layout-app-shell-flagship--just-above-the-breakpoint",
         "name": "Just Above The Breakpoint",
         "description": "Just above the `md` boundary. Every other story in this file sits at 320px or 1200px — both far from 768px, and on opposite sides of it — so a breakpoint slid by one step would fold a zone away for every reader between 768px and 1023px with nothing here noticing. 800px is also the width the OLD four-zone flagship could not serve: nav rail (256px) + list column (280px) + rail strip (48px) left the content pane about 230px, and KPI labels clipped mid-word. Two zones is the repair; this story is what proves the pane keeps its room."
+      },
+      {
+        "id": "layout-app-shell-flagship--search",
+        "name": "Search",
+        "description": "Search works: the top bar's control and ⌘K / Ctrl+K open the same palette over the navigation routes, and picking one moves the app there."
       },
       {
         "id": "layout-app-shell-flagship--top-bar-help-wired",
@@ -46096,6 +47676,182 @@
     "block": null,
     "template": null
   },
+  "components/ui/section": {
+    "section": "components",
+    "slug": "section",
+    "name": "Section",
+    "title": "Layout/Section",
+    "group": "Layout",
+    "package": "ui",
+    "component": "Section",
+    "importFrom": "@elabs-ai/components-ui",
+    "docsId": "layout-section--docs",
+    "file": "packages/ui/src/components/section/section.stories.tsx",
+    "summary": "A band of a web page: a ground across the full row, an optional header, and content inside a width.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "A band of a web page: a ground across the full row, an optional header, and content inside a width.",
+      "category": "layout",
+      "relationships": {
+        "usedInside": ["SiteShellMain"],
+        "contains": ["SectionHeader"],
+        "avoidNextTo": ["another Section with tone=brand"]
+      },
+      "stateTokens": {
+        "tone": "default bg-background · surface bg-card · muted bg-surface-muted · brand bg-primary"
+      },
+      "antiPatterns": [
+        "A Section inside a Section — use a Card or a SectionHeader.",
+        "Grouping panels in an app screen — use SectionHeader and Card."
+      ]
+    },
+    "api": [
+      {
+        "name": "Section",
+        "extends": ["Omit<HTMLAttributes<HTMLElement>, \"title\">"],
+        "props": [
+          {
+            "name": "title",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "The heading. Without it there is no header: the next three show only together with it."
+          },
+          {
+            "name": "description",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "One or two sentences under the heading."
+          },
+          {
+            "name": "eyebrow",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "A few words above the heading."
+          },
+          {
+            "name": "actions",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Links or buttons beside the heading. On `tone=\"brand\"` use one with a surface of its own."
+          },
+          {
+            "name": "titleAs",
+            "optional": true,
+            "type": "SectionHeaderProps[\"as\"]",
+            "description": "The level of the heading. @default \"h2\""
+          },
+          {
+            "name": "tone",
+            "optional": true,
+            "type": "\"default\" | \"surface\" | \"muted\" | \"brand\"",
+            "description": "The ground. `\"brand\"` is the theme's primary colour behind the header; the content then sits on a panel in the page colour, so that every block keeps the contrast it was made for. @default \"default\""
+          },
+          {
+            "name": "width",
+            "optional": true,
+            "type": "\"prose\" | \"content\" | \"wide\"",
+            "description": "How wide the content may get; the ground always fills the row. @default \"content\""
+          },
+          {
+            "name": "spacing",
+            "optional": true,
+            "type": "\"sm\" | \"md\" | \"lg\"",
+            "description": "The space above and below. @default \"md\""
+          }
+        ],
+        "variants": {
+          "tone": ["default", "surface", "muted", "brand"],
+          "spacing": ["sm", "md", "lg"]
+        },
+        "defaultVariants": {
+          "tone": "default",
+          "spacing": "md"
+        }
+      },
+      {
+        "name": "SectionHeader",
+        "extends": [],
+        "props": [
+          {
+            "name": "title",
+            "optional": false,
+            "type": "ReactNode"
+          },
+          {
+            "name": "description",
+            "optional": true,
+            "type": "ReactNode"
+          },
+          {
+            "name": "actions",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Right-aligned actions (buttons, menus)."
+          },
+          {
+            "name": "eyebrow",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Optional element rendered above the title (eyebrow / breadcrumbs)."
+          },
+          {
+            "name": "as",
+            "optional": true,
+            "type": "\"h1\" | \"h2\" | \"h3\" | \"h4\" | \"h5\" | \"h6\"",
+            "description": "The heading LEVEL the title contributes to the document outline. The visual is identical for every value — pick the level the page's structure calls for, not the size you want (WCAG 1.3.1); the size is `size`. Use `as=\"h1\"` when this header titles the PAGE (a screen whose route it names); leave it at the default when it titles a section INSIDE a page that already has an `<h1>` elsewhere. @default \"h2\""
+          },
+          {
+            "name": "size",
+            "optional": true,
+            "type": "\"default\" | \"lg\"",
+            "description": "Title size: `\"default\"` (`text-title`) for a section inside a screen; `\"lg\"` (`text-display`, description at a readable measure) for the sections of a LONG page a reader scans by its headings — a landing page, a docs overview. Visual only: it never changes the heading level (`as`). @default \"default\""
+          },
+          {
+            "name": "className",
+            "optional": true,
+            "type": "string"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "layout-section--default",
+        "name": "Default",
+        "description": ""
+      },
+      {
+        "id": "layout-section--tones",
+        "name": "Tones",
+        "description": "The four grounds. On `brand` the content sits on a panel in the page colour."
+      },
+      {
+        "id": "layout-section--brand-header-only",
+        "name": "Brand Header Only",
+        "description": "A brand band with a header only, such as a closing call to action."
+      },
+      {
+        "id": "layout-section--slim",
+        "name": "Slim",
+        "description": "The raised ground with little space, for one short statement between two sections."
+      },
+      {
+        "id": "layout-section--widths",
+        "name": "Widths",
+        "description": ""
+      },
+      {
+        "id": "layout-section--spacings",
+        "name": "Spacings",
+        "description": ""
+      }
+    ],
+    "block": null,
+    "template": null
+  },
   "components/ui/sectionheader": {
     "section": "components",
     "slug": "sectionheader",
@@ -46337,6 +48093,332 @@
         "id": "layout-sidedock--in-sidebar",
         "name": "In Sidebar",
         "description": "`containerPosition=\"inset\"` (#432): nested inside a `Sidebar` + `SidebarInset` host layout — mirroring the real composition (`DashboardAssetPanel` on the left, `DashboardPropertiesPanel` on the right of a sheet inside an app `Sidebar`) — `side=\"left\"` would otherwise race the Sidebar's own `fixed left-0` container for the SAME viewport edge — the later-mounted dock wins the paint and hides the app's own nav (`wave-4-review-visual.md` P0-1). The play function proves the fix geometrically for BOTH edges: the Sidebar's nav stays visible, and neither dock's rect ever intersects the Sidebar's or the canvas's."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/ui/sitefooter": {
+    "section": "components",
+    "slug": "sitefooter",
+    "name": "SiteFooter",
+    "title": "Layout/SiteFooter",
+    "group": "Layout",
+    "package": "ui",
+    "component": "SiteFooter",
+    "importFrom": "@elabs-ai/components-ui",
+    "docsId": "layout-sitefooter--docs",
+    "file": "packages/ui/src/components/site-footer/site-footer.stories.tsx",
+    "summary": "The footer of a website: name and tagline, columns of links, legal links and a note.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "The footer of a website: name and tagline, columns of links, legal links and a note.",
+      "category": "layout",
+      "relationships": {
+        "usedInside": ["SiteShell"],
+        "pairsWith": ["SiteHeader"]
+      },
+      "stateTokens": {
+        "unresolved": "a link without href is plain text, data-unresolved"
+      },
+      "antiPatterns": [
+        "A call to action in the footer — use a Section or CTASection above.",
+        "A column with one link — merge it into another."
+      ]
+    },
+    "api": [
+      {
+        "name": "SiteFooter",
+        "extends": ["Omit<HTMLAttributes<HTMLElement>, \"children\">"],
+        "props": [
+          {
+            "name": "brand",
+            "optional": false,
+            "type": "{ name: string; tagline?: string; logo?: ReactNode }",
+            "description": "Who the site belongs to. `logo` is drawn in place of the name, which is still read."
+          },
+          {
+            "name": "columns",
+            "optional": false,
+            "type": "SiteFooterColumn[]",
+            "description": "Lists of links, each with a title."
+          },
+          {
+            "name": "legal",
+            "optional": true,
+            "type": "SiteNavLink[]",
+            "description": "The links of the last row, such as privacy and terms."
+          },
+          {
+            "name": "note",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "The text of the last row, such as the copyright line."
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "layout-sitefooter--default",
+        "name": "Default",
+        "description": ""
+      },
+      {
+        "id": "layout-sitefooter--narrow",
+        "name": "Narrow",
+        "description": "On a phone the columns stack."
+      },
+      {
+        "id": "layout-sitefooter--long-content",
+        "name": "Long Content",
+        "description": "Six columns, long words and a missing target. Nothing leaves the page, at any width."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/ui/siteheader": {
+    "section": "components",
+    "slug": "siteheader",
+    "name": "SiteHeader",
+    "title": "Layout/SiteHeader",
+    "group": "Layout",
+    "package": "ui",
+    "component": "SiteHeader",
+    "importFrom": "@elabs-ai/components-ui",
+    "docsId": "layout-siteheader--docs",
+    "file": "packages/ui/src/components/site-header/site-header.stories.tsx",
+    "summary": "The header of a website: brand, navigation and up to two actions, in the banner of a SiteShell.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "The header of a website: brand, navigation and up to two actions, in the banner of a SiteShell.",
+      "category": "layout",
+      "relationships": {
+        "usedInside": ["SiteShell"],
+        "contains": ["SiteNav"],
+        "pairsWith": ["SiteFooter", "Section"],
+        "avoidNextTo": ["another SiteHeader"]
+      },
+      "stateTokens": {
+        "current": "aria-current=page on the link whose href equals `current`"
+      },
+      "antiPatterns": [
+        "Using it for the top bar of an app — that is AppHeader in an AppShell.",
+        "A header per page — keep one and change only `current`."
+      ]
+    },
+    "api": [
+      {
+        "name": "SiteHeader",
+        "extends": ["Omit<SiteShellHeaderProps, \"asChild\">"],
+        "props": [
+          {
+            "name": "brand",
+            "optional": false,
+            "type": "SiteNavBrand",
+            "description": "Who the site belongs to: the home link."
+          },
+          {
+            "name": "items",
+            "optional": false,
+            "type": "(SiteNavLink | SiteNavGroup)[]",
+            "description": "The entries: links, or groups of links one level deep."
+          },
+          {
+            "name": "actions",
+            "optional": true,
+            "type": "SiteNavLink[]",
+            "description": "Up to two links that look like buttons; the last one is the main action."
+          },
+          {
+            "name": "current",
+            "optional": true,
+            "type": "string",
+            "description": "The `href` of the page the reader is on. Its link gets `aria-current=\"page\"`."
+          },
+          {
+            "name": "sticky",
+            "optional": true,
+            "type": "boolean",
+            "description": "Keep the header in view while the page scrolls. @default true"
+          },
+          {
+            "name": "children",
+            "optional": true,
+            "type": "SiteNavProps[\"children\"]",
+            "description": "Other controls in the bar, before the actions, such as a theme switcher."
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "SiteNav",
+        "extends": ["Omit<HTMLAttributes<HTMLElement>, \"children\">"],
+        "props": [
+          {
+            "name": "brand",
+            "optional": false,
+            "type": "SiteNavBrand"
+          },
+          {
+            "name": "items",
+            "optional": false,
+            "type": "(SiteNavLink | SiteNavGroup)[]",
+            "description": "The entries: links, or groups of links one level deep."
+          },
+          {
+            "name": "actions",
+            "optional": true,
+            "type": "SiteNavLink[]",
+            "description": "Up to two links that look like buttons. The last one is the main action and stays visible at every width; one before it moves into the menu on a phone."
+          },
+          {
+            "name": "current",
+            "optional": true,
+            "type": "string",
+            "description": "The `href` of the page the reader is on. Its link gets `aria-current=\"page\"`."
+          },
+          {
+            "name": "children",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Other controls in the bar, before the actions, such as a theme switcher."
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "layout-siteheader--default",
+        "name": "Default",
+        "description": "A whole page: one skip link, and each landmark once."
+      },
+      {
+        "id": "layout-siteheader--anchor-target",
+        "name": "Anchor Target",
+        "description": "The target of an anchor stops below the sticky header."
+      },
+      {
+        "id": "layout-siteheader--focus-below-header",
+        "name": "Focus Below Header",
+        "description": "Tabbing back up: a link that the sticky header covers moves out from under it."
+      },
+      {
+        "id": "layout-siteheader--list-inside-page",
+        "name": "List Inside Page",
+        "description": "Only the targets of anchors keep clear of the header. A list with a scroller of its own, whose rows have an `id`, scrolls a row to its very top; a `scroll-mt-*` of your own wins."
+      },
+      {
+        "id": "layout-siteheader--not-sticky",
+        "name": "Not Sticky",
+        "description": "`sticky={false}`: the header scrolls away with the page."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/ui/sitenav": {
+    "section": "components",
+    "slug": "sitenav",
+    "name": "SiteNav",
+    "title": "Layout/SiteNav",
+    "group": "Layout",
+    "package": "ui",
+    "component": "SiteNav",
+    "importFrom": "@elabs-ai/components-ui",
+    "docsId": "layout-sitenav--docs",
+    "file": "packages/ui/src/components/site-nav/site-nav.stories.tsx",
+    "summary": "A website's navigation bar: brand, links or groups of links, and actions; CSS turns it into a menu where it is narrow.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "A website's navigation bar: brand, links or groups of links, and actions; CSS turns it into a menu where it is narrow.",
+      "category": "layout",
+      "relationships": {
+        "usedInside": ["SiteHeader", "SiteShellHeader"],
+        "contains": ["Sheet"]
+      },
+      "stateTokens": {
+        "current": "aria-current=page on the link whose href equals `current`",
+        "unresolved": "a link without href is plain text, data-unresolved"
+      },
+      "antiPatterns": [
+        "More than about six entries without groups.",
+        "Choosing between links and menu in JavaScript — static HTML is then wrong at one width."
+      ]
+    },
+    "api": [
+      {
+        "name": "SiteNav",
+        "extends": ["Omit<HTMLAttributes<HTMLElement>, \"children\">"],
+        "props": [
+          {
+            "name": "brand",
+            "optional": false,
+            "type": "SiteNavBrand"
+          },
+          {
+            "name": "items",
+            "optional": false,
+            "type": "(SiteNavLink | SiteNavGroup)[]",
+            "description": "The entries: links, or groups of links one level deep."
+          },
+          {
+            "name": "actions",
+            "optional": true,
+            "type": "SiteNavLink[]",
+            "description": "Up to two links that look like buttons. The last one is the main action and stays visible at every width; one before it moves into the menu on a phone."
+          },
+          {
+            "name": "current",
+            "optional": true,
+            "type": "string",
+            "description": "The `href` of the page the reader is on. Its link gets `aria-current=\"page\"`."
+          },
+          {
+            "name": "children",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Other controls in the bar, before the actions, such as a theme switcher."
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "layout-sitenav--default",
+        "name": "Default",
+        "description": ""
+      },
+      {
+        "id": "layout-sitenav--current-in-group",
+        "name": "Current In Group",
+        "description": "The current page is in a group: the group carries the bar, its link `aria-current`."
+      },
+      {
+        "id": "layout-sitenav--menu",
+        "name": "Menu",
+        "description": "In a narrow bar the links move into the menu, a native `<details>`. Escape closes it."
+      },
+      {
+        "id": "layout-sitenav--missing-target",
+        "name": "Missing Target",
+        "description": "A target the app cannot find is plain text, not a link that goes nowhere."
+      },
+      {
+        "id": "layout-sitenav--long-content",
+        "name": "Long Content",
+        "description": "Long names and many entries take a second row. Nothing leaves the bar, at any width."
       }
     ],
     "block": null,
@@ -49141,7 +51223,7 @@
     "api": [
       {
         "name": "CTASection",
-        "extends": [],
+        "extends": ["Omit<HTMLAttributes<HTMLElement>, \"title\" | \"children\">"],
         "props": [
           {
             "name": "title",
@@ -49163,11 +51245,6 @@
             "optional": true,
             "type": "boolean",
             "description": "Reveal the band on mount. Motion-gated. Defaults to true."
-          },
-          {
-            "name": "className",
-            "optional": true,
-            "type": "string"
           }
         ],
         "variants": null,
@@ -49228,7 +51305,7 @@
     "api": [
       {
         "name": "FeatureGrid",
-        "extends": [],
+        "extends": ["Omit<HTMLAttributes<HTMLDivElement>, \"children\">"],
         "props": [
           {
             "name": "features",
@@ -49251,11 +51328,6 @@
             "optional": true,
             "type": "boolean",
             "description": "Stagger the cells in on mount. Motion-gated. Defaults to true."
-          },
-          {
-            "name": "className",
-            "optional": true,
-            "type": "string"
           }
         ],
         "variants": null,
@@ -49421,7 +51493,7 @@
     "api": [
       {
         "name": "Hero",
-        "extends": [],
+        "extends": ["Omit<HTMLAttributes<HTMLElement>, \"title\" | \"children\">"],
         "props": [
           {
             "name": "eyebrow",
@@ -49456,11 +51528,6 @@
             "optional": true,
             "type": "boolean",
             "description": "Reveal the text stack (and split media) on mount. Motion-gated. Defaults to true."
-          },
-          {
-            "name": "className",
-            "optional": true,
-            "type": "string"
           }
         ],
         "variants": null,
@@ -49593,14 +51660,14 @@
     "importFrom": "@elabs-ai/components-marketing",
     "docsId": "marketing-statsband--docs",
     "file": "packages/marketing/src/stats-band/stats-band.stories.tsx",
-    "summary": "Horizontal band of headline numbers.",
+    "summary": "Band of headline numbers: one column on a phone, four from the sm breakpoint.",
     "question": "",
     "about": "",
     "intent": null,
     "api": [
       {
         "name": "StatsBand",
-        "extends": [],
+        "extends": ["Omit<HTMLAttributes<HTMLDivElement>, \"children\">"],
         "props": [
           {
             "name": "stats",
@@ -49612,11 +51679,6 @@
             "optional": true,
             "type": "boolean",
             "description": "Stagger the stat blocks in on mount. Motion-gated. Defaults to true."
-          },
-          {
-            "name": "className",
-            "optional": true,
-            "type": "string"
           }
         ],
         "variants": null,
@@ -50168,6 +52230,11 @@
         "id": "navigation-navnotifications--custom-trigger-class",
         "name": "Custom Trigger Class",
         "description": "`className` styles the component ROOT — the bell trigger — and merges LAST, so a caller-supplied radius replaces the shipped `rounded-full`."
+      },
+      {
+        "id": "navigation-navnotifications--menu-open",
+        "name": "Menu Open",
+        "description": "The open list. Ends open, so the axe run after the play checks the entries."
       }
     ],
     "block": null,
@@ -51071,6 +53138,11 @@
         "id": "overlays-contextmenu--keyboard-focus-indicator",
         "name": "Keyboard focus",
         "description": "Locks WCAG 1.4.11 keyboard-focus contrast (#308): a menu item's `focus:bg-accent` fill alone is not a visible indicator (~1.17–1.40:1 against `--popover`). Moving focus with the keyboard must additionally paint a compound ring (`focus-ring-inset`): a real `boxShadow` layer, or a non-zero, non-`none` `outline`."
+      },
+      {
+        "id": "overlays-contextmenu--open-with-every-part",
+        "name": "Open, every part",
+        "description": "Every part in one menu, with the submenu open. Ends open, so the axe run after the play checks the contents."
       }
     ],
     "block": null,
@@ -51402,6 +53474,11 @@
         "id": "overlays-dropdownmenu--keyboard-focus-indicator",
         "name": "Keyboard focus",
         "description": "Locks WCAG 1.4.11 keyboard-focus contrast (#308): a menu item's `focus:bg-accent` fill alone measures ~1.17–1.40:1 against `--popover` in both themes — not a visible indicator. Moving focus with the keyboard must additionally paint a compound ring (`focus-ring-inset`): a real `boxShadow` layer, or a non-zero, non-`none` `outline`."
+      },
+      {
+        "id": "overlays-dropdownmenu--open-with-every-part",
+        "name": "Open, every part",
+        "description": "Every part in one menu, with the submenu open. Ends open, so the axe run after the play checks the contents."
       }
     ],
     "block": null,
@@ -58683,8 +60760,7 @@
       "dependencies": [
         "@elabs-ai/components-icons",
         "@elabs-ai/components-tokens",
-        "@elabs-ai/components-ui",
-        "lucide-react"
+        "@elabs-ai/components-ui"
       ],
       "registryDependencies": []
     },
@@ -62714,6 +64790,18 @@
             "description": "@default \"TB\""
           },
           {
+            "name": "syncViewports",
+            "optional": true,
+            "type": "boolean",
+            "description": "Side by side, panning or zooming one map moves the other the same way; \"Fit view\" fits each map to its own content. No effect on a superimposed comparison. @default true"
+          },
+          {
+            "name": "layoutEngine",
+            "optional": true,
+            "type": "ProcessMapProps[\"layoutEngine\"]",
+            "description": "Forwarded to every map. `\"elk\"` keeps room for the label pills, so none sits on an activity or on another pill; it needs the optional peer elkjs. @default \"dagre\""
+          },
+          {
             "name": "loading",
             "optional": true,
             "type": "boolean",
@@ -62734,17 +64822,27 @@
       {
         "id": "process-processcompare--side-by-side",
         "name": "Side By Side",
-        "description": "Two independent panes, one shared abstraction slider above both."
+        "description": "Two maps that pan and zoom together, one shared abstraction slider above both."
       },
       {
         "id": "process-processcompare--superimposed",
         "name": "Superimposed",
-        "description": "One map over the union of both graphs, with the diff legend and diff-labelled titles."
+        "description": "One map over both runs. Every activity and transition is marked as common, only before or only after, and what both runs have prints its change."
+      },
+      {
+        "id": "process-processcompare--superimposed-default-layout",
+        "name": "Superimposed Default Layout",
+        "description": "The default layout on a discovered log. It reserves no room for labels, so one may reach over the edge of a card; it then lies on top, and its state mark and number stay readable."
+      },
+      {
+        "id": "process-processcompare--narrow-panel",
+        "name": "Narrow Panel",
+        "description": "The same pair in a narrow panel on a wide screen: the two maps stack."
       },
       {
         "id": "process-processcompare--before-after",
         "name": "Before After",
-        "description": "The named use case: a \"Before\"/\"After\" pair from the same process, toggled into the accessible table twin, which both sides always share (RM-064's own contract — the same numbers the canvas draws, never a second source of truth)."
+        "description": "The same pair side by side. The table view switches both sides at once."
       },
       {
         "id": "process-processcompare--no-overlap",
@@ -63147,6 +65245,12 @@
             "description": "A replay result (RM-061's `tokenReplay`) to overlay (RM-062). When given, every node and edge carries `data-conformance=\"both\" | \"logOnly\" | \"modelOnly\"` — additive to `data-selection` — painted as a status tone PLUS a glyph and a line style, with the state's word in the accessible name and a Conformance column in the table twin. Omit for today's map, unchanged. Usually reached through `ConformanceOverlay`."
           },
           {
+            "name": "comparison",
+            "optional": true,
+            "type": "ProcessMapComparison",
+            "description": "A comparison of two graphs to mark on the map (RM-064), where `graph` is their union. Every node and edge it names carries `data-diff-state=\"common\" | \"aOnly\" | \"bOnly\"`: a glyph plus an outline (nodes) or a line body (edges), the state's words and the change in the accessible name, and two columns in the table twin. Takes precedence over `conformance`. Usually reached through `ProcessCompare`. Omit for the map unchanged. Ignored with `objectCentric`, which draws one line per object type."
+          },
+          {
             "name": "objectCentric",
             "optional": true,
             "type": "ObjectCentricGraph",
@@ -63186,7 +65290,7 @@
             "name": "layoutEngine",
             "optional": true,
             "type": "\"dagre\" | \"elk\"",
-            "description": "The layout engine. `\"elk\"` lays the map out with `@elabs-ai/components-flow`'s `layoutFlowElk` and draws its orthogonal edge routes — elkjs, an optional peer, loaded lazily on first use; when it is not installed the map falls back to dagre with a development-only warning. An object-centric map takes the positions but keeps its curves. @default \"dagre\""
+            "description": "The layout engine. `\"elk\"` lays the map out with `@elabs-ai/components-flow`'s `layoutFlowElk` and draws its orthogonal edge routes — elkjs, an optional peer, loaded lazily on first use; when it is not installed the map falls back to dagre with a development-only warning. An object-centric map gets one route, and room for one count, per object type. @default \"dagre\""
           }
         ],
         "variants": null,

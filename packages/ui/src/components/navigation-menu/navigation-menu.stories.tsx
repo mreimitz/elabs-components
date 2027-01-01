@@ -80,8 +80,18 @@ export const Default: Story = {
       </NavigationMenuList>
     </NavigationMenu>
   ),
+  // While a panel is open Radix renders a focusable `aria-hidden` span after the
+  // trigger that only forwards Tab into the panel. Leave out that one node; the
+  // trigger and the open panel are checked in full.
+  parameters: {
+    a11y: {
+      context: {
+        exclude: '[data-slot="navigation-menu"] button + [aria-hidden="true"][tabindex="0"]',
+      },
+    },
+  },
   // Clicks the "Products" trigger, confirms the dropdown content appears in the
-  // viewport (NavigationMenu renders inline, not portalled), then presses Escape.
+  // viewport (NavigationMenu renders inline, not portalled), presses Escape, then reopens it.
   play: async ({ canvas, userEvent }) => {
     const trigger = canvas.getByRole("button", { name: /products/i });
     await userEvent.click(trigger);
@@ -112,6 +122,11 @@ export const Default: Story = {
     // `open` value in NavigationMenuTrigger's render), so this dominates the
     // axe scan that runs immediately after play() resolves.
     await waitFor(() => expect(trigger).toHaveAttribute("aria-expanded", "false"));
+    // Reopen and stay open, so the axe run after the play checks the panel. By hover:
+    // so soon after closing, the pointer alone opens it and a click would toggle it shut.
+    await userEvent.hover(trigger);
+    await waitFor(() => expect(trigger).toHaveAttribute("aria-expanded", "true"));
+    await waitFor(() => expect(canvas.getByText("Analytics")).toBeVisible());
   },
 };
 

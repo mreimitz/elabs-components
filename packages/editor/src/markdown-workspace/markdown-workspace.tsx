@@ -49,12 +49,8 @@ import {
 } from "../lib/editor-content-access";
 import { parseFrontmatter } from "../lib/markdown/frontmatter";
 import { mergeNormalizedEdit } from "../lib/markdown/merge";
-import {
-  MarkdownEditor,
-  type DirectiveViews,
-  type EmbedAssetFn,
-  type MarkdownEditorHandle,
-} from "../markdown-editor";
+import { MarkdownEditor, type DirectiveViews, type EmbedAssetFn } from "../markdown-editor";
+import type { MarkdownEditorSessionHandle } from "../markdown-editor/markdown-editor";
 import { parseMarkdownOutline } from "../markdown-outline";
 import { BRAND_SLASH_COMMANDS, type SlashCommand } from "../markdown-editor/slash";
 // MonacoSlashMenu + parseShortcut are imported from their files (NOT the slash
@@ -117,12 +113,35 @@ export interface MarkdownWorkspaceHandle extends EditorContentAccess {
   getElement(): HTMLDivElement | null;
 }
 
+/**
+ * What the iteration dialogs need on top of the public handle. Internal: not
+ * re-exported from `./index`.
+ */
+export interface MarkdownWorkspaceSessionHandle extends MarkdownWorkspaceHandle {
+  /** Send a WYSIWYG edit `onChange` has not seen yet, and return the newest text. */
+  flush(): string;
+}
+
 export interface MarkdownWorkspaceProps extends Omit<
   HTMLAttributes<HTMLDivElement>,
   "onChange" | "defaultValue"
 > {
+  /**
+   * The markdown, controlled. A value that is not an echo of `onChange` is loaded
+   * into the WYSIWYG editor. Text typed right before is sent to `onChange` first,
+   * so a host that stores every `onChange` ends up with the typed text.
+   *
+   * To show another file, change `value` and `onChange` in the same render. Two
+   * files with the same text look like no change at all: give the workspace a
+   * `key` per file if that can happen. A `key` also starts a fresh undo history.
+   */
   value?: string;
   defaultValue?: string;
+  /**
+   * Called with the whole markdown after an edit. The WYSIWYG editor reports an
+   * edit up to 200 ms late; if `value` changes before that, the edit goes to the
+   * `onChange` that was passed along with the old `value`, so it reaches its file.
+   */
   onChange?: (markdown: string) => void;
   mode?: MarkdownWorkspaceMode;
   defaultMode?: MarkdownWorkspaceMode;
@@ -468,51 +487,57 @@ export const MarkdownWorkspace = forwardRef<MarkdownWorkspaceHandle, MarkdownWor
     /* ------------------ lossless WYSIWYG editing (WI-1) ------------------ */
     // Milkdown re-serializes the WHOLE document on every edit, normalizing
     // formatting the user never touched — a one-line edit became a whole-file
-    // diff. Capture the editor's pre-edit serialization as a BASELINE and
-    // merge each emission back onto the byte-exact original: unedited blocks
-    // keep their original bytes.
-    const wysiwygRef = useRef<MarkdownEditorHandle | null>(null);
-    const wysiwygBase = useRef<{ original: string; baseline: string | null } | null>(null);
+    // diff. The editor records the document it loaded and its own spelling of it
+    // before it accepts edits; each emission is merged back onto the byte-exact
+    // original, so unedited blocks keep their original bytes.
+    const wysiwygRef = useRef<MarkdownEditorSessionHandle | null>(null);
+    /** Values sent out but not yet seen coming back as `value`. */
+    const unechoed = useRef<string[]>([]);
+    /** The value the host already has from us, or gave us. */
+    const lastKnown = useRef(markdown);
 
-    useEffect(() => {
-      if (activeMode !== "wysiwyg") {
-        wysiwygBase.current = null;
-        return;
-      }
-      // Capture at mode entry; the editor is uncontrolled while in wysiwyg,
-      // so the workspace buffer is the only writer.
-      const original = markdown;
-      wysiwygBase.current = { original, baseline: null };
-      const poll = setInterval(() => {
-        const base = wysiwygBase.current;
-        if (!base || base.baseline !== null) {
-          clearInterval(poll);
-          return;
-        }
-        const s = wysiwygRef.current?.serialized();
-        if (s != null) {
-          base.baseline = s;
-          clearInterval(poll);
-        }
-      }, 50);
-      const stop = setTimeout(() => clearInterval(poll), 5000);
-      return () => {
-        clearInterval(poll);
-        clearTimeout(stop);
-      };
-      // eslint-disable-next-line react-hooks/exhaustive-deps -- capture markdown at ENTRY only
-    }, [activeMode]);
+    /** The `onChange` that belongs to the document in the editor. */
+    const documentOnChange = useRef(onChange);
 
     const onWysiwygChange = (emitted: string) => {
-      const base = wysiwygBase.current;
-      // Baseline captured before the first keystroke → merge; otherwise fall
-      // back to the raw emission (rare boot race — old behavior, never worse).
-      const next =
-        base && base.baseline !== null
-          ? mergeNormalizedEdit(base.original, base.baseline, emitted)
-          : emitted;
-      setMarkdown(next);
+      const loaded = wysiwygRef.current?.loaded();
+      const next = loaded
+        ? mergeNormalizedEdit(loaded.source, loaded.serialized, emitted, loaded.unloaded)
+        : emitted;
+      if (next === lastKnown.current) return; // e.g. a replaced document coming back
+      lastKnown.current = next;
+      unechoed.current = [...unechoed.current, next].slice(-20);
+      if (!isControlled) setInternalValue(next);
+      documentOnChange.current?.(next);
     };
+
+    // The editor is uncontrolled, so a document replaced from outside has to be
+    // loaded; otherwise the next edit would write the old one back.
+    const seenMarkdown = useRef(markdown);
+    useEffect(() => {
+      const changed = seenMarkdown.current !== markdown;
+      seenMarkdown.current = markdown;
+      if (activeMode !== "wysiwyg") {
+        unechoed.current = [];
+        lastKnown.current = markdown;
+        return;
+      }
+      if (!changed) return;
+      const echo = unechoed.current.indexOf(markdown);
+      unechoed.current = unechoed.current.slice(echo + 1);
+      if (echo >= 0) return;
+      // Reports an edit that is still pending first; if the host answers with it,
+      // that is a new value and gets loaded in turn.
+      wysiwygRef.current?.load(markdown);
+      unechoed.current = [];
+      lastKnown.current = markdown;
+    }, [activeMode, markdown]);
+
+    // Must stay below the effect above: loading another file first reports the
+    // edit still pending in the previous one, which is not the new file's text.
+    useEffect(() => {
+      documentOnChange.current = onChange;
+    }, [onChange]);
 
     /* ---------------- focus writing (Ulysses Phase A, wysiwyg) ---------------- */
     // Typewriter scrolling + paragraph focus, driven from OUTSIDE the engine:
@@ -572,7 +597,7 @@ export const MarkdownWorkspace = forwardRef<MarkdownWorkspaceHandle, MarkdownWor
     // The root <div> gets rootRef; getElement() returns rootRef.current.
     const rootRef = useRef<HTMLDivElement | null>(null);
 
-    useImperativeHandle(
+    useImperativeHandle<MarkdownWorkspaceHandle, MarkdownWorkspaceSessionHandle>(
       ref,
       () => {
         const revealLine = (n: number, opts?: { center?: boolean }) => {
@@ -622,6 +647,10 @@ export const MarkdownWorkspace = forwardRef<MarkdownWorkspaceHandle, MarkdownWor
           scrollToHeading,
           getEditor: () => monaco,
           getElement: () => rootRef.current,
+          flush: () => {
+            wysiwygRef.current?.reportPendingEdit();
+            return lastKnown.current;
+          },
 
           // EditorContentAccess — read/write delegate to the active engine at call
           // time (the AI acts after mount, so a call-time snapshot is correct here).
@@ -770,7 +799,8 @@ export const MarkdownWorkspace = forwardRef<MarkdownWorkspaceHandle, MarkdownWor
               {/* UNCONTROLLED while in wysiwyg: feeding the merged buffer back
                   would replaceAll on every keystroke (cursor loss + echo
                   loops). The buffer receives merged text via onWysiwygChange;
-                  mode switches remount the editor from the buffer. */}
+                  mode switches remount the editor from the buffer, and only a
+                  document replaced from outside is loaded into it. */}
               <MarkdownEditor
                 ref={wysiwygRef}
                 defaultValue={markdown}

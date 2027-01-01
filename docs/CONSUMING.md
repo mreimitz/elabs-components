@@ -166,7 +166,32 @@ Four entry points are deliberately **server-safe** and carry no directive, so
 they stay callable from a server component or a plain Node script:
 `…-ui/lib/cn`, `…-ui/definition` (the React-free component-definition base),
 `…-editor/markdown/parse`, and `…-editor/markdown/frontmatter`.
-`…-icons` and `…-marketing` are server-renderable in full.
+`…-icons` is server-renderable in full.
+
+`…-marketing` renders to HTML on a server too, but it carries no directive and one of its parts,
+`LogoStrip`, uses hooks. So in a server component import the package through a file of your own
+that starts with `"use client"`.
+
+#### Pages written as HTML ahead of time
+
+`@elabs-ai/components-ai/a2ui/static` turns a stored page (the `site-safe` profile) into an HTML
+document: `renderSurfaceToHtml(page, options)`. Call it in plain Node, such as a build script or a
+worker. Like the rest of `…-ai` it carries `"use client"`, so nothing in a server component graph can
+call it, and that includes the route handlers of the Next.js App Router. In such an app, render
+`<A2uiSurface>` in a client file instead: it is in the server's HTML as well.
+
+- Bundle your script first. Some modules of `…-ui` import a `.css` file, and a dependency of
+  `…-charts` has imports that Node itself cannot resolve:
+
+  ```sh
+  esbuild build.ts --bundle --platform=node --loader:.css=empty --outfile=build.cjs && node build.cjs
+  ```
+
+- The stylesheet is yours: compile it as above, with an `@source` line for each package on the page,
+  and pass its address in `stylesheets`.
+- Dates in charts use the time zone of the process. Set `TZ` if builds run on different machines.
+
+The options and what comes back are in Storybook under _Generative UI (A2UI)_, “A page as static HTML”.
 
 ## 5. App root — ThemeProvider
 
@@ -250,6 +275,30 @@ expect(missing).toEqual([]);
 
 A theme missing a token silently falls back to the neutral `:root` base, which
 usually looks _almost_ right — which is why this is worth one test.
+
+#### One region with its own theme
+
+Point a second provider at an element to theme only that region. Mount it once the
+element exists, and give it its own storage keys (or `null`) so it does not overwrite
+the saved theme of the page:
+
+```tsx
+const [region, setRegion] = useState<HTMLDivElement | null>(null);
+
+<div ref={setRegion} className="bg-background text-foreground">
+  {region && (
+    <ThemeProvider attributeTarget={region} defaultTheme="dark" storageKey={null}>
+      <Preview />
+    </ThemeProvider>
+  )}
+</div>;
+```
+
+Dialogs, sheets, menus, selects, popovers and tooltips opened in the region render on
+`<body>`, so the region cannot clip them, and keep the region's theme, density,
+decoration, `tokenOverrides` and `LocaleProvider` direction. If you portal content
+yourself, spread `useThemeScope()` on its root element. A plain `data-theme` attribute
+without a provider is not seen by overlays: pass `data-theme` to the overlay content.
 
 #### Ready-made theme families (`themes/` in the repo)
 

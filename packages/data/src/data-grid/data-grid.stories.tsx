@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, waitFor, within } from "storybook/test";
 import type { ColumnDef } from "../data-table/tanstack";
 import { createSelectionColumn } from "../data-table/data-table";
 import { applyCellChanges } from "../data-table/grid/edit-model";
@@ -137,6 +138,38 @@ export const Default: Story = {
   args: { columns, data: trades, caption: "Trades", getRowId: (row: Trade) => row.id },
 };
 
+/** The column menu (Alt+↓ on a header). Ends open, so the axe run checks the menu. */
+export const ColumnMenuOpen: Story = {
+  args: Default.args,
+  // The modal menu hides the page behind it from assistive tech but leaves its
+  // controls focusable, which axe reports although Radix keeps focus in the menu.
+  // Leave out that hidden page only; the open menu is checked in full.
+  parameters: { a11y: { context: { exclude: '[data-aria-hidden="true"]' } } },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    canvas.getByRole("columnheader", { name: /desk/i }).focus();
+    await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    const body = within(canvasElement.ownerDocument.body);
+    const menu = await body.findByRole("menu");
+    await waitFor(() => expect(within(menu).getAllByRole("menuitem")[0]).toBeVisible());
+  },
+};
+
+/** The right-click menu on a cell. Ends open, so the axe run checks the menu. */
+export const CellMenuOpen: Story = {
+  args: Default.args,
+  // The modal menu hides the page behind it from assistive tech but leaves its
+  // controls focusable, which axe reports although Radix keeps focus in the menu.
+  // Leave out that hidden page only; the open menu is checked in full.
+  parameters: { a11y: { context: { exclude: '[data-aria-hidden="true"]' } } },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const cell = canvas.getByText("T-00002");
+    await userEvent.pointer({ target: cell, keys: "[MouseRight]" });
+    const body = within(canvasElement.ownerDocument.body);
+    const menu = await body.findByRole("menu");
+    await waitFor(() => expect(within(menu).getAllByRole("menuitem")[0]).toBeVisible());
+  },
+};
+
 /** 20,000 rows, virtualized: arrow keys and Page Up / Down scroll the focused cell into view. */
 export const Virtualized: Story = {
   args: {
@@ -174,7 +207,8 @@ export const PinnedColumns: Story = {
  * with counts (Desk, Side, Trader), number conditions (Quantity … P&L), dates
  * with relative ranges (Trade date) and yes / no (Settled). The floating row
  * under the headers filters as you type — try `>5000` in Quantity or `-1000..0`
- * in P&L. Active filters show as chips above the grid.
+ * in P&L. Active filters show as chips above the grid. Ends with the Desk filter
+ * open, so the axe run after the play checks the panel.
  */
 export const Filtering: Story = {
   args: {
@@ -186,6 +220,12 @@ export const Filtering: Story = {
     initialView: {
       columnFilters: [{ id: "desk", value: { type: "set", values: ["FX", "Rates"] } }],
     },
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Filter Desk, active" }));
+    const body = within(canvasElement.ownerDocument.body);
+    const panel = await body.findByRole("dialog", { name: "Filter Desk" });
+    await waitFor(() => expect(within(panel).getByText("Credit")).toBeVisible());
   },
 };
 

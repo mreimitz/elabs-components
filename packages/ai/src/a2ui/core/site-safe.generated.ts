@@ -5,8 +5,66 @@ import type { A2uiProfile } from "./spec";
 
 export const SITE_SAFE_PROFILE: A2uiProfile = {
   profile: "site-safe",
-  profileVersion: "1.0.0",
+  profileVersion: "1.1.0",
   components: {
+    Alert: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary:
+        "A callout: a short note that stands out from the text, with an icon and a colour for its tone.",
+      rendering: "server",
+      props: {
+        title: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 120,
+          description: "A few words that say what the note is about. Not a heading of the page.",
+        },
+        variant: {
+          type: "string",
+          enum: ["info", "success", "warning", "destructive"],
+          default: "info",
+          description:
+            'The tone. "destructive" is for what can cost the reader data, money or access.',
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: true,
+      parents: ["Page", "Section", "Grid", "Stack"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Point out one thing a reader must not miss: a condition, a deadline, a risk.",
+        avoid: [
+          "Several callouts in a row",
+          "A callout as decoration, or for the main message of a section",
+        ],
+        rules: [
+          "Give it a `title`, a RichText, or both.",
+          'Pick the `variant` by meaning. A reader gets it from the icon and its name too, so do not write "Warning:" in the title.',
+        ],
+        example: {
+          type: "Alert",
+          props: {
+            variant: "warning",
+            title: "Prices change on 1 March",
+          },
+          children: [
+            {
+              type: "RichText",
+              props: {
+                subset: "site-markdown-1",
+                text: "Plans that start before then keep their price for a year.",
+              },
+            },
+          ],
+        },
+      },
+      childTypes: ["RichText", "SiteLink"],
+    },
     AssetFrame: {
       status: "approved",
       phase: "mvp",
@@ -56,7 +114,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
         },
       },
       children: true,
-      parents: ["Page"],
+      parents: ["Page", "Section", "Grid", "Stack", "Card", "Hero"],
       idMaxLength: 128,
       events: {},
       guidance: {
@@ -65,8 +123,49 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
           "A caption that names an asset the reader may not see",
           "A frame around plain text",
         ],
+        rules: [
+          "Put one asset in a frame: the caption, source and date speak for all of its content.",
+          "The caption shows in every state, also when the reader may not see the asset.",
+          "Leave `alt` out around an `AutoChart`: it turns the content into one image and hides the chart's own text from a screen reader.",
+        ],
+        example: {
+          type: "AssetFrame",
+          props: {
+            caption: "Users by plan",
+            state: "ready",
+            source: "Product analytics",
+          },
+          children: [
+            {
+              type: "AutoChart",
+              props: {
+                spec: {
+                  type: "bar",
+                  data: [
+                    {
+                      plan: "Free",
+                      users: 120,
+                    },
+                    {
+                      plan: "Team",
+                      users: 340,
+                    },
+                  ],
+                  x: "plan",
+                  series: [
+                    {
+                      key: "users",
+                      label: "Users",
+                    },
+                  ],
+                  altText: "Team has 340 users, Free has 120.",
+                },
+              },
+            },
+          ],
+        },
       },
-      childTypes: ["AutoChart"],
+      childTypes: ["AutoChart", "Image"],
     },
     AutoChart: {
       status: "approved",
@@ -195,6 +294,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                 "heatmap",
                 "histogram",
                 "line",
+                "parallel",
                 "pie",
                 "radar",
                 "scatter",
@@ -251,6 +351,30 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                       },
                       label: {
                         type: "text",
+                      },
+                      tone: {
+                        type: "string",
+                        enum: [
+                          "negative",
+                          "neutral",
+                          "positive",
+                          "series-1",
+                          "series-10",
+                          "series-11",
+                          "series-12",
+                          "series-2",
+                          "series-3",
+                          "series-4",
+                          "series-5",
+                          "series-6",
+                          "series-7",
+                          "series-8",
+                          "series-9",
+                        ],
+                      },
+                      fillStyle: {
+                        type: "string",
+                        enum: ["hatch", "solid"],
                       },
                       axis: {
                         type: "string",
@@ -852,8 +976,104 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
               },
             },
             dateFormat: {
-              type: "string",
-              enum: ["day", "hour", "minute", "month", "weekday", "year", "yearShort"],
+              type: "any",
+              anyOf: [
+                {
+                  type: "string",
+                  enum: ["day", "hour", "minute", "month", "weekday", "year", "yearShort"],
+                },
+                {
+                  type: "object",
+                  properties: {
+                    localeMatcher: {
+                      type: "string",
+                      enum: ["best fit", "lookup"],
+                    },
+                    weekday: {
+                      type: "string",
+                      enum: ["long", "narrow", "short"],
+                    },
+                    era: {
+                      type: "string",
+                      enum: ["long", "narrow", "short"],
+                    },
+                    year: {
+                      type: "string",
+                      enum: ["2-digit", "numeric"],
+                    },
+                    month: {
+                      type: "string",
+                      enum: ["2-digit", "long", "narrow", "numeric", "short"],
+                    },
+                    day: {
+                      type: "string",
+                      enum: ["2-digit", "numeric"],
+                    },
+                    hour: {
+                      type: "string",
+                      enum: ["2-digit", "numeric"],
+                    },
+                    minute: {
+                      type: "string",
+                      enum: ["2-digit", "numeric"],
+                    },
+                    second: {
+                      type: "string",
+                      enum: ["2-digit", "numeric"],
+                    },
+                    timeZoneName: {
+                      type: "string",
+                      enum: [
+                        "long",
+                        "longGeneric",
+                        "longOffset",
+                        "short",
+                        "shortGeneric",
+                        "shortOffset",
+                      ],
+                    },
+                    formatMatcher: {
+                      type: "string",
+                      enum: ["basic", "best fit"],
+                    },
+                    hour12: {
+                      type: "boolean",
+                    },
+                    timeZone: {
+                      type: "text",
+                    },
+                    calendar: {
+                      type: "text",
+                    },
+                    dayPeriod: {
+                      type: "string",
+                      enum: ["long", "narrow", "short"],
+                    },
+                    numberingSystem: {
+                      type: "text",
+                    },
+                    dateStyle: {
+                      type: "string",
+                      enum: ["full", "long", "medium", "short"],
+                    },
+                    timeStyle: {
+                      type: "string",
+                      enum: ["full", "long", "medium", "short"],
+                    },
+                    hourCycle: {
+                      type: "string",
+                      enum: ["h11", "h12", "h23", "h24"],
+                    },
+                    fractionalSecondDigits: {
+                      type: "number",
+                      enum: [1, 2, 3],
+                    },
+                  },
+                },
+              ],
+            },
+            locale: {
+              type: "text",
             },
             fields: {
               type: "object",
@@ -1161,6 +1381,27 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                     },
                   },
                   requiredProperties: ["show"],
+                },
+                steps: {
+                  type: "object",
+                  properties: {
+                    totals: {
+                      type: "string",
+                      enum: ["all", "totalsOnly"],
+                    },
+                    differences: {
+                      type: "string",
+                      enum: ["absolute", "none", "percent"],
+                    },
+                    placement: {
+                      type: "string",
+                      enum: ["inside", "outside"],
+                    },
+                    matchColor: {
+                      type: "boolean",
+                    },
+                  },
+                  requiredProperties: ["totals"],
                 },
                 comparison: {
                   type: "string",
@@ -2033,6 +2274,123 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
               },
               requiredProperties: ["gestures"],
             },
+            highlight: {
+              type: "object",
+              properties: {
+                series: {
+                  type: "array",
+                  items: {
+                    type: "text",
+                  },
+                },
+                categories: {
+                  type: "array",
+                  items: {
+                    type: "any",
+                    anyOf: [
+                      {
+                        type: "text",
+                      },
+                      {
+                        type: "number",
+                      },
+                    ],
+                  },
+                },
+                rows: {
+                  type: "array",
+                  items: {
+                    type: "any",
+                    anyOf: [
+                      {
+                        type: "text",
+                      },
+                      {
+                        type: "number",
+                      },
+                    ],
+                  },
+                },
+                panels: {
+                  type: "array",
+                  items: {
+                    type: "text",
+                  },
+                },
+              },
+            },
+            fillBetween: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  series: {
+                    type: "text",
+                  },
+                  to: {
+                    type: "any",
+                    anyOf: [
+                      {
+                        type: "number",
+                      },
+                      {
+                        type: "object",
+                        properties: {
+                          series: {
+                            type: "text",
+                          },
+                        },
+                        requiredProperties: ["series"],
+                      },
+                    ],
+                  },
+                  above: {
+                    type: "string",
+                    enum: [
+                      "negative",
+                      "neutral",
+                      "positive",
+                      "series-1",
+                      "series-10",
+                      "series-11",
+                      "series-12",
+                      "series-2",
+                      "series-3",
+                      "series-4",
+                      "series-5",
+                      "series-6",
+                      "series-7",
+                      "series-8",
+                      "series-9",
+                    ],
+                  },
+                  below: {
+                    type: "string",
+                    enum: [
+                      "negative",
+                      "neutral",
+                      "positive",
+                      "series-1",
+                      "series-10",
+                      "series-11",
+                      "series-12",
+                      "series-2",
+                      "series-3",
+                      "series-4",
+                      "series-5",
+                      "series-6",
+                      "series-7",
+                      "series-8",
+                      "series-9",
+                    ],
+                  },
+                  label: {
+                    type: "text",
+                  },
+                },
+                requiredProperties: ["series", "to"],
+              },
+            },
             divergingCenter: {
               type: "text",
             },
@@ -2393,6 +2751,102 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                     },
                   ],
                 },
+                minPanelWidth: {
+                  type: "number",
+                },
+                reverse: {
+                  type: "boolean",
+                },
+                syncHover: {
+                  type: "boolean",
+                },
+                showAt: {
+                  type: "object",
+                  additionalProperties: {
+                    type: "any",
+                    anyOf: [
+                      {
+                        type: "boolean",
+                      },
+                      {
+                        type: "object",
+                        properties: {
+                          base: {
+                            type: "boolean",
+                          },
+                          medium: {
+                            type: "boolean",
+                          },
+                          narrow: {
+                            type: "boolean",
+                          },
+                        },
+                        requiredProperties: ["base"],
+                      },
+                    ],
+                  },
+                },
+                panelTitle: {
+                  type: "object",
+                  properties: {
+                    value: {
+                      type: "string",
+                      enum: ["delta", "deltaPercent", "end", "hovered"],
+                    },
+                    format: {
+                      type: "any",
+                      anyOf: [
+                        {
+                          type: "string",
+                          enum: ["compact", "currency", "number", "percent"],
+                        },
+                        {
+                          type: "object",
+                          properties: {
+                            style: {
+                              type: "string",
+                              enum: ["currency", "number", "percent"],
+                            },
+                            decimals: {
+                              type: "number",
+                            },
+                            optionalDecimals: {
+                              type: "boolean",
+                            },
+                            abbreviate: {
+                              type: "any",
+                              anyOf: [
+                                {
+                                  type: "string",
+                                  enum: ["auto"],
+                                },
+                                {
+                                  type: "boolean",
+                                },
+                              ],
+                            },
+                            sign: {
+                              type: "string",
+                              enum: ["always", "auto", "parens"],
+                            },
+                            prefix: {
+                              type: "text",
+                            },
+                            suffix: {
+                              type: "text",
+                            },
+                            grouping: {
+                              type: "boolean",
+                            },
+                            currency: {
+                              type: "text",
+                            },
+                          },
+                        },
+                      ],
+                    },
+                  },
+                },
               },
               requiredProperties: ["by"],
             },
@@ -2402,6 +2856,135 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
             },
             zoomToDifferences: {
               type: "boolean",
+            },
+            kindKey: {
+              type: "text",
+            },
+            stepTones: {
+              type: "object",
+              properties: {
+                increase: {
+                  type: "string",
+                  enum: [
+                    "negative",
+                    "neutral",
+                    "positive",
+                    "series-1",
+                    "series-10",
+                    "series-11",
+                    "series-12",
+                    "series-2",
+                    "series-3",
+                    "series-4",
+                    "series-5",
+                    "series-6",
+                    "series-7",
+                    "series-8",
+                    "series-9",
+                  ],
+                },
+                decrease: {
+                  type: "string",
+                  enum: [
+                    "negative",
+                    "neutral",
+                    "positive",
+                    "series-1",
+                    "series-10",
+                    "series-11",
+                    "series-12",
+                    "series-2",
+                    "series-3",
+                    "series-4",
+                    "series-5",
+                    "series-6",
+                    "series-7",
+                    "series-8",
+                    "series-9",
+                  ],
+                },
+                total: {
+                  type: "string",
+                  enum: [
+                    "negative",
+                    "neutral",
+                    "positive",
+                    "series-1",
+                    "series-10",
+                    "series-11",
+                    "series-12",
+                    "series-2",
+                    "series-3",
+                    "series-4",
+                    "series-5",
+                    "series-6",
+                    "series-7",
+                    "series-8",
+                    "series-9",
+                  ],
+                },
+              },
+            },
+            connectors: {
+              type: "any",
+              anyOf: [
+                {
+                  type: "string",
+                  enum: ["thick", "thin"],
+                },
+                {
+                  type: "boolean",
+                },
+              ],
+            },
+            start: {
+              type: "object",
+              properties: {
+                show: {
+                  type: "boolean",
+                },
+                label: {
+                  type: "text",
+                },
+              },
+            },
+            end: {
+              type: "object",
+              properties: {
+                show: {
+                  type: "boolean",
+                },
+                label: {
+                  type: "text",
+                },
+              },
+            },
+            callouts: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  label: {
+                    type: "text",
+                  },
+                  note: {
+                    type: "text",
+                  },
+                },
+                requiredProperties: ["label", "note"],
+              },
+            },
+            xOrder: {
+              type: "array",
+              items: {
+                type: "text",
+              },
+            },
+            yOrder: {
+              type: "array",
+              items: {
+                type: "text",
+              },
             },
             scrollbar: {
               type: "string",
@@ -2515,8 +3098,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
               type: "any",
               anyOf: [
                 {
-                  type: "string",
-                  enum: ["us-states", "world"],
+                  type: "text",
                 },
                 {
                   type: "object",
@@ -3472,7 +4054,7 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                   type: "text",
                 },
               },
-              requiredProperties: ["row", "feature"],
+              requiredProperties: ["row"],
             },
           },
         },
@@ -3532,12 +4114,622 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       commonProps: false,
       slots: {},
       children: false,
-      parents: ["Page", "AssetFrame"],
+      parents: ["Page", "Section", "AssetFrame", "Grid", "Stack", "Card"],
       idMaxLength: 128,
       events: {},
       guidance: {
         use: "Show a comparison or a trend, with inline data or a `binding` to a table.",
         avoid: ["A single figure", "A chart without `altText` or a title"],
+        rules: [
+          "Put the rows in `spec.data` or name a table in `binding`, never both on one chart.",
+          "`x` and `series` name fields of the rows, spelled as they are there.",
+          "Without rows or without `series` the reader sees an empty state; only a treemap with a `hierarchy` needs neither.",
+          "`title` is drawn above the chart. `altText` says what the chart shows, for a screen reader.",
+          "`notes`, `byline` and `source` are not drawn on a page: name the source on an `AssetFrame` around the chart.",
+        ],
+        example: {
+          type: "AutoChart",
+          props: {
+            spec: {
+              type: "bar",
+              data: [
+                {
+                  plan: "Free",
+                  users: 120,
+                },
+                {
+                  plan: "Team",
+                  users: 340,
+                },
+              ],
+              x: "plan",
+              series: [
+                {
+                  key: "users",
+                  label: "Users",
+                },
+              ],
+              title: "Users by plan",
+            },
+          },
+        },
+      },
+    },
+    Card: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary: "A raised box around one subject, usually one of several in a Grid.",
+      rendering: "server",
+      props: {
+        description: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 300,
+          description: "One or two quiet sentences under the title.",
+        },
+        level: {
+          enum: [2, 3, 4, 5, 6],
+          default: 3,
+          description:
+            "The level of the `title` in the outline of the page. It does not change how it looks.",
+          type: "number",
+        },
+        title: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 120,
+          description: "The heading of the card.",
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: true,
+      parents: ["Section", "Grid", "Stack"],
+      headings: [
+        {
+          from: "title",
+          level: "level",
+        },
+      ],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Set subjects of equal weight beside each other, such as plans, teams or offers.",
+        avoid: ["A card around a whole section", "A single card where a Section is enough"],
+        rules: [
+          "Cards in one Grid have the same parts in the same order.",
+          "`level` 3 is right in a Section with a `title`; under a level-3 heading it is 4.",
+          "The card itself is no link: end it with a SiteLink that says where it goes.",
+        ],
+        example: {
+          type: "Card",
+          props: {
+            title: "Team",
+            description: "For up to ten people.",
+          },
+          children: [
+            {
+              type: "RichText",
+              props: {
+                subset: "site-markdown-1",
+                text: "Everything in Free, and a shared history.",
+              },
+            },
+            {
+              type: "SiteLink",
+              props: {
+                to: {
+                  page: "team",
+                },
+                label: "About the team plan",
+              },
+            },
+          ],
+        },
+      },
+      childTypes: ["AssetFrame", "AutoChart", "Image", "RichText", "SiteLink", "Text"],
+    },
+    CTASection: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-marketing",
+      summary:
+        "A panel in the theme's primary colour with a heading, a sentence and up to two links: what to do next.",
+      rendering: "server",
+      props: {
+        description: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 500,
+          description: "One or two sentences under the heading.",
+        },
+        title: {
+          type: "text",
+          required: true,
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 160,
+          description: "The heading.",
+        },
+      },
+      commonProps: false,
+      slots: {
+        actions: {
+          accepts: ["SiteLink"],
+          max: 2,
+          description: "Links under the text.",
+        },
+      },
+      children: false,
+      parents: ["Section"],
+      headings: [
+        {
+          from: "title",
+          level: 2,
+        },
+      ],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Close a page with the one thing the reader should do next.",
+        avoid: [
+          "More than one on a page",
+          'A `Section` with a "brand" tone around it',
+          "Invented urgency",
+        ],
+        rules: [
+          "Put it in a `Section` of its own without a `title`: it has its own level-2 heading.",
+          'Make its main link a "secondary" button: a "default" one has the colour of the panel.',
+        ],
+        example: {
+          type: "CTASection",
+          props: {
+            title: "Start with a free month",
+            description: "No card needed.",
+            actions: {
+              type: "SiteLink",
+              props: {
+                to: {
+                  page: "sign-up",
+                },
+                label: "Start free",
+                variant: "secondary",
+              },
+            },
+          },
+        },
+      },
+    },
+    FeatureGrid: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-marketing",
+      summary:
+        "A grid of short points, each with a title, a sentence and an optional icon. One column on a phone.",
+      rendering: "server",
+      props: {
+        columns: {
+          type: "number",
+          enum: [2, 3, 4],
+          description: "The most columns on a wide screen.",
+        },
+        features: {
+          type: "array",
+          required: true,
+          minItems: 1,
+          maxItems: 12,
+          description: "The points, in reading order.",
+          items: {
+            type: "object",
+            properties: {
+              title: {
+                type: "text",
+                pattern:
+                  "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                maxLength: 80,
+              },
+              description: {
+                type: "text",
+                pattern:
+                  "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                maxLength: 300,
+              },
+              icon: {
+                type: "string",
+                enum: [
+                  "bell",
+                  "book-open",
+                  "calendar",
+                  "chart-column",
+                  "check",
+                  "clock",
+                  "cloud",
+                  "code",
+                  "credit-card",
+                  "database",
+                  "file-text",
+                  "globe",
+                  "layers",
+                  "lightbulb",
+                  "lock",
+                  "mail",
+                  "map-pin",
+                  "package",
+                  "search",
+                  "settings",
+                  "shield-check",
+                  "trending-up",
+                  "users",
+                  "zap",
+                ],
+                description: "A decorative icon above the title, by name.",
+              },
+            },
+            requiredProperties: ["title", "description"],
+          },
+        },
+        ruled: {
+          type: "boolean",
+          description: "Draw dashed lines between the points instead of a gap.",
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Section"],
+      headings: [
+        {
+          from: "features[].title",
+          level: 3,
+        },
+      ],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Show two to six parallel points, such as what a product does.",
+        avoid: [
+          "Steps in an order, which a list in a `RichText` shows better",
+          "A point that needs more than two sentences",
+        ],
+        rules: [
+          "Give the `Section` around it a `title`: the titles of the points are level-3 headings below it.",
+          "Pick `columns` so that the last row is full.",
+          "Give every point an icon or none.",
+        ],
+        example: {
+          type: "FeatureGrid",
+          props: {
+            columns: 2,
+            features: [
+              {
+                title: "Hourly forecasts",
+                description: "Every container gets a new arrival time each hour.",
+                icon: "clock",
+              },
+              {
+                title: "Alerts",
+                description: "Your team hears of a delay before the customer does.",
+                icon: "bell",
+              },
+            ],
+          },
+        },
+      },
+    },
+    Grid: {
+      status: "approved",
+      phase: "mvp",
+      builtin: true,
+      source: "builtin",
+      summary: "Blocks side by side in equal columns, and one below the other on a phone.",
+      rendering: "server",
+      props: {
+        columns: {
+          enum: [1, 2, 3, 4],
+          default: 2,
+          description: "The most columns. A narrow screen has one, a tablet two.",
+          type: "number",
+        },
+        gap: {
+          enum: ["sm", "md", "lg"],
+          default: "md",
+          description: "The space between the blocks.",
+          type: "string",
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: true,
+      parents: ["Page", "Section"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Set cards, images or charts beside each other, or text beside a picture.",
+        avoid: [
+          'Three or four columns in a Section of width "prose"',
+          "Columns to move a block to the right",
+        ],
+        rules: [
+          "Each child is one cell. Put a Stack in a cell that needs more than one block.",
+          "Blocks fill the rows in reading order, which is also their order on a phone.",
+          "Use as many columns as there are blocks, or a number that fills every row.",
+        ],
+        example: {
+          type: "Grid",
+          props: {
+            columns: 2,
+            gap: "lg",
+          },
+          children: [
+            {
+              type: "RichText",
+              props: {
+                subset: "site-markdown-1",
+                text: "Forecasts come from the position of the ship.",
+              },
+            },
+            {
+              type: "RichText",
+              props: {
+                subset: "site-markdown-1",
+                text: "They are new **every hour**.",
+              },
+            },
+          ],
+        },
+      },
+      childTypes: ["Alert", "AssetFrame", "AutoChart", "Card", "Image", "RichText", "Stack"],
+    },
+    Heading: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary: "A heading inside a section or between blocks.",
+      rendering: "server",
+      props: {
+        level: {
+          type: "number",
+          description:
+            "Its place in the outline of the page, which also sets its size: one more than the heading it belongs under.",
+          enum: [1, 2, 3, 4, 5, 6],
+          required: true,
+        },
+        text: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          required: true,
+          maxLength: 160,
+          description: "The heading.",
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Page", "Section", "Stack"],
+      headings: [
+        {
+          from: "text",
+          level: "level",
+        },
+      ],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Divide a long section into parts, or name the page with a level-1 heading.",
+        avoid: [
+          "A heading for the start of a section, which has a `title`",
+          "A level picked for its size",
+          "A heading with nothing under it",
+        ],
+        rules: [
+          "The `title` of a Section is level 2, so a heading inside one starts at level 3.",
+          "Use level 1 once, for the name of the page.",
+        ],
+        example: {
+          type: "Heading",
+          props: {
+            text: "What you pay for",
+            level: 2,
+          },
+        },
+      },
+    },
+    Hero: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-marketing",
+      summary:
+        "The opening of a page: the page's main heading, a sentence or two, up to two links and a picture beside them.",
+      rendering: "server",
+      props: {
+        description: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 500,
+          description: "One or two sentences under the heading.",
+        },
+        eyebrow: {
+          type: "text",
+          description: "A few words above the heading.",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 60,
+        },
+        title: {
+          type: "text",
+          required: true,
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 160,
+          description: "The main heading of the page.",
+        },
+      },
+      commonProps: false,
+      slots: {
+        actions: {
+          accepts: ["SiteLink"],
+          max: 2,
+          description: "Links under the text.",
+        },
+        media: {
+          accepts: ["Image", "AssetFrame"],
+          max: 1,
+          description:
+            "Beside the text, and below it on a narrow screen. Without it the text is centred.",
+        },
+      },
+      children: false,
+      parents: ["Page"],
+      headings: [
+        {
+          from: "title",
+          level: 1,
+        },
+      ],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Open a page that presents something, such as the home page.",
+        avoid: [
+          "A second hero on a page",
+          "A hero inside a section",
+          "A headline of general praise",
+        ],
+        rules: [
+          "Put it first on the page. Its title is the page's only level-1 heading.",
+          "Say in the title what the reader gets; leave the details to the sections below.",
+          'Make the main link a "default" button and the other one an "outline" button.',
+          "Put a chart in `media` inside an `AssetFrame`.",
+        ],
+        example: {
+          type: "Hero",
+          props: {
+            title: "Arrival times you can plan with",
+            description: "A forecast for every container, updated each hour.",
+            actions: [
+              {
+                type: "SiteLink",
+                props: {
+                  to: {
+                    page: "sign-up",
+                  },
+                  label: "Start free",
+                  variant: "default",
+                },
+              },
+              {
+                type: "SiteLink",
+                props: {
+                  to: {
+                    page: "pricing",
+                  },
+                  label: "See pricing",
+                  variant: "outline",
+                },
+              },
+            ],
+            media: {
+              type: "Image",
+              props: {
+                src: {
+                  asset: "ws/harbour",
+                },
+                alt: "Containers on a quay",
+                aspectRatio: 1.5,
+              },
+            },
+          },
+        },
+      },
+    },
+    Image: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary:
+        "One image of the site, in a box of a fixed shape that is there before the image loads.",
+      rendering: "server",
+      props: {
+        alt: {
+          type: "text",
+          required: false,
+          description:
+            "What the image shows, for a reader who cannot see it. Leave it out of a decorative image.",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          requiredUnless: "decorative",
+          maxLength: 500,
+        },
+        aspectRatio: {
+          type: "number",
+          description: "Width divided by height of the box, such as 1.5.",
+          required: true,
+          minimum: 0.1,
+          maximum: 10,
+        },
+        decorative: {
+          type: "boolean",
+          default: false,
+          description:
+            "The image says nothing the text does not say. A screen reader skips it, also when it has an `alt`.",
+        },
+        fit: {
+          type: "string",
+          enum: ["contain", "cover"],
+          default: "contain",
+          description:
+            '"contain" shows the whole image in the box. "cover" fills the box and may cut the edges off.',
+        },
+        src: {
+          type: "object",
+          description: "An image of the host application, by its asset id. Never an address.",
+          properties: {
+            asset: {
+              type: "string",
+              pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+              refersTo: "asset",
+            },
+          },
+          requiredProperties: ["asset"],
+          required: true,
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Page", "Section", "AssetFrame", "Grid", "Stack", "Card", "Hero"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Show a photo, a drawing or a screenshot that the site holds.",
+        avoid: [
+          "An image of text",
+          "A picture of a chart where an AutoChart can show the data",
+          'An `alt` that starts with "Image of"',
+        ],
+        rules: [
+          "`src` names an asset of the site. The address of an image somewhere else is refused.",
+          "Say in `alt` what the image shows, or set `decorative` to true when it adds nothing.",
+          "Give `aspectRatio` the shape of the image itself, and the page does not move while it loads.",
+          "Put a caption or a credit on an `AssetFrame` around the image.",
+        ],
+        example: {
+          type: "Image",
+          props: {
+            src: {
+              asset: "ws/team-photo",
+            },
+            alt: "The team at a whiteboard",
+            aspectRatio: 1.5,
+            fit: "cover",
+          },
+        },
       },
     },
     Page: {
@@ -3547,23 +4739,1372 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
       source: "builtin",
       summary: "One page of the site: its blocks, top to bottom.",
       rendering: "server",
-      props: {},
+      props: {
+        description: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 300,
+          description:
+            "One or two sentences on the page, for search results and link previews. Not shown on the page.",
+        },
+        image: {
+          type: "object",
+          description: "The image of a link preview, by its asset id. Not shown on the page.",
+          properties: {
+            asset: {
+              type: "string",
+              pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+              refersTo: "asset",
+            },
+          },
+          requiredProperties: ["asset"],
+        },
+        lang: {
+          type: "string",
+          pattern:
+            "^[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[xX](?:-[A-Za-z0-9]{1,8})+)?$",
+          maxLength: 35,
+          description:
+            'The language of the text, as a BCP 47 tag: "en", "de", "pt-BR". Every page should have one.',
+        },
+        noindex: {
+          type: "boolean",
+          description:
+            "Ask search engines to leave the page out. Without it the host decides; a release that is not public stays out also with false.",
+        },
+      },
       commonProps: false,
       slots: {},
       children: true,
       parents: [],
+      page: true,
       idMaxLength: 128,
       titleMaxLength: 200,
       stamp: {
         profile: "site-safe",
-        profileVersion: "1.0.0",
+        profileVersion: "1.1.0",
       },
       events: {},
       guidance: {
         use: "The root of every stored page.",
         avoid: ["A page inside another page"],
+        rules: [
+          "Give every page a name in the `title` beside `root`, and its language in `lang`.",
+          "Use one level-1 heading, and go down one heading level at a time. The validator warns about a second one and about a skipped level.",
+          "No block takes a `role`, `hidden` or `aria-hidden`: the landmarks are in the frame, and a block the reader should not get is left out.",
+          "Use an element `id` once on a page.",
+        ],
+        example: {
+          type: "Page",
+          props: {
+            lang: "en",
+            description: "Plans and prices for every team size.",
+          },
+          children: [
+            {
+              type: "AssetFrame",
+              props: {
+                caption: "Users by plan",
+                state: "loading",
+              },
+            },
+          ],
+        },
       },
-      childTypes: ["AssetFrame", "AutoChart"],
+      childTypes: [
+        "Alert",
+        "AssetFrame",
+        "AutoChart",
+        "Grid",
+        "Heading",
+        "Hero",
+        "Image",
+        "RichText",
+        "Section",
+        "SiteLink",
+        "Stack",
+        "Text",
+      ],
+    },
+    RichText: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ai",
+      summary:
+        "Paragraphs and lists with emphasis and links, written in a small closed subset of Markdown.",
+      rendering: "server",
+      props: {
+        subset: {
+          type: "string",
+          required: true,
+          description: "The rules the text is written in.",
+          enum: ["site-markdown-1"],
+        },
+        text: {
+          type: "text",
+          required: true,
+          description:
+            "Paragraphs with a blank line between them, *emphasis*, **strong**, lists with - or 1. and links: [text](page:<id>), [text](page:<id>#<anchor>), [text](asset:<id>), [text](https://…), [text](mailto:<address>). No other markup and no HTML.",
+          format: "site-markdown-1",
+          pattern:
+            "^(?=[\\s\\S]*?[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0])(?![ \\t]*#{1,6}(?:[ \\t]|(?:[\\r\\n]|$))|[ \\t]*>|[ \\t]*(?:-{3,}|\\*{3,}|_{3,}|={3,})[ \\t]*(?:[\\r\\n]|$)|[ \\t]*\\[[^\\]\\r\\n]*\\]:|(?: {2}|\\t| \\t)[ \\t]*(?:[\\-*+]|[0-9]{1,9}[.)])[ \\t])(?:[^<\\\\\\]!`\\r\\n]|[\\r\\n](?![ \\t]*#{1,6}(?:[ \\t]|(?:[\\r\\n]|$))|[ \\t]*>|[ \\t]*(?:-{3,}|\\*{3,}|_{3,}|={3,})[ \\t]*(?:[\\r\\n]|$)|[ \\t]*\\[[^\\]\\r\\n]*\\]:|(?: {2}|\\t| \\t)[ \\t]*(?:[\\-*+]|[0-9]{1,9}[.)])[ \\t])|\\\\[!-\\/:-@\\[-`\\{-~]|\\\\(?![!-\\/:-@\\[-`\\{-~])|<(?![A-Za-z/!?])|!(?!\\[)|\\](?!\\()|\\]\\((?:page:[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}(?:#\\w[\\w.\\-]{0,127})?|asset:[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}|https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\\"<>()]*)?|mailto:[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59}))\\))*$",
+          maxLength: 5000,
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Page", "Section", "Grid", "Stack", "Card", "Alert"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Write the running text of a page, also in a card or a callout.",
+        avoid: [
+          "A single introduction or a line of small print, which is a Text",
+          "A heading made of bold text, where a Heading belongs",
+          "A whole article in one block",
+          "HTML of any kind",
+        ],
+        rules: [
+          "Leave a blank line between paragraphs. A single line break is a space.",
+          "A link names its target: [pricing](page:pricing), [the plans](page:pricing#plans), [price list](asset:ws/price-list), [the docs](https://example.com/docs) or [sales](mailto:sales@example.com).",
+          "The text of a link is plain: write **[pricing](page:pricing)**, with the emphasis outside.",
+          "A list has one level.",
+          "Put a backslash before a character that should not be markup: \\*, \\<.",
+        ],
+        example: {
+          type: "RichText",
+          props: {
+            subset: "site-markdown-1",
+            text: "Plans start **free**. See [pricing](page:pricing).",
+          },
+        },
+      },
+    },
+    Section: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary:
+        "A band of the page: a ground across the full row, with an optional heading and blocks inside a width.",
+      rendering: "server",
+      props: {
+        description: {
+          type: "text",
+          description: "One or two sentences under the heading. Shown only with a `title`.",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 500,
+        },
+        eyebrow: {
+          type: "text",
+          description: "A few words above the heading. Shown only with a `title`.",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 60,
+        },
+        spacing: {
+          type: "string",
+          enum: ["sm", "md", "lg"],
+          description: "The space above and below.",
+          default: "md",
+        },
+        title: {
+          type: "text",
+          description: "The heading.",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 160,
+        },
+        tone: {
+          type: "string",
+          enum: ["default", "surface", "muted", "brand"],
+          description:
+            'The ground. "brand" is the theme\'s primary colour; the blocks then sit on a panel in the page colour.',
+          default: "default",
+        },
+        width: {
+          type: "string",
+          enum: ["prose", "content", "wide"],
+          description:
+            'How wide the blocks may get: "prose" for reading, "wide" for a large chart.',
+          default: "content",
+        },
+      },
+      commonProps: false,
+      slots: {
+        actions: {
+          accepts: ["SiteLink"],
+          max: 2,
+          description: "Links beside the heading. Shown only with a `title`.",
+        },
+      },
+      children: true,
+      parents: ["Page"],
+      headings: [
+        {
+          from: "title",
+          level: 2,
+        },
+      ],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Divide a page into parts, each with one subject.",
+        avoid: [
+          "A section for a single link",
+          'More than one "brand" section on a page',
+          "A section inside a section",
+        ],
+        rules: [
+          "Give a section a `title` unless it only continues the one before.",
+          "`description`, `eyebrow` and `actions` show only together with a `title`.",
+          "Give it an `id` when a link should lead to it: that is the `anchor` of the link's target.",
+          'On "brand", make a link in `actions` a "secondary" or "outline" button, which has a surface of its own.',
+          "Change the `tone` between neighbours to set them apart; do not use a tone for its meaning.",
+        ],
+        example: {
+          type: "Section",
+          id: "plans",
+          props: {
+            title: "Plans",
+            description: "Every plan starts with a free month.",
+            tone: "muted",
+            actions: [
+              {
+                type: "SiteLink",
+                props: {
+                  to: {
+                    page: "pricing",
+                  },
+                  label: "See pricing",
+                  variant: "outline",
+                },
+              },
+            ],
+          },
+          children: [
+            {
+              type: "AssetFrame",
+              props: {
+                caption: "Users by plan",
+                state: "loading",
+              },
+            },
+          ],
+        },
+      },
+      childTypes: [
+        "Alert",
+        "AssetFrame",
+        "AutoChart",
+        "CTASection",
+        "Card",
+        "FeatureGrid",
+        "Grid",
+        "Heading",
+        "Image",
+        "RichText",
+        "Stack",
+        "StatsBand",
+        "Text",
+      ],
+    },
+    SiteFooter: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary:
+        "The end of every page: the site's name, columns of links, and a last row for legal links and a note.",
+      rendering: "server",
+      props: {
+        brand: {
+          type: "object",
+          required: true,
+          description: "The name of the site, and one line on what it is.",
+          properties: {
+            name: {
+              type: "text",
+              pattern:
+                "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              maxLength: 60,
+            },
+            tagline: {
+              type: "text",
+              maxLength: 200,
+            },
+          },
+          requiredProperties: ["name"],
+        },
+        columns: {
+          type: "array",
+          required: true,
+          description: "Lists of links, each with a title.",
+          maxItems: 6,
+          items: {
+            type: "object",
+            properties: {
+              title: {
+                type: "text",
+                pattern:
+                  "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                maxLength: 60,
+              },
+              links: {
+                type: "array",
+                minItems: 1,
+                maxItems: 12,
+                items: {
+                  type: "object",
+                  properties: {
+                    label: {
+                      type: "text",
+                      pattern:
+                        "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                      maxLength: 60,
+                    },
+                    to: {
+                      type: "object",
+                      description:
+                        "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+                      anyOf: [
+                        {
+                          type: "object",
+                          description:
+                            "A page of this site, optionally the element with this id on it.",
+                          properties: {
+                            page: {
+                              type: "string",
+                              pattern:
+                                "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                              refersTo: "page",
+                            },
+                            anchor: {
+                              type: "string",
+                              pattern: "^\\w[\\w.\\-]{0,127}$",
+                              refersTo: "anchor",
+                            },
+                          },
+                          requiredProperties: ["page"],
+                        },
+                        {
+                          type: "object",
+                          description: "An asset of the host application.",
+                          properties: {
+                            asset: {
+                              type: "string",
+                              pattern:
+                                "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                              refersTo: "asset",
+                            },
+                          },
+                          requiredProperties: ["asset"],
+                        },
+                        {
+                          type: "object",
+                          description: "An address outside the site. It opens in a new tab.",
+                          properties: {
+                            external: {
+                              type: "string",
+                              pattern:
+                                '^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\"<>]*)?$',
+                              maxLength: 2048,
+                              format: "https-url",
+                              description: "A full https:// address.",
+                            },
+                          },
+                          requiredProperties: ["external"],
+                        },
+                        {
+                          type: "object",
+                          description: "An e-mail address.",
+                          properties: {
+                            mailto: {
+                              type: "string",
+                              pattern:
+                                "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                              maxLength: 254,
+                              description: "One address, without mailto:.",
+                            },
+                          },
+                          requiredProperties: ["mailto"],
+                        },
+                      ],
+                    },
+                  },
+                  requiredProperties: ["label", "to"],
+                },
+              },
+            },
+            requiredProperties: ["title", "links"],
+          },
+        },
+        legal: {
+          type: "array",
+          description: "The links of the last row, such as privacy and terms.",
+          maxItems: 8,
+          items: {
+            type: "object",
+            properties: {
+              label: {
+                type: "text",
+                pattern:
+                  "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                maxLength: 60,
+              },
+              to: {
+                type: "object",
+                description:
+                  "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+                anyOf: [
+                  {
+                    type: "object",
+                    description: "A page of this site, optionally the element with this id on it.",
+                    properties: {
+                      page: {
+                        type: "string",
+                        pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                        refersTo: "page",
+                      },
+                      anchor: {
+                        type: "string",
+                        pattern: "^\\w[\\w.\\-]{0,127}$",
+                        refersTo: "anchor",
+                      },
+                    },
+                    requiredProperties: ["page"],
+                  },
+                  {
+                    type: "object",
+                    description: "An asset of the host application.",
+                    properties: {
+                      asset: {
+                        type: "string",
+                        pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                        refersTo: "asset",
+                      },
+                    },
+                    requiredProperties: ["asset"],
+                  },
+                  {
+                    type: "object",
+                    description: "An address outside the site. It opens in a new tab.",
+                    properties: {
+                      external: {
+                        type: "string",
+                        pattern:
+                          '^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\"<>]*)?$',
+                        maxLength: 2048,
+                        format: "https-url",
+                        description: "A full https:// address.",
+                      },
+                    },
+                    requiredProperties: ["external"],
+                  },
+                  {
+                    type: "object",
+                    description: "An e-mail address.",
+                    properties: {
+                      mailto: {
+                        type: "string",
+                        pattern:
+                          "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                        maxLength: 254,
+                        description: "One address, without mailto:.",
+                      },
+                    },
+                    requiredProperties: ["mailto"],
+                  },
+                ],
+              },
+            },
+            requiredProperties: ["label", "to"],
+          },
+        },
+        note: {
+          type: "text",
+          description: "The text of the last row, such as the copyright line.",
+          maxLength: 200,
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["SiteFrame"],
+      headings: [
+        {
+          from: "columns[].title",
+          level: 2,
+        },
+      ],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "List the pages a reader looks for at the end, and the legal ones.",
+        avoid: ["A column with one link", "A call to action, which belongs on the page"],
+        rules: [
+          "Give each column a title that says what its links have in common.",
+          "Put privacy, terms and an imprint in `legal`, not in a column.",
+        ],
+        example: {
+          type: "SiteFooter",
+          props: {
+            brand: {
+              name: "Harbourline",
+              tagline: "Arrival times you can plan with.",
+            },
+            columns: [
+              {
+                title: "Product",
+                links: [
+                  {
+                    label: "Pricing",
+                    to: {
+                      page: "pricing",
+                    },
+                  },
+                  {
+                    label: "Customers",
+                    to: {
+                      page: "customers",
+                    },
+                  },
+                ],
+              },
+            ],
+            legal: [
+              {
+                label: "Privacy",
+                to: {
+                  page: "privacy",
+                },
+              },
+            ],
+            note: "© 2027 Harbourline",
+          },
+        },
+      },
+    },
+    SiteFrame: {
+      status: "approved",
+      phase: "mvp",
+      builtin: true,
+      source: "builtin",
+      summary:
+        "The frame of the site: the header and footer around every page. One tree per site, stored beside the pages.",
+      rendering: "server",
+      props: {},
+      commonProps: false,
+      slots: {
+        header: {
+          accepts: ["SiteHeader"],
+          max: 1,
+          description: "The top of every page.",
+        },
+        footer: {
+          accepts: ["SiteFooter"],
+          max: 1,
+          description: "The end of every page.",
+        },
+      },
+      children: false,
+      parents: [],
+      idMaxLength: 128,
+      titleMaxLength: 200,
+      stamp: {
+        profile: "site-safe",
+        profileVersion: "1.1.0",
+      },
+      events: {},
+      guidance: {
+        use: "The root of the one frame tree of a site.",
+        avoid: ["A frame per page", "A page inside the frame tree: the host puts it there"],
+        rules: [
+          "Change the navigation or the footer here, and every page of the site has the change.",
+          "The frame brings the skip link and the main region of the document; no page has its own.",
+        ],
+        example: {
+          type: "SiteFrame",
+          props: {
+            header: {
+              type: "SiteHeader",
+              props: {
+                brand: {
+                  name: "Harbourline",
+                  to: {
+                    page: "home",
+                  },
+                },
+                items: [
+                  {
+                    label: "Pricing",
+                    to: {
+                      page: "pricing",
+                    },
+                  },
+                ],
+              },
+            },
+            footer: {
+              type: "SiteFooter",
+              props: {
+                brand: {
+                  name: "Harbourline",
+                },
+                columns: [],
+                note: "© 2027 Harbourline",
+              },
+            },
+          },
+        },
+      },
+    },
+    SiteHeader: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary:
+        "The top of every page: the site's name and its navigation, which moves into a menu on a phone.",
+      rendering: "server",
+      props: {
+        actions: {
+          type: "array",
+          description: "Up to two links that look like buttons. The last one is the main action.",
+          maxItems: 2,
+          items: {
+            type: "object",
+            properties: {
+              label: {
+                type: "text",
+                pattern:
+                  "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                maxLength: 60,
+              },
+              to: {
+                type: "object",
+                description:
+                  "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+                anyOf: [
+                  {
+                    type: "object",
+                    description: "A page of this site, optionally the element with this id on it.",
+                    properties: {
+                      page: {
+                        type: "string",
+                        pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                        refersTo: "page",
+                      },
+                      anchor: {
+                        type: "string",
+                        pattern: "^\\w[\\w.\\-]{0,127}$",
+                        refersTo: "anchor",
+                      },
+                    },
+                    requiredProperties: ["page"],
+                  },
+                  {
+                    type: "object",
+                    description: "An asset of the host application.",
+                    properties: {
+                      asset: {
+                        type: "string",
+                        pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                        refersTo: "asset",
+                      },
+                    },
+                    requiredProperties: ["asset"],
+                  },
+                  {
+                    type: "object",
+                    description: "An address outside the site. It opens in a new tab.",
+                    properties: {
+                      external: {
+                        type: "string",
+                        pattern:
+                          '^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\"<>]*)?$',
+                        maxLength: 2048,
+                        format: "https-url",
+                        description: "A full https:// address.",
+                      },
+                    },
+                    requiredProperties: ["external"],
+                  },
+                  {
+                    type: "object",
+                    description: "An e-mail address.",
+                    properties: {
+                      mailto: {
+                        type: "string",
+                        pattern:
+                          "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                        maxLength: 254,
+                        description: "One address, without mailto:.",
+                      },
+                    },
+                    requiredProperties: ["mailto"],
+                  },
+                ],
+              },
+            },
+            requiredProperties: ["label", "to"],
+          },
+        },
+        brand: {
+          type: "object",
+          required: true,
+          description: "The name of the site, and the page it leads to.",
+          properties: {
+            name: {
+              type: "text",
+              pattern:
+                "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              maxLength: 60,
+            },
+            to: {
+              type: "object",
+              description:
+                "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+              anyOf: [
+                {
+                  type: "object",
+                  description: "A page of this site, optionally the element with this id on it.",
+                  properties: {
+                    page: {
+                      type: "string",
+                      pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                      refersTo: "page",
+                    },
+                    anchor: {
+                      type: "string",
+                      pattern: "^\\w[\\w.\\-]{0,127}$",
+                      refersTo: "anchor",
+                    },
+                  },
+                  requiredProperties: ["page"],
+                },
+                {
+                  type: "object",
+                  description: "An asset of the host application.",
+                  properties: {
+                    asset: {
+                      type: "string",
+                      pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                      refersTo: "asset",
+                    },
+                  },
+                  requiredProperties: ["asset"],
+                },
+                {
+                  type: "object",
+                  description: "An address outside the site. It opens in a new tab.",
+                  properties: {
+                    external: {
+                      type: "string",
+                      pattern:
+                        '^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\"<>]*)?$',
+                      maxLength: 2048,
+                      format: "https-url",
+                      description: "A full https:// address.",
+                    },
+                  },
+                  requiredProperties: ["external"],
+                },
+                {
+                  type: "object",
+                  description: "An e-mail address.",
+                  properties: {
+                    mailto: {
+                      type: "string",
+                      pattern:
+                        "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                      maxLength: 254,
+                      description: "One address, without mailto:.",
+                    },
+                  },
+                  requiredProperties: ["mailto"],
+                },
+              ],
+            },
+          },
+          requiredProperties: ["name"],
+        },
+        items: {
+          type: "array",
+          maxItems: 8,
+          items: {
+            type: "object",
+            anyOf: [
+              {
+                type: "object",
+                properties: {
+                  label: {
+                    type: "text",
+                    pattern:
+                      "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                    maxLength: 60,
+                  },
+                  to: {
+                    type: "object",
+                    description:
+                      "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+                    anyOf: [
+                      {
+                        type: "object",
+                        description:
+                          "A page of this site, optionally the element with this id on it.",
+                        properties: {
+                          page: {
+                            type: "string",
+                            pattern:
+                              "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                            refersTo: "page",
+                          },
+                          anchor: {
+                            type: "string",
+                            pattern: "^\\w[\\w.\\-]{0,127}$",
+                            refersTo: "anchor",
+                          },
+                        },
+                        requiredProperties: ["page"],
+                      },
+                      {
+                        type: "object",
+                        description: "An asset of the host application.",
+                        properties: {
+                          asset: {
+                            type: "string",
+                            pattern:
+                              "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                            refersTo: "asset",
+                          },
+                        },
+                        requiredProperties: ["asset"],
+                      },
+                      {
+                        type: "object",
+                        description: "An address outside the site. It opens in a new tab.",
+                        properties: {
+                          external: {
+                            type: "string",
+                            pattern:
+                              '^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\"<>]*)?$',
+                            maxLength: 2048,
+                            format: "https-url",
+                            description: "A full https:// address.",
+                          },
+                        },
+                        requiredProperties: ["external"],
+                      },
+                      {
+                        type: "object",
+                        description: "An e-mail address.",
+                        properties: {
+                          mailto: {
+                            type: "string",
+                            pattern:
+                              "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                            maxLength: 254,
+                            description: "One address, without mailto:.",
+                          },
+                        },
+                        requiredProperties: ["mailto"],
+                      },
+                    ],
+                  },
+                },
+                requiredProperties: ["label", "to"],
+              },
+              {
+                type: "object",
+                properties: {
+                  label: {
+                    type: "text",
+                    pattern:
+                      "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                    maxLength: 60,
+                  },
+                  items: {
+                    type: "array",
+                    minItems: 1,
+                    maxItems: 12,
+                    items: {
+                      type: "object",
+                      properties: {
+                        label: {
+                          type: "text",
+                          pattern:
+                            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                          maxLength: 60,
+                        },
+                        to: {
+                          type: "object",
+                          description:
+                            "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+                          anyOf: [
+                            {
+                              type: "object",
+                              description:
+                                "A page of this site, optionally the element with this id on it.",
+                              properties: {
+                                page: {
+                                  type: "string",
+                                  pattern:
+                                    "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                                  refersTo: "page",
+                                },
+                                anchor: {
+                                  type: "string",
+                                  pattern: "^\\w[\\w.\\-]{0,127}$",
+                                  refersTo: "anchor",
+                                },
+                              },
+                              requiredProperties: ["page"],
+                            },
+                            {
+                              type: "object",
+                              description: "An asset of the host application.",
+                              properties: {
+                                asset: {
+                                  type: "string",
+                                  pattern:
+                                    "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                                  refersTo: "asset",
+                                },
+                              },
+                              requiredProperties: ["asset"],
+                            },
+                            {
+                              type: "object",
+                              description: "An address outside the site. It opens in a new tab.",
+                              properties: {
+                                external: {
+                                  type: "string",
+                                  pattern:
+                                    '^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\"<>]*)?$',
+                                  maxLength: 2048,
+                                  format: "https-url",
+                                  description: "A full https:// address.",
+                                },
+                              },
+                              requiredProperties: ["external"],
+                            },
+                            {
+                              type: "object",
+                              description: "An e-mail address.",
+                              properties: {
+                                mailto: {
+                                  type: "string",
+                                  pattern:
+                                    "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                                  maxLength: 254,
+                                  description: "One address, without mailto:.",
+                                },
+                              },
+                              requiredProperties: ["mailto"],
+                            },
+                          ],
+                        },
+                      },
+                      requiredProperties: ["label", "to"],
+                    },
+                  },
+                },
+                requiredProperties: ["label", "items"],
+              },
+            ],
+          },
+          description: "The entries: links, or groups of links one level deep.",
+        },
+        sticky: {
+          type: "boolean",
+          description: "Keep the header in view while the page scrolls.",
+          default: true,
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["SiteFrame"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Name the site and lead to its main pages.",
+        avoid: ["An entry for every page of the site", "The same page twice"],
+        rules: [
+          "Keep a label to one or two words: eight long ones take a second row.",
+          "Group entries only when there are more than about six.",
+          "Do not mark the current page: the host says which page is open, and its link is marked.",
+        ],
+        example: {
+          type: "SiteHeader",
+          props: {
+            brand: {
+              name: "Harbourline",
+              to: {
+                page: "home",
+              },
+            },
+            items: [
+              {
+                label: "Pricing",
+                to: {
+                  page: "pricing",
+                },
+              },
+              {
+                label: "Resources",
+                items: [
+                  {
+                    label: "Documentation",
+                    to: {
+                      external: "https://example.com/docs",
+                    },
+                  },
+                  {
+                    label: "Customers",
+                    to: {
+                      page: "customers",
+                    },
+                  },
+                ],
+              },
+            ],
+            actions: [
+              {
+                label: "Start free",
+                to: {
+                  page: "sign-up",
+                },
+              },
+            ],
+          },
+        },
+      },
+    },
+    SiteLink: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ai",
+      summary:
+        "A link to a page or an asset of this site, an outside address or an e-mail address, as text or as a button.",
+      rendering: "server",
+      props: {
+        label: {
+          type: "text",
+          required: true,
+          description: "The link text: where the link goes. It may not be blank.",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 120,
+        },
+        to: {
+          type: "object",
+          required: true,
+          description:
+            "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+          anyOf: [
+            {
+              type: "object",
+              description: "A page of this site, optionally the element with this id on it.",
+              properties: {
+                page: {
+                  type: "string",
+                  pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                  refersTo: "page",
+                },
+                anchor: {
+                  type: "string",
+                  pattern: "^\\w[\\w.\\-]{0,127}$",
+                  refersTo: "anchor",
+                },
+              },
+              requiredProperties: ["page"],
+            },
+            {
+              type: "object",
+              description: "An asset of the host application.",
+              properties: {
+                asset: {
+                  type: "string",
+                  pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                  refersTo: "asset",
+                },
+              },
+              requiredProperties: ["asset"],
+            },
+            {
+              type: "object",
+              description: "An address outside the site. It opens in a new tab.",
+              properties: {
+                external: {
+                  type: "string",
+                  pattern:
+                    '^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\"<>]*)?$',
+                  maxLength: 2048,
+                  format: "https-url",
+                  description: "A full https:// address.",
+                },
+              },
+              requiredProperties: ["external"],
+            },
+            {
+              type: "object",
+              description: "An e-mail address.",
+              properties: {
+                mailto: {
+                  type: "string",
+                  pattern:
+                    "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                  maxLength: 254,
+                  description: "One address, without mailto:.",
+                },
+              },
+              requiredProperties: ["mailto"],
+            },
+          ],
+        },
+        variant: {
+          type: "string",
+          enum: ["default", "secondary", "outline", "ghost", "link"],
+          description:
+            '"link" is a text link. The others look like a button; "default" is the main action.',
+          default: "link",
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Page", "Section", "Stack", "Card", "Alert", "Hero", "CTASection"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Lead a reader to another page, an asset, an outside address or an e-mail address.",
+        avoid: [
+          'Text such as "click here", which does not say where the link goes',
+          'More than one "default" button in a section',
+          "A link on a button that changes something",
+        ],
+        rules: [
+          "Give `to` exactly one of `page`, `asset`, `external` or `mailto`; only `page` takes an `anchor`.",
+          "`anchor` is the `id` of an element on the page that `page` names.",
+          "An `external` address starts with https:// and opens in a new tab: the block says so itself, so leave it out of the label.",
+          "A target the site cannot find shows its label as plain text, so the label must make sense without a link.",
+        ],
+        example: {
+          type: "SiteLink",
+          props: {
+            to: {
+              page: "pricing",
+            },
+            label: "See pricing",
+            variant: "default",
+          },
+        },
+      },
+    },
+    Stack: {
+      status: "approved",
+      phase: "mvp",
+      builtin: true,
+      source: "builtin",
+      summary: "Blocks that belong together, one below the other or in a row that wraps.",
+      rendering: "server",
+      props: {
+        direction: {
+          enum: ["column", "row"],
+          default: "column",
+          description: '"row" puts the blocks beside each other, and wraps where they do not fit.',
+          type: "string",
+        },
+        gap: {
+          enum: ["sm", "md", "lg"],
+          default: "md",
+          description: "The space between the blocks.",
+          type: "string",
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: true,
+      parents: ["Page", "Section", "Grid", "Stack"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Put several blocks into one cell of a Grid, or two links beside each other.",
+        avoid: [
+          "A stack around the blocks of a Section, which stacks them itself",
+          "A row of cards, images or charts: use a Grid",
+        ],
+        rules: [
+          'Use a "row" for links and other small blocks.',
+          "A smaller `gap` shows that blocks belong together.",
+        ],
+        example: {
+          type: "Stack",
+          props: {
+            direction: "row",
+          },
+          children: [
+            {
+              type: "SiteLink",
+              props: {
+                to: {
+                  page: "sign-up",
+                },
+                label: "Start free",
+                variant: "default",
+              },
+            },
+            {
+              type: "SiteLink",
+              props: {
+                to: {
+                  page: "pricing",
+                },
+                label: "Compare the plans",
+                variant: "outline",
+              },
+            },
+          ],
+        },
+      },
+      childTypes: [
+        "Alert",
+        "AssetFrame",
+        "AutoChart",
+        "Card",
+        "Heading",
+        "Image",
+        "RichText",
+        "SiteLink",
+        "Stack",
+        "Text",
+      ],
+    },
+    StatsBand: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-marketing",
+      summary:
+        "A band of headline figures, each with a label. One column on a phone, four on a wider screen.",
+      rendering: "server",
+      props: {
+        stats: {
+          type: "array",
+          required: true,
+          minItems: 1,
+          maxItems: 8,
+          description: "The figures, in reading order.",
+          items: {
+            type: "object",
+            properties: {
+              value: {
+                type: "text",
+                pattern:
+                  "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                maxLength: 24,
+              },
+              label: {
+                type: "text",
+                pattern:
+                  "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                maxLength: 80,
+              },
+            },
+            requiredProperties: ["value", "label"],
+          },
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Section"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Show a few figures that carry the message of a page.",
+        avoid: [
+          "Figures a reader should compare, which an `AutoChart` shows",
+          "A figure without a source on the page or behind a link",
+        ],
+        rules: [
+          "Use four figures: that fills the row.",
+          'Write the value with its unit, such as "98 %" or "2.4 h".',
+          "Say in the label what is counted and for when.",
+        ],
+        example: {
+          type: "StatsBand",
+          props: {
+            stats: [
+              {
+                value: "412",
+                label: "Customers in 2026",
+              },
+              {
+                value: "98 %",
+                label: "Forecasts within an hour",
+              },
+              {
+                value: "61",
+                label: "Ports covered",
+              },
+              {
+                value: "24 h",
+                label: "Notice of a delay",
+              },
+            ],
+          },
+        },
+      },
+    },
+    Text: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary:
+        "One plain paragraph that stands apart from the running text: an introduction or small print.",
+      rendering: "server",
+      props: {
+        text: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          required: true,
+          maxLength: 500,
+          description: "The paragraph, without markup.",
+        },
+        variant: {
+          type: "string",
+          enum: ["lead", "caption"],
+          default: "lead",
+          description: '"lead" is larger than the running text, "caption" is small and quiet.',
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Page", "Section", "Stack", "Card"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Open a page or a part of it with one larger sentence, or end it with a condition in small print.",
+        avoid: [
+          "Running text, a list, or text with a link or emphasis in it: that is RichText",
+          "A heading, or the caption of an image, which goes on an AssetFrame",
+        ],
+        rules: [
+          'Write one "lead" under a heading, not several.',
+          "Markup is not read: a * shows as a *.",
+        ],
+        example: {
+          type: "Text",
+          props: {
+            text: "Know when your container arrives, to the hour.",
+            variant: "lead",
+          },
+        },
+      },
     },
   },
 };

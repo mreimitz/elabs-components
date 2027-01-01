@@ -64,6 +64,10 @@ import {
   useLocale,
 } from "@elabs-ai/components-ui";
 import {
+  useStaticChartPreview,
+  useStaticFirstRender,
+} from "../charts/static-chart-preview-context";
+import {
   ChartFrameChromeTitleContext,
   ChartFrameProvider,
   useChartFrame,
@@ -94,7 +98,9 @@ import {
   ChartFrameSelectionSlot,
 } from "../charts/selection/selection-frame-slot";
 import type { ChartFrameSelectionOptions } from "../charts/selection/selection-session-context";
-import { useChartValueFormatter } from "../charts/chart-formatters";
+import { formatExactDate, useChartValueFormatter } from "../charts/chart-formatters";
+import { useChartLocale } from "../charts/chart-locale";
+import { chartRowDate } from "../charts/chart-x-value-utils";
 import { exactValueString } from "../charts/value-format";
 import { ChartSourceRow } from "../chart-card/chart-card";
 import {
@@ -118,6 +124,9 @@ import {
 
 /** The body box of a frame whose content does not size itself (pre-ADR 0039 default). */
 const BOUNDED_BODY_HEIGHT = 260;
+
+/** A view's entrance (first show, chart/table flip); left out in still mode (#647). */
+const VIEW_ENTER_CLASS = "animate-in fade-in-0 zoom-in-95 motion-reduce:animate-none";
 
 // ── Minimal local CSV serializer (RFC 4180 + injection guard) ─────────────────
 // The canonical reusable version lives in @elabs-ai/components-data (`toCsv`). This local
@@ -209,9 +218,18 @@ function DefaultTable({
    * need a copy button on each one, which is 30+ tab stops to recover digits
    * that were already on screen a moment ago.
    */
-  const formatNumber = useChartValueFormatter("number");
-  const formatCell = (v: unknown): string =>
-    typeof v === "number" ? formatNumber(v) : localStringify(v);
+  // The chart in the body may print in its own locale (#676): its table must match it.
+  const { meta } = useChartFrame();
+  const formatNumber = useChartValueFormatter("number", undefined, undefined, meta.locale);
+  const { locale } = useChartLocale();
+  // A chart that prints its dates in a zone of its own must not name another day here.
+  const formatCell = (v: unknown, key: string): string => {
+    if (meta.dateOptions && key === meta.dateColumn) {
+      const date = chartRowDate(v);
+      if (date) return formatExactDate(date, meta.locale ?? locale, meta.dateOptions);
+    }
+    return typeof v === "number" ? formatNumber(v) : localStringify(v);
+  };
 
   return (
     <Table>
@@ -236,7 +254,7 @@ function DefaultTable({
                 key={c.key}
                 className={isNumericColumn(rows, c.key) ? "text-end tabular-nums" : undefined}
               >
-                {formatCell(row[c.key])}
+                {formatCell(row[c.key], c.key)}
               </TableCell>
             ))}
           </TableRow>
@@ -385,7 +403,7 @@ function DefaultDetail() {
   const stats = computeStats(rows, columns);
   // The summary is a glanceable panel in a narrow pane, so it compacts — and
   // each figure carries its own unrounded value to the clipboard.
-  const format = useChartValueFormatter();
+  const format = useChartValueFormatter(undefined, undefined, undefined, meta.locale);
   const { t } = useLocale();
 
   /*
@@ -463,6 +481,7 @@ function ChartFrameModal({
   const { t } = useLocale();
   // The inline toolbar collapsed to Expand at a small density tier (#444): the
   // actions it dropped (table flip, CSV, exports) live here instead.
+  const still = useStaticChartPreview();
   const toolbarCollapsed = useToolbarCollapsed();
   const hasMovedActions = meta.features.some((f) => f !== "expand");
 
@@ -497,10 +516,7 @@ function ChartFrameModal({
               <ChartFrameToolbar placement="expanded" />
             </div>
           ) : null}
-          <div
-            key={state.view}
-            className="min-h-0 flex-1 animate-in fade-in-0 zoom-in-95 motion-reduce:animate-none"
-          >
+          <div key={state.view} className={cn("min-h-0 flex-1", !still && VIEW_ENTER_CLASS)}>
             {state.view === "table" ? (
               renderTable(rows, columns)
             ) : (
@@ -1153,6 +1169,9 @@ const ChartFrameInner = forwardRef<HTMLDivElement, ChartFrameInnerProps>(functio
   // children, a canvas plot such as the process DottedChart, the table flip —
   // keeps the bounded body box it always had: `plotHeight` (or the deprecated
   // `height`), else 260 px.
+  // A still server render cannot learn who registered, so it lets the content size the body.
+  const still = useStaticChartPreview();
+  const stillFirst = useStaticFirstRender();
   const [plotConsumers, setPlotConsumers] = useState(0);
   const registerPlotConsumer = useCallback(() => {
     setPlotConsumers((n) => n + 1);
@@ -1166,7 +1185,7 @@ const ChartFrameInner = forwardRef<HTMLDivElement, ChartFrameInnerProps>(functio
           { plotHeight, defaultPlotHeight: DEFAULT_CHART_PLOT_HEIGHT },
           breakpoint,
         )
-      : plotConsumers > 0
+      : plotConsumers > 0 || stillFirst
         ? undefined
         : resolvePlotBoxStyle({ plotHeight, defaultPlotHeight: BOUNDED_BODY_HEIGHT }, breakpoint);
 
@@ -1242,7 +1261,7 @@ const ChartFrameInner = forwardRef<HTMLDivElement, ChartFrameInnerProps>(functio
         <div
           key={state.view}
           ref={refs.chartBody}
-          className="size-full animate-in fade-in-0 zoom-in-95 motion-reduce:animate-none"
+          className={cn("size-full", !still && VIEW_ENTER_CLASS)}
           {...(altTarget === "frame"
             ? {
                 role: "figure" as const,

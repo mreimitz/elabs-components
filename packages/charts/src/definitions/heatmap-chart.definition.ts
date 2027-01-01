@@ -168,6 +168,7 @@ export const HEATMAP_CHART = /* @__PURE__ */ defineChart<HeatmapChartProps>()({
   },
   codeOnly: [
     "rowHighlight",
+    "columnHighlight",
     "style",
     ...selectionCommons.codeOnly,
     ...interactionCommons.codeOnly,

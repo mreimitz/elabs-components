@@ -102,7 +102,7 @@ export function breadcrumbTrail(activePath: string): Crumb[] {
 export interface SettingsTopBarProps extends ComponentProps<"header"> {
   /** Current route — drives the trail and the fallback page title. */
   activePath: string;
-  /** Opens the app's command palette. Wire it to your own `CommandDialog`. */
+  /** Opens your `CommandDialog`. The search control renders only when this is supplied. */
   onSearch?: () => void;
   /** Entries in the notifications menu. @default DEMO_NOTIFICATIONS */
   notifications?: NavNotification[];
@@ -186,7 +186,7 @@ export function SettingsTopBar({
           couple of pixels. Appearance is pure convenience, so it stands down
           below `sm`; navigation, search and history stay at every width. */}
       <div className="flex shrink-0 items-center gap-1">
-        <CommandTrigger onClick={onSearch} />
+        {onSearch ? <CommandTrigger onClick={onSearch} /> : null}
         <IconButton
           label="Change history"
           icon={<History />}

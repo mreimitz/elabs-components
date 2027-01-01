@@ -1,5 +1,11 @@
 # @elabs-ai/components-ui
 
+## 6.4.0
+
+### Patch Changes
+
+- @elabs-ai/components-tokens@6.4.0
+
 ## 6.3.0
 
 ### Minor Changes

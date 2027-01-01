@@ -36,7 +36,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useLocale } from "@elabs-ai/components-ui";
+import { useChartLocale } from "../chart-locale";
 import type { ChartAnnotation } from "../annotations/annotation-types";
 import { ChartAnalyticsDescriptionContext } from "../chart-a11y";
 import { getChartChildComponentName } from "../chart-defs";
@@ -316,7 +316,7 @@ function setsEqual(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
  */
 export function useChartAnalyticsHost(input: ChartAnalyticsHostInput): ChartAnalyticsHostResult {
   const { analytics, data, xDataKey, children, valueAxis, xContinuous, legacyTrendIds } = input;
-  const { t, formatDate } = useLocale();
+  const { t, formatDate } = useChartLocale();
   // A computed value reads in the value axis' own notation: the container's
   // `valueFormat`, else the first `<YAxis valueFormat|currency|unit>` child.
   const axisFormat = useMemo(() => findValueAxisFormat(children), [children]);

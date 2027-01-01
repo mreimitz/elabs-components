@@ -54,6 +54,7 @@ import {
   useRegisterDatapointTargets,
 } from "./chart-datapoint-layer";
 import { useChartFormatters } from "./chart-formatters";
+import { useChartLocale } from "./chart-locale";
 import { ChartLegend, type LegendItem } from "./chart-legend";
 import { ChartTooltipBox } from "./tooltip/tooltip-box";
 import { ChartTooltipContent, type TooltipRow } from "./tooltip/tooltip-content";
@@ -74,7 +75,8 @@ import {
   resolveMarkPaint,
   useChartSelection,
 } from "./chart-selection";
-import { ChartPlotBox, ChartPlotRoot } from "./chart-breakpoint";
+import { useStaticChartPreview } from "./static-chart-preview-context";
+import { ChartPlotBox, ChartPlotRoot, useStaticPlotSize } from "./chart-breakpoint";
 import { marginPaddingStyle, resolveChartMargin, ZERO_MARGIN } from "./chart-margin";
 import { useLayoutMeasure } from "./layout-size";
 import type { ChartStateGroupProps } from "./props/chart-state";
@@ -284,7 +286,19 @@ export const UnitChartBody = forwardRef<HTMLDivElement, UnitChartProps>(function
   // The PLOT box is measured, not the root: the footer + legend flow below it,
   // so the absolutely-positioned SVG never paints over them.
   const plotRef = useRef<HTMLDivElement | null>(null);
-  const [measureRef, measuredBox] = useLayoutMeasure();
+  const rowsHeight = layout === "rows" ? Math.max(1, data.length) * ROW_HEIGHT : 0;
+  // The plot's own shape; the loading placeholder shares it so the box never jumps.
+  const plotAspectRatio =
+    layout === "waffle"
+      ? `${columns} / ${Math.max(1, Math.ceil(total / Math.max(1, columns)))}`
+      : layout === "field"
+        ? "1 / 1"
+        : undefined;
+  const staticSize = useStaticPlotSize({
+    plotHeight,
+    defaultPlotHeight: plotAspectRatio ?? "",
+  });
+  const [measureRef, measuredBox] = useLayoutMeasure({ staticSize });
   const measuredPlotRef = useCallback(
     (node: HTMLDivElement | null) => {
       plotRef.current = node;
@@ -304,6 +318,7 @@ export const UnitChartBody = forwardRef<HTMLDivElement, UnitChartProps>(function
 
   const { t } = useLocale();
   const { intFmt } = useChartFormatters();
+  const { formatNumber } = useChartLocale();
 
   const displayData = useMemo(
     () => (sort === "desc" ? [...data].sort((a, b) => b.value - a.value) : data),
@@ -321,7 +336,16 @@ export const UnitChartBody = forwardRef<HTMLDivElement, UnitChartProps>(function
     [displayData, unit, total],
   );
 
-  const summary = useMemo(() => buildUnitChartSummary(displayData, total), [displayData, total]);
+  const summary = useMemo(
+    () =>
+      buildUnitChartSummary(
+        displayData,
+        total,
+        (value) => formatNumber(value, { maximumFractionDigits: 6 }),
+        (share) => formatNumber(share, { style: "percent", maximumFractionDigits: 0 }),
+      ),
+    [displayData, total, formatNumber],
+  );
 
   // Moved above the loading/empty branches (RM-183 review round 2, F6): both
   // the caption text and these swatches come straight from `displayData`,
@@ -356,8 +380,10 @@ export const UnitChartBody = forwardRef<HTMLDivElement, UnitChartProps>(function
   const isLoading = status === "loading";
   const isEmptyState = Boolean(empty) && displayData.length === 0;
 
-  const [mounted, setMounted] = useState(false);
+  const still = useStaticChartPreview();
+  const [hasMounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  const mounted = hasMounted || still;
 
   const [hoveredSeries, setHoveredSeries] = useState<number | null>(null);
   const selection = useChartSelection();
@@ -405,19 +431,6 @@ export const UnitChartBody = forwardRef<HTMLDivElement, UnitChartProps>(function
     }));
   }, [datapointsEnabled, displayData, seriesRects]);
   useRegisterDatapointTargets("unit-series", targets);
-
-  const rowsHeight = layout === "rows" ? Math.max(1, displayData.length) * ROW_HEIGHT : 0;
-
-  // Shared with the real plot box below (line ~509) so the loading placeholder
-  // reserves the SAME final size (CLS review fix) — a 168px StatePanel jumping
-  // to the waffle's real aspect ratio once `status` flips to "ready" is exactly
-  // the shift this constant prevents.
-  const plotAspectRatio =
-    layout === "waffle"
-      ? `${columns} / ${Math.max(1, Math.ceil(total / Math.max(1, columns)))}`
-      : layout === "field"
-        ? "1 / 1"
-        : undefined;
 
   // F12 review fix (RM-183 review fix3): the plot claims this many px before
   // the caption/legend below it get whatever room is left — see the constants'

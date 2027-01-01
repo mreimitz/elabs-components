@@ -41,6 +41,7 @@ import type { Edge, Node } from "@xyflow/react";
 import type { FlowEdgeRoute } from "@elabs-ai/components-flow";
 import type { ActivityColor, ActivityColorScale } from "../core/activity-color-scale";
 import type { ConformanceState } from "../conformance-overlay/conformance-state";
+import type { DiffReading } from "../process-compare/diff-state";
 import { performanceValue } from "../core/aggregate-performance";
 import { EDGE_KEY_SEPARATOR } from "../core/discover-graph";
 import { minMax } from "../core/scale";
@@ -207,6 +208,8 @@ export interface ProcessActivityNodeData extends Record<string, unknown> {
    * was given `conformance`; drives `data-conformance` plus its glyph and dash.
    */
   conformance?: ConformanceState;
+  /** Where this activity sits in a comparison (RM-064). Set only with `comparison`. */
+  diff?: DiffReading;
   /**
    * Object-centric — RM-066. One entry per object type this activity occurs in, in the
    * graph's type order. Set only in object-centric mode; drives the per-type chips.
@@ -247,6 +250,8 @@ export interface ProcessTransitionEdgeData extends Record<string, unknown> {
    * was given `conformance`; drives `data-conformance` plus its glyph and dash.
    */
   conformance?: ConformanceState;
+  /** Where this transition sits in a comparison (RM-064). Set only with `comparison`. */
+  diff?: DiffReading;
   /**
    * Object-centric — RM-066. The object type this edge belongs to; per-type edges between
    * the same two activities are drawn side by side (see `parallelIndex`/`parallelCount`).
@@ -1045,8 +1050,17 @@ export function buildObjectCentricMapModel({
   const requested = options.selection;
   const typeSelectionId =
     requested?.kind === "transition" && mergedIdOf.has(requested.id) ? requested.id : undefined;
+  // A layout that was given the per-type edges reports THEIR ids; the pair they share runs
+  // one way, so any of them marks the merged edge as a back edge.
+  let { backEdgeIds } = options;
+  if (backEdgeIds) {
+    const ids = new Set(backEdgeIds);
+    for (const [typeId, mergedId] of mergedIdOf) if (ids.has(typeId)) ids.add(mergedId);
+    backEdgeIds = ids;
+  }
   const model = buildProcessMapModel({
     ...options,
+    backEdgeIds,
     selection: typeSelectionId
       ? { kind: "transition", id: mergedIdOf.get(typeSelectionId) as string }
       : requested,
