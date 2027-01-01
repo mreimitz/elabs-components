@@ -10,6 +10,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { StaticChartPreviewProvider } from "../charts";
 import { STILL_ELEMENTS, STILL_SPECS } from "./still-charts.fixtures";
 import { AutoChart } from "./auto-chart";
+import { preloadStructuredCharts } from "./structured-chart-loader";
 
 // Motion takes `requestAnimationFrame` when it is imported, so the fake clock must be in
 // place before that, or its animations run on real frames.
@@ -43,6 +44,8 @@ const words = (root: ParentNode) =>
     .filter((node) => node.nodeType === Node.TEXT_NODE)
     .map((node) => node.textContent)
     .sort();
+
+beforeAll(preloadStructuredCharts);
 
 // jsdom has no path metrics and no IntersectionObserver.
 beforeAll(() => {

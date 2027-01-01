@@ -22,6 +22,7 @@ vi.mock("../chart-parent-size", () => {
   };
 });
 
+import { ChartConfigProvider } from "../chart-config-context";
 import { SankeyChart, type SankeyData } from "./sankey-chart";
 import type { SankeyLinkDatum, SankeyNodeDatum } from "./sankey-context";
 import { SankeyLink } from "./sankey-link";
@@ -229,6 +230,23 @@ function renderThreads() {
 }
 
 describe("SankeyChart mode='threads' — rendering", () => {
+  it("names a thread with its value in the chart's locale (#676)", () => {
+    const [first, ...rest] = threadsData.links;
+    const data = { ...threadsData, links: [{ ...first!, value: 1234.5 }, ...rest] };
+    const { container } = render(
+      <ChartConfigProvider value={{ locale: "de-DE" }}>
+        <SankeyChart data={data} mode="threads">
+          <SankeyThreadLinks />
+          <SankeyNode />
+        </SankeyChart>
+      </ChartConfigProvider>,
+    );
+    const names = [...container.querySelectorAll("[aria-label]")].map((el) =>
+      el.getAttribute("aria-label"),
+    );
+    expect(names).toContain("Src A › Hub › Dst X: 1.234,5");
+  });
+
   it("renders one visible path + one fat hit-twin per resolvable thread", () => {
     const { container } = renderThreads();
     const group = container.querySelector("g.sankey-threads");

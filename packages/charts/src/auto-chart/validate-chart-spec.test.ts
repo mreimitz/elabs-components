@@ -230,6 +230,16 @@ const CHART_TYPE_FIXTURES: Record<ChartType, ChartSpec> = {
     geo: "us-states",
     match: { row: "state", feature: "postal" },
   },
+  // Parallel coordinates — #681
+  parallel: {
+    type: "parallel",
+    data: [
+      { model: "A", price: 900, weight: 1.2, range: 14 },
+      { model: "B", price: 1400, weight: 1.6, range: 18 },
+    ],
+    x: "model",
+    series: ["price", "weight", "range"],
+  },
 };
 
 const CHART_TYPE_LIST: readonly ChartType[] = CHART_TYPES;
@@ -570,9 +580,547 @@ describe("validateChartSpec — never throws", () => {
     expect(validateChartSpec(spec).ok).toBe(false);
   });
 
+  it("accepts annotations with an id, without a warning (#673)", () => {
+    const result = validateChartSpec({
+      ...CHART_TYPE_FIXTURES.line,
+      annotations: [{ id: "launch", kind: "line", y: 110, label: "Goal" }],
+    });
+    expect(result).toMatchObject({ ok: true, issues: [] });
+  });
+
   it("reports ok:false for every one of them", () => {
     for (const input of garbageInputs) {
       expect(validateChartSpec(input).ok).toBe(false);
     }
+  });
+});
+
+describe("validateChartSpec — series tones and refused colours (#675)", () => {
+  const withSeries = (series: unknown) => ({ ...CHART_TYPE_FIXTURES.bar, series });
+
+  it.each([
+    "#ff0000",
+    "red",
+    "rgb(1, 2, 3)",
+    "var(--primary)",
+    "url(#x)",
+    "",
+    // The theme has series colours 1 to 12; any other number is a variable nobody defines.
+    "var(--chart-0)",
+    "var(--chart-13)",
+    "var(--chart-99)",
+  ])("reports the colour %j, naming the field", (color) => {
+    const result = validateChartSpec(withSeries([{ key: "sales", color }]));
+    expect(result.ok).toBe(false);
+    expect(result.issues).toEqual([
+      expect.objectContaining({ path: "series[0].color", code: "invalid-value" }),
+    ]);
+  });
+
+  it("accepts a chart token and every named role", () => {
+    for (let n = 1; n <= 12; n++) {
+      const color = `var(--chart-${n})`;
+      expect(validateChartSpec(withSeries([{ key: "sales", color }])).issues).toEqual([]);
+    }
+    for (const tone of ["series-1", "series-12", "positive", "negative", "neutral"]) {
+      expect(validateChartSpec(withSeries([{ key: "sales", tone }])).issues).toEqual([]);
+    }
+  });
+
+  it.each(["series-13", "crimson", 3, null])("refuses the tone %j", (tone) => {
+    const result = validateChartSpec(withSeries([{ key: "sales", tone }]));
+    expect(result.ok).toBe(false);
+    expect(result.issues[0]).toMatchObject({ path: "series[0].tone", code: "invalid-value" });
+  });
+});
+
+describe("validateChartSpec — highlight, bar labels and hatch (#674)", () => {
+  const bar = CHART_TYPE_FIXTURES.bar;
+
+  it("accepts a highlight that names what is there", () => {
+    expect(
+      validateChartSpec({ ...bar, highlight: { series: ["sales"], categories: ["West"] } }).issues,
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["highlight", "West"],
+    ["highlight.series", { series: "sales" }],
+    ["highlight.categories", { categories: [{}] }],
+  ])("refuses a malformed %s", (path, highlight) => {
+    const result = validateChartSpec({ ...bar, highlight });
+    expect(result.ok).toBe(false);
+    expect(result.issues[0]).toMatchObject({ path, code: "wrong-type" });
+  });
+
+  it("warns, never fails, on a mark that is not in the data", () => {
+    const result = validateChartSpec({
+      ...bar,
+      highlight: { series: ["ghost"], categories: ["Atlantis", "West"] },
+    });
+    expect(result.ok).toBe(true);
+    expect(result.issues).toEqual([
+      expect.objectContaining({ path: "highlight.series[0]", severity: "warning" }),
+      expect.objectContaining({ path: "highlight.categories[0]", severity: "warning" }),
+    ]);
+  });
+
+  it("warns when the chart type ignores the field", () => {
+    const pie = validateChartSpec({
+      ...CHART_TYPE_FIXTURES.pie,
+      highlight: { categories: ["Direct"] },
+    });
+    expect(pie.issues).toEqual([
+      expect.objectContaining({ path: "highlight", code: "not-applicable", severity: "warning" }),
+    ]);
+    const line = validateChartSpec({
+      ...CHART_TYPE_FIXTURES.line,
+      highlight: { categories: ["Jan"] },
+      series: [{ key: "revenue", fillStyle: "hatch" }],
+    });
+    expect(line.issues.map((i) => [i.path, i.code, i.severity])).toEqual([
+      ["highlight.categories", "not-applicable", "warning"],
+      ["series[0].fillStyle", "not-applicable", "warning"],
+    ]);
+  });
+
+  it("refuses an unknown fillStyle", () => {
+    const result = validateChartSpec({ ...bar, series: [{ key: "sales", fillStyle: "dots" }] });
+    expect(result.issues[0]).toMatchObject({ path: "series[0].fillStyle", code: "invalid-value" });
+  });
+});
+
+describe("validateChartSpec — mark fields that say nothing (#674, #675)", () => {
+  const bar = CHART_TYPE_FIXTURES.bar;
+  const pair = (won: object, lost: object, extra: object = {}) =>
+    validateChartSpec({
+      type: "bar",
+      x: "region",
+      data: [{ region: "North", won: 4, lost: 2 }],
+      series: [
+        { key: "won", tone: "positive", ...won },
+        { key: "lost", tone: "negative", ...lost },
+      ],
+      ...extra,
+    });
+
+  it("warns about a key highlight does not have", () => {
+    const result = validateChartSpec({ ...bar, highlight: { category: "West" } });
+    expect(result.ok).toBe(true);
+    expect(result.issues).toEqual([
+      expect.objectContaining({
+        path: "highlight.category",
+        code: "unknown-field",
+        severity: "warning",
+      }),
+    ]);
+  });
+
+  it("warns when a gain and a loss end up with the same fill style", () => {
+    expect(pair({}, {}).issues).toEqual([]);
+    for (const result of [pair({ fillStyle: "hatch" }, {}), pair({}, { fillStyle: "solid" })]) {
+      expect(result.ok).toBe(true);
+      expect(result.issues).toEqual([
+        expect.objectContaining({
+          path: "series[1].fillStyle",
+          code: "indistinct-tones",
+          severity: "warning",
+        }),
+      ]);
+    }
+  });
+
+  it("compares only the columns of a dual-axis chart: a line is no column", () => {
+    const dual = { type: "dual-axis" };
+    expect(pair({ mark: "column" }, { mark: "line" }, dual).issues).toEqual([]);
+  });
+
+  it("warns when shapeBy takes the point shape that tells a loss from a gain", () => {
+    const scatter = { type: "scatter", shapeBy: { key: "region" } };
+    expect(pair({}, {}, { type: "scatter" }).issues).toEqual([]);
+    expect(pair({}, {}, scatter).issues).toEqual([
+      expect.objectContaining({ path: "shapeBy", code: "indistinct-tones", severity: "warning" }),
+    ]);
+  });
+
+  it("warns about a tone on a chart type that does not colour by series", () => {
+    const pie = CHART_TYPE_FIXTURES.pie;
+    const key = typeof pie.series[0] === "string" ? pie.series[0] : pie.series[0]?.key;
+    expect(validateChartSpec({ ...pie, series: [{ key, tone: "negative" }] }).issues).toEqual([
+      expect.objectContaining({ path: "series[0].tone", code: "not-applicable" }),
+    ]);
+  });
+});
+
+describe("validateChartSpec — kindKey (#679)", () => {
+  const bridge = {
+    type: "waterfall",
+    data: [
+      { item: "Opening", amount: 100, role: "total" },
+      { item: "Sales", amount: 40, role: "step" },
+      { item: "Costs", amount: -30 },
+    ],
+    x: "item",
+    series: ["amount"],
+  };
+  const found = (extra: object) =>
+    validateChartSpec({ ...bridge, ...extra }).issues.map((i) => [i.path, i.code, i.severity]);
+
+  it("accepts a column of kinds, with an empty cell for a step", () => {
+    expect(found({ kindKey: "role" })).toEqual([]);
+  });
+
+  it("refuses a kindKey that is not a column name", () => {
+    expect(found({ kindKey: 3 })).toEqual([["kindKey", "wrong-type", undefined]]);
+  });
+
+  it("warns about a column no row has, a kind nobody knows and another chart type", () => {
+    expect(found({ kindKey: "ghost" })).toEqual([["kindKey", "unknown-column", "warning"]]);
+    expect(found({ kindKey: "item" })).toEqual([["kindKey", "invalid-value", "warning"]]);
+    expect(found({ type: "bar", kindKey: "role" })).toEqual([
+      ["kindKey", "not-applicable", "warning"],
+    ]);
+  });
+});
+
+describe("validateChartSpec — highlight on rows, steps, cells and panels (#679)", () => {
+  const found = (spec: object) =>
+    validateChartSpec(spec).issues.map((i) => [i.path, i.code, i.severity]);
+  const cells = {
+    type: "heatmap",
+    data: [
+      { quarter: "Q1", region: "West", sales: 4 },
+      { quarter: "Q2", region: "East", sales: 6 },
+    ],
+    x: "quarter",
+    y2: "region",
+    series: ["sales"],
+  };
+
+  it("reads categories on a waterfall and a dumbbell, and both lists on a heatmap", () => {
+    const data = [{ step: "Price", a: 1, b: 2 }];
+    const highlight = { categories: ["Price"] };
+    expect(found({ type: "waterfall", data, x: "step", series: ["a"], highlight })).toEqual([]);
+    expect(found({ type: "dumbbell", data, x: "step", series: ["a", "b"], highlight })).toEqual([]);
+    expect(found({ ...cells, highlight: { categories: ["Q2"], rows: ["East"] } })).toEqual([]);
+  });
+
+  it("warns about a list the chart does not read and a name that is not there", () => {
+    expect(found({ ...cells, highlight: { series: ["sales"], rows: ["North"] } })).toEqual([
+      ["highlight.series", "not-applicable", "warning"],
+      ["highlight.rows[0]", "unknown-category", "warning"],
+    ]);
+    expect(
+      found({ ...cells, y2: undefined, type: "bar", highlight: { rows: ["East"], panels: ["x"] } }),
+    ).toEqual([
+      ["highlight.rows", "not-applicable", "warning"],
+      ["highlight.panels", "not-applicable", "warning"],
+    ]);
+    expect(found({ ...cells, highlight: { rows: "East" } })).toEqual([
+      ["highlight.rows", "wrong-type", undefined],
+    ]);
+  });
+
+  it("checks panels against the facet, also on a type that reads nothing else", () => {
+    const pie = { ...cells, y2: undefined, type: "pie", facet: { by: "region" } };
+    expect(found({ ...pie, highlight: { panels: ["West"] } })).toEqual([]);
+    expect(found({ ...pie, highlight: { panels: ["South"] } })).toEqual([
+      ["highlight.panels[0]", "unknown-panel", "warning"],
+    ]);
+  });
+
+  it("warns about a panel that is never drawn: the baseline, or one hidden at every width", () => {
+    const pie = { ...cells, y2: undefined, type: "pie", highlight: { panels: ["West"] } };
+    const unknown = [["highlight.panels[0]", "unknown-panel", "warning"]];
+    expect(found({ ...pie, facet: { by: "region", baseline: { key: "West" } } })).toEqual(unknown);
+    expect(found({ ...pie, facet: { by: "region", showAt: { West: false } } })).toEqual(unknown);
+    const onPhones = { West: { base: true, narrow: false } };
+    expect(found({ ...pie, facet: { by: "region", showAt: onPhones } })).toEqual([]);
+  });
+});
+
+describe("validateChartSpec — waterfall and heatmap options (#679)", () => {
+  const bridge = {
+    type: "waterfall",
+    data: [
+      { item: "Total", amount: 100 },
+      { item: "Costs", amount: -30 },
+    ],
+    x: "item",
+    series: ["amount"],
+  };
+  const cells = {
+    type: "heatmap",
+    data: [
+      { quarter: "Q1", region: "West", sales: 4 },
+      { quarter: "Q2", region: "East", sales: 6 },
+    ],
+    x: "quarter",
+    y2: "region",
+    series: ["sales"],
+  };
+  const found = (spec: object) =>
+    validateChartSpec(spec).issues.map((i) => [i.path, i.code, i.severity]);
+
+  it("accepts every option on its own chart", () => {
+    expect(
+      found({
+        ...bridge,
+        stepTones: { increase: "positive", decrease: "negative", total: "series-3" },
+        connectors: "thick",
+        start: { label: "Opening" },
+        end: { show: false },
+        callouts: [{ label: "Total", note: "Before costs" }],
+        labels: { steps: { totals: "all", differences: "percent" } },
+      }),
+    ).toEqual([]);
+    expect(
+      found({
+        ...cells,
+        xOrder: ["Q2", "Q1"],
+        yOrder: ["West", "East"],
+        labels: { values: { placement: "all" } },
+      }),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["stepTones.decrease", "invalid-value", { stepTones: { decrease: "#ff0000" } }],
+    ["stepTones.down", "unknown-field", { stepTones: { down: "negative" } }],
+    ["stepTones", "wrong-type", { stepTones: "negative" }],
+    ["connectors", "invalid-value", { connectors: "dotted" }],
+    ["start", "wrong-type", { start: "Opening" }],
+    ["end", "wrong-type", { end: { label: 3 } }],
+    ["callouts", "wrong-type", { callouts: [{ label: "Costs" }] }],
+    ["xOrder", "wrong-type", { xOrder: "Q1" }],
+    ["labels.steps.totals", "invalid-value", { labels: { steps: { totals: "some" } } }],
+    ["labels.steps.totals", "invalid-value", { labels: { steps: { placement: "inside" } } }],
+  ])("refuses a malformed %s (%s)", (path, code, extra) => {
+    expect(found({ ...bridge, ...extra })).toEqual([[path, code, undefined]]);
+  });
+
+  it("warns on a chart that ignores the option", () => {
+    const options = {
+      stepTones: { decrease: "negative" },
+      connectors: false,
+      start: {},
+      end: {},
+      callouts: [],
+      labels: { steps: { totals: "all" } },
+      xOrder: ["Total", "Costs"],
+    };
+    expect(found({ ...bridge, type: "bar", ...options })).toEqual(
+      ["stepTones", "connectors", "start", "end", "callouts", "labels.steps", "xOrder"].map(
+        (path) => [path, "not-applicable", "warning"],
+      ),
+    );
+  });
+
+  it("warns about a value an order leaves out, and labels a heatmap cannot place", () => {
+    expect(found({ ...cells, yOrder: ["West"] })).toEqual([
+      ["yOrder", "incomplete-order", "warning"],
+    ]);
+    expect(found({ ...cells, labels: { values: { placement: "peaks" } } })).toEqual([
+      ["labels.values.placement", "not-applicable", "warning"],
+    ]);
+  });
+
+  it("warns about a callout that is not drawn", () => {
+    const callouts = [{ label: "Costs", note: "The main driver" }];
+    expect(found({ ...bridge, callouts })).toEqual([]);
+    expect(
+      found({ ...bridge, callouts: [...callouts, { label: "Costs", note: "Twice" }] }),
+    ).toEqual([["callouts[1].label", "not-applicable", "warning"]]);
+    expect(found({ ...bridge, callouts, end: { show: false } })).toEqual([
+      ["callouts[0].label", "unknown-category", "warning"],
+    ]);
+    expect(found({ ...bridge, callouts, orientation: "horizontal" })).toEqual([
+      ["callouts", "not-applicable", "warning"],
+    ]);
+  });
+
+  it("finds the hidden column behind a group subtotal", () => {
+    const grouped = { groupBy: "part", end: { show: false }, highlight: { categories: ["Total"] } };
+    const data = [
+      { item: "Costs", amount: -30, part: "a" },
+      { item: "Total", amount: 100, part: "b" },
+    ];
+    expect(found({ ...bridge, data, ...grouped })).toEqual([
+      ["highlight.categories[0]", "unknown-category", "warning"],
+    ]);
+  });
+
+  it("does not find a highlight on a column that is hidden", () => {
+    expect(
+      found({ ...bridge, start: { show: false }, highlight: { categories: ["Total"] } }),
+    ).toEqual([["highlight.categories[0]", "unknown-category", "warning"]]);
+  });
+});
+
+describe("facet (#482)", () => {
+  const spec = {
+    type: "bar",
+    x: "quarter",
+    series: ["sales"],
+    data: [
+      { quarter: "Q1", region: "West", sales: 10 },
+      { quarter: "Q1", region: "East", sales: 7 },
+    ],
+  };
+  const found = (extra: object) =>
+    validateChartSpec({ ...spec, ...extra }).issues.map((i) => [i.path, i.code, i.severity]);
+
+  it("accepts every field, well formed", () => {
+    expect(
+      found({
+        facet: {
+          by: "region",
+          minPanelWidth: 180,
+          reverse: true,
+          syncHover: false,
+          showAt: { West: { base: true, narrow: false }, East: true },
+          panelTitle: { value: "deltaPercent", format: { style: "percent", decimals: 0 } },
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it.each(["scatter", "radar", "funnel"])("reports a facet that a %s ignores", (type) => {
+    expect(found({ type, facet: { by: "region" } })).toContainEqual([
+      "facet",
+      "not-applicable",
+      "warning",
+    ]);
+  });
+
+  it("reports a dumbbell split by series, and takes one split by a column", () => {
+    const dumbbell = { type: "dumbbell", series: ["sales"], y2: "sales" };
+    expect(found({ ...dumbbell, facet: { by: { series: true } } })).toContainEqual([
+      "facet",
+      "not-applicable",
+      "warning",
+    ]);
+    expect(found({ ...dumbbell, facet: { by: "region" } }).map(([path]) => path)).not.toContain(
+      "facet",
+    );
+  });
+
+  it.each([
+    ["facet", "wrong-type", "region"],
+    ["facet.by", "wrong-type", {}],
+    ["facet.minPanelWidth", "invalid-value", { by: "region", minPanelWidth: 0 }],
+    ["facet.reverse", "wrong-type", { by: "region", reverse: "yes" }],
+    ["facet.syncHover", "wrong-type", { by: "region", syncHover: 1 }],
+    ["facet.showAt", "wrong-type", { by: "region", showAt: { West: { narrow: false } } }],
+    ["facet.panelTitle", "wrong-type", { by: "region", panelTitle: "delta" }],
+    ["facet.panelTitle.value", "invalid-value", { by: "region", panelTitle: { value: "start" } }],
+  ])("refuses a malformed %s (%s)", (path, code, facet) => {
+    expect(found({ facet })).toEqual([[path, code, undefined]]);
+  });
+
+  it("warns about a panel or a column that is not there", () => {
+    expect(found({ facet: { by: "region", showAt: { South: false } } })).toEqual([
+      ["facet.showAt.South", "unknown-panel", "warning"],
+    ]);
+    expect(found({ facet: { by: "country" } })).toEqual([
+      ["facet.by", "unknown-column", "warning"],
+    ]);
+  });
+});
+
+describe("validateChartSpec — fillBetween (#680)", () => {
+  const line = {
+    type: "line",
+    x: "month",
+    data: [
+      { month: "Jan", sales: 5, plan: 9 },
+      { month: "Feb", sales: 15, plan: 11 },
+    ],
+    series: ["sales", "plan"],
+  };
+  const check = (fillBetween: unknown, extra: object = {}) =>
+    validateChartSpec({ ...line, fillBetween, ...extra });
+  const seen = (result: ReturnType<typeof check>) =>
+    result.issues.map((i) => [i.path, i.code, i.severity ?? "error"]);
+
+  it("accepts a target value and a target series", () => {
+    expect(check([{ series: "sales", to: -4, above: "series-2", label: "Budget" }]).issues).toEqual(
+      [],
+    );
+    expect(check([{ series: "sales", to: { series: "plan" } }], { type: "area" }).issues).toEqual(
+      [],
+    );
+  });
+
+  it.each<[string, unknown, string]>([
+    ["fillBetween", { series: "sales", to: 10 }, "wrong-type"],
+    ["fillBetween[0]", ["sales"], "wrong-type"],
+    ["fillBetween[0].series", [{ to: 10 }], "wrong-type"],
+    ["fillBetween[0].to", [{ series: "sales" }], "invalid-value"],
+    ["fillBetween[0].to", [{ series: "sales", to: "10" }], "invalid-value"],
+    ["fillBetween[0].to", [{ series: "sales", to: Number.NaN }], "invalid-value"],
+    ["fillBetween[0].to", [{ series: "sales", to: Number.POSITIVE_INFINITY }], "invalid-value"],
+    ["fillBetween[0].to", [{ series: "sales", to: { series: 3 } }], "invalid-value"],
+    ["fillBetween[0].to", [{ series: "sales", to: { series: "sales" } }], "invalid-value"],
+    ["fillBetween[0].above", [{ series: "sales", to: 10, above: "#ff0000" }], "invalid-value"],
+    ["fillBetween[0].below", [{ series: "sales", to: 10, below: "red" }], "invalid-value"],
+    ["fillBetween[0].label", [{ series: "sales", to: 10, label: 4 }], "wrong-type"],
+  ])("refuses a malformed %s (%j)", (path, fillBetween, code) => {
+    const result = check(fillBetween);
+    expect(result.ok).toBe(false);
+    expect(seen(result)).toEqual([[path, code, "error"]]);
+  });
+
+  it("warns about an unknown series on either end", () => {
+    const result = check([
+      { series: "ghost", to: 10 },
+      { series: "sales", to: { series: "phantom" } },
+    ]);
+    expect(result.ok).toBe(true);
+    expect(seen(result)).toEqual([
+      ["fillBetween[0].series", "unknown-series", "warning"],
+      ["fillBetween[1].to", "unknown-series", "warning"],
+    ]);
+  });
+
+  it.each<[string, object]>([
+    ["a bar", { type: "bar" }],
+    ["a stream", { type: "stream" }],
+    ["a stacked area", { type: "area", stacked: true }],
+  ])("warns that %s ignores it", (_name, extra) => {
+    const result = check([{ series: "sales", to: 10 }], extra);
+    expect(result.ok).toBe(true);
+    expect(seen(result)).toEqual([["fillBetween", "not-applicable", "warning"]]);
+  });
+
+  it("warns about a target the value axis cannot show", () => {
+    const log = check([{ series: "sales", to: 0 }], { axes: { y: { scale: "log" } } });
+    expect(seen(log)).toEqual([["fillBetween[0].to", "not-applicable", "warning"]]);
+    const pinned = check([{ series: "sales", to: 40 }], { axes: { y: { domain: [0, 20] } } });
+    expect(seen(pinned)).toEqual([["fillBetween[0].to", "not-applicable", "warning"]]);
+  });
+
+  it("warns about a series that a moving average replaces", () => {
+    const smoothed = { kind: "window", k: 3, replace: true };
+    const both = [
+      { series: "sales", to: 10 },
+      { series: "plan", to: { series: "sales" } },
+      { series: "plan", to: 10 },
+    ];
+    const replaced = [
+      ["fillBetween[0].series", "not-applicable", "warning"],
+      ["fillBetween[1].to", "not-applicable", "warning"],
+    ];
+    expect(seen(check(both, { analytics: [{ ...smoothed, of: "sales" }] }))).toEqual(replaced);
+    // Without "of" the average reads the first series.
+    expect(seen(check(both, { analytics: [smoothed] }))).toEqual(replaced);
+    expect(seen(check(both, { analytics: [{ ...smoothed, replace: false }] }))).toEqual([]);
+  });
+
+  it("warns that a panel of one series has no second one to shade to", () => {
+    const result = check([{ series: "sales", to: { series: "plan" } }], {
+      facet: { by: { series: true } },
+    });
+    expect(seen(result)).toEqual([["fillBetween[0].to", "not-applicable", "warning"]]);
   });
 });

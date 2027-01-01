@@ -25,11 +25,29 @@ changesets it opens or updates **"Release: version packages"**, produced by
 2. `node scripts/sync-version-extras.mjs` — stamps the same version on the sites Changesets
    does not know: root `package.json`, `.claude-plugin/plugin.json`,
    `.claude-plugin/marketplace.json` (the pointer `/plugin marketplace add` consumers follow)
-   and `SERVER_INFO.version` in `packages/cli/lib/mcp.mjs`;
+   and `SERVER_INFO.version` in `packages/cli/lib/mcp.mjs`. It also enters the version into the
+   release notes: date and new components in `docs/releases/history.json`, and
+   `docs/releases/next.md` becomes `docs/releases/<version>.md`;
 3. `pnpm install --lockfile-only`;
 4. `node scripts/gen.mjs --only home` — regenerates the website files that carry the version
    (`apps/home/content/generated/*.json`, `apps/home/public/.well-known/mcp.json`). Without it,
    every merged Version PR left them stale and turned the next CI run red.
+
+The release notes (the website's `/releases`, Storybook's Release Notes page and the GitHub release)
+need one thing: their words, in `docs/releases/next.md`. `/release` drafts them and asks the
+maintainer once, before the Version PR is merged:
+
+- **What to write** — a `title:`, two or three sentences, and a `## What to do` list for whoever
+  upgrades ([6.4.0](./releases/6.4.0.md) shows the shape). Every claim comes from a waiting note.
+  Say what someone who uses an app or builds one notices, not what the code does.
+- **Nobody wrote any?** The release works all the same; the notes then stand under the version number.
+- **`docs/releases/planned.md`** is the hand-picked "Later, without a date" list. Take out the lines
+  this release finishes.
+
+The website is deployed at a release, when nothing waits, so the page reads "Coming next" online: the
+coming release from the Version PR's branch, the later list from `main`. It looks again at most once
+an hour, and only when somebody visits. Without a usable answer from GitHub it shows the copy it was
+built with (`apps/home/lib/releases-live.ts`). `/releases.md` is the same text for coding agents.
 
 `pnpm check` (its version-sync rule) fails when those sites drift from the packages.
 
@@ -50,9 +68,12 @@ Merging the Version PR leaves no pending changesets, so the next run publishes:
    (a routine push builds nothing; a partial publish resumes);
 2. **Registry authentication** — fails loudly if `secrets.NPM_TOKEN` is empty, then `npm whoami`;
 3. `pnpm release:publish` = `turbo run build --filter=./packages/* && changeset publish` — `access: public`,
-   provenance via `NPM_CONFIG_PROVENANCE` (best-effort), git tags and a GitHub Release per
-   package (`@elabs-ai/components-<pkg>@<version>`);
-4. `release:agent-kit` + `release:plugin` zips, attached to the `@elabs-ai/components-cli` Release
+   provenance via `NPM_CONFIG_PROVENANCE` (best-effort), and a git tag per package
+   (`@elabs-ai/components-<pkg>@<version>`);
+4. **One GitHub Release** for the version, on the `@elabs-ai/components-cli@<version>` tag, in the
+   words of the release notes (`scripts/github-release.mjs`; `--print` shows the text, and running
+   it again changes nothing). If it fails, the packages and the deploys are unaffected; run it by
+   hand. Then the `release:agent-kit` + `release:plugin` zips are attached to it
    (check the plugin locally first: `claude plugin validate . --strict`);
 5. **`pnpm release:smoke`** — installs every published package **from the registry** in a
    scratch dir, asserts each `exports` entry is in the tarball, runs the published CLI
@@ -62,7 +83,9 @@ Merging the Version PR leaves no pending changesets, so the next run publishes:
    then checks that its `/mcp` reports that version and **crawls every story the
    deployed Storybook serves** (`node scripts/release-smoke.mjs --stories-only`),
    failing on a visible error overlay, an uncaught page error, or a chart that measured
-   to nothing.
+   to nothing. Before the deploy it works out what changed since the release before, for
+   the New / Modified / Related marks in the sidebar; if that step fails, the deploy goes
+   on without the marks.
 7. **`deploy-home`** — deploys the **website** to the project that owns the public
    addresses, then runs `node scripts/site-smoke.mjs` against **both**
    `https://elabs-components.vercel.app` and `https://elabs-ai.com`: every path a

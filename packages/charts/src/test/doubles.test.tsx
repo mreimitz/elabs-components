@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ChartContractError } from "./contract";
 import { assertLabelsSpecContract, BarChart, InlineChip } from "./doubles";
 import { AutoChart as AutoChartDouble } from "./doubles"; // Dual-axis — RM-121
+import { ChartConfigProvider } from "./primitives";
 import type { ChartSpec } from "../auto-chart/chart-spec"; // Dual-axis — RM-121
 
 afterEach(cleanup);
@@ -171,6 +172,18 @@ describe("AutoChart double: choropleth rules (RM-124)", () => {
     expect(() =>
       render(<AutoChartDouble spec={spec({ geo: "atlantis" as unknown as ChartSpec["geo"] })} />),
     ).toThrow(ChartContractError);
+  });
+
+  it("accepts a name the app registers, and only inside that provider (#682)", () => {
+    const named = spec({ geo: "at-districts" });
+    expect(() => render(<AutoChartDouble spec={named} />)).toThrow(ChartContractError);
+    expect(() =>
+      render(
+        <ChartConfigProvider value={{ geo: { "at-districts": {} } }}>
+          <AutoChartDouble spec={named} />
+        </ChartConfigProvider>,
+      ),
+    ).not.toThrow();
   });
 
   it("rejects a method that belongs to the other scale family", () => {

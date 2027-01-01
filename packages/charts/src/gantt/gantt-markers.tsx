@@ -11,6 +11,7 @@ import { cn } from "@elabs-ai/components-ui";
 import { ZOOM_MORPH_CLASS, dateToX } from "./gantt-bar";
 import { useGantt } from "./gantt-context";
 import type { GanttMarkerTone } from "./gantt";
+import { parseDateValue } from "../charts/chart-x-value-utils";
 
 export interface GanttMarkersProps {
   domainStart: Date;
@@ -30,7 +31,7 @@ const TONE_COLOR: Record<GanttMarkerTone, string> = {
 };
 
 function toDate(v: Date | string | number): Date {
-  return v instanceof Date ? v : new Date(v);
+  return parseDateValue(v);
 }
 
 export function GanttMarkers({

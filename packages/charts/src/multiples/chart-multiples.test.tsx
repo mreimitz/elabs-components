@@ -1,5 +1,5 @@
 import { act, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { ChartConfigProvider, useChartFacetScope } from "../charts/chart-config-context";
 import { AutoChart } from "../auto-chart/auto-chart";
@@ -48,7 +48,7 @@ function renderMultiples(
         xDataKey="date"
         {...props}
       >
-        {() => <ScopeProbe />}
+        {props.children ?? (() => <ScopeProbe />)}
       </ChartMultiples>
     </ChartConfigProvider>,
   );
@@ -117,6 +117,19 @@ describe("ChartMultiples", () => {
     wide.unmount();
     const narrow = renderMultiples({ panels }, "narrow");
     expect(panelKeys(narrow.container)).toEqual(["a"]);
+  });
+
+  it("tells every panel which panels are drawn at this width", () => {
+    const panels = [
+      { key: "a", data: rows.slice(0, 2) },
+      { key: "b", data: rows.slice(2, 4), showAt: { base: true, narrow: false } },
+    ];
+    const children = vi.fn((_panel: unknown, _drawn: readonly { key: string }[]) => null);
+    const drawn = () => children.mock.lastCall?.[1].map(({ key }) => key);
+    renderMultiples({ panels, children }).unmount();
+    expect(drawn()).toEqual(["a", "b"]);
+    renderMultiples({ panels, children }, "narrow");
+    expect(drawn()).toEqual(["a"]);
   });
 
   it("syncs hover into every panel title", () => {

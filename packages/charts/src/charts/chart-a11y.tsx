@@ -35,7 +35,6 @@
  *   through the internal SVG (which has no keyboard affordances anyway).
  */
 
-import { useLocale } from "@elabs-ai/components-ui";
 import {
   Children,
   createContext,
@@ -45,6 +44,9 @@ import {
   useId,
   useMemo,
 } from "react";
+import { useChartLocale } from "./chart-locale";
+import type { ChartDateOptions } from "./chart-locale-tag";
+import { getDateFormat } from "./intl-cache";
 import { getChartChildComponentName } from "./chart-defs";
 import { makeValueSetFmt } from "./chart-formatters";
 import { pickNotableIndices } from "./labels/use-chart-labels";
@@ -217,6 +219,7 @@ export function formatSummaryX(
   x: unknown,
   locale: string | undefined,
   allX: readonly unknown[] = [],
+  shared?: ChartDateOptions,
 ): string {
   if (x instanceof Date) {
     const dates = allX.filter((v): v is Date => v instanceof Date);
@@ -227,7 +230,7 @@ export function formatSummaryX(
       : monthly
         ? { month: "short", year: "numeric" }
         : { month: "short", day: "numeric", year: "numeric" };
-    return new Intl.DateTimeFormat(locale, options).format(x);
+    return getDateFormat(locale, options, shared).format(x);
   }
   if (typeof x === "number") return new Intl.NumberFormat(locale).format(x);
   return x == null ? "" : String(x);
@@ -362,18 +365,49 @@ export interface ChartAutoSummaryInput {
 export const ChartFrameAltTextContext = createContext<string | undefined>(undefined);
 
 /**
+ * What a chart's description says after its own text: what `ChartSpec.highlight` sets apart
+ * (#674, from `AutoChart`) and the callouts of a `WaterfallChart` (#679). A context, not `accessibleDescription`, because that prop replaces the frame's
+ * `altText` and the auto summary; this comes after whichever of them is used. Not exported
+ * from the package.
+ */
+export const ChartDescriptionNoteContext = createContext<string | undefined>(undefined);
+
+/** `note` as the last sentence of `text`. Not exported from the package. */
+export function appendSentence(text: string | undefined, note: string): string {
+  const lead = text?.trim();
+  if (!lead) return note;
+  return `${lead}${/[.!?…。]$/.test(lead) ? "" : "."} ${note}`;
+}
+
+/**
+ * The description of a chart that writes its own summary (heatmap, dumbbell), with the
+ * {@link ChartDescriptionNoteContext} sentence after it. No note: the description unchanged.
+ */
+export function useDescriptionWithNote(
+  accessibleLabel: string | undefined,
+  accessibleDescription: string | undefined,
+): string | undefined {
+  const note = use(ChartDescriptionNoteContext);
+  return note && (accessibleLabel || accessibleDescription)
+    ? appendSentence(accessibleDescription, note)
+    : accessibleDescription;
+}
+
+/**
  * The chart's description: the caller's `accessibleDescription`, else — on a
  * labelled chart (`role="figure"`) — the enclosing frame's `altText`, else the
  * auto summary from {@link describeSeries}. Author text always wins over the
  * generated summary. An unlabelled chart gets nothing, so its DOM is unchanged.
+ * A {@link ChartDescriptionNoteContext} sentence follows whichever text won.
  */
 export function useChartAutoSummary(
   kind: SummaryKind,
   input: ChartAutoSummaryInput,
 ): string | undefined {
-  const { locale } = useLocale();
+  const { locale, dateOptions } = useChartLocale();
   const { accessibleLabel, accessibleDescription, data, children, xDataKey, graph } = input;
   const frameAltText = use(ChartFrameAltTextContext);
+  const note = use(ChartDescriptionNoteContext);
   const authored = accessibleDescription || (accessibleLabel ? frameAltText : undefined);
   const wanted = Boolean(accessibleLabel) && !authored;
   const summary = useMemo(() => {
@@ -400,9 +434,10 @@ export function useChartAutoSummary(
       kind,
       xKey,
       formatValue: makeValueSetFmt(locale, allValues, format),
-      formatX: (x) => formatSummaryX(x, locale, allX),
+      formatX: (x) => formatSummaryX(x, locale, allX, dateOptions),
       formatShare: (v) => new Intl.NumberFormat(locale, { style: "percent" }).format(v),
     });
-  }, [wanted, data, kind, children, xDataKey, locale, graph]);
-  return authored || summary;
+  }, [wanted, data, kind, children, xDataKey, locale, dateOptions, graph]);
+  const description = authored || summary;
+  return note && (accessibleLabel || description) ? appendSentence(description, note) : description;
 }

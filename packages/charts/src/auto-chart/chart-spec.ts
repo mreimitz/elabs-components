@@ -47,9 +47,11 @@ import type { CurveAlias } from "../charts/curve-types";
 import type { ChartSelectionConfirm, ChartSelectionGesture } from "../charts/selection/types";
 import type { DateFormatPreset } from "../charts/date-format";
 import type { SeriesSymbolsSpec } from "../charts/series-markers";
+import type { NetworkLayout } from "../charts/network/network-types"; // #681
 import type { NullsMode } from "../charts/time-series-chart-shell";
 import type { TreemapNode } from "../charts/treemap/treemap-layout";
 import type { SeriesMarkerShape } from "../charts/series-pattern";
+import type { ChartTone } from "../charts/chart-tone";
 import type { ScatterShapeSpec } from "../charts/custom-shapes";
 import type { BarComparison, BarComparisonLabel, BarOverlay } from "../charts/bar-overlays";
 import type { BarSort } from "../charts/bar-stacking";
@@ -59,7 +61,12 @@ import type { ChartTooltipVariant } from "../charts/tooltip/chart-tooltip";
 import type { ChartPlotHeight } from "../charts/chart-breakpoint"; // Facet — RM-120
 import type { DualAxisOptions } from "../charts/y-axis-scales"; // Dual-axis — RM-121
 import type { FacetSort } from "../multiples/facet-sort"; // Facet — RM-120
-import type { WaterfallDataFormat, WaterfallSort } from "../charts/waterfall-steps"; // RM-122
+import type {
+  WaterfallDataFormat,
+  WaterfallEndpointOptions,
+  WaterfallSort,
+} from "../charts/waterfall-steps"; // RM-122
+import type { WaterfallCallout, WaterfallLabelsConfig } from "../charts/waterfall-chart"; // #679
 import type { ContainerLegendConfig } from "../charts/legend/use-container-legend";
 // Choropleth — RM-124
 import type { FeatureCollection, Geometry } from "geojson";
@@ -77,13 +84,15 @@ import type { ChoroplethSymbolsConfig } from "../charts/choropleth/symbol-layer"
  * `BumpChart`, plus the streamgraph and diverging-bar readings of `AreaChart`
  * and `BarChart`).
  *
- * DELIBERATELY ABSENT — `network`, `parallel`, `tree`, `sankey`. Those four
- * read a data shape that a flat `{ x, series[] }` spec cannot express without
- * ambiguity (a node/link pair, a per-row dimension list, a nested hierarchy
- * whose edges carry the meaning), so a wrong guess would render a confidently
- * wrong picture rather than fall back. They stay explicit-only: reach for
- * `NetworkChart` / `ParallelCoordinatesChart` / `TreeChart` / `SankeyChart`
- * directly. `AutoChart` renders `ChartFallback` for them.
+ * These are the types a FLAT `{ data, x, series[] }` spec can describe. A
+ * sankey, a network and a tree are made of connections, which that shape
+ * cannot state without a guess, so each has a spec shape of its own (#681):
+ * see {@link StructuredChartType} and {@link AnyChartSpec}. They are a separate
+ * union on purpose — a `ChartType` always fits `ChartSpec.type`.
+ *
+ * `parallel` does fit the flat shape (`x` names the entity, each series is one
+ * axis), but nothing in the rows tells it apart from a grouped bar chart, so
+ * it is explicit only: inference never picks it.
  *
  * The runtime companion list is `CHART_TYPES` in `./infer-chart-type`; the two
  * are locked together by `chartTypeUnionMembers` in `auto-chart.test.tsx`, so
@@ -113,7 +122,9 @@ export type ChartType =
   // Dual-axis — RM-121: explicit only, never inferred.
   | "dual-axis"
   // Choropleth — RM-124: explicit only, never inferred.
-  | "choropleth";
+  | "choropleth"
+  // Parallel coordinates — #681: explicit only, never inferred.
+  | "parallel";
 
 /**
  * A declared hint about what the rows MEAN, for the shapes structure alone
@@ -168,10 +179,38 @@ export interface ChartSeriesSpec {
   key: string;
   /** Legend / tooltip label. Defaults to `key` when omitted. */
   label?: string;
+  // Series tone — #675
   /**
-   * Series color. Honored ONLY when it is a `var(--chart-N)` CSS token reference
-   * (e.g. `"var(--chart-2)"`). Raw hex, `rgb()`, `url(`, etc. are ignored and the
-   * palette is used instead — keeps all charts token-driven and theme-safe.
+   * The series' colour, as a named theme role — see {@link ChartTone}. Unset: the theme's
+   * series colours in order. Wins over `color`. `"negative"` also draws the series hatched
+   * (bars), dashed (line, area, the outline of a radar) or as diamonds (scatter), and its
+   * legend swatch the same way, because it differs from `"positive"` by hue alone.
+   *
+   * A hatch or a dash has a second meaning: a hatch is also a forecast or a plan
+   * (`fillStyle`), a dash also an incomplete period. Say in the `label` which one it is.
+   *
+   * WHEN TO USE. Two cases: a series that must keep the same colour in every chart on the
+   * page (`"series-3"`), or one whose meaning is a gain, a loss or neither (`"positive"`,
+   * `"negative"`, `"neutral"`). Otherwise leave it out. There is no free colour: an app that
+   * needs a brand colour defines a theme.
+   */
+  tone?: ChartTone;
+  // Series fill style — #674
+  /**
+   * How a bar series is painted: `"solid"` (default) or `"hatch"` — an outlined hairline
+   * hatch in the series' own colour. Honoured by `bar`, `diverging-bar` and the columns of a
+   * `dual-axis` chart; ignored elsewhere. Mirrors `Bar fillStyle`.
+   *
+   * WHEN TO USE. For numbers of a different KIND beside solid ones: a forecast, a plan,
+   * provisional data, last year. It reads without colour, so it survives a greyscale print.
+   * Hatch at most one series, and say in its `label` what the hatch means: a `"negative"`
+   * tone is hatched too, so beside one a reader cannot tell a plan from a loss.
+   */
+  fillStyle?: "solid" | "hatch";
+  /**
+   * Prefer `tone`. Honored ONLY when it is a `var(--chart-N)` CSS token reference
+   * (e.g. `"var(--chart-2)"`). Raw hex, `rgb()`, `url(`, etc. are not painted — the
+   * palette is used instead, and `validateChartSpec` reports the field.
    */
   color?: string;
   // Dual-axis — RM-121
@@ -196,6 +235,56 @@ export interface ChartSpecSelection {
   confirm?: ChartSelectionConfirm;
   /** The field the intents carry. Default: `x`. */
   field?: string;
+}
+
+// Highlight — #674
+/**
+ * The marks a chart sets apart (`ChartSpec.highlight`). Each list names one dimension; a mark
+ * is highlighted when it is in EVERY list that is given. Always lists, also for a single
+ * mark, so a stored view, a heatmap cell and one hero bar share this shape.
+ */
+export interface ChartSpecHighlight {
+  /** Series keys (`series[].key`). */
+  series?: string[];
+  /** Values of the `x` field, compared as text. On a heatmap: its columns. */
+  categories?: (string | number)[];
+  /** Heatmap: rows of the grid, by the row column's value (`y2`), compared as text. */
+  rows?: (string | number)[];
+  /** With `facet`: whole panels, by the `by` value (or the series key of a series facet). */
+  panels?: string[];
+}
+
+// Waterfall tones — #679
+/** The theme role of each kind of waterfall step (`ChartSpec.stepTones`). */
+export interface ChartSpecStepTones {
+  /** A step up. */
+  increase?: ChartTone;
+  /** A step down. */
+  decrease?: ChartTone;
+  /** A total or subtotal. */
+  total?: ChartTone;
+}
+
+// Fill to a target — #680
+/**
+ * One shading of `ChartSpec.fillBetween`: the area between a series and a target, in one tone
+ * where the series runs above it and in another where it runs below. The tone changes exactly
+ * where the drawn lines cross.
+ */
+export interface ChartSpecFillBetween {
+  /** The series (`series[].key`) that is compared. */
+  series: string;
+  /** What it is compared with: a fixed value, or another series of this chart. */
+  to: number | { series: string };
+  /** Tone where the series is above the target. Default `"positive"`. */
+  above?: ChartTone;
+  /** Tone where the series is below the target. Default `"negative"`. */
+  below?: ChartTone;
+  /**
+   * Names the target: "Budget", "Break-even". It is in the chart's accessible description, and
+   * for a fixed value also on a dashed line across the plot.
+   */
+  label?: string;
 }
 
 export interface ChartSpec {
@@ -412,8 +501,34 @@ export interface ChartSpec {
    * own span and tick count (`dateFormatForSpan`) — a 36-hour series reads
    * hours, a decade-long one reads years. Ignored on a non-time x-scale
    * (category/linear), same as every other Date-shaped axis input.
+   *
+   * Or an `Intl.DateTimeFormat` options object, for a shape no preset has:
+   * `{ day: "2-digit", month: "2-digit", year: "2-digit" }` reads `31.12.26` in
+   * `de-DE` and `12/31/26` in `en-US`. The locale decides the order, so there is no
+   * pattern syntax. The options shape the axis ticks; tooltip, target names, summary and a
+   * `ChartFrame`'s table keep their fuller date, in the same `timeZone`, `calendar`,
+   * `numberingSystem` and hour clock, so they always name the day the axis names.
+   * `timeZone` is ignored when any x value is a date without a time (`"2026-07-01"`): that
+   * day is the same in every zone.
+   *
+   * WHEN TO USE. Leave it out first: the ladder already fits the span. Name a preset
+   * to hold the granularity still, and pass options only for a house style.
    */
-  dateFormat?: DateFormatPreset;
+  dateFormat?: DateFormatPreset | Intl.DateTimeFormatOptions;
+
+  // Locale — #676
+  /**
+   * BCP 47 tag (`"de-AT"`, `"en-GB"`) this chart prints its numbers and dates in: axis
+   * ticks, value labels, tooltip, legend values, accessible names and descriptions.
+   * Default: the surrounding `ChartConfigProvider`'s `locale`, then the
+   * `LocaleProvider`'s.
+   *
+   * WHEN TO USE. When the chart belongs to a document in another language than the app
+   * around it (a German report in an English app). Leave it out otherwise, so the chart
+   * follows the reader. It does not translate: title and labels print as written, and
+   * built-in words come from `LocaleProvider`. It does not pick a currency either.
+   */
+  locale?: string;
 
   /**
    * Which spec fields a host's selection resolves against (RM-073). Defaults:
@@ -563,6 +678,43 @@ export interface ChartSpec {
    */
   selection?: ChartSpecSelection;
 
+  // Highlight — #674
+  /**
+   * The mark or marks the chart is about: they keep their paint, the rest step back — see
+   * {@link ChartSpecHighlight}. `{ categories: ["Q3"] }` sets one bar (or one group) apart,
+   * `{ series: ["b"] }` one series, both together the one bar where they cross. `bar` and
+   * `diverging-bar` read both lists; `line`, `area` and `stream` read `series`. A `waterfall`
+   * step and a `dumbbell` row are `categories`. A `heatmap` reads `categories` (its columns)
+   * and `rows`, and outlines instead of dimming, because its shade is the value: one list
+   * outlines whole columns or rows, both together the cells where they cross. With `facet`,
+   * `panels` sets whole panels apart. A name that is not in the data highlights nothing.
+   *
+   * WHEN TO USE. When the title makes a claim about one mark ("Q3 was the best quarter"):
+   * highlight that mark and let the others be context. One or two marks, never half the
+   * chart. It is a fixed emphasis, not a filter: for what a reader picked, use the host's
+   * `selectionStates`, which wins while something is selected. The chart's accessible description names the highlighted marks when the
+   * spec has a `title`; it does not say why they matter, so put the finding in the `title`.
+   */
+  highlight?: ChartSpecHighlight;
+
+  // Fill to a target — #680
+  /**
+   * `line` and `area` only: shades the area between a series and a target value, or between two
+   * series, and says where the series is above and where it is below — see
+   * {@link ChartSpecFillBetween}. `[{ series: "sales", to: 100, label: "Budget" }]`. The value
+   * axis grows to include the target. One side is always hatched (the `"negative"` one, else
+   * the lower one), so the two also read apart without colour.
+   *
+   * WHEN TO USE. When the distance to a target is the message: sales against a budget, a
+   * temperature against its average, a margin around zero. If falling below is the good news
+   * (cost, waiting time), swap the tones: `above: "negative", below: "positive"`. One shading
+   * per chart reads best; for a plain threshold without shading use `annotations`. In an `area`
+   * chart the shading replaces the wash under that series. A stacked area draws totals, not
+   * single series, and ignores it; so does a series that a `window` analytic with `replace`
+   * stands in for.
+   */
+  fillBetween?: ChartSpecFillBetween[];
+
   // BarChart — RM-113
   /** `stacked: "diverging"`: the series centred on the zero line (a Likert "Neutral"). */
   divergingCenter?: string;
@@ -695,7 +847,7 @@ export interface ChartSpec {
 
   // Facet — RM-120
   /**
-   * Small multiples for `line`/`area`/`bar`/`pie`: one panel per `by` column
+   * Small multiples for `line`/`area`/`bar`/`pie`/`dumbbell`: one panel per `by` column
    * value, or per series with `{ series: true }` — see {@link FacetSpec}.
    *
    * WHEN TO USE. The moment a line chart turns into spaghetti — from about
@@ -724,6 +876,54 @@ export interface ChartSpec {
    * bars. See `WaterfallChart zoomToDifferences`. Default `false`. */
   zoomToDifferences?: boolean;
 
+  // Waterfall and heatmap options — #679
+  /**
+   * `type: "waterfall"` only: the column that says what each row is — `"step"` (a change),
+   * `"total"` or `"subtotal"` (drawn from zero). An empty cell is a step. Without it, a row
+   * whose `x` reads "total", "net", "gross" or "subtotal" is guessed to be a total.
+   *
+   * WHEN TO USE. Whenever the rows hold a total: the guess knows four English words, so
+   * "Opening", "Closing" and any other language need this.
+   */
+  kindKey?: string;
+  /**
+   * `type: "waterfall"` only: the theme role each kind of step is painted in. A kind in the
+   * `"negative"` tone is also hatched, so a loss reads apart without colour. Unset kinds keep
+   * the chart's own colours.
+   *
+   * WHEN TO USE. `{ increase: "positive", decrease: "negative" }` when up is good and down is
+   * bad. Leave it out when a step has no such meaning.
+   */
+  stepTones?: ChartSpecStepTones;
+  /**
+   * `type: "waterfall"` only: the dashed line that hands one step over to the next — `true` /
+   * `"thin"` (default), `"thick"` or `false`.
+   */
+  connectors?: boolean | "thin" | "thick";
+  /** `type: "waterfall"` only: rename the first column, or hide it with `show: false`. */
+  start?: WaterfallEndpointOptions;
+  /** `type: "waterfall"` only: rename the last column, or hide it with `show: false`. */
+  end?: WaterfallEndpointOptions;
+  /**
+   * `type: "waterfall"` only: a short note above a step, tied to it by a line —
+   * `[{ label: "Costs", note: "The main driver" }]`. `label` is the step's name in the data.
+   * Not drawn on `orientation: "horizontal"`.
+   *
+   * WHEN TO USE. For the one or two steps that explain the result. One note per step. A screen
+   * reader gets the notes after `description`, so do not repeat them there.
+   */
+  callouts?: WaterfallCallout[];
+  /**
+   * `type: "heatmap"` only: the columns, in the order they are drawn. A value that is not
+   * listed is not drawn.
+   *
+   * WHEN TO USE. When the labels have an order of their own (weekdays, sizes) and the rows of
+   * `data` do not arrive in it.
+   */
+  xOrder?: string[];
+  /** `type: "heatmap"` only: `xOrder` for the rows of the grid. */
+  yOrder?: string[];
+
   // Category scrolling — RM-141
   /**
    * `bar` / `diverging-bar` / `heatmap` / `calendar`, and `line` / `area` on a
@@ -743,23 +943,47 @@ export interface ChartSpec {
   // Choropleth — RM-124
   /** Colour scale (`type: "choropleth"` only): `{ key?, type: "continuous" | "stepped", method?, steps?, domain?, palette? }` — see `colorScaleFor`. `key` defaults to the first series key. */
   scale?: ChoroplethScaleSpec;
-  /** `type: "choropleth"` only: the map — a GeoJSON FeatureCollection, or a bundled `"world"` (Natural Earth 1:110m) / `"us-states"` fixture. */
+  /**
+   * `type: "choropleth"` only: the map. One of
+   *
+   * - `"world"`: countries, Natural Earth 1:110m. Region key `id`: the ISO 3166-1 NUMERIC
+   *   code as three digits (`"040"`, not `"AT"` or `"AUT"`); also `name`.
+   * - `"us-states-schematic"`: a square near each of the 50 states' positions, not their
+   *   borders. Region key `id`: the two-letter postal code (`"CA"`); also `name`.
+   * - `"us-states"`: the same schematic drawing, kept for stored charts. An app can register
+   *   real boundaries under this name.
+   * - a name the app registered through `ChartConfigProvider`'s `geo`;
+   * - an inline GeoJSON `FeatureCollection`, exterior rings clockwise.
+   *
+   * WHEN TO USE. Name a set whenever one exists. Inline GeoJSON is for a one-off map: it
+   * is repeated in every chart that is stored.
+   */
   geo?: ChartSpecGeo;
-  /** `type: "choropleth"` only: joins a data row to a region — `row` names the row field, `feature` the feature property (`"id"`, `"name"`, …). */
+  /**
+   * `type: "choropleth"` only: joins a data row to a region — `row` names the row field,
+   * `feature` the region property (`"id"`, `"name"`, …). Values are compared as text, case
+   * and leading zeros included. A row that finds no region is left out of the map;
+   * `AutoChart` reports it through `onUnmatchedRows` and a development warning, and rows
+   * that name a region twice through `onDuplicateRows` (the last one is drawn).
+   */
   match?: ChartSpecGeoMatch;
 }
 
 // Choropleth — RM-124
-/** A choropleth's regions: inline GeoJSON or a bundled fixture name. */
+/** A choropleth's regions: inline GeoJSON, a bundled set, or a set registered by name. */
 export type ChartSpecGeo =
   | FeatureCollection<Geometry, ChoroplethFeatureProperties>
   | "world"
-  | "us-states";
+  | "us-states-schematic"
+  | "us-states"
+  | (string & {});
 
 /** How a choropleth row finds its region: `row[row] === feature.properties[feature]`. */
 export interface ChartSpecGeoMatch {
+  /** The field of a data row. */
   row: string;
-  feature: string;
+  /** The region property. Default: the registered set's `key`, else `"id"`. */
+  feature?: string;
 }
 
 /**
@@ -822,7 +1046,15 @@ export interface ChartSpecPieGroupSmall {
 export interface ChartLabelsSpec {
   /** line / area: where each series names itself — `"end"` | `"key"` | `"none"`, or `{ base, medium?, narrow? }`. */
   series?: Responsive<SeriesLabelMode>;
-  /** line / area: automatic value labels on every series — `{ placement: "first" | "last" | "all" | "peaks", count?, minGap?, outline?, matchColor?, format? }`. */
+  /**
+   * line / area / bar / diverging-bar: automatic value labels on every series — `{ placement: "first" | "last" | "all" | "peaks", count?, minGap?, outline?, matchColor?, format? }`.
+   * A heatmap or calendar (#679) reads `placement: "all"` only, which prints every cell's value.
+   * On bars (#674) `"first"` / `"last"` count in drawn order, `minGap` defaults to 1, `format`
+   * defaults to the chart's `valueFormat`, and `outline` / `matchColor` are ignored.
+   *
+   * WHEN TO USE. On bars, `"all"` is right for up to about ten bars and replaces reading the
+   * axis; past that label only the `"peaks"`.
+   */
   values?: ChartValueLabels;
   /** scatter: point labels — `key` is the row field holding the text; `mode` `"auto"` (default) | `"all"`; `priorityKey` a numeric row field (higher survives). */
   points?: { key: string; mode?: "auto" | "all"; priorityKey?: string };
@@ -830,6 +1062,14 @@ export interface ChartLabelsSpec {
   // Pie slices — RM-114
   /** pie/donut: slice labels — see {@link ChartSpecPieLabels}. Ignored elsewhere. */
   slices?: ChartSpecPieLabels;
+
+  // WaterfallChart — #679
+  /**
+   * waterfall: which steps print a value, and how — `{ totals: "all" | "totalsOnly",
+   * differences?: "absolute" | "percent" | "none", placement?: "inside" | "outside",
+   * matchColor? }`. Unset: every step prints its signed value.
+   */
+  steps?: WaterfallLabelsConfig;
 
   // BarChart — RM-113
   /** bar: the grey label on each `comparison` column — `"value"` | `"difference"` | `"none"` (default). */
@@ -884,7 +1124,8 @@ export interface AxisSpec {
 // Facet — RM-120
 /**
  * Small multiples (RM-120) — the serialisable subset of `ChartMultiples`,
- * honoured by `line`, `area`, `bar` and `pie` specs (ignored elsewhere). The
+ * honoured by `line`, `area`, `bar`, `pie` and `dumbbell` specs (ignored elsewhere; a
+ * dumbbell splits by a column only, since a panel needs both its measures). The
  * value-domain pin is the existing `axes.y.domain`.
  *
  * Presets:
@@ -905,4 +1146,187 @@ export interface FacetSpec {
   baseline?: { key: string } | { series: string };
   /** Each panel's plot height (px or `{ aspect }`), per breakpoint. Default 200. */
   panelHeight?: Responsive<ChartPlotHeight>;
+
+  // Panel order, visibility and titles — #482
+  /** The narrowest panel `columns: "auto"` packs to, in px. Default 240. */
+  minPanelWidth?: number;
+  /** Reverses `sort`. */
+  reverse?: boolean;
+  /** Hovering one panel marks the same category in the others (line and area). Default `true`. */
+  syncHover?: boolean;
+  /**
+   * Shows a panel only at some widths, by panel key (the `by` value, or the series key):
+   * `{ SRAM: { base: true, narrow: false } }` hides one on phones. A panel left out always shows.
+   */
+  showAt?: Record<string, Responsive<boolean>>;
+  /**
+   * The figure beside each panel's title. `"end"`, `"delta"` and `"deltaPercent"` read the
+   * panel's first series and stay put; `"hovered"` (default) shows while a panel is hovered.
+   * `format` defaults to `valueFormat`, with a sign on a delta, and to a signed percentage for
+   * `"deltaPercent"`.
+   */
+  panelTitle?: {
+    value?: "end" | "delta" | "deltaPercent" | "hovered";
+    format?: ValueFormat;
+  };
 }
+
+// Structured specs — #681
+
+/**
+ * The chart shapes made of connections rather than columns. Each has its own
+ * member of {@link AnyChartSpec}, and always has to be named: `AutoChart` never
+ * infers one, because a wrong guess would draw relationships nobody stated.
+ */
+export type StructuredChartType = "sankey" | "network" | "tree";
+
+/** Every `type` an {@link AnyChartSpec} can name. */
+export type AnyChartType = ChartType | StructuredChartType;
+
+/** The title, text, attribution and `locale` fields every structured spec shares with {@link ChartSpec}. */
+export type StructuredChartSpecBase = Pick<
+  ChartSpec,
+  "version" | "title" | "description" | "altText" | "notes" | "byline" | "source" | "locale"
+>;
+
+/** One node of a {@link SankeyChartSpec}. */
+export interface SankeySpecNode {
+  /** Unique in `nodes`; `links` refer to it. */
+  id: string;
+  /** The name drawn beside the node. Default: `id`. */
+  label?: string;
+}
+
+/** One flow of a {@link SankeyChartSpec}. */
+export interface SankeySpecLink {
+  /** The `id` of the node the flow leaves. */
+  source: string;
+  /** The `id` of the node the flow enters. */
+  target: string;
+  /** How much flows, zero or more. Required: it is the width of the ribbon. */
+  value: number;
+}
+
+/**
+ * A weighted flow from stage to stage, drawn by `SankeyChart` (#681).
+ *
+ * WHEN TO USE. When the question is where a quantity goes and how much of it:
+ * visits to checkout, budget to teams, energy to losses. The flow must run one
+ * way — a loop has no left and right, and is reported as a problem. For plain
+ * relationships use `"network"`; for one path through fixed stages `"funnel"`.
+ * At most 200 nodes and 400 links; group or filter a larger flow first.
+ */
+export interface SankeyChartSpec extends StructuredChartSpecBase {
+  type: "sankey";
+  /** The stages. WHEN TO USE a `label`: whenever the id is not what a reader should see. */
+  nodes: SankeySpecNode[];
+  /** The flows. A flow that names a missing node is reported, never dropped quietly. */
+  links: SankeySpecLink[];
+  /**
+   * How the node and tooltip values are written. Default `"compact"`.
+   *
+   * WHEN TO USE. When the flow is money (`"currency"`), or every digit matters
+   * (`"number"`).
+   */
+  valueFormat?: ValueFormat;
+  /** ISO 4217 code. WHEN TO USE: with `valueFormat: "currency"`. */
+  currency?: string;
+}
+
+/** One node of a {@link NetworkChartSpec}. */
+export interface NetworkSpecNode {
+  /** Unique in `nodes`; `links` refer to it. */
+  id: string;
+  /** The name drawn beside the node. Default: `id`. */
+  label?: string;
+  /**
+   * The node's weight, drawn as its area. Default: its number of links.
+   *
+   * WHEN TO USE. When size should say something other than "well connected".
+   */
+  value?: number;
+  /**
+   * The category the node belongs to.
+   *
+   * WHEN TO USE. When the nodes fall into a few kinds (at most six get their
+   * own colour). With `layout: "arc"` exactly two groups become the two columns.
+   */
+  group?: string;
+}
+
+/** One connection of a {@link NetworkChartSpec}. */
+export interface NetworkSpecLink {
+  /** The `id` of one end. */
+  source: string;
+  /** The `id` of the other end. */
+  target: string;
+  /** The connection's weight, drawn as line width. WHEN TO USE: when ties differ in strength. */
+  value?: number;
+}
+
+/**
+ * Arbitrary relationships between named things, drawn by `NetworkChart` (#681).
+ *
+ * WHEN TO USE. When who is connected to whom is the question, and loops are
+ * fine: services calling services, people sharing projects. For a reporting
+ * line use `"tree"`; for quantities moving one way use `"sankey"`.
+ */
+export interface NetworkChartSpec extends StructuredChartSpecBase {
+  type: "network";
+  /**
+   * The things: at most 100 with `layout: "force"`, 500 with `"circular"` or
+   * `"arc"`. Past about 200 the names stop being readable in any layout.
+   */
+  nodes: NetworkSpecNode[];
+  /**
+   * The connections: at most 300 with `layout: "force"`, 1,000 with the others.
+   * One that names a missing node is reported, never dropped quietly.
+   */
+  links: NetworkSpecLink[];
+  /**
+   * How the nodes are arranged. Default `"force"`.
+   *
+   * WHEN TO USE. `"force"` to find clusters, `"circular"` for a small dense
+   * group where every pair matters, `"arc"` for two sides (owners and what
+   * they own).
+   */
+  layout?: NetworkLayout;
+  /** How node values are written in the tooltip. Default `"compact"`. WHEN TO USE: as on {@link ChartSpec}. */
+  valueFormat?: ValueFormat;
+}
+
+/**
+ * A hierarchy written as flat rows, one per node, drawn by `TreeChart` (#681).
+ *
+ * WHEN TO USE. When membership is the point — an org chart, a folder tree, a
+ * breakdown of parts. A tree draws no sizes: when each branch has a value
+ * worth comparing, use `"treemap"`.
+ */
+export interface TreeChartSpec extends StructuredChartSpecBase {
+  type: "tree";
+  /** One row per node, in the order siblings should appear. At most 1,000 rows, 200 levels deep. */
+  data: Record<string, unknown>[];
+  /** The column with each node's unique id (text or a number). */
+  idKey: string;
+  /**
+   * The column naming each node's parent id. Exactly one row, the root, leaves
+   * it empty.
+   */
+  parentKey: string;
+  /**
+   * The column with the name to draw. Default: `idKey`.
+   *
+   * WHEN TO USE. Whenever the ids are codes rather than names.
+   */
+  labelKey?: string;
+}
+
+/** A spec made of connections. See {@link StructuredChartType}. */
+export type StructuredChartSpec = SankeyChartSpec | NetworkChartSpec | TreeChartSpec;
+
+/**
+ * Every spec `AutoChart` renders, told apart by `type`: the flat
+ * {@link ChartSpec} (unchanged, `type` optional) or one of the structured
+ * shapes, whose `type` is required.
+ */
+export type AnyChartSpec = ChartSpec | StructuredChartSpec;

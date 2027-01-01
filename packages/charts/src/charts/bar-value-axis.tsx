@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { ChartAxisPart } from "./chart-axis-part";
 import { ChartHtmlLayer, useChartHtmlTarget } from "./chart-html-layer";
 import { useChart, useChartStable } from "./chart-context";
 import { useChartValueSetFormatter } from "./chart-formatters";
@@ -68,32 +69,35 @@ export function BarValueAxis(rawProps: BarValueAxisProps) {
 
   const last = ticks[ticks.length - 1];
   return (
-    <ChartHtmlLayer target={container}>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute"
-        data-slot="bar-value-axis"
-        data-position={position}
-        style={{
-          left: margin.left,
-          width: innerWidth,
-          ...(position === "top"
-            ? { top: Math.max(0, margin.top - 22) }
-            : { top: margin.top + innerHeight + 6 }),
-        }}
-      >
-        {ticks.map((tick) => (
-          <span
-            className="absolute -translate-x-1/2 text-meta whitespace-nowrap tabular-nums"
-            key={tick}
-            style={{ left: yScale(tick) ?? 0, color: "var(--chart-label)" }}
-          >
-            {format(tick)}
-            {title && tick === last ? ` ${title}` : null}
-          </span>
-        ))}
-      </div>
-    </ChartHtmlLayer>
+    <>
+      <ChartAxisPart axis="x" side={position} />
+      <ChartHtmlLayer target={container}>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute"
+          data-slot="bar-value-axis"
+          data-position={position}
+          style={{
+            left: margin.left,
+            width: innerWidth,
+            ...(position === "top"
+              ? { top: Math.max(0, margin.top - 22) }
+              : { top: margin.top + innerHeight + 6 }),
+          }}
+        >
+          {ticks.map((tick) => (
+            <span
+              className="absolute -translate-x-1/2 text-meta whitespace-nowrap tabular-nums"
+              key={tick}
+              style={{ left: yScale(tick) ?? 0, color: "var(--chart-label)" }}
+            >
+              {format(tick)}
+              {title && tick === last ? ` ${title}` : null}
+            </span>
+          ))}
+        </div>
+      </ChartHtmlLayer>
+    </>
   );
 }
 

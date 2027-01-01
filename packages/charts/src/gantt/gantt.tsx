@@ -74,7 +74,9 @@ import {
   type GanttZoom,
   type ResolvedTask,
 } from "./gantt-context";
+import { parseDateValue } from "../charts/chart-x-value-utils";
 import { useChartInteractionPolicy } from "../charts/chart-config-context";
+import { useOwnChartLocale } from "../charts/chart-locale";
 import { useResolvedChartProps } from "../charts/use-resolved-chart-props";
 import { GANTT } from "../definitions/gantt.definition";
 import { GanttTimescale, getHeaderHeight } from "./gantt-timescale";
@@ -533,8 +535,7 @@ export function viewModeToScales(mode: GanttTimeUnit): GanttScale[] {
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function toDate(v: Date | string | number): Date {
-  if (v instanceof Date) return v;
-  return new Date(v);
+  return parseDateValue(v);
 }
 
 function computeDomain(tasks: GanttTask[]): { start: Date; end: Date } {
@@ -1850,13 +1851,16 @@ const GanttUnscoped = forwardRef<HTMLDivElement, GanttProps>(function Gantt(rawP
   const resolvedDensity: "comfortable" | "compact" = density ?? "comfortable";
   const resolvedRowHeight = rowHeightProp ?? ROW_HEIGHT[resolvedDensity];
 
-  // Date formatter: explicit `formatDate` wins, else Intl bound to `locale` (P2).
+  // Date formatter: explicit `formatDate` wins, else Intl bound to `locale` (P2), else to
+  // the locale a `ChartConfigProvider` sets for its charts (#676).
+  const configLocale = useOwnChartLocale();
+  const dateLocale = locale ?? configLocale;
   const resolvedFormatDate = useMemo<GanttFormatDate>(
     () =>
       formatDate ??
       ((date, options) =>
-        new Intl.DateTimeFormat(locale, options ?? FULL_DATE_FORMAT).format(date)),
-    [formatDate, locale],
+        new Intl.DateTimeFormat(dateLocale, options ?? FULL_DATE_FORMAT).format(date)),
+    [formatDate, dateLocale],
   );
 
   // Pointer drag auto-enables when an emit-only edit callback is present.
@@ -1968,8 +1972,8 @@ const GanttUnscoped = forwardRef<HTMLDivElement, GanttProps>(function Gantt(rawP
     () =>
       timeRanges?.map((r, i) => ({
         id: r.id ?? `${new Date(r.start).toISOString()}-${i}`,
-        start: r.start instanceof Date ? r.start : new Date(r.start),
-        end: r.end === undefined ? undefined : r.end instanceof Date ? r.end : new Date(r.end),
+        start: toDate(r.start),
+        end: r.end === undefined ? undefined : toDate(r.end),
         label: r.label,
         tone: r.tone ?? "neutral",
       })),
@@ -1978,7 +1982,7 @@ const GanttUnscoped = forwardRef<HTMLDivElement, GanttProps>(function Gantt(rawP
   const resolvedProgressLine = useMemo(() => {
     if (!progressLine) return undefined;
     if (progressLine === true) return new Date();
-    return progressLine instanceof Date ? progressLine : new Date(progressLine);
+    return toDate(progressLine);
   }, [progressLine]);
 
   // Switching the scale ALSO switches the density: Day / Week / Month / Quarter are the

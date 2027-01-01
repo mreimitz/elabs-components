@@ -5,8 +5,8 @@
 #     (`pnpm changeset:version`: bump the fixed group, stamp root + plugin + MCP
 #     versions, refresh the lockfile). Nothing publishes.
 #   - no pending changesets (that PR was just merged) → `pnpm release:publish`
-#     publishes every fixed-group version not yet on npm, tags it and creates the
-#     GitHub Releases. When nothing is new, it publishes nothing.
+#     publishes every fixed-group version not yet on npm and tags it; then the version
+#     gets one GitHub Release. When nothing is new, it publishes nothing.
 #
 # The quality battery is `ci.yml`, EXCEPT for the one job a release cannot be
 # allowed to outrun (`storybook-gate` below). What this workflow also checks is the
@@ -219,6 +219,10 @@ jobs:
       # `access: public` lives in .changeset/config.json (a scoped package defaults to
       # restricted). NPM_CONFIG_PROVENANCE is an env var, not a flag, so a pnpm that
       # ignores it still publishes (unattested) instead of aborting mid-release.
+      #
+      # `push-git-tags` is the action's default, spelled out because the deploys, the New /
+      # Modified marks and the release history all read those tags. The GitHub Release is the
+      # next step's: the action would make one per package.
       - name: Version PR or publish
         id: changesets
         uses: changesets/action@v2
@@ -227,12 +231,25 @@ jobs:
           publish-script: ${{ needs.mode.outputs.publish == 'true' && 'pnpm release:publish' || '' }}
           commit-message: "release: version packages"
           pr-title: "Release: version packages"
-          create-github-releases: true
+          create-github-releases: false
+          push-git-tags: true
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_PROVENANCE: true
 
-      # ── after a publish: attach the agent kit + plugin zips to the CLI's release ─
+      # ── after a publish: one GitHub Release for the version, in the release notes' words ─
+      #    The packages are out by now, so a failure here stops nothing: the next step then
+      #    has no release to attach to and turns the job red, while the smoke and the deploys
+      #    still run. By hand: `node scripts/github-release.mjs`.
+      - name: One GitHub release for the version
+        if: steps.changesets.outputs.published == 'true'
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/github-release.mjs
+
+      # ── after a publish: attach the agent kit + plugin zips to that release ─────
       - name: Build and attach the agent kit and plugin
         if: steps.changesets.outputs.published == 'true'
         env:
@@ -247,7 +264,7 @@ jobs:
 
       # ── the check `npm view` cannot make: install what the registry SERVES ─────
       - name: Post-release fresh-install smoke
-        if: steps.changesets.outputs.published == 'true'
+        if: ${{ !cancelled() && steps.changesets.outputs.published == 'true' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PUBLISHED_PACKAGES: ${{ steps.changesets.outputs.published-packages }}
@@ -323,6 +340,24 @@ jobs:
           git checkout --quiet "$tag"
           echo "deploying $tag ($(git rev-parse --short HEAD))"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      # Vercel builds from the uploaded files, without git, so what changed since the release
+      # before is worked out here and uploaded with them (apps/docs/.storybook/main.ts reads it).
+      # It only feeds the New / Modified / Related marks in the sidebar: if it fails, the
+      # deploy goes on and the marks are absent. It runs from a folder of its own, so
+      # nothing but the result is added to what is deployed.
+      - name: What changed since the release before
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          VERCEL_TOKEN: "" # the job's deploy token is none of this step's business
+        run: |
+          dir="$RUNNER_TEMP/release-changes"
+          mkdir -p "$dir"
+          cp scripts/release-changes.mjs "$dir/"
+          npm install --prefix "$dir" --no-audit --no-fund --ignore-scripts typescript@5.9.3
+          node "$dir/release-changes.mjs" "$GITHUB_WORKSPACE" > "$dir/changes.json"
+          mv "$dir/changes.json" apps/docs/.storybook/release-changes.json
 
       - name: Deploy to production
         id: deploy

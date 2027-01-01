@@ -1,7 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { cn } from "@elabs-ai/components-ui";
 import { HaloText } from "../marks/halo-text";
+import { useAxisTitlePart } from "./chart-axis-part";
 import type { Margin } from "./chart-context";
 
 /**
@@ -17,6 +19,8 @@ export type AxisSide = "left" | "right" | "top" | "bottom";
 
 export interface AxisTitleProps {
   side: AxisSide;
+  /** The part a click on the title selects when the chart has `onPartSelect`. */
+  axis?: "x" | "y" | "y2";
   placement: AxisTitlePlacement;
   margin: Margin;
   innerWidth: number;
@@ -122,6 +126,7 @@ export function outsideTitleRowEnd(marginTop: number, topTick?: AxisTopTick): nu
  */
 export function AxisTitle({
   side,
+  axis,
   placement,
   margin,
   innerWidth,
@@ -131,6 +136,9 @@ export function AxisTitle({
   topTick,
   children,
 }: AxisTitleProps) {
+  const isVertical = side === "left" || side === "right";
+  const part = useAxisTitlePart(axis, !isVertical);
+  const target = part && "pointer-events-auto";
   if (children == null || children === false || children === "") {
     return null;
   }
@@ -160,7 +168,8 @@ export function AxisTitle({
           width={width}
         >
           <HaloText
-            className="fill-chart-label text-meta font-semibold"
+            {...part}
+            className={cn("fill-chart-label text-meta font-semibold", target)}
             textAnchor={anchor.textAnchor}
             x={anchor.x}
             y={anchor.y}
@@ -173,7 +182,6 @@ export function AxisTitle({
     );
   }
 
-  const isVertical = side === "left" || side === "right";
   const rowEnd = isVertical ? outsideTitleRowEnd(margin.top, topTick) : null;
 
   // A top margin too thin for a title above the top tick label (#515): the
@@ -201,7 +209,9 @@ export function AxisTitle({
           WebkitTextStroke: "3px var(--chart-background)",
         }}
       >
-        <span className="min-w-0 break-words">{children}</span>
+        <span {...part} className={cn("min-w-0 break-words", target)}>
+          {children}
+        </span>
       </div>
     );
   }
@@ -236,7 +246,9 @@ export function AxisTitle({
             }
       }
     >
-      <span className="whitespace-nowrap">{children}</span>
+      <span {...part} className={cn("whitespace-nowrap", target)}>
+        {children}
+      </span>
     </div>
   );
 }

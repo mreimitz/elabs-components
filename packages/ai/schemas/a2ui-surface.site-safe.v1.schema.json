@@ -395,6 +395,7 @@
                     "heatmap",
                     "histogram",
                     "line",
+                    "parallel",
                     "pie",
                     "radar",
                     "scatter",
@@ -448,6 +449,28 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "tone": {
+                            "enum": [
+                              "negative",
+                              "neutral",
+                              "positive",
+                              "series-1",
+                              "series-10",
+                              "series-11",
+                              "series-12",
+                              "series-2",
+                              "series-3",
+                              "series-4",
+                              "series-5",
+                              "series-6",
+                              "series-7",
+                              "series-8",
+                              "series-9"
+                            ]
+                          },
+                          "fillStyle": {
+                            "enum": ["hatch", "solid"]
                           },
                           "axis": {
                             "enum": ["left", "right"]
@@ -1010,7 +1033,87 @@
                   "additionalProperties": false
                 },
                 "dateFormat": {
-                  "enum": ["day", "hour", "minute", "month", "weekday", "year", "yearShort"]
+                  "anyOf": [
+                    {
+                      "enum": ["day", "hour", "minute", "month", "weekday", "year", "yearShort"]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "localeMatcher": {
+                          "enum": ["best fit", "lookup"]
+                        },
+                        "weekday": {
+                          "enum": ["long", "narrow", "short"]
+                        },
+                        "era": {
+                          "enum": ["long", "narrow", "short"]
+                        },
+                        "year": {
+                          "enum": ["2-digit", "numeric"]
+                        },
+                        "month": {
+                          "enum": ["2-digit", "long", "narrow", "numeric", "short"]
+                        },
+                        "day": {
+                          "enum": ["2-digit", "numeric"]
+                        },
+                        "hour": {
+                          "enum": ["2-digit", "numeric"]
+                        },
+                        "minute": {
+                          "enum": ["2-digit", "numeric"]
+                        },
+                        "second": {
+                          "enum": ["2-digit", "numeric"]
+                        },
+                        "timeZoneName": {
+                          "enum": [
+                            "long",
+                            "longGeneric",
+                            "longOffset",
+                            "short",
+                            "shortGeneric",
+                            "shortOffset"
+                          ]
+                        },
+                        "formatMatcher": {
+                          "enum": ["basic", "best fit"]
+                        },
+                        "hour12": {
+                          "type": "boolean"
+                        },
+                        "timeZone": {
+                          "type": "string"
+                        },
+                        "calendar": {
+                          "type": "string"
+                        },
+                        "dayPeriod": {
+                          "enum": ["long", "narrow", "short"]
+                        },
+                        "numberingSystem": {
+                          "type": "string"
+                        },
+                        "dateStyle": {
+                          "enum": ["full", "long", "medium", "short"]
+                        },
+                        "timeStyle": {
+                          "enum": ["full", "long", "medium", "short"]
+                        },
+                        "hourCycle": {
+                          "enum": ["h11", "h12", "h23", "h24"]
+                        },
+                        "fractionalSecondDigits": {
+                          "enum": [1, 2, 3]
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "locale": {
+                  "type": "string"
                 },
                 "fields": {
                   "type": "object",
@@ -1309,6 +1412,25 @@
                       "required": ["show"],
                       "additionalProperties": false
                     },
+                    "steps": {
+                      "type": "object",
+                      "properties": {
+                        "totals": {
+                          "enum": ["all", "totalsOnly"]
+                        },
+                        "differences": {
+                          "enum": ["absolute", "none", "percent"]
+                        },
+                        "placement": {
+                          "enum": ["inside", "outside"]
+                        },
+                        "matchColor": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": ["totals"],
+                      "additionalProperties": false
+                    },
                     "comparison": {
                       "enum": ["difference", "none", "value"]
                     },
@@ -1441,6 +1563,9 @@
                                 "additionalProperties": false
                               }
                             ]
+                          },
+                          "id": {
+                            "type": "string"
                           }
                         },
                         "required": ["kind", "x", "y", "text"],
@@ -1489,6 +1614,9 @@
                             },
                             "required": ["id", "value"],
                             "additionalProperties": false
+                          },
+                          "id": {
+                            "type": "string"
                           },
                           "x1": {
                             "anyOf": [
@@ -1558,6 +1686,9 @@
                             "required": ["id", "value"],
                             "additionalProperties": false
                           },
+                          "id": {
+                            "type": "string"
+                          },
                           "y1": {
                             "anyOf": [
                               {
@@ -1625,6 +1756,9 @@
                             "required": ["id", "value"],
                             "additionalProperties": false
                           },
+                          "id": {
+                            "type": "string"
+                          },
                           "x": {
                             "anyOf": [
                               {
@@ -1682,6 +1816,9 @@
                             "required": ["id", "value"],
                             "additionalProperties": false
                           },
+                          "id": {
+                            "type": "string"
+                          },
                           "y": {
                             "anyOf": [
                               {
@@ -1711,6 +1848,9 @@
                           "color": {
                             "type": "string",
                             "pattern": "^(muted|series:.+)$"
+                          },
+                          "id": {
+                            "type": "string"
                           }
                         },
                         "required": ["kind", "category", "text"],
@@ -2144,6 +2284,121 @@
                   "required": ["gestures"],
                   "additionalProperties": false
                 },
+                "highlight": {
+                  "type": "object",
+                  "properties": {
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          }
+                        ]
+                      }
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          }
+                        ]
+                      }
+                    },
+                    "panels": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "fillBetween": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "series": {
+                        "type": "string"
+                      },
+                      "to": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "series": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["series"],
+                            "additionalProperties": false
+                          }
+                        ]
+                      },
+                      "above": {
+                        "enum": [
+                          "negative",
+                          "neutral",
+                          "positive",
+                          "series-1",
+                          "series-10",
+                          "series-11",
+                          "series-12",
+                          "series-2",
+                          "series-3",
+                          "series-4",
+                          "series-5",
+                          "series-6",
+                          "series-7",
+                          "series-8",
+                          "series-9"
+                        ]
+                      },
+                      "below": {
+                        "enum": [
+                          "negative",
+                          "neutral",
+                          "positive",
+                          "series-1",
+                          "series-10",
+                          "series-11",
+                          "series-12",
+                          "series-2",
+                          "series-3",
+                          "series-4",
+                          "series-5",
+                          "series-6",
+                          "series-7",
+                          "series-8",
+                          "series-9"
+                        ]
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["series", "to"],
+                    "additionalProperties": false
+                  }
+                },
                 "divergingCenter": {
                   "type": "string"
                 },
@@ -2493,6 +2748,97 @@
                           "additionalProperties": false
                         }
                       ]
+                    },
+                    "minPanelWidth": {
+                      "type": "number"
+                    },
+                    "reverse": {
+                      "type": "boolean"
+                    },
+                    "syncHover": {
+                      "type": "boolean"
+                    },
+                    "showAt": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "base": {
+                                "type": "boolean"
+                              },
+                              "medium": {
+                                "type": "boolean"
+                              },
+                              "narrow": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": ["base"],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "panelTitle": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "enum": ["delta", "deltaPercent", "end", "hovered"]
+                        },
+                        "format": {
+                          "anyOf": [
+                            {
+                              "enum": ["compact", "currency", "number", "percent"]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "style": {
+                                  "enum": ["currency", "number", "percent"]
+                                },
+                                "decimals": {
+                                  "type": "number"
+                                },
+                                "optionalDecimals": {
+                                  "type": "boolean"
+                                },
+                                "abbreviate": {
+                                  "anyOf": [
+                                    {
+                                      "enum": ["auto"]
+                                    },
+                                    {
+                                      "type": "boolean"
+                                    }
+                                  ]
+                                },
+                                "sign": {
+                                  "enum": ["always", "auto", "parens"]
+                                },
+                                "prefix": {
+                                  "type": "string"
+                                },
+                                "suffix": {
+                                  "type": "string"
+                                },
+                                "grouping": {
+                                  "type": "boolean"
+                                },
+                                "currency": {
+                                  "type": "string"
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      },
+                      "additionalProperties": false
                     }
                   },
                   "required": ["by"],
@@ -2503,6 +2849,134 @@
                 },
                 "zoomToDifferences": {
                   "type": "boolean"
+                },
+                "kindKey": {
+                  "type": "string"
+                },
+                "stepTones": {
+                  "type": "object",
+                  "properties": {
+                    "increase": {
+                      "enum": [
+                        "negative",
+                        "neutral",
+                        "positive",
+                        "series-1",
+                        "series-10",
+                        "series-11",
+                        "series-12",
+                        "series-2",
+                        "series-3",
+                        "series-4",
+                        "series-5",
+                        "series-6",
+                        "series-7",
+                        "series-8",
+                        "series-9"
+                      ]
+                    },
+                    "decrease": {
+                      "enum": [
+                        "negative",
+                        "neutral",
+                        "positive",
+                        "series-1",
+                        "series-10",
+                        "series-11",
+                        "series-12",
+                        "series-2",
+                        "series-3",
+                        "series-4",
+                        "series-5",
+                        "series-6",
+                        "series-7",
+                        "series-8",
+                        "series-9"
+                      ]
+                    },
+                    "total": {
+                      "enum": [
+                        "negative",
+                        "neutral",
+                        "positive",
+                        "series-1",
+                        "series-10",
+                        "series-11",
+                        "series-12",
+                        "series-2",
+                        "series-3",
+                        "series-4",
+                        "series-5",
+                        "series-6",
+                        "series-7",
+                        "series-8",
+                        "series-9"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "connectors": {
+                  "anyOf": [
+                    {
+                      "enum": ["thick", "thin"]
+                    },
+                    {
+                      "type": "boolean"
+                    }
+                  ]
+                },
+                "start": {
+                  "type": "object",
+                  "properties": {
+                    "show": {
+                      "type": "boolean"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "end": {
+                  "type": "object",
+                  "properties": {
+                    "show": {
+                      "type": "boolean"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "callouts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      },
+                      "note": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["label", "note"],
+                    "additionalProperties": false
+                  }
+                },
+                "xOrder": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "yOrder": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 },
                 "scrollbar": {
                   "enum": ["auto", "bar", "miniChart", "none"]
@@ -2614,7 +3088,7 @@
                 "geo": {
                   "anyOf": [
                     {
-                      "enum": ["us-states", "world"]
+                      "type": "string"
                     },
                     {
                       "type": "object",
@@ -3542,7 +4016,7 @@
                       "type": "string"
                     }
                   },
-                  "required": ["row", "feature"],
+                  "required": ["row"],
                   "additionalProperties": false
                 }
               },

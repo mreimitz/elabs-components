@@ -42,7 +42,8 @@ export interface BandScaleLike {
 
 /** One axis the engine can convert on. */
 export type GestureAxis =
-  | { kind: "time"; scale: TimeScaleLike }
+  /** `dateOnly`: no row has a time of day, so a bound is a whole day. */
+  | { kind: "time"; scale: TimeScaleLike; dateOnly?: boolean }
   | { kind: "linear"; scale: LinearScaleLike }
   | { kind: "band"; scale: BandScaleLike };
 

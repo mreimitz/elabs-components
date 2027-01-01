@@ -24,10 +24,14 @@ Read `docs/RELEASING.md` before acting — it is the procedure of record.
   export → minor; fixes → patch. Disagreement → say so and ask.
 - Review CI's "Release: version packages" PR: one version across the fixed group, extras
   stamped, changelogs readable.
+- Draft `docs/releases/next.md` from the waiting notes (`docs/RELEASING.md` §2) and take the lines
+  this release finishes out of `docs/releases/planned.md`.
 
 ## 3. Merge and confirm
 
-- Ask the user before merging the Version PR: published versions are immutable.
+- Before merging the Version PR, the user approves or corrects the words and the publish in ONE
+  question (`/release` step 3): published versions are immutable. You cannot ask it yourself, so
+  hand the whole text back and wait. Then put the words on `main` and merge the rebuilt PR when green.
 - Watch the Release workflow to completion. Success means `changeset publish` ran and the
   fresh-install smoke passed; verify one package resolves (`npm view`).
 - A bad publish follows `docs/RELEASING.md` §4 (Rollback) — never improvise.

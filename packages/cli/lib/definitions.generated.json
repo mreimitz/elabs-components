@@ -40,6 +40,12 @@
           "required": true,
           "tier": "essential"
         },
+        "dimmed": {
+          "description": "Draw the series as quiet context around another one.",
+          "group": null,
+          "kind": "boolean",
+          "tier": "advanced"
+        },
         "fadeEdges": {
           "default": false,
           "description": "Fade the series out at both edges, one edge, or neither.",
@@ -396,8 +402,10 @@
       "codeOnly": [
         "children",
         "datapointLabel",
+        "onAnnotationChange",
         "onDatapointClick",
         "onHoverCategory",
+        "onPartSelect",
         "onPhaseChange",
         "onSelectionIntent",
         "onWindowChange",
@@ -1066,6 +1074,14 @@
           ],
           "tier": "advanced"
         },
+        "highlightMode": {
+          "default": "ink",
+          "description": "Draw the hero bar in ink, or keep every fill and dim the other bars.",
+          "group": null,
+          "kind": "enum",
+          "tier": "advanced",
+          "values": ["ink", "dim"]
+        },
         "labels": {
           "description": "Print each bar's value beside or inside it.",
           "group": null,
@@ -1244,7 +1260,9 @@
       "codeOnly": [
         "children",
         "datapointLabel",
+        "onAnnotationChange",
         "onDatapointClick",
+        "onPartSelect",
         "onPhaseChange",
         "onSelectionIntent",
         "onWindowChange",
@@ -2703,7 +2721,14 @@
     },
     "CandlestickChart": {
       "aliases": [],
-      "codeOnly": ["children", "onWindowChange", "style", "xDomain"],
+      "codeOnly": [
+        "children",
+        "onAnnotationChange",
+        "onPartSelect",
+        "onWindowChange",
+        "style",
+        "xDomain"
+      ],
       "contract": {
         "dataKind": "array",
         "hasStatus": false,
@@ -3487,8 +3512,10 @@
       "codeOnly": [
         "children",
         "datapointLabel",
+        "onAnnotationChange",
         "onDatapointClick",
         "onHoverCategory",
+        "onPartSelect",
         "onPhaseChange",
         "onSelectionIntent",
         "onWindowChange",
@@ -4904,7 +4931,9 @@
         "deltaLabelFormat",
         "keyColors",
         "markers",
+        "onAnnotationChange",
         "onDatapointClick",
+        "onPartSelect",
         "referenceLine",
         "rowColor",
         "selectionStates",
@@ -5056,6 +5085,20 @@
           "description": "Buckets rows by this column, with a header before each group.",
           "group": null,
           "kind": "string",
+          "tier": "advanced"
+        },
+        "highlightKey": {
+          "description": "The one row that keeps its paint while the others dim.",
+          "group": null,
+          "kind": "union",
+          "of": [
+            {
+              "kind": "string"
+            },
+            {
+              "kind": "number"
+            }
+          ],
           "tier": "advanced"
         },
         "legend": {
@@ -6618,6 +6661,7 @@
         }
       ],
       "codeOnly": [
+        "columnHighlight",
         "datapointLabel",
         "onDatapointClick",
         "onSelectionIntent",
@@ -7268,6 +7312,12 @@
           "required": true,
           "tier": "essential"
         },
+        "dimmed": {
+          "description": "Draw the series as quiet context around another one.",
+          "group": null,
+          "kind": "boolean",
+          "tier": "advanced"
+        },
         "fadeEdges": {
           "default": true,
           "description": "Fade the series out at both edges, one edge, or neither.",
@@ -7607,8 +7657,10 @@
       "codeOnly": [
         "children",
         "datapointLabel",
+        "onAnnotationChange",
         "onDatapointClick",
         "onHoverCategory",
+        "onPartSelect",
         "onPhaseChange",
         "onSelectionIntent",
         "onWindowChange",
@@ -8792,7 +8844,7 @@
         "dataShapes": ["arbitrary node and edge relationships with no hierarchy"],
         "summary": "`NetworkChart` — a node-link graph in three layouts (RM-036).\n\nToken-driven, theme-safe, deterministic and keyboard-operable. See the module header for the three decisions that shape it: the force layout is SOLVED, not animated; the keyboard path lives outside the `aria-hidden` SVG; adjacency emphasis is a CSS class driven by one piece of state.\n\nThe container follows the package's `role=\"figure\"` a11y convention (`chart-a11y.tsx`) rather than a bare `role=\"img\"`, so a reader can still reach the datapoint targets inside it; the summary string RM-036 asks for (`\"Network, 60 nodes, 140 links, 5 groups\"`) is the default accessible name."
       },
-      "specTypes": [],
+      "specTypes": ["network"],
       "targets": [],
       "version": 1
     },
@@ -9004,8 +9056,29 @@
         ],
         "dataShapes": ["many numeric dimensions compared across entities at once"]
       },
-      "specTypes": [],
-      "targets": [],
+      "specTypes": ["parallel"],
+      "targets": [
+        {
+          "from": {
+            "prop": "entity"
+          },
+          "id": "entity",
+          "label": "Entity",
+          "max": 1,
+          "min": 1,
+          "role": "dimension"
+        },
+        {
+          "from": {
+            "prop": "dimensions"
+          },
+          "id": "axes",
+          "label": "Axes",
+          "max": 6,
+          "min": 3,
+          "role": "measure"
+        }
+      ],
       "version": 1
     },
     "PieChart": {
@@ -10460,7 +10533,7 @@
         "avoidWhens": ["the nodes have no real flow between them — use a network chart"],
         "dataShapes": ["a weighted flow between named nodes, source to target"]
       },
-      "specTypes": [],
+      "specTypes": ["sankey"],
       "targets": [],
       "version": 1
     },
@@ -10798,7 +10871,14 @@
     },
     "ScatterChart": {
       "aliases": [],
-      "codeOnly": ["children", "onPhaseChange", "onSelectionIntent", "selectionStates"],
+      "codeOnly": [
+        "children",
+        "onAnnotationChange",
+        "onPartSelect",
+        "onPhaseChange",
+        "onSelectionIntent",
+        "selectionStates"
+      ],
       "contract": {
         "dataKind": "array",
         "hasStatus": false,
@@ -11586,7 +11666,7 @@
         ],
         "summary": "`TreeChart`: a fixed-spacing hierarchy diagram, left to right or top to bottom. Every node carries the same visual weight (no `value`, no area), so it answers \"who belongs to whom\", never \"how big is each part\" (that is `TreemapChart`'s question). Branches open and close with an animated transition, by pointer or keyboard; nodes can be your own components (`renderNode`). Token-driven and theme-safe."
       },
-      "specTypes": [],
+      "specTypes": ["tree"],
       "targets": [],
       "version": 1
     },
@@ -12206,7 +12286,13 @@
           "transform": "boolean-to-labels"
         }
       ],
-      "codeOnly": ["datapointLabel", "onDatapointClick", "selectionStates"],
+      "codeOnly": [
+        "datapointLabel",
+        "onAnnotationChange",
+        "onDatapointClick",
+        "onPartSelect",
+        "selectionStates"
+      ],
       "contract": {
         "dataKind": "array",
         "hasStatus": false,
@@ -12376,6 +12462,20 @@
           "tier": "advanced",
           "unit": "px"
         },
+        "highlightKey": {
+          "description": "The one step that keeps its paint while the others dim.",
+          "group": null,
+          "kind": "union",
+          "of": [
+            {
+              "kind": "string"
+            },
+            {
+              "kind": "number"
+            }
+          ],
+          "tier": "advanced"
+        },
         "labels": {
           "default": true,
           "description": "Print the signed value on each step, or a per-row value-label config.",
@@ -12540,6 +12640,26 @@
           "kind": "enum",
           "tier": "advanced",
           "values": ["loading", "ready"]
+        },
+        "stepFillStyle": {
+          "description": "Hatch one kind of step, so a gain and a loss read apart without colour.",
+          "fields": {
+            "decrease": {
+              "kind": "enum",
+              "values": ["solid", "hatch"]
+            },
+            "increase": {
+              "kind": "enum",
+              "values": ["solid", "hatch"]
+            },
+            "total": {
+              "kind": "enum",
+              "values": ["solid", "hatch"]
+            }
+          },
+          "group": null,
+          "kind": "object",
+          "tier": "advanced"
         },
         "subtotalBy": {
           "description": "Insert a subtotal after each run of rows sharing this field’s value.",

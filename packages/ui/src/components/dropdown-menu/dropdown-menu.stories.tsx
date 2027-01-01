@@ -211,3 +211,47 @@ export const KeyboardFocusIndicator: Story = {
     await waitFor(() => expect(body.queryByRole("menu")).not.toBeInTheDocument());
   },
 };
+
+/**
+ * Every part in one menu, with the submenu open. Ends open, so the axe run after
+ * the play checks the contents.
+ */
+export const OpenWithEveryPart: Story = {
+  name: "Open, every part",
+  // The modal menu hides the page behind it from assistive tech but leaves its
+  // controls focusable, which axe reports although Radix keeps focus in the menu.
+  // Leave out that hidden page only; the open menu is checked in full.
+  parameters: { a11y: { context: { exclude: '[data-aria-hidden="true"]' } } },
+  render: () => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline">Document</Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuLabel>Document</DropdownMenuLabel>
+        <DropdownMenuItem>Rename</DropdownMenuItem>
+        <DropdownMenuItem disabled>Restore</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuCheckboxItem checked>Show comments</DropdownMenuCheckboxItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>Align</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
+            <DropdownMenuRadioGroup value="left">
+              <DropdownMenuRadioItem value="left">Left</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="right">Right</DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Document" }));
+    const body = within(canvasElement.ownerDocument.body);
+    await waitFor(() => expect(body.getByRole("menuitem", { name: /rename/i })).toBeVisible());
+    await userEvent.hover(body.getByText("Align"));
+    const right = await body.findByRole("menuitemradio", { name: "Right" }, { timeout: 8000 });
+    await waitFor(() => expect(right).toBeVisible());
+  },
+};

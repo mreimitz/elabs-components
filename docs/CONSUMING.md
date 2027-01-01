@@ -276,6 +276,30 @@ expect(missing).toEqual([]);
 A theme missing a token silently falls back to the neutral `:root` base, which
 usually looks _almost_ right — which is why this is worth one test.
 
+#### One region with its own theme
+
+Point a second provider at an element to theme only that region. Mount it once the
+element exists, and give it its own storage keys (or `null`) so it does not overwrite
+the saved theme of the page:
+
+```tsx
+const [region, setRegion] = useState<HTMLDivElement | null>(null);
+
+<div ref={setRegion} className="bg-background text-foreground">
+  {region && (
+    <ThemeProvider attributeTarget={region} defaultTheme="dark" storageKey={null}>
+      <Preview />
+    </ThemeProvider>
+  )}
+</div>;
+```
+
+Dialogs, sheets, menus, selects, popovers and tooltips opened in the region render on
+`<body>`, so the region cannot clip them, and keep the region's theme, density,
+decoration, `tokenOverrides` and `LocaleProvider` direction. If you portal content
+yourself, spread `useThemeScope()` on its root element. A plain `data-theme` attribute
+without a provider is not seen by overlays: pass `data-theme` to the overlay content.
+
 #### Ready-made theme families (`themes/` in the repo)
 
 The repo's top-level `themes/` folder holds downloadable theme **families**

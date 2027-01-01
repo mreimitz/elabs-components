@@ -167,3 +167,24 @@ describe("ProcessMap — object-centric table twin", () => {
     warn.mockRestore();
   });
 });
+
+describe("ProcessMap objectCentric with a comparison", () => {
+  it("ignores the comparison, which counts one line per pair of activities", () => {
+    const { container } = render(
+      <ProcessMap
+        objectCentric={objectCentric}
+        metric={metric}
+        tableView
+        comparison={{
+          aLabel: "Before",
+          bLabel: "After",
+          activities: new Map([["Place Order", { state: "aOnly" }]]),
+          transitions: new Map(),
+        }}
+      />,
+    );
+    expect(container.querySelector("table")).not.toBeNull();
+    expect(container.querySelector("[data-diff-state]")).toBeNull();
+    expect(container.textContent).not.toContain("Before only");
+  });
+});

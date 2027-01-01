@@ -1,6 +1,7 @@
 "use client";
 
 import { localPoint } from "@visx/event";
+import type { ChartEditingProps } from "./annotations/chart-editing-context";
 import { getChartChildComponentName } from "./chart-defs";
 import { ChartParentSize } from "./chart-parent-size";
 import { scaleBand, scaleLinear, type scaleTime } from "@visx/scale";
@@ -110,7 +111,7 @@ import {
   useValueAxisConfigs,
   useValueAxisWarnings,
 } from "./cartesian-shell-hooks";
-import { useChartFormatters } from "./chart-formatters";
+import { useChartFormatters, useColorByBoundaryFormat } from "./chart-formatters";
 import { ChartLoadingAnnouncement, ChartLoadingLabel } from "./chart-loading-label";
 import { type ChartSelectionProps, ChartSelectionProvider } from "./chart-selection";
 import {
@@ -382,6 +383,7 @@ function extractBarConfigs(children: ReactNode): LineConfig[] {
         stroke: dotColor,
         strokeWidth: 0,
         yAxisId: props.yAxisId,
+        ...(props.fillStyle === "hatch" ? { legendMarker: "hollow" as const } : {}),
       });
     }
   });
@@ -907,16 +909,17 @@ const ChartCore = memo(function ChartCore({
     [data, divergingCenter, lines, stackMode, stackOrder],
   );
 
+  const formatBoundary = useColorByBoundaryFormat();
   const colorResolution = useMemo(
     () =>
       colorBy && !isLoadingStatus
         ? resolveColorBy(
             data.filter((row) => !isBarGroupHeaderRow(row)),
             colorBy,
-            BAR_COLOR_BY_OPTIONS,
+            { ...BAR_COLOR_BY_OPTIONS, formatBoundary },
           )
         : null,
-    [colorBy, data, isLoadingStatus],
+    [colorBy, data, formatBoundary, isLoadingStatus],
   );
 
   const legendItems = useMemo(
@@ -1913,6 +1916,8 @@ const BarChartPlot = forwardRef<HTMLDivElement, BarChartPlotProps>(function BarC
         label: line.name ?? line.dataKey,
         color: line.stroke || "var(--chart-line-primary)",
         kind: "series" as const,
+        // A hatched series keys as an outline, so the swatch says which bars without hue.
+        ...(line.legendMarker === "hollow" ? { marker: line.legendMarker } : {}),
         ...(legendRows ? { value: sumLegendValue(legendRows, line.dataKey) } : {}),
       })),
       // What `overlays` and `comparison` draw is not a series, but it is ink the reader has to
@@ -2123,7 +2128,7 @@ export interface BarChartProps extends ChartCategoryNavigatorProps {
 }
 
 // Annotations — RM-111
-export interface BarChartProps {
+export interface BarChartProps extends ChartEditingProps {
   /** Declarative annotations in data units: text notes, ranges, reference lines, row notes. */
   annotations?: readonly ChartAnnotation[];
 }

@@ -1955,7 +1955,7 @@
     "summary": "Cumulative or part-of-whole trend over time — a filled line.",
     "question": "",
     "block": null,
-    "stories": 15,
+    "stories": 17,
     "first": "charts-areachart--default",
     "featured": 0
   },
@@ -2078,10 +2078,10 @@
     "group": "Containers and Specs",
     "package": "charts",
     "component": "AutoChart",
-    "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart.",
+    "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
     "question": "",
     "block": null,
-    "stories": 38,
+    "stories": 68,
     "first": "charts-autochart--line-inferred",
     "featured": 0
   },
@@ -2165,7 +2165,7 @@
     "summary": "Categorical comparison — composed from Bar + BarXAxis/BarYAxis inside its provider.",
     "question": "",
     "block": null,
-    "stories": 41,
+    "stories": 42,
     "first": "charts-barchart--default",
     "featured": 1
   },
@@ -2557,7 +2557,7 @@
     "summary": "Small multiples: one chart per facet value in a responsive grid, with shared or range-rounded scales, sort, a muted baseline and synced hover.",
     "question": "",
     "block": null,
-    "stories": 8,
+    "stories": 10,
     "first": "charts-chartmultiples--memory-prices-multiples",
     "featured": 0
   },
@@ -2795,7 +2795,7 @@
     "summary": "One cartesian frame that layers several series types (bars + lines + areas) together.",
     "question": "",
     "block": null,
-    "stories": 9,
+    "stories": 11,
     "first": "charts-composedchart--default",
     "featured": 0
   },
@@ -2851,7 +2851,7 @@
     "summary": "A right-click menu attached to an element, with items, groups, checks and submenus.",
     "question": "",
     "block": null,
-    "stories": 2,
+    "stories": 3,
     "first": "overlays-contextmenu--default",
     "featured": 0
   },
@@ -2949,7 +2949,7 @@
     "summary": "The spreadsheet-grade preset of DataTable (interaction=\"grid\"): one tab stop, arrow keys across header and body cells, Excel-style cell ranges (drag, Shift, Ctrl/⌘), Ctrl/⌘+A, and Ctrl/⌘+C copies what the cells display as tab-separated text.",
     "question": "",
     "block": null,
-    "stories": 15,
+    "stories": 17,
     "first": "data-datagrid--default",
     "featured": 2
   },
@@ -2963,7 +2963,7 @@
     "summary": "TanStack-backed data grid with sorting, filtering, pagination and a render-prop toolbar.",
     "question": "",
     "block": null,
-    "stories": 43,
+    "stories": 45,
     "first": "data-datatable--default",
     "featured": 1
   },
@@ -3173,7 +3173,7 @@
     "summary": "A menu opened from a trigger, with items, groups, checks, radios and submenus.",
     "question": "",
     "block": null,
-    "stories": 3,
+    "stories": 4,
     "first": "overlays-dropdownmenu--default",
     "featured": 0
   },
@@ -3190,6 +3190,20 @@
     "stories": 17,
     "first": "charts-dumbbellchart--default",
     "featured": 8
+  },
+  {
+    "section": "components",
+    "slug": "editing",
+    "name": "Editing",
+    "group": "Analytics and Interaction",
+    "package": "charts",
+    "component": "ChartAnnotations",
+    "summary": "Two opt-in callbacks for an authoring surface.",
+    "question": "",
+    "block": null,
+    "stories": 6,
+    "first": "charts-editing--move-and-select",
+    "featured": 0
   },
   {
     "section": "components",
@@ -4111,7 +4125,7 @@
     "summary": "Trend over a continuous (usually time) axis.",
     "question": "",
     "block": null,
-    "stories": 32,
+    "stories": 34,
     "first": "charts-linechart--default",
     "featured": 2
   },
@@ -4419,7 +4433,7 @@
     "summary": "The WYSIWYG markdown surface; the Monaco SOURCE editor is Editor/CodeEditor and the read-only render is Editor/MarkdownPreview — see [Choosing between similar components](?path=/docs/docs-choosing-between-similar-components--docs).",
     "question": "",
     "block": null,
-    "stories": 12,
+    "stories": 13,
     "first": "editor-markdowneditor--default",
     "featured": 0
   },
@@ -4719,6 +4733,20 @@
   },
   {
     "section": "components",
+    "slug": "micselector",
+    "name": "MicSelector",
+    "group": "Composer",
+    "package": "ai",
+    "component": "MicSelector",
+    "summary": "Input-device picker for voice capture — a searchable Command list in a Popover.",
+    "question": "",
+    "block": null,
+    "stories": 1,
+    "first": "ai-micselector--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
     "slug": "modelpicker",
     "name": "ModelPicker",
     "group": "Core",
@@ -4811,7 +4839,7 @@
     "summary": "A bell button that opens a short list of recent notifications.",
     "question": "",
     "block": null,
-    "stories": 3,
+    "stories": 4,
     "first": "navigation-navnotifications--default",
     "featured": 0
   },
@@ -4841,6 +4869,20 @@
     "block": null,
     "stories": 7,
     "first": "forms-numberinput--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
+    "slug": "openin",
+    "name": "OpenIn",
+    "group": "Conversation",
+    "package": "ai",
+    "component": "OpenIn",
+    "summary": "A menu that hands the current prompt off to an external chat product via a deep link.",
+    "question": "",
+    "block": null,
+    "stories": 1,
+    "first": "ai-openin--default",
     "featured": 0
   },
   {
@@ -4993,7 +5035,7 @@
     "summary": "Two process maps compared, side by side or superimposed, e.g. before and after.",
     "question": "",
     "block": null,
-    "stories": 6,
+    "stories": 8,
     "first": "process-processcompare--side-by-side",
     "featured": 6
   },
@@ -5315,7 +5357,7 @@
     "summary": "Flow diagram — how quantity moves between stages or nodes.",
     "question": "",
     "block": null,
-    "stories": 9,
+    "stories": 10,
     "first": "charts-sankeychart--default",
     "featured": 5
   },
@@ -5427,7 +5469,7 @@
     "summary": "Single-choice dropdown from a known set of options.",
     "question": "",
     "block": null,
-    "stories": 3,
+    "stories": 4,
     "first": "forms-select--default",
     "featured": 0
   },
@@ -6253,7 +6295,7 @@
     "summary": "How data-theme + semantic tokens give one component set any number of looks — the two reference themes (light, dark), a theme you author yourself, plus the orthogonal decoration / density / motion dials.",
     "question": "",
     "block": null,
-    "stories": 9,
+    "stories": 10,
     "first": "foundations-theming--overview",
     "featured": 1
   },
@@ -6591,6 +6633,20 @@
     "block": null,
     "stories": 6,
     "first": "forms-virtualselect--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
+    "slug": "voiceselector",
+    "name": "VoiceSelector",
+    "group": "Composer",
+    "package": "ai",
+    "component": "VoiceSelector",
+    "summary": "Voice picker for speech output — searchable list with per-voice attributes and preview.",
+    "question": "",
+    "block": null,
+    "stories": 1,
+    "first": "ai-voiceselector--default",
     "featured": 0
   },
   {

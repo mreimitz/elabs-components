@@ -159,6 +159,9 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   "ui.tableOfContents.title": "On this page",
   // Timeline (plain variant): sr-only suffix on the current step's title.
   "ui.timeline.current": "(current)",
+  // AppShell's narrow-width navigation drawer: its trigger and its dialog name.
+  "ui.appShell.openNavigation": "Open navigation",
+  "ui.appShell.navigation": "Navigation",
   // Sidebar's mobile Sheet title (sr-only header — the sheet itself has no
   // visible chrome, so this is only ever read by assistive tech).
   "ui.sidebar.title": "Sidebar",
@@ -353,6 +356,9 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // override renders locale-appropriate digits/grouping instead of a raw
   // Latin-digit JS number).
   "data.table.resizeColumnValue": { one: "{size} pixel", other: "{size} pixels" },
+  // Read out after a bullet cell's value, whose target is only a tick on screen.
+  "data.table.bulletTarget": "target {target}",
+  "data.table.bulletNoTarget": "no target",
   // `showRanks` (RM-123). The printed number is the row's position in the DATA
   // AS SUPPLIED, not its position on screen: it travels with its row through
   // sorting, filtering and paging, so beside a sorted column it legitimately
@@ -531,6 +537,10 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // dev-only console warning, never into this string.
   "charts.chart.empty": "No data to display",
   "charts.chart.unsupported": "This chart can’t be displayed.",
+  // A spec past the size AutoChart can lay out without freezing the page (#681).
+  "charts.chart.tooLarge": "Too many items to draw as a chart.",
+  // In place of a number, where a row has none (a parallel-coordinates axis).
+  "charts.chart.noValue": "no value",
   "charts.metricGrid.loading": "Loading metrics…",
   // Chart drill-down (#349). The chart SVG is aria-hidden, so these names are
   // the ONLY thing AT reads for an interactive datapoint — there is no
@@ -589,6 +599,17 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // ChartFrame's scrollable body (#432 round 3, WCAG 2.1.1): only set as
   // `aria-label`/`tabIndex` while the body actually overflows its box.
   "charts.chartFrame.scrollableRegion": "Scrollable chart: {title}",
+  // ChartSpec.highlight (#674), said at the end of the chart's description. `{marks}`,
+  // `{series}` and `{categories}` are lists in the reader's language.
+  "charts.highlight.marks": "Highlighted: {marks}.",
+  "charts.highlight.marksIn": "Highlighted: {series} in {categories}.",
+  // ChartSpec.fillBetween (#680), said in the same place. `{target}` is a series name, a
+  // formatted value, or `labelledTarget` when the target has a name.
+  "charts.fillBetween.hatchedBelow":
+    "The area between {series} and {target} is shaded, with a hatch where {series} is below.",
+  "charts.fillBetween.hatchedAbove":
+    "The area between {series} and {target} is shaded, with a hatch where {series} is above.",
+  "charts.fillBetween.labelledTarget": "{label} ({value})",
   "charts.legend.label": "Chart legend",
   // ChartLegend `toggleControl="checkbox"`: the per-entry show/hide checkbox.
   "charts.legend.showItem": "Show {label}",
@@ -597,6 +618,19 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // series, a positioned sibling of the chart's own aria-hidden <svg>.
   "charts.seriesFocus.groupLabel": "Spotlight a series",
   "charts.seriesFocus.itemLabel": "Spotlight {series}",
+  // Chart editing (issue 673): the targets `onAnnotationChange` and
+  // `onPartSelect` add beside the chart, and the live region of a move.
+  "charts.edit.annotations": "Annotations",
+  "charts.edit.annotation": "Annotation: {label}",
+  "charts.edit.moveAnnotation": "Move annotation: {label}",
+  "charts.edit.moveHint": "Arrow keys move, Shift moves further, Enter places, Escape cancels.",
+  "charts.edit.moved": "{label} moved to {position}",
+  "charts.edit.cancelled": "Move of {label} cancelled",
+  "charts.edit.axisX": "Select x axis",
+  "charts.edit.axisY": "Select y axis",
+  "charts.edit.axisY2": "Select second y axis",
+  "charts.edit.series": "Select series {series}",
+  "charts.edit.title": "Select chart title",
   // ChartNavigator (RM-140): the overview strip's slider group, its two
   // thumbs, an index thumb's value text and the live-region range announcement.
   "charts.navigator.label": "Chart navigator",
@@ -1788,6 +1822,10 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   "process.compare.legendTitle": "Comparison",
   "process.compare.diffSuffixCommon": "common",
   "process.compare.diffSuffixOnly": "{label} only",
+  // `{change}` is a formatted signed percentage ("+180%"); `{label}` is side A.
+  "process.compare.changeName": "{change} compared with {label}",
+  "process.compare.columnChange": "Change from {label}",
+  "process.compare.changeNote": "Percentages show the change from {aLabel} to {bLabel}.",
   "process.compare.cases": "{label} — cases",
   "process.compare.medianThroughput": "{label} — median throughput",
 };

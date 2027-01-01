@@ -88,6 +88,7 @@ for (const route of [
   "/components/charts/barchart",
   "/components/maps/mapcanvas",
   "/resources",
+  "/releases",
   "/attributions",
 ]) {
   test(`${route} answers with a level-1 heading, JavaScript off`, async ({ page }) => {
@@ -107,6 +108,17 @@ test("/resources lists the package docs and agent endpoints, JavaScript off", as
   await links.filter({ hasText: shellCopy.footer.hostedMcp }).click();
   await expect(page).toHaveURL(/\/start#connect$/);
   await expect(page.locator("#connect").getByText(startCopy.connect.mcpTitle)).toBeInViewport();
+});
+
+// Every change is in the page, and the folds are native: they open without a script.
+test("/releases opens its folds, JavaScript off", async ({ page }) => {
+  await page.goto("/releases");
+  const latest = page.locator("article").nth(1);
+  const fold = latest.locator("details").filter({ has: page.getByText(/^Show \d+ more$/) });
+  const last = fold.getByRole("listitem").last();
+  await expect(last).toBeHidden();
+  await fold.getByText(/^Show \d+ more$/).click();
+  await expect(last).toBeVisible();
 });
 
 // The 2026-09 reorganisation moved pages; every address that existed before still answers.

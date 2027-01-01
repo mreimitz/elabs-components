@@ -30,11 +30,12 @@ import {
   ToggleGroupItem,
   useLocale,
 } from "@elabs-ai/components-ui";
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { type EvaluateCalc } from "../calc-block";
 import { MarkdownPreview } from "../markdown-preview";
 import { MarkdownWorkspace } from "../markdown-workspace";
+import type { MarkdownWorkspaceSessionHandle } from "../markdown-workspace/markdown-workspace";
 import { IterationEditContext, type IterationEditRequest } from "./edit-context";
 import { type InterpolateTemplate, type IterationLayout } from "./iteration";
 import {
@@ -92,6 +93,7 @@ export function IterationBuilderDialog({
   const [values, setValues] = useState<string[]>([]);
   const [cols, setCols] = useState<string[]>([]);
   const [template, setTemplate] = useState("");
+  const workspace = useRef<MarkdownWorkspaceSessionHandle>(null);
 
   // (Re)seed whenever the dialog opens against a new value / kind.
   useEffect(() => {
@@ -128,7 +130,9 @@ export function IterationBuilderDialog({
   const previewMarkdown = useMemo(() => serializeIterationDirective(draft), [draft]);
 
   const save = () => {
-    onSave(serializeIterationDirective(draft));
+    // `template` can miss what was typed in the last 200 ms.
+    const latest = workspace.current?.flush() ?? template;
+    onSave(serializeIterationDirective({ ...draft, template: latest }));
     onOpenChange(false);
   };
 
@@ -238,6 +242,7 @@ export function IterationBuilderDialog({
               </Label>
               <div className="h-44 min-h-0 overflow-hidden rounded-md border border-border">
                 <MarkdownWorkspace
+                  ref={workspace}
                   value={template}
                   onChange={setTemplate}
                   defaultMode="source"

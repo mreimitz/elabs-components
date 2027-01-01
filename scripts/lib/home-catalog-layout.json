@@ -89,6 +89,7 @@
       ],
       "Analytics and Interaction": [
         "Analytics",
+        "Editing",
         "Models",
         "Navigator",
         "Category scrolling",
@@ -112,7 +113,8 @@
         "MessageTable",
         "Suggestion",
         "Persona",
-        "SelectionToolbar"
+        "SelectionToolbar",
+        "OpenIn"
       ],
       "Composer": [
         "Composer",
@@ -120,6 +122,8 @@
         "PromptInputEffort",
         "PromptInputMode",
         "PromptInputSlash",
+        "MicSelector",
+        "VoiceSelector",
         "PermissionModeSelect",
         "WithMentionInput"
       ],

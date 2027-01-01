@@ -63,6 +63,7 @@ export {
   type SpringConfig,
   useChartConfig,
 } from "./chart-config-context";
+export type { ChartDateOptions } from "./chart-locale-tag";
 export { CHART_HAIRLINE_WIDTH } from "../chart-hairline";
 export {
   type ChartContextValue,
@@ -373,6 +374,8 @@ export {
 // Series bar (time-based columns for ComposedChart)
 export { SeriesBar, type SeriesBarProps } from "./series-bar";
 export { SeriesMarkers, type SeriesMarkersProps } from "./series-markers";
+// Named theme roles for marks (#675)
+export { CHART_TONES, type ChartTone, isChartTone, resolveChartTone } from "./chart-tone";
 // Decoration series-pattern foundation (#164)
 export {
   HAIRLINE_HATCH_OUTLINE_WIDTH,
@@ -668,6 +671,8 @@ export {
   type KdePoint,
   type KdeResult,
 } from "./distribution";
+// Highlight — #679
+export type { ChartHighlightKey } from "./highlight-key";
 // Waterfall — RM-022
 export {
   WaterfallChart,
@@ -676,6 +681,7 @@ export {
   type WaterfallDatum,
   type WaterfallLabelsConfig,
   type WaterfallStep,
+  type WaterfallStepFillStyle,
 } from "./waterfall-chart";
 export type {
   WaterfallDataFormat,
@@ -951,6 +957,11 @@ export {
   AnnotationKey,
   type AnnotationKeyProps,
   type AnnotationPlanEntry,
+  type AnnotationPosition,
+  type AnnotationChangeHandler,
+  type ChartEditingProps,
+  type ChartPart,
+  type ChartPartSelectHandler,
   type AnnotationScales,
   type AnnotationValue,
   annotationValueToDate,
