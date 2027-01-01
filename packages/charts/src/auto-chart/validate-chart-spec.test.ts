@@ -810,6 +810,15 @@ describe("validateChartSpec — highlight on rows, steps, cells and panels (#679
       ["highlight.panels[0]", "unknown-panel", "warning"],
     ]);
   });
+
+  it("warns about a panel that is never drawn: the baseline, or one hidden at every width", () => {
+    const pie = { ...cells, y2: undefined, type: "pie", highlight: { panels: ["West"] } };
+    const unknown = [["highlight.panels[0]", "unknown-panel", "warning"]];
+    expect(found({ ...pie, facet: { by: "region", baseline: { key: "West" } } })).toEqual(unknown);
+    expect(found({ ...pie, facet: { by: "region", showAt: { West: false } } })).toEqual(unknown);
+    const onPhones = { West: { base: true, narrow: false } };
+    expect(found({ ...pie, facet: { by: "region", showAt: onPhones } })).toEqual([]);
+  });
 });
 
 describe("validateChartSpec — waterfall and heatmap options (#679)", () => {
@@ -843,6 +852,7 @@ describe("validateChartSpec — waterfall and heatmap options (#679)", () => {
         connectors: "thick",
         start: { label: "Opening" },
         end: { show: false },
+        callouts: [{ label: "Total", note: "Before costs" }],
         labels: { steps: { totals: "all", differences: "percent" } },
       }),
     ).toEqual([]);
@@ -863,6 +873,7 @@ describe("validateChartSpec — waterfall and heatmap options (#679)", () => {
     ["connectors", "invalid-value", { connectors: "dotted" }],
     ["start", "wrong-type", { start: "Opening" }],
     ["end", "wrong-type", { end: { label: 3 } }],
+    ["callouts", "wrong-type", { callouts: [{ label: "Costs" }] }],
     ["xOrder", "wrong-type", { xOrder: "Q1" }],
     ["labels.steps.totals", "invalid-value", { labels: { steps: { totals: "some" } } }],
     ["labels.steps.totals", "invalid-value", { labels: { steps: { placement: "inside" } } }],
@@ -876,15 +887,14 @@ describe("validateChartSpec — waterfall and heatmap options (#679)", () => {
       connectors: false,
       start: {},
       end: {},
+      callouts: [],
       labels: { steps: { totals: "all" } },
       xOrder: ["Total", "Costs"],
     };
     expect(found({ ...bridge, type: "bar", ...options })).toEqual(
-      ["stepTones", "connectors", "start", "end", "labels.steps", "xOrder"].map((path) => [
-        path,
-        "not-applicable",
-        "warning",
-      ]),
+      ["stepTones", "connectors", "start", "end", "callouts", "labels.steps", "xOrder"].map(
+        (path) => [path, "not-applicable", "warning"],
+      ),
     );
   });
 
@@ -894,6 +904,28 @@ describe("validateChartSpec — waterfall and heatmap options (#679)", () => {
     ]);
     expect(found({ ...cells, labels: { values: { placement: "peaks" } } })).toEqual([
       ["labels.values.placement", "not-applicable", "warning"],
+    ]);
+  });
+
+  it("warns about a callout that is not drawn", () => {
+    const callouts = [{ label: "Costs", note: "The main driver" }];
+    expect(found({ ...bridge, callouts })).toEqual([]);
+    expect(found({ ...bridge, callouts, end: { show: false } })).toEqual([
+      ["callouts[0].label", "unknown-category", "warning"],
+    ]);
+    expect(found({ ...bridge, callouts, orientation: "horizontal" })).toEqual([
+      ["callouts", "not-applicable", "warning"],
+    ]);
+  });
+
+  it("finds the hidden column behind a group subtotal", () => {
+    const grouped = { groupBy: "part", end: { show: false }, highlight: { categories: ["Total"] } };
+    const data = [
+      { item: "Costs", amount: -30, part: "a" },
+      { item: "Total", amount: 100, part: "b" },
+    ];
+    expect(found({ ...bridge, data, ...grouped })).toEqual([
+      ["highlight.categories[0]", "unknown-category", "warning"],
     ]);
   });
 

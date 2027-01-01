@@ -15,6 +15,7 @@ vi.mock("../charts/layout-size", async (importOriginal) => ({
 }));
 
 import { DumbbellChart, HeatmapChart, WaterfallChart, type WaterfallChartProps } from "../charts";
+import { ChartConfigProvider } from "../charts/chart-config-context";
 import { SELECTION_EXCLUDED_OPACITY } from "../charts/chart-opacity";
 import { AutoChart } from "./auto-chart";
 import type { ChartSpec } from "./chart-spec";
@@ -248,6 +249,21 @@ describe("ChartSpec.highlight on a heatmap", () => {
     expect(descriptions(root)).toEqual([`By region. ${said}`]);
   });
 
+  it.each([
+    ["with its order", { xOrder: ["Q1", "Q2"], yOrder: ["E", "W"] }],
+    ["without one", {}],
+  ])("names an outlined cell that has no data row, %s", (_label, order) => {
+    const data = [
+      { region: "W", quarter: "Q1", sales: 1 },
+      { region: "W", quarter: "Q2", sales: 2 },
+      { region: "E", quarter: "Q1", sales: 3 },
+    ];
+    const highlight = { rows: ["E"], categories: ["Q2"] };
+    const root = draw(<AutoChart spec={heat({ data, highlight, ...order })} />);
+    expect(outlined(root)).toEqual([0, 0, 1]);
+    expect(descriptions(root)).toEqual(["By region. Highlighted: E in Q2."]);
+  });
+
   it("draws the same marks as the component", () => {
     const auto = draw(<AutoChart spec={heat({ highlight: { categories: ["Q2"] } })} />);
     const cells = plot(auto, "heatmap-chart");
@@ -309,6 +325,22 @@ describe("ChartSpec.highlight on facet panels", () => {
   it("dims nothing for a panel that is not there", () => {
     const root = draw(<AutoChart spec={{ ...spec("bar"), highlight: { panels: ["South"] } }} />);
     expect(root.querySelectorAll(`[opacity="${DIM}"]`)).toHaveLength(0);
+  });
+
+  it.each<[string, Partial<NonNullable<ChartSpec["facet"]>>]>([
+    ["the baseline", { baseline: { key: "East" } }],
+    ["hidden at every width", { showAt: { East: false } }],
+    ["hidden at this width", { showAt: { East: { base: true, narrow: false } } }],
+  ])("dims nothing for a panel that is not drawn: %s", (_label, facet) => {
+    const three = [...grid, { region: "North", quarter: "Q1", sales: 5 }];
+    const root = draw(
+      <ChartConfigProvider value={{ breakpoint: "narrow" }}>
+        <AutoChart spec={{ ...spec("bar"), data: three, facet: { by: "region", ...facet } }} />
+      </ChartConfigProvider>,
+    );
+    expect(root.querySelectorAll("[data-panel-key]")).toHaveLength(2);
+    expect(root.querySelectorAll(`[opacity="${DIM}"]`)).toHaveLength(0);
+    expect(descriptions(root).join()).not.toContain("Highlighted");
   });
 });
 
@@ -399,6 +431,89 @@ describe("ChartSpec waterfall options", () => {
     );
     expect(root.querySelectorAll('[data-slot="waterfall-chart-context"]')).toHaveLength(3);
     expect(descriptions(root)).toEqual(["By region. Highlighted: January."]);
+  });
+
+  const quarters = [
+    { item: "Opening", amount: 100, role: "total", quarter: "Q1" },
+    { item: "Sales", amount: 40, role: "step", quarter: "Q1" },
+    { item: "Costs", amount: -30, role: "step", quarter: "Q2" },
+    { item: "Closing", amount: 110, role: "total", quarter: "Q3" },
+  ];
+  const sorted = [
+    { item: "Up", amount: 10 },
+    { item: "Down", amount: -4 },
+    { item: "Up2", amount: 5 },
+  ];
+  /** The one step at full strength, by place, and what is said about it. */
+  const apart = (extra: Partial<ChartSpec>) => {
+    const root = draw(<AutoChart spec={bridge({ ...named, ...extra })} />);
+    const steps = [...root.querySelectorAll('[data-slot="waterfall-chart-step"]')];
+    const dim = (el: Element) => el.closest('[data-slot="waterfall-chart-context"]') !== null;
+    return [steps.map((el) => (dim(el) ? "dim" : "full")).join(" "), descriptions(root)[0]];
+  };
+
+  it.each<[string, Partial<ChartSpec>, string, string]>([
+    [
+      "a closing total behind group subtotals, renamed",
+      { data: quarters, groupBy: "quarter", end: { label: "December" } },
+      "dim dim dim dim dim full",
+      "By region. Highlighted: December.",
+    ],
+    [
+      "a closing total behind group subtotals, hidden",
+      { data: quarters, groupBy: "quarter", end: { show: false } },
+      "full full full full full",
+      "By region.",
+    ],
+  ])("draws and describes the same step: %s", (_label, extra, drawn, said) => {
+    const highlight = { categories: ["Closing"] };
+    expect(apart({ kindKey: "role", highlight, ...extra })).toEqual([drawn, said]);
+  });
+
+  it("follows a step that a sort moves to the renamed or hidden first place", () => {
+    const moved = { data: sorted, sort: "decreasesFirst" } as const;
+    const down = { ...moved, highlight: { categories: ["Down"] } };
+    expect(apart({ ...down, start: { label: "First" } })).toEqual([
+      "full dim dim",
+      "By region. Highlighted: First.",
+    ]);
+    cleanup();
+    expect(apart({ ...down, start: { show: false } })).toEqual(["full full", "By region."]);
+    cleanup();
+    expect(
+      apart({
+        data: sorted,
+        sort: "increasesFirst",
+        start: { label: "First" },
+        highlight: { categories: ["Up"] },
+      }),
+    ).toEqual(["full dim dim", "By region. Highlighted: First."]);
+  });
+
+  it("draws callouts like the component, by the name in the data", () => {
+    const callouts = [
+      { label: "Opening", note: "A good start" },
+      { label: "Costs", note: "The main driver" },
+    ];
+    const start = { label: "January" };
+    const notes = (root: HTMLElement) =>
+      [...root.querySelectorAll('[data-slot="waterfall-chart-callout-note"]')].map(
+        (el) => el.textContent,
+      );
+    const auto = draw(<AutoChart spec={bridge({ kindKey: "role", start, callouts })} />);
+    expect(notes(auto)).toEqual(["A good start", "The main driver"]);
+    const bars = plot(auto, "waterfall-chart-bars");
+    cleanup();
+    const hand = draw(
+      <WaterfallChart
+        callouts={[{ label: "January", note: "A good start" }, callouts[1]!]}
+        copyValueOnActivate
+        data={steps}
+        margin={{ top: 64 }}
+        start={start}
+      />,
+    );
+    expect(bars).toBe(plot(hand, "waterfall-chart-bars"));
   });
 
   it("dims nothing when the highlighted column is hidden", () => {

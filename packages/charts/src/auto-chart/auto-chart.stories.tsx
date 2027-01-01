@@ -1671,6 +1671,30 @@ export const WaterfallStepOptions: Story = {
   },
 };
 
+/** `callouts` ties a short note to the step that explains the result, by its name in the data. */
+export const WaterfallCallouts: Story = {
+  args: {
+    spec: {
+      type: "waterfall",
+      title: "Sales paid for the month",
+      description: "Cash from 120 to 118 thousand euros. Sales brought in 48, the main driver.",
+      x: "item",
+      series: ["amount"],
+      data: cashBridge,
+      kindKey: "role",
+      callouts: [{ label: "Sales", note: "The main driver" }],
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('[data-slot="waterfall-chart-callout-note"]'),
+      ).toHaveTextContent("The main driver"),
+    );
+  },
+};
+
 /** `xOrder` / `yOrder` put the grid in its own order; `labels.values` prints every cell. */
 export const HeatmapOrderAndValues: Story = {
   args: {

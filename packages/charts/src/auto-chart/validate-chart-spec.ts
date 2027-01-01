@@ -55,7 +55,8 @@ import {
   WATERFALL_ROW_KINDS,
 } from "./infer-chart-type";
 import {
-  drawnRows,
+  drawnMarks,
+  drawnSteps,
   HIGHLIGHT_CATEGORY_TYPES,
   HIGHLIGHT_ROW_TYPES,
   HIGHLIGHT_SERIES_TYPES,
@@ -64,6 +65,7 @@ import {
 import {
   FACET_TITLE_VALUES,
   FACETED_CHART_TYPES,
+  drawablePanelKeys,
   facetPanelKeys,
   isFacetApplied,
 } from "./chart-spec-facet";
@@ -269,6 +271,16 @@ function malformedOption(s: ChartSpec): SpecIssue | null {
       return issue(key, "wrong-type", `"${key}" must be { show?: boolean, label?: string }`);
     }
   }
+  const callouts: unknown = s.callouts;
+  if (
+    callouts !== undefined &&
+    !(
+      Array.isArray(callouts) &&
+      callouts.every((c) => isPlainRow(c) && isText(c.label) && isText(c.note))
+    )
+  ) {
+    return issue("callouts", "wrong-type", `"callouts" must list { label: string, note: string }`);
+  }
   const connectors: unknown = s.connectors;
   if (connectors !== undefined && ![true, false, "thin", "thick"].some((v) => v === connectors)) {
     return issue(
@@ -335,10 +347,35 @@ function optionWarnings(s: ChartSpec, type: ChartType, rows: readonly unknown[])
       ),
     );
   };
-  for (const key of ["kindKey", "stepTones", "connectors", "start", "end"] as const) {
+  for (const key of ["kindKey", "stepTones", "connectors", "start", "end", "callouts"] as const) {
     onlyOn(key, s[key], "waterfall");
   }
   onlyOn("labels.steps", s.labels?.steps, "waterfall");
+  if (type === "waterfall" && s.callouts?.length) {
+    const names = drawnSteps({ ...s, data: rows.filter(isPlainRow) }).map((step) => step.name);
+    if (s.orientation === "horizontal") {
+      out.push(
+        issue(
+          "callouts",
+          "not-applicable",
+          `"callouts" are not drawn on a horizontal waterfall`,
+          "warning",
+        ),
+      );
+    } else if (names.length > 0) {
+      for (const [i, { label }] of s.callouts.entries()) {
+        if (names.includes(label)) continue;
+        out.push(
+          issue(
+            `callouts[${i}].label`,
+            "unknown-category",
+            `no step is called ${JSON.stringify(label)}, so this note is not drawn`,
+            "warning",
+          ),
+        );
+      }
+    }
+  }
   const columns = { xOrder: s.x, yOrder: secondCategoricalField(s) };
   for (const key of ["xOrder", "yOrder"] as const) {
     const order = s[key];
@@ -408,7 +445,7 @@ function isResponsiveFlag(value: unknown): boolean {
 
 /** The first defect in the SHAPE of `facet` (#482). */
 function malformedFacet(facet: unknown): SpecIssue | null {
-  if (facet === undefined) return null;
+  if (facet === undefined || facet === null) return null;
   if (!isPlainRow(facet)) return issue("facet", "wrong-type", `"facet" must be an object`);
   const { by, minPanelWidth, showAt, panelTitle } = facet;
   if (typeof by !== "string" && !(isPlainRow(by) && by.series === true)) {
@@ -593,9 +630,9 @@ function highlightWarnings(
     return out;
   }
   const rowKey = HIGHLIGHT_ROW_TYPES.has(type) ? secondCategoricalField(s) : null;
-  // The rows the chart draws: a hidden column cannot be highlighted.
-  const plainRows = (rows.length > 0 ? drawnRows(s, type, rowKey) : []).filter(isPlainRow);
-  const valuesOf = (key: string) => plainRows.map((row) => String(row[key]));
+  const plainRows = rows.filter(isPlainRow);
+  // What the chart draws: a hidden column cannot be highlighted.
+  const drawn = plainRows.length > 0 ? drawnMarks({ ...s, data: plainRows }, type, rowKey) : null;
   /** One list: does `type` read it, which names exist, and what to say when one does not. */
   const check = (
     key: keyof typeof HIGHLIGHT_LISTS,
@@ -643,23 +680,23 @@ function highlightWarnings(
   check(
     "categories",
     only(HIGHLIGHT_CATEGORY_TYPES),
-    valuesOf(s.x),
+    [...(drawn?.categories ?? [])],
     "unknown-category",
     (name) => `no row has ${name} in "${s.x}"`,
   );
   check(
     "rows",
     only(HIGHLIGHT_ROW_TYPES),
-    rowKey ? valuesOf(rowKey) : [],
+    [...(drawn?.gridRows ?? [])],
     "unknown-category",
     (name) => `no row has ${name} in "${rowKey}"`,
   );
   check(
     "panels",
     facet ? null : `a spec with a "facet"`,
-    facet ? facetPanelKeys(facet, seriesKeys.map(String), plainRows) : [],
+    facet ? drawablePanelKeys(facet, seriesKeys.map(String), plainRows) : [],
     "unknown-panel",
-    (name) => `there is no panel ${name}`,
+    (name) => `no panel ${name} is drawn`,
   );
   return out;
 }

@@ -85,14 +85,11 @@ import type { FrameSizeGroupProps } from "./props/frame-size";
 import type { ValueFormatGroupProps } from "./props/value-format";
 import { useResolvedChartProps } from "./use-resolved-chart-props";
 import {
-  applyEndpoints,
   computeWaterfallZoomDomain,
-  insertSubtotals,
-  resolveWaterfallData,
-  sortWaterfallSteps,
   type WaterfallDataFormat,
   type WaterfallEndpointOptions,
   type WaterfallSort,
+  waterfallSteps,
 } from "./waterfall-steps"; // RM-122
 import { SELECTION_EXCLUDED_OPACITY } from "./chart-opacity";
 import { type ChartHighlightKey, isContextMark } from "./highlight-key";
@@ -1281,19 +1278,10 @@ const WaterfallChartUnscoped = forwardRef<HTMLDivElement, WaterfallChartProps>(
     // (`computeWaterfallRows`, unchanged). Every step is a no-op at its
     // default, so the pipeline is byte-identical to the pre-RM-122 single
     // `computeWaterfallRows(data)` call when none of these props are set.
-    const resolvedRows = useMemo(() => {
-      let resolved = resolveWaterfallData(data, dataFormat);
-      if (subtotalBy) {
-        const groups = data.map((d) => {
-          const value = d[subtotalBy];
-          return typeof value === "string" ? value : undefined;
-        });
-        resolved = insertSubtotals(resolved, groups, subtotalLabel);
-      }
-      resolved = sortWaterfallSteps(resolved, sort);
-      resolved = applyEndpoints(resolved, start, end);
-      return resolved;
-    }, [data, dataFormat, subtotalBy, subtotalLabel, sort, start, end]);
+    const resolvedRows = useMemo(
+      () => waterfallSteps(data, { dataFormat, subtotalBy, subtotalLabel, sort, start, end }),
+      [data, dataFormat, subtotalBy, subtotalLabel, sort, start, end],
+    );
     const rows = useMemo(() => computeWaterfallRows(resolvedRows), [resolvedRows]);
     // #250: the tooltip's value/before/after rows print in the same notation
     // as the bar labels — one set across every row's magnitudes.

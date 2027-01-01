@@ -92,7 +92,7 @@ const compose = (props: Partial<ChartMultiplesProps> = {}) => (
         xDataKey="date"
       >
         <Grid horizontal />
-        <Line dataKey="price" />
+        <Line dataKey="price" stroke="var(--chart-1)" />
         <XAxis />
         <YAxis formatValue={String} />
         <ChartTooltip />

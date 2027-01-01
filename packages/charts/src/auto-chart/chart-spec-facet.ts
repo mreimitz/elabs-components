@@ -5,6 +5,7 @@
  * Pure: no React. `AutoChart` and the validator both read it.
  */
 
+import { resolveResponsive } from "../charts/responsive";
 import { type ChartValueFormat, resolveChartValueFormatSpec } from "../charts/value-format";
 import { splitFacetRows } from "../multiples/facet-layout";
 import type { FacetPanelStats } from "../multiples/facet-sort";
@@ -37,6 +38,25 @@ export function facetPanelKeys(
   return typeof facet.by === "string"
     ? splitFacetRows(rows, facet.by).map((group) => group.key)
     : [...seriesKeys];
+}
+
+const BREAKPOINTS = ["narrow", "medium", "wide"] as const;
+
+/**
+ * The panels of {@link facetPanelKeys} that are drawn at some width: the one repeated as the
+ * baseline has no panel of its own, and `showAt` may hide one everywhere.
+ */
+export function drawablePanelKeys(
+  facet: FacetSpec,
+  seriesKeys: readonly string[],
+  rows: ChartSpec["data"],
+): string[] {
+  const { baseline, showAt = {} } = facet;
+  const repeated = baseline && "key" in baseline ? baseline.key : undefined;
+  return facetPanelKeys(facet, seriesKeys, rows).filter((key) => {
+    const rule = Object.hasOwn(showAt, key) ? showAt[key] : undefined;
+    return key !== repeated && BREAKPOINTS.some((at) => resolveResponsive(rule ?? true, at));
+  });
 }
 
 /**

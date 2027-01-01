@@ -7,6 +7,8 @@
  * Pure: no React. The validator reads the applicability sets too.
  */
 
+import type { WaterfallDatum } from "../charts/waterfall-chart";
+import { type WaterfallSort, waterfallSteps } from "../charts/waterfall-steps";
 import type { ChartSpec, ChartSpecHighlight, ChartType } from "./chart-spec";
 import { waterfallRowKind } from "./infer-chart-type";
 
@@ -46,7 +48,7 @@ export interface SeriesHighlight {
   /** The rows of this series that keep their paint. Unset: all of them. */
   isHighlighted?: (row: Record<string, unknown>) => boolean;
   /** Heatmap only: the columns and rows it outlines. Both: the cells where they cross. */
-  grid?: { y: string; columns?: ReadonlySet<string>; rows?: ReadonlySet<string> };
+  grid?: { columns?: ReadonlySet<string>; rows?: ReadonlySet<string> };
 }
 
 /** The part of a series in a facet panel that is context around a highlighted panel. */
@@ -62,51 +64,101 @@ export function pick(wanted: unknown, existing: ReadonlySet<string>): ReadonlySe
   return found.size === existing.size ? null : found;
 }
 
-/**
- * The data row a waterfall's `start` or `end` acts on, or `-1` when it acts on another one: an
- * inserted subtotal closes a grouped chart, and a sort may move the first or last step.
- */
-function endpointIndex(spec: ChartSpec, end: "start" | "end"): number {
-  const index = end === "start" ? 0 : spec.data.length - 1;
-  const row = spec.data[index];
-  const moves = spec.sort !== undefined && spec.sort !== "data";
-  if (!row || (end === "end" && spec.groupBy !== undefined)) return -1;
-  return moves && waterfallRowKind(spec, row) === "step" ? -1 : index;
+/** `spec.sort` where it is a waterfall's: the one field also holds the orders of other charts. */
+export function waterfallSortOf(spec: ChartSpec): WaterfallSort | undefined {
+  const { sort } = spec;
+  return sort === "data" || sort === "increasesFirst" || sort === "decreasesFirst"
+    ? sort
+    : undefined;
 }
 
-/**
- * The rows `type` really draws: a waterfall without a hidden first or last column, a heatmap
- * without the values its order leaves out. A mark that is not drawn cannot be highlighted.
- */
-export function drawnRows(
+/** One data row as a waterfall step. */
+export function waterfallDatum(
   spec: ChartSpec,
-  type: ChartType | null,
-  y: string | null,
-): ChartSpec["data"] {
-  if (type === "waterfall" && (spec.start?.show === false || spec.end?.show === false)) {
-    const first = spec.start?.show === false ? endpointIndex(spec, "start") : -1;
-    const last = spec.end?.show === false ? endpointIndex(spec, "end") : -1;
-    return spec.data.filter((_row, index) => index !== first && index !== last);
-  }
-  if (type === "heatmap" && (Array.isArray(spec.xOrder) || Array.isArray(spec.yOrder))) {
-    return spec.data.filter(
-      (row) =>
-        spec.xOrder?.includes(String(row?.[spec.x])) !== false &&
-        (y === null || spec.yOrder?.includes(String(row?.[y])) !== false),
-    );
-  }
-  return spec.data;
+  row: Record<string, unknown>,
+  valueKey: string,
+): WaterfallDatum {
+  const value = row[valueKey];
+  return {
+    label: String(row[spec.x] ?? ""),
+    value: typeof value === "number" && Number.isFinite(value) ? value : 0,
+    // Same classifier the `waterfall` rule used to recognise the shape.
+    kind: waterfallRowKind(spec, row),
+  };
 }
 
-/** The new names `start` and `end` give two steps of a waterfall, by their name in the data. */
-export function relabelledSteps(spec: ChartSpec): ReadonlyMap<string, string> {
-  const names = new Map<string, string>();
-  for (const end of ["start", "end"] as const) {
-    const label = spec[end]?.label;
-    const row = label === undefined ? undefined : spec.data[endpointIndex(spec, end)];
-    if (row && label !== undefined) names.set(String(row[spec.x] ?? ""), label);
+/** One column a waterfall draws. */
+export interface DrawnStep {
+  /** Its name in the data; an inserted subtotal has only the name it is drawn with. */
+  name: string;
+  /** The name it is drawn with: `start` and `end` may give it a new one. */
+  label: string;
+  /** Its data row. Unset for an inserted subtotal. */
+  row?: Record<string, unknown>;
+}
+
+/**
+ * The columns a waterfall draws, in drawn order, from the same steps `WaterfallChart` computes:
+ * subtotals, a sort and a hidden end all decide which row ends up first or last.
+ */
+export function drawnSteps(spec: ChartSpec): DrawnStep[] {
+  const first: unknown = spec.series?.[0];
+  const valueKey = typeof first === "string" ? first : ((first as { key?: string })?.key ?? "");
+  const data = spec.data.map((row, source) => ({
+    ...waterfallDatum(spec, row ?? {}, valueKey),
+    group: spec.groupBy ? row?.[spec.groupBy] : undefined,
+    source,
+  }));
+  return waterfallSteps(data, {
+    dataFormat: spec.dataFormat,
+    subtotalBy: spec.groupBy ? "group" : undefined,
+    sort: waterfallSortOf(spec),
+    start: spec.start,
+    end: spec.end,
+  }).map(({ label, source }) => {
+    const row = typeof source === "number" ? spec.data[source] : undefined;
+    return row ? { name: String(row[spec.x] ?? ""), label, row } : { name: label, label };
+  });
+}
+
+/** What a chart draws, as far as `highlight` can name it. */
+export interface DrawnMarks {
+  /** The data rows with a mark. */
+  rows: ChartSpec["data"];
+  /** The names `highlight.categories` can hold. */
+  categories: ReadonlySet<string>;
+  /** Heatmap: the names `highlight.rows` can hold. */
+  gridRows?: ReadonlySet<string>;
+  /** Waterfall: the name a row is drawn with, where it is not the one in the data. */
+  renamed?: ReadonlyMap<Record<string, unknown>, string>;
+}
+
+/**
+ * The marks `type` really draws: a waterfall without a hidden first or last column, a heatmap in
+ * the order it is given. A mark that is not drawn cannot be highlighted. `y` is the column with
+ * the rows of a heatmap.
+ */
+export function drawnMarks(spec: ChartSpec, type: ChartType, y: string | null): DrawnMarks {
+  if (type === "waterfall") {
+    const steps = drawnSteps(spec).flatMap(({ row, ...step }) => (row ? [{ ...step, row }] : []));
+    return {
+      rows: steps.map(({ row }) => row),
+      categories: new Set(steps.map(({ name }) => name)),
+      renamed: new Map(
+        steps.flatMap(({ name, label, row }) => (name === label ? [] : [[row, label] as const])),
+      ),
+    };
   }
-  return names;
+  if (type === "heatmap" && y !== null) {
+    // Every column crosses every row, whether or not the data has that cell.
+    const labels = (key: string) => spec.data.map((row) => String(row?.[key] ?? ""));
+    return {
+      rows: spec.data,
+      categories: new Set(Array.isArray(spec.xOrder) ? spec.xOrder : labels(spec.x)),
+      gridRows: new Set(Array.isArray(spec.yOrder) ? spec.yOrder : labels(y)),
+    };
+  }
+  return { rows: spec.data, categories: new Set(spec.data.map((row) => String(row?.[spec.x]))) };
 }
 
 /**
@@ -120,42 +172,30 @@ export function resolveSpecHighlight(
   {
     type,
     x,
-    y,
     seriesKeys,
-    rows,
+    drawn,
   }: {
     type: ChartType;
     x: string;
-    /** Heatmap: the column that holds the row of a cell. */
-    y?: string | null;
     /** The series the chart draws. */
     seriesKeys: readonly string[];
-    rows: ChartSpec["data"];
+    drawn: DrawnMarks;
   },
 ): ((seriesKey: string) => SeriesHighlight) | null {
   if (typeof highlight !== "object" || highlight === null) return null;
-  if (!HIGHLIGHT_TYPES.has(type) || seriesKeys.length === 0 || rows.length === 0) return null;
+  if (!HIGHLIGHT_TYPES.has(type) || seriesKeys.length === 0 || drawn.rows.length === 0) return null;
   const series = HIGHLIGHT_SERIES_TYPES.has(type)
     ? pick(highlight.series, new Set(seriesKeys))
     : null;
   const categories = HIGHLIGHT_CATEGORY_TYPES.has(type)
-    ? pick(highlight.categories, new Set(rows.map((row) => String(row?.[x]))))
+    ? pick(highlight.categories, drawn.categories)
     : null;
-  const gridRows =
-    y && HIGHLIGHT_ROW_TYPES.has(type)
-      ? pick(highlight.rows, new Set(rows.map((row) => String(row?.[y]))))
-      : null;
+  const gridRows = drawn.gridRows ? pick(highlight.rows, drawn.gridRows) : null;
   const picked = [series, categories, gridRows].filter((names) => names !== null);
   if (picked.length === 0 || picked.some((names) => names.size === 0)) return null;
-  if (y && HIGHLIGHT_ROW_TYPES.has(type)) {
-    const grid = { y, columns: categories ?? undefined, rows: gridRows ?? undefined };
-    return () => ({
-      dimmed: false,
-      named: false,
-      isHighlighted: (row) =>
-        categories?.has(String(row?.[x])) !== false && gridRows?.has(String(row?.[y])) !== false,
-      grid,
-    });
+  if (drawn.gridRows) {
+    const grid = { columns: categories ?? undefined, rows: gridRows ?? undefined };
+    return () => ({ dimmed: false, named: false, grid });
   }
   const isHighlighted = categories
     ? (row: Record<string, unknown>) => categories.has(String(row[x]))
@@ -175,15 +215,13 @@ export function highlightedMarkNames(
   series: readonly { key: string; label: string; highlight: SeriesHighlight | undefined }[],
   rows: readonly Record<string, unknown>[],
   x: string,
+  renamed?: DrawnMarks["renamed"],
 ): { series: string[]; categories: string[] } | null {
   const grid = series[0]?.highlight?.grid;
   if (grid) {
-    // Every cell of a heatmap is drawn, also one without a number. Its rows take the place the
-    // series have in a bar chart: "West in Q3".
-    const cells = rows.filter((row) => series[0]?.highlight?.isHighlighted?.(row));
-    if (cells.length === 0) return null;
-    const names = (key: string) => [...new Set(cells.map((row) => String(row[key])))];
-    return { series: grid.rows ? names(grid.y) : [], categories: grid.columns ? names(x) : [] };
+    // Every cell of a heatmap is drawn, also one without a data row, so the picked names are the
+    // outlined ones. Its rows take the place the series have in a bar chart: "West in Q3".
+    return { series: [...(grid.rows ?? [])], categories: [...(grid.columns ?? [])] };
   }
   const seriesNames = new Set<string>();
   const categoryNames = new Set<string>();
@@ -193,7 +231,7 @@ export function highlightedMarkNames(
       const drawn = typeof row?.[key] === "number" && Number.isFinite(row[key]);
       if (!drawn || highlight.isHighlighted?.(row) === false) continue;
       if (highlight.named) seriesNames.add(label);
-      if (highlight.isHighlighted) categoryNames.add(String(row[x]));
+      if (highlight.isHighlighted) categoryNames.add(renamed?.get(row) ?? String(row[x]));
     }
   }
   if (seriesNames.size === 0 && categoryNames.size === 0) return null;

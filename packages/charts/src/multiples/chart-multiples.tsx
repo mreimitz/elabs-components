@@ -159,8 +159,8 @@ export interface ChartMultiplesProps<
   panelTitle?: (panel: ChartMultiplesPanel<T>, hovered?: ChartMultiplesHover<T>) => ReactNode;
   /** Annotations; `panel` names one panel, `"all"`/unset repeats it in every panel. */
   annotations?: Array<ChartAnnotation & { panel?: string }>;
-  /** Renders one panel's chart. */
-  children: (panel: ChartMultiplesPanel<T>) => ReactNode;
+  /** Renders one panel's chart. `panels` are all the panels drawn at this width, in drawn order. */
+  children: (panel: ChartMultiplesPanel<T>, panels: readonly ChartMultiplesPanel<T>[]) => ReactNode;
 }
 
 // A category as one comparable primitive. A non-time chart reports its hovered
@@ -455,7 +455,9 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
               )
             }
           >
-            <StaticChartWidthScope width={stillPanelWidth}>{children(panel)}</StaticChartWidthScope>
+            <StaticChartWidthScope width={stillPanelWidth}>
+              {children(panel, visible)}
+            </StaticChartWidthScope>
           </FacetPanel>
         );
       })}

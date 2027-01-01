@@ -149,14 +149,17 @@ import { ChartDescriptionNoteContext } from "../charts/chart-a11y";
 import {
   CONTEXT_PANEL_SERIES,
   HIGHLIGHT_TYPES,
-  drawnRows,
+  drawnMarks,
+  type DrawnMarks,
+  drawnSteps,
   highlightedMarkNames,
   pick,
-  relabelledSteps,
   resolveSpecHighlight,
   type SeriesHighlight,
+  waterfallDatum,
+  waterfallSortOf,
 } from "./chart-spec-highlight";
-import { facetPanelKeys, facetTitleFigure, isFacetApplied } from "./chart-spec-facet";
+import { facetTitleFigure, isFacetApplied } from "./chart-spec-facet";
 import { FacetPanelTitle } from "../multiples/facet-panel-title";
 import {
   isChartSeriesToken,
@@ -174,7 +177,6 @@ import {
   isChartSpecPalette,
   isChartType,
   readsAsBeforeAfterPair,
-  waterfallRowKind,
   secondCategoricalField,
 } from "./infer-chart-type";
 
@@ -1350,30 +1352,20 @@ function renderChart(
     case "waterfall": {
       const valueKey = series[0]?.key ?? "";
       const isHighlighted = series[0]?.highlight?.isHighlighted;
-      // The step carries its drawn name, `highlight` the one in the data.
-      const nameInData = new Map([...relabelledSteps(spec)].map(([name, drawn]) => [drawn, name]));
-      const steps: WaterfallDatum[] = resolvedData.map((row) => {
-        const label = String(row[x] ?? "");
-        return {
-          label,
-          value: numberAt(row, valueKey),
-          // Same classifier the `waterfall` rule used to recognise the shape.
-          kind: waterfallRowKind(spec, row),
-          // RM-122: `spec.groupBy` (the one shared grouping field, D-rules
-          // "one ChartSpec field per concept") carries the row's own group
-          // value through so `WaterfallChart subtotalBy` — reading it
-          // generically off every datum — can group by it. A no-op when
-          // `spec.groupBy` is unset.
-          ...(spec.groupBy ? { [spec.groupBy]: row[spec.groupBy] } : null),
-        };
+      const callouts = Array.isArray(spec.callouts) ? spec.callouts : [];
+      // The chart knows a step by its drawn name, the spec by the one in the data.
+      const drawnAs = isHighlighted || callouts.length > 0 ? drawnSteps(spec) : [];
+      const drawnCallouts = callouts.flatMap(({ label: name, note }) => {
+        const step = drawnAs.find((entry) => entry.name === name);
+        return step ? [{ label: step.label, note }] : [];
       });
-      // `spec.sort` is `BarSort | DumbbellSortBy | WaterfallSort` (see
-      // chart-spec.ts) — in the waterfall branch it is only ever authored as
-      // a `WaterfallSort` literal.
-      const waterfallSort =
-        spec.sort === "data" || spec.sort === "increasesFirst" || spec.sort === "decreasesFirst"
-          ? spec.sort
-          : undefined;
+      const steps: WaterfallDatum[] = resolvedData.map((row) => ({
+        ...waterfallDatum(spec, row, valueKey),
+        // RM-122: `spec.groupBy` (the one shared grouping field, D-rules "one ChartSpec field per
+        // concept") carries the row's own group value through so `WaterfallChart subtotalBy` —
+        // reading it generically off every datum — can group by it. A no-op when it is unset.
+        ...(spec.groupBy ? { [spec.groupBy]: row[spec.groupBy] } : null),
+      }));
       return (
         <WaterfallChart
           analytics={spec.analytics} // Analytics — RM-138 / RM-139
@@ -1383,11 +1375,13 @@ function renderChart(
           orientation={orientation ?? "vertical"}
           highlightKey={
             isHighlighted
-              ? (step: WaterfallStep) =>
-                  isHighlighted({ [x]: nameInData.get(step.label) ?? step.label })
+              ? (step: WaterfallStep) => {
+                  const row = drawnAs[step.index]?.row;
+                  return row !== undefined && isHighlighted(row);
+                }
               : undefined
           }
-          sort={waterfallSort}
+          sort={waterfallSortOf(spec)}
           subtotalBy={spec.groupBy}
           valueFormat={spec.valueFormat}
           accessibleLabel={spec.title}
@@ -1399,6 +1393,13 @@ function renderChart(
           start={spec.start}
           end={spec.end}
           labels={spec.labels?.steps}
+          callouts={drawnCallouts.length > 0 ? drawnCallouts : undefined}
+          // A note stands above its step, so the tallest one needs headroom.
+          margin={
+            drawnCallouts.length > 0 && orientation !== "horizontal"
+              ? { top: CALLOUT_HEADROOM }
+              : undefined
+          }
           {...stepToneProps(spec.stepTones)}
           // WaterfallChart types its handler on its own `WaterfallStep` datum; the spec-driven
           // link is family-agnostic, so it is cast the same way `WaterfallChart` itself casts
@@ -1942,34 +1943,29 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
   // without throwing; the guards then draw the empty box until the rest lands.
   const highlightType = spec.highlight ? highlightChartType(spec) : null;
   const highlightRowKey = highlightType === "heatmap" ? secondCategoricalField(spec) : null;
-  const highlightRows = highlightType ? drawnRows(spec, highlightType, highlightRowKey) : NO_ROWS;
+  const drawn = useMemo(
+    () => (highlightType ? drawnMarks(spec, highlightType, highlightRowKey) : null),
+    [spec, highlightType, highlightRowKey],
+  );
   const series = useMemo(() => {
     const specSeries = Array.isArray(spec.series) ? spec.series : [];
     const keys = specSeries.map((s) => (typeof s === "string" ? s : s.key));
     // Read against the WHOLE data, once: every panel of a facet then dims alike.
-    const highlightOf = highlightType
-      ? resolveSpecHighlight(spec.highlight, {
-          type: highlightType,
-          x: spec.x,
-          y: highlightRowKey,
-          // A diverging bar that is not a stack draws its first series only.
-          seriesKeys:
-            highlightType === "diverging-bar" && spec.stacked !== "diverging"
-              ? keys.slice(0, 1)
-              : keys,
-          rows: highlightRows,
-        })
-      : null;
+    const highlightOf =
+      highlightType && drawn
+        ? resolveSpecHighlight(spec.highlight, {
+            type: highlightType,
+            x: spec.x,
+            // A diverging bar that is not a stack draws its first series only.
+            seriesKeys:
+              highlightType === "diverging-bar" && spec.stacked !== "diverging"
+                ? keys.slice(0, 1)
+                : keys,
+            drawn,
+          })
+        : null;
     return normalizeSeries(specSeries, highlightOf);
-  }, [
-    spec.series,
-    spec.highlight,
-    spec.x,
-    spec.stacked,
-    highlightRows,
-    highlightType,
-    highlightRowKey,
-  ]);
+  }, [spec.series, spec.highlight, spec.x, spec.stacked, drawn, highlightType]);
   const timeCoercedData = useMemo(
     () => coerceDatesToDate(Array.isArray(spec.data) ? spec.data : [], spec.x),
     [spec.data, spec.x],
@@ -2230,9 +2226,9 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
       chartNode = (
         <HighlightNote
           series={series}
-          rows={highlightType ? highlightRows : spec.data}
+          rows={drawn?.rows ?? spec.data}
           x={spec.x}
-          renamed={type === "waterfall" ? relabelledSteps(spec) : undefined}
+          renamed={drawn?.renamed}
         >
           {chartNode}
         </HighlightNote>
@@ -2308,8 +2304,6 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
 });
 
 // Highlight — #674
-const NO_ROWS: ChartSpec["data"] = [];
-
 /** The chart type `highlight` is read for; `null` while the spec is still arriving. */
 function highlightChartType(spec: ChartSpec): ChartType | null {
   if (spec.type && !HIGHLIGHT_TYPES.has(spec.type)) return null;
@@ -2335,26 +2329,25 @@ function HighlightNote({
   x: string;
   /** The title of a highlighted facet panel, when the panel itself is all that is set apart. */
   panel?: string;
-  /** Categories drawn under another name than the one in the data. */
-  renamed?: ReadonlyMap<string, string>;
+  /** Rows drawn under another name than the one in the data. */
+  renamed?: DrawnMarks["renamed"];
   children: ReactNode;
 }) {
   const { t, locale } = useLocale();
   const names =
     panel === undefined
-      ? highlightedMarkNames(series, rows, x)
+      ? highlightedMarkNames(series, rows, x, renamed)
       : { series: [panel], categories: [] };
-  const categories = names?.categories.map((name) => renamed?.get(name) ?? name) ?? [];
   const list = (items: string[]) =>
     new Intl.ListFormat(locale, { type: "conjunction" }).format(items);
   const note = !names
     ? undefined
-    : names.series.length > 0 && categories.length > 0
+    : names.series.length > 0 && names.categories.length > 0
       ? t("charts.highlight.marksIn", {
           series: list(names.series),
-          categories: list(categories),
+          categories: list(names.categories),
         })
-      : t("charts.highlight.marks", { marks: list([...names.series, ...categories]) });
+      : t("charts.highlight.marks", { marks: list([...names.series, ...names.categories]) });
   return <ChartDescriptionNoteContext value={note}>{children}</ChartDescriptionNoteContext>;
 }
 
@@ -2445,19 +2438,6 @@ function FacetedAutoChart({
     effectiveHidden.size === 0 ? series : series.filter((s) => !effectiveHidden.has(s.key));
 
   const bySeries = typeof facet.by !== "string";
-  // Highlight — #679: the panels that keep their paint; `null` when none is set apart. A list
-  // that names only panels the data does not have highlights nothing.
-  const wantedPanels = pick(
-    spec.highlight?.panels,
-    new Set(
-      facetPanelKeys(
-        facet,
-        series.map((s) => s.key),
-        spec.data,
-      ),
-    ),
-  );
-  const highlightedPanels = wantedPanels?.size ? wantedPanels : null;
   const data = type === "line" || type === "area" ? timeCoercedData : spec.data;
   const { showAt, panelTitle: titleSpec } = facet;
   const panelTitle: ChartMultiplesProps["panelTitle"] = titleSpec
@@ -2492,7 +2472,11 @@ function FacetedAutoChart({
       syncHover={facet.syncHover}
       xDataKey={spec.x}
     >
-      {(panel) => {
+      {(panel, drawnPanels) => {
+        // Highlight — #679: read against the panels drawn at this width. A list that names none
+        // of them (the baseline, or one that is hidden here) highlights nothing.
+        const wanted = pick(spec.highlight?.panels, new Set(drawnPanels.map(({ key }) => key)));
+        const highlightedPanels = wanted?.size ? wanted : null;
         const ownSeries = bySeries
           ? visibleSeries.filter((s) => s.key === panel.key)
           : visibleSeries;
@@ -2597,7 +2581,10 @@ function heatmapHighlightProps(highlight: NormalizedSeries["highlight"]) {
   };
 }
 
-// Waterfall tones — #679
+// Waterfall — #679
+/** The top margin (px) that fits a callout above the tallest step. */
+const CALLOUT_HEADROOM = 64;
+
 /**
  * `stepTones` as the fills of a `WaterfallChart`. The negative tone also hatches its step, as it
  * does a bar. A name that is not a role paints nothing: the chart keeps its own fill.

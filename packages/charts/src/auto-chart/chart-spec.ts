@@ -65,7 +65,7 @@ import type {
   WaterfallEndpointOptions,
   WaterfallSort,
 } from "../charts/waterfall-steps"; // RM-122
-import type { WaterfallLabelsConfig } from "../charts/waterfall-chart"; // #679
+import type { WaterfallCallout, WaterfallLabelsConfig } from "../charts/waterfall-chart"; // #679
 import type { ContainerLegendConfig } from "../charts/legend/use-container-legend";
 // Choropleth — RM-124
 import type { FeatureCollection, Geometry } from "geojson";
@@ -833,6 +833,15 @@ export interface ChartSpec {
   start?: WaterfallEndpointOptions;
   /** `type: "waterfall"` only: rename the last column, or hide it with `show: false`. */
   end?: WaterfallEndpointOptions;
+  /**
+   * `type: "waterfall"` only: a short note above a step, tied to it by a line —
+   * `[{ label: "Costs", note: "The main driver" }]`. `label` is the step's name in the data.
+   * Not drawn on `orientation: "horizontal"`.
+   *
+   * WHEN TO USE. For the one or two steps that explain the result. A screen reader does not get
+   * the note, so say the same in `description`.
+   */
+  callouts?: WaterfallCallout[];
   /**
    * `type: "heatmap"` only: the columns, in the order they are drawn. A value that is not
    * listed is not drawn.
