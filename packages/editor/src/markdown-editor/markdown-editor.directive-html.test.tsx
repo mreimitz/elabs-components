@@ -3,12 +3,13 @@ import { createRef } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import type { DirectiveViewProps } from "./custom-directive-view";
+import type * as HeadingIds from "./heading-ids";
 import { MarkdownEditor, type MarkdownEditorHandle } from "./markdown-editor";
 
 // Two kinds of content the parser cannot build, which no markdown produces today:
 // "throws!" becomes a node nothing handles, "drops!" bare text where only blocks fit.
 vi.mock("./heading-ids", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./heading-ids")>();
+  const actual = await importOriginal<typeof HeadingIds>();
   const { $remark } = await import("@milkdown/kit/utils");
   type Mdast = { type: string; value?: string; children?: Mdast[] };
   const walk = (node: Mdast) => {

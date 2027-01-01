@@ -188,7 +188,11 @@ function randomTools(seed: number) {
     const edits: (() => void)[][] = [[], [], []];
     doc.descendants((node, pos, parent, index) => {
       if (node.isTextblock) {
-        const at = pos + 1 + pick([0, node.content.size]);
+        // Not before HTML of several lines: markdown then reads its last line as a
+        // block of its own, in or out of a directive. No text is lost.
+        const splits =
+          node.firstChild?.type.name === "html" && /\n/.test(node.firstChild.attrs.value);
+        const at = pos + 1 + (pick([0, 1]) === 0 && !splits ? 0 : node.content.size);
         edits[0]!.push(() => tr.insert(at, schema.text("x")));
       }
       if (node.type.name.startsWith("brand_")) {
