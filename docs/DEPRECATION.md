@@ -33,6 +33,12 @@ Live examples, all shipped:
 Note the range: a deprecation can be a component, a type, a prop, or one _way of
 using_ a prop. All four get the same treatment.
 
+**A block of a stored page** (the `site-safe` profile, #638) is deprecated in the profile's source
+instead: `"status": "deprecated"` and `"replacedBy"` in
+`packages/ai/src/a2ui/profiles/site-safe.source.json`. Stored trees with it stay valid, with a
+`deprecated-type` warning. It is removed in a major `profileVersion`, which goes with a major
+release. `brand-ui a2ui diff` lists what a version breaks.
+
 ## 2. Timeline — deprecate in a minor, remove in a major
 
 - A deprecation may land in **any minor**. The deprecated path keeps working,

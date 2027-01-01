@@ -1,5 +1,27 @@
 # @elabs-ai/components-charts
 
+## 6.3.0
+
+### Patch Changes
+
+- 00918c5: A value-axis title no longer prints over the axis' top tick label when the chart has a thin top margin or paints its tick labels inside the plot. The title moves up while there is room above the label; when a custom top margin leaves none, it sits just inside the plot, under the top grid line. Charts with the default margin and outside labels look the same as before.
+- a2d694b: Charts share one theme observer per page, and each `ChartFrame` keeps one observer that survives re-renders. A dashboard of 30 framed charts used to hold 180 of them and rebuild the frame ones on every parent render. Charts drawn on a canvas and the density scatter still keep their own. Theme, density and decoration switches repaint as before, and a chart inside a `data-theme` or `DecorationProvider` subtree now also re-reads its tokens when only that subtree switches. `ChartFrame`'s `altText` no longer overwrites a description the chart sets on itself later. In that case the frame's `altText` is not announced at all; the chart's own description is.
+- 65ef410: `ComposedChart`: bars that are wider than their slot no longer cover the value-axis labels. This happened with an explicit `barSize` on many points, and with several grouped series over dense data. The first and last bar group now end at the plot edge. A chart whose bars fit their slots draws exactly as before. A bar group wider than half the plot still runs past the edges, so that the data points always keep at least half the plot width.
+- 3d98516: Time-series charts: moving the keyboard focus to the first or last point of a dense or narrow chart shows that point's tooltip. It showed a neighbour's date and value, because the focus box is pushed back into the plot there.
+- f871031: `Line`: a line chart with one series no longer gets a marker on every point at decoration 8 or higher, which hid the line. Charts with several lines keep the marker shapes that tell the lines apart without colour, now spaced out so they do not overlap when there are many points. An explicit `showMarkers`, `symbols`, `markerStyle` or marker shape always wins, including `showMarkers={false}`.
+- Updated dependencies [481210a]
+- Updated dependencies [46d4da4]
+- Updated dependencies [2e243d4]
+- Updated dependencies [36528af]
+- Updated dependencies [98d3ba9]
+- Updated dependencies [3214045]
+- Updated dependencies [9ca43dc]
+- Updated dependencies [cc349cd]
+- Updated dependencies [8469dcd]
+- Updated dependencies [2ede10b]
+  - @elabs-ai/components-ui@6.3.0
+  - @elabs-ai/components-tokens@6.3.0
+
 ## 6.2.0
 
 ### Minor Changes

@@ -82,6 +82,7 @@ import {
   type SegmentDefinition,
 } from "../core/segments";
 import type { EventLog } from "../core/types";
+import { objectId } from "../object-id";
 import { formatDurationMs, type ProcessSelection } from "../process-map/map-model";
 import { fillLabel } from "../variant-explorer/variant-explorer-model";
 import {
@@ -344,14 +345,11 @@ function PerformanceSpectrumRow({ row, bins, maxBinCount, selected }: SpectrumRo
   };
 
   const points: Array<SpectrumLine | SpectrumBin> = bins ?? row.lines;
-  const first = row.lines[0];
-  const last = row.lines[row.lines.length - 1];
+  // The data by identity: counts and end points alone miss a change in the middle of a row.
   const drawSignature = [
-    row.key,
-    row.lines.length,
-    first?.start,
-    last?.end,
-    bins ? `bins:${bins.length}:${ctx.binSize}:${maxBinCount}` : "lines",
+    objectId(points),
+    objectId(quartileColors),
+    bins ? `bins:${ctx.binSize}:${maxBinCount}` : "lines",
     d0,
     d1,
     ticks.length,
