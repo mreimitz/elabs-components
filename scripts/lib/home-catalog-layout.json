@@ -111,7 +111,8 @@
         "MessageTable",
         "Suggestion",
         "Persona",
-        "SelectionToolbar"
+        "SelectionToolbar",
+        "OpenIn"
       ],
       "Composer": [
         "Composer",
@@ -119,6 +120,8 @@
         "PromptInputEffort",
         "PromptInputMode",
         "PromptInputSlash",
+        "MicSelector",
+        "VoiceSelector",
         "PermissionModeSelect",
         "WithMentionInput"
       ],

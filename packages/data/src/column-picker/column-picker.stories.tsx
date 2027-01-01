@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, waitFor, within } from "storybook/test";
 import type { ColumnDef } from "../data-table/tanstack";
 import { DataTable } from "../data-table";
 import { ColumnPicker } from "./column-picker";
@@ -53,8 +54,15 @@ export const Default: Story = {
   ),
 };
 
-/** The trigger label is overridable when "Columns" is the wrong word for the domain. */
+/**
+ * The trigger label is overridable when "Columns" is the wrong word for the domain.
+ * Ends open, so the axe run after the play checks the menu.
+ */
 export const CustomLabel: Story = {
+  // The modal menu hides the page behind it from assistive tech but leaves its
+  // controls focusable, which axe reports although Radix keeps focus in the menu.
+  // Leave out that hidden page only; the open menu is checked in full.
+  parameters: { a11y: { context: { exclude: '[data-aria-hidden="true"]' } } },
   render: () => (
     <DataTable
       columns={columns}
@@ -62,4 +70,10 @@ export const CustomLabel: Story = {
       toolbar={(table) => <ColumnPicker table={table} label="Fields" />}
     />
   ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Fields" }));
+    const body = within(canvasElement.ownerDocument.body);
+    const item = await body.findByRole("menuitemcheckbox", { name: "Environment" });
+    await waitFor(() => expect(item).toBeVisible());
+  },
 };

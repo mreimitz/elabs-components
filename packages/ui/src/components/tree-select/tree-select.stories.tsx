@@ -103,12 +103,13 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
-  args: { nodes: tree, placeholder: "Select a team" },
+  args: { nodes: tree, placeholder: "Select a team", "aria-label": "Team" },
   // Opens the tree popover and confirms root nodes are visible.
   play: async ({ canvas, canvasElement, userEvent }) => {
     const trigger = canvas.getByRole("combobox");
     await userEvent.click(trigger);
     const body = within(canvasElement.ownerDocument.body);
+    await expect(await body.findByRole("dialog")).toHaveAccessibleName("Team");
     const engineeringNode = await body.findByRole("treeitem", { name: /engineering/i });
     await expect(engineeringNode).toBeInTheDocument();
   },

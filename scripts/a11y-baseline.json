@@ -1,6 +1,6 @@
 {
   "$comment": "GENERATED — do not hand-edit. `pnpm a11y:baseline:run` measures, `node scripts/a11y-baseline-update.mjs` writes. Every story listed here has a PRE-EXISTING axe violation and is downgraded to addon-a11y's report-only mode by apps/docs/.storybook/preview.tsx; every story NOT listed fails CI on any violation. `ratchet.maxStories` only ever goes DOWN (#316).",
-  "ratchet": { "maxStories": 75 },
+  "ratchet": { "maxStories": 69 },
   "stories": {
     "ai-changereview--default": ["color-contrast"],
     "ai-filetree--default": ["aria-required-parent", "button-name"],
@@ -40,10 +40,7 @@
     "editor-markdownworkspace--source-slash-hotkey": ["scrollable-region-focusable"],
     "editor-markdownworkspace--source-typed-slash": ["scrollable-region-focusable"],
     "editor-markdownworkspace--split": ["color-contrast"],
-    "forms-colorpicker--default": ["aria-dialog-name"],
     "forms-combobox--default": ["button-name"],
-    "forms-datepicker--default": ["aria-dialog-name"],
-    "forms-daterangepicker--default": ["aria-dialog-name"],
     "forms-fileupload--default": ["aria-progressbar-name"],
     "forms-fileupload--with-progress": ["aria-progressbar-name"],
     "forms-inputotp--default": ["label"],
@@ -55,10 +52,8 @@
     "forms-numberinput--with-format-options": ["label"],
     "forms-select--default": ["button-name"],
     "forms-slider--default": ["aria-input-field-name"],
-    "forms-treeselect--default": ["aria-dialog-name", "button-name"],
     "forms-treeselect--multiple": ["button-name"],
     "forms-treeselect--preselected": ["button-name"],
-    "forms-virtualselect--default": ["aria-dialog-name", "button-name"],
     "forms-virtualselect--disabled-options": ["button-name"],
     "forms-virtualselect--empty": ["button-name"],
     "forms-virtualselect--large-dataset": ["button-name"],
@@ -67,7 +62,6 @@
     "navigation-tree--reveal-selected-node": ["scrollable-region-focusable"],
     "navigation-wizard--default": ["button-name"],
     "overlays-dropdownmenu--default": ["aria-hidden-focus"],
-    "overlays-popover--default": ["aria-dialog-name"],
     "patterns-blocks-data-surfaces-chart-and-table--default": ["scrollable-region-focusable"],
     "patterns-scenarios-agentic-ai-workspace--collapsed-nav": [
       "aria-allowed-attr",

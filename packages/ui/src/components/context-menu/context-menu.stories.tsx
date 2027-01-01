@@ -2,9 +2,17 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
 import {
   ContextMenu,
+  ContextMenuCheckboxItem,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuLabel,
+  ContextMenuRadioGroup,
+  ContextMenuRadioItem,
   ContextMenuSeparator,
+  ContextMenuShortcut,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "./context-menu";
 const meta = {
@@ -92,5 +100,55 @@ export const KeyboardFocusIndicator: Story = {
     const hasOutline = style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0;
     await expect(hasRing || hasOutline).toBe(true);
     await userEvent.keyboard("{Escape}");
+  },
+};
+
+/**
+ * Every part in one menu, with the submenu open. Ends open, so the axe run after
+ * the play checks the contents.
+ */
+export const OpenWithEveryPart: Story = {
+  name: "Open, every part",
+  // The modal menu hides the page behind it from assistive tech but leaves its
+  // controls focusable, which axe reports although Radix keeps focus in the menu.
+  // Leave out that hidden page only; the open menu is checked in full.
+  parameters: { a11y: { context: { exclude: '[data-aria-hidden="true"]' } } },
+  render: () => (
+    <ContextMenu>
+      <ContextMenuTrigger className="flex h-32 w-72 items-center justify-center rounded-md border border-dashed text-body text-muted-foreground">
+        Right-click here
+      </ContextMenuTrigger>
+      <ContextMenuContent>
+        <ContextMenuLabel>Document</ContextMenuLabel>
+        <ContextMenuItem>
+          Rename
+          <ContextMenuShortcut>F2</ContextMenuShortcut>
+        </ContextMenuItem>
+        <ContextMenuItem disabled>Restore</ContextMenuItem>
+        <ContextMenuSeparator />
+        <ContextMenuCheckboxItem checked>Show comments</ContextMenuCheckboxItem>
+        <ContextMenuSeparator />
+        <ContextMenuSub>
+          <ContextMenuSubTrigger>Align</ContextMenuSubTrigger>
+          <ContextMenuSubContent>
+            <ContextMenuRadioGroup value="left">
+              <ContextMenuRadioItem value="left">Left</ContextMenuRadioItem>
+              <ContextMenuRadioItem value="right">Right</ContextMenuRadioItem>
+            </ContextMenuRadioGroup>
+          </ContextMenuSubContent>
+        </ContextMenuSub>
+      </ContextMenuContent>
+    </ContextMenu>
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const trigger = canvas.getByText("Right-click here");
+    await userEvent.pointer({ target: trigger, keys: "[MouseRight]" });
+    const body = within(canvasElement.ownerDocument.body);
+    await waitFor(() => expect(body.getByRole("menuitem", { name: /rename/i })).toBeVisible());
+    await userEvent.hover(body.getByText("Align"));
+    const right = await body.findByRole("menuitemradio", { name: "Right" }, { timeout: 8000 });
+    await waitFor(() => expect(right).toBeVisible());
+    // Inside the parent menu's box the submenu would be clipped away.
+    await expect(right.closest('[data-slot="context-menu-content"]')).toBeNull();
   },
 };
