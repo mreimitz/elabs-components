@@ -4032,6 +4032,11 @@
         "id": "ai-filetree--produced-assets",
         "name": "Produced Assets",
         "description": "ProducedAssetTree — the document-variant preset (#193, research 04 §4): asset-type icons first-class; selection feeds the ContextPanel drill-in."
+      },
+      {
+        "id": "ai-filetree--keyboard-navigation",
+        "name": "Keyboard Navigation",
+        "description": "The tree is one tab stop. Up/Down/Home/End and typing a name move between rows, Right/Left open and close folders, Enter or Space selects."
       }
     ],
     "block": null,

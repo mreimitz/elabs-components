@@ -1,5 +1,54 @@
 # @elabs-ai/components-charts
 
+## 6.2.0
+
+### Minor Changes
+
+- 697f925: A stored chart can no longer carry its own paint. `AutoChart.spec` in the A2UI catalog is now a closed schema generated from the `ChartSpec` type, so `validateA2uiSurface`, `brand-ui a2ui validate` and the published JSON Schema refuse, with the exact path:
+  - a key `ChartSpec` does not have, at any depth;
+  - a colour value (`#ff0000`, `red`, `rgb(…)`) in `series[].color`, `colorBy.colors`, `annotations[].color` or `shapes[].style.color`;
+  - an object or array inside a data cell.
+
+  **Migrating a stored spec:** remove unknown keys and colour values. No shipped example, story or block needed a change.
+
+  Deprecated: those colour fields still accept a theme token such as `var(--chart-2)`, now with a `deprecated-prop` warning. They leave the catalog in 7.0.0. Drop the field and the theme picks the colour. `annotations[].color` keeps its named roles (`muted`, `series:<key>`). The React `AutoChart` component is unchanged.
+
+  Also in the A2UI catalog:
+  - An entry in `catalog.source.json` can set `"propsMode": "listed"`, so only the props it names exist. Without it nothing changes.
+  - `A2uiPropSchema` can describe nested shapes: `items`, `minItems`, `maxItems`, `pattern`, `additionalProperties` and the `"null"` type.
+  - The validator reports every unknown key instead of the first, and names such as `constructor` no longer pass as a prop or type.
+
+- f1fcf93: Deprecated in the A2UI catalog: `Slider.thumbProps` and `Gauge`'s `activeFill`, `inactiveFill`, `activeFillOpacity`, `inactiveFillOpacity` and `useGradient`. A stored surface that names one still validates and renders, now with a `deprecated-prop` warning; all six leave the catalog in 7.0.0. Drop them: a surface takes its colours from the theme. The React components keep these props.
+- 01d9e8b: `AutoChart` shows one legend look for every chart type. Candlestick, waterfall, histogram, box, strip and bump specs now draw their legend as the same row above the plot the other types use, and honour `legend.title`; the old list below the chart is gone.
+- 6577c5e: `AutoChart` no longer adds an open/high/low/close legend to a candlestick chart by default: candles are coloured by direction, so those colours never appeared in the plot. Set `legend: true` (or a legend config) to show it.
+
+### Patch Changes
+
+- a1c7b56: Chart annotations: a numbered note marker no longer covers the label of a reference line or a range, another marker or a painted note. It steps aside to the nearest free spot.
+- caac6e2: `AutoChart`: a waterfall now paints `selectionStates` and honours `dimExcluded`, like the other chart types.
+- bcd7b35: `BarChart`: a plain `stacked` chart now uses the same layout as every other stack mode. Lying (`orientation="horizontal"`) parts are as long as their value, a negative value hangs below the zero line without moving its neighbours, and each `labels` value stands in the middle of its own part (a part shorter than 24 px stays unlabelled). A stack whose series name two value axes is drawn on one scale. An ordinary standing, positive, unlabelled stack looks the same as before.
+- de6f3ce: `BarChart`: a plain vertical `stacked` chart no longer draws its taller stacks above the plot. The value axis was sized from the largest single segment; it is now sized from the stack totals, with or without a `YAxis domain`.
+- d079283: Currency values in charts and `MetricCard`: a whole amount no longer shows a trailing `.0`, so a tooltip reads `$1,102,900` instead of `$1,102,900.0`. Amounts with a fraction keep it, and `optionalDecimals: false` still prints a fixed number of decimals. The same holds for a `DataTable` currency column that sets no `decimals`; a column with `decimals: 2` still shows `$12.00`.
+- ec23bb4: An area series in a dual-axis `AutoChart` is now named by its label in the legend and tooltip, not by its data key.
+- 90ff67b: `DumbbellChart`: a chart with `groupBy` and its own `aspectRatio`, or inside a host or frame that makes it fill, no longer grows taller without end. It settles at its ratio plus room for the group headers, or at exactly the height it is given.
+- 1684d92: `DumbbellChart`: with `groupBy` set, a `row` annotation (and any annotation placed by category) now sits on its own row instead of drifting up by the height of the group headers above it.
+- 895ad9f: A chart axis that shows hours now names the day where each day starts (`Jan 2`) instead of repeating `00:00`.
+- 9065534: The shared legend title of a faceted `AutoChart` and the values in the `UnitChart` waffle legend now use the same type size as every other chart legend, and follow the density setting.
+- 36d8f7f: A narrow (or `density="sm"`) chart now paints at most four x-axis ticks. The cap used to be a target the tick generator could exceed, so some date axes painted five. An axis title placed inside the plot now takes its size from the same type role as the tick labels and the outside title, so it follows the density setting.
+- f342a51: `Scatter`: the `trend` prop now documents that `"log"` is an approximation on an `xScale="linear"` chart, and points to `analytics={[{ kind: "trend", model: "log" }]}`, which fits the raw x values.
+- c7a6ee4: Keyboard focus on a stacked `ComposedChart` column now lands on that column and opens its tooltip. In a `stacked="percent"` chart the focus targets used to sit far outside the plot.
+- bae4455: `WaterfallChart`: a running total that drops below zero is no longer drawn over the step names. The value axis now counts the lower end of every bar, standing or lying, and `zoomToDifferences` handles a bridge that runs wholly below zero, with a zero line only when the zoomed axis holds zero.
+- Updated dependencies [4961fbc]
+- Updated dependencies [d079283]
+- Updated dependencies [b02e1c5]
+- Updated dependencies [86fa956]
+- Updated dependencies [ec22f12]
+- Updated dependencies [bebde07]
+- Updated dependencies [19687da]
+- Updated dependencies [d438592]
+  - @elabs-ai/components-ui@6.2.0
+  - @elabs-ai/components-tokens@6.2.0
+
 ## 6.1.0
 
 ### Minor Changes

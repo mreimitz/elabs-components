@@ -1,5 +1,20 @@
 # @elabs-ai/components-terminal
 
+## 6.2.0
+
+### Patch Changes
+
+- Updated dependencies [4961fbc]
+- Updated dependencies [d079283]
+- Updated dependencies [b02e1c5]
+- Updated dependencies [86fa956]
+- Updated dependencies [ec22f12]
+- Updated dependencies [bebde07]
+- Updated dependencies [19687da]
+- Updated dependencies [d438592]
+  - @elabs-ai/components-ui@6.2.0
+  - @elabs-ai/components-tokens@6.2.0
+
 ## 6.1.0
 
 ### Patch Changes
