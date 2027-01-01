@@ -172,24 +172,28 @@ function edit(doc: ProseNode, random: Random): { kind: string; edited: ProseNode
   const kind = EDITS[Math.floor(random() * EDITS.length)]!;
   const tr = new Transform(doc);
   const { schema } = doc.type;
-  const blocks = doc.children;
+  const blocks = [...doc.children];
   const at = Math.floor(random() * blocks.length);
   const textblocks: number[] = [];
   doc.descendants((node, pos) => {
     if (node.isTextblock && node.content.size > 0) textblocks.push(pos);
   });
   const inText = textblocks[Math.floor(random() * textblocks.length)];
-  const rebuild = (next: ProseNode[]) => tr.replaceWith(0, doc.content.size, Fragment.from(next));
+  const rebuild = () => tr.replaceWith(0, doc.content.size, Fragment.from(blocks));
   if (kind === "insert") {
     const added = schema.nodes.paragraph!.create(null, schema.text("new para"));
-    rebuild(blocks.toSpliced(at + Math.round(random()), 0, added));
+    blocks.splice(at + Math.round(random()), 0, added);
+    rebuild();
   } else if (kind === "swap" && at + 1 < blocks.length) {
-    rebuild(blocks.toSpliced(at, 2, blocks[at + 1]!, blocks[at]!));
+    blocks.splice(at, 2, blocks[at + 1]!, blocks[at]!);
+    rebuild();
   } else if (kind === "move") {
-    const rest = blocks.toSpliced(at, 1);
-    rebuild(rest.toSpliced(Math.floor(random() * blocks.length), 0, blocks[at]!));
+    const [moved] = blocks.splice(at, 1);
+    blocks.splice(Math.floor(random() * (blocks.length + 1)), 0, moved!);
+    rebuild();
   } else if (kind === "delete" && blocks.length > 1) {
-    rebuild(blocks.toSpliced(at, 1));
+    blocks.splice(at, 1);
+    rebuild();
   } else if (kind === "join") {
     const pos = tr.doc.resolve(0).posAtIndex(at);
     const [before, after] = [blocks[at - 1], blocks[at]!];
