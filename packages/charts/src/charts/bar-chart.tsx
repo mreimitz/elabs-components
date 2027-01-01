@@ -85,12 +85,12 @@ import {
   applyPercentStackAxes,
   computeBarStackLayout,
   cumulativeStackOffsets,
-  cumulativeStackSegments,
   insetStackSegment,
   orderBarRows,
   resolveStackDomain,
   resolveStackMode,
   stackBounds,
+  stackedValueExtent,
 } from "./bar-stacking";
 import type { ChartDatapointClickHandler, ChartDatapointLabel } from "./chart-datapoint";
 import {
@@ -418,6 +418,26 @@ function extractBarGroupGaps(children: ReactNode): Readonly<Record<string, numbe
   return gaps;
 }
 
+/**
+ * The LOWER edge column of each mark that floats (`lowerKey`, a waterfall
+ * step): its `dataKey` holds only the upper edge, so without this the value
+ * domain never sees how far down the bar reaches. Internal: `Bar` always
+ * starts at zero and has no such prop.
+ */
+function extractBarLowerKeys(children: ReactNode): Readonly<Record<string, string>> {
+  const keys: Record<string, string> = {};
+  Children.forEach(children, (child) => {
+    if (!isBarChild(child)) {
+      return;
+    }
+    const { dataKey, lowerKey } = child.props as BarProps & { lowerKey?: string };
+    if (lowerKey) {
+      keys[dataKey] = lowerKey;
+    }
+  });
+  return keys;
+}
+
 /** Default gap between the bars of one group — `Bar`'s own `groupGap` default. */
 const DEFAULT_BAR_GROUP_GAP = 4;
 
@@ -556,16 +576,24 @@ function resolveBarValueDomain(max: number, min: number): [number, number] {
   return [min * 1.1, domainMax];
 }
 
-/** One value axis' bar domain: the signed extent of `dataKeys`, zero-based (RM-027). */
-function resolveBarAxisDomain(
-  data: Record<string, unknown>[],
-  dataKeys: string[],
+/**
+ * The signed `[min, max]` of bars that do not stack, zero-including: every
+ * `dataKeys` value, and the lower edge of a mark that floats (`lowerKeys`).
+ */
+function barValueExtent(
+  data: readonly Record<string, unknown>[],
+  dataKeys: readonly string[],
+  lowerKeys: Readonly<Record<string, string>>,
 ): [number, number] {
+  const columns = dataKeys.flatMap((key) => {
+    const lower = lowerKeys[key];
+    return lower === undefined ? [key] : [key, lower];
+  });
   let max = 0;
   let min = 0;
   for (const d of data) {
-    for (const key of dataKeys) {
-      const value = d[key];
+    for (const column of columns) {
+      const value = d[column];
       if (typeof value === "number") {
         if (value > max) {
           max = value;
@@ -576,6 +604,22 @@ function resolveBarAxisDomain(
       }
     }
   }
+  return [min, max];
+}
+
+/**
+ * One value axis' bar domain: the signed extent of `dataKeys`, zero-based
+ * (RM-027) — of their row SUMS when `stacked`, or the stack runs off the plot.
+ */
+function resolveBarAxisDomain(
+  data: Record<string, unknown>[],
+  dataKeys: string[],
+  stacked: boolean,
+  lowerKeys: Readonly<Record<string, string>>,
+): [number, number] {
+  const [min, max] = stacked
+    ? stackedValueExtent(data, dataKeys)
+    : barValueExtent(data, dataKeys, lowerKeys);
   return resolveBarValueDomain(max, min);
 }
 
@@ -773,9 +817,10 @@ const ChartCore = memo(function ChartCore({
   // default colour. Every other extraction below reads FROM this, so a
   // resolved default reaches the tooltip dot colour, the axis and the plot
   // alike.
-  // RM-113: the stack layout mode, and whether this chart draws from the
-  // extents layout at all. A plain `stacked` (no order, totals, overlays,
-  // comparison or track) keeps the pre-RM-113 cumulative path byte-identical.
+  // RM-113: the stack layout mode. Every mode draws from `stackLayout`; a
+  // "rich" chart (ordered, totalled, percent or diverging stack, overlays,
+  // comparison, track) also puts everything on ONE value scale and draws
+  // square segments.
   const stackMode = resolveStackMode(stacked);
   const richLayout =
     Boolean(stackMode && (stackMode !== "stacked" || stackOrder !== "data" || showTotals)) ||
@@ -797,6 +842,7 @@ const ChartCore = memo(function ChartCore({
   // below (and the scales it drives) don't rebuild on an unrelated re-render.
   const allLines = useStableValue(useMemo(() => extractBarConfigs(children), [children]));
   const barStackGaps = useStableValue(useMemo(() => extractBarStackGaps(children), [children]));
+  const barLowerKeys = useStableValue(useMemo(() => extractBarLowerKeys(children), [children]));
   const barGroupGaps = useStableValue(useMemo(() => extractBarGroupGaps(children), [children]));
   // RM-118 toggle: every calculation BELOW this point (row order, stack
   // layout, the value domain, per-axis scales, tooltip positions and the
@@ -1069,64 +1115,32 @@ const ChartCore = memo(function ChartCore({
         max = Math.max(max, stackLayout.max);
         min = Math.min(min, stackLayout.min);
       } else {
-        for (const line of lines) {
-          for (const d of domainData) {
-            const value = d[line.dataKey];
-            if (typeof value === "number") {
-              max = Math.max(max, value);
-              min = Math.min(min, value);
-            }
-          }
-        }
+        const [low, high] = barValueExtent(
+          domainData,
+          lines.map((line) => line.dataKey),
+          barLowerKeys,
+        );
+        max = Math.max(max, high);
+        min = Math.min(min, low);
       }
       return { maxValue: max, minValue: min };
     }
     if (stacked) {
-      // For stacked bars, sum the POSITIVE and NEGATIVE segments at each
-      // category SEPARATELY — a diverging stack has an independent positive
-      // tower and negative tower sharing one zero baseline.
-      let max = 0;
-      let min = 0;
-      for (const d of domainData) {
-        let posSum = 0;
-        let negSum = 0;
-        for (const line of lines) {
-          const value = d[line.dataKey];
-          if (typeof value === "number") {
-            if (value >= 0) {
-              posSum += value;
-            } else {
-              negSum += value;
-            }
-          }
-        }
-        if (posSum > max) {
-          max = posSum;
-        }
-        if (negSum < min) {
-          min = negSum;
-        }
-      }
+      const [min, max] = stackedValueExtent(
+        domainData,
+        lines.map((line) => line.dataKey),
+      );
       return { maxValue: max, minValue: min };
     }
     // For grouped bars, find the max and min single values
-    let max = 0;
-    let min = 0;
-    for (const line of lines) {
-      for (const d of domainData) {
-        const value = d[line.dataKey];
-        if (typeof value === "number") {
-          if (value > max) {
-            max = value;
-          }
-          if (value < min) {
-            min = value;
-          }
-        }
-      }
-    }
+    const [min, max] = barValueExtent(
+      domainData,
+      lines.map((line) => line.dataKey),
+      barLowerKeys,
+    );
     return { maxValue: max, minValue: min };
   }, [
+    barLowerKeys,
     comparison,
     data,
     domainData,
@@ -1205,7 +1219,7 @@ const ChartCore = memo(function ChartCore({
         lines,
         resolveDomain: (dataKeys) =>
           widenDomainForAnalytics(
-            resolveBarAxisDomain(domainData, dataKeys),
+            resolveBarAxisDomain(domainData, dataKeys, Boolean(stacked), barLowerKeys),
             analyticsExtents,
             dataKeys,
           ),
@@ -1215,7 +1229,16 @@ const ChartCore = memo(function ChartCore({
       lines,
       lengthEncoding: true,
     });
-  }, [analyticsExtents, domainData, hasValueAxisConfigs, isHorizontal, lines, valueAxisConfigs]);
+  }, [
+    analyticsExtents,
+    barLowerKeys,
+    domainData,
+    hasValueAxisConfigs,
+    isHorizontal,
+    lines,
+    stacked,
+    valueAxisConfigs,
+  ]);
 
   // Horizontal bars have one value scale (the `left` request); vertical
   // bars resolve per axis id.
@@ -1228,10 +1251,15 @@ const ChartCore = memo(function ChartCore({
   );
   useValueAxisWarnings(valueAxisWarnings, data.length > 0);
 
+  // A stack is one length, so it reads one scale even when its series name
+  // two axes: a part cannot stand on a part measured in other units.
+  const stackSpansAxes =
+    stackMode !== null && new Set(lines.map((line) => normalizeYAxisId(line.yAxisId))).size > 1;
+
   const yScales = useMemo(() => {
     // A rich layout (RM-113) is one value scale: stacks, overlays and the
     // comparison column all read the same axis.
-    if (isHorizontal || richLayout) {
+    if (isHorizontal || richLayout || stackSpansAxes) {
       return wrapSingleYScale(valueScale);
     }
     if (verticalValueAxes) {
@@ -1247,18 +1275,21 @@ const ChartCore = memo(function ChartCore({
       innerHeight,
       resolveDomain: (dataKeys) =>
         widenDomainForAnalytics(
-          resolveBarAxisDomain(domainData, dataKeys),
+          resolveBarAxisDomain(domainData, dataKeys, Boolean(stacked), barLowerKeys),
           analyticsExtents,
           dataKeys,
         ),
     });
   }, [
     analyticsExtents,
+    barLowerKeys,
     domainData,
     innerHeight,
     isHorizontal,
     lines,
     richLayout,
+    stackSpansAxes,
+    stacked,
     valueScale,
     verticalValueAxes,
   ]);
@@ -1271,7 +1302,7 @@ const ChartCore = memo(function ChartCore({
   const zeroBaselineHorizontal = valueScale(0) ?? 0;
   const showZeroLine = zeroLineSetting ?? hasNegativeValues;
 
-  // Compute stack offsets for stacked bars
+  // Raw running totals, published for custom marks; bars draw from `stackLayout`.
   const stackOffsets = useMemo(() => {
     if (!stacked) {
       return undefined;
@@ -1354,31 +1385,25 @@ const ChartCore = memo(function ChartCore({
         clearTooltip();
         return;
       }
-      // RM-113: a rich stack reads its segment ends straight off the layout.
-      const extentsAt = richLayout ? stackLayout?.extents.get(clampedIndex) : undefined;
+      // Every stack reads its segment ends straight off the layout.
+      const extentsAt = stackLayout?.extents.get(clampedIndex);
       // RM-164: a stacked dot sits on its segment's end where `Bar` draws it,
       // `stackGap / 2` in from an internal boundary, never moved at an outer end.
       let rowBounds: BarStackBounds | undefined;
       const stackAnchor = (
         dataKey: string,
-        start: number,
-        end: number,
+        extent: readonly [number, number],
         axisScale: (value: number) => number | undefined,
       ): number => {
+        // A negative part of a plain stack hangs down: its outer end is `lo`.
+        const hangs = stackMode === "stacked" && Number(d[dataKey]) < 0;
+        const [start, end] = hangs ? [extent[1], extent[0]] : extent;
         const endPx = axisScale(end) ?? 0;
         const gap = barStackGaps[dataKey] ?? stackGap;
         if (!(gap > 0)) {
           return endPx;
         }
-        rowBounds ??= stackBounds(
-          extentsAt
-            ? extentsAt.values()
-            : cumulativeStackSegments(
-                d,
-                lines.map((line) => line.dataKey),
-                stackOffsets?.get(clampedIndex),
-              ),
-        );
+        rowBounds ??= stackBounds(extentsAt?.values() ?? []);
         return insetStackSegment([start, end], [axisScale(start) ?? 0, endPx], rowBounds, gap)[1];
       };
 
@@ -1402,16 +1427,12 @@ const ChartCore = memo(function ChartCore({
         const seriesCount = lines.length;
 
         if (stacked) {
-          // Stacked horizontal: all bars same y, x at cumulative end
-          let cumulative = 0;
+          // Stacked horizontal: all bars same y, x at each part's end
           for (const line of lines) {
-            const value = d[line.dataKey];
-            if (typeof value === "number") {
-              const start = extentsAt?.get(line.dataKey)?.[0] ?? cumulative;
-              cumulative += value;
+            const extent = extentsAt?.get(line.dataKey);
+            if (extent) {
               const axisScale = yScales[normalizeYAxisId(line.yAxisId)] ?? valueScale;
-              const end = extentsAt?.get(line.dataKey)?.[1] ?? cumulative;
-              xPositions[line.dataKey] = stackAnchor(line.dataKey, start, end, axisScale);
+              xPositions[line.dataKey] = stackAnchor(line.dataKey, extent, axisScale);
               yPositions[line.dataKey] = barPos + bandWidth / 2;
             }
           }
@@ -1428,15 +1449,11 @@ const ChartCore = memo(function ChartCore({
         }
       } else if (stacked) {
         // Vertical stacked bars
-        let cumulative = 0;
         for (const line of lines) {
-          const value = d[line.dataKey];
-          if (typeof value === "number") {
-            const start = extentsAt?.get(line.dataKey)?.[0] ?? cumulative;
-            cumulative += value;
+          const extent = extentsAt?.get(line.dataKey);
+          if (extent) {
             const axisScale = yScales[normalizeYAxisId(line.yAxisId)] ?? primaryYScale;
-            const end = extentsAt?.get(line.dataKey)?.[1] ?? cumulative;
-            yPositions[line.dataKey] = stackAnchor(line.dataKey, start, end, axisScale);
+            yPositions[line.dataKey] = stackAnchor(line.dataKey, extent, axisScale);
           }
         }
       } else {
@@ -1486,12 +1503,11 @@ const ChartCore = memo(function ChartCore({
       stackGap,
       barGroupGaps,
       barStackGaps,
-      stackOffsets,
+      stackMode,
       scheduleTooltip,
       clearTooltip,
       yScales,
       primaryYScale,
-      richLayout,
       stackLayout,
       windowEnd,
       windowStart,
@@ -1584,7 +1600,8 @@ const ChartCore = memo(function ChartCore({
     stackOffsets,
     // BarChart — RM-113
     stackMode: stackMode ?? undefined,
-    stackExtents: richLayout && stackLayout ? stackLayout.extents : undefined,
+    stackExtents: stackLayout?.extents,
+    stackSquare: Boolean(richLayout && stackLayout),
     barColorOf: colorResolution?.colorOf,
     barCrossInset: comparison ? COMPARISON_CROSS_INSET : undefined,
     // BarChart — RM-164: every stack mode reads it; a `Bar`'s own `stackGap` wins.

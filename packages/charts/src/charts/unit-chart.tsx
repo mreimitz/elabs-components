@@ -502,7 +502,12 @@ export const UnitChartBody = forwardRef<HTMLDivElement, UnitChartProps>(function
           </div>
         )}
         {layout === "waffle" && (
-          <ChartLegend className="mt-3 shrink-0" items={legendItems} labelClassName="text-meta" />
+          <ChartLegend
+            className="mt-3 shrink-0"
+            items={legendItems}
+            labelClassName="text-meta"
+            valueClassName="text-meta tabular-nums"
+          />
         )}
         <span aria-live="polite" className="sr-only" role="status">
           {t("loading")}
@@ -798,7 +803,12 @@ export const UnitChartBody = forwardRef<HTMLDivElement, UnitChartProps>(function
       )}
 
       {layout === "waffle" && (
-        <ChartLegend className="mt-3 shrink-0" items={legendItems} labelClassName="text-meta" />
+        <ChartLegend
+          className="mt-3 shrink-0"
+          items={legendItems}
+          labelClassName="text-meta"
+          valueClassName="text-meta tabular-nums"
+        />
       )}
     </ChartPlotRoot>
   );

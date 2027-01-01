@@ -58,6 +58,11 @@
  * docblock also uses, so the ranking is legible from the query and the source
  * text alone, never a black box. Ties break on component name (alphabetical)
  * so the order is stable across a manifest regeneration that reorders packages.
+ *
+ * REGISTRY BLOCKS (#572): {@link matchBlocksFor} scores copy-own blocks with the same
+ * function, over the `dataShapes` authored in `registry/registry.items.json`. They are a
+ * SEPARATE list with its own limit, never merged into the chart candidates: a block is
+ * installed and owned, not imported, and it must not push a chart out of the top five.
  */
 
 const STOPWORDS = new Set([
@@ -192,6 +197,7 @@ function overlapScore(queryTokens, shapeText) {
 
 /**
  * @typedef {object} ChartForCandidate
+ * @property {"component"} kind      an importable component (a block carries `"block"`)
  * @property {string} name           the chart container's export name, e.g. "HeatmapChart"
  * @property {string} pkg            the package it ships from, e.g. "@elabs-ai/components-charts"
  * @property {number} score          overlap score (see module docblock) — always > 0
@@ -204,6 +210,35 @@ function overlapScore(queryTokens, shapeText) {
  *   job (generated from the same snapshot); this is the shape-matching half — which data
  *   ROLES the container needs, so a candidate's fit is legible without opening the source.
  */
+
+/**
+ * @typedef {object} ChartForBlock
+ * @property {"block"} kind          a copy-own registry block: `shadcn add` it, never import it
+ * @property {string} name           the registry item name, e.g. "kpi-movers-01"
+ * @property {string} title          the item's human title
+ * @property {number} score          same overlap score as a chart candidate — always > 0
+ * @property {string} matchedShape   the block's own `dataShapes` text that scored highest
+ */
+
+/**
+ * The ONE shape that matches the query best — never an average across shapes the query
+ * didn't ask about — so the text quoted back is exactly why the entry ranked where it did.
+ */
+function bestShape(queryTokens, shapes) {
+  let best = null;
+  shapes.forEach((shape, index) => {
+    const { score, density } = overlapScore(queryTokens, shape);
+    if (score > 0 && (!best || score > best.score)) best = { shape, score, density, index };
+  });
+  return best;
+}
+
+/**
+ * Equal scores: the shape that is MORE ABOUT the query (points per shape word) leads —
+ * "measures over continuous time" beats a long docblock that merely mentions time — then
+ * the name, so the order is stable.
+ */
+const byRank = (a, b) => b.score - a.score || b.density - a.density || a.name.localeCompare(b.name);
 
 /**
  * Rank chart containers against a free-text data-shape query.
@@ -223,21 +258,14 @@ export function matchChartFor(manifest, query, { limit = 5 } = {}) {
     for (const [name, meta] of Object.entries(intent)) {
       const shapes = meta?.dataShapes;
       if (!Array.isArray(shapes) || !shapes.length) continue;
-      // A container that closes several data shapes is judged by whichever
-      // ONE shape matches best — never an average across shapes the query
-      // didn't ask about — and that shape is what gets quoted back as the
-      // reason, so the reader sees exactly why it ranked where it did.
-      let best = null;
-      shapes.forEach((shape, index) => {
-        const { score, density } = overlapScore(queryTokens, shape);
-        if (score > 0 && (!best || score > best.score)) best = { shape, score, density, index };
-      });
+      const best = bestShape(queryTokens, shapes);
       if (best) {
         // avoidWhens is index-paired with dataShapes; a container with fewer
         // avoid-whens than shapes falls back to its last declared one, never to a
         // sibling shape's criterion by accident.
         const avoidWhens = Array.isArray(meta.avoidWhens) ? meta.avoidWhens : null;
         candidates.push({
+          kind: "component",
           name,
           pkg: pkgName,
           score: best.score,
@@ -249,13 +277,39 @@ export function matchChartFor(manifest, query, { limit = 5 } = {}) {
       }
     }
   }
-  // Equal scores: the shape that is MORE ABOUT the query (points per shape word)
-  // leads — "measures over continuous time" beats a long docblock that merely
-  // mentions time — then the name, so the order is stable.
-  candidates.sort(
-    (a, b) => b.score - a.score || b.density - a.density || a.name.localeCompare(b.name),
-  );
+  candidates.sort(byRank);
   return candidates.slice(0, limit).map(({ density: _density, ...c }) => c);
+}
+
+/**
+ * Rank copy-own registry blocks against the same query, by the same score.
+ *
+ * @param {object|null} manifest       `loadManifest(root)` — reads `registry[].dataShapes`
+ * @param {string} query               free text or shape keywords
+ * @param {{ limit?: number }} [opts]  `limit` — max blocks returned (default 5)
+ * @returns {ChartForBlock[]}          ranked, highest score first; empty when nothing scored
+ */
+export function matchBlocksFor(manifest, query, { limit = 5 } = {}) {
+  const queryTokens = meaningfulTokens(query);
+  if (!Array.isArray(manifest?.registry) || !queryTokens.length) return [];
+  const blocks = [];
+  for (const { name, title, dataShapes } of manifest.registry) {
+    if (!Array.isArray(dataShapes)) continue;
+    const best = bestShape(queryTokens, dataShapes);
+    if (best)
+      blocks.push({
+        kind: "block",
+        name,
+        title: title || "",
+        score: best.score,
+        matchedShape: best.shape,
+        density: best.density,
+      });
+  }
+  return blocks
+    .sort(byRank)
+    .slice(0, limit)
+    .map(({ density: _density, ...b }) => b);
 }
 
 /**
@@ -322,13 +376,35 @@ function targetPropText(target) {
   return null;
 }
 
-/** Render {@link matchChartFor}'s output as the compact text both the CLI and the MCP tool print. */
-export function renderChartForText(query, candidates) {
+/** The copy-own block section: how to install one, then the ranked blocks. */
+function blockLines(blocks, registryBase) {
+  if (!blocks.length) return [];
+  return [
+    "",
+    "copy-own registry blocks (not importable — you install and own the code):",
+    `  npx shadcn@latest add ${registryBase}/<block>.json`,
+    ...blocks.flatMap((b) => [
+      `  - ${b.name}  (registry block, score ${b.score}) — ${b.title}`,
+      `     shape: ${b.matchedShape}`,
+    ]),
+  ];
+}
+
+/**
+ * Render {@link matchChartFor}'s and {@link matchBlocksFor}'s output as the compact text both
+ * the CLI and the MCP tool print. `registryBase` is where the caller's registry is served.
+ */
+export function renderChartForText(
+  query,
+  candidates,
+  { blocks = [], registryBase = "<registry-url>" } = {},
+) {
   if (!candidates.length) {
-    return (
-      `chart-for "${query}": no chart container declared a matching @dataShape.\n` +
-      `Try different keywords, or see skills/brand-ui/reference/chart-selection.md for the full table.`
-    );
+    return [
+      `chart-for "${query}": no chart container declared a matching @dataShape.`,
+      `Try different keywords, or see skills/brand-ui/reference/chart-selection.md for the full table.`,
+      ...blockLines(blocks, registryBase),
+    ].join("\n");
   }
   const lines = [`chart-for "${query}" — ${candidates.length} candidate(s), ranked:`];
   const roles = queryRoles(query);
@@ -352,6 +428,7 @@ export function renderChartForText(query, candidates) {
     lines.push("", "also consider (props, not other charts):");
     for (const hint of hints) lines.push(`  + ${hint}`);
   }
+  lines.push(...blockLines(blocks, registryBase));
   lines.push(
     "",
     "Per the chart-selection rules: compare at least 3 candidates and write down why the",

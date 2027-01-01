@@ -21,6 +21,13 @@ export interface RevealOnEnterProps extends React.HTMLAttributes<HTMLElement> {
   as?: RevealOnEnterElement;
   /** Reveal each direct child in turn (60 ms × `--motion-factor` apart) instead of the whole. */
   stagger?: boolean;
+  /**
+   * Called once, the first time any part of the element is on screen — the seam for work that
+   * should wait until the content is seen (preload an engine, start a query). It does not depend
+   * on the animation: it also fires under reduced motion, and shortly after mount for content
+   * that is already on screen. Without `IntersectionObserver` it fires on mount.
+   */
+  onEnter?: () => void;
 }
 
 type RevealPhase = "idle" | "hidden" | "shown";
@@ -32,27 +39,47 @@ type RevealPhase = "idle" | "hidden" | "shown";
  * `IntersectionObserver` exists, and only for content that is not already on screen.
  */
 export const RevealOnEnter = React.forwardRef<HTMLElement, RevealOnEnterProps>(
-  ({ as: Comp = "div", stagger = false, ...props }, ref) => {
+  ({ as: Comp = "div", stagger = false, onEnter, ...props }, ref) => {
     const innerRef = React.useRef<HTMLElement>(null);
     React.useImperativeHandle(ref, () => innerRef.current as HTMLElement, []);
     const [phase, setPhase] = React.useState<RevealPhase>("idle");
 
+    const enteredRef = React.useRef(false);
+    const onEnterRef = React.useRef(onEnter);
+    React.useEffect(() => {
+      onEnterRef.current = onEnter;
+    });
+
     React.useEffect(() => {
       const el = innerRef.current;
-      if (!el || typeof IntersectionObserver === "undefined") return;
-      if (isMotionAtFloor(readMotionFactor(el))) return;
-      const rect = el.getBoundingClientRect();
-      if (rect.top < window.innerHeight && rect.bottom > 0) return; // already seen: leave it be
-      if (stagger) {
-        Array.from(el.children).forEach((child, index) => {
-          (child as HTMLElement).style.setProperty("--reveal-index", String(index));
-        });
+      if (!el || enteredRef.current) return; // once: never re-hide, never call `onEnter` again
+      const enter = () => {
+        if (enteredRef.current) return;
+        enteredRef.current = true;
+        onEnterRef.current?.();
+      };
+      if (typeof IntersectionObserver === "undefined") {
+        enter();
+        return;
       }
-      setPhase("hidden");
+      const rect = el.getBoundingClientRect();
+      const onScreen = rect.top < window.innerHeight && rect.bottom > 0;
+      // Content already seen, or a reader who asked for reduced motion, is never hidden; the
+      // observer still runs so `onEnter` fires.
+      const animates = !onScreen && !isMotionAtFloor(readMotionFactor(el));
+      if (animates) {
+        if (stagger) {
+          Array.from(el.children).forEach((child, index) => {
+            (child as HTMLElement).style.setProperty("--reveal-index", String(index));
+          });
+        }
+        setPhase("hidden");
+      }
       const observer = new IntersectionObserver((entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return;
-        setPhase("shown");
         observer.disconnect();
+        setPhase((current) => (current === "hidden" ? "shown" : current));
+        enter();
       });
       observer.observe(el);
       return () => observer.disconnect();

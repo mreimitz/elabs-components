@@ -214,6 +214,12 @@ function onlySelected(state: RowSelectionState): Record<string, true> {
   return out;
 }
 
+/** Whether any row id is selected, without listing them all. */
+function hasSelection(selection: Record<string, true>): boolean {
+  for (const _id in selection) return true;
+  return false;
+}
+
 /** DataTable's `{ left, right }` → TanStack v9's `{ start, end }`. */
 function toV9Pinning(state: ColumnPinningState): V9ColumnPinningState {
   return { start: state.left ?? [], end: state.right ?? [] };
@@ -1064,8 +1070,24 @@ function firstDataCellValue<TData extends RowData>(row: Row<TData>): string | un
 function SelectAllHeaderCell<TData extends RowData>({ table }: { table: CoreTable<TData> }) {
   const { t } = useLocale();
   const interaction = table.options.meta?.dataTableInteraction;
-  const allSelected = table.getIsAllPageRowsSelected();
-  const someSelected = table.getIsSomePageRowsSelected();
+  const rowSelection = table.atoms.rowSelection.get();
+  const pageModel = table.getPaginatedRowModel();
+  const canSelectOption = table.options.enableRowSelection;
+  const allSelected = hasSelection(rowSelection) && table.getIsAllPageRowsSelected();
+  // `table.getIsSomePageRowsSelected()` builds one memo per ROW, on every page
+  // row, even with nothing selected — the largest cost of mounting a big
+  // selectable table (#602). Same answer, without touching rows it cannot need.
+  const someSelected = useMemo(
+    () =>
+      hasSelection(rowSelection) &&
+      pageModel.flatRows.some(
+        (row) =>
+          row.getCanSelect() &&
+          (row.getIsSelected() || (row.subRows.length > 0 && row.getIsSomeSelected())),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `getCanSelect` reads the option
+    [rowSelection, pageModel, canSelectOption],
+  );
   return (
     <Checkbox
       tabIndex={interaction === "grid" ? -1 : undefined}

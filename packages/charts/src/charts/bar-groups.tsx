@@ -2,7 +2,7 @@
 
 import { CHART_HAIRLINE_WIDTH } from "../chart-hairline";
 import { chartCssVars } from "./chart-context";
-import { groupBarRows } from "./bar-stacking";
+import { groupRows } from "./group-rows";
 
 /**
  * `groupBy` (RM-113): rows are gathered by a column, each group keeps its own
@@ -38,7 +38,7 @@ export function arrangeBarGroups(
   withHeaders: boolean,
 ): Record<string, unknown>[] {
   const out: Record<string, unknown>[] = [];
-  for (const group of groupBarRows(rows, groupBy)) {
+  for (const group of groupRows(rows, (row) => row[groupBy])) {
     if (withHeaders) {
       out.push({
         [xDataKey]: barGroupHeaderCategory(group.name),

@@ -13,7 +13,7 @@
  * from the code.
  *
  * So identity and prose are AUTHORED in `registry/registry.items.json`
- * (name / type / title / description / root / categories), and everything that
+ * (name / type / title / description / root / categories / dataShapes), and everything that
  * is a fact ABOUT the source is DERIVED here:
  *
  *   - `files[]`          — walking the item's `root`
@@ -244,6 +244,8 @@ export function buildItem(
     ...(allDependencies.length > 0 ? { dependencies: allDependencies } : {}),
     files,
     ...(authored.categories ? { categories: authored.categories } : {}),
+    // `meta` is shadcn's free-form slot; `brand-ui chart-for` ranks blocks on these shapes.
+    ...(authored.dataShapes?.length ? { meta: { dataShapes: authored.dataShapes } } : {}),
   };
 }
 

@@ -11,7 +11,10 @@
 // concept.md §3 "Positioning" (the one-sentence line, verified against repo facts) and §4.6.
 export const shellCopy = {
   wordmark: "brand-ui",
-  /** The one-sentence positioning (concept §3), used for `<meta name="description">` and the OG image. */
+  /** Meta, Open Graph and Twitter description. Search results cut at about 155 characters (#507). */
+  metaDescription:
+    "Open-source React components for dashboards, data grids, AI chat, node canvases, maps and process maps, on one token system and legible to coding agents.",
+  /** The full one-sentence positioning (concept §3), for on-page copy; too long for metadata. */
   positioning:
     "brand-ui is an open-source React component system for the screens that are hard to build — data grids, dashboards, chat with tool calls, node canvases, maps, editors, terminals, process maps — all on one token system, and readable by coding agents through a CLI, an MCP server and a manifest.",
   /** The home page's own `<title>` (every other route uses the `%s — brand-ui` template). */
@@ -58,7 +61,7 @@ export const shellCopy = {
     github: "GitHub",
     npm: "npm",
     license: "MIT · by elabs-ai",
-    versionLabel: "version",
+    versionLabel: "Version",
   },
   /** Stable, external, not derived from the manifest — same standing as the "/storybook/" literal already in `app/page.tsx`. */
   links: {
@@ -142,47 +145,36 @@ export const heroCopy = {
   },
 } as const;
 
-// RM-096 — the surface tour (concept §4.2): movement title, per-tab labels, use cases, hints
-// and the agent prompt. The MCP URL, archetype intents, story ids and commands are NOT here —
-// they come from `content/generated/*.json` through `lib/content.ts` (see `tour/tabs.ts`).
+// Per-archetype label, use case and agent prompt, shown on the templates, agents and start pages.
+// The MCP URL and archetype intents are NOT here: they come from `content/generated/*.json`
+// through `lib/content.ts`.
 export const tourCopy = {
-  title: "Six surfaces, one system",
-  description:
-    "Each tab is a full-size screen built from the library. Open it in Storybook, copy a prompt for your coding agent, or scaffold it.",
   tabs: {
     "ai-assistant": {
       label: "AI assistant",
       useCase: "A chat that renders tool calls, reasoning and sources, not only text.",
-      hint: "Expand the tool call",
     },
     "data-app": {
       label: "Data app",
       useCase: "A table for browsing and operating on records: search, facets, bulk actions.",
-      hint: "Sort a column",
     },
     "flow-workspace": {
       label: "Flow workspace",
       useCase: "A node canvas with an inspector, for pipelines and agent graphs.",
-      hint: "Drag a node",
     },
     "process-explorer": {
       label: "Process explorer",
       useCase: "Process mining on an event log: the map, variants and throughput.",
-      hint: "Hover a path",
     },
     settings: {
       label: "Settings",
       useCase: "Grouped forms with sections, descriptions and saved state.",
-      hint: null,
     },
     marketing: {
       label: "Marketing",
       useCase: "A landing page: hero, feature grid, stats and a call to action.",
-      hint: null,
     },
   },
-  /** Screen-reader label of a tab whose surface has not landed yet (RM-097/098 replace these). */
-  placeholder: (label: string) => `${label} preview`,
   /** The multi-line prompt "Copy prompt" writes: the hosted MCP URL, the archetype, its intent. */
   prompt: ({
     mcpUrl,
@@ -201,108 +193,6 @@ export const tourCopy = {
       `Use case: ${useCase}`,
       "Use only @elabs-ai/components-* components and semantic tokens; follow the brand-ui playbook for this archetype.",
     ].join("\n"),
-  actions: {
-    openInStorybook: "Open in Storybook",
-    copyPrompt: "Copy prompt",
-    promptCopied: "Prompt copied",
-    promptCopyFailed: "Could not copy the prompt",
-    scaffold: "Scaffold",
-    copyCommand: "Copy scaffold command",
-  },
-} as const;
-
-// RM-097 — the tour surfaces (Data app, Settings): every literal the surfaces render, so
-// `conventions/i18n-strings` has nothing left to flag in `tour/surfaces/**`. Data itself (KPI
-// labels, order rows, member names) stays in `content/fixtures/**`; this is UI chrome only.
-// A third surface (Dashboard) sat here until 2026-09-22, when the dashboard pack was parked —
-// `parked/README.md`.
-
-export const dataAppSurfaceCopy = {
-  /** `"{count} orders"`, `count` already `Intl.NumberFormat`-formatted by the caller. */
-  orderCount: (count: string) => `${count} orders`,
-  regionFacetTitle: "Region",
-  statusFacetTitle: "Status",
-  /** `"{count} selected"` in the bulk-action bar, `count` already locale-formatted. */
-  selectedCount: (count: string) => `${count} selected`,
-  clearSelection: "Clear selection",
-} as const;
-
-export const settingsSurfaceCopy = {
-  sectionsNavLabel: "Settings sections",
-  sections: {
-    workspace: "Workspace",
-    members: "Members",
-    notifications: "Notifications",
-    apiKeys: "API keys",
-    danger: "Danger zone",
-  },
-  workspace: {
-    description: (workspaceName: string) => `Details every member of ${workspaceName} can see.`,
-    nameLabel: "Workspace name",
-  },
-  members: {
-    description: "Everyone with access to this workspace.",
-    name: "Name",
-    email: "Email",
-    role: "Role",
-  },
-  notifications: {
-    description: "Control which alerts reach the team.",
-  },
-  apiKeys: {
-    description: "Keys used by services connecting to this workspace.",
-    label: "Label",
-    key: "Key",
-    createdBy: "Created by",
-    created: "Created",
-  },
-  danger: {
-    transferDescription: "Hand the owner role to another member.",
-    deleteDescription: "This cannot be undone.",
-    /** The `AlertDialogDescription`'s second sentence: `Type “{name}” to confirm.` */
-    typeToConfirm: (workspaceName: string) => `Type “${workspaceName}” to confirm.`,
-    cancel: "Cancel",
-  },
-} as const;
-
-// RM-098 — copy specific to the AI assistant, flow workspace, process explorer and marketing
-// tabs (`tourCopy.tabs` above already carries the shared per-tab label/useCase/hint, RM-096).
-export const tourSurfaceCopy = {
-  aiAssistant: {
-    /** D5 (`decisions.md`): the composer never calls a model — it only renders one. */
-    composerPlaceholder: "This demo doesn’t call a model — it renders one.",
-    composerSubmitLabel: "Send is disabled — this demo renders a fixed transcript",
-    toolSummary: "2 regions returned",
-  },
-  flowWorkspace: {
-    demoLabel: "Flow workspace demo",
-    inspectorTitle: "Inspector",
-    inspectorEmpty: "Select a node to see its details.",
-    narrow: "This canvas is best on a wider screen — try 1024px or up.",
-  },
-  processExplorer: {
-    demoLabel: "Process explorer demo",
-    viewToggleLabel: "View",
-    mapView: "Map",
-    conformanceView: "Conformance",
-    narrow: "This map is best on a wider screen — try 1024px or up.",
-    /** `share` is a formatted percent read from the fixture, never typed (RM-098 acceptance). */
-    slowVariantNote: (share: string) =>
-      `${share} of cases take a manual-review detour and run about twice as long.`,
-    /* `casesButton`/`casesTitle`/`casesDescription`: `CaseTable` moved into a bottom `Sheet`
-       (docs/playbooks/templates/process-explorer.tsx's own drill-down pattern) instead of
-       always-inline — the tour's shared `h-128 md:h-160` frame (`tour.tsx`, every tab) has no
-       room left for map + variant rail + case table all at once once the 6-metric KPI strip
-       claims its two rows, so the table is a drill-down, not a fourth always-visible region. */
-    casesButton: "Case table",
-    casesTitle: "Cases",
-    casesDescription: "The filtered case list — export or scan alongside the map.",
-  },
-  marketing: {
-    demoLabel: "Marketing demo",
-    caption:
-      "You’re looking at it — this page is the marketing archetype, from the same components.",
-  },
 } as const;
 
 // RM-099 — the "Ask your agent" live loop (concept §4.3, §5a choreography 4, §8 decision 4).
@@ -995,6 +885,17 @@ export const catalogCopy = {
     blocks: "Blocks",
     visualizations: "Visualizations",
     components: "Components",
+  },
+  /** Each index page's metadata description: its lead, cut to 155 characters or fewer (#507). */
+  sectionMetaDescription: {
+    templates:
+      "Whole products, not page outlines: use-case templates built from the registry's blocks, and the plain starters the CLI scaffolds.",
+    blocks:
+      "Copy-own compositions from the registry, grouped by the part of an application they are. One command puts the source in your repo.",
+    visualizations:
+      "KPI cards, infographics, editorial chart recipes and command centers, each built for one question a reader asks of the numbers.",
+    components:
+      "Every exported component, by package, chart types included. Each page has its purpose, when to use it, live variants and its API.",
   },
   sectionLead: {
     templates:

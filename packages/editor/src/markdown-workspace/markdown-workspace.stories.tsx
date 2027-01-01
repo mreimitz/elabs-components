@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { useRef, useState } from "react";
-import { Button, ToggleGroup, ToggleGroupItem } from "@elabs-ai/components-ui";
+import { Badge, Button, ToggleGroup, ToggleGroupItem } from "@elabs-ai/components-ui";
 import type { EditorCompletionProvider } from "../lib/editor-completions";
 import { BRAND_SLASH_COMMANDS, type SlashCommand } from "../markdown-editor/slash";
 import { MarkdownWorkspace, type MarkdownWorkspaceHandle } from "./markdown-workspace";
@@ -684,5 +684,51 @@ export const SourceRunOnlyCommand: Story = {
       () => expect(canvas.getByTestId("run-only-log")).toHaveTextContent("AI answer would go here"),
       { timeout: 8000 },
     );
+  },
+};
+
+const PREVIEW_OPTIONS_SAMPLE = `# Release notes
+
+:::status{state="On track"}
+:::
+
+Background is in [[Migration plan]].
+
+![[Risks]]
+`;
+
+/**
+ * The split preview takes the same `extensions`, `resolveWikilink` and
+ * `resolveTransclusion` as `MarkdownPreview`, so an app's own blocks, links and
+ * embeds render beside the source too.
+ */
+export const SplitPreviewOptions: Story = {
+  render: () => (
+    <div className="h-[560px] border-t border-border">
+      <MarkdownWorkspace
+        defaultMode="split"
+        defaultValue={PREVIEW_OPTIONS_SAMPLE}
+        extensions={{
+          directives: [
+            {
+              name: "status",
+              render: ({ attributes }) => <Badge variant="success">{attributes.state}</Badge>,
+            },
+          ],
+        }}
+        resolveWikilink={(target) => `https://example.com/${encodeURIComponent(target)}`}
+        resolveTransclusion={(target) =>
+          target === "Risks" ? "The finance data source has no owner yet." : null
+        }
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const preview = within(
+      await within(canvasElement).findByTestId("markdown-preview", {}, { timeout: 8000 }),
+    );
+    await expect(await preview.findByText("On track", {}, { timeout: 8000 })).toBeInTheDocument();
+    await expect(preview.getByRole("link", { name: /Migration plan/ })).toBeInTheDocument();
+    await expect(preview.getByText(/finance data source/)).toBeInTheDocument();
   },
 };

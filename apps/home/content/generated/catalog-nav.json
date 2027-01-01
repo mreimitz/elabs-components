@@ -1129,6 +1129,14 @@
   },
   {
     "section": "components",
+    "slug": "assetframe",
+    "name": "AssetFrame",
+    "group": "Display",
+    "package": "ui",
+    "component": "AssetFrame"
+  },
+  {
+    "section": "components",
     "slug": "assetpreview",
     "name": "AssetPreview",
     "group": "Media and Assets",
@@ -3262,14 +3270,6 @@
     "group": "Core",
     "package": "ui",
     "component": "StatusBadge"
-  },
-  {
-    "section": "components",
-    "slug": "still",
-    "name": "Still",
-    "group": "Containers and Specs",
-    "package": "charts",
-    "component": null
   },
   {
     "section": "components",

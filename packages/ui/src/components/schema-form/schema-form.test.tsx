@@ -1062,3 +1062,27 @@ describe("SchemaForm sections and readOnly", () => {
     expect(withBad.ok && "sections" in withBad.spec).toBe(false);
   });
 });
+
+describe("SchemaForm — integer and number fields", () => {
+  it("rounds a typed decimal in an integer field and keeps it in a number field", async () => {
+    const onSubmit = vi.fn();
+    render(
+      <SchemaForm
+        spec={{
+          formName: "f",
+          fields: [
+            { type: "integer", name: "count", label: "Count" },
+            { type: "number", name: "ratio", label: "Ratio" },
+          ],
+        }}
+        onSubmit={onSubmit}
+      />,
+    );
+    await userEvent.type(screen.getByLabelText("Count"), "2.5");
+    await userEvent.type(screen.getByLabelText("Ratio"), "2.5");
+    await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ values: { count: 3, ratio: 2.5 } }),
+    );
+  });
+});

@@ -1,6 +1,6 @@
 {
   "name": "@elabs-ai/components-editor",
-  "version": "6.1.0",
+  "version": "6.2.0",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -14,7 +14,9 @@
   ],
   "sideEffects": [
     "./src/lib/monaco-environment.ts",
-    "./dist/lib/monaco-environment.js"
+    "./src/lib/monaco-environment-url.ts",
+    "./dist/lib/monaco-environment.js",
+    "./dist/lib/monaco-environment-url.js"
   ],
   "exports": {
     ".": {
@@ -36,6 +38,10 @@
     "./monaco-environment": {
       "types": "./src/lib/monaco-environment.ts",
       "default": "./src/lib/monaco-environment.ts"
+    },
+    "./monaco-environment-url": {
+      "types": "./src/lib/monaco-environment-url.ts",
+      "default": "./src/lib/monaco-environment-url.ts"
     },
     "./monaco": {
       "types": "./src/monaco.ts",
@@ -65,6 +71,10 @@
       "./monaco-environment": {
         "types": "./dist/lib/monaco-environment.d.ts",
         "default": "./dist/lib/monaco-environment.js"
+      },
+      "./monaco-environment-url": {
+        "types": "./dist/lib/monaco-environment-url.d.ts",
+        "default": "./dist/lib/monaco-environment-url.js"
       },
       "./monaco": {
         "types": "./dist/monaco.d.ts",

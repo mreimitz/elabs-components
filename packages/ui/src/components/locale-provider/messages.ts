@@ -54,6 +54,11 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // accessible name contains what the reader sees — WCAG 2.5.3, Label in Name.
   "ui.copyableValue.hint": "Copy exact value",
   "ui.copyableValue.copied": "Copied",
+  // AssetFrame. `source` is followed by the host's own name or link.
+  "ui.assetFrame.source": "Source:",
+  "ui.assetFrame.asOf": "As of {revision}",
+  "ui.assetFrame.unavailable": "This content is unavailable",
+  "ui.assetFrame.notPermitted": "You don’t have access to this content",
   // ExpandDialog. Names the context pane beside the enlarged content, so a
   // screen-reader user can tell the two scrollable regions apart.
   "ui.expandDialog.detail": "Details",
@@ -980,8 +985,8 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // The three attachment errors are the only @elabs-ai/components-ai strings a user reads as a
   // SYSTEM MESSAGE rather than a control label — they are the reason this bundle
   // grew beyond the generic set.
-  "ai.promptInput.errorAccept": "No files match the accepted types.",
-  "ai.promptInput.errorMaxFileSize": "All files exceed the maximum size.",
+  "ai.promptInput.errorAccept": "Files of an unsupported type were not added.",
+  "ai.promptInput.errorMaxFileSize": "Files over the maximum size were not added.",
   "ai.promptInput.errorMaxFiles": "Too many files. Some were not added.",
   "ai.promptInput.placeholder": "What would you like to know?",
   "ai.promptInput.uploadFiles": "Upload files",

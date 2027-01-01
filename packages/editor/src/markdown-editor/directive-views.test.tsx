@@ -187,3 +187,14 @@ describe("IterationDirectiveView — context menu is scoped to the header chrome
     expect(screen.queryByRole("menu")).toBeNull();
   });
 });
+
+describe("IterationDirectiveView — menu button target (RM-223)", () => {
+  test("is named, takes focus, and has a 24 px hit area around the 20 px box", async () => {
+    render(withEditHandler(<MarkdownEditor defaultValue={ITERATE_CONSUMER_EVALUATED} />));
+    const button = await screen.findByRole("button", { name: "Iteration actions" });
+    button.focus();
+    expect(button).toHaveFocus();
+    expect(button).toHaveAccessibleName("Iteration actions");
+    expect(button).toHaveClass("size-5", "relative", "after:-inset-0.5");
+  });
+});

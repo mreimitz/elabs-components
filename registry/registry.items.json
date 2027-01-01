@@ -94,7 +94,7 @@
       "type": "registry:block",
       "root": "registry/blocks/code-workspace",
       "title": "Code workspace",
-      "description": "Multi-file Monaco code editor with brand-ui tabs and token theming (wire @elabs-ai/components-editor/monaco-environment once at the app entry).",
+      "description": "Multi-file Monaco code editor with brand-ui tabs and token theming (wire Monaco's workers once: @elabs-ai/components-editor/monaco-environment in Vite, @elabs-ai/components-editor/monaco-environment-url in Next.js or webpack).",
       "$comment-extraDependencies": "A third-party PEER of a dependency that this block genuinely needs at runtime. Brand (@elabs-ai/*) peers are added automatically; a third-party peer is conditional on what the block renders, so it is declared. @elabs-ai/components-editor owns globalThis.MonacoEnvironment and cannot render without monaco-editor installed.",
       "extraDependencies": ["monaco-editor"]
     },
@@ -250,6 +250,7 @@
       "root": "registry/blocks/kpi-target-bullet-01",
       "title": "KPI Cards — On target?",
       "description": "\"Am I on target?\" — a grid of KPI cards, each a BulletChart (value against target, last year, and 2–3 qualitative bands) plus a named comparison row and an as-of footnote. A lower-is-better KPI states that its bands read best-to-worst in reverse.",
+      "dataShapes": ["one measure per KPI against a target, last year and qualitative bands"],
       "categories": ["kpi-card"]
     },
     {
@@ -258,6 +259,9 @@
       "root": "registry/blocks/kpi-multi-baseline-01",
       "title": "KPI Cards — Compared to what?",
       "description": "\"Compared to what?\" — one wide card per KPI stacking three named baselines (target, last year, budget), each with a shared-scale dot strip so the same number's distance to every reference reads at a glance.",
+      "dataShapes": [
+        "one measure compared with several named baselines — target, last year, budget"
+      ],
       "categories": ["kpi-card"]
     },
     {
@@ -266,6 +270,9 @@
       "root": "registry/blocks/kpi-pace-01",
       "title": "KPI Cards — On pace?",
       "description": "\"Will I make it by period end?\" — quarter-to-date Progress bars with a marker for the expected pace and a computed days-ahead/behind status, plus a Gauge card reading a rate KPI against its target and thresholds.",
+      "dataShapes": [
+        "period-to-date progress of a measure against its expected pace and end-of-period target"
+      ],
       "categories": ["kpi-card"]
     },
     {
@@ -274,6 +281,7 @@
       "root": "registry/blocks/kpi-trend-reference-01",
       "title": "KPI Cards — Better or worse than normal?",
       "description": "\"Better or worse than normal?\" — a 13-week Sparkline trend read against a target pace, last year, and a normal operating band, with a text legend spelling out the line styles so the encoding never rides on colour alone.",
+      "dataShapes": ["one measure over time against a target, last year and a normal band"],
       "categories": ["kpi-card"]
     },
     {
@@ -282,6 +290,7 @@
       "root": "registry/blocks/infographic-scorecard-01",
       "title": "Infographic Scorecard",
       "description": "The Power BI-style scorecard, done with an honest baseline on every number: one row per KPI — actual, target, a signed delta, a BulletChart progress-to-target, a 13-week trend, and a named status — in a horizontally scrollable Table.",
+      "dataShapes": ["many KPIs in one table — actual, target, delta, trend and status per row"],
       "categories": ["kpi-card"]
     },
     {
@@ -290,6 +299,9 @@
       "root": "registry/blocks/kpi-forecast-01",
       "title": "KPI Cards — Where will I land?",
       "description": "\"Where will I land?\" — a linear run-rate projection to the end of the quarter: solid actual, dashed projection, a ±1σ confidence range that widens toward period end, a labelled target line and a today marker separating the two, with the projection method stated in words.",
+      "dataShapes": [
+        "one measure over time projected to the end of the period — forecast with a confidence range against a target"
+      ],
       "categories": ["kpi-card"]
     },
     {
@@ -298,6 +310,7 @@
       "root": "registry/blocks/kpi-hero-satellites-01",
       "title": "KPI Cards — What is the headline?",
       "description": "\"What is the headline?\" — one hero KPI (a big value, a named comparison vs target, a 13-week trend against last year) with three compact satellite KPIs beside it, each a value + signed delta vs target + a tiny trend, composed as one card with a single separation gesture.",
+      "dataShapes": ["one headline measure with a few supporting KPIs, each against its target"],
       "categories": ["kpi-card"]
     },
     {
@@ -306,6 +319,9 @@
       "root": "registry/blocks/kpi-composition-01",
       "title": "KPI Cards — What is it made of?",
       "description": "\"What is it made of?\" — a 100%-stacked segmented bar per card (revenue by channel, shipments by region) plus a legend list that is the accessible source of truth: label, share, absolute value, and the share's own change vs last year in pp. Bar and legend share one order and a rank number so colour is never the only link between a segment and its row; shares under 3% merge into \"Other\".",
+      "dataShapes": [
+        "parts of a whole per category, with each part's share and its change since last year"
+      ],
       "categories": ["kpi-card"]
     },
     {
@@ -314,6 +330,9 @@
       "root": "registry/blocks/kpi-ratio-unit-01",
       "title": "KPI Cards — How big is it?",
       "description": "\"How big is it in human terms?\" — a rate restated as a small, countable fraction (\"1 in 12 orders arrived late\") via UnitChart, with the exact rate spelled out beneath the rounded headline and a comparison vs last year. Highlighted units use an accent fill against a neutral rest rather than hue alone.",
+      "dataShapes": [
+        "a single rate or percentage restated as a countable fraction — 1 in 12 orders"
+      ],
       "categories": ["kpi-card"]
     },
     {
@@ -322,6 +341,10 @@
       "root": "registry/blocks/kpi-movers-01",
       "title": "KPI Cards — What changed most?",
       "description": "\"What changed most?\" — the top 3 risers and top 3 fallers in a ranked depot field (on-time delivery, revenue), each row stating its rank, how many places it moved, and a diverging mini bar from a shared, stated zero axis. Distinct from stat-list-01's single-snapshot share bars: this is about movement between two points in time.",
+      "dataShapes": [
+        "the biggest movers in a ranking over time — top risers and fallers",
+        "change in one measure per category between two points in time, ranked — top risers and fallers"
+      ],
       "categories": ["kpi-card"]
     },
     {
@@ -330,6 +353,9 @@
       "root": "registry/blocks/kpi-distribution-01",
       "title": "KPI Cards — Is it consistent?",
       "description": "\"Is it consistent?\" — an average hides the tail: a median headline next to p90/p95 read against a named SLA threshold, a box plot of the record-level distribution with the threshold drawn as a reference line, and the share past it stated in text.",
+      "dataShapes": [
+        "a distribution of record-level values with median and percentiles against a threshold"
+      ],
       "categories": ["kpi-card"]
     },
     {
@@ -338,6 +364,9 @@
       "root": "registry/blocks/kpi-streak-01",
       "title": "KPI Cards — How reliable is it?",
       "description": "\"How reliable is it?\" — a ratio/streak headline over a 30-day strip of day cells, missed days marked by shape as well as colour, with the current and longest streaks and a comparison to the prior 30 days.",
+      "dataShapes": [
+        "a daily hit-or-miss outcome over time — current and longest streak, reliability"
+      ],
       "categories": ["kpi-card"]
     },
     {
@@ -346,6 +375,7 @@
       "root": "registry/blocks/infographic-variance-bridge-01",
       "title": "Infographic — What drove the change?",
       "description": "\"What drove the change?\" — a revenue bridge from last quarter's total to this quarter's, split into price, volume, mix, FX and other, built with WaterfallChart and a Leader callout on the one or two steps that actually explain the move. Steps sum exactly to the ending total; every step states its own sign in words, never colour alone.",
+      "dataShapes": ["a change between two totals split into signed drivers — price, volume, mix"],
       "categories": ["infographic"]
     },
     {
@@ -354,6 +384,7 @@
       "root": "registry/blocks/infographic-annotated-trend-01",
       "title": "Infographic — What happened, and when?",
       "description": "\"What happened, and when?\" — a 20-week LineChart whose events are declarative annotations anchored to the exact data point they explain, inside a ChartFrame that carries the finding, the method note, a byline and the source row. Under 480 px the notes become numbered markers with a key.",
+      "dataShapes": ["one measure over time with dated events that explain it"],
       "categories": ["infographic"]
     },
     {
@@ -362,6 +393,7 @@
       "root": "registry/blocks/kpi-status-threshold-01",
       "title": "KPI Cards — Should I act?",
       "description": "\"Should I act?\" — a status (icon + text, never colour alone) read against a visible on-track/at-risk/off-track threshold scale with today's value marked, plus how long the current status has held.",
+      "dataShapes": ["a single value against status thresholds — on track, at risk, off track"],
       "categories": ["kpi-card"]
     },
     {
@@ -370,6 +402,9 @@
       "root": "registry/blocks/infographic-cohort-retention-01",
       "title": "Infographic — Do customers stay?",
       "description": "\"Do customers stay?\" — a triangular cohort retention heatmap: one row per monthly signup cohort, one column per month since signup, shaded by the share still active. A cohort younger than N months draws an empty cell, never a fabricated zero. One cohort is called out with a peak ring and a stated, computed gap against its named peers.",
+      "dataShapes": [
+        "retention per cohort over time — monthly signup cohorts by months since signup"
+      ],
       "categories": ["infographic"]
     },
     {
@@ -378,6 +413,9 @@
       "root": "registry/blocks/infographic-part-to-whole-01",
       "title": "Infographic — Where does the money go?",
       "description": "\"Where does the money go?\" — a two-level treemap of Q3 cost, category → sub-category, drawn in one neutral mono shade except for the single highlighted tile, outlined and named with a Leader + HaloText callout stating its share and the change from last quarter. Tile area is exactly proportional to cost.",
+      "dataShapes": [
+        "a two-level hierarchy of parts of a whole — cost by category and sub-category"
+      ],
       "categories": ["infographic"]
     },
     {
@@ -386,6 +424,9 @@
       "root": "registry/blocks/infographic-small-multiples-01",
       "title": "Infographic — Which depot is the outlier?",
       "description": "\"Which depot is the outlier?\" — twelve depots in a ChartMultiples grid, one 13-week line per panel on one shared y-axis so height compares directly, each panel title showing its latest reading (or the hovered week’s, synced across every panel), with the outlier ringed (PeakRing), thicker and glyphed while every other depot stays on a muted neutral.",
+      "dataShapes": [
+        "one measure over time for many categories, one panel each, to find the outlier"
+      ],
       "categories": ["infographic"]
     },
     {
@@ -394,6 +435,7 @@
       "root": "registry/blocks/infographic-before-after-01",
       "title": "Infographic — Who improved, who slipped?",
       "description": "\"Who improved, who slipped?\" — a DumbbellChart slope chart of 6 depots, Q2 → Q3, with the biggest riser and biggest faller emphasised and every other depot on a shared muted line; direction is carried by the line's own slope, never colour alone.",
+      "dataShapes": ["one measure per category at two points in time — before and after"],
       "categories": ["infographic"]
     },
     {
@@ -402,6 +444,7 @@
       "root": "registry/blocks/infographic-gap-to-benchmark-01",
       "title": "Infographic — How far from the benchmark?",
       "description": "\"How far from the benchmark?\" — a sorted DumbbellChart, one row per depot, hollow benchmark marker vs filled actual marker, worst gap first, with the widest gaps emphasised; the gap's sign correctly flips for a lower-is-better metric.",
+      "dataShapes": ["one measure per category against a benchmark, sorted by gap"],
       "categories": ["infographic"]
     },
     {
@@ -418,6 +461,7 @@
       "root": "registry/blocks/kpi-provenance-strip-01",
       "title": "KPI Cards — Where does this number come from?",
       "description": "\"Where the business stands\" — four headline figures on ONE surface, each with an inline signed delta and the line that earns the number its place: source and freshness (\"ERP · 2 min ago\", \"Derived from 61 open orders · 06:02\"). Peers separated by hairlines, no value without provenance; the delta is secondary (arrow + sign, never colour alone).",
+      "dataShapes": ["a few headline KPIs, each with its delta, source and freshness"],
       "categories": ["agent-ops", "kpi-card"]
     },
     {
@@ -442,6 +486,7 @@
       "root": "registry/blocks/score-explanation-01",
       "title": "Score Explanation — Why is the score 91?",
       "description": "A scored decision decomposed into its signals: one row per signal, a signed bar whose length is the contribution in points and whose direction is the sign — ink for positive, the warning rung for negative, each with a signed number so the sign never rides on colour. One shared zero-based scale; the footer states how many weaker signals were considered but not shown.",
+      "dataShapes": ["signed contributions of each signal to a single score"],
       "categories": ["agent-ops", "kpi-card"]
     },
     {
@@ -602,6 +647,9 @@
       "root": "registry/blocks/infographic-journey-flow-01",
       "title": "Infographic — Where do they drop off?",
       "description": "\"Where do they drop off?\" — a SankeyChart from the channel a request came in on, through what happened to its quote, to how it ended, with a FunnelChart beside it that counts each step. The headline names the channel that loses the largest share of its own requests.",
+      "dataShapes": [
+        "flow of volume through stages from source to outcome, with drop-off per step"
+      ],
       "categories": ["infographic"]
     },
     {
@@ -610,6 +658,7 @@
       "root": "registry/blocks/infographic-profile-compare-01",
       "title": "Infographic — How do the options compare?",
       "description": "\"How do the options compare?\" — a RadarChart with one shape per option across five scored promises, beside a ParallelCoordinatesChart of the raw measures behind the scores. The headline names the strongest profile and the promise it is weakest on.",
+      "dataShapes": ["several measures per option, to compare option profiles"],
       "categories": ["infographic"]
     },
     {
@@ -618,6 +667,7 @@
       "root": "registry/blocks/infographic-dependency-web-01",
       "title": "Infographic — What depends on what?",
       "description": "\"What depends on what?\" — a platform's call graph as a NetworkChart (node size is traffic, colour is tier) beside the same services as a TreeChart of ownership. The headline counts inbound links and names the service most others lean on.",
+      "dataShapes": ["nodes and links — a dependency graph beside its ownership hierarchy"],
       "categories": ["infographic"]
     },
     {
@@ -626,6 +676,7 @@
       "root": "registry/blocks/infographic-kpi-tree-01",
       "title": "Infographic — What drives the number?",
       "description": "\"What drives the number?\" — operating profit as a TreeChart of the metrics it is built from, each node a card with its latest value, a 12-month sparkline and its month-over-month and year-over-year moves. Every parent is computed from its drivers, so the tree always adds up; the headline splits the year's change exactly across the measured drivers and names the one that moved it most. Branches open and close, the tree grows down or across, and selecting a card restates it in words.",
+      "dataShapes": ["a hierarchy of metrics that adds up to one KPI — a driver tree"],
       "categories": ["infographic"]
     },
     {

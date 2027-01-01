@@ -732,7 +732,8 @@ export const A2UI_CATALOG_SCHEMA: A2uiCatalogSchema = {
       thumbProps: {
         type: "array",
         description:
-          "Escape hatch spread onto the thumb LAST — for `data-*`/`style`/etc, or to deliberately override `aria-label`/`aria-labelledby`/`aria-valuetext` (an explicit …",
+          "Deprecated — name the slider with `aria-label` instead; a surface never styles a thumb. Removed in 7.0.0.",
+        deprecated: true,
       },
     },
     events: {

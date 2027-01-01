@@ -382,11 +382,11 @@ describe("XAxis / YAxis — width- and height-derived tick targets (RM-108)", ()
     return labels;
   }
 
-  it("ten-year daily series: ’16 ’18 ’20 ’22 ’24 at 380 px (narrow), full years 2016…2025 at 900 px", () => {
+  it("ten-year daily series: ’16 ’20 ’24 at 380 px (narrow), full years 2016…2025 at 900 px", () => {
     // 380 px forces RM-107's narrow breakpoint (`density="sm"`) explicitly —
     // jsdom never measures a real layout width, so `ChartConfigProvider`'s
     // `breakpoint` override stands in for a real narrow container here.
-    expect(paintedXLabels(380, daily10y, true)).toEqual(["’16", "’18", "’20", "’22", "’24"]);
+    expect(paintedXLabels(380, daily10y, true)).toEqual(["’16", "’20", "’24"]);
     expect(paintedXLabels(900, daily10y)).toEqual([
       "2016",
       "2017",
@@ -401,18 +401,40 @@ describe("XAxis / YAxis — width- and height-derived tick targets (RM-108)", ()
     ]);
   });
 
-  it("36-hour series paints times of day at every width, never a weekday fallback", () => {
-    for (const width of [380, 600, 900]) {
-      const labels = paintedXLabels(width, hourly36);
-      expect(labels.length).toBeGreaterThan(0);
-      for (const label of labels) {
-        expect(label).toMatch(/^\d{2}:\d{2}$/);
+  it("never paints more than four x ticks at narrow, on any tick path (#519)", () => {
+    // Six monthly rows starting Jan 1: `Charts/Formatting`'s `AxisUnit` data.
+    const halfYear = Array.from({ length: 6 }, (_, i) => ({
+      date: new Date(2024, i, 1),
+      value: i,
+    }));
+    for (const data of [halfYear, monthly, daily10y, hourly36]) {
+      for (const axis of [<XAxis key="domain" />, <XAxis key="data" tickMode="data" />]) {
+        parentSize.width = 380;
+        const { container } = render(
+          <ChartConfigProvider value={{ breakpoint: "narrow" }}>
+            <LineChart data={data}>{axis}</LineChart>
+          </ChartConfigProvider>,
+        );
+        const count = container.querySelectorAll('[data-slot="x-axis"] span').length;
+        cleanup();
+        parentSize.width = 560;
+        expect(count).toBeGreaterThanOrEqual(2);
+        expect(count).toBeLessThanOrEqual(4);
       }
     }
-    // The 380 px case names an exact shape in the Acceptance: a midnight tick
-    // recurring across the day boundary is a legitimate repeat, not a
-    // de-duped collision (see `buildDomainTicks`'s `usingCalendarTicks` guard).
-    expect(paintedXLabels(380, hourly36)).toEqual(["00:00", "12:00", "00:00"]);
+  });
+
+  it("36-hour series paints times of day, and the date where a day starts (#516)", () => {
+    // The first row is itself a midnight, so the axis opens on its date.
+    expect(paintedXLabels(380, hourly36)).toEqual(["Jan 1", "12:00", "Jan 2"]);
+    expect(paintedXLabels(900, hourly36)).toEqual([
+      "Jan 1",
+      "06:00",
+      "12:00",
+      "18:00",
+      "Jan 2",
+      "06:00",
+    ]);
   });
 
   it("never paints more auto x ticks than data rows", () => {

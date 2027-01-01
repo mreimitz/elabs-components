@@ -537,7 +537,7 @@ export const INTENT = {
     antiPatterns: [
       "Passing Monaco a hardcoded theme — the bridge reads the active data-theme tokens; never override it.",
       "Using CodeEditor for read-only display — use CodeBlock (@elabs-ai/components-ai, Shiki) for non-editable code.",
-      'Forgetting the worker setup (import "@elabs-ai/components-editor/monaco-environment") — IntelliSense is off without it.',
+      'Forgetting the worker setup (import "@elabs-ai/components-editor/monaco-environment" in Vite, "@elabs-ai/components-editor/monaco-environment-url" in Next.js or webpack) — IntelliSense is off without it.',
     ],
   },
 
@@ -2653,6 +2653,27 @@ export const INTENT = {
       'A `loading` boolean — use native `loading="lazy"`; an <img> has no external not-ready signal.',
       "No `width`+`height` or `aspectRatio` on a late image — the skeleton cannot reserve the box.",
       "A person/agent mark with initials — that is Avatar.",
+    ],
+  },
+
+  AssetFrame: {
+    purpose:
+      "A captioned frame around an asset the host renders: source and revision note, reserved ratio, ready/loading/unavailable/not-permitted.",
+    category: "display",
+    relationships: {
+      contains: ["Skeleton", "StatePanel"],
+      pairsWith: ["Image"],
+    },
+    stateTokens: {
+      loading: "Skeleton fills the content box; sr-only role=status",
+      unavailable: "StatePanel message on bg-surface-muted inside role=status",
+      "not-permitted": "as unavailable, with a lock; source and asOf are withheld",
+    },
+    antiPatterns: [
+      "Fetching the asset or checking access inside the frame — the host resolves both and passes `state` and `children`.",
+      "`alt` on text, tables or interactive content — it exposes the whole embed as one image; leave it out there.",
+      "A protected asset's title as `caption` — the caption stays visible when the state is `not-permitted`.",
+      "`aspectRatio` on flowing text — the box clips to its ratio; omit it and the text sets the height.",
     ],
   },
 

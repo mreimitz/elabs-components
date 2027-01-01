@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { A2uiSurface } from "./a2ui-surface";
+import { A2uiSurface, type A2uiSurfaceProps } from "./a2ui-surface";
 import { A2UI_CATALOG_SCHEMA } from "./core/catalog.generated";
 import type { A2uiSurfaceSpec } from "./core/spec";
 import { UI_CATALOG_BINDINGS, createA2uiCatalog, defineA2uiType, uiCatalog } from "./ui-catalog";
@@ -252,5 +252,85 @@ describe("A2uiSurface", () => {
       .sort();
     expect(Object.keys(UI_CATALOG_BINDINGS).sort()).toEqual(schemaTypes);
     expect(Object.keys(uiCatalog).sort()).toEqual(Object.keys(A2UI_CATALOG_SCHEMA).sort());
+  });
+});
+
+describe("a kept frame stays pruned while the next one is pending", () => {
+  const spec = {
+    a2ui: "1",
+    root: {
+      type: "Stack",
+      children: [
+        { type: "Text", children: ["Kept"] },
+        {
+          type: "Card",
+          props: {
+            className: "refused-class",
+            style: { position: "fixed" },
+            dangerouslySetInnerHTML: { __html: "<mark>refused</mark>" },
+          },
+        },
+      ],
+    },
+  };
+  const full = JSON.stringify(spec);
+  const first = full.slice(0, -1); // its last `}` has not arrived yet
+
+  const expectPruned = (container: HTMLElement) => {
+    expect(screen.getByText("Kept")).toBeInTheDocument();
+    expect(container.querySelector("mark, .refused-class, [style*='fixed']")).toBeNull();
+    expect(container.querySelector("[data-a2ui-type='Card']")).toBeNull();
+  };
+
+  it.each<[string, Partial<A2uiSurfaceProps>]>([
+    ["one brace too many", { surface: `${full}}` }],
+    ["one brace too many, isStreaming={false}", { surface: `${full}}`, isStreaming: false }],
+    ["trailing prose", { surface: `${full}\nDone.`, isStreaming: true }],
+    ["trailing prose, isStreaming={false}", { surface: `${full}\nDone.`, isStreaming: false }],
+    ["loading", { surface: first, loading: true }],
+    ["a null surface", { surface: null, isStreaming: true }],
+    [
+      "a root that does not validate",
+      { surface: '{"a2ui":"1","root":{"type":"Nope"}}', isStreaming: true },
+    ],
+  ])("next frame: %s", (_label, next) => {
+    const { container, rerender } = render(<A2uiSurface surface={first} />);
+    expectPruned(container);
+    rerender(<A2uiSurface surface={null} {...next} />);
+    expectPruned(container);
+    // …and for as long as it stays pending.
+    rerender(<A2uiSurface surface={null} {...next} className="again" />);
+    expectPruned(container);
+  });
+
+  it("a changed catalog checks the kept frame again before drawing it", () => {
+    const Note = ({ text }: { text?: string }) => <output>{text}</output>;
+    const withNote = (props: Parameters<typeof defineA2uiType>[0]["props"]) =>
+      createA2uiCatalog(
+        { ...UI_CATALOG_BINDINGS, Note },
+        { ...A2UI_CATALOG_SCHEMA, Note: defineA2uiType({ props }) },
+      );
+    const surface: A2uiSurfaceSpec = {
+      a2ui: "1",
+      root: {
+        type: "Stack",
+        children: [
+          { type: "Text", children: ["Kept"] },
+          { type: "Note", props: { text: "only in the first catalog" } },
+        ],
+      },
+    };
+    const { rerender } = render(
+      <A2uiSurface surface={surface} catalog={withNote({ text: { type: "string" } })} />,
+    );
+    expect(screen.getByText("only in the first catalog")).toBeInTheDocument();
+    rerender(<A2uiSurface surface={surface} catalog={withNote({})} loading />);
+    expect(screen.getByText("Kept")).toBeInTheDocument();
+    expect(screen.queryByText("only in the first catalog")).toBeNull();
+    // A catalog that refuses the root leaves nothing to draw.
+    const { Stack: _stack, ...noStack } = uiCatalog;
+    rerender(<A2uiSurface surface={surface} catalog={noStack} loading />);
+    expect(screen.queryByText("Kept")).toBeNull();
+    expect(screen.getByRole("status")).toBeInTheDocument();
   });
 });

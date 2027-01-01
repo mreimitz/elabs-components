@@ -267,8 +267,8 @@ export function stackBounds(segments: Iterable<readonly [number, number]>): BarS
 }
 
 /**
- * The segments of one row of a CUMULATIVE stack, the plain `stacked` path that
- * adds each series onto a running total: every numeric value in `keys` runs
+ * The segments of one row of a CUMULATIVE stack, `ComposedChart`'s plain
+ * `stacked` path that adds each series onto a running total: every numeric value in `keys` runs
  * from its `offsets` entry to that entry plus the value.
  */
 export function cumulativeStackSegments(
@@ -316,6 +316,38 @@ export function cumulativeStackOffsets(
     offsets.set(i, pointOffsets);
   }
   return offsets;
+}
+
+/**
+ * The signed `[min, max]` a plain stack of `keys` reaches, zero-including: the
+ * positive and the negative values of a row are summed SEPARATELY, because a
+ * diverging stack is two towers on one zero baseline. The value scale AND the
+ * per-axis scales size themselves from this one sum, so a stack never outgrows
+ * the axis it is drawn on.
+ */
+export function stackedValueExtent(
+  data: readonly Record<string, unknown>[],
+  keys: readonly string[],
+): [number, number] {
+  let max = 0;
+  let min = 0;
+  for (const row of data) {
+    let posSum = 0;
+    let negSum = 0;
+    for (const key of keys) {
+      const value = row[key];
+      if (typeof value === "number" && Number.isFinite(value)) {
+        if (value >= 0) {
+          posSum += value;
+        } else {
+          negSum += value;
+        }
+      }
+    }
+    max = Math.max(max, posSum);
+    min = Math.min(min, negSum);
+  }
+  return [min, max];
 }
 
 /** How `applyPercentStackAxes` treats a chart's direct children. */
@@ -506,23 +538,4 @@ export function orderBarRows<T extends Record<string, unknown>>(
     out.reverse();
   }
   return out;
-}
-
-/** Rows split by `groupBy`, groups in order of first appearance, rows keeping their order. */
-export function groupBarRows<T extends Record<string, unknown>>(
-  rows: readonly T[],
-  groupBy: string,
-): Array<{ name: string; rows: T[] }> {
-  const groups = new Map<string, T[]>();
-  for (const row of rows) {
-    const raw = row[groupBy];
-    const name = raw === undefined || raw === null ? "" : String(raw);
-    const bucket = groups.get(name);
-    if (bucket) {
-      bucket.push(row);
-    } else {
-      groups.set(name, [row]);
-    }
-  }
-  return [...groups].map(([name, groupRows]) => ({ name, rows: groupRows }));
 }

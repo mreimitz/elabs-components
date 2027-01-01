@@ -496,10 +496,6 @@
     "destination": "/components/charts/sparkline"
   },
   {
-    "source": "/charts/still",
-    "destination": "/components/charts/still"
-  },
-  {
     "source": "/charts/tooltip-presets",
     "destination": "/components/charts/tooltip-presets"
   },

@@ -449,6 +449,31 @@ function resolveOwnPlotBoxStyle(
   return plotHeightStyle(resolveResponsive(fallback, breakpoint));
 }
 
+/** Width ÷ height of a CSS `aspect-ratio` value; `undefined` when it is not a plain ratio. */
+function cssAspect(value: CSSProperties["aspectRatio"]): number | undefined {
+  const match = /^([\d.]+)(?:\s*\/\s*([\d.]+))?$/.exec(String(value ?? "").trim());
+  const aspect = match ? Number(match[1]) / Number(match[2] ?? 1) : Number.NaN;
+  return Number.isFinite(aspect) && aspect > 0 ? aspect : undefined;
+}
+
+/**
+ * The px height `resolvePlotBoxStyle` gives a box of `width`, for a chart that
+ * must know it before layout (a `DumbbellChart` adding room for its group
+ * headers). `undefined` when the parent or the caller's CSS decides: the
+ * measured height is no substitute, since a chart that sets its own height
+ * from it grows on every measurement.
+ */
+export function resolvePlotBoxHeight(
+  input: Parameters<typeof resolvePlotBoxStyle>[0],
+  breakpoint: ChartBreakpoint,
+  width: number,
+): number | undefined {
+  const { height, aspectRatio } = resolvePlotBoxStyle(input, breakpoint);
+  if (height !== undefined) return typeof height === "number" ? height : undefined;
+  const aspect = cssAspect(aspectRatio);
+  return aspect === undefined ? undefined : width / aspect;
+}
+
 // ── Still mode (#647) ────────────────────────────────────────────────────────
 
 /** Internal: the plot size a still chart draws at, published by its plot box to `ChartParentSize`. */
@@ -457,10 +482,8 @@ export const StaticPlotSizeContext = createContext<StaticLayoutSize | null>(null
 /** The px height a resolved plot box style gives a box `width` wide; no height of its own → 2:1. */
 function plotBoxHeightPx(style: CSSProperties, width: number): number {
   if (typeof style.height === "number") return style.height;
-  if (style.aspectRatio !== undefined) {
-    const [w, h = 1] = String(style.aspectRatio).split("/").map(Number);
-    if (w !== undefined && w > 0 && h > 0) return (width * h) / w;
-  }
+  const aspect = cssAspect(style.aspectRatio);
+  if (aspect !== undefined) return width / aspect;
   return typeof style.minHeight === "number" ? style.minHeight : width / 2;
 }
 

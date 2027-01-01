@@ -4032,6 +4032,11 @@
         "id": "ai-filetree--produced-assets",
         "name": "Produced Assets",
         "description": "ProducedAssetTree — the document-variant preset (#193, research 04 §4): asset-type icons first-class; selection feeds the ContextPanel drill-in."
+      },
+      {
+        "id": "ai-filetree--keyboard-navigation",
+        "name": "Keyboard Navigation",
+        "description": "The tree is one tab stop. Up/Down/Home/End and typing a name move between rows, Right/Left open and close folders, Enter or Space selects."
       }
     ],
     "block": null,
@@ -6775,6 +6780,16 @@
         "description": "The same recipe from `ChartSpec.annotations`, rendered by `AutoChart`."
       },
       {
+        "id": "charts-annotations--bikes-recipe-narrow",
+        "name": "Bikes Recipe Narrow",
+        "description": "The recipe in 380 px and 288 px columns: no marker covers the ±0 or the Covid-19 label."
+      },
+      {
+        "id": "charts-annotations--marker-beside-line-label",
+        "name": "Marker Beside Line Label",
+        "description": "A note anchored where the reference line prints its label: the marker steps off the label."
+      },
+      {
         "id": "charts-annotations--desktop-only-note",
         "name": "Desktop Only Note",
         "description": "`showAt={{ base: true, narrow: false }}`: gone at narrow (no marker, no key row), still described."
@@ -6793,6 +6808,11 @@
         "id": "charts-annotations--dumbbell-row-notes",
         "name": "Dumbbell Row Notes",
         "description": "Row notes on a `DumbbellChart`: the Coimbra note follows its row through the `delta` sort (Coimbra sorts second), the target band sits behind the tracks and the dashed average line over them."
+      },
+      {
+        "id": "charts-annotations--grouped-arrow-row-notes",
+        "name": "Grouped Arrow Row Notes",
+        "description": "An arrow plot with `groupBy` and annotations together: each group header takes a band of its own, and every row note still sits on its row."
       },
       {
         "id": "charts-annotations--dumbbell-from-spec",
@@ -9364,7 +9384,7 @@
             "name": "labels",
             "optional": true,
             "type": "BarShowValues",
-            "description": "Print each bar's value as a `HaloText` label (the `text-chart-value` role, 800-weight — lieflat G3 Chunky Bars). `true`/`\"outside\"` place it just past the bar's far end; `\"inside\"` places it just inside. A negative bar's label is signed with a \"−\" (U+2212, not a hyphen) glyph. A bar narrower than `MIN_LABEL_BAR_WIDTH` hides its label rather than shrinking below `text-meta`. Default: off. A {@link BarShowValuesSpec} (RM-110) adds `\"auto\"` placement, hover-only visibility and an explicit `show` on/off. The object form's `placement` defaults to `\"auto\"` (inside when the label fits, else outside) — so `{ show: true }` is NOT the same as `true`, which always places the label outside. In a stack drawn from a layout (percent, diverging, ordered or totalled — RM-113) each segment centres its label whatever the placement, a percent segment prints its share, and a segment shorter than 24 px along the value axis stays unlabelled.",
+            "description": "Print each bar's value as a `HaloText` label (the `text-chart-value` role, 800-weight — lieflat G3 Chunky Bars). `true`/`\"outside\"` place it just past the bar's far end; `\"inside\"` places it just inside. A negative bar's label is signed with a \"−\" (U+2212, not a hyphen) glyph. A bar narrower than `MIN_LABEL_BAR_WIDTH` hides its label rather than shrinking below `text-meta`. Default: off. A {@link BarShowValuesSpec} (RM-110) adds `\"auto\"` placement, hover-only visibility and an explicit `show` on/off. The object form's `placement` defaults to `\"auto\"` (inside when the label fits, else outside) — so `{ show: true }` is NOT the same as `true`, which always places the label outside. In a stack (every `stacked` mode) each segment centres its label whatever the placement, a percent segment prints its share, and a segment shorter than 24 px along the value axis stays unlabelled.",
             "kind": "union"
           },
           {
@@ -9856,6 +9876,16 @@
         "id": "charts-barchart--stacked",
         "name": "Stacked",
         "description": "Stacked bar chart — segments are stacked on the same bar."
+      },
+      {
+        "id": "charts-barchart--stacked-horizontal",
+        "name": "Stacked Horizontal",
+        "description": "A lying stack: each part starts where the one before it ends, its label in its own middle."
+      },
+      {
+        "id": "charts-barchart--stacked-with-negative",
+        "name": "Stacked With Negative",
+        "description": "A stack with a negative series: it hangs below the zero line and moves none of its neighbours."
       },
       {
         "id": "charts-barchart--horizontal",
@@ -15972,6 +16002,11 @@
         "description": "`variant=\"arrow\"` — an arrow head at `endKey`, coloured by sign (the diverging positive/negative pair), grouped by channel with a header + separator per group, sorted by `%` change. Head direction is the second (non-hue) channel a signed reading needs (conventions.md, WCAG 1.4.1) — a decrease still reads in greyscale as an arrow pointing left."
       },
       {
+        "id": "charts-dumbbellchart--grouped-own-ratio-and-fill",
+        "name": "Grouped Own Ratio And Fill",
+        "description": "A grouped chart settles at one height: its own `aspectRatio` plus room for the group headers, or exactly the box when a host makes it fill."
+      },
+      {
         "id": "charts-dumbbellchart--dots-plot",
         "name": "Dot plot with range",
         "description": "`variant=\"dots\"` — N `valueKeys` per row as dots on the shared axis (Datawrapper's dot plot), `range` drawing a bar between each row's extremes; the colour key outside the plot lists the three keys."
@@ -16079,7 +16114,7 @@
       {
         "id": "charts-formatting--value-format-object-spec",
         "name": "Value Format Object Spec",
-        "description": "`valueFormat` as an object spec instead of a preset string — one decimal, always-signed, a literal `\"%\"` suffix. Compare `WithPresetFormat` below: same axis, same data, only the format knob changed."
+        "description": "`valueFormat` as an object spec instead of a preset string — always abbreviated, one decimal, a literal `\"$\"` prefix. Compare `WithPresetFormat` below: same axis, same data, only the format knob changed."
       },
       {
         "id": "charts-formatting--with-preset-format",
@@ -16094,12 +16129,12 @@
       {
         "id": "charts-formatting--date-ladder-short-span",
         "name": "Date Ladder Short Span",
-        "description": "A 36-hour series: the date ladder resolves to the \"hour\" rung on its own (no `dateFormat` override) — every tick reads a time of day, not a date. Fluid (`w-full`, no max-width) like `Charts/Axes`' `WidthDerivedTicks` — resize the canvas to watch the tick count (and, on a longer span, the ladder rung) track the plot's own pixel width, not the viewport."
+        "description": "A 36-hour series: the date ladder resolves to the \"hour\" rung on its own (no `dateFormat` override) — ticks read a time of day, and the tick that starts a day names the date (`Jan 2`), so the two midnights differ. Fluid (`w-full`, no max-width) like `Charts/Axes`' `WidthDerivedTicks` — resize the canvas to watch the tick count (and, on a longer span, the ladder rung) track the plot's own pixel width, not the viewport."
       },
       {
         "id": "charts-formatting--date-ladder-long-span",
         "name": "Date Ladder Long Span",
-        "description": "A ten-year DAILY series, fluid width like `Charts/Axes`' `WidthDerivedTicks` — resize the canvas to watch RM-108's width-derived tick target carry the RM-109 date ladder with it. The year rung's abbreviation follows the axis's own room, not the tick count: at 380 px `XAxis` is RM-107's `sm` (narrow, `cramped`) density, so `dateFormatForSpan` abbreviates — `’16 ’18 ’20 ’22 ’24`, a d3-\"nice\" 2-year calendar step; at 900 px there is room to spell the year out — `2016 2017 … 2025`, a 1-year step. Every label lands on a real calendar-year boundary (d3's own `.ticks()`, via `buildDomainTicks`'s `preferCalendarAlignment`) — no duplicate or skipped year within the step. The x axis itself stays visible at narrow — RM-107's `sm` density drops the value axis and legend only, never the category axis."
+        "description": "A ten-year DAILY series, fluid width like `Charts/Axes`' `WidthDerivedTicks` — resize the canvas to watch RM-108's width-derived tick target carry the RM-109 date ladder with it. The year rung's abbreviation follows the axis's own room, not the tick count: at 380 px `XAxis` is RM-107's `sm` (narrow, `cramped`) density, so `dateFormatForSpan` abbreviates — `’16 ’20 ’24`, a 2-year calendar step thinned to the four-tick cap; at 900 px there is room to spell the year out — `2016 2017 … 2025`, a 1-year step. Every label lands on a real calendar-year boundary (d3's own `.ticks()`, via `buildDomainTicks`'s `preferCalendarAlignment`) — no duplicate or skipped year within the step. The x axis itself stays visible at narrow — RM-107's `sm` density drops the value axis and legend only, never the category axis."
       },
       {
         "id": "charts-formatting--date-format-override",
@@ -18098,6 +18133,21 @@
         "id": "charts-labels--bar-values-auto-and-hover",
         "name": "Bar Values Auto And Hover",
         "description": "`labels={{ placement: \"auto\" }}`: inside a bar long enough to hold the label, outside a short one. The second chart prints only the hovered bar."
+      },
+      {
+        "id": "charts-labels--end-labels-with-focus-on-hover",
+        "name": "End Labels With Focus On Hover",
+        "description": "`focusOnHover` with end labels: focusing one series dims the others' lines, and every series keeps its name at the line's end."
+      },
+      {
+        "id": "charts-labels--bar-values-with-annotations",
+        "name": "Bar Values With Annotations",
+        "description": "Bar value labels with annotations: a target line and a note over the labelled columns."
+      },
+      {
+        "id": "charts-labels--bubble-labels-with-trend-and-shapes",
+        "name": "Bubble Labels With Trend And Shapes",
+        "description": "A bubble chart with everything on at once: labels ranked by `sizeKey`, a trend line, and custom shapes behind the marks. A label that does not fit is restated for assistive technology, never lost."
       }
     ],
     "block": null,
@@ -20885,7 +20935,7 @@
             "name": "labels",
             "optional": true,
             "type": "BarShowValues",
-            "description": "Print each bar's value as a `HaloText` label (the `text-chart-value` role, 800-weight — lieflat G3 Chunky Bars). `true`/`\"outside\"` place it just past the bar's far end; `\"inside\"` places it just inside. A negative bar's label is signed with a \"−\" (U+2212, not a hyphen) glyph. A bar narrower than `MIN_LABEL_BAR_WIDTH` hides its label rather than shrinking below `text-meta`. Default: off. A {@link BarShowValuesSpec} (RM-110) adds `\"auto\"` placement, hover-only visibility and an explicit `show` on/off. The object form's `placement` defaults to `\"auto\"` (inside when the label fits, else outside) — so `{ show: true }` is NOT the same as `true`, which always places the label outside. In a stack drawn from a layout (percent, diverging, ordered or totalled — RM-113) each segment centres its label whatever the placement, a percent segment prints its share, and a segment shorter than 24 px along the value axis stays unlabelled.",
+            "description": "Print each bar's value as a `HaloText` label (the `text-chart-value` role, 800-weight — lieflat G3 Chunky Bars). `true`/`\"outside\"` place it just past the bar's far end; `\"inside\"` places it just inside. A negative bar's label is signed with a \"−\" (U+2212, not a hyphen) glyph. A bar narrower than `MIN_LABEL_BAR_WIDTH` hides its label rather than shrinking below `text-meta`. Default: off. A {@link BarShowValuesSpec} (RM-110) adds `\"auto\"` placement, hover-only visibility and an explicit `show` on/off. The object form's `placement` defaults to `\"auto\"` (inside when the label fits, else outside) — so `{ show: true }` is NOT the same as `true`, which always places the label outside. In a stack (every `stacked` mode) each segment centres its label whatever the placement, a percent segment prints its share, and a segment shorter than 24 px along the value axis stays unlabelled.",
             "kind": "union"
           },
           {
@@ -24585,7 +24635,7 @@
             "name": "trend",
             "optional": true,
             "type": "\"linear\" | \"log\" | false",
-            "description": "A least-squares trend line (RM-115): `\"linear\"` (`y = a + bx`) or `\"log\"` (`y = a + b·ln(x)`, points with a non-positive x dropped). `false` (default): no trend line. See `trend-line.tsx` for the regression space it fits in and its accuracy caveat for `\"log\"` on a `xScale=\"linear\"` chart. @deprecated Use `analytics={[{ kind: \"trend\", of: dataKey, model }]}` on `ScatterChart` — the shared trend analytic, which adds the legend entry, the tooltip row and every trend model. `trend` keeps drawing the same line as an alias of it until its removal in 7.0.0.",
+            "description": "A least-squares trend line (RM-115): `\"linear\"` (`y = a + bx`) or `\"log\"` (`y = a + b·ln(x)`, points with a non-positive x dropped). `false` (default): no trend line. `\"log\"` is only an approximation on an `xScale=\"linear\"` chart: it fits the point's position along the axis, not your x value, so the lowest point drops out and the drawn line differs from a true fit. Use `analytics` with `model: \"log\"` there — it fits your own x values. @deprecated Use `analytics={[{ kind: \"trend\", of: dataKey, model }]}` on `ScatterChart` — the shared trend analytic, which adds the legend entry, the tooltip row and every trend model. `trend` keeps drawing the same line as an alias of it until its removal in 7.0.0.",
             "defaultValue": "false",
             "kind": "enum",
             "deprecated": {
@@ -26254,7 +26304,7 @@
             "name": "labels",
             "optional": true,
             "type": "BarShowValues",
-            "description": "Print each bar's value as a `HaloText` label (the `text-chart-value` role, 800-weight — lieflat G3 Chunky Bars). `true`/`\"outside\"` place it just past the bar's far end; `\"inside\"` places it just inside. A negative bar's label is signed with a \"−\" (U+2212, not a hyphen) glyph. A bar narrower than `MIN_LABEL_BAR_WIDTH` hides its label rather than shrinking below `text-meta`. Default: off. A {@link BarShowValuesSpec} (RM-110) adds `\"auto\"` placement, hover-only visibility and an explicit `show` on/off. The object form's `placement` defaults to `\"auto\"` (inside when the label fits, else outside) — so `{ show: true }` is NOT the same as `true`, which always places the label outside. In a stack drawn from a layout (percent, diverging, ordered or totalled — RM-113) each segment centres its label whatever the placement, a percent segment prints its share, and a segment shorter than 24 px along the value axis stays unlabelled.",
+            "description": "Print each bar's value as a `HaloText` label (the `text-chart-value` role, 800-weight — lieflat G3 Chunky Bars). `true`/`\"outside\"` place it just past the bar's far end; `\"inside\"` places it just inside. A negative bar's label is signed with a \"−\" (U+2212, not a hyphen) glyph. A bar narrower than `MIN_LABEL_BAR_WIDTH` hides its label rather than shrinking below `text-meta`. Default: off. A {@link BarShowValuesSpec} (RM-110) adds `\"auto\"` placement, hover-only visibility and an explicit `show` on/off. The object form's `placement` defaults to `\"auto\"` (inside when the label fits, else outside) — so `{ show: true }` is NOT the same as `true`, which always places the label outside. In a stack (every `stacked` mode) each segment centres its label whatever the placement, a percent segment prints its share, and a segment shorter than 24 px along the value axis stays unlabelled.",
             "kind": "union"
           },
           {
@@ -27123,42 +27173,6 @@
         "id": "charts-sparkline--not-interactive",
         "name": "interactive={false}",
         "description": "`interactive={false}` restores today's inert SVG byte-for-byte — no tab stop, no hover mark, no readout. Reach for it wherever a Sparkline sits inside a link or button (a focusable `<svg>` nested in one would be a second, competing tab stop) or is pure decoration."
-      }
-    ],
-    "block": null,
-    "template": null
-  },
-  "components/charts/still": {
-    "section": "components",
-    "slug": "still",
-    "name": "Still",
-    "title": "Charts/Still",
-    "group": "Containers and Specs",
-    "package": "charts",
-    "component": null,
-    "importFrom": null,
-    "docsId": "charts-still--docs",
-    "file": "packages/charts/src/charts/still-charts.stories.tsx",
-    "summary": "Inside StaticChartPreviewProvider every chart draws its final state in its first render: no entrance, no reveal, nothing that waits for a measurement.",
-    "question": "",
-    "about": "",
-    "intent": null,
-    "api": [],
-    "stories": [
-      {
-        "id": "charts-still--in-the-page",
-        "name": "In The Page",
-        "description": "In the page: finished from the first frame, and as wide as the container."
-      },
-      {
-        "id": "charts-still--narrow-container",
-        "name": "Narrow Container",
-        "description": "Narrower than the 640 px of the first render: once measured, a chart takes its container's width, also in a grid track that sizes to its content."
-      },
-      {
-        "id": "charts-still--server-html",
-        "name": "Server Html",
-        "description": "The HTML string `react-dom/server` returns, shown as it is: no React runs on it."
       }
     ],
     "block": null,
@@ -30454,6 +30468,11 @@
         "description": "Same data, horizontal orientation — the label-fitting `BarYAxis` plan."
       },
       {
+        "id": "charts-waterfallchart--below-zero",
+        "name": "Below Zero",
+        "description": "A running total that drops below zero: the axis makes room for the lowest bar end, clear of the step names."
+      },
+      {
         "id": "charts-waterfallchart--unit-rungs",
         "name": "Unit Rungs",
         "description": "`unit` renders each bar as a counted `UnitStack` of rungs — the F9 look — instead of a solid capsule. The pitch comes from the value scale, so one rung is worth the same amount in every step (#241) — stated here since the waterfall renders no axis of its own to read it from."
@@ -31202,13 +31221,19 @@
             "name": "href",
             "optional": true,
             "type": "string",
-            "description": "When set, the entire card becomes a keyboard-focusable link (stretched-link pattern). The visible focus ring is placed on the card via `focus-within`. Prefer a full absolute URL so the `<a>` is meaningful."
+            "description": "When set, the entire card becomes a keyboard-focusable link (stretched-link pattern). The card shows the focus ring while that link has keyboard focus. Prefer a full absolute URL so the `<a>` is meaningful."
           },
           {
             "name": "loading",
             "optional": true,
             "type": "boolean",
             "description": "Render skeleton placeholders in lieu of real content. Sets `aria-busy=\"true\"` on the card root so assistive technology knows the content is pending."
+          },
+          {
+            "name": "actions",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Controls for the card, such as Preview and Open buttons. Rendered in their own row at the card's end edge, as siblings of the title link and above it, so they stay clickable when `href` is set. The row is kept while `loading`."
           }
         ],
         "variants": null,
@@ -31249,6 +31274,26 @@
       {
         "id": "core-linkpreviewcard--long-content",
         "name": "Long Content",
+        "description": ""
+      },
+      {
+        "id": "core-linkpreviewcard--with-actions",
+        "name": "With Actions",
+        "description": ""
+      },
+      {
+        "id": "core-linkpreviewcard--with-actions-no-image",
+        "name": "With Actions No Image",
+        "description": ""
+      },
+      {
+        "id": "core-linkpreviewcard--with-actions-narrow",
+        "name": "With Actions Narrow",
+        "description": ""
+      },
+      {
+        "id": "core-linkpreviewcard--loading-with-actions",
+        "name": "Loading With Actions",
         "description": ""
       }
     ],
@@ -35196,6 +35241,209 @@
     "block": null,
     "template": null
   },
+  "components/ui/assetframe": {
+    "section": "components",
+    "slug": "assetframe",
+    "name": "AssetFrame",
+    "title": "Display/AssetFrame",
+    "group": "Display",
+    "package": "ui",
+    "component": "AssetFrame",
+    "importFrom": "@elabs-ai/components-ui",
+    "docsId": "display-assetframe--docs",
+    "file": "packages/ui/src/components/asset-frame/asset-frame.stories.tsx",
+    "summary": "A captioned frame around an asset the host renders: source and revision note, reserved ratio, ready/loading/unavailable/not-permitted.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "A captioned frame around an asset the host renders: source and revision note, reserved ratio, ready/loading/unavailable/not-permitted.",
+      "category": "display",
+      "relationships": {
+        "contains": ["Skeleton", "StatePanel"],
+        "pairsWith": ["Image"]
+      },
+      "stateTokens": {
+        "loading": "Skeleton fills the content box; sr-only role=status",
+        "unavailable": "StatePanel message on bg-surface-muted inside role=status",
+        "not-permitted": "as unavailable, with a lock; source and asOf are withheld"
+      },
+      "antiPatterns": [
+        "Fetching the asset or checking access inside the frame — the host resolves both and passes `state` and `children`.",
+        "`alt` on text, tables or interactive content — it exposes the whole embed as one image; leave it out there.",
+        "A protected asset's title as `caption` — the caption stays visible when the state is `not-permitted`.",
+        "`aspectRatio` on flowing text — the box clips to its ratio; omit it and the text sets the height."
+      ]
+    },
+    "api": [
+      {
+        "name": "AssetFrame",
+        "extends": ["HTMLAttributes<HTMLElement>"],
+        "props": [
+          {
+            "name": "caption",
+            "optional": false,
+            "type": "string",
+            "description": "Required: the visible caption, and the accessible name of the figure in every state. It is shown for `not-permitted` too, so it must be text the page itself may show, not a protected asset's title."
+          },
+          {
+            "name": "state",
+            "optional": false,
+            "type": "AssetFrameState",
+            "description": "Required, so a missing answer can never show content: `children` render for `\"ready\"` only. - `\"loading\"` — a skeleton in the content box. - `\"unavailable\"` — a message; the asset is gone or cannot be reached. - `\"not-permitted\"` — a message; `source` and `asOf` are withheld as well."
+          },
+          {
+            "name": "alt",
+            "optional": true,
+            "type": "string",
+            "description": "Text alternative for a purely visual embed. When set, the content is exposed as ONE image with this name and its inner structure is hidden from assistive technology. Leave it out when the content speaks for itself: text, a table, an `<img alt>`, or anything interactive."
+          },
+          {
+            "name": "source",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Where the asset comes from: a name, or a link the host renders."
+          },
+          {
+            "name": "asOf",
+            "optional": true,
+            "type": "string",
+            "description": "The revision or date shown, e.g. `\"Revision 12\"`; drawn as \"As of Revision 12\"."
+          },
+          {
+            "name": "aspectRatio",
+            "optional": true,
+            "type": "number",
+            "description": "Reserve a content box of this ratio (e.g. `16 / 9`) in every state, so nothing shifts. Content is fitted into the box and clipped to it. Leave it out for flowing content such as a document section, which then takes its own height."
+          },
+          {
+            "name": "children",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "The host's rendering of the asset: a static SVG, HTML or an image."
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "Skeleton",
+        "extends": ["HTMLAttributes<HTMLDivElement>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "StatePanel",
+        "extends": ["VariantProps<typeof statePanelVariants>"],
+        "props": [
+          {
+            "name": "kind",
+            "optional": true,
+            "type": "\"empty\" | \"error\" | \"loading\"",
+            "description": "The visual/semantic kind of state. - `\"empty\"` — neutral \"nothing here yet\" (dashed border, surface bg). - `\"error\"` — recoverable failure (destructive border/bg, alert role). - `\"loading\"` — in-progress (spinner, status/live-region role)."
+          },
+          {
+            "name": "title",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Heading text."
+          },
+          {
+            "name": "description",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Supporting description below the title."
+          },
+          {
+            "name": "icon",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Icon shown above the title, clamped to a uniform 40×40 so mismatched glyphs stay tidy. For `\"error\"` defaults to a built-in warning triangle. For `\"loading\"` defaults to an animated spinner. Ignored when `illustration` is also provided — see `illustration`."
+          },
+          {
+            "name": "illustration",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "A larger illustration (one of `@elabs-ai/components-ui`'s shipped `*Illustration` components, or a consumer's own `ReactNode`) shown above the title instead of `icon`. Unlike `icon`, it is **not** clamped to 40×40 — an illustration governs its own size (see each illustration's `size` prop, `rem`-based, ~64px–160px). Takes precedence over `icon` when both are given."
+          },
+          {
+            "name": "titleAs",
+            "optional": true,
+            "type": "\"div\" | \"h1\" | \"h2\" | \"h3\" | \"h4\" | \"h5\" | \"h6\"",
+            "description": "Heading level for the panel's title (#328 convention). Set this to the level that correctly follows whatever heading precedes this panel in the document outline — e.g. `\"h3\"` inside a `ChartCard` whose own title is an `<h2>`. @default \"h3\""
+          },
+          {
+            "name": "loadingLabel",
+            "optional": true,
+            "type": "string",
+            "description": "Accessible label for the spinner in loading state. @default \"Loading…\""
+          },
+          {
+            "name": "size",
+            "optional": true,
+            "type": "\"sm\" | \"md\" | \"lg\"",
+            "description": "Spinner size (loading kind only). @default \"md\""
+          },
+          {
+            "name": "actions",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Primary / secondary action buttons."
+          },
+          {
+            "name": "className",
+            "optional": true,
+            "type": "string"
+          }
+        ],
+        "variants": {
+          "kind": ["empty", "error", "loading"]
+        },
+        "defaultVariants": {
+          "kind": "empty"
+        }
+      }
+    ],
+    "stories": [
+      {
+        "id": "display-assetframe--default",
+        "name": "Default",
+        "description": ""
+      },
+      {
+        "id": "display-assetframe--loading",
+        "name": "Loading",
+        "description": ""
+      },
+      {
+        "id": "display-assetframe--unavailable",
+        "name": "Unavailable",
+        "description": ""
+      },
+      {
+        "id": "display-assetframe--not-permitted",
+        "name": "Not Permitted",
+        "description": "The content, `alt`, `source` and `asOf` are all left out of the page."
+      },
+      {
+        "id": "display-assetframe--document-section",
+        "name": "Document Section",
+        "description": "Flowing content: no `aspectRatio` and no `alt`, so the text sets the height and is read as text."
+      },
+      {
+        "id": "display-assetframe--states",
+        "name": "States",
+        "description": "Every state reserves the same box, so a grid does not shift while assets arrive."
+      },
+      {
+        "id": "display-assetframe--narrow-column",
+        "name": "Narrow Column",
+        "description": "A column narrower than a phone: the message grows its box instead of being cut off."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
   "components/ui/audio": {
     "section": "components",
     "slug": "audio",
@@ -37246,6 +37494,12 @@
             "optional": true,
             "type": "boolean",
             "description": "Reveal each direct child in turn (60 ms × `--motion-factor` apart) instead of the whole."
+          },
+          {
+            "name": "onEnter",
+            "optional": true,
+            "type": "() => void",
+            "description": "Called once, the first time any part of the element is on screen — the seam for work that should wait until the content is seen (preload an engine, start a query). It does not depend on the animation: it also fires under reduced motion, and shortly after mount for content that is already on screen. Without `IntersectionObserver` it fires on mount."
           }
         ],
         "variants": null,
@@ -37262,6 +37516,11 @@
         "id": "display-revealonenter--stagger",
         "name": "Stagger",
         "description": "Each child reveals 60 ms × `--motion-factor` after the one before."
+      },
+      {
+        "id": "display-revealonenter--on-enter",
+        "name": "On Enter",
+        "description": "`onEnter` fires once, the first time the content is on screen — the place to start a preload."
       },
       {
         "id": "display-revealonenter--dark",
@@ -38114,7 +38373,7 @@
       "antiPatterns": [
         "Passing Monaco a hardcoded theme — the bridge reads the active data-theme tokens; never override it.",
         "Using CodeEditor for read-only display — use CodeBlock (@elabs-ai/components-ai, Shiki) for non-editable code.",
-        "Forgetting the worker setup (import \"@elabs-ai/components-editor/monaco-environment\") — IntelliSense is off without it."
+        "Forgetting the worker setup (import \"@elabs-ai/components-editor/monaco-environment\" in Vite, \"@elabs-ai/components-editor/monaco-environment-url\" in Next.js or webpack) — IntelliSense is off without it."
       ]
     },
     "api": [
@@ -38633,6 +38892,12 @@
             "optional": true,
             "type": "EmbedAssetFn",
             "description": "Host-provided callback for image paste/drop embedding. When set, the editor intercepts paste and drop events that contain image files, shows an inline \"uploading…\" placeholder, calls this function with the `File`, and on resolve inserts `![filename](returnedPath)` in the document. On reject the placeholder is removed and an inline error chip (+ toast) is shown — the document never contains a broken image. If not set, the editor's default paste/drop behavior is unchanged. The library NEVER stores assets — all persistence is the host's responsibility."
+          },
+          {
+            "name": "directiveViews",
+            "optional": true,
+            "type": "DirectiveViews",
+            "description": "Your own React views for markdown directives, by name: `{ kpi: KpiView }` renders `::kpi{…}` and `:::kpi{…}` with `KpiView` instead of the \"unknown block\" alert. A built-in name (`card`, `metric`, …) replaces that view. The view gets {@link DirectiveViewProps} and changes its directive through `updateAttributes`; a directive nobody changes keeps its exact source text. Define view components outside render, or they remount every time. Keyboard: Enter on the selected directive focuses the view's first control, Escape returns to the editor. For the read-only render, register the same name in `MarkdownPreview`'s `extensions`."
           }
         ],
         "variants": null,
@@ -38694,6 +38959,11 @@
         "id": "editor-markdowneditor--focus-indicator",
         "name": "Keyboard focus",
         "description": "#309 — the editable's own compound focus indicator. Resolves the governing theme element FROM THE SUBJECT (`el.closest(\"[data-theme]\")`, never a guessed ancestor — quality-gates.md § Theme-safe), reads RESOLVED computed values (not the class string — a class-string assertion passed on the previous, invisible wrapper ring, which is exactly how this shipped), and asserts at least one of the indicator's two layers clears 3:1 against the ground the editable sits on. `markdown-editor.focus.test.ts` locks the stylesheet TEXT; this is the rendered-surface proof."
+      },
+      {
+        "id": "editor-markdowneditor--custom-directive-views",
+        "name": "Custom Directive Views",
+        "description": "An app's own views for its directives. Only the directive a view changes is rewritten; the others keep their source text, single quotes included."
       }
     ],
     "block": null,
@@ -38776,6 +39046,11 @@
         "id": "editor-markdownpreview--heading-actions",
         "name": "Heading Actions",
         "description": "`headingActions` — hover affordances beside each heading (the workbench uses it to pin sections as snippet favorites). The slot is revealed on heading hover/focus and stays visible while it contains a pressed toggle."
+      },
+      {
+        "id": "editor-markdownpreview--explicit-heading-ids",
+        "name": "Explicit Heading Ids",
+        "description": "`{#id}` at the end of a heading pins its id: links keep working when the heading is renamed. The marker itself is never shown."
       }
     ],
     "block": null,
@@ -38984,6 +39259,11 @@
         "id": "editor-markdownworkspace--source-run-only-command",
         "name": "Source: run-only command (runInSource)",
         "description": "**`runInSource` (#299)** — a run-only command (no `snippet`) that used to be WYSIWYG-only now works in the Monaco SOURCE pane too. Selecting \"Ask AI\" strips the typed `/query`, then calls `runInSource` with the live editor + engine-agnostic content access — the 12 default (snippet-bearing) commands are unchanged and still insert their snippet."
+      },
+      {
+        "id": "editor-markdownworkspace--split-preview-options",
+        "name": "Split Preview Options",
+        "description": "The split preview takes the same `extensions`, `resolveWikilink` and `resolveTransclusion` as `MarkdownPreview`, so an app's own blocks, links and embeds render beside the source too."
       }
     ],
     "block": null,
@@ -40587,10 +40867,17 @@
             "from": "NumberInputProps"
           },
           {
+            "name": "precision",
+            "optional": true,
+            "type": "number",
+            "description": "Decimal places the value is rounded to when it is committed. Defaults to what `formatOptions` can show (3 for a plain number, 2 for USD, whole percents), and never fewer than `step` has. Counted on the value, so a percent field that accepts `12.5%` (0.125) needs `3`. Use `0` for whole numbers.",
+            "from": "NumberInputProps"
+          },
+          {
             "name": "formatOptions",
             "optional": true,
             "type": "Intl.NumberFormatOptions",
-            "description": "Intl.NumberFormat options used to format the displayed value.",
+            "description": "Intl.NumberFormat options used to format the displayed value. Typed text is read in the same format: a percent field takes `60` or `60%` as 0.6.",
             "from": "NumberInputProps"
           },
           {
@@ -42244,10 +42531,16 @@
             "description": "When true (default), the value is clamped to [min, max] on blur. Clamping does NOT happen per-keystroke — only on blur."
           },
           {
+            "name": "precision",
+            "optional": true,
+            "type": "number",
+            "description": "Decimal places the value is rounded to when it is committed. Defaults to what `formatOptions` can show (3 for a plain number, 2 for USD, whole percents), and never fewer than `step` has. Counted on the value, so a percent field that accepts `12.5%` (0.125) needs `3`. Use `0` for whole numbers."
+          },
+          {
             "name": "formatOptions",
             "optional": true,
             "type": "Intl.NumberFormatOptions",
-            "description": "Intl.NumberFormat options used to format the displayed value."
+            "description": "Intl.NumberFormat options used to format the displayed value. Typed text is read in the same format: a percent field takes `60` or `60%` as 0.6."
           },
           {
             "name": "placeholder",
@@ -42299,6 +42592,11 @@
         "id": "forms-numberinput--with-format-options",
         "name": "With Format Options",
         "description": ""
+      },
+      {
+        "id": "forms-numberinput--with-precision",
+        "name": "With Precision",
+        "description": "A percent field that keeps one decimal: `precision` counts on the value, so `12.5%` is `0.125`."
       },
       {
         "id": "forms-numberinput--no-clamp",
@@ -43356,7 +43654,7 @@
             "name": "name",
             "optional": true,
             "type": "string",
-            "description": "Name forwarded to the underlying input."
+            "description": "Form field name. Each tag submits as its own entry under this name (`formData.getAll(name)`); text not yet added as a tag is not submitted."
           },
           {
             "name": "inputMode",
@@ -46134,7 +46432,7 @@
             "name": "onTabChange",
             "optional": true,
             "type": "(id: string) => void",
-            "description": "Fires when the visitor picks another tab."
+            "description": "Fires when the active tab changes: the visitor picked one, or the URL hash named one."
           },
           {
             "name": "title",
@@ -46152,7 +46450,7 @@
             "name": "hashKey",
             "optional": true,
             "type": "string",
-            "description": "When set, the active tab is read from and written to `#<hashKey>=<id>` (no history entries)."
+            "description": "When set, the active tab is written to `#<hashKey>=<id>` (no history entries) and follows it, on load and on every later hash change (in-page links, Back and Forward). An empty hash returns to the first-shown tab; an unknown id or an unrelated hash changes nothing."
           },
           {
             "name": "frameClassName",
@@ -46209,9 +46507,24 @@
         "description": "The tab strip sticks at `--surface-tour-sticky-top` while the tour scrolls under it."
       },
       {
+        "id": "layout-surfacetour--on-decorated-ground",
+        "name": "On Decorated Ground",
+        "description": "On a textured ground the strip is transparent at rest, so the ground shows through; it turns opaque only while stuck. Here the tour scrolls inside a container, not the page."
+      },
+      {
+        "id": "layout-surfacetour--narrow-overflow",
+        "name": "Narrow Overflow",
+        "description": "On a phone the end of the strip fades only while tabs are cut off there."
+      },
+      {
         "id": "layout-surfacetour--affordance-hint-once",
         "name": "Affordance Hint Once",
         "description": "The corner hint appears after a beat, leaves on the first interaction and stays gone this session."
+      },
+      {
+        "id": "layout-surfacetour--hash-deep-link",
+        "name": "Hash Deep Link",
+        "description": "With `hashKey`, the active tab follows the URL: in-page links, Back and Forward all switch it."
       }
     ],
     "block": null,
@@ -52510,7 +52823,7 @@
     "importFrom": null,
     "docsId": "patterns-blocks-ai-and-terminal-code-workspace--docs",
     "file": "apps/docs/stories/blocks/code-workspace.stories.tsx",
-    "summary": "Multi-file Monaco code editor with brand-ui tabs and token theming (wire @elabs-ai/components-editor/monaco-environment once at the app entry).",
+    "summary": "Multi-file Monaco code editor with brand-ui tabs and token theming (wire Monaco's workers once: @elabs-ai/components-editor/monaco-environment in Vite, @elabs-ai/components-editor/monaco-environment-url in Next.js or webpack).",
     "question": "",
     "about": "",
     "intent": null,
@@ -52525,7 +52838,7 @@
     "block": {
       "name": "code-workspace",
       "title": "Code workspace",
-      "description": "Multi-file Monaco code editor with brand-ui tabs and token theming (wire @elabs-ai/components-editor/monaco-environment once at the app entry).",
+      "description": "Multi-file Monaco code editor with brand-ui tabs and token theming (wire Monaco's workers once: @elabs-ai/components-editor/monaco-environment in Vite, @elabs-ai/components-editor/monaco-environment-url in Next.js or webpack).",
       "categories": [],
       "dependencies": [
         "@elabs-ai/components-editor",

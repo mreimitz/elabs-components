@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T15:52:43.451Z",
+  "generatedAt": "2027-01-01T02:30:09.706Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -417,7 +417,7 @@
       "name": "code-workspace",
       "type": "registry:block",
       "title": "Code workspace",
-      "description": "Multi-file Monaco code editor with brand-ui tabs and token theming (wire @elabs-ai/components-editor/monaco-environment once at the app entry)."
+      "description": "Multi-file Monaco code editor with brand-ui tabs and token theming (wire Monaco's workers once: @elabs-ai/components-editor/monaco-environment in Vite, @elabs-ai/components-editor/monaco-environment-url in Next.js or webpack)."
     },
     {
       "name": "sidebar-02",
@@ -537,121 +537,182 @@
       "name": "kpi-target-bullet-01",
       "type": "registry:block",
       "title": "KPI Cards — On target?",
-      "description": "\"Am I on target?\" — a grid of KPI cards, each a BulletChart (value against target, last year, and 2–3 qualitative bands) plus a named comparison row and an as-of footnote. A lower-is-better KPI states that its bands read best-to-worst in reverse."
+      "description": "\"Am I on target?\" — a grid of KPI cards, each a BulletChart (value against target, last year, and 2–3 qualitative bands) plus a named comparison row and an as-of footnote. A lower-is-better KPI states that its bands read best-to-worst in reverse.",
+      "dataShapes": [
+        "one measure per KPI against a target, last year and qualitative bands"
+      ]
     },
     {
       "name": "kpi-multi-baseline-01",
       "type": "registry:block",
       "title": "KPI Cards — Compared to what?",
-      "description": "\"Compared to what?\" — one wide card per KPI stacking three named baselines (target, last year, budget), each with a shared-scale dot strip so the same number's distance to every reference reads at a glance."
+      "description": "\"Compared to what?\" — one wide card per KPI stacking three named baselines (target, last year, budget), each with a shared-scale dot strip so the same number's distance to every reference reads at a glance.",
+      "dataShapes": [
+        "one measure compared with several named baselines — target, last year, budget"
+      ]
     },
     {
       "name": "kpi-pace-01",
       "type": "registry:block",
       "title": "KPI Cards — On pace?",
-      "description": "\"Will I make it by period end?\" — quarter-to-date Progress bars with a marker for the expected pace and a computed days-ahead/behind status, plus a Gauge card reading a rate KPI against its target and thresholds."
+      "description": "\"Will I make it by period end?\" — quarter-to-date Progress bars with a marker for the expected pace and a computed days-ahead/behind status, plus a Gauge card reading a rate KPI against its target and thresholds.",
+      "dataShapes": [
+        "period-to-date progress of a measure against its expected pace and end-of-period target"
+      ]
     },
     {
       "name": "kpi-trend-reference-01",
       "type": "registry:block",
       "title": "KPI Cards — Better or worse than normal?",
-      "description": "\"Better or worse than normal?\" — a 13-week Sparkline trend read against a target pace, last year, and a normal operating band, with a text legend spelling out the line styles so the encoding never rides on colour alone."
+      "description": "\"Better or worse than normal?\" — a 13-week Sparkline trend read against a target pace, last year, and a normal operating band, with a text legend spelling out the line styles so the encoding never rides on colour alone.",
+      "dataShapes": [
+        "one measure over time against a target, last year and a normal band"
+      ]
     },
     {
       "name": "infographic-scorecard-01",
       "type": "registry:block",
       "title": "Infographic Scorecard",
-      "description": "The Power BI-style scorecard, done with an honest baseline on every number: one row per KPI — actual, target, a signed delta, a BulletChart progress-to-target, a 13-week trend, and a named status — in a horizontally scrollable Table."
+      "description": "The Power BI-style scorecard, done with an honest baseline on every number: one row per KPI — actual, target, a signed delta, a BulletChart progress-to-target, a 13-week trend, and a named status — in a horizontally scrollable Table.",
+      "dataShapes": [
+        "many KPIs in one table — actual, target, delta, trend and status per row"
+      ]
     },
     {
       "name": "kpi-forecast-01",
       "type": "registry:block",
       "title": "KPI Cards — Where will I land?",
-      "description": "\"Where will I land?\" — a linear run-rate projection to the end of the quarter: solid actual, dashed projection, a ±1σ confidence range that widens toward period end, a labelled target line and a today marker separating the two, with the projection method stated in words."
+      "description": "\"Where will I land?\" — a linear run-rate projection to the end of the quarter: solid actual, dashed projection, a ±1σ confidence range that widens toward period end, a labelled target line and a today marker separating the two, with the projection method stated in words.",
+      "dataShapes": [
+        "one measure over time projected to the end of the period — forecast with a confidence range against a target"
+      ]
     },
     {
       "name": "kpi-hero-satellites-01",
       "type": "registry:block",
       "title": "KPI Cards — What is the headline?",
-      "description": "\"What is the headline?\" — one hero KPI (a big value, a named comparison vs target, a 13-week trend against last year) with three compact satellite KPIs beside it, each a value + signed delta vs target + a tiny trend, composed as one card with a single separation gesture."
+      "description": "\"What is the headline?\" — one hero KPI (a big value, a named comparison vs target, a 13-week trend against last year) with three compact satellite KPIs beside it, each a value + signed delta vs target + a tiny trend, composed as one card with a single separation gesture.",
+      "dataShapes": [
+        "one headline measure with a few supporting KPIs, each against its target"
+      ]
     },
     {
       "name": "kpi-composition-01",
       "type": "registry:block",
       "title": "KPI Cards — What is it made of?",
-      "description": "\"What is it made of?\" — a 100%-stacked segmented bar per card (revenue by channel, shipments by region) plus a legend list that is the accessible source of truth: label, share, absolute value, and the share's own change vs last year in pp. Bar and legend share one order and a rank number so colour is never the only link between a segment and its row; shares under 3% merge into \"Other\"."
+      "description": "\"What is it made of?\" — a 100%-stacked segmented bar per card (revenue by channel, shipments by region) plus a legend list that is the accessible source of truth: label, share, absolute value, and the share's own change vs last year in pp. Bar and legend share one order and a rank number so colour is never the only link between a segment and its row; shares under 3% merge into \"Other\".",
+      "dataShapes": [
+        "parts of a whole per category, with each part's share and its change since last year"
+      ]
     },
     {
       "name": "kpi-ratio-unit-01",
       "type": "registry:block",
       "title": "KPI Cards — How big is it?",
-      "description": "\"How big is it in human terms?\" — a rate restated as a small, countable fraction (\"1 in 12 orders arrived late\") via UnitChart, with the exact rate spelled out beneath the rounded headline and a comparison vs last year. Highlighted units use an accent fill against a neutral rest rather than hue alone."
+      "description": "\"How big is it in human terms?\" — a rate restated as a small, countable fraction (\"1 in 12 orders arrived late\") via UnitChart, with the exact rate spelled out beneath the rounded headline and a comparison vs last year. Highlighted units use an accent fill against a neutral rest rather than hue alone.",
+      "dataShapes": [
+        "a single rate or percentage restated as a countable fraction — 1 in 12 orders"
+      ]
     },
     {
       "name": "kpi-movers-01",
       "type": "registry:block",
       "title": "KPI Cards — What changed most?",
-      "description": "\"What changed most?\" — the top 3 risers and top 3 fallers in a ranked depot field (on-time delivery, revenue), each row stating its rank, how many places it moved, and a diverging mini bar from a shared, stated zero axis. Distinct from stat-list-01's single-snapshot share bars: this is about movement between two points in time."
+      "description": "\"What changed most?\" — the top 3 risers and top 3 fallers in a ranked depot field (on-time delivery, revenue), each row stating its rank, how many places it moved, and a diverging mini bar from a shared, stated zero axis. Distinct from stat-list-01's single-snapshot share bars: this is about movement between two points in time.",
+      "dataShapes": [
+        "the biggest movers in a ranking over time — top risers and fallers",
+        "change in one measure per category between two points in time, ranked — top risers and fallers"
+      ]
     },
     {
       "name": "kpi-distribution-01",
       "type": "registry:block",
       "title": "KPI Cards — Is it consistent?",
-      "description": "\"Is it consistent?\" — an average hides the tail: a median headline next to p90/p95 read against a named SLA threshold, a box plot of the record-level distribution with the threshold drawn as a reference line, and the share past it stated in text."
+      "description": "\"Is it consistent?\" — an average hides the tail: a median headline next to p90/p95 read against a named SLA threshold, a box plot of the record-level distribution with the threshold drawn as a reference line, and the share past it stated in text.",
+      "dataShapes": [
+        "a distribution of record-level values with median and percentiles against a threshold"
+      ]
     },
     {
       "name": "kpi-streak-01",
       "type": "registry:block",
       "title": "KPI Cards — How reliable is it?",
-      "description": "\"How reliable is it?\" — a ratio/streak headline over a 30-day strip of day cells, missed days marked by shape as well as colour, with the current and longest streaks and a comparison to the prior 30 days."
+      "description": "\"How reliable is it?\" — a ratio/streak headline over a 30-day strip of day cells, missed days marked by shape as well as colour, with the current and longest streaks and a comparison to the prior 30 days.",
+      "dataShapes": [
+        "a daily hit-or-miss outcome over time — current and longest streak, reliability"
+      ]
     },
     {
       "name": "infographic-variance-bridge-01",
       "type": "registry:block",
       "title": "Infographic — What drove the change?",
-      "description": "\"What drove the change?\" — a revenue bridge from last quarter's total to this quarter's, split into price, volume, mix, FX and other, built with WaterfallChart and a Leader callout on the one or two steps that actually explain the move. Steps sum exactly to the ending total; every step states its own sign in words, never colour alone."
+      "description": "\"What drove the change?\" — a revenue bridge from last quarter's total to this quarter's, split into price, volume, mix, FX and other, built with WaterfallChart and a Leader callout on the one or two steps that actually explain the move. Steps sum exactly to the ending total; every step states its own sign in words, never colour alone.",
+      "dataShapes": [
+        "a change between two totals split into signed drivers — price, volume, mix"
+      ]
     },
     {
       "name": "infographic-annotated-trend-01",
       "type": "registry:block",
       "title": "Infographic — What happened, and when?",
-      "description": "\"What happened, and when?\" — a 20-week LineChart whose events are declarative annotations anchored to the exact data point they explain, inside a ChartFrame that carries the finding, the method note, a byline and the source row. Under 480 px the notes become numbered markers with a key."
+      "description": "\"What happened, and when?\" — a 20-week LineChart whose events are declarative annotations anchored to the exact data point they explain, inside a ChartFrame that carries the finding, the method note, a byline and the source row. Under 480 px the notes become numbered markers with a key.",
+      "dataShapes": [
+        "one measure over time with dated events that explain it"
+      ]
     },
     {
       "name": "kpi-status-threshold-01",
       "type": "registry:block",
       "title": "KPI Cards — Should I act?",
-      "description": "\"Should I act?\" — a status (icon + text, never colour alone) read against a visible on-track/at-risk/off-track threshold scale with today's value marked, plus how long the current status has held."
+      "description": "\"Should I act?\" — a status (icon + text, never colour alone) read against a visible on-track/at-risk/off-track threshold scale with today's value marked, plus how long the current status has held.",
+      "dataShapes": [
+        "a single value against status thresholds — on track, at risk, off track"
+      ]
     },
     {
       "name": "infographic-cohort-retention-01",
       "type": "registry:block",
       "title": "Infographic — Do customers stay?",
-      "description": "\"Do customers stay?\" — a triangular cohort retention heatmap: one row per monthly signup cohort, one column per month since signup, shaded by the share still active. A cohort younger than N months draws an empty cell, never a fabricated zero. One cohort is called out with a peak ring and a stated, computed gap against its named peers."
+      "description": "\"Do customers stay?\" — a triangular cohort retention heatmap: one row per monthly signup cohort, one column per month since signup, shaded by the share still active. A cohort younger than N months draws an empty cell, never a fabricated zero. One cohort is called out with a peak ring and a stated, computed gap against its named peers.",
+      "dataShapes": [
+        "retention per cohort over time — monthly signup cohorts by months since signup"
+      ]
     },
     {
       "name": "infographic-part-to-whole-01",
       "type": "registry:block",
       "title": "Infographic — Where does the money go?",
-      "description": "\"Where does the money go?\" — a two-level treemap of Q3 cost, category → sub-category, drawn in one neutral mono shade except for the single highlighted tile, outlined and named with a Leader + HaloText callout stating its share and the change from last quarter. Tile area is exactly proportional to cost."
+      "description": "\"Where does the money go?\" — a two-level treemap of Q3 cost, category → sub-category, drawn in one neutral mono shade except for the single highlighted tile, outlined and named with a Leader + HaloText callout stating its share and the change from last quarter. Tile area is exactly proportional to cost.",
+      "dataShapes": [
+        "a two-level hierarchy of parts of a whole — cost by category and sub-category"
+      ]
     },
     {
       "name": "infographic-small-multiples-01",
       "type": "registry:block",
       "title": "Infographic — Which depot is the outlier?",
-      "description": "\"Which depot is the outlier?\" — twelve depots in a ChartMultiples grid, one 13-week line per panel on one shared y-axis so height compares directly, each panel title showing its latest reading (or the hovered week’s, synced across every panel), with the outlier ringed (PeakRing), thicker and glyphed while every other depot stays on a muted neutral."
+      "description": "\"Which depot is the outlier?\" — twelve depots in a ChartMultiples grid, one 13-week line per panel on one shared y-axis so height compares directly, each panel title showing its latest reading (or the hovered week’s, synced across every panel), with the outlier ringed (PeakRing), thicker and glyphed while every other depot stays on a muted neutral.",
+      "dataShapes": [
+        "one measure over time for many categories, one panel each, to find the outlier"
+      ]
     },
     {
       "name": "infographic-before-after-01",
       "type": "registry:block",
       "title": "Infographic — Who improved, who slipped?",
-      "description": "\"Who improved, who slipped?\" — a DumbbellChart slope chart of 6 depots, Q2 → Q3, with the biggest riser and biggest faller emphasised and every other depot on a shared muted line; direction is carried by the line's own slope, never colour alone."
+      "description": "\"Who improved, who slipped?\" — a DumbbellChart slope chart of 6 depots, Q2 → Q3, with the biggest riser and biggest faller emphasised and every other depot on a shared muted line; direction is carried by the line's own slope, never colour alone.",
+      "dataShapes": [
+        "one measure per category at two points in time — before and after"
+      ]
     },
     {
       "name": "infographic-gap-to-benchmark-01",
       "type": "registry:block",
       "title": "Infographic — How far from the benchmark?",
-      "description": "\"How far from the benchmark?\" — a sorted DumbbellChart, one row per depot, hollow benchmark marker vs filled actual marker, worst gap first, with the widest gaps emphasised; the gap's sign correctly flips for a lower-is-better metric."
+      "description": "\"How far from the benchmark?\" — a sorted DumbbellChart, one row per depot, hollow benchmark marker vs filled actual marker, worst gap first, with the widest gaps emphasised; the gap's sign correctly flips for a lower-is-better metric.",
+      "dataShapes": [
+        "one measure per category against a benchmark, sorted by gap"
+      ]
     },
     {
       "name": "agent-ops-parts",
@@ -663,7 +724,10 @@
       "name": "kpi-provenance-strip-01",
       "type": "registry:block",
       "title": "KPI Cards — Where does this number come from?",
-      "description": "\"Where the business stands\" — four headline figures on ONE surface, each with an inline signed delta and the line that earns the number its place: source and freshness (\"ERP · 2 min ago\", \"Derived from 61 open orders · 06:02\"). Peers separated by hairlines, no value without provenance; the delta is secondary (arrow + sign, never colour alone)."
+      "description": "\"Where the business stands\" — four headline figures on ONE surface, each with an inline signed delta and the line that earns the number its place: source and freshness (\"ERP · 2 min ago\", \"Derived from 61 open orders · 06:02\"). Peers separated by hairlines, no value without provenance; the delta is secondary (arrow + sign, never colour alone).",
+      "dataShapes": [
+        "a few headline KPIs, each with its delta, source and freshness"
+      ]
     },
     {
       "name": "insight-feed-01",
@@ -681,7 +745,10 @@
       "name": "score-explanation-01",
       "type": "registry:block",
       "title": "Score Explanation — Why is the score 91?",
-      "description": "A scored decision decomposed into its signals: one row per signal, a signed bar whose length is the contribution in points and whose direction is the sign — ink for positive, the warning rung for negative, each with a signed number so the sign never rides on colour. One shared zero-based scale; the footer states how many weaker signals were considered but not shown."
+      "description": "A scored decision decomposed into its signals: one row per signal, a signed bar whose length is the contribution in points and whose direction is the sign — ink for positive, the warning rung for negative, each with a signed number so the sign never rides on colour. One shared zero-based scale; the footer states how many weaker signals were considered but not shown.",
+      "dataShapes": [
+        "signed contributions of each signal to a single score"
+      ]
     },
     {
       "name": "spend-against-limit-01",
@@ -801,25 +868,37 @@
       "name": "infographic-journey-flow-01",
       "type": "registry:block",
       "title": "Infographic — Where do they drop off?",
-      "description": "\"Where do they drop off?\" — a SankeyChart from the channel a request came in on, through what happened to its quote, to how it ended, with a FunnelChart beside it that counts each step. The headline names the channel that loses the largest share of its own requests."
+      "description": "\"Where do they drop off?\" — a SankeyChart from the channel a request came in on, through what happened to its quote, to how it ended, with a FunnelChart beside it that counts each step. The headline names the channel that loses the largest share of its own requests.",
+      "dataShapes": [
+        "flow of volume through stages from source to outcome, with drop-off per step"
+      ]
     },
     {
       "name": "infographic-profile-compare-01",
       "type": "registry:block",
       "title": "Infographic — How do the options compare?",
-      "description": "\"How do the options compare?\" — a RadarChart with one shape per option across five scored promises, beside a ParallelCoordinatesChart of the raw measures behind the scores. The headline names the strongest profile and the promise it is weakest on."
+      "description": "\"How do the options compare?\" — a RadarChart with one shape per option across five scored promises, beside a ParallelCoordinatesChart of the raw measures behind the scores. The headline names the strongest profile and the promise it is weakest on.",
+      "dataShapes": [
+        "several measures per option, to compare option profiles"
+      ]
     },
     {
       "name": "infographic-dependency-web-01",
       "type": "registry:block",
       "title": "Infographic — What depends on what?",
-      "description": "\"What depends on what?\" — a platform's call graph as a NetworkChart (node size is traffic, colour is tier) beside the same services as a TreeChart of ownership. The headline counts inbound links and names the service most others lean on."
+      "description": "\"What depends on what?\" — a platform's call graph as a NetworkChart (node size is traffic, colour is tier) beside the same services as a TreeChart of ownership. The headline counts inbound links and names the service most others lean on.",
+      "dataShapes": [
+        "nodes and links — a dependency graph beside its ownership hierarchy"
+      ]
     },
     {
       "name": "infographic-kpi-tree-01",
       "type": "registry:block",
       "title": "Infographic — What drives the number?",
-      "description": "\"What drives the number?\" — operating profit as a TreeChart of the metrics it is built from, each node a card with its latest value, a 12-month sparkline and its month-over-month and year-over-year moves. Every parent is computed from its drivers, so the tree always adds up; the headline splits the year's change exactly across the measured drivers and names the one that moved it most. Branches open and close, the tree grows down or across, and selecting a card restates it in words."
+      "description": "\"What drives the number?\" — operating profit as a TreeChart of the metrics it is built from, each node a card with its latest value, a 12-month sparkline and its month-over-month and year-over-year moves. Every parent is computed from its drivers, so the tree always adds up; the headline splits the year's change exactly across the measured drivers and names the one that moved it most. Branches open and close, the tree grows down or across, and selecting a card restates it in words.",
+      "dataShapes": [
+        "a hierarchy of metrics that adds up to one KPI — a driver tree"
+      ]
     },
     {
       "name": "command-center-launch-plan-01",
@@ -18888,10 +18967,6 @@
           "module": "packages/charts/src/charts/chart-config-context.tsx"
         },
         {
-          "name": "StaticChartPreviewProviderProps",
-          "module": "packages/charts/src/charts/static-chart-preview-context.tsx"
-        },
-        {
           "name": "Status",
           "module": "packages/charts/src/gantt/gantt.tsx"
         },
@@ -21538,7 +21613,7 @@
               "name": "labels",
               "optional": true,
               "type": "BarShowValues",
-              "description": "Print each bar's value as a `HaloText` label (the `text-chart-value` role, 800-weight — lieflat G3 Chunky Bars). `true`/`\"outside\"` place it just past the bar's far end; `\"inside\"` places it just inside. A negative bar's label is signed with a \"−\" (U+2212, not a hyphen) glyph. A bar narrower than `MIN_LABEL_BAR_WIDTH` hides its label rather than shrinking below `text-meta`. Default: off. A {@link BarShowValuesSpec} (RM-110) adds `\"auto\"` placement, hover-only visibility and an explicit `show` on/off. The object form's `placement` defaults to `\"auto\"` (inside when the label fits, else outside) — so `{ show: true }` is NOT the same as `true`, which always places the label outside. In a stack drawn from a layout (percent, diverging, ordered or totalled — RM-113) each segment centres its label whatever the placement, a percent segment prints its share, and a segment shorter than 24 px along the value axis stays unlabelled.",
+              "description": "Print each bar's value as a `HaloText` label (the `text-chart-value` role, 800-weight — lieflat G3 Chunky Bars). `true`/`\"outside\"` place it just past the bar's far end; `\"inside\"` places it just inside. A negative bar's label is signed with a \"−\" (U+2212, not a hyphen) glyph. A bar narrower than `MIN_LABEL_BAR_WIDTH` hides its label rather than shrinking below `text-meta`. Default: off. A {@link BarShowValuesSpec} (RM-110) adds `\"auto\"` placement, hover-only visibility and an explicit `show` on/off. The object form's `placement` defaults to `\"auto\"` (inside when the label fits, else outside) — so `{ show: true }` is NOT the same as `true`, which always places the label outside. In a stack (every `stacked` mode) each segment centres its label whatever the placement, a percent segment prints its share, and a segment shorter than 24 px along the value axis stays unlabelled.",
               "kind": "union"
             },
             {
@@ -32224,7 +32299,7 @@
               "name": "trend",
               "optional": true,
               "type": "\"linear\" | \"log\" | false",
-              "description": "A least-squares trend line (RM-115): `\"linear\"` (`y = a + bx`) or `\"log\"` (`y = a + b·ln(x)`, points with a non-positive x dropped). `false` (default): no trend line. See `trend-line.tsx` for the regression space it fits in and its accuracy caveat for `\"log\"` on a `xScale=\"linear\"` chart. @deprecated Use `analytics={[{ kind: \"trend\", of: dataKey, model }]}` on `ScatterChart` — the shared trend analytic, which adds the legend entry, the tooltip row and every trend model. `trend` keeps drawing the same line as an alias of it until its removal in 7.0.0.",
+              "description": "A least-squares trend line (RM-115): `\"linear\"` (`y = a + bx`) or `\"log\"` (`y = a + b·ln(x)`, points with a non-positive x dropped). `false` (default): no trend line. `\"log\"` is only an approximation on an `xScale=\"linear\"` chart: it fits the point's position along the axis, not your x value, so the lowest point drops out and the drawn line differs from a true fit. Use `analytics` with `model: \"log\"` there — it fits your own x values. @deprecated Use `analytics={[{ kind: \"trend\", of: dataKey, model }]}` on `ScatterChart` — the shared trend analytic, which adds the legend entry, the tooltip row and every trend model. `trend` keeps drawing the same line as an alias of it until its removal in 7.0.0.",
               "defaultValue": "false",
               "kind": "enum",
               "deprecated": {
@@ -33158,22 +33233,6 @@
               "from": "ChartA11yProps",
               "kind": "string",
               "group": "a11y"
-            }
-          ]
-        },
-        "StaticChartPreviewProvider": {
-          "extends": [],
-          "props": [
-            {
-              "name": "children",
-              "optional": false,
-              "type": "ReactNode"
-            },
-            {
-              "name": "width",
-              "optional": true,
-              "type": "number",
-              "description": "The width, in px, every chart inside draws its plot at, without measuring. Set it for output that never hydrates (`react-dom/server` HTML, email, a screenshot). Unset, a chart draws at 640 px until the browser measures its container. The height follows from the chart's own `plotHeight` or aspect ratio."
             }
           ]
         },
@@ -38650,6 +38709,14 @@
           "module": "packages/editor/src/diff-editor/index.ts"
         },
         {
+          "name": "DirectiveViewProps",
+          "module": "packages/editor/src/markdown-editor/index.ts"
+        },
+        {
+          "name": "DirectiveViews",
+          "module": "packages/editor/src/markdown-editor/index.ts"
+        },
+        {
           "name": "EditorAction",
           "module": "packages/editor/src/code-editor/index.ts"
         },
@@ -39065,6 +39132,12 @@
               "optional": true,
               "type": "EmbedAssetFn",
               "description": "Host-provided callback for image paste/drop embedding. When set, the editor intercepts paste and drop events that contain image files, shows an inline \"uploading…\" placeholder, calls this function with the `File`, and on resolve inserts `![filename](returnedPath)` in the document. On reject the placeholder is removed and an inline error chip (+ toast) is shown — the document never contains a broken image. If not set, the editor's default paste/drop behavior is unchanged. The library NEVER stores assets — all persistence is the host's responsibility."
+            },
+            {
+              "name": "directiveViews",
+              "optional": true,
+              "type": "DirectiveViews",
+              "description": "Your own React views for markdown directives, by name: `{ kpi: KpiView }` renders `::kpi{…}` and `:::kpi{…}` with `KpiView` instead of the \"unknown block\" alert. A built-in name (`card`, `metric`, …) replaces that view. The view gets {@link DirectiveViewProps} and changes its directive through `updateAttributes`; a directive nobody changes keeps its exact source text. Define view components outside render, or they remount every time. Keyboard: Enter on the selected directive focuses the view's first control, Escape returns to the editor. For the read-only render, register the same name in `MarkdownPreview`'s `extensions`."
             }
           ]
         }
@@ -39096,7 +39169,7 @@
           "antiPatterns": [
             "Passing Monaco a hardcoded theme — the bridge reads the active data-theme tokens; never override it.",
             "Using CodeEditor for read-only display — use CodeBlock (@elabs-ai/components-ai, Shiki) for non-editable code.",
-            "Forgetting the worker setup (import \"@elabs-ai/components-editor/monaco-environment\") — IntelliSense is off without it."
+            "Forgetting the worker setup (import \"@elabs-ai/components-editor/monaco-environment\" in Vite, \"@elabs-ai/components-editor/monaco-environment-url\" in Next.js or webpack) — IntelliSense is off without it."
           ]
         },
         "DecisionCard": {
@@ -39543,6 +39616,14 @@
             {
               "name": "DecisionStatus",
               "module": "packages/editor/src/ai-objects/index.ts"
+            },
+            {
+              "name": "DirectiveViewProps",
+              "module": "packages/editor/src/markdown-editor/index.ts"
+            },
+            {
+              "name": "DirectiveViews",
+              "module": "packages/editor/src/markdown-editor/index.ts"
             },
             {
               "name": "DocumentOutlineProps",
@@ -49545,6 +49626,11 @@
           "module": "packages/ui/src/components/aspect-ratio/aspect-ratio.tsx"
         },
         {
+          "name": "AssetFrame",
+          "kind": "value",
+          "module": "packages/ui/src/components/asset-frame/asset-frame.tsx"
+        },
+        {
           "name": "AttributionPanel",
           "kind": "value",
           "module": "packages/ui/src/components/attribution-panel/attribution-panel.tsx"
@@ -51754,6 +51840,14 @@
         {
           "name": "AppSidebarProps",
           "module": "packages/ui/src/components/app-sidebar/app-sidebar.tsx"
+        },
+        {
+          "name": "AssetFrameProps",
+          "module": "packages/ui/src/components/asset-frame/asset-frame.tsx"
+        },
+        {
+          "name": "AssetFrameState",
+          "module": "packages/ui/src/components/asset-frame/asset-frame.tsx"
         },
         {
           "name": "Attribution",
@@ -54446,6 +54540,55 @@
             }
           ]
         },
+        "AssetFrame": {
+          "extends": [
+            "HTMLAttributes<HTMLElement>"
+          ],
+          "props": [
+            {
+              "name": "caption",
+              "optional": false,
+              "type": "string",
+              "description": "Required: the visible caption, and the accessible name of the figure in every state. It is shown for `not-permitted` too, so it must be text the page itself may show, not a protected asset's title."
+            },
+            {
+              "name": "state",
+              "optional": false,
+              "type": "AssetFrameState",
+              "description": "Required, so a missing answer can never show content: `children` render for `\"ready\"` only. - `\"loading\"` — a skeleton in the content box. - `\"unavailable\"` — a message; the asset is gone or cannot be reached. - `\"not-permitted\"` — a message; `source` and `asOf` are withheld as well."
+            },
+            {
+              "name": "alt",
+              "optional": true,
+              "type": "string",
+              "description": "Text alternative for a purely visual embed. When set, the content is exposed as ONE image with this name and its inner structure is hidden from assistive technology. Leave it out when the content speaks for itself: text, a table, an `<img alt>`, or anything interactive."
+            },
+            {
+              "name": "source",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "Where the asset comes from: a name, or a link the host renders."
+            },
+            {
+              "name": "asOf",
+              "optional": true,
+              "type": "string",
+              "description": "The revision or date shown, e.g. `\"Revision 12\"`; drawn as \"As of Revision 12\"."
+            },
+            {
+              "name": "aspectRatio",
+              "optional": true,
+              "type": "number",
+              "description": "Reserve a content box of this ratio (e.g. `16 / 9`) in every state, so nothing shifts. Content is fitted into the box and clipped to it. Leave it out for flowing content such as a document section, which then takes its own height."
+            },
+            {
+              "name": "children",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "The host's rendering of the asset: a static SVG, HTML or an image."
+            }
+          ]
+        },
         "AttributionPanel": {
           "extends": [
             "HTMLAttributes<HTMLElement>"
@@ -54685,10 +54828,17 @@
               "from": "NumberInputProps"
             },
             {
+              "name": "precision",
+              "optional": true,
+              "type": "number",
+              "description": "Decimal places the value is rounded to when it is committed. Defaults to what `formatOptions` can show (3 for a plain number, 2 for USD, whole percents), and never fewer than `step` has. Counted on the value, so a percent field that accepts `12.5%` (0.125) needs `3`. Use `0` for whole numbers.",
+              "from": "NumberInputProps"
+            },
+            {
               "name": "formatOptions",
               "optional": true,
               "type": "Intl.NumberFormatOptions",
-              "description": "Intl.NumberFormat options used to format the displayed value.",
+              "description": "Intl.NumberFormat options used to format the displayed value. Typed text is read in the same format: a percent field takes `60` or `60%` as 0.6.",
               "from": "NumberInputProps"
             },
             {
@@ -56819,13 +56969,19 @@
               "name": "href",
               "optional": true,
               "type": "string",
-              "description": "When set, the entire card becomes a keyboard-focusable link (stretched-link pattern). The visible focus ring is placed on the card via `focus-within`. Prefer a full absolute URL so the `<a>` is meaningful."
+              "description": "When set, the entire card becomes a keyboard-focusable link (stretched-link pattern). The card shows the focus ring while that link has keyboard focus. Prefer a full absolute URL so the `<a>` is meaningful."
             },
             {
               "name": "loading",
               "optional": true,
               "type": "boolean",
               "description": "Render skeleton placeholders in lieu of real content. Sets `aria-busy=\"true\"` on the card root so assistive technology knows the content is pending."
+            },
+            {
+              "name": "actions",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "Controls for the card, such as Preview and Open buttons. Rendered in their own row at the card's end edge, as siblings of the title link and above it, so they stay clickable when `href` is set. The row is kept while `loading`."
             }
           ]
         },
@@ -57990,10 +58146,16 @@
               "description": "When true (default), the value is clamped to [min, max] on blur. Clamping does NOT happen per-keystroke — only on blur."
             },
             {
+              "name": "precision",
+              "optional": true,
+              "type": "number",
+              "description": "Decimal places the value is rounded to when it is committed. Defaults to what `formatOptions` can show (3 for a plain number, 2 for USD, whole percents), and never fewer than `step` has. Counted on the value, so a percent field that accepts `12.5%` (0.125) needs `3`. Use `0` for whole numbers."
+            },
+            {
               "name": "formatOptions",
               "optional": true,
               "type": "Intl.NumberFormatOptions",
-              "description": "Intl.NumberFormat options used to format the displayed value."
+              "description": "Intl.NumberFormat options used to format the displayed value. Typed text is read in the same format: a percent field takes `60` or `60%` as 0.6."
             },
             {
               "name": "placeholder",
@@ -58379,6 +58541,12 @@
               "optional": true,
               "type": "boolean",
               "description": "Reveal each direct child in turn (60 ms × `--motion-factor` apart) instead of the whole."
+            },
+            {
+              "name": "onEnter",
+              "optional": true,
+              "type": "() => void",
+              "description": "Called once, the first time any part of the element is on screen — the seam for work that should wait until the content is seen (preload an engine, start a query). It does not depend on the animation: it also fires under reduced motion, and shortly after mount for content that is already on screen. Without `IntersectionObserver` it fires on mount."
             }
           ]
         },
@@ -59677,7 +59845,7 @@
               "name": "onTabChange",
               "optional": true,
               "type": "(id: string) => void",
-              "description": "Fires when the visitor picks another tab."
+              "description": "Fires when the active tab changes: the visitor picked one, or the URL hash named one."
             },
             {
               "name": "title",
@@ -59695,7 +59863,7 @@
               "name": "hashKey",
               "optional": true,
               "type": "string",
-              "description": "When set, the active tab is read from and written to `#<hashKey>=<id>` (no history entries)."
+              "description": "When set, the active tab is written to `#<hashKey>=<id>` (no history entries) and follows it, on load and on every later hash change (in-page links, Back and Forward). An empty hash returns to the first-shown tab; an unknown id or an unrelated hash changes nothing."
             },
             {
               "name": "frameClassName",
@@ -59922,7 +60090,7 @@
               "name": "name",
               "optional": true,
               "type": "string",
-              "description": "Name forwarded to the underlying input."
+              "description": "Form field name. Each tag submits as its own entry under this name (`formData.getAll(name)`); text not yet added as a tag is not submitted."
             },
             {
               "name": "inputMode",
@@ -60876,6 +61044,30 @@
           "category": "layout",
           "antiPatterns": []
         },
+        "AssetFrame": {
+          "purpose": "A captioned frame around an asset the host renders: source and revision note, reserved ratio, ready/loading/unavailable/not-permitted.",
+          "category": "display",
+          "relationships": {
+            "contains": [
+              "Skeleton",
+              "StatePanel"
+            ],
+            "pairsWith": [
+              "Image"
+            ]
+          },
+          "stateTokens": {
+            "loading": "Skeleton fills the content box; sr-only role=status",
+            "unavailable": "StatePanel message on bg-surface-muted inside role=status",
+            "not-permitted": "as unavailable, with a lock; source and asOf are withheld"
+          },
+          "antiPatterns": [
+            "Fetching the asset or checking access inside the frame — the host resolves both and passes `state` and `children`.",
+            "`alt` on text, tables or interactive content — it exposes the whole embed as one image; leave it out there.",
+            "A protected asset's title as `caption` — the caption stays visible when the state is `not-permitted`.",
+            "`aspectRatio` on flowing text — the box clips to its ratio; omit it and the text sets the height."
+          ]
+        },
         "Audio": {
           "purpose": "An audio player with its own controls (seek, play, time, scrubber, mute, volume) — voice replies, recordings, clips.",
           "category": "display",
@@ -61627,6 +61819,7 @@
         "AmbientField": "display-ambientfield--docs",
         "AppSidebar": "layout-appsidebar--docs",
         "AspectRatio": "display-aspectratio--docs",
+        "AssetFrame": "display-assetframe--docs",
         "AttributionPanel": "core-attributionpanel--docs",
         "Audio": "display-audio--docs",
         "Avatar": "display-avatar--docs",
