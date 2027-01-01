@@ -33,10 +33,16 @@ changesets it opens or updates **"Release: version packages"**, produced by
    (`apps/home/content/generated/*.json`, `apps/home/public/.well-known/mcp.json`). Without it,
    every merged Version PR left them stale and turned the next CI run red.
 
-The release notes page (`/releases`) needs no step of its own. Its words are optional: a `title:`,
-a short summary and a `## What to do` list in `docs/releases/next.md`. Without them the page shows
-the version number and the notes. `docs/releases/planned.md` holds the hand-picked "Later, without
-a date" list.
+The release notes (the website's `/releases`, Storybook's Release Notes page and the GitHub release)
+need one thing: their words, in `docs/releases/next.md`. `/release` drafts them and asks the
+maintainer once, before the Version PR is merged:
+
+- **What to write** — a `title:`, two or three sentences, and a `## What to do` list for whoever
+  upgrades ([6.4.0](./releases/6.4.0.md) shows the shape). Every claim comes from a waiting note.
+  Say what someone who uses an app or builds one notices, not what the code does.
+- **Nobody wrote any?** The release works all the same; the notes then stand under the version number.
+- **`docs/releases/planned.md`** is the hand-picked "Later, without a date" list. Take out the lines
+  this release finishes.
 
 The website is deployed at a release, when nothing waits, so the page reads "Coming next" online: the
 coming release from the Version PR's branch, the later list from `main`. It looks again at most once
@@ -62,9 +68,12 @@ Merging the Version PR leaves no pending changesets, so the next run publishes:
    (a routine push builds nothing; a partial publish resumes);
 2. **Registry authentication** — fails loudly if `secrets.NPM_TOKEN` is empty, then `npm whoami`;
 3. `pnpm release:publish` = `turbo run build --filter=./packages/* && changeset publish` — `access: public`,
-   provenance via `NPM_CONFIG_PROVENANCE` (best-effort), git tags and a GitHub Release per
-   package (`@elabs-ai/components-<pkg>@<version>`);
-4. `release:agent-kit` + `release:plugin` zips, attached to the `@elabs-ai/components-cli` Release
+   provenance via `NPM_CONFIG_PROVENANCE` (best-effort), and a git tag per package
+   (`@elabs-ai/components-<pkg>@<version>`);
+4. **One GitHub Release** for the version, on the `@elabs-ai/components-cli@<version>` tag, in the
+   words of the release notes (`scripts/github-release.mjs`; `--print` shows the text, and running
+   it again changes nothing). If it fails, the packages and the deploys are unaffected; run it by
+   hand. Then the `release:agent-kit` + `release:plugin` zips are attached to it
    (check the plugin locally first: `claude plugin validate . --strict`);
 5. **`pnpm release:smoke`** — installs every published package **from the registry** in a
    scratch dir, asserts each `exports` entry is in the tarball, runs the published CLI

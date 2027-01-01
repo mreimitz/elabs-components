@@ -24,7 +24,7 @@ Maps while this list stopped at 20 entries — so update both in the same change
 
 1. **Docs** — the customer-facing front section, in reading order (explicit in
    `storySort.order`, NOT alphabetical): **Introduction** (what it is) →
-   **Getting Started** (how to consume) → the agent/MCP detail pages (brand-ui
+   **Release Notes** → **Getting Started** (how to consume) → the agent/MCP detail pages (brand-ui
    MCP Server → Storybook MCP for Agents → AI Output Contract for Agents) →
    Choosing between similar components. **Nothing about ONE component belongs
    here** — reference material for a component sits with that component, where a

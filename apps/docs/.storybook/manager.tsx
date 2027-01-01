@@ -32,7 +32,7 @@ const managerTheme = create({
   base: "dark",
   brandTitle: `<span class="brand-ui-brand">
     <a href="/" target="_self"><img src="./brand-logo.svg" alt="brand-ui" /></a>
-    <a class="brand-ui-version" href="${RELEASE_NOTES_URL}" target="_blank" rel="noopener noreferrer" aria-label="${versionName}" title="${versionName}">${version.text}</a>
+    <a class="brand-ui-version" href="${RELEASE_NOTES_URL}" target="_self" aria-label="${versionName}" title="${versionName}">${version.text}</a>
   </span>`,
   brandUrl: "",
   // The brand lime for the selected/active sidebar item, replacing Storybook's
@@ -129,6 +129,16 @@ const ThemeToolbar = memo(function ThemeToolbar() {
       ) : null}
     </>
   );
+});
+
+// Open the release notes as the sidebar opens any page: a full load would drop the chosen theme.
+addons.register("brand-ui/release-notes", (api) => {
+  document.addEventListener("click", (event) => {
+    const link = (event.target as Element).closest?.(".brand-ui-version");
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    api.navigateUrl(RELEASE_NOTES_URL.replace("./", ""), { plain: true });
+  });
 });
 
 addons.register("brand-ui/theme-toolbar", () => {
