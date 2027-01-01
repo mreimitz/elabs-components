@@ -38,6 +38,7 @@ import {
 } from "../charts/chart-breakpoint";
 import { type ChartFacetScopeValue, useChartConfig } from "../charts/chart-config-context";
 import { useChartValueFormatter } from "../charts/chart-formatters";
+import { parseDateValue } from "../charts/chart-x-value-utils";
 import type { ChartHoverCategory } from "../charts/chart-hover-link";
 import type { AxisDomain } from "../charts/y-axis-scales";
 import {
@@ -170,7 +171,7 @@ function categoryTime(value: unknown): unknown {
   if (typeof value === "string" && value.trim() !== "") {
     const numeric = Number(value);
     if (!Number.isNaN(numeric)) return numeric;
-    const time = Date.parse(value);
+    const time = parseDateValue(value).getTime();
     return Number.isNaN(time) ? value : time;
   }
   return value;

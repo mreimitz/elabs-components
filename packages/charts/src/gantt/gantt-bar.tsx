@@ -49,6 +49,7 @@ import type { ResolvedGap, ResolvedTask } from "./gantt-context";
 import { GANTT_UNIT_MS } from "./gantt";
 import type { GanttFormatDate, GanttLabelPosition, GanttTaskType, GanttTimeUnit } from "./gantt";
 import { applyDragDelta, DRAG_THRESHOLD_PX, snapDeltaMs, type DragMode } from "./gantt-drag";
+import { shiftTime } from "../charts/chart-x-value-utils";
 import { transitionWithDelay } from "../charts/motion-utils";
 import { DEFAULT_CHART_ENTER_TRANSITION } from "../charts/animation";
 import { makeSeriesPattern, seriesPatternId } from "../charts/series-pattern";
@@ -743,7 +744,7 @@ export function GanttBar({
       // Shift+Right → extend end date forward
       e.preventDefault();
       if (onTaskResize) {
-        const newEnd = new Date(task.end.getTime() + unit);
+        const newEnd = new Date(shiftTime(task.end.getTime(), unit));
         onTaskResize(task.id, "end", newEnd);
         setLiveAnnouncement?.(`${taskName} end date extended to ${fmt(newEnd)}`);
       }
@@ -752,7 +753,9 @@ export function GanttBar({
       // pointer-drag path in applyDragDelta)
       e.preventDefault();
       if (onTaskResize) {
-        const newEnd = new Date(Math.max(task.end.getTime() - unit, task.start.getTime() + unit));
+        const newEnd = new Date(
+          Math.max(shiftTime(task.end.getTime(), -unit), shiftTime(task.start.getTime(), unit)),
+        );
         onTaskResize(task.id, "end", newEnd);
         setLiveAnnouncement?.(`${taskName} end date moved to ${fmt(newEnd)}`);
       }
@@ -760,7 +763,7 @@ export function GanttBar({
       // Alt+Left → move start edge earlier (extend task from start)
       e.preventDefault();
       if (onTaskResize) {
-        const newStart = new Date(task.start.getTime() - unit);
+        const newStart = new Date(shiftTime(task.start.getTime(), -unit));
         onTaskResize(task.id, "start", newStart);
         setLiveAnnouncement?.(`${taskName} start date moved to ${fmt(newStart)}`);
       }
@@ -769,7 +772,9 @@ export function GanttBar({
       // ≥ 1 unit, matching the pointer-drag path in applyDragDelta)
       e.preventDefault();
       if (onTaskResize) {
-        const newStart = new Date(Math.min(task.start.getTime() + unit, task.end.getTime() - unit));
+        const newStart = new Date(
+          Math.min(shiftTime(task.start.getTime(), unit), shiftTime(task.end.getTime(), -unit)),
+        );
         onTaskResize(task.id, "start", newStart);
         setLiveAnnouncement?.(`${taskName} start date moved to ${fmt(newStart)}`);
       }
@@ -777,8 +782,8 @@ export function GanttBar({
       // Right → move bar forward
       e.preventDefault();
       if (onTaskMove) {
-        const newStart = new Date(task.start.getTime() + unit);
-        const newEnd = new Date(task.end.getTime() + unit);
+        const newStart = new Date(shiftTime(task.start.getTime(), unit));
+        const newEnd = new Date(shiftTime(task.end.getTime(), unit));
         onTaskMove(task.id, newStart, newEnd);
         setLiveAnnouncement?.(`${taskName} moved to ${fmt(newStart)}–${fmt(newEnd)}`);
       }
@@ -786,8 +791,8 @@ export function GanttBar({
       // Left → move task backward
       e.preventDefault();
       if (onTaskMove) {
-        const newStart = new Date(task.start.getTime() - unit);
-        const newEnd = new Date(task.end.getTime() - unit);
+        const newStart = new Date(shiftTime(task.start.getTime(), -unit));
+        const newEnd = new Date(shiftTime(task.end.getTime(), -unit));
         onTaskMove(task.id, newStart, newEnd);
         setLiveAnnouncement?.(`${taskName} moved to ${fmt(newStart)}–${fmt(newEnd)}`);
       }
