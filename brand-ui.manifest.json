@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T15:07:37.206Z",
+  "generatedAt": "2027-01-01T15:13:02.317Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -2939,7 +2939,7 @@
         "phase": "mvp",
         "source": "builtin",
         "summary": "The frame of the site: the header and footer around every page. One tree per site, stored beside the pages.",
-        "rendering": "client",
+        "rendering": "server",
         "slots": {
           "header": {
             "accepts": [
@@ -3009,7 +3009,7 @@
         "phase": "mvp",
         "source": "@elabs-ai/components-ui",
         "summary": "The top of every page: the site's name and its navigation, which moves into a menu on a phone.",
-        "rendering": "client",
+        "rendering": "server",
         "slots": {},
         "parents": [
           "SiteFrame"
