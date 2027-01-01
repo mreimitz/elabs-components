@@ -1,5 +1,9 @@
 # @elabs-ai/components-cli
 
+## 6.4.0
+
+No changes in this release.
+
 ## 6.3.0
 
 ### Minor Changes
