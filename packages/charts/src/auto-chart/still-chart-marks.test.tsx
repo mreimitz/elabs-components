@@ -47,3 +47,22 @@ describe("highlight in a still chart", () => {
     expect(count(still({ ...spec, highlight: { series: ["a"] } }), dimmed)).toBeGreaterThan(0);
   });
 });
+
+describe("shading to a target in a still chart (#680)", () => {
+  it.each(["line", "area"] as const)("%s draws both sides, one of them hatched", (type) => {
+    const spec = STILL_SPECS[type];
+    const values = spec.data.map((row) => Number(row.a));
+    const target = (Math.min(...values) + Math.max(...values)) / 2;
+    const html = still({
+      ...spec,
+      series: ["a"],
+      fillBetween: [{ series: "a", to: target, label: "Budget" }],
+    });
+    for (const side of ["above", "below"]) {
+      expect(html).toMatch(new RegExp(`data-slot="area-band-${side}"><path[^>]* d="M[^"]+"`));
+    }
+    expect(count(html, /<pattern id="bp-hatch-/g)).toBe(1);
+    expect(html).toContain("Budget");
+    expect(html).not.toMatch(/NaN|Infinity/);
+  });
+});

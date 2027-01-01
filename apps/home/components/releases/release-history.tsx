@@ -13,10 +13,11 @@ import {
 } from "@elabs-ai/components-ui";
 import { ListChecks } from "lucide-react";
 import { releasesCopy as copy, shellCopy } from "../../content/copy";
-import { formatDay, type NoteKind, type Release, type Upcoming } from "../../lib/releases";
+import { formatDay, type NextRelease, type NoteKind, type Release } from "../../lib/releases";
 import { offsiteProps } from "../../lib/offsite";
 import { NoteList } from "./note-list";
-import { InlineText } from "./note-text";
+import { NoteIcons } from "./note-rows";
+import { CODE_STYLE, InlineText } from "./note-text";
 
 const KINDS: NoteKind[] = ["breaking", "new", "improved", "fixed"];
 const LINK = "rounded-sm underline underline-offset-2 hover:text-foreground focus-ring";
@@ -81,7 +82,7 @@ function Todo({ items }: { items: string[] }) {
   );
 }
 
-function Planned({ items }: { items: Upcoming["planned"] }) {
+function Planned({ items }: { items: NextRelease["planned"] }) {
   if (items.length === 0) return null;
   return (
     <div className="flex flex-col gap-2 pt-2">
@@ -111,10 +112,11 @@ function Planned({ items }: { items: Upcoming["planned"] }) {
   );
 }
 
-export function ReleaseHistory({ releases, next }: { releases: Release[]; next: Upcoming }) {
+export function ReleaseHistory({ releases, next }: { releases: Release[]; next: NextRelease }) {
   const latest = releases[0];
   return (
-    <div className="flex flex-col gap-8">
+    <div className={`flex flex-col gap-8 ${CODE_STYLE}`}>
+      <NoteIcons />
       <TimelineRoot
         aria-label={copy.listLabel}
         variant="plain"
@@ -143,9 +145,8 @@ export function ReleaseHistory({ releases, next }: { releases: Release[]; next: 
                 }
                 summary={next.summary}
               >
-                {next.version
-                  ? copy.waiting(next.notes.length, next.version)
-                  : copy.nothingWaiting(latest?.version ?? "")}
+                {next.version ? copy.waiting(next.notes.length, next.version) : copy.nothingWaiting}{" "}
+                <time dateTime={next.asOf}>{copy.asOf(formatDay(next.asOf))}</time>
               </Head>
               <Todo items={next.todo} />
               <NoteList notes={next.notes} first={6} />

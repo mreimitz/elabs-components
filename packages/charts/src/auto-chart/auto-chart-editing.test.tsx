@@ -12,12 +12,22 @@ vi.mock("../charts/chart-parent-size", () => {
     }) => React.createElement("div", null, children({ width: 900, height: 400 })),
   };
 });
+const MEASURED_BOX = { width: 900, height: 400 };
+vi.mock("../charts/layout-size", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useLayoutMeasure: () => [() => undefined, MEASURED_BOX],
+}));
 
 import { AutoChart } from "./auto-chart";
 import type { ChartSpec } from "./chart-spec";
 
 afterEach(cleanup);
 beforeAll(() => {
+  globalThis.IntersectionObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof IntersectionObserver;
   Object.defineProperty(SVGElement.prototype, "getTotalLength", {
     configurable: true,
     value: () => 100,
@@ -61,6 +71,68 @@ describe("AutoChart editing callbacks", () => {
     render(<AutoChart onPartSelect={onPartSelect} spec={spec} />);
     fireEvent.click(screen.getByRole("button", { name: /select chart title/i }));
     expect(onPartSelect).toHaveBeenCalledWith({ kind: "title" });
+  });
+
+  it("a faceted spec: parts name their panel, the shared legend none, and one note moves in all", () => {
+    const onAnnotationChange = vi.fn();
+    const onPartSelect = vi.fn();
+    const data = ["North", "South"].flatMap((region) =>
+      (SPEC.data ?? []).map((row) => ({ ...row, region })),
+    );
+    render(
+      <AutoChart
+        onAnnotationChange={onAnnotationChange}
+        onPartSelect={onPartSelect}
+        spec={{ ...SPEC, data, facet: { by: "region" } }}
+      />,
+    );
+    const south = screen.getAllByRole("button", { name: /select series b/i })[1] as HTMLElement;
+    fireEvent.click(south);
+    expect(onPartSelect).toHaveBeenLastCalledWith({ kind: "series", key: "b", panel: "South" });
+    fireEvent.click(screen.getByRole("button", { name: /^b$/i }));
+    expect(onPartSelect).toHaveBeenLastCalledWith({ kind: "legend-item", key: "b" });
+    const notes = () => screen.getAllByRole("button", { name: /move annotation: launch/i });
+    expect(notes()).toHaveLength(2);
+    const before = notes().map((note) => note.style.left);
+    fireEvent.keyDown(notes()[1] as HTMLElement, { key: "ArrowRight" });
+    for (const [index, note] of notes().entries()) expect(note.style.left).not.toBe(before[index]);
+    fireEvent.keyDown(notes()[1] as HTMLElement, { key: "Enter" });
+    expect(onAnnotationChange.mock.calls).toEqual([["launch", { x: "2024-01-03" }]]);
+  });
+
+  const ab = [{ key: "a" }, { key: "b" }];
+  it.each<[string, Partial<ChartSpec>, string[]]>([
+    ["parallel", { type: "parallel", x: "name", series: [...ab, { key: "c" }] }, []],
+    ["heatmap", { type: "heatmap", x: "name", group: "date", series: [{ key: "a" }] }, []],
+    ["calendar", { type: "calendar", series: [{ key: "a" }] }, []],
+    ["unit", { type: "unit", x: "name", series: [{ key: "a" }] }, []],
+    ["histogram", { type: "histogram", x: "name", series: [{ key: "a" }] }, []],
+    ["box", { type: "box", x: "name", series: [{ key: "a" }] }, []],
+    ["strip", { type: "strip", x: "name", series: [{ key: "a" }] }, ["a"]],
+    ["bump", { type: "bump", x: "date", series: [{ key: "a" }] }, ["Row 0", "Row 1"]],
+  ])("%s reports its title and no more than the series of its marks", (type, kind, keys) => {
+    const onPartSelect = vi.fn();
+    const onDatapointClick = vi.fn();
+    const data = SPEC.data?.map((row, i) => ({ ...row, c: i, name: `Row ${i % 2}` }));
+    const { container } = render(
+      <AutoChart
+        onDatapointClick={onDatapointClick}
+        onPartSelect={onPartSelect}
+        spec={{ ...SPEC, annotations: undefined, data, ...kind }}
+      />,
+    );
+    for (const el of container.querySelectorAll("button, svg *")) fireEvent.click(el);
+    const parts = new Set(onPartSelect.mock.calls.map(([part]) => JSON.stringify(part)));
+    expect(parts).toEqual(
+      new Set(
+        [{ kind: "title" }, ...keys.map((key) => ({ kind: "series", key }))].map((part) =>
+          JSON.stringify(part),
+        ),
+      ),
+    );
+    // A mark that is not a part keeps its datapoint click.
+    if (["parallel", "heatmap", "calendar", "unit"].includes(type))
+      expect(onDatapointClick).toHaveBeenCalled();
   });
 
   it.each([

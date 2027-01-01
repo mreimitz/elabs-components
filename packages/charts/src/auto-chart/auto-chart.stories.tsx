@@ -1,7 +1,8 @@
 "use client";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, fn, waitFor, within } from "storybook/test";
+import { ChartConfigProvider } from "../charts/chart-config-context";
 import { measureTitleVsTopTick } from "../charts/axis-title.story-measure";
 import { AutoChart } from "./auto-chart";
 import type {
@@ -1134,8 +1135,69 @@ export const DualAxisSpecWithoutLine: Story = {
   },
 };
 
+// Locale — #676
+const localeSpec: ChartSpec = {
+  type: "line",
+  data: [
+    { date: "2024-01-01", revenue: 1234.5 },
+    { date: "2024-03-01", revenue: 1875.25 },
+    { date: "2024-05-01", revenue: 1650.75 },
+    { date: "2024-07-01", revenue: 2310.5 },
+    { date: "2024-10-01", revenue: 2788.25 },
+    { date: "2024-12-01", revenue: 3120.75 },
+  ],
+  x: "date",
+  series: [{ key: "revenue", label: "Revenue" }],
+  valueFormat: "number",
+  dateFormat: "month",
+};
+
 /**
- * `type: "choropleth"`: the rows join the bundled US-states map on their
+ * `spec.locale` sets the locale of ONE chart: the same rows read `Mai 24` and `2.000` on
+ * the left, `May 24` and `2,000` on the right, whatever the app around them uses. The third chart
+ * passes `Intl.DateTimeFormat` options as `dateFormat`, so the locale also decides the
+ * order of day, month and year.
+ */
+export const LocalePerChart: Story = {
+  args: { spec: localeSpec },
+  render: () => (
+    <div className="grid gap-8 lg:grid-cols-2">
+      <div data-testid="german">
+        <AutoChart
+          plotHeight={220}
+          spec={{ ...localeSpec, title: "Umsatz (de-DE)", locale: "de-DE" }}
+        />
+      </div>
+      <div data-testid="english">
+        <AutoChart
+          plotHeight={220}
+          spec={{ ...localeSpec, title: "Revenue (en-US)", locale: "en-US" }}
+        />
+      </div>
+      <div data-testid="options">
+        <AutoChart
+          plotHeight={220}
+          spec={{
+            ...localeSpec,
+            title: "Umsatz, volles Datum (de-DE)",
+            locale: "de-DE",
+            dateFormat: { day: "2-digit", month: "2-digit", year: "2-digit" },
+          }}
+        />
+      </div>
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    await waitFor(() => expect(canvas.getByTestId("german")).toHaveTextContent("2.000"));
+    await expect(canvas.getByTestId("german")).not.toHaveTextContent("2,000");
+    await expect(canvas.getByTestId("english")).toHaveTextContent("2,000");
+    await expect(canvas.getByTestId("options").textContent).toMatch(/\d\d\.\d\d\.24/);
+  },
+};
+
+/**
+ * `type: "choropleth"`: the rows join the bundled US-states map, a schematic one (a square
+ * per state, not its borders), on their
  * postal code, and a stepped quantile scale gives every class the same number
  * of states. The map is fetched only when a spec names one, so a bar-chart
  * spec never pays for it. At the narrow tier the colour key moves below the
@@ -1145,7 +1207,7 @@ export const ChoroplethSpec: Story = {
   args: {
     spec: {
       type: "choropleth",
-      geo: "us-states",
+      geo: "us-states-schematic",
       match: { row: "state", feature: "id" },
       data: choroplethSpecData,
       x: "state",
@@ -1186,6 +1248,72 @@ export const ChoroplethSpec: Story = {
         canvasElement.querySelectorAll('[data-slot="choropleth-place-label"]').length,
       ).toBeGreaterThan(0);
     }
+  },
+};
+
+// Region sets — #682: a real cut-out of the bundled world map, keyed by the two-letter
+// country code the way an app would key its own file.
+const ALPINE_CODES: Record<string, string> = {
+  "040": "AT",
+  "276": "DE",
+  "380": "IT",
+  "705": "SI",
+  "756": "CH",
+};
+const loadAlpineCountries = () =>
+  import("../charts/choropleth/world-fixture").then(({ worldFeatureCollection }) => ({
+    type: "FeatureCollection",
+    features: worldFeatureCollection()
+      .features.filter((feature) => String(feature.id) in ALPINE_CODES)
+      .map((feature) => ({
+        ...feature,
+        properties: { iso: ALPINE_CODES[String(feature.id)], name: feature.properties?.name },
+      })),
+  }));
+
+const registeredSetSpec: ChartSpec = {
+  type: "choropleth",
+  geo: "alpine-countries",
+  data: [
+    { country: "AT", nights: 114 },
+    { country: "CH", nights: 42 },
+    { country: "DE", nights: 436 },
+    { country: "IT", nights: 447 },
+    { country: "SLO", nights: 16 },
+  ],
+  x: "country",
+  series: [{ key: "nights", label: "Overnight stays (millions)" }],
+  scale: { type: "stepped", method: "quantile", steps: 2 },
+  title: "Overnight stays by country",
+  description: "Illustrative figures for four Alpine countries; Slovenia has no matching row.",
+};
+
+/**
+ * A region set the app registers by name: `ChartConfigProvider value={{ geo: { "alpine-countries":
+ * { load, key: "iso" } } }}`. The spec stays small, and its rows match on the set's own `key`.
+ * The map is framed on the countries that have data.
+ * One row says `SLO` where the map says `SI`, so `onUnmatchedRows` reports it and Slovenia
+ * keeps the no-data fill.
+ */
+export const ChoroplethRegisteredSet: Story = {
+  args: { spec: registeredSetSpec, plotHeight: 320, onUnmatchedRows: fn() },
+  render: (args) => (
+    <ChartConfigProvider
+      value={{ geo: { "alpine-countries": { load: loadAlpineCountries, key: "iso" } } }}
+    >
+      <AutoChart {...args} />
+    </ChartConfigProvider>
+  ),
+  play: async ({ args, canvasElement }) => {
+    await waitFor(
+      () => expect(canvasElement.querySelectorAll(".choropleth-features path")).toHaveLength(5),
+      { timeout: 10_000 },
+    );
+    await waitFor(() =>
+      expect(args.onUnmatchedRows).toHaveBeenCalledWith(
+        expect.objectContaining({ values: ["SLO"], row: "country", feature: "iso" }),
+      ),
+    );
   },
 };
 
@@ -1450,6 +1578,366 @@ export const BarHatchedPlan: Story = {
   play: async ({ canvasElement }) => {
     await waitFor(() =>
       expect(canvasElement.querySelectorAll('pattern[id^="bp-hatch-"]')).toHaveLength(1),
+    );
+  },
+};
+
+// Waterfall, heatmap and facet options — #679
+
+const cashBridge = [
+  { item: "Opening", amount: 120, role: "total" },
+  { item: "Sales", amount: 48, role: "step" },
+  { item: "Wages", amount: -36, role: "step" },
+  { item: "Rent", amount: -14, role: "step" },
+  { item: "Closing", amount: 118, role: "total" },
+];
+
+/** `kindKey` marks the totals, whatever they are called; `highlight` sets one step apart. */
+export const WaterfallTotalsByColumn: Story = {
+  args: {
+    spec: {
+      type: "waterfall",
+      title: "Wages took most of what sales brought in",
+      description: "Cash from 120 to 118 thousand euros. Sales add 48, wages take 36, rent 14.",
+      x: "item",
+      series: ["amount"],
+      data: cashBridge,
+      kindKey: "role",
+      highlight: { categories: ["Wages"] },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-slot="waterfall-chart-context"]')).toHaveLength(
+        4,
+      ),
+    );
+  },
+};
+
+/** One dumbbell row set apart: the other rows dim, their names stay readable. */
+export const DumbbellHighlight: Story = {
+  args: {
+    spec: {
+      type: "dumbbell",
+      title: "Only the South shrank",
+      description: "Revenue per region before and after. South falls from 18 to 12.",
+      x: "region",
+      series: [
+        { key: "before", label: "2025" },
+        { key: "after", label: "2026" },
+      ],
+      data: [
+        { region: "North", before: 40, after: 52 },
+        { region: "South", before: 18, after: 12 },
+        { region: "West", before: 33, after: 41 },
+        { region: "East", before: 27, after: 30 },
+      ],
+      highlight: { categories: ["South"] },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-slot="dumbbell-chart-context"]')).toHaveLength(
+        3,
+      ),
+    );
+  },
+};
+
+const visitsByHour = ["Mon", "Tue", "Wed", "Thu", "Fri"].flatMap((day, d) =>
+  ["08", "10", "12", "14", "16", "18"].map((hour, h) => ({
+    day,
+    hour,
+    visits: 20 + ((d * 7 + h * 11) % 23) + (day === "Thu" && hour === "12" ? 40 : 0),
+  })),
+);
+
+/** `rows` and `categories` together outline the cell where they cross. */
+export const HeatmapHighlight: Story = {
+  args: {
+    spec: {
+      type: "heatmap",
+      title: "Thursday noon is the rush",
+      description: "Visits per weekday and hour. Thursday at 12 is highest.",
+      x: "hour",
+      y2: "day",
+      series: ["visits"],
+      data: visitsByHour,
+      highlight: { rows: ["Thu"], categories: ["12"] },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot="heatmap-cell-highlight"] rect'),
+      ).toHaveLength(1),
+    );
+  },
+};
+
+const quarterlyByRegion = ["North", "South", "West"].flatMap((region, r) =>
+  ["Q1", "Q2", "Q3", "Q4"].map((quarter, q) => ({
+    region,
+    quarter,
+    revenue: 30 + r * 6 + (region === "West" ? q * 9 : (q % 2) * 4),
+  })),
+);
+
+/** `highlight.panels` sets one facet panel apart from the others. */
+export const FacetPanelHighlight: Story = {
+  args: {
+    spec: {
+      type: "bar",
+      title: "Only the West grew every quarter",
+      description: "Revenue per quarter in three regions. West rises from 42 to 69.",
+      x: "quarter",
+      series: [{ key: "revenue", label: "Revenue" }],
+      data: quarterlyByRegion,
+      facet: { by: "region" },
+      highlight: { panels: ["West"] },
+    } satisfies ChartSpec,
+  },
+  play: async ({ canvasElement }) => {
+    // The dimmed bars stand once the entrance has finished.
+    await waitFor(
+      () => expect(canvasElement.querySelectorAll('rect[opacity="0.35"]')).toHaveLength(8),
+      { timeout: 5000 },
+    );
+  },
+};
+
+const chipPrices = [
+  { chip: "DRAM", values: [2.1, 2.6, 3.4, 5.9] },
+  { chip: "NAND", values: [38, 41, 44, 52] },
+  { chip: "HDD", values: [310, 305, 298, 281] },
+  { chip: "SRAM", values: [0.42, 0.43, 0.46, 0.5] },
+].flatMap(({ chip, values }) =>
+  values.map((price, i) => ({ chip, month: `2024-0${i * 2 + 1}-01`, price })),
+);
+
+/** The change of each panel in its title, largest first; the SRAM panel is left out on a phone. */
+export const FacetTitleAndVisibility: Story = {
+  args: {
+    spec: {
+      type: "line",
+      title: "Memory got dearer, disks did not",
+      description:
+        "Prices of four kinds of memory from January to July 2024, each on its own scale.",
+      x: "month",
+      xType: "time",
+      series: [{ key: "price", label: "Price" }],
+      data: chipPrices,
+      axes: { y: { position: "right" } },
+      facet: {
+        by: "chip",
+        columns: { base: 2, narrow: 1 },
+        scales: { y: "independent", rangeRounding: true },
+        sort: "deltaPercent",
+        panelTitle: { value: "deltaPercent" },
+        showAt: { SRAM: { base: true, narrow: false } },
+      },
+    } satisfies ChartSpec,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('[data-slot="chart-multiples-panel-value"]')?.textContent,
+      ).toBe("+181%"),
+    );
+  },
+};
+
+/** A dumbbell per year, on one shared scale and under one legend. */
+export const FacetDumbbell: Story = {
+  args: {
+    spec: {
+      type: "dumbbell",
+      title: "The pay gap closed in Sales, not in Legal",
+      description: "Hourly pay of women and men in two teams, in 2022 and 2024.",
+      x: "team",
+      series: [
+        { key: "women", label: "Women" },
+        { key: "men", label: "Men" },
+      ],
+      data: [
+        { team: "Sales", year: "2022", women: 38, men: 47 },
+        { team: "Legal", year: "2022", women: 61, men: 70 },
+        { team: "Sales", year: "2024", women: 49, men: 50 },
+        { team: "Legal", year: "2024", women: 64, men: 75 },
+      ],
+      facet: { by: "year" },
+    } satisfies ChartSpec,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-slot="dumbbell-chart"]')).toHaveLength(2),
+    );
+  },
+};
+
+/** `stepTones` paints the steps in theme roles: a negative tone is hatched too, never hue alone. */
+export const WaterfallStepOptions: Story = {
+  args: {
+    spec: {
+      type: "waterfall",
+      title: "Cash barely moved this month",
+      description: "Cash from 120 to 118 thousand euros, with each step as a share of the total.",
+      x: "item",
+      series: ["amount"],
+      data: cashBridge,
+      kindKey: "role",
+      stepTones: { increase: "positive", decrease: "negative" },
+      start: { label: "1 January" },
+      end: { label: "31 January" },
+      connectors: "thick",
+      labels: { steps: { totals: "all", differences: "percent" } },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot="waterfall-chart-step"][stroke]'),
+      ).toHaveLength(2),
+    );
+  },
+};
+
+/** `callouts` ties a short note to the step that explains the result, by its name in the data. */
+export const WaterfallCallouts: Story = {
+  args: {
+    spec: {
+      type: "waterfall",
+      title: "Sales paid for the month",
+      description: "Cash from 120 to 118 thousand euros. Sales brought in 48.",
+      x: "item",
+      series: ["amount"],
+      data: cashBridge,
+      kindKey: "role",
+      callouts: [{ label: "Sales", note: "The main driver" }],
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('[data-slot="waterfall-chart-callout-note"]'),
+      ).toHaveTextContent("The main driver"),
+    );
+    await expect(
+      within(canvasElement).getByRole("figure", { name: "Sales paid for the month" }),
+    ).toHaveAccessibleDescription(
+      "Cash from 120 to 118 thousand euros. Sales brought in 48. Sales: The main driver",
+    );
+  },
+};
+
+/** `xOrder` / `yOrder` put the grid in its own order; `labels.values` prints every cell. */
+export const HeatmapOrderAndValues: Story = {
+  args: {
+    spec: {
+      type: "heatmap",
+      title: "Visits per weekday, latest hour first",
+      description: "Visits per weekday and hour, with every value printed.",
+      x: "hour",
+      y2: "day",
+      series: ["visits"],
+      data: visitsByHour,
+      xOrder: ["18", "16", "14", "12", "10", "08"],
+      yOrder: ["Fri", "Thu", "Wed", "Tue", "Mon"],
+      labels: { values: { placement: "all" } },
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+};
+
+const salesAgainstPlan = [
+  { month: "2026-01-01", sales: 82, plan: 90 },
+  { month: "2026-02-01", sales: 95, plan: 94 },
+  { month: "2026-03-01", sales: 121, plan: 98 },
+  { month: "2026-04-01", sales: 108, plan: 104 },
+  { month: "2026-05-01", sales: 91, plan: 108 },
+  { month: "2026-06-01", sales: 97, plan: 112 },
+  { month: "2026-07-01", sales: 126, plan: 116 },
+];
+
+/** `fillBetween` shades a line against a fixed value; `label` names it on the plot. */
+export const FillBetweenTarget: Story = {
+  args: {
+    spec: {
+      type: "line",
+      title: "Sales fell below budget in spring",
+      description: "Sales per month in thousand euros, January to July 2026.",
+      x: "month",
+      series: [{ key: "sales", label: "Sales" }],
+      data: salesAgainstPlan,
+      fillBetween: [{ series: "sales", to: 100, label: "Budget" }],
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot^="area-band-"] > path.visx-area'),
+      ).toHaveLength(2),
+    );
+    await expect(
+      canvasElement.querySelector('[data-slot="chart-reference-line"]')?.textContent,
+    ).toBe("Budget");
+  },
+};
+
+/** `to: { series }` shades between two lines, in tones that carry no judgement. */
+export const FillBetweenSeries: Story = {
+  args: {
+    spec: {
+      type: "line",
+      title: "Sales against plan",
+      description: "Sales and plan per month in thousand euros, January to July 2026.",
+      x: "month",
+      series: [
+        { key: "sales", label: "Sales" },
+        { key: "plan", label: "Plan" },
+      ],
+      data: salesAgainstPlan,
+      fillBetween: [
+        { series: "sales", to: { series: "plan" }, above: "series-6", below: "series-8" },
+      ],
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot^="area-band-"] > path.visx-area'),
+      ).toHaveLength(2),
+    );
+  },
+};
+
+/** On an area chart the shading takes the place of the wash; below zero is the loss. */
+export const FillBetweenArea: Story = {
+  args: {
+    spec: {
+      type: "area",
+      title: "Cash flow turned negative twice",
+      description: "Net cash flow per month in thousand euros, January to July 2026.",
+      x: "month",
+      series: [{ key: "net", label: "Net cash flow" }],
+      data: salesAgainstPlan.map(({ month, sales }) => ({ month, net: sales - 100 })),
+      fillBetween: [{ series: "net", to: 0, label: "Break-even" }],
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot^="area-band-"] > path.visx-area'),
+      ).toHaveLength(2),
     );
   },
 };

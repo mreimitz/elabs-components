@@ -21,7 +21,9 @@ vi.mock("../layout-size", async (importOriginal) => ({
   useLayoutMeasure: () => [() => undefined, MEASURED_BOX],
 }));
 
+import { ChartMultiples } from "../../multiples/chart-multiples";
 import { ChartFrame } from "../../chart-frame/chart-frame";
+import { AreaBand } from "../area-band";
 import { Bar } from "../bar";
 import { BarChart } from "../bar-chart";
 import { BarValueAxis } from "../bar-value-axis";
@@ -901,6 +903,97 @@ describe("onPartSelect", () => {
     const axes = screen.getAllByRole("button", { name: /select x axis/i });
     fireEvent.click(axes[axes.length - 1] as HTMLElement);
     expect(onPartSelect).toHaveBeenLastCalledWith({ kind: "axis", key: "x" });
+  });
+
+  it("shading is not a part: a click on it is a plot click", async () => {
+    const onPartSelect = vi.fn();
+    const onDatapointClick = vi.fn();
+    const { container } = render(
+      <LineChart
+        animationDuration={0}
+        data={DAYS.map((day) => ({ ...day, plan: 0 }))}
+        onDatapointClick={onDatapointClick}
+        onPartSelect={onPartSelect}
+      >
+        <AreaBand highKey="sales" lowKey="plan" />
+        <Line dataKey="sales" />
+        <Line dataKey="plan" />
+      </LineChart>,
+    );
+    const band = await waitFor(() => {
+      const path = container.querySelector('[data-slot="area-band"] path');
+      expect(path).not.toBeNull();
+      return path as Element;
+    });
+    const mark = (id: string) => {
+      const el = container.querySelector<HTMLElement>(`[data-target-id="${id}"]`) as HTMLElement;
+      const { left, top } = box(el);
+      return {
+        clientX: left + Number.parseFloat(el.style.width) / 2,
+        clientY: top + Number.parseFloat(el.style.height) / 2,
+      };
+    };
+    const high = mark("sales:5");
+    const low = mark("plan:5");
+    await waitFor(() => {
+      fireEvent.click(band, high);
+      expect(onPartSelect).toHaveBeenCalledWith({ kind: "series", key: "sales" });
+    });
+    fireEvent.click(band, low);
+    expect(onPartSelect).toHaveBeenLastCalledWith({ kind: "series", key: "plan" });
+    expect(onDatapointClick).not.toHaveBeenCalled();
+    onPartSelect.mockClear();
+    fireEvent.click(band, { clientX: high.clientX, clientY: (high.clientY + low.clientY) / 2 });
+    expect(onPartSelect).not.toHaveBeenCalled();
+    expect(onDatapointClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("a waterfall callout is not a part: no button, and a click on it reports nothing", () => {
+    const onPartSelect = vi.fn();
+    const { container } = render(
+      <WaterfallChart
+        callouts={[{ label: "Won", note: "The main driver" }]}
+        data={[
+          { label: "Start", value: 40 },
+          { label: "Won", value: 20 },
+        ]}
+        onAnnotationChange={vi.fn()}
+        onPartSelect={onPartSelect}
+      />,
+    );
+    const note = container.querySelector('[data-slot="waterfall-chart-callout-note"]') as Element;
+    fireEvent.click(note);
+    expect(onPartSelect).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /annotation|driver/i })).toBeNull();
+  });
+
+  it("small multiples: a part names the panel it was selected in", () => {
+    const onPartSelect = vi.fn();
+    render(
+      <ChartMultiples
+        by="region"
+        data={["North", "South"].flatMap((region) => DAYS.map((day) => ({ ...day, region })))}
+        dataKeys={["sales"]}
+        scales={{ y: "independent" }}
+        xDataKey="date"
+      >
+        {(panel) => (
+          <LineChart animationDuration={0} data={panel.data} onPartSelect={onPartSelect}>
+            <Line dataKey="sales" />
+            <YAxis />
+          </LineChart>
+        )}
+      </ChartMultiples>,
+    );
+    for (const button of screen.getAllByRole("button", { name: /select (y axis|series sales)/i }))
+      fireEvent.click(button);
+    const parts = onPartSelect.mock.calls.map(([part]) => `${part.panel} ${part.kind} ${part.key}`);
+    expect(parts.sort()).toEqual([
+      "North axis y",
+      "North series sales",
+      "South axis y",
+      "South series sales",
+    ]);
   });
 
   it("ChartFrame reports its title, and draws the same title without the callback", () => {

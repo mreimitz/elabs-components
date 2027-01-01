@@ -78,6 +78,9 @@ import {
   type ConformanceState,
 } from "../conformance-overlay/conformance-state";
 
+import { DIFF_STATE_ENCODING, type DiffReading } from "../process-compare/diff-state";
+import { DiffGlyph } from "../process-compare/diff-legend";
+
 /**
  * Local override for the ghost frame: retargets `--border` (what `FlowNode`'s own
  * `border-border` utility resolves through) to the stronger rung, and `--flow-node` (what
@@ -191,15 +194,33 @@ const CONFORMANCE_FRAME_CLASS: Record<ConformanceState, string> = {
   modelOnly: "[&_[data-slot=flow-node]]:border-dashed",
 };
 
-function frameStyle(
-  isDimmed: boolean,
-  conformance: ConformanceState | undefined,
-): CSSProperties | undefined {
-  if (!conformance) return isDimmed ? GHOST_FRAME_STYLE : undefined;
-  return {
-    ...(isDimmed ? GHOST_FRAME_STYLE : {}),
-    "--border": CONFORMANCE_STATE_ENCODING[conformance].colorVar,
-  } as CSSProperties;
+/** The same frame under a comparison (RM-064). See `diff-state.ts` for the encoding. */
+const DIFF_FRAME_CLASS: Record<DiffReading["state"], string> = {
+  common: "[&_[data-slot=flow-node]]:border-solid",
+  aOnly: "[&_[data-slot=flow-node]]:border-dashed",
+  bOnly: "[&_[data-slot=flow-node]]:border-dotted",
+};
+
+function frameStyle(isDimmed: boolean, colorVar: string | undefined): CSSProperties | undefined {
+  if (!colorVar) return isDimmed ? GHOST_FRAME_STYLE : undefined;
+  return { ...(isDimmed ? GHOST_FRAME_STYLE : {}), "--border": colorVar } as CSSProperties;
+}
+
+/** The comparison glyph, in the corner the conformance glyph uses; the two never meet. */
+function DiffMarker({ state }: { state: DiffReading["state"] }) {
+  const { glyph, outline } = DIFF_STATE_ENCODING[state];
+  return (
+    <span
+      aria-hidden="true"
+      data-slot="process-activity-node-diff"
+      data-diff-state={state}
+      data-glyph={glyph}
+      data-outline={outline}
+      className="absolute -start-2 -top-2 z-10 flex size-5 items-center justify-center rounded-full bg-flow-node shadow-xs"
+    >
+      <DiffGlyph state={state} className="size-3" />
+    </span>
+  );
 }
 
 /**
@@ -246,14 +267,16 @@ export function ProcessActivityNode(props: NodeProps<ProcessMapNode>) {
   const isDimmed = data.selectionState === "excluded";
 
   const percent = Math.round(Math.min(1, Math.max(0, data.saturation)) * 100);
+  // A comparison prints what changed, or which side owns an activity the other lacks.
+  const diffText = data.diff
+    ? (data.diff.changeText ?? (data.diff.state === "common" ? undefined : data.diff.word))
+    : undefined;
 
   const flowData = useMemo<FlowNodeData>(
     () => ({
       title: data.title,
       kind: data.metricLabel,
-      subtitle: data.secondaryLabel
-        ? `${data.primaryLabel} · ${data.secondaryLabel}`
-        : data.primaryLabel,
+      subtitle: [data.primaryLabel, data.secondaryLabel, diffText].filter(Boolean).join(" · "),
       icon: RoleIcon ? <RoleIcon aria-hidden="true" /> : undefined,
       // `tone` is a COLOUR axis in FlowNode. The process map never uses it to carry a
       // metric — the fill would then be the only channel — so it stays neutral and the
@@ -289,6 +312,7 @@ export function ProcessActivityNode(props: NodeProps<ProcessMapNode>) {
       data.metricLabel,
       data.primaryLabel,
       data.secondaryLabel,
+      diffText,
       data.saturation,
       data.accent,
       data.objectTypes,
@@ -305,6 +329,7 @@ export function ProcessActivityNode(props: NodeProps<ProcessMapNode>) {
       data-role={activityRole(data).toLowerCase()}
       data-hover={isHovered ? "true" : undefined}
       data-conformance={data.conformance}
+      data-diff-state={data.diff?.state}
       // `relative` positions the rework badge — and, because the meter now lives INSIDE
       // the card (`FlowNode`'s `footer` slot), this wrapper is exactly as tall as the
       // card. That equality is load-bearing, not cosmetic: React Flow lays every
@@ -325,11 +350,23 @@ export function ProcessActivityNode(props: NodeProps<ProcessMapNode>) {
         </Badge>
       ) : null}
       {data.conformance ? <ConformanceMarker state={data.conformance} /> : null}
+      {data.diff ? <DiffMarker state={data.diff.state} /> : null}
 
       <div
         data-slot="process-activity-node-frame"
-        className={data.conformance ? CONFORMANCE_FRAME_CLASS[data.conformance] : undefined}
-        style={frameStyle(isDimmed, data.conformance)}
+        className={
+          data.diff
+            ? DIFF_FRAME_CLASS[data.diff.state]
+            : data.conformance
+              ? CONFORMANCE_FRAME_CLASS[data.conformance]
+              : undefined
+        }
+        style={frameStyle(
+          isDimmed,
+          data.diff
+            ? DIFF_STATE_ENCODING[data.diff.state].colorVar
+            : data.conformance && CONFORMANCE_STATE_ENCODING[data.conformance].colorVar,
+        )}
       >
         <FlowNode {...props} type="brand" data={flowData} />
       </div>

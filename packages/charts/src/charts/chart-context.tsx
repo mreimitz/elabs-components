@@ -314,13 +314,17 @@ export interface ResolveColorByOptions {
    * domain widens by one, so the key is never empty.
    */
   degenerateDomain?: "empty" | "unit";
+  /** Prints a bucket boundary in the key. Default: whole numbers bare, the rest to one decimal. */
+  formatBoundary?: (value: number) => string;
 }
 
 /**
  * `BarChart colorBy`'s choices (RM-113): a diverging key centred on zero,
  * steps clamped to the ramp, and a key that never comes back empty.
  */
-export const BAR_COLOR_BY_OPTIONS: Readonly<Required<ResolveColorByOptions>> = {
+export const BAR_COLOR_BY_OPTIONS: Readonly<
+  Required<Omit<ResolveColorByOptions, "formatBoundary">>
+> = {
   divergingDomain: "symmetric",
   steps: "clamped",
   degenerateDomain: "unit",
@@ -384,6 +388,7 @@ export function resolveColorBy(
     divergingDomain = "extent",
     steps: stepsMode = "as-given",
     degenerateDomain = "empty",
+    formatBoundary = formatColorByBoundary,
   } = options;
   const requestedSteps = colorBy.steps ?? DEFAULT_COLOR_BY_STEPS;
   const steps =
@@ -424,7 +429,7 @@ export function resolveColorBy(
     },
     items,
     legend: items.map((item) => ({
-      label: `${formatColorByBoundary(item.from)}–${formatColorByBoundary(item.to)}`,
+      label: `${formatBoundary(item.from)}–${formatBoundary(item.to)}`,
       color: item.color,
     })),
   };

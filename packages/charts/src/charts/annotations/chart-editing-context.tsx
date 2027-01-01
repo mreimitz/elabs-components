@@ -20,22 +20,27 @@ import {
   useRef,
   useState,
 } from "react";
-import { useChartInteractionPolicy } from "../chart-config-context";
+import { useChartFacetScope, useChartInteractionPolicy } from "../chart-config-context";
 import { useStaticChartPreview } from "../static-chart-preview-context";
 import type { AnnotationPosition, ChartAnnotation } from "./annotation-types";
 
-/** A selectable part of a chart, as `onPartSelect` reports it. Serialisable. */
-export type ChartPart =
+/**
+ * A selectable part of a chart, as `onPartSelect` reports it. Serialisable. `panel` is the key
+ * of the `ChartMultiples` panel it was selected in; unset outside small multiples, and for the
+ * title and the legend that all panels share.
+ */
+export type ChartPart = { panel?: string } &
   /** An axis as DRAWN: on a horizontal bar chart `x` is the value axis. `y2` is a second value axis. */
-  | { kind: "axis"; key: "x" | "y" | "y2" }
-  /** A series' marks. `key` is its `dataKey`. */
-  | { kind: "series"; key: string }
-  /** A legend entry. `key` is the entry's own key, usually the series' `dataKey`. */
-  | { kind: "legend-item"; key: string }
-  /** An annotation. `key` is its `id`; an annotation without one is never reported. */
-  | { kind: "annotation"; key: string }
-  /** The chart title (`ChartFrame`, `AutoChart`). */
-  | { kind: "title" };
+  (| { kind: "axis"; key: "x" | "y" | "y2" }
+    /** A series' marks. `key` is its `dataKey`. */
+    | { kind: "series"; key: string }
+    /** A legend entry. `key` is the entry's own key, usually the series' `dataKey`. */
+    | { kind: "legend-item"; key: string }
+    /** An annotation. `key` is its `id`; an annotation without one is never reported. */
+    | { kind: "annotation"; key: string }
+    /** The chart title (`ChartFrame`, `AutoChart`). */
+    | { kind: "title" }
+  );
 
 /** Called once when an annotation is dropped somewhere new. */
 export type AnnotationChangeHandler = (id: string, position: AnnotationPosition) => void;
@@ -51,13 +56,16 @@ export interface ChartEditingProps {
    * (keyboard), with the new position in data units and in the annotation's
    * declared shape: `{ ...annotation, ...position }` is the moved annotation.
    * The chart is controlled: write the position back into `annotations`, or the
-   * annotation returns to where it was. A range moves as a whole.
+   * annotation returns to where it was. A range moves as a whole. A note drawn
+   * in every panel of small multiples is one note: its copies move together.
    */
   onAnnotationChange?: AnnotationChangeHandler;
   /**
    * Reports which part of the chart was selected: an axis, a series, a legend
    * entry or an annotation with an `id`. A click that selects a series does not
    * also call `onDatapointClick`. Each part also gets a keyboard button.
+   * Shading (`AreaBand`) and a waterfall's `callouts` are not parts: neither
+   * can be selected or moved.
    */
   onPartSelect?: ChartPartSelectHandler;
 }
@@ -123,7 +131,12 @@ export function useChartPartSelect(): ChartPartSelectHandler | undefined {
   const { onPartSelect } = useContext(ChartEditingContext);
   const { select } = useChartInteractionPolicy();
   const still = useStaticChartPreview();
-  return select && !still ? onPartSelect : undefined;
+  const panel = useChartFacetScope()?.panelKey;
+  const report = select && !still ? onPartSelect : undefined;
+  return useMemo(
+    () => (report && panel !== undefined ? (part) => report({ ...part, panel }) : report),
+    [report, panel],
+  );
 }
 
 /** The move reporter, or `undefined` when nobody listens, the host turned manipulation off or the chart is still. */

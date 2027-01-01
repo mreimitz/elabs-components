@@ -12,6 +12,7 @@ export { CompareSide } from "./compare-side";
 export type { CompareSideProps } from "./compare-side";
 export { CompareKpiStrip } from "./compare-kpi-strip";
 export type { CompareKpiStripProps, CompareKpiStripSide } from "./compare-kpi-strip";
+export type { ProcessMapComparison, ProcessMapComparisonEntry } from "./diff-state";
 export { resolveCompareKpis } from "./compare-model";
 export type { CompareSideInput, CompareSideKpis } from "./compare-model";
 export {

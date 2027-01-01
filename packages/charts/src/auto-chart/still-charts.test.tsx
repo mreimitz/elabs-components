@@ -5,6 +5,7 @@
  * (nothing changes after mount) is `still-charts-client.test.tsx`.
  */
 import type { ReactElement } from "react";
+import { LocaleProvider } from "@elabs-ai/components-ui";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it } from "vitest";
 import { StaticChartPreviewProvider } from "../charts";
@@ -49,6 +50,43 @@ describe("still charts in react-dom/server", () => {
 
   it("draws the HTML axis labels, which are portals in a browser", () => {
     expect(still(<AutoChart spec={STILL_SPECS.bar} />, 640)).toMatch(/>North</);
+  });
+
+  it.each(Object.keys(STILL_SPECS) as (keyof typeof STILL_SPECS)[])(
+    "%s prints in its own locale, as under an app of that locale (#676)",
+    (type) => {
+      const spec = STILL_SPECS[type];
+      const inApp = (app: string, own?: string) =>
+        still(
+          <LocaleProvider locale={app}>
+            <AutoChart spec={{ ...spec, locale: own }} />
+          </LocaleProvider>,
+        );
+      expect(inApp("en-US", "de-DE")).toBe(inApp("de-DE"));
+    },
+  );
+
+  it("prints its numbers, and its days in the spec's time zone, in that locale (#676)", () => {
+    const html = still(
+      <AutoChart
+        spec={{
+          type: "line",
+          data: [
+            { date: "2024-10-01T00:00:00Z", sales: 1234.5 },
+            { date: "2024-11-01T00:00:00Z", sales: 4567.5 },
+            { date: "2024-12-01T00:00:00Z", sales: 2345.5 },
+          ],
+          x: "date",
+          series: ["sales"],
+          valueFormat: "number",
+          locale: "de-DE",
+          dateFormat: { day: "numeric", month: "long", timeZone: "America/New_York" },
+        }}
+      />,
+    );
+    expect(html).toContain(">30. September<");
+    expect(html).not.toMatch(/\b1\. Oktober|October/);
+    expect(html).toMatch(/>\d\.000</);
   });
 
   it("no chart part slides to its place with a CSS transition", () => {

@@ -63,6 +63,7 @@ export {
   type SpringConfig,
   useChartConfig,
 } from "./chart-config-context";
+export type { ChartDateOptions } from "./chart-locale-tag";
 export { CHART_HAIRLINE_WIDTH } from "../chart-hairline";
 export {
   type ChartContextValue,
@@ -670,6 +671,8 @@ export {
   type KdePoint,
   type KdeResult,
 } from "./distribution";
+// Highlight — #679
+export type { ChartHighlightKey } from "./highlight-key";
 // Waterfall — RM-022
 export {
   WaterfallChart,
@@ -678,6 +681,7 @@ export {
   type WaterfallDatum,
   type WaterfallLabelsConfig,
   type WaterfallStep,
+  type WaterfallStepFillStyle,
 } from "./waterfall-chart";
 export type {
   WaterfallDataFormat,

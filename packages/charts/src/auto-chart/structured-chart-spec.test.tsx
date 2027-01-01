@@ -481,6 +481,35 @@ describe("validation", () => {
     },
   );
 
+  it.each([SANKEY, NETWORK, TREE, PARALLEL])(
+    "warns about every facet, highlight list and option that does nothing here: $type",
+    (spec) => {
+      const ignored = {
+        facet: { by: "name" },
+        fillBetween: [{ series: "A", to: 1 }],
+        kindKey: "name",
+        stepTones: { decrease: "negative" },
+        connectors: false,
+        start: { label: "First" },
+        end: { show: false },
+        callouts: [{ label: "A", note: "Look" }],
+        xOrder: ["A"],
+        yOrder: ["A"],
+      };
+      for (const [key, value] of Object.entries(ignored)) {
+        expect(validateChartSpec({ ...spec, [key]: value })).toMatchObject({
+          ok: true,
+          issues: [{ path: key, code: "not-applicable", severity: "warning" }],
+        });
+      }
+      for (const list of ["series", "categories", "rows", "panels"]) {
+        expect(validateChartSpec({ ...spec, highlight: { [list]: ["A"] } }).issues).toMatchObject([
+          { path: "highlight", code: "not-applicable", severity: "warning" },
+        ]);
+      }
+    },
+  );
+
   describe.each([SANKEY, NETWORK])("a colour of one's own on a $type", (spec) => {
     it.each([
       ["nodes", "color", "red"],

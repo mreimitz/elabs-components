@@ -16,6 +16,7 @@ import { interactionCommons, selectionCommons, editingCommons } from "../charts/
 import { frameSizeGroup } from "../charts/props/frame-size";
 import { legendGroup } from "../charts/props/legend";
 import { paletteGroup } from "../charts/props/palette";
+import { partialFieldFor } from "../charts/props/typed-field";
 import { valueFormatGroup } from "../charts/props/value-format";
 import type { DumbbellChartProps } from "../charts/dumbbell-chart";
 import { annotationsField, aspectRatioField, classNameField } from "./cartesian-fields";
@@ -132,6 +133,14 @@ export const DUMBBELL_CHART = /* @__PURE__ */ defineChart<DumbbellChartProps>()(
       tier: "advanced",
       description: "legend's end-marker entry label, two-marker variants only.",
     }),
+    // A predicate function stays code-only.
+    highlightKey: partialFieldFor<DumbbellChartProps["highlightKey"]>()(
+      field.union({
+        of: [field.string(), field.number()],
+        tier: "advanced",
+        description: "The one row that keeps its paint while the others dim.",
+      }),
+    ),
   },
   codeOnly: [
     ...editingCommons.codeOnly,

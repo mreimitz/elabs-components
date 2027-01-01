@@ -99,7 +99,7 @@ export const CHARTS_A2UI_CATALOG_SCHEMA: ChartsA2uiCatalogSchema = {
         type: "object",
         required: true,
         description:
-          '{ data: row[], x: string, series: string[] | { key, label?, tone?: series-1..series-12|positive|negative|neutral (a named theme role; a free colour is refused; negative is also hatched, dashed or a diamond), axis?: left|right, mark?: line|area|column, fillStyle?: solid|hatch (bar, diverging-bar and dual-axis columns: hatch a forecast or a plan) }[] (type: "dual-axis" only: default axis left, mark line; needs ≥1 line series; a column may sit on either axis), type?: line|area|bar|pie|scatter|radar|funnel|candlestick|heatmap|calendar|waterfall|dumbbell|unit|treemap|histogram|box|strip|bump|stream|diverging-bar|dual-axis|choropleth|parallel|sankey|network|tree (name parallel, sankey, network and tree yourself, they are never picked for you; parallel: x is the entity, 3 to 6 series are the axes; sankey, network and tree take the shapes at the end instead of data/x/series), xType?: time|category|number, y2?, axes?: { y2?: { align?: independent|ticks, proportional?: boolean, zero?: both|auto } } (type: "dual-axis" only, right axis vs left; default align ticks, zero auto), group?, title?, description?, stacked?: boolean|percent|diverging, orientation?: vertical|horizontal, donut?, legend?: boolean | { position?: top|bottom|left|right|none, layout?: row|stack|split, interactive?: hover|toggle|none (default hover: hovering an item dims the other series; toggle: items hide/show a series), values?: boolean (show each item\'s value), title?: string } (default: shown when 2+ series are not all end-labelled; candlestick: only when asked), valueFormat?: number|compact|currency|percent, currency?, palette?: mono|sequential|categorical, emphasis?: analytical|editorial, kind?: steps|records|ranking|change (change: a two-measure spec reads as a before/after move, for dumbbell), nulls?: gap|zero|connect (line/area/stream non-numeric sample, default gap), curve?: linear|monotone|natural|step|step-before|step-after (line/area/stream, default monotone), symbols?: { placement?: all|ends|first|last, shape?: circle|square|triangle|diamond|cross|star|plus|hexagon, style?: filled|hollow, size? } (line/area/stream point markers), size?: { key, range?: [lo,hi] } (scatter bubble size), shapeBy?: { key, shapes?: marker-shape[] } (scatter shape by category), trend?: linear|log (scatter trend line), shapes?: [{ kind: line|path, … }] (scatter reference lines/areas), variant?: dumbbell|slope|arrow|dots (dumbbell only, default dumbbell), valueKeys?: string[] (dumbbell variant dots only: one dot per key, in order, and one legend entry each; default the two measures), delta?: { show, mode: absolute|percent } (dumbbell delta label), groupSmall?: { threshold?, max?, label? } (pie: fold small slices into an Other slice), half?: boolean (pie half-donut, default false), labels?: { series?: end|key|none, values?: { placement: first|last|all|peaks, count?, minGap?, outline?, matchColor?, format? } (line/area/bar/diverging-bar), points?: { key, mode?: auto|all, priorityKey? }, slices?: { placement?: inside|outside|none, show: (label|value|percent)[], matchColor?, minAngle? }, comparison?: value|difference|none } (label engine), annotations?: [{ kind: text|range|line|row, … }] (notes, bands, reference lines, row notes in data units), analytics?: [{ kind: line|band|trend|window|forecast|errorBars, of?: series|all, … }] (computed overlays — line: { value: mean|median|min|max|sum|number|{ percentile }|{ stddev, around? }, axis?: x|y, label?: none|value|computation|text, ifOverflow?: clip|extend }; band: { from, to } | { spread: { percentiles: [lo,hi] }|{ stddev }|{ ci } }; trend: { model?: linear|log|exp|pow|{ poly: 2..6 }|{ loess }, ci?, extent?: data|domain }; window: { k, reduce?: mean|median|sum|min|max|ewm, replace? }; forecast: { horizon, season?, interval? }; errorBars: { low: field|{ percent }, high?, band? }), selection?: { gestures: (range|rect|lasso|radial)[], confirm?: immediate|explicit, field? } (bar/line/area/scatter/heatmap/histogram/box/strip selection gestures with a toolbar — a bar chart with range and lasso selection is { gestures: [range, lasso] }; explicit previews until the reader confirms; intents arrive as the selectionIntent event), highlight?: { series?: string[], categories?: (string|number)[] } (the marks the chart is about keep their paint, the rest step back; bar/diverging-bar read both lists, line/area/stream read series), divergingCenter?: string (neutral series when stacked is diverging), sort?: asc|desc|none|{by,dir} (bar) | start|end|delta|deltaPercent|data|label|none (dumbbell) | desc|none (pie) | data|increasesFirst|decreasesFirst (waterfall, default data), groupBy?: string (bar/dumbbell row grouping; waterfall: a subtotal after each group), colorBy?: { key, scale?: categorical|sequential|diverging, steps? } (bar per-bar / scatter per-point colour), overlays?: [{ kind: value|range, … }] (bar value markers, range spans), comparison?: { key, label? } (bar muted prior-period column), notes?: string (italic notes under an enclosing ChartFrame), byline?: { kind?: chart|map|table, author } (ChartFrame footer: kind + author), source?: string | { name, href? } (ChartFrame footer attribution), altText?: string (image text alternative, default: description), tooltip?: { variant?: rows|table|inline, focus?: boolean, pin?: boolean } (forwarded to ChartTooltip, default rows), facet?: { by: string | { series: true }, columns?, scales?: { y?: shared|independent, rangeRounding? }, sort?: start|end|delta|deltaPercent|range|title|data, baseline?: { key } | { series }, panelHeight? } (line/area/bar/pie small multiples), dataFormat?: differences|runningTotals (waterfall only, default differences), zoomToDifferences?: boolean (waterfall only, default false), scrollbar?: miniChart|bar|auto|none (bar/diverging-bar/heatmap/calendar and line/area on a category x: an overview strip that scrolls the categories; default none, or auto when maxVisibleItems is set), maxVisibleItems?: number (categories shown at once, the rest scroll behind the strip and the value axis keeps the full domain; for > 30 categories set maxVisibleItems), geo?: GeoJSON FeatureCollection | world|us-states (type: "choropleth" only: the map — a bundled fixture name, or inline GeoJSON), match?: { row, feature } (type: "choropleth" only: joins a data row to a region — row[row] === feature.properties[feature]), scale?: { key?, type: continuous|stepped, method?, steps?, domain?, palette? } (type: "choropleth" only: the colour scale; key defaults to the first series key) } — or, for connections: { type: sankey, nodes: { id, label? }[], links: { source, target, value }[] (node ids; value ≥ 0; no loops; at most 200 nodes, 400 links), valueFormat?, currency? } | { type: network, nodes: { id, label?, value?, group? }[], links: { source, target, value? }[] (node ids; loops are fine), layout?: force|circular|arc (default force: at most 100 nodes, 300 links; circular and arc: 500 and 1000), valueFormat? } | { type: tree, data: row[], idKey, parentKey (empty on the one root row), labelKey? (at most 1000 rows, 200 levels) }; each also takes title?, description?, altText?, notes?, byline?, source?',
+          '{ data: row[], x: string, series: string[] | { key, label?, tone?: series-1..series-12|positive|negative|neutral (a named theme role; a free colour is refused; negative is also hatched, dashed or a diamond), axis?: left|right, mark?: line|area|column, fillStyle?: solid|hatch (bar, diverging-bar and dual-axis columns: hatch a forecast or a plan) }[] (type: "dual-axis" only: default axis left, mark line; needs ≥1 line series; a column may sit on either axis), type?: line|area|bar|pie|scatter|radar|funnel|candlestick|heatmap|calendar|waterfall|dumbbell|unit|treemap|histogram|box|strip|bump|stream|diverging-bar|dual-axis|choropleth|parallel|sankey|network|tree (name parallel, sankey, network and tree yourself, they are never picked for you; parallel: x is the entity, 3 to 6 series are the axes; sankey, network and tree take the shapes at the end instead of data/x/series), xType?: time|category|number, y2?, axes?: { y2?: { align?: independent|ticks, proportional?: boolean, zero?: both|auto } } (type: "dual-axis" only, right axis vs left; default align ticks, zero auto), group?, title?, description?, stacked?: boolean|percent|diverging, orientation?: vertical|horizontal, donut?, legend?: boolean | { position?: top|bottom|left|right|none, layout?: row|stack|split, interactive?: hover|toggle|none (default hover: hovering an item dims the other series; toggle: items hide/show a series), values?: boolean (show each item\'s value), title?: string } (default: shown when 2+ series are not all end-labelled; candlestick: only when asked), valueFormat?: number|compact|currency|percent, currency?, locale?: string (BCP 47 tag such as de-AT: the numbers and dates of this chart; default the surrounding locale; does not translate words), dateFormat?: year|yearShort|month|day|weekday|hour|minute | Intl.DateTimeFormat options object such as { day: "2-digit", month: "2-digit" } (time x-axis; default picked from the span; its timeZone is ignored when any x value is a date without a time), palette?: mono|sequential|categorical, emphasis?: analytical|editorial, kind?: steps|records|ranking|change (change: a two-measure spec reads as a before/after move, for dumbbell), nulls?: gap|zero|connect (line/area/stream non-numeric sample, default gap), curve?: linear|monotone|natural|step|step-before|step-after (line/area/stream, default monotone), symbols?: { placement?: all|ends|first|last, shape?: circle|square|triangle|diamond|cross|star|plus|hexagon, style?: filled|hollow, size? } (line/area/stream point markers), size?: { key, range?: [lo,hi] } (scatter bubble size), shapeBy?: { key, shapes?: marker-shape[] } (scatter shape by category), trend?: linear|log (scatter trend line), shapes?: [{ kind: line|path, … }] (scatter reference lines/areas), variant?: dumbbell|slope|arrow|dots (dumbbell only, default dumbbell), valueKeys?: string[] (dumbbell variant dots only: one dot per key, in order, and one legend entry each; default the two measures), delta?: { show, mode: absolute|percent } (dumbbell delta label), groupSmall?: { threshold?, max?, label? } (pie: fold small slices into an Other slice), half?: boolean (pie half-donut, default false), labels?: { series?: end|key|none, values?: { placement: first|last|all|peaks, count?, minGap?, outline?, matchColor?, format? } (line/area/bar/diverging-bar), points?: { key, mode?: auto|all, priorityKey? }, slices?: { placement?: inside|outside|none, show: (label|value|percent)[], matchColor?, minAngle? }, comparison?: value|difference|none, steps?: { totals: all|totalsOnly, differences?: absolute|percent|none, placement?: inside|outside, matchColor? } (waterfall) } (label engine; heatmap/calendar: values { placement: all } prints every cell), annotations?: [{ kind: text|range|line|row, … }] (notes, bands, reference lines, row notes in data units), analytics?: [{ kind: line|band|trend|window|forecast|errorBars, of?: series|all, … }] (computed overlays — line: { value: mean|median|min|max|sum|number|{ percentile }|{ stddev, around? }, axis?: x|y, label?: none|value|computation|text, ifOverflow?: clip|extend }; band: { from, to } | { spread: { percentiles: [lo,hi] }|{ stddev }|{ ci } }; trend: { model?: linear|log|exp|pow|{ poly: 2..6 }|{ loess }, ci?, extent?: data|domain }; window: { k, reduce?: mean|median|sum|min|max|ewm, replace? }; forecast: { horizon, season?, interval? }; errorBars: { low: field|{ percent }, high?, band? }), selection?: { gestures: (range|rect|lasso|radial)[], confirm?: immediate|explicit, field? } (bar/line/area/scatter/heatmap/histogram/box/strip selection gestures with a toolbar — a bar chart with range and lasso selection is { gestures: [range, lasso] }; explicit previews until the reader confirms; intents arrive as the selectionIntent event), highlight?: { series?: string[], categories?: (string|number)[], rows?: (string|number)[], panels?: string[] } (the marks the chart is about keep their paint, the rest step back; bar/diverging-bar read series and categories, line/area/stream read series, waterfall/dumbbell read categories, heatmap outlines categories = columns and rows, both = the cells where they cross; panels: facet panel keys, on any faceted type), divergingCenter?: string (neutral series when stacked is diverging), fillBetween?: { series: string, to: number | { series: string }, above?: tone, below?: tone, label? }[] (line and unstacked area: shades a series against a target or another series, above and below in different tones, one side hatched), sort?: asc|desc|none|{by,dir} (bar) | start|end|delta|deltaPercent|data|label|none (dumbbell) | desc|none (pie) | data|increasesFirst|decreasesFirst (waterfall, default data), groupBy?: string (bar/dumbbell row grouping; waterfall: a subtotal after each group), colorBy?: { key, scale?: categorical|sequential|diverging, steps? } (bar per-bar / scatter per-point colour), overlays?: [{ kind: value|range, … }] (bar value markers, range spans), comparison?: { key, label? } (bar muted prior-period column), notes?: string (italic notes under an enclosing ChartFrame), byline?: { kind?: chart|map|table, author } (ChartFrame footer: kind + author), source?: string | { name, href? } (ChartFrame footer attribution), altText?: string (image text alternative, default: description), tooltip?: { variant?: rows|table|inline, focus?: boolean, pin?: boolean } (forwarded to ChartTooltip, default rows), facet?: { by: string | { series: true }, columns?, scales?: { y?: shared|independent, rangeRounding? }, sort?: start|end|delta|deltaPercent|range|title|data, baseline?: { key } | { series }, panelHeight?, minPanelWidth?: number, reverse?: boolean, syncHover?: boolean (default true), showAt?: { <panel key>: boolean | { base, medium?, narrow? } }, panelTitle?: { value?: end|delta|deltaPercent|hovered, format? } } (line/area/bar/pie small multiples; dumbbell with by: a column), dataFormat?: differences|runningTotals (waterfall only, default differences), zoomToDifferences?: boolean (waterfall only, default false), kindKey?: string (waterfall only: the column holding step|total|subtotal; without it totals are guessed from the label), stepTones?: { increase?, decrease?, total? } (waterfall only: a named theme role each; negative is also hatched), connectors?: boolean|thin|thick, start?: { show?, label? }, end?: { show?, label? }, callouts?: { label, note }[] (these four waterfall only: the line between steps, the first and last column, a note above a step named as in the data), xOrder?: string[], yOrder?: string[] (heatmap only: column and row order; a label left out is not drawn), scrollbar?: miniChart|bar|auto|none (bar/diverging-bar/heatmap/calendar and line/area on a category x: an overview strip that scrolls the categories; default none, or auto when maxVisibleItems is set), maxVisibleItems?: number (categories shown at once, the rest scroll behind the strip and the value axis keeps the full domain; for > 30 categories set maxVisibleItems), geo?: world | us-states-schematic | a region set the app registered | GeoJSON FeatureCollection (type: "choropleth" only: the map; world has id = ISO 3166-1 NUMERIC code as three digits, 040 not AT, and name; us-states-schematic draws one square per state, not its borders, id = two-letter postal code; us-states is an older name for the same drawing unless the app registers real boundaries under it), match?: { row, feature? } (type: "choropleth" only: joins a data row to a region — row[row] === feature.properties[feature], compared as text; feature defaults to the key of the set, else id; a row without a region is left out), scale?: { key?, type: continuous|stepped, method?, steps?, domain?, palette? } (type: "choropleth" only: the colour scale; key defaults to the first series key) } — or, for connections: { type: sankey, nodes: { id, label? }[], links: { source, target, value }[] (node ids; value ≥ 0; no loops; at most 200 nodes, 400 links), valueFormat?, currency? } | { type: network, nodes: { id, label?, value?, group? }[], links: { source, target, value? }[] (node ids; loops are fine), layout?: force|circular|arc (default force: at most 100 nodes, 300 links; circular and arc: 500 and 1000), valueFormat? } | { type: tree, data: row[], idKey, parentKey (empty on the one root row), labelKey? (at most 1000 rows, 200 levels) }; each also takes title?, locale?, description?, altText?, notes?, byline?, source?',
         anyOf: [
           {
             type: "object",
@@ -814,8 +814,104 @@ export const CHARTS_A2UI_CATALOG_SCHEMA: ChartsA2uiCatalogSchema = {
                 },
               },
               dateFormat: {
+                type: "any",
+                anyOf: [
+                  {
+                    type: "string",
+                    enum: ["day", "hour", "minute", "month", "weekday", "year", "yearShort"],
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      localeMatcher: {
+                        type: "string",
+                        enum: ["best fit", "lookup"],
+                      },
+                      weekday: {
+                        type: "string",
+                        enum: ["long", "narrow", "short"],
+                      },
+                      era: {
+                        type: "string",
+                        enum: ["long", "narrow", "short"],
+                      },
+                      year: {
+                        type: "string",
+                        enum: ["2-digit", "numeric"],
+                      },
+                      month: {
+                        type: "string",
+                        enum: ["2-digit", "long", "narrow", "numeric", "short"],
+                      },
+                      day: {
+                        type: "string",
+                        enum: ["2-digit", "numeric"],
+                      },
+                      hour: {
+                        type: "string",
+                        enum: ["2-digit", "numeric"],
+                      },
+                      minute: {
+                        type: "string",
+                        enum: ["2-digit", "numeric"],
+                      },
+                      second: {
+                        type: "string",
+                        enum: ["2-digit", "numeric"],
+                      },
+                      timeZoneName: {
+                        type: "string",
+                        enum: [
+                          "long",
+                          "longGeneric",
+                          "longOffset",
+                          "short",
+                          "shortGeneric",
+                          "shortOffset",
+                        ],
+                      },
+                      formatMatcher: {
+                        type: "string",
+                        enum: ["basic", "best fit"],
+                      },
+                      hour12: {
+                        type: "boolean",
+                      },
+                      timeZone: {
+                        type: "string",
+                      },
+                      calendar: {
+                        type: "string",
+                      },
+                      dayPeriod: {
+                        type: "string",
+                        enum: ["long", "narrow", "short"],
+                      },
+                      numberingSystem: {
+                        type: "string",
+                      },
+                      dateStyle: {
+                        type: "string",
+                        enum: ["full", "long", "medium", "short"],
+                      },
+                      timeStyle: {
+                        type: "string",
+                        enum: ["full", "long", "medium", "short"],
+                      },
+                      hourCycle: {
+                        type: "string",
+                        enum: ["h11", "h12", "h23", "h24"],
+                      },
+                      fractionalSecondDigits: {
+                        type: "number",
+                        enum: [1, 2, 3],
+                      },
+                    },
+                  },
+                ],
+              },
+              locale: {
                 type: "string",
-                enum: ["day", "hour", "minute", "month", "weekday", "year", "yearShort"],
               },
               fields: {
                 type: "object",
@@ -1177,6 +1273,27 @@ export const CHARTS_A2UI_CATALOG_SCHEMA: ChartsA2uiCatalogSchema = {
                       },
                     },
                     requiredProperties: ["show"],
+                  },
+                  steps: {
+                    type: "object",
+                    properties: {
+                      totals: {
+                        type: "string",
+                        enum: ["all", "totalsOnly"],
+                      },
+                      differences: {
+                        type: "string",
+                        enum: ["absolute", "none", "percent"],
+                      },
+                      placement: {
+                        type: "string",
+                        enum: ["inside", "outside"],
+                      },
+                      matchColor: {
+                        type: "boolean",
+                      },
+                    },
+                    requiredProperties: ["totals"],
                   },
                   comparison: {
                     type: "string",
@@ -2138,6 +2255,98 @@ export const CHARTS_A2UI_CATALOG_SCHEMA: ChartsA2uiCatalogSchema = {
                       ],
                     },
                   },
+                  rows: {
+                    type: "array",
+                    items: {
+                      type: "any",
+                      anyOf: [
+                        {
+                          type: "string",
+                        },
+                        {
+                          type: "number",
+                        },
+                      ],
+                    },
+                  },
+                  panels: {
+                    type: "array",
+                    items: {
+                      type: "string",
+                    },
+                  },
+                },
+              },
+              fillBetween: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    series: {
+                      type: "string",
+                    },
+                    to: {
+                      type: "any",
+                      anyOf: [
+                        {
+                          type: "number",
+                        },
+                        {
+                          type: "object",
+                          properties: {
+                            series: {
+                              type: "string",
+                            },
+                          },
+                          requiredProperties: ["series"],
+                        },
+                      ],
+                    },
+                    above: {
+                      type: "string",
+                      enum: [
+                        "negative",
+                        "neutral",
+                        "positive",
+                        "series-1",
+                        "series-10",
+                        "series-11",
+                        "series-12",
+                        "series-2",
+                        "series-3",
+                        "series-4",
+                        "series-5",
+                        "series-6",
+                        "series-7",
+                        "series-8",
+                        "series-9",
+                      ],
+                    },
+                    below: {
+                      type: "string",
+                      enum: [
+                        "negative",
+                        "neutral",
+                        "positive",
+                        "series-1",
+                        "series-10",
+                        "series-11",
+                        "series-12",
+                        "series-2",
+                        "series-3",
+                        "series-4",
+                        "series-5",
+                        "series-6",
+                        "series-7",
+                        "series-8",
+                        "series-9",
+                      ],
+                    },
+                    label: {
+                      type: "string",
+                    },
+                  },
+                  requiredProperties: ["series", "to"],
                 },
               },
               divergingCenter: {
@@ -2513,6 +2722,102 @@ export const CHARTS_A2UI_CATALOG_SCHEMA: ChartsA2uiCatalogSchema = {
                       },
                     ],
                   },
+                  minPanelWidth: {
+                    type: "number",
+                  },
+                  reverse: {
+                    type: "boolean",
+                  },
+                  syncHover: {
+                    type: "boolean",
+                  },
+                  showAt: {
+                    type: "object",
+                    additionalProperties: {
+                      type: "any",
+                      anyOf: [
+                        {
+                          type: "boolean",
+                        },
+                        {
+                          type: "object",
+                          properties: {
+                            base: {
+                              type: "boolean",
+                            },
+                            medium: {
+                              type: "boolean",
+                            },
+                            narrow: {
+                              type: "boolean",
+                            },
+                          },
+                          requiredProperties: ["base"],
+                        },
+                      ],
+                    },
+                  },
+                  panelTitle: {
+                    type: "object",
+                    properties: {
+                      value: {
+                        type: "string",
+                        enum: ["delta", "deltaPercent", "end", "hovered"],
+                      },
+                      format: {
+                        type: "any",
+                        anyOf: [
+                          {
+                            type: "string",
+                            enum: ["compact", "currency", "number", "percent"],
+                          },
+                          {
+                            type: "object",
+                            properties: {
+                              style: {
+                                type: "string",
+                                enum: ["currency", "number", "percent"],
+                              },
+                              decimals: {
+                                type: "number",
+                              },
+                              optionalDecimals: {
+                                type: "boolean",
+                              },
+                              abbreviate: {
+                                type: "any",
+                                anyOf: [
+                                  {
+                                    type: "string",
+                                    enum: ["auto"],
+                                  },
+                                  {
+                                    type: "boolean",
+                                  },
+                                ],
+                              },
+                              sign: {
+                                type: "string",
+                                enum: ["always", "auto", "parens"],
+                              },
+                              prefix: {
+                                type: "string",
+                              },
+                              suffix: {
+                                type: "string",
+                              },
+                              grouping: {
+                                type: "boolean",
+                              },
+                              currency: {
+                                type: "string",
+                              },
+                            },
+                          },
+                        ],
+                      },
+                    },
+                  },
                 },
                 requiredProperties: ["by"],
               },
@@ -2522,6 +2827,135 @@ export const CHARTS_A2UI_CATALOG_SCHEMA: ChartsA2uiCatalogSchema = {
               },
               zoomToDifferences: {
                 type: "boolean",
+              },
+              kindKey: {
+                type: "string",
+              },
+              stepTones: {
+                type: "object",
+                properties: {
+                  increase: {
+                    type: "string",
+                    enum: [
+                      "negative",
+                      "neutral",
+                      "positive",
+                      "series-1",
+                      "series-10",
+                      "series-11",
+                      "series-12",
+                      "series-2",
+                      "series-3",
+                      "series-4",
+                      "series-5",
+                      "series-6",
+                      "series-7",
+                      "series-8",
+                      "series-9",
+                    ],
+                  },
+                  decrease: {
+                    type: "string",
+                    enum: [
+                      "negative",
+                      "neutral",
+                      "positive",
+                      "series-1",
+                      "series-10",
+                      "series-11",
+                      "series-12",
+                      "series-2",
+                      "series-3",
+                      "series-4",
+                      "series-5",
+                      "series-6",
+                      "series-7",
+                      "series-8",
+                      "series-9",
+                    ],
+                  },
+                  total: {
+                    type: "string",
+                    enum: [
+                      "negative",
+                      "neutral",
+                      "positive",
+                      "series-1",
+                      "series-10",
+                      "series-11",
+                      "series-12",
+                      "series-2",
+                      "series-3",
+                      "series-4",
+                      "series-5",
+                      "series-6",
+                      "series-7",
+                      "series-8",
+                      "series-9",
+                    ],
+                  },
+                },
+              },
+              connectors: {
+                type: "any",
+                anyOf: [
+                  {
+                    type: "string",
+                    enum: ["thick", "thin"],
+                  },
+                  {
+                    type: "boolean",
+                  },
+                ],
+              },
+              start: {
+                type: "object",
+                properties: {
+                  show: {
+                    type: "boolean",
+                  },
+                  label: {
+                    type: "string",
+                  },
+                },
+              },
+              end: {
+                type: "object",
+                properties: {
+                  show: {
+                    type: "boolean",
+                  },
+                  label: {
+                    type: "string",
+                  },
+                },
+              },
+              callouts: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    label: {
+                      type: "string",
+                    },
+                    note: {
+                      type: "string",
+                    },
+                  },
+                  requiredProperties: ["label", "note"],
+                },
+              },
+              xOrder: {
+                type: "array",
+                items: {
+                  type: "string",
+                },
+              },
+              yOrder: {
+                type: "array",
+                items: {
+                  type: "string",
+                },
               },
               scrollbar: {
                 type: "string",
@@ -2636,7 +3070,6 @@ export const CHARTS_A2UI_CATALOG_SCHEMA: ChartsA2uiCatalogSchema = {
                 anyOf: [
                   {
                     type: "string",
-                    enum: ["us-states", "world"],
                   },
                   {
                     type: "object",
@@ -3592,7 +4025,7 @@ export const CHARTS_A2UI_CATALOG_SCHEMA: ChartsA2uiCatalogSchema = {
                     type: "string",
                   },
                 },
-                requiredProperties: ["row", "feature"],
+                requiredProperties: ["row"],
               },
             },
           },
@@ -3739,6 +4172,9 @@ export const CHARTS_A2UI_CATALOG_SCHEMA: ChartsA2uiCatalogSchema = {
                     requiredProperties: ["name"],
                   },
                 ],
+              },
+              locale: {
+                type: "string",
               },
             },
             requiredProperties: ["type"],
@@ -3894,6 +4330,9 @@ export const CHARTS_A2UI_CATALOG_SCHEMA: ChartsA2uiCatalogSchema = {
                   },
                 ],
               },
+              locale: {
+                type: "string",
+              },
             },
             requiredProperties: ["type"],
           },
@@ -3984,6 +4423,9 @@ export const CHARTS_A2UI_CATALOG_SCHEMA: ChartsA2uiCatalogSchema = {
                     requiredProperties: ["name"],
                   },
                 ],
+              },
+              locale: {
+                type: "string",
               },
             },
             requiredProperties: ["type"],
