@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T17:25:42.669Z",
+  "generatedAt": "2027-01-01T17:42:53.928Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -19053,6 +19053,10 @@
           "module": "packages/charts/src/charts/chart-datapoint-layer.tsx"
         },
         {
+          "name": "ChartDateOptions",
+          "module": "packages/charts/src/charts/chart-locale-tag.ts"
+        },
+        {
           "name": "ChartDensity",
           "module": "packages/charts/src/charts/chart-config-context.tsx"
         },
@@ -21159,6 +21163,10 @@
         {
           "name": "UseTooltipPinOptions",
           "module": "packages/charts/src/charts/tooltip/index.ts"
+        },
+        {
+          "name": "ValidateChartSpecOptions",
+          "module": "packages/charts/src/auto-chart/validate-chart-spec.ts"
         },
         {
           "name": "ValueFormat",
@@ -23528,6 +23536,18 @@
               "optional": true,
               "type": "ChartSelectionIntentHandler",
               "description": "Selection intents from the gestures `spec.selection.gestures` enables (RM-145, ADR 0040 §3) — on bar, line, area, scatter, heatmap and the distribution families. With `spec.selection` unset nothing mounts."
+            },
+            {
+              "name": "onUnmatchedRows",
+              "optional": true,
+              "type": "(report: ChartUnmatchedRows) => void",
+              "description": "`type: \"choropleth\"` only: the data rows that matched no region (#682). The map can only leave them out, so this is where a host learns that numbers are missing from it. Called after the map loaded, again whenever the outcome changes, and with empty `rows` once a report no longer holds. Never called for a map that matched from the start. WHEN TO USE. In an editor or an import check, to show which keys to fix. In development the same facts are a console warning without it."
+            },
+            {
+              "name": "onDuplicateRows",
+              "optional": true,
+              "type": "(report: ChartDuplicateRows) => void",
+              "description": "`type: \"choropleth\"` only: rows left out because a later row names the same region, for example a country listed once per year. Called like `onUnmatchedRows`. WHEN TO USE. With `onUnmatchedRows`, wherever a host checks a chart's data."
             }
           ]
         },
@@ -36486,8 +36506,8 @@
             {
               "name": "dateFormat",
               "optional": true,
-              "type": "DateFormatPreset | ((value: Date) => string)",
-              "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), or a formatter function for full control. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
+              "type": "DateFormatPreset | Intl.DateTimeFormatOptions | ((value: Date) => string)",
+              "description": "The date-format LADDER (RM-109): a preset from `date-format.ts` (`\"year\"` → `\"yearShort\"` → `\"month\"` → `\"day\"` → `\"weekday\"` → `\"hour\"` → `\"minute\"`), an `Intl.DateTimeFormat` options object (`{ month: \"long\" }`: plain JSON, follows the locale's own order), or a formatter function for full control. It shapes this axis' ticks; the tooltip keeps its fuller date. A `timeZone` here therefore moves the ticks alone: for the whole chart set `ChartConfigProvider`'s `dateOptions` (a `ChartSpec` does that for you). It is ignored when any x value is a date without a time (`\"2026-07-01\"`). Options `Intl` refuses are ignored with a development warning: the automatic rung stays. Unset (default) — the axis picks a rung itself via `dateFormatForSpan`, from the time domain's span and how many ticks are on screen, instead of the old fixed `\"Mon d\"` shape whatever the span. A ten-year series reads years; a 36-hour series reads hours. `tickFormat` still wins outright when both are set — it is the raw escape hatch this package has always had; `dateFormat` is the smart default underneath it. Same time-scale-only caveat as `tickFormat` (#352).",
               "kind": "enum"
             },
             {
