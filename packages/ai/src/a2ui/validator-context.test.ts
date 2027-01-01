@@ -26,7 +26,7 @@ const closed = (
   ...requiredProperties: string[]
 ): A2uiPropSchema => ({ type: "object", properties, requiredProperties });
 
-const block = { commonProps: false, parents: ["Page"], events: {}, source: "test" } as const;
+const block = { commonProps: false as const, parents: ["Page"], events: {}, source: "test" };
 const CATALOG: A2uiCatalogSchema = {
   Page: {
     builtin: true,
