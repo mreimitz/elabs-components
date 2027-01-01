@@ -2272,6 +2272,77 @@
                   },
                   "additionalProperties": false
                 },
+                "fillBetween": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "series": {
+                        "type": "string"
+                      },
+                      "to": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "series": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["series"],
+                            "additionalProperties": false
+                          }
+                        ]
+                      },
+                      "above": {
+                        "enum": [
+                          "negative",
+                          "neutral",
+                          "positive",
+                          "series-1",
+                          "series-10",
+                          "series-11",
+                          "series-12",
+                          "series-2",
+                          "series-3",
+                          "series-4",
+                          "series-5",
+                          "series-6",
+                          "series-7",
+                          "series-8",
+                          "series-9"
+                        ]
+                      },
+                      "below": {
+                        "enum": [
+                          "negative",
+                          "neutral",
+                          "positive",
+                          "series-1",
+                          "series-10",
+                          "series-11",
+                          "series-12",
+                          "series-2",
+                          "series-3",
+                          "series-4",
+                          "series-5",
+                          "series-6",
+                          "series-7",
+                          "series-8",
+                          "series-9"
+                        ]
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["series", "to"],
+                    "additionalProperties": false
+                  }
+                },
                 "divergingCenter": {
                   "type": "string"
                 },

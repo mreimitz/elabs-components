@@ -245,6 +245,28 @@ export interface ChartSpecHighlight {
   categories?: (string | number)[];
 }
 
+// Fill to a target — #680
+/**
+ * One shading of `ChartSpec.fillBetween`: the area between a series and a target, in one tone
+ * where the series runs above it and in another where it runs below. The tone changes exactly
+ * where the drawn lines cross.
+ */
+export interface ChartSpecFillBetween {
+  /** The series (`series[].key`) that is compared. */
+  series: string;
+  /** What it is compared with: a fixed value, or another series of this chart. */
+  to: number | { series: string };
+  /** Tone where the series is above the target. Default `"positive"`. */
+  above?: ChartTone;
+  /** Tone where the series is below the target. Default `"negative"`. */
+  below?: ChartTone;
+  /**
+   * Names the target: "Budget", "Break-even". It is in the chart's accessible description, and
+   * for a fixed value also on a dashed line across the plot.
+   */
+  label?: string;
+}
+
 export interface ChartSpec {
   /**
    * The spec shape's version. Optional — an absent `version` reads as `1`,
@@ -651,6 +673,24 @@ export interface ChartSpec {
    * spec has a `title`; it does not say why they matter, so put the finding in the `title`.
    */
   highlight?: ChartSpecHighlight;
+
+  // Fill to a target — #680
+  /**
+   * `line` and `area` only: shades the area between a series and a target value, or between two
+   * series, and says where the series is above and where it is below — see
+   * {@link ChartSpecFillBetween}. `[{ series: "sales", to: 100, label: "Budget" }]`. The value
+   * axis grows to include the target. One side is always hatched (the `"negative"` one, else
+   * the lower one), so the two also read apart without colour.
+   *
+   * WHEN TO USE. When the distance to a target is the message: sales against a budget, a
+   * temperature against its average, a margin around zero. If falling below is the good news
+   * (cost, waiting time), swap the tones: `above: "negative", below: "positive"`. One shading
+   * per chart reads best; for a plain threshold without shading use `annotations`. In an `area`
+   * chart the shading replaces the wash under that series. A stacked area draws totals, not
+   * single series, and ignores it; so does a series that a `window` analytic with `replace`
+   * stands in for.
+   */
+  fillBetween?: ChartSpecFillBetween[];
 
   // BarChart — RM-113
   /** `stacked: "diverging"`: the series centred on the zero line (a Likert "Neutral"). */

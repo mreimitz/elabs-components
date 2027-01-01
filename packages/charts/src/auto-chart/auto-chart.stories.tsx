@@ -1582,6 +1582,93 @@ export const BarHatchedPlan: Story = {
   },
 };
 
+const salesAgainstPlan = [
+  { month: "2026-01-01", sales: 82, plan: 90 },
+  { month: "2026-02-01", sales: 95, plan: 94 },
+  { month: "2026-03-01", sales: 121, plan: 98 },
+  { month: "2026-04-01", sales: 108, plan: 104 },
+  { month: "2026-05-01", sales: 91, plan: 108 },
+  { month: "2026-06-01", sales: 97, plan: 112 },
+  { month: "2026-07-01", sales: 126, plan: 116 },
+];
+
+/** `fillBetween` shades a line against a fixed value; `label` names it on the plot. */
+export const FillBetweenTarget: Story = {
+  args: {
+    spec: {
+      type: "line",
+      title: "Sales fell below budget in spring",
+      description: "Sales per month in thousand euros, January to July 2026.",
+      x: "month",
+      series: [{ key: "sales", label: "Sales" }],
+      data: salesAgainstPlan,
+      fillBetween: [{ series: "sales", to: 100, label: "Budget" }],
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot^="area-band-"] > path.visx-area'),
+      ).toHaveLength(2),
+    );
+    await expect(
+      canvasElement.querySelector('[data-slot="chart-reference-line"]')?.textContent,
+    ).toBe("Budget");
+  },
+};
+
+/** `to: { series }` shades between two lines, in tones that carry no judgement. */
+export const FillBetweenSeries: Story = {
+  args: {
+    spec: {
+      type: "line",
+      title: "Sales against plan",
+      description: "Sales and plan per month in thousand euros, January to July 2026.",
+      x: "month",
+      series: [
+        { key: "sales", label: "Sales" },
+        { key: "plan", label: "Plan" },
+      ],
+      data: salesAgainstPlan,
+      fillBetween: [
+        { series: "sales", to: { series: "plan" }, above: "series-6", below: "series-8" },
+      ],
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot^="area-band-"] > path.visx-area'),
+      ).toHaveLength(2),
+    );
+  },
+};
+
+/** On an area chart the shading takes the place of the wash; below zero is the loss. */
+export const FillBetweenArea: Story = {
+  args: {
+    spec: {
+      type: "area",
+      title: "Cash flow turned negative twice",
+      description: "Net cash flow per month in thousand euros, January to July 2026.",
+      x: "month",
+      series: [{ key: "net", label: "Net cash flow" }],
+      data: salesAgainstPlan.map(({ month, sales }) => ({ month, net: sales - 100 })),
+      fillBetween: [{ series: "net", to: 0, label: "Break-even" }],
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot^="area-band-"] > path.visx-area'),
+      ).toHaveLength(2),
+    );
+  },
+};
+
 // Structured specs — #681
 
 /**

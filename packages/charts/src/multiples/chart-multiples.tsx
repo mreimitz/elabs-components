@@ -113,6 +113,11 @@ export interface ChartMultiplesScales {
   rangeRounding?: boolean;
   /** Pin either end of every panel's value domain (RM-108 `AxisDomain`). */
   yDomain?: AxisDomain;
+  /**
+   * Values the axis also covers, by the data key they belong to: a target line, a threshold.
+   * They count in every panel that draws that key, except a stacked area: its axis holds totals.
+   */
+  include?: Readonly<Record<string, readonly number[]>>;
 }
 
 export type ChartMultiplesBaseline = ({ key: string } | { series: string }) & {
@@ -355,6 +360,7 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
   const yMode = scales?.y ?? "shared";
   const rangeRounding = scales?.rangeRounding;
   const yDomain = scales?.yDomain;
+  const include = scales?.include;
   // What each stacked panel's bands cover, as its chart reports it (#664). Read
   // from the chart, not from its element: `children` may wrap it in anything. The
   // report lands in a layout effect, so the first paint already has the right axis.
@@ -388,11 +394,22 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
           return facetValueExtent(
             panel.data,
             baselineKey && keys !== scaleKeys ? [...keys, baselineKey] : keys,
+            include,
           );
         }),
         scaleOptions,
       ),
-    [scaleOptions, visible, stackExtents, scaleKeys, valueKeyOf, bySeries, panelsProp, baselineKey],
+    [
+      scaleOptions,
+      visible,
+      stackExtents,
+      scaleKeys,
+      valueKeyOf,
+      bySeries,
+      panelsProp,
+      baselineKey,
+      include,
+    ],
   );
   // Still mode (#647): server HTML never gets a report, so each stacked chart works
   // out the same scales while it renders, over every panel's rows. Not for

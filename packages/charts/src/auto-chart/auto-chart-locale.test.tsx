@@ -130,7 +130,12 @@ const samples = Array.from({ length: 40 }, (_, i) => ({
 /** One spec per type, every value with thousands AND decimals so a locale is visible. */
 const SPECS: Record<ChartType, ChartSpec> = {
   line: lineSpec,
-  area: { ...lineSpec, type: "area", series: ["sales", "costs"] },
+  area: {
+    ...lineSpec,
+    type: "area",
+    series: ["sales", "costs"],
+    fillBetween: [{ series: "sales", to: 2000.5, label: "Plan" }],
+  },
   stream: { ...lineSpec, type: "stream", stacked: true, series: ["sales", "costs"] },
   bar: { type: "bar", data: category, x: "team", series: ["before", "after"] },
   "diverging-bar": {
@@ -338,6 +343,15 @@ describe("ChartSpec.locale (#676)", () => {
     expect(container.textContent).toMatch(/\d\.000/);
     expect(container.textContent).not.toMatch(/\d,000/);
     expect(screen.getByRole("button", { name: /1\.234,5/ })).toBeInTheDocument();
+  });
+
+  it("names the target of a shading in the chart's locale (#680)", () => {
+    const { container } = render(
+      <LocaleProvider locale="en-US">
+        <AutoChart spec={{ ...SPECS.area, locale: "de-DE" }} />
+      </LocaleProvider>,
+    );
+    expect(container).toHaveTextContent("The area between sales and Plan (2.000,5) is shaded");
   });
 
   it("keeps two charts on one page apart", () => {

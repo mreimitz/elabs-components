@@ -152,6 +152,8 @@ import {
   useAnalyticsReplacedKeys,
 } from "./analytics/analytics-context";
 import { widenDomainForAnalytics } from "./analytics/resolve-analytics";
+import { collectAreaBandTargets, isAreaBandOn, withPositiveTargets } from "./area-band-targets";
+import { useStableValue } from "./use-stable-value";
 import type { ChartValueFormat } from "./value-format";
 
 /** Stable empty array so a non-interactive chart never re-registers targets. */
@@ -1133,6 +1135,8 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   const analyticsExtents = useAnalyticsExtents();
   const analyticsHorizonX = useAnalyticsHorizonX();
   const analyticsReplaced = useAnalyticsReplacedKeys();
+  // The value an `AreaBand` shades to belongs on the axis (#680).
+  const bandTargets = useStableValue(collectAreaBandTargets(children, lines, hiddenKeys));
   const resolveYDomain = useCallback(
     (
       sourceData: Record<string, unknown>[],
@@ -1151,11 +1155,11 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
         areaStacker && areaStackOffset && stacksAreas
           ? resolveAreaStackYDomain(sourceData, dataKeys, areaStacker(stackRows), areaStackOffset)
           : resolveTimeSeriesYDomain(sourceData, dataKeys, domainMax),
-        analyticsExtents,
+        [...analyticsExtents, ...bandTargets],
         dataKeys,
       );
     },
-    [analyticsExtents, areaStacker, areaStackOffset, lines, yScaleDomainMax],
+    [analyticsExtents, areaStacker, areaStackOffset, bandTargets, lines, yScaleDomainMax],
   );
 
   const skeletonData = useMemo(() => {
@@ -1435,7 +1439,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
         ? applyValueAxisConfigs({
             autoDomainsByAxis: animatedYDomainsByAxis,
             configs: valueAxisConfigs,
-            data: valueAxisData,
+            data: withPositiveTargets(valueAxisData, bandTargets),
             // Stacked areas start at their baseline, so a log request is refused.
             extentOf: areaStacker
               ? (dataKeys) =>
@@ -1456,6 +1460,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
     [
       animatedYDomainsByAxis,
       areaStacker,
+      bandTargets,
       data,
       hasComposedBars,
       hasValueAxisConfigs,
@@ -1714,6 +1719,14 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
     }
     // Analytics — RM-139: a `replace` window paints in place of its measure.
     if (typeof childDataKey === "string" && analyticsReplaced.has(childDataKey)) {
+      return;
+    }
+    // #680: a band on a series that is not painted would shade up to nothing.
+    const childName = getChartChildComponentName(child);
+    if (
+      isAreaBandOn(childName, child.props as object, hiddenKeys) ||
+      isAreaBandOn(childName, child.props as object, analyticsReplaced)
+    ) {
       return;
     }
 

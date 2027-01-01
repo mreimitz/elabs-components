@@ -21,7 +21,7 @@ export type { AxisSpec } from "./chart-spec";
 // Labels — RM-110
 export type { ChartLabelsSpec } from "./chart-spec";
 // Highlight — #674
-export type { ChartSpecHighlight } from "./chart-spec";
+export type { ChartSpecFillBetween, ChartSpecHighlight } from "./chart-spec";
 // Selection chrome — RM-145
 export type { ChartSpecSelection } from "./chart-spec";
 // Pie/donut labels, grouping, sort, half preset — RM-114

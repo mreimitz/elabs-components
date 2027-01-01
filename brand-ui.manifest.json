@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T19:12:17.516Z",
+  "generatedAt": "2027-01-01T19:19:28.257Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -19349,6 +19349,10 @@
           "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
         {
+          "name": "ChartSpecFillBetween",
+          "module": "packages/charts/src/auto-chart/chart-spec.ts"
+        },
+        {
           "name": "ChartSpecHighlight",
           "module": "packages/charts/src/auto-chart/chart-spec.ts"
         },
@@ -22866,7 +22870,7 @@
               "name": "lowKey",
               "optional": true,
               "type": "string",
-              "description": "Key in data for the band's lower edge. Ignored (and optional) when `from=\"zero\"` — the low edge is the value-axis zero line instead."
+              "description": "Key in data for the band's lower edge. Ignored (and optional) when `from` is set — the low edge is then one fixed value instead of a series."
             },
             {
               "name": "highKey",
@@ -22877,8 +22881,8 @@
             {
               "name": "from",
               "optional": true,
-              "type": "\"zero\"",
-              "description": "Bracket the band between `highKey` and the value-axis zero line instead of a second series (Datawrapper: area fill \"between a line and zero\"). `lowKey` is ignored when set."
+              "type": "\"zero\" | number",
+              "description": "Bracket the band between `highKey` and one fixed value instead of a second series: a number (a target, a threshold), or `\"zero\"` for the value-axis zero line. The value axis grows to include it, except in a `ComposedChart` with `yAxes`, which sets its own axes. `lowKey` is ignored when set."
             },
             {
               "name": "fill",
@@ -22890,19 +22894,43 @@
               "name": "fillOpacity",
               "optional": true,
               "type": "number",
-              "description": "Fill opacity. Default 1 — the token itself already carries the wash."
+              "description": "Opacity of a solid fill. Default 1 — the token itself already carries the wash. A hatched side ignores it: its rules are hairlines and would fade away."
+            },
+            {
+              "name": "fillStyle",
+              "optional": true,
+              "type": "SeriesFillStyle",
+              "description": "How `fill` is painted: `\"solid\"` (default) or `\"hatch\"`."
             },
             {
               "name": "negativeFill",
               "optional": true,
               "type": "string",
-              "description": "Fill colour for any segment where the high edge dips BELOW the low edge (`highKey < lowKey`, or `highKey < 0` under `from=\"zero\"`) — Datawrapper's negative-difference fill (River bar-line combination recipe). Unset: the whole band paints `fill` regardless of sign — today's behaviour."
+              "description": "Fill colour where the high edge runs BELOW the low edge (`highKey < lowKey`, or `highKey < from`). The colour changes exactly where the two drawn edges cross, also on a curve. Unset: the whole band paints `fill` regardless of sign."
+            },
+            {
+              "name": "negativeFillStyle",
+              "optional": true,
+              "type": "SeriesFillStyle",
+              "description": "How `negativeFill` is painted. Default `\"hatch\"`, so the two sides also read apart without colour; `\"solid\"` only when something else in the chart tells them apart."
+            },
+            {
+              "name": "nulls",
+              "optional": true,
+              "type": "NullsMode",
+              "description": "How the band treats a missing sample. Default: the chart's own `nulls`, else `\"gap\"` — the same as the `Line` it follows."
+            },
+            {
+              "name": "dimmed",
+              "optional": true,
+              "type": "boolean",
+              "description": "The band steps back with a `dimmed` `Line` / `Area` on the same `highKey`."
             },
             {
               "name": "curve",
               "optional": true,
               "type": "CurveFactory | CurveAlias",
-              "description": "Curve function, matching the series it brackets. Default `curveMonotoneX`."
+              "description": "Curve function. Give it the `curve` of the series it brackets, so that the fill ends on the drawn line. Default `\"monotone\"`, like `Line` and `Area`."
             },
             {
               "name": "yAxisId",
