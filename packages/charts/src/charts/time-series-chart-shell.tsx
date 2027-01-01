@@ -145,7 +145,12 @@ import {
   normalizeYAxisId,
   valueExtent,
 } from "./y-axis-scales";
-import { computeYDomainsByAxis, isLoadingChromePhase, resolveValueDomain } from "./y-domain-utils";
+import {
+  computeYDomainsByAxis,
+  isLoadingChromePhase,
+  niceYDomain,
+  resolveValueDomain,
+} from "./y-domain-utils";
 // Analytics — RM-138 / RM-139
 import {
   useAnalyticsExtents,
@@ -203,20 +208,25 @@ function analyticsHorizonMax(
 }
 
 /**
- * The domain of an axis whose bars go below zero; `null` when they do not. Zero
- * is always inside it, a stack counts as its two towers (`stackedValueExtent`,
- * the sum the parts are laid out with), and the lines beside the bars fit too.
+ * The domain of an axis that carries bars. A stack counts as its two towers
+ * (`stackedValueExtent`, the sum the parts are laid out with). `domain` stays as
+ * it is while the bars and the lines beside them fit it; when they do not, or a
+ * bar goes below zero, the axis is fitted to all of them, zero included.
  */
-function resolveNegativeBarDomain(
+function resolveBarAxisDomain(
   data: Record<string, unknown>[],
   barKeys: string[],
   otherKeys: string[],
   stacked: boolean,
-): [number, number] | null {
+  domain: [number, number],
+): [number, number] {
+  if (barKeys.length === 0) return domain;
   const bars = stacked ? stackedValueExtent(data, barKeys) : valueExtent(data, barKeys);
-  return bars[0] < 0
-    ? resolveValueDomain([...bars, ...valueExtent(data, otherKeys)], { includeZero: true })
-    : null;
+  const values = [...bars, ...valueExtent(data, otherKeys)];
+  const [lo, hi] = niceYDomain(domain);
+  return bars[0] < 0 || Math.min(...values) < lo || Math.max(...values) > hi
+    ? resolveValueDomain(values, { includeZero: true })
+    : domain;
 }
 
 function resolveTimeSeriesYDomain(
@@ -1057,23 +1067,20 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       const axisGroups = groupLinesByYAxisId(lines);
       const usesDefaultOnly = axisGroups.size === 1 && axisGroups.has(DEFAULT_Y_AXIS_ID);
       const domainMax = usesDefaultOnly && yScaleDomainMax != null ? yScaleDomainMax : undefined;
-      // The axis holds the stack as it is drawn: a toggled-off series keeps its
-      // place in it. A percent stack draws in fractions and never goes below zero.
-      const axisId = lines.find((line) => line.dataKey === dataKeys[0])?.yAxisId;
+      // A percent stack draws in fractions: its raw values say nothing about the axis.
       const barKeys = barStackExtents
         ? []
-        : linesProp
-            .filter((line) => normalizeYAxisId(line.yAxisId) === normalizeYAxisId(axisId))
-            .map((line) => line.dataKey)
-            .filter(
-              (key) =>
-                composedBarDataKeys?.includes(key) && (composedStacked || dataKeys.includes(key)),
-            );
+        : dataKeys.filter((key) => composedBarDataKeys?.includes(key));
       const otherKeys = dataKeys.filter((key) => !barKeys.includes(key));
       // Analytics — RM-138: `ifOverflow: "extend"` and derived series widen the domain.
       return widenDomainForAnalytics(
-        resolveNegativeBarDomain(sourceData, barKeys, otherKeys, Boolean(composedStacked)) ??
+        resolveBarAxisDomain(
+          sourceData,
+          barKeys,
+          otherKeys,
+          Boolean(composedStacked),
           resolveTimeSeriesYDomain(sourceData, dataKeys, domainMax),
+        ),
         analyticsExtents,
         dataKeys,
       );
@@ -1084,7 +1091,6 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       composedBarDataKeys,
       composedStacked,
       lines,
-      linesProp,
       yScaleDomainMax,
     ],
   );
@@ -1165,6 +1171,15 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
     }
     return filterDataByXDomain(plotData, xDomain, xAccessor);
   }, [plotData, xDomain, xAccessor]);
+
+  // A stack is laid out once, for every row of the data; a window shows only some.
+  const composedRowIndexes = useMemo(() => {
+    if (!(composedStacked && xDomain)) {
+      return undefined;
+    }
+    const indexOf = new Map(plotData.map((row, index) => [row, index]));
+    return visiblePlotData.map((row) => indexOf.get(row) ?? 0);
+  }, [composedStacked, plotData, visiblePlotData, xDomain]);
 
   // F09: the container legend's "last visible point" values. The caller's
   // own rows (never the skeleton or the decimated slice) inside the visible
@@ -1436,10 +1451,17 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       if (!(composedStacked && composedBarDataKeys?.includes(dataKey))) {
         return value;
       }
-      const extent = barStackExtents?.get(rowIndex)?.get(dataKey);
-      return extent ? extent[1] : value + (composedStackOffsets?.get(rowIndex)?.get(dataKey) ?? 0);
+      const dataRow = composedRowIndexes?.[rowIndex] ?? rowIndex;
+      const extent = barStackExtents?.get(dataRow)?.get(dataKey);
+      return extent ? extent[1] : value + (composedStackOffsets?.get(dataRow)?.get(dataKey) ?? 0);
     },
-    [barStackExtents, composedBarDataKeys, composedStacked, composedStackOffsets],
+    [
+      barStackExtents,
+      composedBarDataKeys,
+      composedRowIndexes,
+      composedStacked,
+      composedStackOffsets,
+    ],
   );
 
   const buildTarget = useCallback(
@@ -1669,6 +1691,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       composedBarGap,
       composedStacked,
       composedStackOffsets,
+      composedRowIndexes,
       composedStackGap,
     }),
     [
@@ -1713,6 +1736,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       composedBarGap,
       composedStacked,
       composedStackOffsets,
+      composedRowIndexes,
       composedStackGap,
     ],
   );

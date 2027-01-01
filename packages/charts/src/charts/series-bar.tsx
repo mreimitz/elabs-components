@@ -207,6 +207,7 @@ export function SeriesBar({
     composedBarGap,
     composedStacked,
     composedStackOffsets,
+    composedRowIndexes,
     composedStackGap,
   } = useComposedChartContext();
   const stackExtents = useContext(SeriesBarStackExtentsContext);
@@ -313,12 +314,14 @@ export function SeriesBar({
         }
 
         const xCenter = xScale(xAccessor(d)) ?? 0;
-        const rowExtents = stackExtents?.get(i);
+        // The stack is keyed by data row; a window shows only some of them.
+        const rowIndex = composedRowIndexes?.[i] ?? i;
+        const rowExtents = stackExtents?.get(rowIndex);
 
         const { barLeft, valueY, barHeight, effectiveRadius } = computeSeriesBarLayout({
           stacked,
           composedStackOffsets,
-          rowIndex: i,
+          rowIndex,
           dataKey,
           value,
           yScale,
@@ -338,7 +341,7 @@ export function SeriesBar({
               ? stackBounds(
                   rowExtents
                     ? rowExtents.values()
-                    : cumulativeStackSegments(d, barKeys, composedStackOffsets?.get(i)),
+                    : cumulativeStackSegments(d, barKeys, composedStackOffsets?.get(rowIndex)),
                 )
               : undefined,
         });

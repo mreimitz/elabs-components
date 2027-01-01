@@ -38,7 +38,7 @@ afterEach(cleanup);
 
 const KEYS = ["a", "b", "c"] as const;
 type Key = (typeof KEYS)[number];
-type Row = { month: string; net?: number } & Partial<Record<Key, unknown>>;
+type Row = { month: string; net?: number | undefined } & Partial<Record<Key, unknown>>;
 const FILLS: Record<Key, string> = {
   a: "var(--chart-1)",
   b: "var(--chart-2)",
@@ -55,12 +55,14 @@ const ALL_NEGATIVE: Row[] = [
 
 const probe: {
   scaleOf: (axis: string, value: number) => number;
+  xOf: (row: number) => number;
   domain: number[];
   innerWidth: number;
   innerHeight: number;
   tooltip: TooltipData | null;
 } = {
   scaleOf: () => Number.NaN,
+  xOf: () => Number.NaN,
   domain: [],
   innerWidth: 0,
   innerHeight: 0,
@@ -69,8 +71,9 @@ const probe: {
 const scale = (value: number) => probe.scaleOf("left", value);
 
 function Probe() {
-  const { yScale, yScales, innerWidth, innerHeight } = useChart();
+  const { data, xAccessor, xScale, yScale, yScales, innerWidth, innerHeight } = useChart();
   probe.scaleOf = (axis, value) => (yScales[axis] ?? yScale)(value) ?? Number.NaN;
+  probe.xOf = (row) => xScale(xAccessor(data[row] ?? {})) ?? Number.NaN;
   probe.domain = yScale.domain();
   probe.innerWidth = innerWidth;
   probe.innerHeight = innerHeight;
@@ -396,5 +399,196 @@ describe("a bar's axis and zero (issue 685)", () => {
     const { container } = renderBars(data, { stacked }, <Line animate={false} dataKey="net" />);
     if (stacked) expectPartsAtTheirValues(container, data);
     else for (const bar of ends(container)) expect(bar.bottom).toBeCloseTo(scale(0), 6);
+  });
+});
+
+describe("the axis holds an all-positive stack and the lines beside it", () => {
+  const POSITIVE: Row[] = [
+    { month: "Jan", a: 60, b: 40, c: 35 },
+    { month: "Feb", a: 70, b: 40, c: 20 },
+  ];
+  const withNet = (net: number) => POSITIVE.map((row) => ({ ...row, net }));
+
+  it("a line on the right axis leaves the left axis the whole stack", () => {
+    const { container } = renderBars(
+      withNet(1),
+      {},
+      <Line animate={false} dataKey="net" yAxisId="right" />,
+    );
+    expectPartsAtTheirValues(container, POSITIVE);
+    expect(probe.domain[0]).toBe(0);
+  });
+
+  it("a stack on the right axis is held by that axis", () => {
+    const { container } = renderBars(withNet(1), {}, <Line animate={false} dataKey="net" />, {
+      yAxisId: "right",
+    });
+    expectPartsAtTheirValues(container, POSITIVE, "right");
+  });
+
+  it("a line below zero fits the axis of the stack", () => {
+    const { container } = renderBars(withNet(-30), {}, <Line animate={false} dataKey="net" />);
+    expectPartsAtTheirValues(container, POSITIVE);
+    expect(scale(-30)).toBeLessThanOrEqual(probe.innerHeight);
+  });
+
+  it("an axis that already holds the stack is left as it is", () => {
+    // The largest part alone gives [0, 80], and no stack is taller than that.
+    const data = [
+      { month: "Jan", a: 70, b: 4, c: 4, net: 1 },
+      { month: "Feb", a: 60, b: 5, c: 5, net: 2 },
+    ];
+    const { container } = renderBars(
+      data,
+      {},
+      <Line animate={false} dataKey="net" yAxisId="right" />,
+    );
+    expect(probe.domain).toEqual([0, 80]);
+    expectPartsAtTheirValues(container, data);
+  });
+});
+
+describe("a stack in a scrolled or zoomed window", () => {
+  // No two rows share a stack, so a part on another row's stack is off its value.
+  const ROWS = Array.from({ length: 8 }, (_, i) => ({
+    month: `m${i}`,
+    date: new Date(2024, i, 1),
+    a: i < 4 ? 100 - i : 10 + i,
+    b: i % 2 ? 20 + i : -20 - i,
+    c: 5 + i,
+  }));
+  const POSITIVE = ROWS.map((row) => ({ ...row, b: Math.abs(row.b) }));
+  const indexWindow = (start: number, end: number) => ({ kind: "index" as const, start, end });
+
+  it.each<[string, typeof ROWS]>([
+    ["all-positive", POSITIVE],
+    ["mixed", ROWS],
+  ])("%s: the parts stay on their own row's stack while it scrolls", (_, rows) => {
+    const chart = (start: number, end: number) => (
+      <ComposedChart
+        animationDuration={0}
+        data={rows}
+        scrollbar="bar"
+        stacked
+        window={indexWindow(start, end)}
+        xDataKey="month"
+        xScale="band"
+        yDomainTweenDuration={0}
+      >
+        {KEYS.map((key) => (
+          <SeriesBar animate={false} dataKey={key} fill={FILLS[key]} key={key} />
+        ))}
+        <Probe />
+      </ComposedChart>
+    );
+    const { container, rerender } = render(chart(4, 8));
+    expectPartsAtTheirValues(container, rows.slice(4, 8));
+    rerender(chart(2, 6));
+    expectPartsAtTheirValues(container, rows.slice(2, 6));
+  });
+
+  it("a zoomed time window keeps them too", () => {
+    const { container } = renderBars(POSITIVE, {
+      defaultWindow: { kind: "time", start: ROWS[4]!.date, end: ROWS[7]!.date },
+      minSpan: 1,
+      scrollbar: "bar",
+      xDataKey: "date",
+    });
+    expectPartsAtTheirValues(container, POSITIVE.slice(4));
+  });
+
+  it("a percent stack shows each row's own shares", () => {
+    const { container } = renderBars(
+      POSITIVE,
+      {
+        defaultWindow: indexWindow(4, 8),
+        scrollbar: "bar",
+        stacked: "percent",
+        xScale: "band",
+      },
+      <YAxis />,
+    );
+    POSITIVE.slice(4).forEach((row, i) => {
+      const total = row.a + row.b + row.c;
+      expect(num(partsOf(container, "a")[i] as Element, "y")).toBeCloseTo(scale(row.a / total), 6);
+      expect(num(partsOf(container, "c")[i] as Element, "y")).toBeCloseTo(0, 6);
+    });
+  });
+
+  it("keyboard targets sit on the parts of the visible rows", () => {
+    const { container } = renderBars(POSITIVE, {
+      defaultWindow: indexWindow(4, 8),
+      onDatapointClick: () => undefined,
+      scrollbar: "bar",
+      xScale: "band",
+    });
+    const centres = [
+      ...container.querySelectorAll<HTMLElement>('[data-slot="chart-datapoint-layer-target"]'),
+    ].map((el) => Number.parseFloat(el.style.top) + Number.parseFloat(el.style.height) / 2);
+    expect(centres).toHaveLength(12);
+    const visible = POSITIVE.slice(4);
+    const offset = (centres[0] as number) - scale(visible[0]!.a);
+    visible.forEach((row, i) =>
+      expect(centres[4 + i]).toBeCloseTo(scale(row.a + row.b) + offset, 3),
+    );
+  });
+});
+
+describe("a series toggled off in the legend", () => {
+  const DATA: Row[] = [
+    { month: "Jan", a: 60, b: 40, c: 35, net: 300 },
+    { month: "Feb", a: 70, b: 40, c: 20, net: 300 },
+  ];
+  const without = (...keys: Array<Key | "net">) =>
+    DATA.map((row) => ({ ...row, ...Object.fromEntries(keys.map((key) => [key, undefined])) }));
+  const toggle = (container: HTMLElement, name: string) => {
+    const button = [...container.querySelectorAll("button[aria-pressed]")].find(
+      (el) => el.textContent === name,
+    );
+    fireEvent.click(button as Element);
+  };
+  const props = {
+    legend: { interactive: "toggle" },
+    yDomainTweenDuration: 0,
+  } satisfies Partial<ComposedChartProps>;
+
+  it("leaves no gap in the stack, and the axis fits what is left", async () => {
+    const { container } = renderBars(DATA, props, <Line animate={false} dataKey="net" />);
+    toggle(container, "a");
+    expectPartsAtTheirValues(container, without("a"));
+    toggle(container, "net");
+    expectPartsAtTheirValues(container, without("a"));
+    await waitFor(() => expect(probe.domain).toEqual([0, 90]));
+    toggle(container, "a");
+    await waitFor(() => expectPartsAtTheirValues(container, without("net")));
+  });
+
+  it("rounds the part that is now outermost", () => {
+    const { container } = renderBars(DATA, props);
+    toggle(container, "c");
+    expect(partsOf(container, "a").map((el) => num(el, "rx"))).toEqual([0, 0]);
+    expect(partsOf(container, "b").map((el) => num(el, "rx"))).toEqual([4, 4]);
+  });
+
+  it("a percent stack still fills 100 %", () => {
+    const { container } = renderBars(DATA, { ...props, stacked: "percent" }, <YAxis />);
+    toggle(container, "c");
+    for (const el of partsOf(container, "b")) expect(num(el, "y")).toBeCloseTo(0, 6);
+  });
+
+  it("closes up a group of bars, which stays centred on its row", () => {
+    const { container } = renderBars(DATA, { ...props, stacked: false });
+    toggle(container, "a");
+    const [b, c] = [partsOf(container, "b")[0], partsOf(container, "c")[0]] as [Element, Element];
+    const end = num(c, "x") + num(c, "width");
+    expect((num(b, "x") + end) / 2).toBeCloseTo(probe.xOf(0), 6);
+  });
+
+  it("with every bar off, the line beside them stays where it was across the plot", () => {
+    const { container } = renderBars(DATA, props, <Line animate={false} dataKey="net" />);
+    const before = probe.xOf(0);
+    for (const key of KEYS) toggle(container, key);
+    expect(container.querySelectorAll("g.series-bar rect")).toHaveLength(0);
+    expect(probe.xOf(0)).toBeCloseTo(before, 6);
   });
 });

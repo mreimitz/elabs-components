@@ -637,8 +637,14 @@ function ChartInner({
   // See `use-stable-value.ts`: collapses back to the previous reference when
   // the extracted series content is unchanged, even though `children` gets a
   // fresh identity from React on every parent render.
-  const { lines, barDataKeys } = useStableValue(
+  const { lines, barDataKeys: allBarDataKeys } = useStableValue(
     useMemo(() => extractComposedSeries(children), [children]),
+  );
+  // As in `BarChart`, a series toggled off in the legend leaves the stack (or the
+  // group) and the axis: the others close up.
+  const barDataKeys = useMemo(
+    () => allBarDataKeys.filter((key) => !hiddenKeys?.has(key)),
+    [allBarDataKeys, hiddenKeys],
   );
   const shellChildren = useMemo(
     () => (dualPlan ? withDualAxisTooltipRows(plotChildren, lines, hiddenKeys) : plotChildren),
@@ -670,10 +676,17 @@ function ChartInner({
       percentLayout
         ? 1
         : stacked && barDataKeys.length > 0
-          ? computeComposedYScaleDomainMax(data, lines, barDataKeys)
+          ? computeComposedYScaleDomainMax(
+              data,
+              lines.filter((line) => !hiddenKeys?.has(line.dataKey)),
+              barDataKeys,
+            )
           : undefined,
-    [data, lines, barDataKeys, stacked, percentLayout],
+    [data, lines, barDataKeys, hiddenKeys, stacked, percentLayout],
   );
+
+  // With every bar toggled off the columns keep their room, so the lines stay put.
+  const layoutBarDataKeys = barDataKeys.length > 0 ? barDataKeys : allBarDataKeys;
 
   // One clip per chart instance: a fixed id makes every chart on a page
   // clip to the FIRST chart's rect (`url(#…)` resolves document-wide).
@@ -701,7 +714,7 @@ function ChartInner({
           animationDuration={animationDuration}
           animationEasing={animationEasing}
           clipPathId={clipPathId}
-          composedBarDataKeys={barDataKeys.length > 0 ? barDataKeys : undefined}
+          composedBarDataKeys={layoutBarDataKeys.length > 0 ? layoutBarDataKeys : undefined}
           composedBarGap={groupGap}
           composedBarInset={insetBars}
           composedBarSize={barSize}
