@@ -7,7 +7,9 @@ import { A2uiSurface, type A2uiSurfaceProps } from "./a2ui-surface";
 import type { A2uiLinkResolver } from "./core/link";
 import { SITE_SAFE_PROFILE } from "./core/site-safe.generated";
 import type { A2uiElement, A2uiSurfaceSpec } from "./core/spec";
+import picture from "./site-image.fixture.svg?url&no-inline";
 import { SITE_SAFE_UI_BINDINGS } from "./site-safe-bindings";
+import { STATIC_FRAME, STATIC_PAGE } from "./static.fixtures";
 import { createA2uiCatalog } from "./ui-catalog";
 
 /**
@@ -151,6 +153,9 @@ const PAGE = surface({
 const resolveLink: A2uiLinkResolver = (to) =>
   "page" in to && to.page !== "deleted" ? { href: `#/${to.page}` } : null;
 
+const resolveWithImages: A2uiLinkResolver = (to, use) =>
+  use === "image" ? { href: picture } : resolveLink(to, use);
+
 const site = (args: Partial<A2uiSurfaceProps> = {}) => (
   <A2uiSurface
     surface={frame()}
@@ -178,7 +183,23 @@ export const Default: Story = {
     await expect(canvas.getAllByRole("main")).toHaveLength(1);
     await expect(canvas.getByRole("contentinfo")).toBeVisible();
     await expect(canvas.getAllByRole("link", { name: "Skip to main content" })).toHaveLength(1);
-    await expect(canvasElement.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+    const current = [...canvasElement.querySelectorAll('[aria-current="page"]')];
+    await expect(current.filter((link) => link.checkVisibility())).toHaveLength(1);
+  },
+};
+
+/** A page with every kind of block. `renderSurfaceToHtml` writes this one as a document (#644). */
+export const WholePage: Story = {
+  render: () =>
+    site({
+      surface: STATIC_FRAME as never,
+      page: <A2uiSurface surface={STATIC_PAGE} catalog={catalog} resolveLink={resolveWithImages} />,
+    }),
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-a2ui-type="AutoChart"] svg')).toBeVisible(),
+    );
+    await expect(canvasElement.querySelectorAll("[data-unresolved]")).toHaveLength(0);
   },
 };
 
@@ -227,7 +248,11 @@ export const TwoPages: Story = {
 
 /** What the keyboard can reach, in the order of the page. */
 const stops = (root: HTMLElement) =>
-  [...root.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, [tabindex]")]
+  [
+    ...root.querySelectorAll<HTMLElement>(
+      "a[href], button, summary, input, select, textarea, [tabindex]",
+    ),
+  ]
     .filter((el) => el.tabIndex >= 0 && !el.hasAttribute("disabled"))
     .filter((el) => el.checkVisibility({ visibilityProperty: true }));
 const ring = (el: Element) => {
@@ -319,12 +344,12 @@ export const PhoneMenu: Story = {
   ],
   render: () => site(),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const trigger = canvas.getByRole("button", { name: "Open the menu" });
-    trigger.focus();
-    await userEvent.keyboard("{Enter}");
-    const menu = await within(document.body).findByRole("dialog", { name: "Harbourline" });
+    const menu = canvasElement.querySelector<HTMLElement>("[data-slot=site-nav-menu]")!;
+    const trigger = menu.querySelector("summary")!;
     const current = within(menu).getByRole("link", { name: "Plans" });
+    await expect(trigger).toHaveAccessibleName("Open the menu");
+    await expect(current).not.toBeVisible();
+    await userEvent.click(trigger);
     await waitFor(() => expect(current).toBeVisible());
     await expect(current).toHaveAttribute("aria-current", "page");
     for (const el of stops(menu)) {
@@ -332,9 +357,10 @@ export const PhoneMenu: Story = {
       await expect(Math.min(width, height), el.textContent ?? "").toBeGreaterThanOrEqual(24);
     }
     await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(within(document.body).queryByRole("dialog")).toBeNull(), {
-      timeout: 5000, // The sheet slides out first.
-    });
-    await waitFor(() => expect(trigger).toHaveFocus());
+    await expect(current).not.toBeVisible();
+    await expect(trigger).toHaveFocus();
+    await userEvent.click(trigger);
+    await userEvent.click(current);
+    await expect(current).not.toBeVisible();
   },
 };
