@@ -398,6 +398,14 @@ describe("changing the view on a mounted chart", () => {
     expect(description(container)).not.toContain("Showing");
   });
 
+  it("a spec the chart cannot draw shows the fallback, view or not", () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const spec = { ...BAR, sort: null as never, view: ROWS };
+    const { container } = render(<AutoChart spec={spec} />);
+    expect(container.textContent).toContain("Unable to display this chart");
+    quiet.mockRestore();
+  });
+
   it("bars and a dual-axis chart name their range too", () => {
     const { container, rerender } = render(<AutoChart spec={{ ...BAR, view: ROWS }} />);
     expect(description(container)).toContain("Showing R2 to R6.");

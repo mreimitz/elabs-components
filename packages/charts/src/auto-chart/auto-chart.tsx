@@ -1319,7 +1319,6 @@ function renderChart(
           accessibleDescription={spec.description ?? spec.altText}
           copyValueOnActivate={copyValueOnActivate}
           {...categoryScrollProps(spec)}
-          {...links.view} // View — #678
         />
       );
     }
@@ -1896,7 +1895,7 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
   },
   ref,
 ) {
-  const { t, locale } = useLocale();
+  const { t } = useLocale();
   // Structured specs — #681: drawn by `StructuredChart` below. The hooks still
   // run, over a flat spec with nothing in it.
   const structured = isStructuredChartSpec(anySpec) ? anySpec : null;
@@ -2397,16 +2396,16 @@ export const AutoChart = forwardRef<HTMLDivElement, AutoChartProps>(function Aut
         chartBody
       )}
       {view.navigatorView.held ? (
-        <ViewStatus
-          changes={view.changes}
-          text={[
-            viewSentence(t, locale, type, spec, series, spec.data, view.window) ??
-              t("charts.view.all"),
-            highlightSentence(t, locale, series, spec.data, spec.x),
-          ]
-            .filter(Boolean)
-            .join(" ")}
-        />
+        // Reads the same spec as the chart, so it may fail where the chart does.
+        <AutoChartErrorBoundary fallback={null}>
+          <ViewStatus
+            changes={view.changes}
+            type={type}
+            spec={spec}
+            series={series}
+            window={view.window}
+          />
+        </AutoChartErrorBoundary>
       ) : null}
     </div>
   );
@@ -2501,7 +2500,26 @@ function FocusNote({
  * screen reader would miss the first one; a later zoom by the reader empties it again (the
  * chart announces that one itself).
  */
-function ViewStatus({ changes, text }: { changes: number; text: string }) {
+function ViewStatus({
+  changes,
+  type,
+  spec,
+  series,
+  window,
+}: {
+  changes: number;
+  type: ChartType;
+  spec: ChartSpec;
+  series: readonly NormalizedSeries[];
+  window: ChartSpecWindow | undefined;
+}) {
+  const { t, locale } = useLocale();
+  const text = [
+    viewSentence(t, locale, type, spec, series, spec.data, window) ?? t("charts.view.all"),
+    highlightSentence(t, locale, series, spec.data, spec.x),
+  ]
+    .filter(Boolean)
+    .join(" ");
   const [said, setSaid] = useState("");
   const last = useRef({ changes: 0, text });
   useEffect(() => {
