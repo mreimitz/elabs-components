@@ -17,6 +17,8 @@ import { fileURLToPath } from "node:url";
 
 import ts from "typescript";
 
+import { hasFreeText, PAINT_NAME } from "./profile-rules.mjs";
+
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 export const CHART_SPEC_PATH = "packages/charts/src/auto-chart/chart-spec.ts";
 
@@ -52,9 +54,6 @@ const PAINT_POLICY = {
   "symbols.colorBy": { type: "string" },
 };
 
-export const PAINT_NAME =
-  /colou?r|fill|stroke|paint|background|gradient|shadow|^ink$|class|^style$|^css|^vars$/i;
-
 /** A value a data cell may hold. */
 const SCALAR = {
   type: "any",
@@ -66,18 +65,6 @@ const DEFAULT_UNROLL = 2;
 const UNROLL = { TreemapNode: 8 };
 
 const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/** Is there free text at this property itself (not under a deeper, separately named one)? */
-export function hasFreeText(schema) {
-  if (schema.enum) return false;
-  if (schema.anyOf) return schema.anyOf.some(hasFreeText);
-  if (schema.type === "array") return !schema.items || hasFreeText(schema.items);
-  if (schema.type === "object")
-    return schema.additionalProperties
-      ? hasFreeText(schema.additionalProperties)
-      : !schema.properties;
-  return ["string", "text", "any", "node"].includes(schema.type);
-}
 
 const schemaCache = new Map();
 

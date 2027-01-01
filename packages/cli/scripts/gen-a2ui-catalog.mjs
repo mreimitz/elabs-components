@@ -36,7 +36,8 @@
  * catalog over the same manifest: every entry is "listed", and also says where it may sit, what
  * it holds, how it renders and when to use it. `buildProfile` refuses an entry that leaves any
  * of that open. A profile lands in core/<name>.generated.ts, in the CLI bundle and in
- * packages/ai/schemas/a2ui-surface.<name>.v1.schema.json.
+ * packages/ai/schemas/a2ui-surface.<name>.v1.schema.json, and each version of it stays in
+ * packages/ai/schemas/profiles/<name>.<profileVersion>.json (#655).
  *
  * Runs AFTER the `manifest` step of `pnpm gen` (it reads the manifest). Prettier-formatted
  * so a rerun on unchanged sources is byte-identical.
@@ -48,7 +49,14 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import prettier from "prettier";
 
-import { chartSpecSchema, hasFreeText, PAINT_NAME } from "./chart-spec-schema.mjs";
+import { chartSpecSchema } from "./chart-spec-schema.mjs";
+import {
+  checkDeclaration,
+  closedProp,
+  closedSlots,
+  composeTypes,
+  TYPE_NAME,
+} from "./profile-rules.mjs";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const CORE_DIR = join(REPO_ROOT, "packages/ai/src/a2ui/core");
@@ -70,6 +78,12 @@ export const SCHEMA_PATH = "packages/ai/schemas/a2ui-surface.v1.schema.json";
 export const SITE_SAFE_SOURCE_PATH = "packages/ai/src/a2ui/profiles/site-safe.source.json";
 export const SITE_SAFE_TS_PATH = "packages/ai/src/a2ui/core/site-safe.generated.ts";
 export const SITE_SAFE_SCHEMA_PATH = "packages/ai/schemas/a2ui-surface.site-safe.v1.schema.json";
+/**
+ * The profile of ONE version as JSON, for `brand-ui a2ui diff`. Gen writes the file of the
+ * current version and leaves the others alone, so the released ones stay when it goes up.
+ */
+export const profileVersionPath = ({ profile, profileVersion }) =>
+  `packages/ai/schemas/profiles/${profile}.${profileVersion}.json`;
 
 const UI = "@elabs-ai/components-ui";
 const CHARTS = "@elabs-ai/components-charts";
@@ -80,6 +94,7 @@ const ENTRY = [
   'export { validateA2uiSurface, invalidNodePaths } from "./validate";',
   'export { completeJson, parseSurfaceJson } from "./complete-json";',
   'export { buildA2uiSurfaceSchema, buildA2uiProfileSchema, A2UI_SURFACE_SCHEMA_ID } from "./schema";',
+  'export { diffA2uiProfiles, isProfileVersionStepEnough } from "./profile-diff";',
   'export { SITE_SAFE_PROFILE } from "./site-safe.generated";',
   'export { A2UI_CATALOG_SCHEMA, A2UI_CATALOG_VERSION } from "./catalog.generated";',
   'export { CHARTS_A2UI_CATALOG_SCHEMA } from "a2ui-charts-catalog";',
@@ -613,23 +628,10 @@ export function buildCatalog(source, manifest, definitions) {
 
 /** Every key a profile entry may use. A typo must not silently drop a rule. */
 const PROFILE_ENTRY_KEYS = new Set(
-  "package builtin status phase summary props slots children parents rendering guidance".split(" "),
+  "package builtin status replacedBy phase summary props slots children parents rendering guidance".split(
+    " ",
+  ),
 );
-
-/** Keys no stored tree carries at any depth: a way to style or to run code. */
-const NEVER_IN_PROFILE = /^(class|className|style|css|vars|on[A-Z].*|dangerouslySetInnerHTML)$/;
-/** Keys that may name a target (`{ "asset": … }`), but never as a free string. */
-const LINK_NAME = /^(href|src|url)$/i;
-
-/** Stop the build when a profile prop called `name`, at any depth, is a hole. */
-function refuseUnsafe(name, schema, path, refuse, { paintDecided }) {
-  // A closed list is a word, not CSS: a number format's `style` is "currency" or "percent".
-  if (NEVER_IN_PROFILE.test(name) && !(name === "style" && schema.enum))
-    refuse(path, "may not be in a stored tree");
-  if (LINK_NAME.test(name) && hasFreeText(schema)) refuse(path, "is a link that takes free text");
-  if (!paintDecided && PAINT_NAME.test(name) && hasFreeText(schema))
-    refuse(path, "is named like paint and takes free text");
-}
 
 /** `schema` without the field at `path` (`"source.href"`, `"shapes[].style"`), or null if absent. */
 function withoutPath(schema, path) {
@@ -682,40 +684,18 @@ function withRanges(schema, ranges, used, key = "") {
   return out;
 }
 
-/** A prop schema as a profile publishes it: closed at every depth, free strings are `text`. */
-function closedSchema(schema, path, refuse, opts) {
+/** `schema` with every free string as `text`: the manifest cannot say which ones are shown. */
+function freeStringsAsText(schema) {
   const out = { ...schema };
+  const each = (subs) =>
+    Object.fromEntries(Object.entries(subs).map(([name, sub]) => [name, freeStringsAsText(sub)]));
   if (schema.enum) return out;
-  if (schema.anyOf) {
-    out.anyOf = schema.anyOf.map((alt) => closedSchema(alt, path, refuse, opts));
-    return out;
-  }
-  if (schema.type === "any" || schema.type === "node")
-    refuse(path, `is open (${schema.type}) — give it a type, or make it a slot`);
-  if (schema.type === "string" && !schema.pattern) out.type = "text";
-  if (schema.type === "array") {
-    if (!schema.items) refuse(path, "is an array without an item schema");
-    out.items = closedSchema(schema.items, `${path}[]`, refuse, opts);
-  }
-  if (schema.type === "object") {
-    if (!schema.properties && !schema.additionalProperties)
-      refuse(path, "is an object without a list of keys");
-    if (schema.properties)
-      out.properties = Object.fromEntries(
-        Object.entries(schema.properties).map(([name, sub]) => {
-          const at = `${path}.${name}`;
-          refuseUnsafe(name, sub, at, refuse, opts);
-          return [name, closedSchema(sub, at, refuse, opts)];
-        }),
-      );
-    if (schema.additionalProperties)
-      out.additionalProperties = closedSchema(
-        schema.additionalProperties,
-        `${path}{}`,
-        refuse,
-        opts,
-      );
-  }
+  if (schema.type === "string" && !schema.anyOf && !schema.pattern) out.type = "text";
+  if (schema.anyOf) out.anyOf = schema.anyOf.map(freeStringsAsText);
+  if (schema.items) out.items = freeStringsAsText(schema.items);
+  if (schema.properties) out.properties = each(schema.properties);
+  if (schema.additionalProperties)
+    out.additionalProperties = freeStringsAsText(schema.additionalProperties);
   return out;
 }
 
@@ -726,6 +706,9 @@ function closedSchema(schema, path, refuse, opts) {
  *
  * `childTypes` is derived, never authored: a type that names `Page` as a parent becomes a
  * child type of `Page`, unless one of `Page`'s slots accepts it.
+ *
+ * What counts as open, and the composition, are the rules a host's own types obey too:
+ * `packages/ai/src/a2ui/core/profile-rules.ts`.
  */
 export function buildProfile(source, manifest, definitions) {
   const context = buildContext(manifest, definitions);
@@ -735,21 +718,27 @@ export function buildProfile(source, manifest, definitions) {
   for (const [name, limit] of Object.entries({ id: idMaxLength, title: titleMaxLength }))
     if (!(Number.isInteger(limit) && limit > 0))
       throw new Error(`${where}: "limits.${name}" must be a whole number above 0`);
+  const stamp = { profile: source.profile, profileVersion: source.profileVersion };
+  if (!/^(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}$/.test(stamp.profileVersion))
+    throw new Error(`${where}: "profileVersion" must be MAJOR.MINOR.PATCH`);
   for (const [type, src] of Object.entries(source.components)) {
     const refuse = (path, why) => {
       throw new Error(`${where}: "${type}${path ? `.${path}` : ""}" ${why}`);
     };
+    if (!TYPE_NAME.test(type))
+      refuse("", "must be PascalCase; a colon is reserved for a host's own types");
     for (const key of Object.keys(src))
       if (!PROFILE_ENTRY_KEYS.has(key)) refuse("", `has unknown key "${key}"`);
-    if (src.status !== "approved") refuse("", 'needs "status": "approved"');
+    if (!["approved", "deprecated"].includes(src.status))
+      refuse("", 'needs "status": "approved" or "deprecated"');
+    if (src.status === "deprecated") {
+      if (source.components[src.replacedBy]?.status !== "approved")
+        refuse("", 'is deprecated, so it needs "replacedBy": an approved entry');
+    } else if (src.replacedBy !== undefined) refuse("", 'has "replacedBy" but is not deprecated');
     if (!["mvp", "v1"].includes(src.phase)) refuse("", 'needs "phase": "mvp" or "v1"');
-    if (!["server", "client"].includes(src.rendering))
-      refuse("", 'needs "rendering": "server" or "client"');
-    if (!Array.isArray(src.parents)) refuse("", 'needs "parents" ([] for a root)');
     if (![false, true, "text"].includes(src.children))
       refuse("", 'needs "children": false, true or "text"');
-    if (!src.guidance?.use?.trim() || !src.guidance.avoid?.length)
-      refuse("", 'needs "guidance": { "use", "avoid": [at least one] }');
+    checkDeclaration(src, refuse);
 
     const { slots = {}, ...rest } = src;
     const without = {};
@@ -776,10 +765,9 @@ export function buildProfile(source, manifest, definitions) {
         for (const key of Object.keys(ranges[name]))
           if (!used.has(key)) refuse(name, `has a range for "${key}", which is no number`);
       }
-      // A shape decides its own paint fields (PAINT_POLICY); a hand-written prop may not.
-      const opts = { paintDecided: Boolean(props[name].shape) };
-      refuseUnsafe(name, schema, name, refuse, opts);
-      entryProps[name] = closedSchema(schema, name, refuse, opts);
+      entryProps[name] = closedProp(name, freeStringsAsText(schema), refuse, {
+        shape: Boolean(props[name].shape),
+      });
     }
 
     const reactNodes = new Set(
@@ -787,20 +775,13 @@ export function buildProfile(source, manifest, definitions) {
         .filter((p) => /^(React\.)?ReactNode$/.test(p.type))
         .map((p) => p.name),
     );
-    for (const [name, slot] of Object.entries(slots)) {
-      if (props[name]) refuse(name, "is both a prop and a slot");
-      if (!src.builtin && !reactNodes.has(name))
+    for (const name of Object.keys(slots))
+      if (!src.builtin && !props[name] && !reactNodes.has(name))
         refuse(name, "is a slot, but the component takes no nodes there");
-      if (!slot.accepts?.length) refuse(name, 'needs a non-empty "accepts"');
-      if (slot.max !== undefined && !(Number.isInteger(slot.max) && slot.max > 0))
-        refuse(name, '"max" must be a whole number above 0');
-      for (const key of Object.keys(slot))
-        if (!["accepts", "max", "maxLength", "required", "description"].includes(key))
-          refuse(name, `has unknown key "${key}"`);
-    }
 
     components[type] = {
       status: src.status,
+      ...(src.replacedBy ? { replacedBy: src.replacedBy } : {}),
       phase: src.phase,
       ...(built.builtin ? { builtin: true } : {}),
       source: built.source,
@@ -808,50 +789,25 @@ export function buildProfile(source, manifest, definitions) {
       rendering: src.rendering,
       props: entryProps,
       commonProps: false,
-      slots,
+      slots: closedSlots(slots, props, refuse),
       children: src.children !== false,
+      ...(src.children === "text" ? { childTypes: ["text"] } : {}),
       parents: src.parents,
       idMaxLength,
-      ...(src.parents.length ? {} : { titleMaxLength }),
+      ...(src.parents.length ? {} : { titleMaxLength, stamp }),
       events: {},
       guidance: { use: src.guidance.use, avoid: src.guidance.avoid },
     };
   }
 
   // The composition rules, over the finished set.
-  for (const [type, entry] of Object.entries(components)) {
-    const src = source.components[type];
-    const refuse = (why) => {
-      throw new Error(`${where}: "${type}" ${why}`);
-    };
-    const inSlot = new Set(Object.values(entry.slots).flatMap((slot) => slot.accepts));
-    for (const accepted of inSlot) {
-      if (accepted === "text") continue;
-      if (!components[accepted]) refuse(`has a slot for "${accepted}", which has no entry`);
-      if (!components[accepted].parents.includes(type))
-        refuse(`has a slot for "${accepted}", which does not list it in "parents"`);
-    }
-    for (const parent of entry.parents) {
-      if (!components[parent]) refuse(`names the parent "${parent}", which has no entry`);
-      const slots = Object.values(components[parent].slots);
-      const viaSlot = slots.some((slot) => slot.accepts.includes(type));
-      if (!viaSlot && !components[parent].children)
-        refuse(`names the parent "${parent}", which takes no children and has no slot for it`);
-    }
-    if (!entry.children) continue;
-    entry.childTypes = [
-      ...(src.children === true ? [] : ["text"]),
-      ...Object.keys(components)
-        .filter((child) => components[child].parents.includes(type) && !inSlot.has(child))
-        .sort(),
-    ];
-    if (!entry.childTypes.length) refuse("takes children, but no entry names it as a parent");
-  }
+  composeTypes(components, Object.keys(components), (type) => (_path, why) => {
+    throw new Error(`${where}: "${type}" ${why}`);
+  });
   if (!Object.values(components).some((entry) => entry.parents.length === 0))
     throw new Error(`${where}: no entry is a root ("parents": [])`);
   return {
-    profile: source.profile,
-    profileVersion: source.profileVersion,
+    ...stamp,
     components: sortKeys(components),
   };
 }
@@ -993,6 +949,10 @@ export async function renderA2uiArtifacts() {
     [CATALOG_TS_PATH]: ts,
     [SITE_SAFE_TS_PATH]: siteSafeTs,
     [SITE_SAFE_SCHEMA_PATH]: siteSafeSchema,
+    [profileVersionPath(siteSafe)]: await format(
+      `${JSON.stringify(siteSafe, null, 2)}\n`,
+      profileVersionPath(siteSafe),
+    ),
     [CHARTS_CATALOG_TS_PATH]: chartsTs,
     [DATA_CATALOG_TS_PATH]: dataTs,
     [BUNDLE_PATH]: bundle,

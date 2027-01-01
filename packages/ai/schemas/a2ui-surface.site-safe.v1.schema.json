@@ -8,6 +8,15 @@
     "a2ui": {
       "const": "1"
     },
+    "profile": {
+      "const": "site-safe",
+      "description": "The profile the tree was written against."
+    },
+    "profileVersion": {
+      "type": "string",
+      "pattern": "^(?:0|1)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)$",
+      "description": "The version of the profile's rules, MAJOR.MINOR.PATCH. Write \"1.0.0\"; a newer major version is refused."
+    },
     "title": {
       "type": "string",
       "description": "Accessible name of the surface region.",
@@ -21,7 +30,7 @@
       ]
     }
   },
-  "required": ["a2ui", "root"],
+  "required": ["a2ui", "profile", "profileVersion", "root"],
   "additionalProperties": false,
   "$defs": {
     "action": {

@@ -5,9 +5,12 @@
  *   schema                        the surface JSON Schema (draft 2020-12)
  *   validate <file> [--json]      validate a surface; `path  code  message` per problem, exit 1
  *   example                       a small valid surface to start from
+ *   diff <from> <to> [--json]     what changed between two versions of a profile, exit 1 when
+ *                                 a stored tree can break (#655)
  *
  * `--profile site-safe` answers catalog / schema / validate for a stored website page
- * instead of the general catalog (#638).
+ * instead of the general catalog (#638). `--context <file>` gives validate the site's pages
+ * and assets, so that it can report a reference to one that does not exist (#658).
  *
  * The logic is NOT re-implemented here: it runs the esbuild bundle of the engine-free
  * core in `@elabs-ai/components-ai` (`a2ui.generated.mjs`, written by `pnpm gen`), so the
@@ -22,6 +25,8 @@ import {
   SITE_SAFE_PROFILE,
   buildA2uiProfileSchema,
   buildA2uiSurfaceSchema,
+  diffA2uiProfiles,
+  isProfileVersionStepEnough,
   validateA2uiSurface,
 } from "./a2ui.generated.mjs";
 
@@ -57,20 +62,26 @@ export const A2UI_VERB_DOCS = [
   },
   {
     verb: "validate",
-    usage: "brand-ui a2ui validate <file> [--profile site-safe] [--json]",
-    does: "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface.",
+    usage: "brand-ui a2ui validate <file> [--profile site-safe [--context <file>]] [--json]",
+    does: "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface. `--context` names a JSON file with the site's `pages` and `assets`; without it the output says that page links and asset references were not checked.",
   },
   {
     verb: "example",
     usage: "brand-ui a2ui example",
     does: "Prints a small valid surface (Card → Grid of MetricCards → Button with an `on.click` action) to start from.",
   },
+  {
+    verb: "diff",
+    usage: "brand-ui a2ui diff <from> <to> [--json]",
+    does: "Compares two versions of a profile and lists every change, each marked breaking or not for the trees stored under `<from>`, with the version step it needs — exit 1 when any is breaking. Each side is a profile file (`node_modules/@elabs-ai/components-ai/schemas/profiles/site-safe.1.0.0.json`) or `site-safe`, the one in this CLI.",
+  },
 ];
 
 export const A2UI_VERBS = A2UI_VERB_DOCS.map((d) => d.verb);
 
 export const A2UI_USAGE =
-  "usage: brand-ui a2ui <catalog [<Type>]|schema|validate <file>|example> [--profile site-safe] [--json]\n" +
+  "usage: brand-ui a2ui <catalog [<Type>]|schema|validate <file>|example|diff <from> <to>> [--profile site-safe] [--context <file>] [--json]\n" +
+  "  validate exits 1 when the surface is invalid, diff when a stored tree can break; <from>, <to>: a profile file or site-safe\n" +
   "  Agent tooling for A2UI surfaces v1 — an agent-designed screen as data, rendered by <A2uiSurface>";
 
 /** The generated SKILL.md region: the verb table an agent reads before emitting a surface. */
@@ -227,9 +238,21 @@ export function a2uiCatalog(type, profile) {
 
 /** `validateA2uiSurface` over a parsed value: `{ ok, errors, warnings }` (ADR 0042 §8 —
  *  `errors` is blocking-only, `warnings` (e.g. a deprecated prop) never flips `ok`). */
-export function validateSurface(input, profile) {
-  const result = validateA2uiSurface(input, catalogOf(profile));
-  return { ok: result.ok, errors: result.errors, warnings: result.warnings };
+export function validateSurface(input, profile, context) {
+  const { ok, errors, warnings, references } = validateA2uiSurface(input, catalogOf(profile), {
+    context,
+  });
+  return { ok, errors, warnings, ...(references ? { references } : {}) };
+}
+
+/** What is wrong with a parsed `--context` file, or null. */
+export function contextProblem(context) {
+  const isRecord = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+  const isStrings = (v) => Array.isArray(v) && v.every((s) => typeof s === "string");
+  const isPage = (p) => isRecord(p) && typeof p.id === "string" && isStrings(p.anchors);
+  if (!isRecord(context) || !Array.isArray(context.pages) || !context.pages.every(isPage))
+    return 'needs "pages": [{ "id": "…", "anchors": ["…"] }]';
+  return isRecord(context.assets) ? null : 'needs "assets": { "<asset id>": {} }';
 }
 
 const propLine = (name, p) => {
@@ -246,6 +269,7 @@ export function renderCatalogText(catalog, type, profile) {
       return `a2ui: unknown type "${type}". Types: ${Object.keys(catalog).join(", ")}`;
     }
     const lines = [`${type}  (${entry.source}${entry.children ? " · takes children" : ""})`];
+    if (entry.status === "deprecated") lines.push(`  deprecated: use ${entry.replacedBy}`);
     if (entry.summary) lines.push(`  ${entry.summary}`);
     const props = Object.entries(entry.props);
     lines.push(`  props${props.length ? ":" : ": none beyond the common DOM props"}`);
@@ -289,6 +313,7 @@ export function renderCatalogText(catalog, type, profile) {
     const { profileVersion } = A2UI_PROFILES[profile];
     return [
       `A2UI ${profile} profile ${profileVersion} — ${Object.keys(catalog).length} blocks a stored page may use. Nothing else is accepted.`,
+      `A page is { "a2ui": "${A2UI_VERSION}", "profile": "${profile}", "profileVersion": "${profileVersion}", "title"?, "root": <element> }. The stamp is required.`,
       "",
       `  ${"type".padEnd(width)}  ${"package".padEnd(8)}  ${"accepts".padEnd(28)}  props (first six)`,
       ...rows,
@@ -329,6 +354,8 @@ export function renderValidationText(file, result) {
         ...problemRows(warnings),
       ]
     : [];
+  if (result.references === "not-run")
+    warningBlock.push("page links and asset references were not checked: pass --context <file>");
   if (result.ok) {
     if (!warningBlock.length) return `${file}: valid A2UI surface v${A2UI_VERSION}`;
     return [`${file}: valid A2UI surface v${A2UI_VERSION}`, ...warningBlock].join("\n");
@@ -338,5 +365,51 @@ export function renderValidationText(file, result) {
     `${file}: ${result.errors.length} ${noun}`,
     ...problemRows(result.errors),
     ...warningBlock,
+  ].join("\n");
+}
+
+/** What is wrong with a parsed profile file, or null. */
+export function profileProblem(profile) {
+  const isRecord = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+  const isEntry = (e) => isRecord(e) && isRecord(e.props) && isRecord(e.events);
+  if (!isRecord(profile) || typeof profile.profile !== "string" || !isRecord(profile.components))
+    return 'is no profile: it needs "profile", "profileVersion" and "components"';
+  if (!/^\d+\.\d+\.\d+$/.test(profile.profileVersion))
+    return 'needs "profileVersion": MAJOR.MINOR.PATCH';
+  const broken = Object.entries(profile.components).find(([, entry]) => !isEntry(entry));
+  return broken ? `has no "props" or "events" on "${broken[0]}"` : null;
+}
+
+/** `diffA2uiProfiles`, and whether the version number went up far enough for the changes. */
+export function diffProfiles(from, to) {
+  const diff = diffA2uiProfiles(from, to);
+  return { ...diff, versionOk: isProfileVersionStepEnough(diff) };
+}
+
+/** Breaking changes first, one row each: where, what kind, what it means. */
+export function renderProfileDiffText(diff) {
+  const { profile, from, to, changes, requiredStep, versionStep, versionOk } = diff;
+  const head = `${profile} ${from} → ${to}`;
+  if (!changes.length) return `${head}: no changes`;
+  const where = (c) => [c.type, c.prop].filter(Boolean).join(".") || "(surface)";
+  const rows = (title, list) => {
+    if (!list.length) return [];
+    const width = Math.max(...list.map((c) => where(c).length));
+    const kindWidth = Math.max(...list.map((c) => c.kind.length));
+    return [
+      `${title}:`,
+      ...list.map((c) => `  ${where(c).padEnd(width)}  ${c.kind.padEnd(kindWidth)}  ${c.message}`),
+    ];
+  };
+  const breaking = changes.filter((c) => c.breaking);
+  const step = { none: "the same version", backward: "an older version" }[versionStep];
+  return [
+    `${head}: ${changes.length} ${changes.length === 1 ? "change" : "changes"}, ${breaking.length} breaking`,
+    ...rows("breaking (a stored tree can stop validating)", breaking),
+    ...rows(
+      "not breaking",
+      changes.filter((c) => !c.breaking),
+    ),
+    `needs a ${requiredStep} version${versionOk ? "" : `, but ${to} is ${step ?? `only a ${versionStep}`}`}`,
   ].join("\n");
 }

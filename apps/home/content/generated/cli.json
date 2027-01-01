@@ -7,6 +7,11 @@
         "does": "Lists every type an agent may emit in a surface — props with enums and defaults, required props, events (`on.click` → the host action), whether it takes children — or the full entry for one type. `--profile site-safe` lists the blocks a stored website page may use, with slots, parents and guidance."
       },
       {
+        "verb": "diff",
+        "usage": "brand-ui a2ui diff <from> <to> [--json]",
+        "does": "Compares two versions of a profile and lists every change, each marked breaking or not for the trees stored under `<from>`, with the version step it needs — exit 1 when any is breaking. Each side is a profile file (`node_modules/@elabs-ai/components-ai/schemas/profiles/site-safe.1.0.0.json`) or `site-safe`, the one in this CLI."
+      },
+      {
         "verb": "example",
         "usage": "brand-ui a2ui example",
         "does": "Prints a small valid surface (Card → Grid of MetricCards → Button with an `on.click` action) to start from."
@@ -18,8 +23,8 @@
       },
       {
         "verb": "validate",
-        "usage": "brand-ui a2ui validate <file> [--profile site-safe] [--json]",
-        "does": "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface."
+        "usage": "brand-ui a2ui validate <file> [--profile site-safe [--context <file>]] [--json]",
+        "does": "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface. `--context` names a JSON file with the site's `pages` and `assets`; without it the output says that page links and asset references were not checked."
       }
     ]
   },
