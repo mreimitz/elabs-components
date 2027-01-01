@@ -3327,7 +3327,7 @@
     "summary": "Hierarchical file/folder list for a workspace — code (IDE source tree) or document (produced assets) look.",
     "question": "",
     "block": null,
-    "stories": 3,
+    "stories": 4,
     "first": "ai-filetree--default",
     "featured": 0
   },
@@ -4839,7 +4839,7 @@
     "summary": "NumberInput — a numeric stepper that composes InputGroup + two step buttons.",
     "question": "",
     "block": null,
-    "stories": 6,
+    "stories": 7,
     "first": "forms-numberinput--default",
     "featured": 0
   },
@@ -5441,7 +5441,7 @@
     "summary": "Categorical comparison — composed from Bar + BarXAxis/BarYAxis inside its provider.",
     "question": "",
     "block": null,
-    "stories": 9,
+    "stories": 11,
     "first": "charts-seriespattern--multi-series-bar",
     "featured": 0
   },
@@ -5749,7 +5749,7 @@
     "summary": "A tour of full-size surfaces behind a sticky tab strip: the frame stays put while surfaces crossfade, lazy surfaces show a Skeleton until their code arrives, a one-time corner hint nudges the first interaction, and an actions row sits under the frame.",
     "question": "",
     "block": null,
-    "stories": 6,
+    "stories": 7,
     "first": "layout-surfacetour--default",
     "featured": 0
   },

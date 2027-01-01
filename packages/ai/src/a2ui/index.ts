@@ -4,4 +4,5 @@
  */
 export * from "./a2ui-surface";
 export * from "./ui-catalog";
+export * from "./site-safe-bindings";
 export * from "./core";
