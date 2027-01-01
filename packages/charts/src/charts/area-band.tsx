@@ -4,6 +4,7 @@ import { Area as VisxArea } from "@visx/shape";
 import { type ReactNode, useEffect } from "react";
 import { warnChartOnce } from "./chart-breakpoint";
 import { useChartStable, useYScale } from "./chart-context";
+import { AREA_BAND_DIM_OPACITY } from "./chart-opacity";
 import { useDimmedUnlessSelected } from "./chart-selection";
 import { type CurveAlias, type CurveFactory, resolveCurve } from "./curve-types";
 import { SeriesHoverDim } from "./series-hover-dim";
@@ -272,7 +273,7 @@ export function AreaBand({
         <SeriesHoverDim
           dataKey={highKey}
           dimmed={dimmed}
-          dimOpacity={0.6}
+          dimOpacity={AREA_BAND_DIM_OPACITY}
           seriesIndex={seriesIndex}
         >
           {shapes}

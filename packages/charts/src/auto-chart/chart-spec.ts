@@ -481,8 +481,34 @@ export interface ChartSpec {
    * own span and tick count (`dateFormatForSpan`) — a 36-hour series reads
    * hours, a decade-long one reads years. Ignored on a non-time x-scale
    * (category/linear), same as every other Date-shaped axis input.
+   *
+   * Or an `Intl.DateTimeFormat` options object, for a shape no preset has:
+   * `{ day: "2-digit", month: "2-digit", year: "2-digit" }` reads `31.12.26` in
+   * `de-DE` and `12/31/26` in `en-US`. The locale decides the order, so there is no
+   * pattern syntax. The options shape the axis ticks; tooltip, target names, summary and a
+   * `ChartFrame`'s table keep their fuller date, in the same `timeZone`, `calendar`,
+   * `numberingSystem` and hour clock, so they always name the day the axis names.
+   * `timeZone` is ignored when any x value is a date without a time (`"2026-07-01"`): that
+   * day is the same in every zone.
+   *
+   * WHEN TO USE. Leave it out first: the ladder already fits the span. Name a preset
+   * to hold the granularity still, and pass options only for a house style.
    */
-  dateFormat?: DateFormatPreset;
+  dateFormat?: DateFormatPreset | Intl.DateTimeFormatOptions;
+
+  // Locale — #676
+  /**
+   * BCP 47 tag (`"de-AT"`, `"en-GB"`) this chart prints its numbers and dates in: axis
+   * ticks, value labels, tooltip, legend values, accessible names and descriptions.
+   * Default: the surrounding `ChartConfigProvider`'s `locale`, then the
+   * `LocaleProvider`'s.
+   *
+   * WHEN TO USE. When the chart belongs to a document in another language than the app
+   * around it (a German report in an English app). Leave it out otherwise, so the chart
+   * follows the reader. It does not translate: title and labels print as written, and
+   * built-in words come from `LocaleProvider`. It does not pick a currency either.
+   */
+  locale?: string;
 
   /**
    * Which spec fields a host's selection resolves against (RM-073). Defaults:
@@ -846,23 +872,47 @@ export interface ChartSpec {
   // Choropleth — RM-124
   /** Colour scale (`type: "choropleth"` only): `{ key?, type: "continuous" | "stepped", method?, steps?, domain?, palette? }` — see `colorScaleFor`. `key` defaults to the first series key. */
   scale?: ChoroplethScaleSpec;
-  /** `type: "choropleth"` only: the map — a GeoJSON FeatureCollection, or a bundled `"world"` (Natural Earth 1:110m) / `"us-states"` fixture. */
+  /**
+   * `type: "choropleth"` only: the map. One of
+   *
+   * - `"world"`: countries, Natural Earth 1:110m. Region key `id`: the ISO 3166-1 NUMERIC
+   *   code as three digits (`"040"`, not `"AT"` or `"AUT"`); also `name`.
+   * - `"us-states-schematic"`: a square near each of the 50 states' positions, not their
+   *   borders. Region key `id`: the two-letter postal code (`"CA"`); also `name`.
+   * - `"us-states"`: the same schematic drawing, kept for stored charts. An app can register
+   *   real boundaries under this name.
+   * - a name the app registered through `ChartConfigProvider`'s `geo`;
+   * - an inline GeoJSON `FeatureCollection`, exterior rings clockwise.
+   *
+   * WHEN TO USE. Name a set whenever one exists. Inline GeoJSON is for a one-off map: it
+   * is repeated in every chart that is stored.
+   */
   geo?: ChartSpecGeo;
-  /** `type: "choropleth"` only: joins a data row to a region — `row` names the row field, `feature` the feature property (`"id"`, `"name"`, …). */
+  /**
+   * `type: "choropleth"` only: joins a data row to a region — `row` names the row field,
+   * `feature` the region property (`"id"`, `"name"`, …). Values are compared as text, case
+   * and leading zeros included. A row that finds no region is left out of the map;
+   * `AutoChart` reports it through `onUnmatchedRows` and a development warning, and rows
+   * that name a region twice through `onDuplicateRows` (the last one is drawn).
+   */
   match?: ChartSpecGeoMatch;
 }
 
 // Choropleth — RM-124
-/** A choropleth's regions: inline GeoJSON or a bundled fixture name. */
+/** A choropleth's regions: inline GeoJSON, a bundled set, or a set registered by name. */
 export type ChartSpecGeo =
   | FeatureCollection<Geometry, ChoroplethFeatureProperties>
   | "world"
-  | "us-states";
+  | "us-states-schematic"
+  | "us-states"
+  | (string & {});
 
 /** How a choropleth row finds its region: `row[row] === feature.properties[feature]`. */
 export interface ChartSpecGeoMatch {
+  /** The field of a data row. */
   row: string;
-  feature: string;
+  /** The region property. Default: the registered set's `key`, else `"id"`. */
+  feature?: string;
 }
 
 /**
@@ -1029,10 +1079,10 @@ export type StructuredChartType = "sankey" | "network" | "tree";
 /** Every `type` an {@link AnyChartSpec} can name. */
 export type AnyChartType = ChartType | StructuredChartType;
 
-/** The title, text and attribution fields every structured spec shares with {@link ChartSpec}. */
+/** The title, text, attribution and `locale` fields every structured spec shares with {@link ChartSpec}. */
 export type StructuredChartSpecBase = Pick<
   ChartSpec,
-  "version" | "title" | "description" | "altText" | "notes" | "byline" | "source"
+  "version" | "title" | "description" | "altText" | "notes" | "byline" | "source" | "locale"
 >;
 
 /** One node of a {@link SankeyChartSpec}. */

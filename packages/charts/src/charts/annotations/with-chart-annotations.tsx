@@ -16,6 +16,7 @@ import { AnalyticSeriesLayer } from "../analytics/analytic-series-layer";
 import { type AnalyticsSourceSeries, useChartAnalyticsHost } from "../analytics/analytics-context";
 import type { ChartAnalytic } from "../analytics/types";
 import { useChartFramePlotHeight } from "../chart-breakpoint";
+import { ChartDateScope } from "../chart-locale";
 import type { ChartValueFormat } from "../value-format";
 import { AnnotationKey } from "./annotation-key";
 import { AnnotationLayoutProvider } from "./annotation-layout-context";
@@ -119,6 +120,21 @@ export function useAnnotatedChart<P extends ChartAnnotationsHostProps>(
    */
   mount: "children" | "context" = "children",
   options: AnnotatedChartOptions = {},
+): ReactElement {
+  const chart = useAnnotatedPlot(Plot, props, ref, mount, options);
+  return (
+    <ChartDateScope data={props.data} xDataKey={props.xDataKey ?? options.xDataKey ?? "date"}>
+      {chart}
+    </ChartDateScope>
+  );
+}
+
+function useAnnotatedPlot<P extends ChartAnnotationsHostProps>(
+  Plot: ComponentType<P & RefAttributes<HTMLDivElement>>,
+  props: P,
+  ref: ForwardedRef<HTMLDivElement>,
+  mount: "children" | "context",
+  options: AnnotatedChartOptions,
 ): ReactElement {
   const fill = useChartFramePlotHeight() === "fill";
   const { annotations: ownAnnotations, analytics, ...rest } = props;
