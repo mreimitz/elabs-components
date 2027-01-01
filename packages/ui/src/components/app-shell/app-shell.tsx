@@ -261,7 +261,8 @@ export const AppShell = forwardRef<HTMLDivElement, AppShellProps>(function AppSh
           <div
             data-slot="app-shell-mobile-nav"
             className={cn(
-              "flex items-center border-b bg-surface-elevated/80 ps-2",
+              "flex items-center border-b bg-surface-elevated/80 ps-2 pe-1",
+              // `pe-1` keeps the focus ring clear of the top bar, which would cover it.
               // Beside a top bar the grid row sets the height; alone it is the bar.
               !resolvedTopBar && "col-span-full h-header",
             )}
