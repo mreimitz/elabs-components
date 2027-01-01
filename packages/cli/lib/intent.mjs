@@ -3470,9 +3470,7 @@ export const INTENT = {
     purpose: "Ranks an event log's activity sequences (variants) by how many cases follow each.",
     category: "data",
     relationships: { pairsWith: ["ProcessMap", "ProcessFilterBar", "CaseTable"] },
-    antiPatterns: [
-      "Filtering the log inside it — it emits the chosen variant ids through `onSelect`; the host applies the filter so every other view follows.",
-    ],
+    antiPatterns: ["Expecting it to filter the log — the host applies the ids from `onSelect`."],
   },
   CaseTable: {
     purpose: "The cases of an event log as a table, one row per case, with CSV export.",
@@ -3484,9 +3482,7 @@ export const INTENT = {
     purpose: "Every event of an event log as a dot over time, one row per case.",
     category: "chart",
     relationships: { pairsWith: ["ProcessMap", "VariantExplorer"] },
-    antiPatterns: [
-      "Giving it its own colour scale — pass the `ActivityColorScale` the map uses, so an activity keeps one colour across the views.",
-    ],
+    antiPatterns: ["Giving it its own colours — pass the map's `ActivityColorScale`."],
   },
   PerformanceSpectrum: {
     purpose: "How long each case took between activities, as lines over time per segment.",
@@ -3498,9 +3494,7 @@ export const INTENT = {
     purpose: "Conformance checking on the process map: where the log fits or breaks the model.",
     category: "flow",
     relationships: { pairsWith: ["ViolationList", "HappyPathEditor"] },
-    antiPatterns: [
-      "Running the token replay on every render — memoize `tokenReplay` per log and model, and pass the result as `conformance`.",
-    ],
+    antiPatterns: ["Running `tokenReplay` on every render — memoize it per log and model."],
   },
   ViolationList: {
     purpose: "Conformance deviations by type, with the cases each one affects.",
