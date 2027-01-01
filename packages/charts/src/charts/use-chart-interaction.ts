@@ -117,7 +117,8 @@ export function useChartInteraction({
         const value = d[line.dataKey];
         if (typeof value === "number") {
           const axisScale = yScales[normalizeYAxisId(line.yAxisId)] ?? yScale;
-          yPositions[line.dataKey] = axisScale(plottedValue?.(finalIndex, line.dataKey, value) ?? value) ?? 0;
+          yPositions[line.dataKey] =
+            axisScale(plottedValue?.(finalIndex, line.dataKey, value) ?? value) ?? 0;
         }
       }
 

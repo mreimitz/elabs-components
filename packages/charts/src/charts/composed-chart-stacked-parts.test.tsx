@@ -139,7 +139,13 @@ describe("ComposedChart stack below zero (issue 685)", () => {
   it.each<[string, Row[]]>([
     ["one negative part", MIXED],
     ["every part negative", ALL_NEGATIVE],
-    ["zeros", [{ month: "Jan", a: 0, b: -12, c: 0 }, { month: "Feb", a: 30, b: 0, c: -20 }]],
+    [
+      "zeros",
+      [
+        { month: "Jan", a: 0, b: -12, c: 0 },
+        { month: "Feb", a: 30, b: 0, c: -20 },
+      ],
+    ],
     [
       "missing and unusable values",
       [
@@ -241,14 +247,15 @@ describe("ComposedChart stack below zero (issue 685)", () => {
     const { container } = renderBars([{ month: "Jan", a: -40, b: 30, c: -35 }, MIXED[1] as Row], {
       stackGap: 6,
     });
-    const [a, b, c] = KEYS.map((key) => {
+    const endsOf = (key: Key) => {
       const rect = partsOf(container, key)[0] as Element;
       return { top: num(rect, "y"), bottom: num(rect, "y") + num(rect, "height") };
-    }) as [Record<string, number>, Record<string, number>, Record<string, number>];
+    };
+    const [a, b, c] = [endsOf("a"), endsOf("b"), endsOf("c")];
     expect(a.top).toBeCloseTo(scale(0), 6);
     expect(b.bottom).toBeCloseTo(scale(0), 6);
     expect(c.bottom).toBeCloseTo(scale(-75), 6);
-    expect((c.top as number) - (a.bottom as number)).toBeCloseTo(6, 6);
+    expect(c.top - a.bottom).toBeCloseTo(6, 6);
   });
 
   it("draws the zero line where the parts meet, and none on an all-positive chart", () => {
@@ -265,8 +272,10 @@ describe("ComposedChart stack below zero (issue 685)", () => {
   it("a negative part grows from the zero line, not from the floor of the plot", () => {
     const { container } = renderBars(MIXED, { animationDuration: 1000 }, null, { animate: true });
     const start = partsOf(container, "b")[0] as Element;
-    expect(num(start, "height")).toBe(0);
-    expect(num(start, "y")).toBeCloseTo(scale(0), 6);
+    // Motion holds the entrance state as `height="0px"` and a translate.
+    expect(start.getAttribute("height")).toBe("0px");
+    const y = /translateY\(([-\d.]+)px\)/.exec(start.getAttribute("style") ?? "")?.[1];
+    expect(Number(y)).toBeCloseTo(scale(0), 3);
     expect(scale(0)).toBeLessThan(probe.innerHeight);
   });
 
@@ -384,11 +393,7 @@ describe("a bar's axis and zero (issue 685)", () => {
     ["stacked", true],
   ])("positive %s bars beside a negative line stand on the zero line", (_, stacked) => {
     const data = POSITIVE.map((row) => ({ ...row, net: -30 }));
-    const { container } = renderBars(
-      data,
-      { stacked },
-      <Line animate={false} dataKey="net" />,
-    );
+    const { container } = renderBars(data, { stacked }, <Line animate={false} dataKey="net" />);
     if (stacked) expectPartsAtTheirValues(container, data);
     else for (const bar of ends(container)) expect(bar.bottom).toBeCloseTo(scale(0), 6);
   });
