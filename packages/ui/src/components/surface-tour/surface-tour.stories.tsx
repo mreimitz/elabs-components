@@ -244,6 +244,38 @@ export const AffordanceHintBelowFold: Story = {
   },
 };
 
+/** A surface with controls in its top end corner moves the hint off them with `hintClassName`. */
+export const AffordanceHintMoved: Story = {
+  args: {
+    tabs: [
+      {
+        id: "toolbar",
+        label: "Toolbar",
+        hint: "Drag a tile",
+        hintClassName: "top-auto bottom-3",
+        render: () => (
+          <div className="flex min-h-96 flex-col bg-background">
+            <div className="flex items-center justify-between border-b border-border-strong p-3">
+              <p className="text-title text-foreground">Dashboard</p>
+              <button type="button" className="rounded-md border px-3 py-1 text-body focus-ring">
+                Reset
+              </button>
+            </div>
+          </div>
+        ),
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const hint = canvasElement.querySelector<HTMLElement>('[data-slot="affordance-hint"]')!;
+    await waitFor(() => expect(hint).toHaveAttribute("data-visible"), { timeout: 3000 });
+    const reset = within(canvasElement).getByRole("button", { name: "Reset" });
+    await expect(hint.getBoundingClientRect().top).toBeGreaterThan(
+      reset.getBoundingClientRect().bottom,
+    );
+  },
+};
+
 /** With `hashKey`, the active tab follows the URL: in-page links, Back and Forward all switch it. */
 export const HashDeepLink: Story = {
   args: { hashKey: "tour" },
