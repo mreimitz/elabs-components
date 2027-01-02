@@ -5,7 +5,7 @@ import { cn } from "@elabs-ai/components-ui/lib/cn";
 import type { UIMessage } from "ai";
 import { ArrowDownIcon, DownloadIcon } from "lucide-react";
 import type { ComponentProps } from "react";
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { StickToBottom, useStickToBottomContext } from "use-stick-to-bottom";
 
 export type ConversationProps = ComponentProps<typeof StickToBottom> & {
@@ -35,35 +35,87 @@ export const Conversation = ({ className, isStreaming = false, ...props }: Conve
 
 export type ConversationContentProps = ComponentProps<typeof StickToBottom.Content>;
 
+/**
+ * Off-screen turns skip layout and paint (`content-visibility: auto`), so a growing
+ * answer or a resized pane costs what is on screen, while every message stays in the
+ * DOM for find-in-page, the keyboard and assistive tech.
+ *
+ * - Scoped to messages inside a transcript, so a lone `Message` elsewhere is untouched.
+ * - Never the last 20. Stick-to-bottom needs real heights around the end: a turn that
+ *   is corrected from its estimate there moves the scroll position, which reads as the
+ *   reader scrolling up and stops the thread following the answer. 20 one-line turns
+ *   with their gaps are about 1,500px, taller than an ordinary chat pane.
+ * - Never the turn that holds focus: the property clips at the turn's box and would cut
+ *   its focus ring. The margin gives shadows their few pixels back (a plain length:
+ *   Chromium drops a `calc()` here, which is what `--spacing()` compiles to).
+ * - The intrinsic size is the stand-in for a turn that was never drawn, about a short
+ *   paragraph with its actions; `auto` swaps in the real height once it was.
+ */
+const OFFSCREEN_MESSAGE_CLASS = [
+  "[&_[data-slot=message]:not(:nth-last-child(-n+20),:focus-within)]:[content-visibility:auto]",
+  "[&_[data-slot=message]]:[contain-intrinsic-block-size:auto_--spacing(32)]",
+  "[&_[data-slot=message]]:[overflow-clip-margin:0.5rem]",
+];
+
+/** How far from the end still counts as "at the end"; `use-stick-to-bottom`'s own distance. */
+const NEAR_END_PX = 70;
+
+/**
+ * Releases stick-to-bottom as soon as the reader moves up, whatever moved them: Tab
+ * into an older turn, the browser's find, an anchor link. `use-stick-to-bottom` drops
+ * a scroll that lands in the same frame as a height change, and reaching a turn that
+ * was not drawn before is exactly that — it would pull them back.
+ */
+function useReleaseOnScrollUp() {
+  const { scrollRef, stopScroll } = useStickToBottomContext();
+  useEffect(() => {
+    const viewport = scrollRef.current;
+    if (!viewport) return;
+    let last = viewport.scrollTop;
+    const onScroll = () => {
+      const top = viewport.scrollTop;
+      const fromEnd = viewport.scrollHeight - viewport.clientHeight - top;
+      if (top < last && fromEnd > NEAR_END_PX) stopScroll();
+      last = top;
+    };
+    viewport.addEventListener("scroll", onScroll, { passive: true });
+    return () => viewport.removeEventListener("scroll", onScroll);
+  }, [scrollRef, stopScroll]);
+}
+
 export const ConversationContent = ({
   className,
   scrollClassName,
   ...props
-}: ConversationContentProps) => (
-  <StickToBottom.Content
-    // `use-stick-to-bottom` renders a scroll viewport (`scrollClassName`)
-    // wrapping a content div (`className`, via `...props`). The viewport must
-    // be a flex column so its height is a DEFINITE main size the content div
-    // can consume via `flex-1` — a bare `height:100%` on the content div
-    // can't resolve against a block-level parent whose own height is
-    // `min-height`-only (the #72 empty-state-pinned-to-the-top bug).
-    scrollClassName={cn("flex flex-col", scrollClassName)}
-    // Inside a `ChatShell variant="bare"` the composer floats over the
-    // transcript: the shell publishes `--chat-composer-inset` (its measured
-    // height) so the last turn scrolls clear of it, and `--chat-column` so
-    // turns share the composer's reading column. Outside such a shell both
-    // variables are unset: the inset falls back to 0 and `max-width` to none.
-    // `shrink-0`, never `min-h-0`: the content div must grow with its turns.
-    // Clamped to the viewport height, the turns overflow it and its bottom
-    // padding stays behind at the viewport's edge, so the last turn ends up
-    // under the floating composer instead of above it.
-    className={cn(
-      "mx-auto flex w-full max-w-(--chat-column) flex-1 shrink-0 flex-col gap-8 p-4 pb-[calc(var(--chat-composer-inset,0px)+--spacing(4))]",
-      className,
-    )}
-    {...props}
-  />
-);
+}: ConversationContentProps) => {
+  useReleaseOnScrollUp();
+  return (
+    <StickToBottom.Content
+      // `use-stick-to-bottom` renders a scroll viewport (`scrollClassName`)
+      // wrapping a content div (`className`, via `...props`). The viewport must
+      // be a flex column so its height is a DEFINITE main size the content div
+      // can consume via `flex-1` — a bare `height:100%` on the content div
+      // can't resolve against a block-level parent whose own height is
+      // `min-height`-only (the #72 empty-state-pinned-to-the-top bug).
+      scrollClassName={cn("flex flex-col", scrollClassName)}
+      // Inside a `ChatShell variant="bare"` the composer floats over the
+      // transcript: the shell publishes `--chat-composer-inset` (its measured
+      // height) so the last turn scrolls clear of it, and `--chat-column` so
+      // turns share the composer's reading column. Outside such a shell both
+      // variables are unset: the inset falls back to 0 and `max-width` to none.
+      // `shrink-0`, never `min-h-0`: the content div must grow with its turns.
+      // Clamped to the viewport height, the turns overflow it and its bottom
+      // padding stays behind at the viewport's edge, so the last turn ends up
+      // under the floating composer instead of above it.
+      className={cn(
+        "mx-auto flex w-full max-w-(--chat-column) flex-1 shrink-0 flex-col gap-8 p-4 pb-[calc(var(--chat-composer-inset,0px)+--spacing(4))]",
+        OFFSCREEN_MESSAGE_CLASS,
+        className,
+      )}
+      {...props}
+    />
+  );
+};
 
 export type ConversationEmptyStateProps = ComponentProps<"div"> & {
   title?: string;
