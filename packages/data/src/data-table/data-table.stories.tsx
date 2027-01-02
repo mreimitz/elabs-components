@@ -332,12 +332,18 @@ const manyServices = Array.from({ length: 5_000 }, (_, i) => ({
 }));
 
 /**
- * No virtualization prop at all: above 500 rows the table windows itself, inside a
- * scroll box of `maxBodyHeight` with a sticky header. `enableRowVirtualization={false}`
- * keeps every row mounted (and warns in development on a set this large).
+ * `enableRowVirtualization="auto"`: above 500 rows the table windows itself, inside a
+ * scroll box of `maxBodyHeight` with a sticky header; up to 500 it is a plain table.
  */
 export const AutoVirtualized: Story = {
-  render: () => <DataTable columns={columns} data={manyServices} caption="Services" />,
+  render: () => (
+    <DataTable
+      columns={columns}
+      data={manyServices}
+      caption="Services"
+      enableRowVirtualization="auto"
+    />
+  ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const table = canvas.getByRole("table", { name: "Services" });

@@ -1,8 +1,7 @@
 /**
- * data-table-large.test.tsx — what `DataTable` does on its own for large sets.
+ * data-table-large.test.tsx — what `DataTable` does for large sets.
  *
- * Above 500 rows a table with no `enableRowVirtualization` windows itself, and a
- * mounted row is skipped while nothing it reads has changed. jsdom has no layout,
+ * `enableRowVirtualization="auto"` windows the table above 500 rows, and a mounted row is skipped while nothing it reads has changed. jsdom has no layout,
  * so a virtualized table mounts no data row here: `aria-rowcount` (virtualized
  * tables only) is the signal. The real window is covered by the stories.
  */
@@ -37,72 +36,78 @@ afterEach(() => {
 const isVirtualized = (container: HTMLElement) =>
   container.querySelector("table")!.hasAttribute("aria-rowcount");
 const bodyRows = (container: HTMLElement) => container.querySelectorAll("tbody tr").length;
-const forcedOffWarnings = () =>
-  warn.mock.calls.filter(([message]) =>
-    String(message).includes("enableRowVirtualization={false}"),
+const rowCountWarnings = () =>
+  warn.mock.calls.filter(([message]) => String(message).includes("rows at once"));
+
+const unwindowed: [string, Partial<DataTableProps<Row, unknown>>][] = [
+  ["enablePagination", { enablePagination: true, pagination: { pageIndex: 0, pageSize: 600 } }],
+  ["manualPagination", { manualPagination: true, rowCount: 5000 }],
+  ["enableRowReorder", { enableRowReorder: true, onRowReorder: () => undefined }],
+  ["renderDetail", { renderDetail: () => "detail" }],
+  ["onLoadMore", { onLoadMore: () => undefined, hasMore: true }],
+];
+
+describe('DataTable — enableRowVirtualization="auto"', () => {
+  const auto = (data: Row[], props?: Partial<DataTableProps<Row, unknown>>) => (
+    <DataTable columns={columns} data={data} enableRowVirtualization="auto" {...props} />
   );
 
-describe("DataTable — automatic virtualization", () => {
-  it("switches on above 500 rows, not at 500", () => {
-    expect(isVirtualized(render(<DataTable columns={columns} data={make(500)} />).container)).toBe(
-      false,
-    );
-    expect(isVirtualized(render(<DataTable columns={columns} data={large} />).container)).toBe(
-      true,
-    );
+  it("an unset prop never virtualizes, however many rows there are", () => {
+    const { container } = render(<DataTable columns={columns} data={large} />);
+    expect(isVirtualized(container)).toBe(false);
+    expect(bodyRows(container)).toBe(501);
   });
 
-  it("an explicit value always wins, in both directions", () => {
-    const off = render(
-      <DataTable columns={columns} data={large} enableRowVirtualization={false} />,
-    );
-    expect(isVirtualized(off.container)).toBe(false);
+  it("switches on above 500 rows, not at 500", () => {
+    expect(isVirtualized(render(auto(make(500))).container)).toBe(false);
+    expect(isVirtualized(render(auto(large)).container)).toBe(true);
+  });
+
+  it("`true` and `false` do not look at the row count", () => {
+    const off = render(auto(large, { enableRowVirtualization: false }));
     expect(bodyRows(off.container)).toBe(501);
-    const on = render(<DataTable columns={columns} data={make(3)} enableRowVirtualization />);
+    const on = render(auto(make(3), { enableRowVirtualization: true }));
     expect(isVirtualized(on.container)).toBe(true);
   });
 
-  it.each<[string, Partial<DataTableProps<Row, unknown>>]>([
-    ["enablePagination", { enablePagination: true }],
-    ["manualPagination", { manualPagination: true, rowCount: 5000 }],
-    ["enableRowReorder", { enableRowReorder: true, onRowReorder: () => undefined }],
-    ["renderDetail", { renderDetail: () => "detail" }],
-    ["onLoadMore", { onLoadMore: () => undefined, hasMore: true }],
-  ])("stays off with %s, which it would disable or jump", (_, props) => {
-    const { container } = render(<DataTable columns={columns} data={large} {...props} />);
+  it.each(unwindowed)("stays off with %s, which it would disable or jump", (_, props) => {
+    const { container } = render(auto(large, props));
     expect(isVirtualized(container)).toBe(false);
     expect(bodyRows(container)).toBeGreaterThan(0);
   });
 
   it("is decided on `data`, so filtering down to a few rows does not swap the table", () => {
-    const { container, rerender } = render(<DataTable columns={columns} data={large} />);
+    const { container, rerender } = render(auto(large));
     const table = container.querySelector("table");
-    rerender(<DataTable columns={columns} data={large} globalFilter="Row 499" />);
+    rerender(auto(large, { globalFilter: "Row 499" }));
     expect(container.querySelector("table")).toBe(table);
     expect(table).toHaveAttribute("aria-rowcount", "2");
   });
 
   it("server HTML keeps every row", () => {
-    const html = renderToString(<DataTable columns={columns} data={large} />);
+    const html = renderToString(auto(large));
     expect(html.match(/<tr/g)).toHaveLength(502);
     expect(html).not.toContain("aria-rowcount");
   });
+});
 
-  it("warns once when it is forced off on a large set, and only then", () => {
-    const { rerender } = render(
-      <DataTable columns={columns} data={large} enableRowVirtualization={false} />,
-    );
-    rerender(<DataTable columns={columns} data={make(600)} enableRowVirtualization={false} />);
-    expect(forcedOffWarnings()).toHaveLength(1);
-    expect(forcedOffWarnings()[0]?.[0]).toContain("501 rows");
+describe("DataTable — the large-table warning", () => {
+  it("fires once for an unset prop above 500 rendered rows, and names both values", () => {
+    const { rerender } = render(<DataTable columns={columns} data={large} />);
+    rerender(<DataTable columns={columns} data={make(600)} />);
+    expect(rowCountWarnings()).toHaveLength(1);
+    expect(rowCountWarnings()[0]?.[0]).toContain("501 rows");
+    expect(rowCountWarnings()[0]?.[0]).toContain('`"auto"` or `true`');
+  });
 
-    warn.mockClear();
-    render(<DataTable columns={columns} data={large} />);
-    render(<DataTable columns={columns} data={make(500)} enableRowVirtualization={false} />);
-    render(
-      <DataTable columns={columns} data={large} enableRowVirtualization={false} enablePagination />,
-    );
-    expect(forcedOffWarnings()).toHaveLength(0);
+  it.each<[string, Partial<DataTableProps<Row, unknown>>]>([
+    ["500 rows", { data: make(500) }],
+    ["an explicit false", { enableRowVirtualization: false }],
+    ["an explicit auto", { enableRowVirtualization: "auto" }],
+    ...unwindowed,
+  ])("stays quiet with %s", (_, props) => {
+    render(<DataTable columns={columns} data={large} {...props} />);
+    expect(rowCountWarnings()).toHaveLength(0);
   });
 });
 

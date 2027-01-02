@@ -516,18 +516,18 @@ export interface DataTableProps<TData extends RowData, TValue> extends Omit<
   // ── Virtualization ─────────────────────────────────────────────────────────
   /**
    * Row virtualization: only the rows near the scroll position are in the DOM, in
-   * a scroll box of `maxBodyHeight` with a sticky header. Left unset, it switches
-   * itself on once `data` has more than 500 rows — unless the table pages
-   * (`enablePagination` / `manualPagination`), reorders rows, renders row detail
-   * or loads more on scroll, which all need every row mounted or already bound
-   * the count. `true` and `false` always win over that; `false` is for a table
-   * that must print or be searched with the browser's find in full.
+   * a scroll box of `maxBodyHeight` with a sticky header. Off by default; `true`
+   * for a list known to be large. `"auto"` switches it on once `data` has more than
+   * 500 rows, unless the table pages (`enablePagination` / `manualPagination`),
+   * reorders rows, renders row detail or loads more on scroll. The browser's find
+   * and print see only the rows in the DOM.
    *
    * Mutually exclusive with `enablePagination` in practice — if both are set,
    * virtualization wins: every row stays reachable by scrolling and no pager
    * renders.
+   * @default false
    */
-  enableRowVirtualization?: boolean;
+  enableRowVirtualization?: boolean | "auto";
   /**
    * Estimated row height in px — only the virtualizer's FIRST guess. The table
    * measures its first rendered row and uses that as the estimate from then
@@ -543,7 +543,7 @@ export interface DataTableProps<TData extends RowData, TValue> extends Omit<
   rowHeight?: number;
   /** Virtualizer overscan (rows rendered above/below the visible window). Default: 8. */
   overscan?: number;
-  /** CSS max-height of the scroll container while virtualized (also when that is automatic). Default: "32rem". */
+  /** CSS max-height of the scroll container in virtualized mode. Default: "32rem". */
   maxBodyHeight?: string;
 
   /**
@@ -949,8 +949,7 @@ function exactSearchMatch(value: unknown, query: unknown): boolean {
 // ─── Automatic virtualization ─────────────────────────────────────────────
 
 /**
- * Rows above which a table with no `enableRowVirtualization` virtualizes itself.
- * High enough that ordinary full-page tables keep their plain DOM, low enough to
+ * Rows above which `enableRowVirtualization="auto"` virtualizes. High enough that ordinary full-page tables keep their plain DOM, low enough to
  * catch the sets whose mount and sort are measured in seconds.
  */
 const AUTO_VIRTUALIZE_ABOVE = 500;
@@ -1645,15 +1644,12 @@ function DataTableInner<TData extends RowData, TValue>(
   // Server HTML (and the hydration pass that has to match it) keeps every row —
   // a virtualizer with no viewport would render none.
   const canWindow = useSyncExternalStore(subscribeToNothing, onClient, onServer);
+  const canAutoVirtualize =
+    !enablePagination && !manualPagination && !enableRowReorder && !renderDetail && !onLoadMore;
   const enableRowVirtualization =
-    enableRowVirtualizationProp ??
-    (canWindow &&
-      data.length > AUTO_VIRTUALIZE_ABOVE &&
-      !enablePagination &&
-      !manualPagination &&
-      !enableRowReorder &&
-      !renderDetail &&
-      !onLoadMore);
+    enableRowVirtualizationProp === "auto"
+      ? canWindow && canAutoVirtualize && data.length > AUTO_VIRTUALIZE_ABOVE
+      : (enableRowVirtualizationProp ?? false);
 
   // ── Dev-only guard: enableRowReorder + enableRowVirtualization (#13) ──────
   // A windowed table can't keep dnd-kit's sortable list in sync with a
@@ -1980,24 +1976,25 @@ function DataTableInner<TData extends RowData, TValue>(
   const topRows = stickyActive ? table.getTopRows() : NO_ROWS;
   const bottomRows = stickyActive ? table.getBottomRows() : NO_ROWS;
 
-  // Dev-only: virtualization turned off by hand on a set that needs it. Counts the
-  // rows that actually render, so a table that pages through `data` stays quiet.
-  const warnedForcedOffRef = useRef(false);
-  const forcedOffRowCount = enableRowVirtualizationProp === false ? rows.length : 0;
+  // Dev-only: many rows and no decision about them. An explicit `false` is one, and
+  // a table `"auto"` would leave alone is never pointed at it.
+  const warnedUnsetRef = useRef(false);
+  const undecidedRowCount =
+    enableRowVirtualizationProp === undefined && canAutoVirtualize ? rows.length : 0;
   useEffect(() => {
     if (
       process.env.NODE_ENV !== "production" &&
-      forcedOffRowCount > AUTO_VIRTUALIZE_ABOVE &&
-      !warnedForcedOffRef.current
+      undecidedRowCount > AUTO_VIRTUALIZE_ABOVE &&
+      !warnedUnsetRef.current
     ) {
-      warnedForcedOffRef.current = true;
+      warnedUnsetRef.current = true;
       console.warn(
-        `[DataTable] \`enableRowVirtualization={false}\` renders all ${forcedOffRowCount} rows at ` +
-          "once, so mounting, sorting and filtering block the page. Leave the prop unset to " +
-          "virtualize automatically, or page with `enablePagination`.",
+        `[DataTable] rendering all ${undecidedRowCount} rows at once, so mounting, sorting and ` +
+          'filtering block the page. Set `enableRowVirtualization` to `"auto"` or `true` to keep ' +
+          "only the visible rows in the DOM, or to `false` to keep them all and silence this.",
       );
     }
-  }, [forcedOffRowCount]);
+  }, [undecidedRowCount]);
 
   // ── Presentation layer (RM-123) ──────────────────────────────────────────
   // Every piece below is gated on the column meta / prop that asks for it, so a
