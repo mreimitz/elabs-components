@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T11:30:31.694Z",
+  "generatedAt": "2027-01-02T12:01:23.416Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -47866,6 +47866,10 @@
           "module": "packages/process/src/process-map/map-model.ts"
         },
         {
+          "name": "ProcessActivityRole",
+          "module": "packages/process/src/process-map/map-model.ts"
+        },
+        {
           "name": "ProcessActivityRow",
           "module": "packages/process/src/process-map/map-model.ts"
         },
@@ -48011,6 +48015,10 @@
         },
         {
           "name": "ProcessTransitionRow",
+          "module": "packages/process/src/process-map/map-model.ts"
+        },
+        {
+          "name": "ProcessTransitionShape",
           "module": "packages/process/src/process-map/map-model.ts"
         },
         {

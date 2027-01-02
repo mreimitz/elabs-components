@@ -66075,6 +66075,11 @@
         "description": "The accessible twin WITH an active selection AND an active filter exclusion (#373) — the cell of the story matrix that was missing before this fix. No shipped story combined `tableView` with a real `selection`/`selectionStates`, so the twin's state gap never reached the blocking interaction + axe job or autodocs. Locks that a selected row and an excluded row are each named for their real, perceivable state."
       },
       {
+        "id": "process-processmap--localized",
+        "name": "Localized",
+        "description": "Inside a German `LocaleProvider`: the table's Role and Shape cells and the accessible names of the canvas's nodes and edges follow the provider's messages (#414). Each name is a whole message, so a language can put its words in its own order."
+      },
+      {
         "id": "process-processmap--loading",
         "name": "Loading",
         "description": "No graph yet — a whole-region loading panel, not an empty canvas."
