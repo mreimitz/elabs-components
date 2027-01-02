@@ -2893,7 +2893,7 @@
     "summary": "Auto-stick-to-bottom chat transcript region.",
     "question": "",
     "block": null,
-    "stories": 3,
+    "stories": 5,
     "first": "ai-conversation--default",
     "featured": 7
   },
@@ -5205,6 +5205,20 @@
     "block": null,
     "stories": 1,
     "first": "editor-prose--all",
+    "featured": 0
+  },
+  {
+    "section": "components",
+    "slug": "question",
+    "name": "Question",
+    "group": "Agent Activity",
+    "package": "ai",
+    "component": "Question",
+    "summary": "A question the agent asks mid-run: one or several options, an optional free-text answer, and an answered state.",
+    "question": "",
+    "block": null,
+    "stories": 7,
+    "first": "ai-question--single",
     "featured": 0
   },
   {

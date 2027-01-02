@@ -10,8 +10,8 @@
  *
  * Nothing is mocked: the real `StickToBottom`-backed component is rendered.
  */
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
 import type { UIMessage } from "ai";
 import {
   Conversation,
@@ -201,5 +201,96 @@ describe("messagesToMarkdown — the download serializer", () => {
 
   it("returns an empty string for an empty transcript", () => {
     expect(messagesToMarkdown([])).toBe("");
+  });
+});
+
+/**
+ * jsdom performs no layout, so these give it one: every message is 100px tall in
+ * DOM order inside a 300px viewport. The same two behaviours run against real
+ * layout in the `RestoredScrollPosition` and `PrependedHistory` stories.
+ */
+function fakeLayout() {
+  const offsets = new WeakMap<Element, number>();
+  const count = (el: Element) => el.querySelectorAll('[data-slot="message"]').length;
+  vi.spyOn(Element.prototype, "scrollTop", "get").mockImplementation(function (this: Element) {
+    return offsets.get(this) ?? 0;
+  });
+  vi.spyOn(Element.prototype, "scrollTop", "set").mockImplementation(function (
+    this: Element,
+    value: number,
+  ) {
+    offsets.set(this, Math.max(0, Math.min(value, count(this) * 100 - 300)));
+  });
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    let top = 0;
+    let height = 300;
+    const viewport = this.closest('[role="log"] > div');
+    if (viewport && viewport !== this) {
+      const all = Array.from(viewport.querySelectorAll('[data-slot="message"]'));
+      const index = all.indexOf(this);
+      top = (index < 0 ? 0 : index * 100) - viewport.scrollTop;
+      height = index < 0 ? all.length * 100 : 100;
+    }
+    return { top, bottom: top + height, height } as DOMRect;
+  });
+}
+
+const thread = (from: number, to: number) => (
+  <ConversationContent>
+    {Array.from({ length: to - from }, (_, i) => (
+      <div data-slot="message" key={from + i}>
+        turn {from + i}
+      </div>
+    ))}
+  </ConversationContent>
+);
+
+const viewportOf = () => screen.getByRole("log").firstElementChild as HTMLElement;
+
+describe("Conversation — keeping the reader’s place", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("restores a saved scroll position, also when the thread arrives after mount", async () => {
+    fakeLayout();
+    const { rerender } = render(<Conversation defaultScrollTop={400}>{thread(0, 0)}</Conversation>);
+    expect(viewportOf().scrollTop).toBe(0);
+
+    rerender(<Conversation defaultScrollTop={400}>{thread(0, 10)}</Conversation>);
+    await waitFor(() => expect(viewportOf().scrollTop).toBe(400));
+  });
+
+  it("tries an unreachable offset once, and does not write it again as content grows", async () => {
+    fakeLayout();
+    const { rerender } = render(
+      <Conversation defaultScrollTop={5000}>{thread(0, 10)}</Conversation>,
+    );
+    expect(viewportOf().scrollTop).toBe(700);
+
+    rerender(<Conversation defaultScrollTop={5000}>{thread(0, 20)}</Conversation>);
+    await screen.findByText("turn 19");
+    expect(viewportOf().scrollTop).toBe(700);
+  });
+
+  it("holds the visible message still when older history is prepended", async () => {
+    fakeLayout();
+    const { rerender } = render(<Conversation defaultScrollTop={0}>{thread(10, 20)}</Conversation>);
+    const first = screen.getByText("turn 10");
+    expect(first.getBoundingClientRect().top).toBe(0);
+
+    rerender(<Conversation defaultScrollTop={0}>{thread(5, 20)}</Conversation>);
+    await waitFor(() => expect(viewportOf().scrollTop).toBe(500));
+    expect(first.getBoundingClientRect().top).toBe(0);
+  });
+
+  it("does not move the reader when a turn is appended below", async () => {
+    fakeLayout();
+    const { rerender } = render(
+      <Conversation defaultScrollTop={200}>{thread(0, 10)}</Conversation>,
+    );
+    rerender(<Conversation defaultScrollTop={200}>{thread(0, 11)}</Conversation>);
+    await screen.findByText("turn 10");
+    expect(viewportOf().scrollTop).toBe(200);
   });
 });

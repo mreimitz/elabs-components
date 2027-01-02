@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { useState } from "react";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { Conversation, ConversationContent, ConversationEmptyState } from "./conversation";
 import { Message, MessageContent } from "./message";
 const meta = {
@@ -107,5 +108,86 @@ export const EmptyStateCentering: Story = {
     const gapBelow = canvasRect.bottom - emptyRect.bottom;
 
     await expect(Math.abs(gapAbove - gapBelow)).toBeLessThan(8);
+  },
+};
+
+const turns = (from: number, to: number) =>
+  Array.from({ length: to - from }, (_, i) => from + i).map((n) => (
+    <Message from={n % 2 ? "assistant" : "user"} key={n}>
+      <MessageContent>
+        Turn {n}
+        {/* A scrolling region needs something focusable for the keyboard. */}
+        {n === to - 1 ? (
+          <a className="focus-ring underline" href="#source">
+            Source
+          </a>
+        ) : null}
+      </MessageContent>
+    </Message>
+  ));
+
+const viewportOf = (canvasElement: HTMLElement) =>
+  within(canvasElement).getByRole("log").firstElementChild as HTMLElement;
+
+// Long enough for the scroll library's mount and resize work to have finished.
+const settle = () => new Promise((resolve) => setTimeout(resolve, 600));
+
+/** Thread restore: `defaultScrollTop` opens the transcript where the reader left it. */
+export const RestoredScrollPosition: Story = {
+  render: () => (
+    <div className="flex h-72 flex-col rounded-lg border">
+      <Conversation defaultScrollTop={240}>
+        <ConversationContent>{turns(1, 31)}</ConversationContent>
+      </Conversation>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await settle();
+    await expect(Math.abs(viewportOf(canvasElement).scrollTop - 240)).toBeLessThan(2);
+  },
+};
+
+function HistoryThread() {
+  const [from, setFrom] = useState(30);
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <button
+        className="focus-ring rounded-md border border-input px-3 py-1 text-body"
+        onClick={() => setFrom((current) => current - 10)}
+        type="button"
+      >
+        Load earlier messages
+      </button>
+      <div className="flex h-72 w-full flex-col rounded-lg border">
+        <Conversation initial="instant">
+          <ConversationContent>{turns(from, 60)}</ConversationContent>
+        </Conversation>
+      </div>
+    </div>
+  );
+}
+
+/** Prepended history: the message being read stays where it is, at the top and mid-thread. */
+export const PrependedHistory: Story = {
+  render: () => <HistoryThread />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const viewport = viewportOf(canvasElement);
+    const load = canvas.getByRole("button", { name: "Load earlier messages" });
+
+    for (const [offset, label] of [
+      [0, "Turn 30"],
+      [120, "Turn 22"],
+    ] as const) {
+      await settle();
+      viewport.scrollTop = offset;
+      await settle();
+      const message = canvas.getByText(label);
+      const before = message.getBoundingClientRect().top;
+      await userEvent.click(load);
+      await waitFor(() => expect(viewport.scrollTop).toBeGreaterThan(offset));
+      await settle();
+      await expect(Math.abs(message.getBoundingClientRect().top - before)).toBeLessThan(2);
+    }
   },
 };
