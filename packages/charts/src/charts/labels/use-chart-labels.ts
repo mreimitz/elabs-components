@@ -20,7 +20,9 @@ import {
   resolveResponsive,
 } from "../chart-breakpoint";
 import { getChartChildComponentName } from "../chart-defs";
+import type { CurveAlias, CurveFactory } from "../curve-types";
 import type { LabelPeaksSpec } from "../line";
+import type { NullsMode } from "../time-series-chart-shell";
 import type { ChartValueFormat } from "../value-format";
 import { type LabelBox, type LabelPlacement, layoutLabels } from "./label-layout";
 
@@ -114,6 +116,9 @@ export interface SeriesLabelRequest {
   /** `name` is set and differs from the raw `dataKey` (maintainer decision 7). */
   hasDisplayName: boolean;
   valueLabels: ResolvedValueLabels | null;
+  /** How the series draws its path, for the height it leaves a zoomed plot at. */
+  curve?: CurveFactory | CurveAlias;
+  nulls?: NullsMode;
 }
 
 export interface ChartLabelRequests {
@@ -129,6 +134,8 @@ interface LabelledSeriesProps {
   yAxisId?: string | number;
   seriesLabel?: Responsive<SeriesLabelMode>;
   valueLabels?: ChartValueLabels;
+  curve?: CurveFactory | CurveAlias;
+  nulls?: NullsMode;
   /** `Line`'s shape always; `Area`'s widened type also allows `boolean` (A.7) — filtered
    *  out by the caller below before it reaches `resolveValueLabels`. */
   labelPeaks?: number | { count: number; minGap?: number } | boolean;
@@ -201,6 +208,8 @@ export function collectLabelRequests(
           yAxisId: props.yAxisId,
           seriesLabel: props.seriesLabel,
           hasDisplayName: hasDisplayName(props.name, props.dataKey),
+          curve: props.curve,
+          nulls: props.nulls,
           // RM-196 (ADR 0042 A.7): `Area.labelPeaks` widened to accept the same
           // `number | { count; minGap? }` shape as `Line`'s, routed through this SAME
           // engine — never forked. Only Area's own `true`/`false` stays outside it
@@ -414,6 +423,11 @@ export interface PlaceChartLabelsInput {
   x: (row: Record<string, unknown>) => number;
   /** Plot-space y of a value on a series' scale. */
   y: (value: number, request: SeriesLabelRequest) => number;
+  /**
+   * Where a series runs out of a zoomed plot, plot px: its name sits there, not
+   * at the last row inside. `null` for a series that ends inside the window.
+   */
+  exit?: (request: SeriesLabelRequest) => { x: number; y: number } | null;
   measure: (text: string) => number;
   /** Formatter for a value-label set of one series. */
   formatSet: (
@@ -444,9 +458,10 @@ export function placeChartLabels(input: PlaceChartLabelsInput): ChartLabelPlan {
         break;
       }
     }
-    if (last < 0) return;
-    const ax = input.x(input.data[last] as Record<string, unknown>);
-    const ay = input.y(values[last] as number, request);
+    const exit = input.exit?.(request) ?? null;
+    if (last < 0 && !exit) return;
+    const ax = exit ? exit.x : input.x(input.data[last] as Record<string, unknown>);
+    const ay = exit ? exit.y : input.y(values[last] as number, request);
     const width = input.measure(request.name);
     boxes.push({
       id: `end:${request.dataKey}`,

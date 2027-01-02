@@ -836,3 +836,140 @@ describe("annotation placement through the label solver", () => {
     expect(moved.cy - moved.r).toBeGreaterThan(moved.baseline);
   });
 });
+
+// #699: what lies outside the shown part of the x axis is not painted beside the plot.
+describe("annotations of a zoomed chart", () => {
+  const DAYS = Array.from({ length: 40 }, (_, i) => ({ date: new Date(2024, 0, i + 1), a: i }));
+  const WINDOW: [Date, Date] = [new Date(2024, 0, 10), new Date(2024, 0, 20)];
+  const day = (n: number) => `2024-01-${String(n).padStart(2, "0")}`;
+  const line = (n: number, label: string): ChartAnnotation => ({ kind: "line", x: day(n), label });
+  const note = (n: number, text: string, more = {}): ChartAnnotation =>
+    ({ kind: "text", x: day(n), y: 20, text, ...more }) as ChartAnnotation;
+
+  function Zoomed({
+    annotations,
+    tier = "wide",
+    ...props
+  }: Partial<ComponentProps<typeof LineChart>> & { tier?: ChartBreakpoint }) {
+    return (
+      <ChartConfigProvider value={{ breakpoint: tier }}>
+        <LineChart
+          animationDuration={0}
+          annotations={annotations}
+          data={DAYS}
+          margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
+          xDomain={WINDOW}
+          {...props}
+        >
+          <Line dataKey="a" />
+        </LineChart>
+      </ChartConfigProvider>
+    );
+  }
+  const texts = (root: ParentNode, name: string) => [...slot(root, name)].map((g) => g.textContent);
+  /** Left and right of an end- or start-anchored `<text>`, in the layer's own estimate. */
+  const span = (text: Element | null | undefined) => {
+    const x = Number(text?.getAttribute("x"));
+    const lines = [...(text?.querySelectorAll('[data-slot="marginalia-line"]') ?? [])];
+    const longest = Math.max(
+      ...(lines.length ? lines : [text]).map((l) => l?.textContent?.length ?? 0),
+    );
+    const width = longest * 4;
+    return text?.getAttribute("text-anchor") === "end" ? [x - width, x] : [x, x + width];
+  };
+
+  const LINES = [
+    line(9, "Before"),
+    line(10, "First day"),
+    line(15, "Inside"),
+    line(20, "Last day"),
+    line(21, "After"),
+  ];
+
+  it("paints the lines inside and on the edges, and the others once zoomed out", () => {
+    const { container, rerender } = render(<Zoomed annotations={LINES} />);
+    expect(texts(container, "chart-annotations-line")).toEqual(["First day", "Inside", "Last day"]);
+    const at = [...slot(container, "chart-annotations-line")].map((g) =>
+      Number(g.querySelector("line")?.getAttribute("x1")),
+    );
+    expect(at[0]).toBeCloseTo(0);
+    expect(at[2]).toBeCloseTo(900);
+    rerender(<Zoomed annotations={LINES} xDomain={[new Date(2024, 0, 1), new Date(2024, 1, 9)]} />);
+    expect(slot(container, "chart-annotations-line")).toHaveLength(5);
+  });
+
+  it("prints the label of a line on the left edge to its right, inside the plot", () => {
+    const { container } = render(<Zoomed annotations={LINES} />);
+    for (const g of slot(container, "chart-annotations-line")) {
+      const [left, right] = span(g.querySelector("text")) as [number, number];
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(right).toBeLessThanOrEqual(900);
+    }
+  });
+
+  it("paints no note of a day outside, and keeps the text of one near the edge inside", () => {
+    const annotations = [
+      note(8, "Left out, before"),
+      note(10, "Ends at the first day", { anchor: "ne" }),
+      note(20, "Starts at the last day"),
+      note(23, "Left out, after"),
+    ];
+    const { container, rerender } = render(<Zoomed annotations={annotations} />);
+    // The description still names all four.
+    expect(texts(container, "chart-annotations-text").join()).not.toContain("Left out");
+    expect(slot(container, "chart-annotations-text")).toHaveLength(2);
+    for (const text of slot(container, "marginalia-note")) {
+      const [left, right] = span(text) as [number, number];
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(right).toBeLessThanOrEqual(900);
+    }
+    rerender(
+      <Zoomed annotations={annotations} xDomain={[new Date(2024, 0, 1), new Date(2024, 1, 9)]} />,
+    );
+    expect(slot(container, "chart-annotations-text")).toHaveLength(4);
+  });
+
+  it("draws no connector to a point outside", () => {
+    const to = (n: number) => ({ connector: { to: { x: day(n), y: 30 }, arrow: true } });
+    const { container } = render(
+      <Zoomed annotations={[note(12, "In view", to(14)), note(12, "Out of view", to(25))]} />,
+    );
+    expect(slot(container, "chart-annotations-text")).toHaveLength(2);
+    expect(slot(container, "leader-arrow")).toHaveLength(1);
+  });
+
+  it("at narrow, drops the marker of a note outside; the key keeps every row and number", () => {
+    const { container } = render(
+      <Zoomed annotations={[note(8, "Early"), note(15, "Now")]} tier="narrow" />,
+    );
+    const markers = [...slot(container, "chart-annotations-marker")];
+    expect(markers.map((m) => m.getAttribute("data-annotation-number"))).toEqual(["2"]);
+    expect(slot(container, "annotation-key-item")).toHaveLength(2);
+  });
+
+  it("still cuts a range at the edge, and paints a value line above the values as before", () => {
+    const { container } = render(
+      <Zoomed
+        annotations={[
+          { kind: "range", x1: day(18), x2: day(30), label: "Campaign" },
+          { kind: "line", y: 1000, label: "Far target" },
+        ]}
+      />,
+    );
+    const rect = container.querySelector('[data-slot="chart-annotations-range"] rect');
+    expect(Number(rect?.getAttribute("x")) + Number(rect?.getAttribute("width"))).toBeCloseTo(900);
+    expect(texts(container, "chart-annotations-line")).toEqual(["Far target"]);
+  });
+
+  it("leaves a chart that is not zoomed alone: a note past the data stays pinned to the edge", () => {
+    const { container } = render(
+      <Zoomed
+        annotations={[note(31, "x", { x: "2024-06-01" })]}
+        margin={{ top: 0, right: 80, bottom: 0, left: 0 }}
+        xDomain={undefined}
+      />,
+    );
+    const x = slot(container, "marginalia-note")[0]?.getAttribute("x");
+    expect(Number(x)).toBeCloseTo(820);
+  });
+});

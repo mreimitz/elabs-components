@@ -10,10 +10,12 @@ import type { ChartBreakpoint } from "../chart-breakpoint";
 import { Area } from "../area";
 import { Bar } from "../bar";
 import { BarChart } from "../bar-chart";
+import { ComposedChart } from "../composed-chart";
 import { Line } from "../line";
 import { LineChart } from "../line-chart";
 import { Scatter } from "../scatter";
 import { ScatterChart } from "../scatter-chart";
+import { SeriesBar } from "../series-bar";
 import {
   collectLabelRequests,
   defaultSeriesLabel,
@@ -329,6 +331,197 @@ describe("label engine — series end labels", () => {
     expect(painted).toBeLessThan(4);
     expect(painted + Number(restated?.getAttribute("data-count"))).toBe(4);
     expect(restated?.closest("svg")).toBeNull();
+  });
+});
+
+describe("label engine — end labels of a zoomed chart (#698)", () => {
+  const WEEK = 7 * 86_400_000;
+  const T0 = Date.UTC(2026, 0, 5);
+  const weeks = Array.from({ length: 10 }, (_, i) => ({
+    date: new Date(T0 + i * WEEK),
+    a: [20, 24, 30, 26, 40, 90, 60, 55, 50, 45][i],
+    b: [70, 66, 62, 60, 55, 20, 30, 35, 30, 25][i],
+    gap: [5, 6, 7, 8, 9, null, 4, 3, 2, 1][i],
+    ends: [50, 48, 47, 46, null, null, null, null, null, null][i],
+    revenue: [200, 210, 260, 280, 300, 320, 340, 360, 350, 340][i],
+  }));
+  /** A window from the second row to `end` rows in. */
+  const window = (end: number): [Date, Date] => [new Date(T0 + WEEK), new Date(T0 + end * WEEK)];
+
+  /** The height of a drawn path at `x`, read back from its own `d`. */
+  function drawnY(d: string, x: number): number {
+    const tokens = d.match(/[MLC]|-?[\d.]+(?:e-?\d+)?/g) ?? [];
+    let command = "";
+    let from = { x: Number.NaN, y: Number.NaN };
+    for (let i = 0; i < tokens.length; ) {
+      if (/[MLC]/.test(tokens[i] as string)) command = tokens[i++] as string;
+      const count = command === "C" ? 6 : 2;
+      const n = tokens.slice(i, i + count).map(Number) as number[];
+      i += count;
+      const to = { x: n[count - 2] as number, y: n[count - 1] as number };
+      if (command !== "M" && from.x <= x && x <= to.x) {
+        const [x1, y1, x2, y2] = command === "C" ? n : [from.x, from.y, to.x, to.y];
+        for (let t = 0; t <= 1; t += 1e-4) {
+          const at = (p0: number, p1 = 0, p2 = 0, p3 = 0) =>
+            (1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t ** 2 * p2 + t ** 3 * p3;
+          if (at(from.x, x1, x2, to.x) >= x) return at(from.y, y1, y2, to.y);
+        }
+        return to.y;
+      }
+      from = to;
+    }
+    return Number.NaN;
+  }
+
+  function read(container: HTMLElement) {
+    const clip = container.querySelector("clipPath > rect");
+    const svg = container.querySelector("svg") as SVGElement;
+    const label = (key: string) => {
+      const group = container.querySelector(
+        `[data-slot="series-end-labels"] [data-series="${key}"]`,
+      );
+      const num = (selector: string, name: string) =>
+        Number(group?.querySelector(selector)?.getAttribute(name));
+      return {
+        anchorX: num("line", "x1") - 1,
+        anchorY: num("line", "y1"),
+        x: num("text", "x"),
+      };
+    };
+    return {
+      label,
+      paths: [...svg.querySelectorAll("path.visx-linepath")].map((p) => p.getAttribute("d") ?? ""),
+      edge: Number(clip?.getAttribute("width")) + Number(clip?.getAttribute("x")),
+      clipped: [...svg.querySelectorAll("path.visx-linepath")].every(
+        (p) => p.closest("g[clip-path]") !== null,
+      ),
+    };
+  }
+
+  function zoomed(children: ReactNode, end: number, props: object = {}) {
+    box.width = 900;
+    box.height = 450;
+    return render(
+      <LineChart animationDuration={0} data={weeks} xDomain={window(end)} {...props}>
+        {children}
+      </LineChart>,
+    );
+  }
+
+  const two = (
+    <>
+      <Line dataKey="a" name="Alpha" />
+      <Line dataKey="b" name="Beta" />
+    </>
+  );
+
+  it("names a series at the plot edge, at the height its curve is drawn there", () => {
+    const { container } = zoomed(two, 4.5);
+    const { label, paths, edge, clipped } = read(container);
+    expect(clipped).toBe(true);
+    for (const [i, key] of ["a", "b"].entries()) {
+      const { anchorX, anchorY, x } = label(key);
+      expect(anchorX).toBeCloseTo(edge);
+      expect(x).toBeGreaterThan(edge);
+      expect(Math.abs(anchorY - drawnY(paths[i] as string, edge))).toBeLessThan(0.5);
+    }
+  });
+
+  it("does the same on a right-hand axis, with a step curve and on an area", () => {
+    const { container } = zoomed(
+      <>
+        <Line dataKey="revenue" name="Revenue" yAxisId="right" />
+        <Line curve="step-after" dataKey="a" name="Alpha" />
+        <Area dataKey="b" name="Beta" />
+      </>,
+      4.5,
+    );
+    const { label, paths, edge } = read(container);
+    expect(Math.abs(label("revenue").anchorY - drawnY(paths[0] as string, edge))).toBeLessThan(0.5);
+    // A step holds the last value to the edge.
+    expect(Math.abs(label("a").anchorY - drawnY(paths[1] as string, edge))).toBeLessThan(0.5);
+    expect(Math.abs(label("b").anchorY - drawnY(paths[2] as string, edge))).toBeLessThan(0.5);
+  });
+
+  it("keeps the name at the last point of a series with a gap or its end there", () => {
+    const children = (
+      <>
+        <Line dataKey="a" name="Alpha" />
+        <Line dataKey="gap" name="Gappy" />
+        <Line dataKey="ends" name="Ended" />
+      </>
+    );
+    const { container, unmount } = zoomed(children, 4.5);
+    const { label, edge } = read(container);
+    const rowX = (row: number) => (edge * (row - 1)) / 3.5;
+    expect(label("gap").anchorX).toBeCloseTo(rowX(4));
+    expect(label("ends").anchorX).toBeCloseTo(rowX(3));
+    unmount();
+    // Drawn across the gap, the series does reach the edge.
+    const connected = read(zoomed(children, 4.5, { nulls: "connect" }).container);
+    expect(connected.label("gap").anchorX).toBeCloseTo(edge);
+  });
+
+  it("names a line that left through the top at the plot's corner", () => {
+    // Row 5 (90) is far above the axis of the rows shown (at most 66).
+    const { label, edge } = read(zoomed(two, 4.99).container);
+    expect(label("a").anchorX).toBeCloseTo(edge);
+    expect(label("a").anchorY).toBe(0);
+  });
+
+  it("leaves a window that ends on a row, and a chart without one, as they were", () => {
+    const onRow = read(zoomed(two, 4).container);
+    const row4 = (path: string) => drawnY(path, onRow.edge);
+    expect(onRow.label("a").anchorX).toBeCloseTo(onRow.edge);
+    expect(onRow.label("a").anchorY).toBeCloseTo(row4(onRow.paths[0] as string), 1);
+
+    const whole = render(
+      <LineChart animationDuration={0} data={weeks}>
+        {two}
+      </LineChart>,
+    ).container;
+    expect(whole.querySelector("clipPath")).toBeNull();
+    const end = (read(whole).paths[0] as string)
+      .split(/[A-Z,]/)
+      .slice(-2)
+      .map(Number);
+    expect(read(whole).label("a").anchorX).toBeCloseTo(end[0] as number, 1);
+    expect(read(whole).label("a").anchorY).toBeCloseTo(end[1] as number, 1);
+  });
+
+  it("keeps value labels on real data points", () => {
+    const { container } = zoomed(
+      <Line dataKey="a" name="Alpha" seriesLabel="end" valueLabels={{ placement: "last" }} />,
+      4.5,
+    );
+    const { edge, label } = read(container);
+    const value = container.querySelector('[data-slot="line-value-labels"]');
+    expect(value?.textContent).toBe("40");
+    const rowX = (edge * 3) / 3.5;
+    const valueX = Number(value?.querySelector("text")?.getAttribute("x"));
+    expect(Math.abs(valueX - rowX)).toBeLessThan(0.5);
+    expect(label("a").anchorX).toBeCloseTo(edge);
+  });
+
+  it("clips a line beside bars at the plot edge, before its name", () => {
+    const chart = (end?: number) =>
+      render(
+        <ComposedChart
+          animationDuration={0}
+          data={weeks}
+          defaultWindow={
+            end ? { kind: "time", start: window(end)[0], end: window(end)[1] } : undefined
+          }
+        >
+          <SeriesBar dataKey="b" />
+          <Line dataKey="a" name="Alpha" seriesLabel="end" />
+        </ComposedChart>,
+      );
+    box.width = 900;
+    box.height = 450;
+    const { label, paths, edge } = read(chart(4.5).container);
+    expect(label("a").anchorX).toBeCloseTo(edge);
+    expect(Math.abs(label("a").anchorY - drawnY(paths[0] as string, edge))).toBeLessThan(0.5);
   });
 });
 
