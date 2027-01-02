@@ -8,6 +8,7 @@ import { SiteImage } from "./site-image";
 import { SiteFooterBlock, SiteHeaderBlock } from "./site-frame";
 import { SiteAlert, SiteCard, SiteHeading, SiteText } from "./site-layout";
 import { SiteLink } from "./site-link";
+import { SiteBreadcrumb, SiteTableOfContents } from "./site-wayfinding";
 
 /**
  * What the `site-safe` profile's `@elabs-ai/components-ui` and `@elabs-ai/components-ai` types
@@ -31,6 +32,7 @@ export const SITE_SAFE_UI_BINDINGS: Record<
 > = {
   Alert: SiteAlert,
   AssetFrame,
+  Breadcrumb: SiteBreadcrumb,
   Card: SiteCard,
   Heading: SiteHeading,
   Image: SiteImage,
@@ -39,5 +41,6 @@ export const SITE_SAFE_UI_BINDINGS: Record<
   SiteFooter: SiteFooterBlock,
   SiteHeader: SiteHeaderBlock,
   SiteLink,
+  TableOfContents: SiteTableOfContents,
   Text: SiteText,
 };
