@@ -12,7 +12,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Questions before buying in an `Accordion` with the first one open, beside a person to ask when the answer is not there.\n\nCopy-own it: `npx shadcn add marketing-faq-01`.",
+          "Questions before buying in a `Faq` with the first one open, beside a person to ask when the answer is not there.\n\nCopy-own it: `npx shadcn add marketing-faq-01`.",
       },
     },
   },

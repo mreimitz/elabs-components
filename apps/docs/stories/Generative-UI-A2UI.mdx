@@ -12,6 +12,9 @@ import * as Analytics from "./a2ui-analytics.stories";
 
 # Generative UI (A2UI)
 
+**This is brand-ui's own format; it is not wire-compatible with Google's public A2UI specification.** A message in that format is rejected, not converted. To show a
+server's own HTML page instead, see [MCP Apps](?path=/docs/docs-mcp-apps--docs).
+
 Most screens are **built with** brand-ui: you or your coding agent write the code (D1).
 Sometimes the agent must **design the screen at runtime** — an order card for the order
 the user just asked about, a KPI row for this question, a form for the details the agent
@@ -665,9 +668,9 @@ In code you write yourself, use the same parts from `@elabs-ai/components-ui` wi
 
 ### Marketing sections
 
-`Hero`, `FeatureGrid`, `StatsBand` and `CTASection` come from `@elabs-ai/components-marketing`. Install
-it at the same version as the other packages, give Tailwind its classes, and add
-`MARKETING_A2UI_BINDINGS` to the catalog, as in the first example above:
+`Hero`, `FeatureGrid`, `StatsBand`, `CTASection`, `Faq`, `Testimonial` and `PricingTable` come from
+`@elabs-ai/components-marketing`. Install it at the same version as the other packages, give Tailwind its
+classes, and add `MARKETING_A2UI_BINDINGS` to the catalog, as in the first example above:
 
 ```css
 @source "../node_modules/@elabs-ai/components-marketing/dist";
@@ -676,18 +679,31 @@ it at the same version as the other packages, give Tailwind its classes, and add
 `createA2uiCatalog` throws when a block of the profile has no component. An app that wants no marketing
 sections leaves them out of its profile with `defineSiteProfile` and `allow`.
 
-- **`Hero` sits on the page itself**, because it is a full-width band. The other three sit in a
+- **`Hero` sits on the page itself**, because it is a full-width band. The others sit in a
   `Section`, which gives them their width and the space around them.
 - **Headings.** `Hero` has the level-1 heading of the page. `CTASection` has one of level 2, like a
-  `Section`, and each point of a `FeatureGrid` one of level 3. So give the `Section` around a
-  `FeatureGrid` a `title`, or the validator warns of a `skipped-heading`. The one around a
+  `Section`, and each point of a `FeatureGrid` and each question of a `Faq` one of level 3. So give the
+  `Section` around these two a `title`, or the validator warns of a `skipped-heading`. The one around a
   `CTASection` needs none.
 - **Slots.** `actions` takes up to two `SiteLink` blocks. `media` of a `Hero` takes one `Image`, or one
   `AssetFrame` with a chart or an embed of your own.
 - **An icon** is one name from a closed list, which the schema holds. There is no way to send one.
 - **Nothing animates**, and there is no prop for it.
 
+- **Questions.** The answers of a `Faq` are rich text. They open without JavaScript.
+- **Quotes.** Put several `Testimonial` blocks into a `Grid`. Size `"lg"` is one quote on its own. `avatar`
+  takes one `Image`, which is cut to a circle; without it the initials are shown.
+- **Plans.** A row of a `PricingTable` is one plan, and its first cell the name. `price` names the column
+  that is shown large under the name, `highlight` the plan to frame. The rows are inline or come from a
+  table of the host with a `binding`, and its `format` sets the currency.
+- **No block of its own** have a few plans with a short list each (a `Grid` of `Card` blocks) and steps in
+  an order (a numbered list in a `RichText`).
+
+Rich text inside a list or an object of a block, also one of your own types, reaches the component
+already drawn. A prop that is rich text itself stays a string.
+
 <Canvas of={SiteSectionsStories.WholePage} />
+<Canvas of={SiteSectionsStories.PlansQuotesAndQuestions} />
 
 ### Title, language and headings of a page
 

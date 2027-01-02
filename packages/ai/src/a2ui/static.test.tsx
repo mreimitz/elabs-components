@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { defineSiteProfile, SITE_SAFE_PROFILE } from "./core-entry";
 import { SITE_SAFE_UI_BINDINGS } from "./site-safe-bindings";
-import { HERO, inSection, sitePage } from "./site-sections.fixtures";
+import { HERO, inSection, SECOND_PAGE, sitePage } from "./site-sections.fixtures";
 import { type RenderSurfaceOptions, renderSurfaceToHtml } from "./static";
 import { STATIC_FRAME, STATIC_PAGE } from "./static.fixtures";
 import { createA2uiCatalog } from "./ui-catalog";
@@ -113,6 +113,15 @@ describe("a page written as HTML", () => {
       expect(codes(out), type).toEqual([]);
       expect(out.html, type).toContain(`data-a2ui-type="${type}"`);
     }
+  });
+
+  it("has the plans, the quotes and every answer, also the closed ones", () => {
+    const { html, errors } = write(SECOND_PAGE);
+    expect(errors).toEqual([]);
+    expect(html!.match(/<details/g)).toHaveLength(3);
+    for (const part of ["Only the people you invite.", "<strong>numbers</strong>", "<blockquote"])
+      expect(html).toContain(part);
+    expect(html!.match(/€40/g)).toHaveLength(2); // the table, and the cards of a phone
   });
 
   it("speaks the language of the wrapper", () => {

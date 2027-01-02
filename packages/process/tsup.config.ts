@@ -1,10 +1,13 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { defineConfig } from "tsup";
+import { moduleEntries } from "../../scripts/lib/tsup-modules.mjs";
 
-const here = (relative: string): string =>
-  fileURLToPath(new URL(relative, import.meta.url as string));
+const PUBLIC = { index: "src/index.ts" };
+
+const DIST = fileURLToPath(new URL("dist/", import.meta.url as string));
 
 /**
  * The worker URL literal, in source and in the built output.
@@ -12,107 +15,62 @@ const here = (relative: string): string =>
  * `createProcessWorker` constructs its worker with
  * `new Worker(new URL("./process-worker.ts", import.meta.url), { type: "module" })` —
  * the shape Vite and webpack recognize and rewrite when they compile OUR SOURCE. They do
- * not rewrite it inside a `dist` they merely consume, so every built bundle that reaches
- * `createProcessWorker` has to carry a specifier that resolves on its own, RELATIVE TO
- * THAT BUNDLE'S OWN LOCATION in `dist/` — which differs by bundle: `dist/core/index.js`
- * sits next to the worker (`./process-worker.js`), `dist/index.js` sits one directory
- * above it (`./core/process-worker.js`).
+ * not rewrite the `.ts` name inside a `dist` they merely consume, so every built file that
+ * carries the literal has to point at the real worker file the third pass emits
+ * (`dist/core/process-worker.js`), RELATIVE TO THAT FILE'S OWN LOCATION in `dist/`.
  *
- * The third build pass below emits the real worker file; `rewriteWorkerSpecifier` renames
- * the source-shaped specifier in a built bundle to match wherever that bundle actually
- * ends up. The two targets are NOT the same length: `"./process-worker.js"` (core, 21
- * bytes) is exactly as long as the 21-byte source literal, so `dist/core/index.js`'s
- * sourcemap stays aligned; `"./core/process-worker.js"` (root, 26 bytes) is 5 bytes
- * longer, so every sourcemap mapping after that literal on its line in `dist/index.js`
- * shifts 5 columns early. That drift is accepted, not unnoticed: `dist/index.js` is
- * unminified, so the shift is confined to the remainder of one line, and regenerating
- * the map for a five-column drift on one line is disproportionate to the cost.
+ * Exactly two files carry it: `dist/core/index.js` (the `./core` pass bundles into one
+ * file) and, in the per-module root pass, the one file that owns `createProcessWorker`.
+ * esbuild names that file by content hash when the module is shared, so it is found by
+ * its content, not by name.
  *
- * Why this rewrite exists at all, and why it needs re-running per bundle: `pnpm build`
- * (tsup/esbuild) cannot catch a wrong specifier here, because this is a byte-level string
- * replace with no validation that its target exists in `dist/` — only a real consumer's
- * bundler build against the packed tarball (`pnpm consumer:check`) resolves the module
- * graph and fails when a specifier points at nothing. That gap is exactly what let the
- * root bundle ship an un-rewritten `dist/process-worker.ts` for a time: `useProcessExplorer`
- * started importing `createProcessWorker` from the root barrel, esbuild dutifully bundled
- * the literal into `dist/index.js` too, and nothing but `consumer:check` noticed the fix
- * below had only ever run against `dist/core/index.js`.
+ * The rewrite is a byte-level string replace, so a wrong target does not fail
+ * `pnpm build`; a real consumer's bundler build against the packed tarball
+ * (`pnpm consumer:check`) is what proves it resolves. A replacement longer than the
+ * source literal shifts the sourcemap columns after it on that one line; that drift is
+ * accepted.
  */
 const WORKER_SPECIFIER_SOURCE = '"./process-worker.ts"';
+const BUILT_WORKER = join(DIST, "core/process-worker.js");
+const CORE_BUNDLE = join(DIST, "core/index.js");
 
-async function rewriteWorkerSpecifier(
-  bundleRelativePath: string,
-  relativeSpecifier: string,
-  { requireOccurrence }: { requireOccurrence: boolean },
-): Promise<void> {
-  const bundle = here(bundleRelativePath);
-  const text = await readFile(bundle, "utf8");
-  const occurrences = text.split(WORKER_SPECIFIER_SOURCE).length - 1;
-  // A bundle that does not need to reach createProcessWorker (requireOccurrence: false)
-  // legitimately has 0 occurrences — e.g. a future root barrel that stops re-exporting
-  // useProcessExplorer. Silently skip it rather than failing the build over an absence
-  // that is not a regression. `> 1` still throws unconditionally: a duplicated literal
-  // means the "no target validation" assumption behind this whole mechanism has broken,
-  // whether or not this bundle is the one required to carry the worker.
-  if (occurrences === 0 && !requireOccurrence) {
-    return;
+async function pointAtBuiltWorker(files: string[], pass: string): Promise<void> {
+  const owners: { file: string; text: string }[] = [];
+  for (const file of files) {
+    const text = await readFile(file, "utf8");
+    const count = text.split(WORKER_SPECIFIER_SOURCE).length - 1;
+    for (let i = 0; i < count; i++) owners.push({ file, text });
   }
-  if (occurrences !== 1) {
+  const [owner] = owners;
+  if (!owner || owners.length !== 1) {
     throw new Error(
-      `${bundleRelativePath}: expected exactly 1 ${WORKER_SPECIFIER_SOURCE} worker specifier, found ${occurrences}. ` +
-        "createProcessWorker's `new URL(…, import.meta.url)` must stay a single literal so the built " +
-        `bundle can be pointed at ${relativeSpecifier}.`,
+      `${pass}: expected exactly 1 ${WORKER_SPECIFIER_SOURCE} worker specifier, found ${owners.length}. ` +
+        "createProcessWorker's `new URL(…, import.meta.url)` must stay a single literal, in one " +
+        "built file, so it can be pointed at dist/core/process-worker.js.",
     );
   }
-  await writeFile(bundle, text.replace(WORKER_SPECIFIER_SOURCE, `"${relativeSpecifier}"`), "utf8");
+  const path = relative(dirname(owner.file), BUILT_WORKER).replace(/\\/g, "/");
+  const specifier = path.startsWith(".") ? path : `./${path}`;
+  await writeFile(
+    owner.file,
+    owner.text.replace(WORKER_SPECIFIER_SOURCE, `"${specifier}"`),
+    "utf8",
+  );
 }
 
-/**
- * Point the built core bundle at the built worker.
- *
- * `requireOccurrence: true` — `/core` is the entry that owns `createProcessWorker`; a
- * zero here means the worker code stopped being reachable from the framework-free leaf,
- * which is a real structural change and should fail the build loudly, exactly as before
- * this helper was generalized.
- */
-async function pointCoreBundleAtBuiltWorker(): Promise<void> {
-  await rewriteWorkerSpecifier("dist/core/index.js", "./process-worker.js", {
-    requireOccurrence: true,
-  });
+/** The `./core` bundle owns its own copy of `createProcessWorker`. */
+const pointCoreBundleAtBuiltWorker = () => pointAtBuiltWorker([CORE_BUNDLE], "core pass");
+
+/** The root pass: every built module except the `./core` bundle (its own pass). */
+async function pointRootModulesAtBuiltWorker(): Promise<void> {
+  const files = (await readdir(DIST, { recursive: true }))
+    .filter((name) => name.endsWith(".js"))
+    .map((name) => join(DIST, name))
+    .filter((file) => file !== CORE_BUNDLE);
+  await pointAtBuiltWorker(files, "root pass");
 }
 
-/**
- * Point the built ROOT bundle at the built worker, when it reaches one.
- *
- * `requireOccurrence: false` — the root barrel only bundles `createProcessWorker`
- * transitively, via whichever exports happen to import it (today: `useProcessExplorer`),
- * so 0 occurrences legitimately means "not reached" rather than being an error; `> 1`
- * still throws unconditionally (see `rewriteWorkerSpecifier`).
- *
- * RM-052 round 2 (#227, F4): the reason that 0-occurrence tolerance is actually SAFE
- * today — not merely convenient — is structural, not about import reachability. All
- * four passes above declare exactly one entry each, and esbuild only emits a separate
- * shared `chunk-*.js` file for code shared BETWEEN entries or reached through a dynamic
- * `import()` — this package has neither (measured: `find dist -name 'chunk-*'` returns
- * zero files). So whatever this pass bundles lands wholesale in `dist/index.js` itself;
- * there is no other file the worker-creation code could have been split into instead.
- * Without that guarantee, "0 occurrences in `dist/index.js`" would be ambiguous between
- * "legitimately unreached" and "moved to a chunk file this rewrite never inspects", and
- * the silent tolerance would risk masking a real, un-rewritten specifier rather than
- * confirming a genuine absence.
- *
- * What would open that gap: a second entry added to the root pass, or a real dynamic
- * `import()` reachable from it — either lets esbuild start emitting shared chunks, at
- * which point this reasoning (and the silent 0-occurrence tolerance) needs re-checking,
- * not assumed to still hold.
- */
-async function pointRootBundleAtBuiltWorker(): Promise<void> {
-  await rewriteWorkerSpecifier("dist/index.js", "./core/process-worker.js", {
-    requireOccurrence: false,
-  });
-}
-
-// Three passes, because `./core` is the FRAMEWORK-FREE leaf (ADR 0034 / ADR 0006):
+// Four passes, because `./core` is the FRAMEWORK-FREE leaf (ADR 0034 / ADR 0006):
 // event-log types, directly-follows derivation, variant/conformance math — no React,
 // no React Flow, no visx. Bundling it in the same pass as the main barrel would let
 // esbuild emit a shared chunk that drags the rendering engines into the core entry,
@@ -123,9 +81,12 @@ async function pointRootBundleAtBuiltWorker(): Promise<void> {
 // publishConfig.exports["./core"]).
 export default defineConfig([
   {
-    entry: { index: "src/index.ts" },
+    // One output file per source module (RM-130, scripts/lib/tsup-modules.mjs), so an
+    // app's bundler drops the modules it never reaches; types stay on the public entry.
+    // `core/index` is the next pass's entry (no "use client"); never emit it here too.
+    entry: moduleEntries(PUBLIC, { exclude: ["core/index"] }),
     format: ["esm"],
-    dts: true,
+    dts: { entry: PUBLIC },
     sourcemap: true,
     // NOTE: no pass cleans. tsup runs the four configs concurrently, so a
     // `clean: true` here races the other passes' output and non-deterministically
@@ -140,7 +101,7 @@ export default defineConfig([
     banner: { js: '"use client";' },
     // Dependencies & peerDependencies are externalized by tsup automatically.
     external: ["react", "react-dom"],
-    onSuccess: pointRootBundleAtBuiltWorker,
+    onSuccess: pointRootModulesAtBuiltWorker,
   },
   {
     // The framework-free core leaf — no React, so NO "use client" banner: a consumer

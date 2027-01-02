@@ -1,5 +1,15 @@
 import type { A2uiSurfaceSpec } from "./core/spec";
-import { CTA, FEATURES, HERO, inSection, sitePage, STATS } from "./site-sections.fixtures";
+import {
+  CTA,
+  FAQ,
+  FEATURES,
+  HERO,
+  inSection,
+  PRICING,
+  sitePage,
+  STATS,
+  TESTIMONIAL,
+} from "./site-sections.fixtures";
 import { STATIC_FRAME, STATIC_PAGE } from "./static.fixtures";
 
 /**
@@ -241,6 +251,51 @@ export const SITE_BLOCK_FIXTURES: Record<string, A2uiSurfaceSpec> = {
     block("Hero", { title: "Two plans, one price each", description: "Change at any time." }),
     section({ spacing: "lg" }, CTA),
     section({}, block("CTASection", { title: "Ask us first" })),
+  ),
+  Faq: sitePage(
+    inSection(FAQ),
+    inSection(
+      block("Faq", {
+        single: true,
+        items: [{ question: "Is there a trial?", answer: "1. Sign up\n2. Add a *container*" }],
+      }),
+    ),
+  ),
+  Testimonial: sitePage(
+    section(
+      { title: "Customers" },
+      block(
+        "Grid",
+        {},
+        TESTIMONIAL,
+        block("Testimonial", {
+          quote: "A quote with a portrait.",
+          name: "Second Customer",
+          avatar: image("ws/landscape", "Hills", 1.5),
+        }),
+      ),
+    ),
+    section(
+      {},
+      block("Testimonial", { quote: "One large quote.", name: "Third Customer", size: "lg" }),
+    ),
+  ),
+  PricingTable: sitePage(
+    inSection(PRICING),
+    inSection(
+      block("PricingTable", {
+        highlight: "Large",
+        highlightLabel: "For teams",
+        columns: [
+          { key: "plan", label: "Plan" },
+          { key: "users", label: "Users" },
+        ],
+        rows: [
+          ["Small", 1],
+          ["Large", "Any number"],
+        ],
+      }),
+    ),
   ),
   SiteFrame: SITE_FRAME_FIXTURE,
   SiteHeader: frame({
