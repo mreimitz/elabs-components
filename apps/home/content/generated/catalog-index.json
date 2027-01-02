@@ -1885,7 +1885,7 @@
     "summary": "Declarative annotations: text notes, ranges, reference lines and row notes in data units.",
     "question": "",
     "block": null,
-    "stories": 12,
+    "stories": 13,
     "first": "charts-annotations--bikes-recipe",
     "featured": 0
   },

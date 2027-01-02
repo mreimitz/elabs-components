@@ -233,6 +233,11 @@ export interface AnnotationLineMarkProps {
    * always cover a bar.
    */
   labelPlacement?: "inside" | "above";
+  /**
+   * The label's measured width, in px. An inside label that would start left of
+   * the plot then prints on the right of its line instead.
+   */
+  labelWidth?: number;
 }
 
 /** The top-margin row of an `x` line's label (`labelPlacement="above"`), plot-relative. */
@@ -247,21 +252,27 @@ function lineLabelPoint({
   innerWidth,
   innerHeight,
   labelPlacement,
+  labelWidth = 0,
 }: Pick<
   AnnotationLineMarkProps,
-  "axis" | "position" | "innerWidth" | "innerHeight" | "labelPlacement"
+  "axis" | "position" | "innerWidth" | "innerHeight" | "labelPlacement" | "labelWidth"
 >): { x: number; y: number; dy: number } {
   if (axis === "y") return { x: innerWidth, y: position, dy: -LABEL_INSET };
   const x = position - LABEL_INSET;
-  return labelPlacement === "above"
-    ? { x, y: LINE_LABEL_ABOVE_Y, dy: 0 }
-    : { x, y: innerHeight, dy: -LABEL_INSET };
+  if (labelPlacement === "above") return { x, y: LINE_LABEL_ABOVE_Y, dy: 0 };
+  const fitsLeft = x - labelWidth >= 0;
+  return {
+    x: fitsLeft ? x : Math.min(position + LABEL_INSET + labelWidth, innerWidth),
+    y: innerHeight,
+    dy: -LABEL_INSET,
+  };
 }
 
 /**
  * One reference line and its label — the `line` annotation's renderer. A `y`
  * line labels at its right end, above the line; an `x` line labels bottom-
- * inside, left of the line (the top strip belongs to the `y` labels) — or in
+ * inside, left of the line (the top strip belongs to the `y` labels), or right
+ * of it when `labelWidth` says the left has no room — or in
  * the top margin on a horizontal-band host (`labelPlacement="above"`).
  */
 export function AnnotationLineMark({
@@ -275,9 +286,17 @@ export function AnnotationLineMark({
   strokeOpacity,
   strokeDasharray,
   labelPlacement = "inside",
+  labelWidth,
 }: AnnotationLineMarkProps) {
   const horizontal = axis === "y";
-  const labelPoint = lineLabelPoint({ axis, position, innerWidth, innerHeight, labelPlacement });
+  const labelPoint = lineLabelPoint({
+    axis,
+    position,
+    innerWidth,
+    innerHeight,
+    labelPlacement,
+    labelWidth,
+  });
   // No attributes on the group: `Grid`'s highlight rows/columns render through
   // this mark and must keep their exact DOM.
   return (
@@ -427,7 +446,12 @@ function renderRange(
   );
 }
 
-/** A line's axis, pixel position and label placement; `null` when it is not drawn. */
+/** Whether a pixel lies off `[0, limit]`; half a pixel of rounding still counts as on the edge. */
+function isOffAxis(px: number, limit: number): boolean {
+  return px < -0.5 || px > limit + 0.5;
+}
+
+/** A line's axis, pixel position and label placement; `null` when its axis cannot place it. */
 function linePlacement(
   annotation: ChartLineAnnotation,
   scales: AnnotationScales,
@@ -441,7 +465,7 @@ function linePlacement(
   // RM-138 `ifOverflow: "clip"`: a computed line outside the domain is not
   // drawn at all (an `"extend"` one has already grown the domain to fit).
   const limit = axis === "y" ? scales.innerHeight : scales.innerWidth;
-  if (annotation.analytic && (position < -0.5 || position > limit + 0.5)) return null;
+  if (annotation.analytic && isOffAxis(position, limit)) return null;
   return {
     axis,
     position,
@@ -449,12 +473,30 @@ function linePlacement(
   };
 }
 
+/**
+ * The placement of a line that is painted: an `x` line the plot does not reach
+ * (the chart is zoomed past it) is not, so neither it nor its label lands over
+ * the value axis or in the right margin. On a horizontal-band host `x` is the
+ * value axis, which no zoom moves. `edgeHandleRect` reads `linePlacement`, as a
+ * line being moved keeps its handle wherever it is.
+ */
+function paintedLinePlacement(
+  annotation: ChartLineAnnotation,
+  scales: AnnotationScales,
+): ReturnType<typeof linePlacement> {
+  const placement = linePlacement(annotation, scales);
+  if (!placement) return null;
+  const windowed = placement.axis === "x" && scales.category !== "y";
+  return windowed && isOffAxis(placement.position, scales.innerWidth) ? null : placement;
+}
+
 function renderLine(
   annotation: ChartLineAnnotation,
   index: number,
   scales: AnnotationScales,
+  measure: MeasureNote,
 ): ReactNode {
-  const placement = linePlacement(annotation, scales);
+  const placement = paintedLinePlacement(annotation, scales);
   if (!placement) return null;
   return (
     <g
@@ -470,6 +512,7 @@ function renderLine(
         innerWidth={scales.innerWidth}
         label={annotation.label}
         labelPlacement={placement.labelPlacement}
+        labelWidth={annotation.label ? measure(annotation.label) : undefined}
         position={placement.position}
         stroke={annotation.ink === "foreground" ? chartCssVars.foreground : chartCssVars.grid}
         strokeDasharray={LINE_DASH[annotation.style ?? "solid"]}
@@ -539,10 +582,20 @@ interface NoteGeometry {
 
 type MeasureNote = (text: string) => number;
 
+/** The pixels a text note's box may span horizontally. */
+type NoteExtent = readonly [left: number, right: number];
+
+/** `box` slid sideways into `extent`; a box wider than it stays where it is. */
+function slideInto(box: LabelRect, [left, right]: NoteExtent): number {
+  if (box.width > right - left) return 0;
+  return clamp(box.x, left, right - box.width) - box.x;
+}
+
 function textNoteGeometry(
   annotation: ChartTextAnnotation,
   scales: AnnotationScales,
   measure: MeasureNote,
+  extent: NoteExtent | null,
 ): NoteGeometry | null {
   const point = resolveAnnotationPosition(annotation, scales);
   if (!point) return null;
@@ -562,12 +615,15 @@ function textNoteGeometry(
         ? point.y - blockHeight / 2
         : point.y - blockHeight;
   const top = clamp(rawTop, 0, scales.innerHeight - blockHeight);
-  const x = clamp(point.x, 0, scales.innerWidth);
+  let x = clamp(point.x, 0, scales.innerWidth);
   let box: LabelRect | null = null;
   if (wrapped?.length) {
     const width = Math.max(...wrapped.map((line) => measure(line.text)));
     const left = textAnchor === "start" ? x : textAnchor === "end" ? x - width : x - width / 2;
     box = { x: left, y: top, width, height: blockHeight };
+    const slide = extent ? slideInto(box, extent) : 0;
+    x += slide;
+    box.x += slide;
   }
   // A note beside its anchor (w / e and the corners) slides vertically; one
   // straight above or below it (n / s) slides horizontally.
@@ -628,10 +684,10 @@ function labelRect(
   const width = measure(annotation.label);
   const height = noteLineHeight(NOTE_FONT_SIZE);
   if (annotation.kind === "line") {
-    const placement = linePlacement(annotation, scales);
+    const placement = paintedLinePlacement(annotation, scales);
     if (!placement) return null;
     const { innerWidth, innerHeight } = scales;
-    const point = lineLabelPoint({ ...placement, innerWidth, innerHeight });
+    const point = lineLabelPoint({ ...placement, innerWidth, innerHeight, labelWidth: width });
     return { x: point.x - width, y: point.y + point.dy - NOTE_FONT_SIZE, width, height };
   }
   const span = rangeSpan(annotation, scales);
@@ -721,12 +777,15 @@ function renderNote(
   scales: AnnotationScales,
   lines: readonly LineConfig[],
   move: { dx: number; dy: number } | undefined,
+  windowed: boolean,
 ): ReactNode {
   const point = resolveAnnotationPosition(annotation, scales);
   if (!point) return null;
-  const target = annotation.connector
+  const end = annotation.connector
     ? resolveAnnotationPosition(annotation.connector.to, scales)
     : undefined;
+  // A connector never runs out of a zoomed plot to a point it does not show.
+  const target = end && windowed && isOffAxis(end.x, scales.innerWidth) ? undefined : end;
   return (
     <g
       data-annotation-index={index}
@@ -890,6 +949,11 @@ function unresolvedAnchorWarnings(
  * key; a hand-composed layer paints it where it asked to be. Markers go
  * through the same solver, clear of every line and range label too.
  *
+ * While the chart shows part of its x range (zoom, navigator, `xDomain`), a
+ * vertical line, a text note or a marker whose x is outside that part is not
+ * painted; it returns when the chart shows its x again. A note inside keeps its
+ * text inside the plot. The key and the figure description still list them all.
+ *
  * A solid range fills the pale band ink (`--chart-ring-background`); stripes
  * and reference lines paint the furniture ink (`--chart-grid`); all at full
  * opacity. Series-coloured text is mixed toward the label ink for contrast
@@ -921,6 +985,27 @@ export const ChartAnnotations = forwardRef<SVGGElement, ChartAnnotationsProps>(
       },
       [measurer],
     );
+    // A time shell showing part of its x range (RM-136, `xDomain`).
+    const windowed = stable?.xDomain !== undefined;
+    /** Notes whose x the window leaves out. One being moved stays until it is placed. */
+    const outside = useMemo(() => {
+      const out = new Set<number>();
+      if (!windowed) return out;
+      annotations.forEach((annotation, index) => {
+        if (annotation.kind !== "text" || annotation !== declared[index]) return;
+        const x = scales.x.point(annotation.x);
+        if (x !== undefined && isOffAxis(x, scales.innerWidth)) out.add(index);
+      });
+      return out;
+    }, [windowed, annotations, declared, scales]);
+    const marginLeft = stable?.margin.left;
+    const marginRight = stable?.margin.right;
+    /** A zoomed chart keeps note text in the plot; otherwise it may use the margins. */
+    const noteExtent = useMemo<NoteExtent | null>(() => {
+      if (windowed) return [0, scales.innerWidth];
+      if (marginLeft === undefined || marginRight === undefined) return null;
+      return [-marginLeft, scales.innerWidth + marginRight];
+    }, [windowed, marginLeft, marginRight, scales]);
     const scoped = useAnnotationLayoutScope();
     const obstacles = useAnnotationObstacles();
 
@@ -946,17 +1031,17 @@ export const ChartAnnotations = forwardRef<SVGGElement, ChartAnnotationsProps>(
       const out = new Map<number, NoteGeometry>();
       if (!front) return out;
       for (const { annotation, index, display } of basePlan) {
-        if (display !== "painted") continue;
+        if (display !== "painted" || outside.has(index)) continue;
         const g =
           annotation.kind === "text"
-            ? textNoteGeometry(annotation, scales, measureNote)
+            ? textNoteGeometry(annotation, scales, measureNote, noteExtent)
             : annotation.kind === "row"
               ? rowNoteGeometry(annotation, scales, measureNote)
               : null;
         if (g) out.set(index, g);
       }
       return out;
-    }, [front, basePlan, scales, measureNote]);
+    }, [front, basePlan, scales, measureNote, noteExtent, outside]);
     const layout = useMemo(() => {
       const boxes: AnnotationBox[] = [];
       for (const [index, g] of geometry) {
@@ -999,6 +1084,7 @@ export const ChartAnnotations = forwardRef<SVGGElement, ChartAnnotationsProps>(
           const rect = labelRect(annotation, scales, measureNote);
           if (rect) printed.push(rect);
         } else if (display === "keyed") {
+          if (outside.has(index)) continue;
           const point = markerPoint(annotation, scales);
           if (!point) continue;
           points.set(index, point);
@@ -1028,7 +1114,7 @@ export const ChartAnnotations = forwardRef<SVGGElement, ChartAnnotationsProps>(
         if (point) points.set(index, { x: point.x + dx, y: point.y + dy });
       }
       return points;
-    }, [front, plan, scales, measureNote, obstacles, geometry, layout]);
+    }, [front, plan, scales, measureNote, obstacles, geometry, layout, outside]);
 
     // Where each annotation is grabbed: on what is painted, after layout. At
     // `narrow` a note's numbered marker is its handle.
@@ -1067,7 +1153,7 @@ export const ChartAnnotations = forwardRef<SVGGElement, ChartAnnotationsProps>(
       }
       if (!front) continue;
       if (annotation.kind === "line") {
-        overlays.push(renderLine(annotation, index, scales));
+        overlays.push(renderLine(annotation, index, scales, measureNote));
         continue;
       }
       if (entry.display === "keyed" && entry.number !== undefined) {
@@ -1085,7 +1171,7 @@ export const ChartAnnotations = forwardRef<SVGGElement, ChartAnnotationsProps>(
       } else {
         notes.push({
           priority: annotation.priority ?? 0,
-          node: renderNote(annotation, index, g, scales, lines, move),
+          node: renderNote(annotation, index, g, scales, lines, move, windowed),
         });
       }
     }
