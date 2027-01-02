@@ -379,13 +379,16 @@ describe("ChartSpec.facet on a scatter", () => {
       <AutoChart spec={spec({ facet: { by: "region", scales: { [axis]: "independent" } } })} />,
     );
     const marks = (panel: string, index: number) => {
-      const circles = [
-        ...panelOf(root, panel).querySelectorAll(
-          `[data-slot="scatter-point"][data-index="${index}"] circle`,
-        ),
-      ];
-      const read = (name: string) => circles.map((c) => c.getAttribute(name)).join();
-      return { x: read("cx"), y: read("cy"), look: [read("r"), read("fill"), read("stroke")] };
+      const group = panelOf(root, panel).querySelector(
+        `[data-slot="scatter-point"][data-index="${index}"] g[transform]`,
+      );
+      const [, x, y] = /translate\(([^,]+), ([^)]+)\)/.exec(
+        group?.getAttribute("transform") ?? "",
+      )!;
+      const look = [...(group?.querySelectorAll("circle") ?? [])].map((c) =>
+        ["r", "fill", "stroke"].map((name) => c.getAttribute(name)),
+      );
+      return { x, y, look };
     };
     const [north, south] = [marks("North", 0), marks("South", 1)];
     expect(north.look).toEqual(south.look);

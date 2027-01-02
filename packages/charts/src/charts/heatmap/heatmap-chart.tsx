@@ -580,6 +580,9 @@ interface HeatmapScale {
   missingCount: number;
 }
 
+/** The chart's own defaults, for the shared key of a faceted heatmap (#695). Internal. */
+export const HEATMAP_DEFAULTS = HEATMAP_CHART.defaults;
+
 export function buildHeatmapScale(
   grid: Grid,
   palette: HeatmapPalette,

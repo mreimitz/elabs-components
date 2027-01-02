@@ -4,8 +4,12 @@ import { useMemo } from "react";
 
 import { useChartValueFormatter, useChartValueSetFormatterFactory } from "../chart-formatters";
 import type { ChartValueFormat } from "../value-format";
-import { HEATMAP_CHART } from "../../definitions/heatmap-chart.definition";
-import { buildHeatmapScale, buildMatrixGrid, mergeLabelOrder } from "./heatmap-chart";
+import {
+  buildHeatmapScale,
+  buildMatrixGrid,
+  HEATMAP_DEFAULTS,
+  mergeLabelOrder,
+} from "./heatmap-chart";
 import { HeatmapLegend } from "./heatmap-legend";
 
 export interface HeatmapFacetLegendProps {
@@ -29,9 +33,9 @@ export function HeatmapFacetLegend({
   yDataKey,
   xOrder,
   yOrder,
-  valueFormat = HEATMAP_CHART.defaults.valueFormat,
+  valueFormat,
 }: HeatmapFacetLegendProps) {
-  const { palette, steps, emptyValue } = HEATMAP_CHART.defaults;
+  const { palette, steps, emptyValue } = HEATMAP_DEFAULTS;
   const formatValue = useChartValueFormatter(valueFormat);
   const formatValueSet = useChartValueSetFormatterFactory(valueFormat);
   const scale = useMemo(() => {

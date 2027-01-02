@@ -2746,6 +2746,10 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                 scales: {
                   type: "object",
                   properties: {
+                    x: {
+                      type: "string",
+                      enum: ["independent", "shared"],
+                    },
                     y: {
                       type: "string",
                       enum: ["independent", "shared"],
