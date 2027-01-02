@@ -99,6 +99,25 @@ function DecorationBoundary({ decoration, children }: { decoration: string; chil
   return <>{children}</>;
 }
 
+/** The part of Storybook's preview object, one per document, that holds the toolbar state. */
+interface PreviewWindow extends Window {
+  __STORYBOOK_PREVIEW__?: {
+    storyStoreValue?: { userGlobals: { get(): Record<string, unknown> } };
+  };
+}
+
+/** What the toolbar of a Storybook document says; nothing for any other document. */
+function toolbarOf(win: Window | null): Record<string, unknown> {
+  try {
+    const all = (win as PreviewWindow).__STORYBOOK_PREVIEW__?.storyStoreValue?.userGlobals.get();
+    if (!all) return {};
+    const keys = ["theme", "mode", "decoration", "motionPref", "density"];
+    return Object.fromEntries(keys.map((key) => [key, all[key]]));
+  } catch {
+    return {}; // Another site's document, or none (Node).
+  }
+}
+
 /** How many stories are mounted in this document; `ThemeBoundary` counts them. */
 let storiesInThisDocument = 0;
 
@@ -124,12 +143,9 @@ function ThemedDocsContainer(props: DocsContainerProps) {
   useEffect(() => {
     const { channel } = context;
     // This document's own toolbar state. The event's payload is no source: a story in a frame
-    // sends its events here too, and its toolbar state is always the default.
-    const { store } = context as unknown as {
-      store: { userGlobals: { get(): Record<string, unknown> } };
-    };
+    // sends its events here too.
     const setTheme = () =>
-      document.documentElement.setAttribute("data-theme", themeOf(store.userGlobals.get()));
+      document.documentElement.setAttribute("data-theme", themeOf(toolbarOf(window)));
     const write = () => {
       // A story here writes it, and may pin its own (`themeOverride`).
       if (storiesInThisDocument === 0) setTheme();
@@ -453,7 +469,14 @@ const preview: Preview = {
   // are declared here without a built-in `toolbar` entry. Empty = Default family,
   // light (or `STORYBOOK_THEME`). `expand` is set only by the website's enlarged
   // view (`globals=expand:fill`, see `./expand-fit.tsx`); no toolbar either.
-  initialGlobals: { theme: "", mode: "", expand: "" },
+  // The toolbar does not reach a story framed in a docs page (`story={{ inline: false }}`), so the
+  // frame starts with the page's state. Storybook makes the frame anew on every toolbar change.
+  initialGlobals: {
+    theme: "",
+    mode: "",
+    expand: "",
+    ...(typeof window === "undefined" ? {} : toolbarOf(window.parent)),
+  },
   globalTypes: {
     decoration: {
       description:

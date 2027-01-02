@@ -230,6 +230,23 @@ describe("ComposedChart stack below zero (issue 685)", () => {
     expect(num(c, "height")).toBeCloseTo(scale(0) - scale(35 / 75), 6);
   });
 
+  it("a percent stack keeps its height beside a line on the right axis", () => {
+    const data = MIXED.map((row) => ({ ...row, net: 300 }));
+    renderBars(data, { stacked: "percent" });
+    const alone = scale(1);
+    cleanup();
+    const { container } = renderBars(
+      data,
+      { stacked: "percent" },
+      <Line animate={false} dataKey="net" yAxisId="right" />,
+    );
+    expect(scale(1)).toBeCloseTo(alone, 6);
+    for (const el of partsOf(container, "c")) expect(num(el, "y")).toBeCloseTo(alone, 6);
+    // The line keeps an axis of its own values.
+    expect(probe.scaleOf("right", 300)).toBeGreaterThanOrEqual(0);
+    expect(probe.scaleOf("right", 300)).toBeLessThan(probe.innerHeight / 2);
+  });
+
   it("rounds the outer part on each side of zero, and only those", () => {
     const { container } = renderBars([
       { month: "Jan", a: 40, b: -12, c: 35 },
@@ -569,12 +586,11 @@ describe("a series toggled off in the legend", () => {
   ];
   const without = (...keys: Array<Key | "net">) =>
     DATA.map((row) => ({ ...row, ...Object.fromEntries(keys.map((key) => [key, undefined])) }));
-  const toggle = (container: HTMLElement, name: string) => {
-    const button = [...container.querySelectorAll("button[aria-pressed]")].find(
+  const entry = (container: HTMLElement, name: string) =>
+    [...container.querySelectorAll("button[aria-pressed]")].find(
       (el) => el.textContent === name,
-    );
-    fireEvent.click(button as Element);
-  };
+    ) as Element;
+  const toggle = (container: HTMLElement, name: string) => fireEvent.click(entry(container, name));
   const props = {
     legend: { interactive: "toggle" },
     yDomainTweenDuration: 0,
@@ -602,6 +618,17 @@ describe("a series toggled off in the legend", () => {
     const { container } = renderBars(DATA, { ...props, stacked: "percent" }, <YAxis />);
     toggle(container, "c");
     for (const el of partsOf(container, "b")) expect(num(el, "y")).toBeCloseTo(0, 6);
+  });
+
+  it("hovering a legend entry keeps that series bright, not its neighbour", async () => {
+    const { container } = renderBars(DATA, props, <Line animate={false} dataKey="net" />);
+    const opacityOf = (key: Key) => num(partsOf(container, key)[0] as Element, "opacity");
+    toggle(container, "a");
+    fireEvent.mouseEnter(entry(container, "b"));
+    await waitFor(() => expect([opacityOf("b"), opacityOf("c")]).toEqual([1, 0.3]));
+    // A hidden series has nothing to bring forward, so nothing steps back.
+    fireEvent.mouseEnter(entry(container, "a"));
+    await waitFor(() => expect([opacityOf("b"), opacityOf("c")]).toEqual([1, 1]));
   });
 
   it("closes up a group of bars, which stays centred on its row", () => {
