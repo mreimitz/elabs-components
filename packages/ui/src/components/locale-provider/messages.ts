@@ -1524,6 +1524,11 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // user attached to a running build or deploy log gets no indication that
   // anything is still arriving.
   "terminal.output.streaming": "Streaming output…",
+  // Terminal: the line above the log once `scrollback` has dropped older lines.
+  "terminal.output.droppedLines": {
+    one: "… {count} earlier line not shown. Copy has all of them.",
+    other: "… {count} earlier lines not shown. Copy has all of them.",
+  },
   // TerminalTranscriptRow (#117 T2): the gutter's meaning as words, so the
   // "who spoke / what it printed / did it fail" grammar survives greyscale
   // and reaches assistive tech, not only the glyph + colour.

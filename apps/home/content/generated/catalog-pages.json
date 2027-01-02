@@ -10331,6 +10331,11 @@
         "id": "charts-axes--bar-axis-titles",
         "name": "Bar Axis Titles",
         "description": "Bar category-axis titles: `BarXAxis title` names the columns of a vertical chart, `BarYAxis title` the rows of a horizontal one — each `outside` (default, in the margin) or `inside` (in the plot corner the matching `XAxis`/`YAxis` uses; it does not step around bars, so it paints over the last column or the first row, legible on its halo)."
+      },
+      {
+        "id": "charts-axes--wide-value-labels",
+        "name": "Wide Value Labels",
+        "description": "Labels wider than the margin get the room they need, on the side that needs it: up to 112 px, and up to a third of the chart (#514). A chart whose labels fit keeps its margin, and a `left` or `right` you set in `margin` is always kept."
       }
     ],
     "block": null,
@@ -35058,8 +35063,8 @@
           {
             "name": "enableRowVirtualization",
             "optional": true,
-            "type": "boolean",
-            "description": "Opt-in to row virtualization (for very large lists). Mutually exclusive with enablePagination in practice — if both are set, virtualization wins: every row stays reachable by scrolling and no pager renders.",
+            "type": "boolean | \"auto\"",
+            "description": "Row virtualization: only the rows near the scroll position are in the DOM, in a scroll box of `maxBodyHeight` with a sticky header. Off by default; `true` for a list known to be large. `\"auto\"` switches it on once `data` has more than 500 rows, unless the table pages (`enablePagination` / `manualPagination`), reorders rows, renders row detail or loads more on scroll. The browser's find and print see only the rows in the DOM. Mutually exclusive with `enablePagination` in practice — if both are set, virtualization wins: every row stays reachable by scrolling and no pager renders. @default false",
             "from": "DataTableProps"
           },
           {
@@ -35777,8 +35782,8 @@
           {
             "name": "enableRowVirtualization",
             "optional": true,
-            "type": "boolean",
-            "description": "Opt-in to row virtualization (for very large lists). Mutually exclusive with enablePagination in practice — if both are set, virtualization wins: every row stays reachable by scrolling and no pager renders."
+            "type": "boolean | \"auto\"",
+            "description": "Row virtualization: only the rows near the scroll position are in the DOM, in a scroll box of `maxBodyHeight` with a sticky header. Off by default; `true` for a list known to be large. `\"auto\"` switches it on once `data` has more than 500 rows, unless the table pages (`enablePagination` / `manualPagination`), reorders rows, renders row detail or loads more on scroll. The browser's find and print see only the rows in the DOM. Mutually exclusive with `enablePagination` in practice — if both are set, virtualization wins: every row stays reachable by scrolling and no pager renders. @default false"
           },
           {
             "name": "estimateRowHeight",
@@ -36233,6 +36238,11 @@
         "id": "data-datatable--virtualized-10-k",
         "name": "Virtualized 10 K",
         "description": "10 000 generated rows with row virtualization enabled. Only a small window of rows is rendered in the DOM at any time. Scroll the container to verify smooth windowing. (Real perf/smoothness cannot be measured in jsdom — use this story in a browser.)"
+      },
+      {
+        "id": "data-datatable--auto-virtualized",
+        "name": "Auto Virtualized",
+        "description": "`enableRowVirtualization=\"auto\"`: above 500 rows the table windows itself, inside a scroll box of `maxBodyHeight` with a sticky header; up to 500 it is a plain table."
       },
       {
         "id": "data-datatable--server-side",
@@ -49797,7 +49807,7 @@
             "name": "onClick",
             "optional": true,
             "type": "(e: MouseEvent) => void",
-            "description": "Callback when the marker is clicked."
+            "description": "Callback when the marker is clicked. A marker with `onClick` is a real `<button>`: Tab reaches it, Enter/Space click it. Its name is `aria-label`, else the text inside it — so give an icon-only marker an `aria-label`, and put no other interactive element inside it."
           },
           {
             "name": "onMouseEnter",
@@ -49847,7 +49857,7 @@
             "name": "position",
             "optional": true,
             "type": "\"top-left\" | \"top-right\" | \"bottom-left\" | \"bottom-right\"",
-            "description": "Position of the controls on the map (default: \"bottom-right\")."
+            "description": "Position of the controls on the map (default: \"bottom-right\"). \"left\" and \"right\" mean the inline start and end: they swap in right-to-left."
           },
           {
             "name": "showZoom",
@@ -49964,6 +49974,18 @@
             "optional": true,
             "type": "(clusterId: number, coordinates: [number, number], pointCount: number) => void",
             "description": "Callback when a cluster is clicked. If not provided, zooms into the cluster."
+          },
+          {
+            "name": "clusterLabel",
+            "optional": true,
+            "type": "(cluster: { clusterId: number; pointCount: number; coordinates: [number, number]; }) => string",
+            "description": "The name of a cluster in the keyboard list — one button per cluster in view, shown on the cluster while it has focus. Pass it to localize. Defaults to \"Cluster of {pointCount} points\"."
+          },
+          {
+            "name": "pointLabel",
+            "optional": true,
+            "type": "(feature: GeoJSON.Feature<GeoJSON.Point, P>, index: number) => string",
+            "description": "The name of an unclustered point in the keyboard list (rendered only with `onPointClick`). Pass it to name the place and to localize. Defaults to \"Point {id}\", from the feature's id, `properties.id` or list position."
           }
         ],
         "variants": null,
@@ -50172,6 +50194,12 @@
             "optional": true,
             "type": "() => void",
             "description": "Callback when the mouse leaves the route line."
+          },
+          {
+            "name": "label",
+            "optional": true,
+            "type": "string",
+            "description": "The route's name in the keyboard list. A route with `onClick` or `onMouseEnter` gets a button there: focus fires `onMouseEnter`, blur `onMouseLeave`, Enter/Space `onClick` (WCAG 2.1.1). Say which route it is, and localize here. Defaults to `id`, then \"Route\"."
           },
           {
             "name": "interactive",
@@ -50454,6 +50482,18 @@
             "optional": true,
             "type": "(clusterId: number, coordinates: [number, number], pointCount: number) => void",
             "description": "Callback when a cluster is clicked. If not provided, zooms into the cluster."
+          },
+          {
+            "name": "clusterLabel",
+            "optional": true,
+            "type": "(cluster: { clusterId: number; pointCount: number; coordinates: [number, number]; }) => string",
+            "description": "The name of a cluster in the keyboard list — one button per cluster in view, shown on the cluster while it has focus. Pass it to localize. Defaults to \"Cluster of {pointCount} points\"."
+          },
+          {
+            "name": "pointLabel",
+            "optional": true,
+            "type": "(feature: GeoJSON.Feature<GeoJSON.Point, P>, index: number) => string",
+            "description": "The name of an unclustered point in the keyboard list (rendered only with `onPointClick`). Pass it to name the place and to localize. Defaults to \"Point {id}\", from the feature's id, `properties.id` or list position."
           }
         ],
         "variants": null,
@@ -50465,6 +50505,11 @@
         "id": "maps-mapclusterlayer--default",
         "name": "Default",
         "description": "Cluster circles step through the status tokens as point counts grow; click a cluster to zoom in."
+      },
+      {
+        "id": "maps-mapclusterlayer--keyboard-access",
+        "name": "Keyboard Access",
+        "description": "Every cluster and clickable point in view is a button: Tab to it, and the focused one shows on the map. Enter zooms into a cluster or picks a point."
       }
     ],
     "block": null,
@@ -50494,7 +50539,7 @@
             "name": "position",
             "optional": true,
             "type": "\"top-left\" | \"top-right\" | \"bottom-left\" | \"bottom-right\"",
-            "description": "Position of the controls on the map (default: \"bottom-right\")."
+            "description": "Position of the controls on the map (default: \"bottom-right\"). \"left\" and \"right\" mean the inline start and end: they swap in right-to-left."
           },
           {
             "name": "showZoom",
@@ -50995,7 +51040,7 @@
             "name": "onClick",
             "optional": true,
             "type": "(e: MouseEvent) => void",
-            "description": "Callback when the marker is clicked."
+            "description": "Callback when the marker is clicked. A marker with `onClick` is a real `<button>`: Tab reaches it, Enter/Space click it. Its name is `aria-label`, else the text inside it — so give an icon-only marker an `aria-label`, and put no other interactive element inside it."
           },
           {
             "name": "onMouseEnter",
@@ -51155,6 +51200,11 @@
         "id": "maps-mapmarker--label-only-and-show-at",
         "name": "Label Only And Show At",
         "description": "A label with no marker glyph — text placed on the map (a lake or region name) — plus a marker that only shows from `medium` up."
+      },
+      {
+        "id": "maps-mapmarker--clickable",
+        "name": "Clickable",
+        "description": "A marker with `onClick` is a real button, named by its text or `aria-label`. Enter or Space clicks it and opens its popup, which takes focus."
       }
     ],
     "block": null,
@@ -51589,6 +51639,12 @@
             "description": "Callback when the mouse leaves the route line."
           },
           {
+            "name": "label",
+            "optional": true,
+            "type": "string",
+            "description": "The route's name in the keyboard list. A route with `onClick` or `onMouseEnter` gets a button there: focus fires `onMouseEnter`, blur `onMouseLeave`, Enter/Space `onClick` (WCAG 2.1.1). Say which route it is, and localize here. Defaults to `id`, then \"Route\"."
+          },
+          {
             "name": "interactive",
             "optional": true,
             "type": "boolean",
@@ -51609,6 +51665,11 @@
         "id": "maps-maproute--dashed",
         "name": "Dashed",
         "description": ""
+      },
+      {
+        "id": "maps-maproute--keyboard-access",
+        "name": "Keyboard Access",
+        "description": "A route with a handler is a button: focus highlights it, Enter selects it."
       }
     ],
     "block": null,
@@ -67157,6 +67218,12 @@
             "type": "string"
           },
           {
+            "name": "scrollback",
+            "optional": true,
+            "type": "number",
+            "description": "How many of the newest lines stay rendered; older ones leave the DOM, as in a terminal's own scrollback, and one line says how many. The copy button still copies the whole `output`. Pass `Infinity` to keep every line. @default 10000"
+          },
+          {
             "name": "isStreaming",
             "optional": true,
             "type": "boolean"
@@ -67643,6 +67710,11 @@
         "id": "terminal-terminal--streaming",
         "name": "Streaming",
         "description": "`isStreaming` — the not-ready signal for output still arriving (see .claude/rules/loading-states.md). Renders a blinking cursor block and keeps the streaming status slot mounted, instead of a layout-shaped skeleton — there is already partial content to show."
+      },
+      {
+        "id": "terminal-terminal--scrollback",
+        "name": "Scrollback",
+        "description": "`scrollback` caps how many of the newest lines stay rendered (10,000 by default). One line says how many older ones are gone; the copy button still copies them all."
       }
     ],
     "block": null,

@@ -19,12 +19,10 @@ import {
 } from "react";
 import { DEFAULT_ANIMATION_EASING } from "./animation";
 import { splitChartAnnotationsChild } from "./annotations/chart-annotations";
-import {
-  type ChartContextValue,
-  ChartProvider,
-  type LineConfig,
-  type Margin,
-} from "./chart-context";
+import { type ChartContextValue, ChartProvider, type LineConfig } from "./chart-context";
+import { useAxisLabelRoom, useFitAxisLabels } from "./axis-label-room";
+import type { GrowableMargin } from "./chart-margin";
+import { useTextMeasurerOf } from "./use-text-measurer";
 import {
   isGradientDefComponent,
   isPatternDefComponent,
@@ -110,7 +108,7 @@ export interface ScatterChartInnerProps {
    * every value is a `number`, which infers `"linear"`.
    */
   xScaleType?: ScatterXScaleType;
-  margin: Margin;
+  margin: GrowableMargin;
   animationDuration: number;
   animationEasing?: string;
   enterTransition?: Transition;
@@ -127,7 +125,7 @@ export function ScatterChartInner({
   data,
   xDataKey,
   xScaleType,
-  margin,
+  margin: marginProp,
   animationDuration,
   animationEasing = DEFAULT_ANIMATION_EASING,
   enterTransition,
@@ -139,6 +137,10 @@ export function ScatterChartInner({
 }: ScatterChartInnerProps) {
   const unpaintedStore = useUnpaintedLabelsStore(); // Labels — RM-110
 
+  // #514: widened for value-axis labels; `useFitAxisLabels` below settles it.
+  const axisLabelRoom = useAxisLabelRoom(marginProp, width);
+  const { margin } = axisLabelRoom;
+  const { measure } = useTextMeasurerOf(containerRef);
   const innerWidth = Math.max(0, width - margin.left - margin.right);
   const innerHeight = Math.max(0, height - margin.top - margin.bottom);
 
@@ -402,6 +404,17 @@ export function ScatterChartInner({
     [facet, ownYTicks],
   );
   const scopedChildren = useFacetScopedChildren(children, { baseline: false, scope: panelScope });
+  useFitAxisLabels(axisLabelRoom, {
+    children,
+    defaultTicks: panelScope?.yTicks,
+    height,
+    innerHeight,
+    measure,
+    quantitativeX: resolvedXScaleType === "linear",
+    width,
+    yScale,
+    yScales,
+  });
 
   if (width < 10 || height < 10) {
     return null;

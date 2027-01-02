@@ -14,7 +14,8 @@ import {
   type ChartTooltipTableAxisGroup,
   ChartTooltipTableAxisGroupsContext,
 } from "./tooltip/tooltip-table";
-import { DualAxisContext, useSideLabel, type YAxisProps } from "./y-axis";
+import { useSideLabel, type YAxisProps } from "./y-axis";
+import { DualAxisContext } from "./y-axis-labels";
 import {
   DEFAULT_Y_AXIS_ID,
   type DualAxisOptions,
@@ -96,7 +97,7 @@ import {
 import { CHART_TOUCH_ACTION } from "./gestures/touch-action";
 import type { ResolvedProps } from "@elabs-ai/components-ui/definition";
 import { COMPOSED_CHART } from "../definitions/composed-chart.definition";
-import { DEFAULT_CARTESIAN_MARGIN, resolveChartMargin } from "./chart-margin";
+import { resolveCartesianMargin } from "./chart-margin";
 import type { ChartStateGroupProps } from "./props/chart-state";
 import type { FrameSizeGroupProps } from "./props/frame-size";
 import type { LegendGroupProps } from "./props/legend";
@@ -857,7 +858,7 @@ const ComposedChartPlot = forwardRef<HTMLDivElement, ComposedChartPlotProps>(fun
 ) {
   const hoverLinked = hoverCategory !== undefined || onHoverCategory !== undefined;
   const internalRef = useRef<HTMLDivElement>(null);
-  const margin = resolveChartMargin(marginProp, DEFAULT_CARTESIAN_MARGIN);
+  const margin = resolveCartesianMargin(marginProp);
 
   // Legend engine (RM-118) — see the identical comment in `line-chart.tsx`.
   // `children` is walked a second time here (cheap) so the legend items and

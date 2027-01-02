@@ -2,6 +2,7 @@
 
 import {
   forwardRef,
+  memo,
   useCallback,
   useEffect,
   useId,
@@ -9,6 +10,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import {
@@ -513,11 +515,19 @@ export interface DataTableProps<TData extends RowData, TValue> extends Omit<
 
   // ── Virtualization ─────────────────────────────────────────────────────────
   /**
-   * Opt-in to row virtualization (for very large lists). Mutually exclusive
-   * with enablePagination in practice — if both are set, virtualization wins:
-   * every row stays reachable by scrolling and no pager renders.
+   * Row virtualization: only the rows near the scroll position are in the DOM, in
+   * a scroll box of `maxBodyHeight` with a sticky header. Off by default; `true`
+   * for a list known to be large. `"auto"` switches it on once `data` has more than
+   * 500 rows, unless the table pages (`enablePagination` / `manualPagination`),
+   * reorders rows, renders row detail or loads more on scroll. The browser's find
+   * and print see only the rows in the DOM.
+   *
+   * Mutually exclusive with `enablePagination` in practice — if both are set,
+   * virtualization wins: every row stays reachable by scrolling and no pager
+   * renders.
+   * @default false
    */
-  enableRowVirtualization?: boolean;
+  enableRowVirtualization?: boolean | "auto";
   /**
    * Estimated row height in px — only the virtualizer's FIRST guess. The table
    * measures its first rendered row and uses that as the estimate from then
@@ -936,6 +946,35 @@ function exactSearchMatch(value: unknown, query: unknown): boolean {
   return value !== null && value !== undefined && String(value).trim().toLowerCase() === q;
 }
 
+// ─── Automatic virtualization ─────────────────────────────────────────────
+
+/**
+ * Rows above which `enableRowVirtualization="auto"` virtualizes. High enough that ordinary full-page tables keep their plain DOM, low enough to
+ * catch the sets whose mount and sort are measured in seconds.
+ */
+const AUTO_VIRTUALIZE_ABOVE = 500;
+
+const subscribeToNothing = () => () => undefined;
+const onClient = () => true;
+const onServer = () => false;
+
+// ─── Memoised body row ────────────────────────────────────────────────────
+
+/**
+ * One body row, skipped while its `inputs` are unchanged. `render` closes over the
+ * table's current render, so `inputs` must list EVERYTHING the row reads from it
+ * (`rowInputs` in `DataTableInner` is that list); a callback that is only CALLED
+ * later goes through a ref instead, so an inline handler never defeats the memo.
+ */
+const MemoBodyRow = memo(
+  function MemoBodyRow({ render }: { inputs: readonly unknown[]; render: () => ReactNode }) {
+    return render();
+  },
+  (before, after) =>
+    before.inputs.length === after.inputs.length &&
+    before.inputs.every((input, i) => Object.is(input, after.inputs[i])),
+);
+
 // ─── Row-click guards (module-level — shared by every renderRow call) ────────
 
 /**
@@ -1333,7 +1372,7 @@ function DataTableInner<TData extends RowData, TValue>(
     loadingRows,
 
     // Virtualization
-    enableRowVirtualization = false,
+    enableRowVirtualization: enableRowVirtualizationProp,
     estimateRowHeight = 40,
     rowHeight,
     overscan = 8,
@@ -1502,6 +1541,9 @@ function DataTableInner<TData extends RowData, TValue>(
     onExpandedChange?.(next);
   };
   const isGrid = interaction === "grid";
+  // Read when a row is clicked, so an inline handler never re-renders the rows.
+  const onRowClickRef = useRef(onRowClick);
+  onRowClickRef.current = onRowClick;
 
   // ── Refs for post-change server callback ─────────────────────────────────
   // We need the current values of ALL slices when any one fires; use refs to
@@ -1595,6 +1637,19 @@ function DataTableInner<TData extends RowData, TValue>(
       );
     }
   }, [enableRowReorder, sorting.length]);
+
+  // ── Automatic virtualization ──────────────────────────────────────────────
+  // Decided on `data`, never on the filtered or sorted rows: crossing the line
+  // swaps the scroll box, which must not happen because someone typed a filter.
+  // Server HTML (and the hydration pass that has to match it) keeps every row —
+  // a virtualizer with no viewport would render none.
+  const canWindow = useSyncExternalStore(subscribeToNothing, onClient, onServer);
+  const canAutoVirtualize =
+    !enablePagination && !manualPagination && !enableRowReorder && !renderDetail && !onLoadMore;
+  const enableRowVirtualization =
+    enableRowVirtualizationProp === "auto"
+      ? canWindow && canAutoVirtualize && data.length > AUTO_VIRTUALIZE_ABOVE
+      : (enableRowVirtualizationProp ?? false);
 
   // ── Dev-only guard: enableRowReorder + enableRowVirtualization (#13) ──────
   // A windowed table can't keep dnd-kit's sortable list in sync with a
@@ -1920,6 +1975,26 @@ function DataTableInner<TData extends RowData, TValue>(
   const rows = stickyActive ? table.getCenterRows() : table.getRowModel().rows;
   const topRows = stickyActive ? table.getTopRows() : NO_ROWS;
   const bottomRows = stickyActive ? table.getBottomRows() : NO_ROWS;
+
+  // Dev-only: many rows and no decision about them. An explicit `false` is one, and
+  // a table `"auto"` would leave alone is never pointed at it.
+  const warnedUnsetRef = useRef(false);
+  const undecidedRowCount =
+    enableRowVirtualizationProp === undefined && canAutoVirtualize ? rows.length : 0;
+  useEffect(() => {
+    if (
+      process.env.NODE_ENV !== "production" &&
+      undecidedRowCount > AUTO_VIRTUALIZE_ABOVE &&
+      !warnedUnsetRef.current
+    ) {
+      warnedUnsetRef.current = true;
+      console.warn(
+        `[DataTable] rendering all ${undecidedRowCount} rows at once, so mounting, sorting and ` +
+          'filtering block the page. Set `enableRowVirtualization` to `"auto"` or `true` to keep ' +
+          "only the visible rows in the DOM, or to `false` to keep them all and silence this.",
+      );
+    }
+  }, [undecidedRowCount]);
 
   // ── Presentation layer (RM-123) ──────────────────────────────────────────
   // Every piece below is gated on the column meta / prop that asks for it, so a
@@ -3111,7 +3186,7 @@ function DataTableInner<TData extends RowData, TValue>(
     observer.observe(box);
     return () => observer.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-run only when the inputs to sizing change
-  }, [gridSized, autoSizeStrategy, rows.length > 0, colCount]);
+  }, [gridSized, autoSizeStrategy, rows.length > 0, colCount, enableRowVirtualization]);
   function resetColumns() {
     setColumnOrder(initialView?.columnOrder ?? []);
     table.setColumnSizing(() => initialView?.columnSizing ?? {});
@@ -3590,8 +3665,9 @@ function DataTableInner<TData extends RowData, TValue>(
     if (el.firstElementChild) observer.observe(el.firstElementChild);
     return () => observer.disconnect();
     // Column/row-count changes can also change the table's intrinsic width.
-    // `cardsActive` (RM-123): switching back from cards mounts a new scroll box.
-  }, [updateScrollAffordance, colCount, rows.length, cardsActive]);
+    // `cardsActive` (RM-123): switching back from cards mounts a new scroll box,
+    // and so does leaving virtualization when `data` shrinks.
+  }, [updateScrollAffordance, colCount, rows.length, cardsActive, enableRowVirtualization]);
 
   // ─── Empty / loading state ───────────────────────────────────────────────
   const showEmpty = !loading && rows.length === 0;
@@ -4359,7 +4435,7 @@ function DataTableInner<TData extends RowData, TValue>(
       // the row — is handled once, by the button, not twice.
       if (isInteractiveEventTarget(event.target)) return;
       if (isActiveTextSelection()) return;
-      onRowClick?.(row, event);
+      onRowClickRef.current?.(row, event);
     }
 
     const sticky = stickyActive ? row.getIsPinned() || undefined : undefined;
@@ -4487,7 +4563,7 @@ function DataTableInner<TData extends RowData, TValue>(
                   // above), so the proxy's own native ring must be suppressed
                   // or it leaks as a stray dot at the row's edge.
                   className={ROW_ACTION_CLASS}
-                  onClick={(event) => onRowClick?.(row, event)}
+                  onClick={(event) => onRowClickRef.current?.(row, event)}
                 >
                   {rowActionName(row)}
                 </button>
@@ -4856,6 +4932,103 @@ function DataTableInner<TData extends RowData, TValue>(
     );
   }
 
+  // ─── Memoised rows ────────────────────────────────────────────────────────
+  // The table-wide half of a row's inputs, built once per render. Whole state
+  // slices, not the parts our own cells read: a caller's `cell` renderer gets the
+  // table in its context and may read any of them.
+  const sharedRowInputs: readonly unknown[] = [
+    data,
+    normalizedColumns,
+    sorting,
+    columnVisibility,
+    columnFilters,
+    globalFilter,
+    pagination,
+    columnPinning,
+    columnSizing,
+    columnOrder,
+    grouping,
+    expanded,
+    rowSelection,
+    rowPinning,
+    enableRowSelection,
+    enableMultiRowSelection,
+    columnScales,
+    labelBoxes,
+    rowRanks,
+    flashes,
+    flashChanges,
+    breakpoint,
+    columnLayout
+      ?.map((entry) => ("pad" in entry ? `${entry.key}:${entry.pad}` : entry.item.id))
+      .join("\u0000"),
+    density,
+    zebra,
+    columnDividers,
+    showRanks,
+    enableColumnResizing,
+    enableColumnMenu,
+    interaction,
+    editingEnabled,
+    hasExpandableRows,
+    !!getSubRows,
+    !!onRowClick,
+    dir,
+    t,
+    formatNumber,
+    formatDate,
+  ];
+
+  /** Everything `renderRow` reads for THIS row; see `MemoBodyRow`. */
+  function rowInputs(
+    row: (typeof rows)[number],
+    rowIndex: number,
+    extras: React.HTMLAttributes<HTMLTableRowElement> | undefined,
+  ): readonly unknown[] {
+    return [
+      ...sharedRowInputs,
+      row,
+      rowIndex,
+      rowClassName?.(row),
+      onRowClick || hasExpandableRows ? rowActionName(row) : undefined,
+      // The open editor commits through this render's callbacks: never skip it.
+      editing?.rowId === row.id ? {} : null,
+      isGrid
+        ? rowCellLayout(row)
+            .map((entry) => {
+              if ("pad" in entry) return "";
+              const state = grid.getCellState(row, entry.item.column);
+              if (!state) return "";
+              const { active, edges, props, selected, tabIndex } = state;
+              return [
+                tabIndex,
+                active,
+                selected,
+                props["aria-selected"],
+                edges && [edges.top, edges.right, edges.bottom, edges.left],
+              ].join();
+            })
+            .join(";")
+        : "",
+      ...Object.values(extras ?? {}),
+    ];
+  }
+
+  /** A body row that re-renders only when its inputs change. */
+  function renderBodyRow(
+    row: (typeof rows)[number],
+    rowIndex: number,
+    extras?: React.HTMLAttributes<HTMLTableRowElement>,
+  ) {
+    return (
+      <MemoBodyRow
+        key={row.id}
+        inputs={rowInputs(row, rowIndex, extras)}
+        render={() => renderRow(row, rowIndex, extras)}
+      />
+    );
+  }
+
   // ─── Non-virtualized tbody ────────────────────────────────────────────────
   function renderTbodyNormal() {
     if (showSkeletons) {
@@ -4867,11 +5040,11 @@ function DataTableInner<TData extends RowData, TValue>(
     if (!rowReorderActive) {
       return (
         <tbody>
-          {topRows.map((row, i) => renderRow(row, i))}
+          {topRows.map((row, i) => renderBodyRow(row, i))}
           {rows.map((row, i) =>
-            renderDetail ? [renderRow(row, i), renderDetailRow(row)] : renderRow(row, i),
+            renderDetail ? [renderBodyRow(row, i), renderDetailRow(row)] : renderBodyRow(row, i),
           )}
-          {bottomRows.map((row, i) => renderRow(row, i))}
+          {bottomRows.map((row, i) => renderBodyRow(row, i))}
           {renderLoadMoreRows()}
         </tbody>
       );
@@ -4886,7 +5059,7 @@ function DataTableInner<TData extends RowData, TValue>(
         strategy={verticalListSortingStrategy}
       >
         <tbody>
-          {topRows.map((row, i) => renderRow(row, i))}
+          {topRows.map((row, i) => renderBodyRow(row, i))}
           {rows.map((row, i) => (
             <SortableDataRow
               key={getReorderRowId(row)}
@@ -4930,7 +5103,7 @@ function DataTableInner<TData extends RowData, TValue>(
               }
             </SortableDataRow>
           ))}
-          {bottomRows.map((row, i) => renderRow(row, i))}
+          {bottomRows.map((row, i) => renderBodyRow(row, i))}
         </tbody>
       </SortableContext>
     );
@@ -4952,7 +5125,7 @@ function DataTableInner<TData extends RowData, TValue>(
         ) : (
           <>
             {topRows.map((row, i) =>
-              renderRow(row, i, {
+              renderBodyRow(row, i, {
                 "aria-rowindex": headerRowCount + i + 1,
               } as React.HTMLAttributes<HTMLTableRowElement>),
             )}
@@ -4967,7 +5140,7 @@ function DataTableInner<TData extends RowData, TValue>(
               // row is guaranteed present because virtualizer.count === rows.length,
               // but TypeScript doesn't know array indexing is safe here.
               if (!row) return null;
-              return renderRow(row, virtualRow.index, {
+              return renderBodyRow(row, virtualRow.index, {
                 ref: measureRow as React.Ref<HTMLTableRowElement>,
                 "data-index": virtualRow.index,
                 // Absolute 1-based row position; header row(s) occupy
@@ -4982,7 +5155,7 @@ function DataTableInner<TData extends RowData, TValue>(
               </tr>
             )}
             {bottomRows.map((row, i) =>
-              renderRow(row, i, {
+              renderBodyRow(row, i, {
                 "aria-rowindex": firstCentreRowIndex + centreRowCount + i,
               } as React.HTMLAttributes<HTMLTableRowElement>),
             )}

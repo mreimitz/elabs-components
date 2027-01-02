@@ -9,7 +9,10 @@ import { useMapFrame } from "../lib/use-map-breakpoint";
 import { useMap } from "../map-canvas/map-context";
 
 export interface MapControlsProps {
-  /** Position of the controls on the map (default: "bottom-right"). */
+  /**
+   * Position of the controls on the map (default: "bottom-right"). "left" and
+   * "right" mean the inline start and end: they swap in right-to-left.
+   */
   position?: "top-left" | "top-right" | "bottom-left" | "bottom-right";
   /**
    * Show zoom in/out buttons. Default: true on an interactive map, false on a
@@ -43,12 +46,14 @@ export interface MapControlsProps {
   onLocateError?: (error: GeolocationPositionError) => void;
 }
 
+// Logical sides: "left" is the inline start and "right" the inline end, so the
+// corners mirror in a right-to-left document.
 // bottom-right sits above MapLibre's attribution control — keep it visible.
 const positionClasses = {
-  "top-left": "top-2 left-2",
-  "top-right": "top-2 right-2",
-  "bottom-left": "bottom-2 left-2",
-  "bottom-right": "bottom-10 right-2",
+  "top-left": "start-2 top-2",
+  "top-right": "end-2 top-2",
+  "bottom-left": "start-2 bottom-2",
+  "bottom-right": "end-2 bottom-10",
 };
 
 function ControlGroup({ children }: { children: ReactNode }) {

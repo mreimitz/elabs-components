@@ -46,11 +46,26 @@ import {
 export const PROTOCOL_VERSION = "2024-11-05";
 
 /**
- * Protocol revisions this server can speak, newest first. The tool surface is the
- * same in each; negotiating lets a Streamable-HTTP client (2025-03-26+) connect to
- * the hosted server without a downgrade warning.
+ * Revisions negotiated through the `initialize` handshake, newest first. The tool
+ * surface is the same in each; an unknown request falls back to PROTOCOL_VERSION.
  */
-export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", PROTOCOL_VERSION];
+export const SUPPORTED_PROTOCOL_VERSIONS = [
+  "2025-11-25",
+  "2025-06-18",
+  "2025-03-26",
+  PROTOCOL_VERSION,
+];
+
+/**
+ * Revisions with no `initialize` handshake (2026-07-28 on): each request names its
+ * revision and the client's capabilities in `params._meta`, and a client finds out
+ * what the server speaks with `server/discover`. Never offered by `initialize`.
+ */
+export const MODERN_PROTOCOL_VERSIONS = ["2026-07-28"];
+const META = "io.modelcontextprotocol/";
+const MODERN_METHODS = new Set(["server/discover", "tools/list", "tools/call"]);
+/** Results a modern client may cache, so they must carry a cache policy. */
+const CACHEABLE_METHODS = new Set(["server/discover", "tools/list"]);
 
 /**
  * Tools that read the caller's own disk. A hosted server cannot see that disk, so
@@ -250,7 +265,11 @@ export const TOOLS = [
 // ── JSON-RPC helpers ─────────────────────────────────────────────────────────
 
 const result = (id, value) => ({ jsonrpc: "2.0", id, result: value });
-const error = (id, code, message) => ({ jsonrpc: "2.0", id, error: { code, message } });
+const error = (id, code, message, data) => ({
+  jsonrpc: "2.0",
+  id,
+  error: { code, message, ...(data && { data }) },
+});
 const textContent = (text) => ({ content: [{ type: "text", text }] });
 
 /**
@@ -640,6 +659,10 @@ export function handleMessage(
   const ctx = { root, manifest, hosted, siteOrigin, siteRoutes };
   const isNotification = id === undefined || id === null;
 
+  const meta = params?._meta;
+  if (!isNotification && meta?.[`${META}protocolVersion`] !== undefined)
+    return handleModern(ctx, id, method, params);
+
   switch (method) {
     case "initialize":
       return result(id, {
@@ -655,9 +678,7 @@ export function handleMessage(
     case "ping":
       return result(id, {});
     case "tools/list":
-      return result(id, {
-        tools: hosted ? TOOLS.filter((t) => !LOCAL_ONLY_TOOLS.has(t.name)) : TOOLS,
-      });
+      return result(id, { tools: listedTools(ctx) });
     case "tools/call": {
       const name = params?.name;
       const out = callTool(ctx, name, params?.arguments || {});
@@ -668,6 +689,42 @@ export function handleMessage(
       if (isNotification) return null; // ignore unknown notifications
       return error(id, -32601, `Method not found: ${method}`);
   }
+}
+
+const listedTools = (ctx) =>
+  ctx.hosted ? TOOLS.filter((t) => !LOCAL_ONLY_TOOLS.has(t.name)) : TOOLS;
+
+/** One request of a handshake-free revision (see MODERN_PROTOCOL_VERSIONS). */
+function handleModern(ctx, id, method, params) {
+  const requested = params._meta[`${META}protocolVersion`];
+  if (typeof requested !== "string")
+    return error(id, -32602, "Invalid params: protocolVersion must be a string");
+  if (!MODERN_PROTOCOL_VERSIONS.includes(requested))
+    return error(id, -32022, `Unsupported protocol version: ${requested}`, {
+      supported: MODERN_PROTOCOL_VERSIONS,
+      requested,
+    });
+  const capabilities = params._meta[`${META}clientCapabilities`];
+  if (!capabilities || typeof capabilities !== "object")
+    return error(id, -32602, `Invalid params: _meta is missing ${META}clientCapabilities`);
+  if (!MODERN_METHODS.has(method)) return error(id, -32601, `Method not found: ${method}`);
+
+  let out;
+  if (method === "server/discover") {
+    out = { supportedVersions: MODERN_PROTOCOL_VERSIONS, capabilities: { tools: {} } };
+  } else if (method === "tools/list") {
+    out = { tools: listedTools(ctx) };
+  } else {
+    out = callTool(ctx, params.name, params.arguments || {});
+    if (out === null) return error(id, -32602, `Unknown tool: ${params.name}`);
+  }
+  return result(id, {
+    ...out,
+    resultType: "complete",
+    // Always stale and never shared: answers follow the manifest of this release.
+    ...(CACHEABLE_METHODS.has(method) && { ttlMs: 0, cacheScope: "private" }),
+    _meta: { [`${META}serverInfo`]: SERVER_INFO },
+  });
 }
 
 /**
@@ -695,7 +752,14 @@ export function runMcpServer({ root, input = process.stdin, output = process.std
           send(error(null, -32700, "Parse error"));
           continue;
         }
-        send(handleMessage(msg, { root }));
+        // A malformed message must never end the server or show a stack trace.
+        let reply;
+        try {
+          reply = handleMessage(msg, { root });
+        } catch {
+          reply = error(msg?.id ?? null, -32603, "Internal error");
+        }
+        send(reply);
       }
     });
     input.on("end", () => resolveDone());

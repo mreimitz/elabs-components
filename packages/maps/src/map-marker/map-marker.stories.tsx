@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { MapPin } from "lucide-react";
-import { expect, waitFor } from "storybook/test";
+import { useState } from "react";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { MapCanvas } from "../map-canvas";
 import { MAP_LABEL_ANCHORS } from "../map-annotation";
@@ -199,5 +200,75 @@ export const LabelOnlyAndShowAt: Story = {
         narrow ? 2 : 3,
       ),
     );
+  },
+};
+
+function ClickableDemo() {
+  const [picked, setPicked] = useState("Nothing picked");
+  return (
+    <div className="relative h-[480px]">
+      <MapCanvas
+        blank
+        bounds={[BRANDENBURG_GATE, ALEXANDERPLATZ]}
+        fitBoundsOptions={{ padding: 72, maxZoom: 14 }}
+      >
+        <MapMarker
+          aria-label="Brandenburg Gate"
+          longitude={BRANDENBURG_GATE[0]}
+          latitude={BRANDENBURG_GATE[1]}
+          onClick={() => setPicked("Picked Brandenburg Gate")}
+        >
+          <MapMarkerContent>
+            <MapPin className="size-6 text-primary" aria-hidden="true" />
+          </MapMarkerContent>
+        </MapMarker>
+        <MapMarker
+          longitude={ALEXANDERPLATZ[0]}
+          latitude={ALEXANDERPLATZ[1]}
+          onClick={() => setPicked("Picked Alexanderplatz")}
+        >
+          <MapMarkerContent />
+          <MapMarkerLabel>Alexanderplatz</MapMarkerLabel>
+          <MapMarkerPopup closeButton>
+            <p className="text-body font-medium">Public square</p>
+          </MapMarkerPopup>
+        </MapMarker>
+      </MapCanvas>
+      <p className="absolute bottom-2 start-2 rounded-md border bg-card px-3 py-2 text-caption text-card-foreground">
+        {picked}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * A marker with `onClick` is a real button, named by its text or `aria-label`.
+ * Enter or Space clicks it and opens its popup, which takes focus.
+ */
+export const Clickable: Story = {
+  render: () => <ClickableDemo />,
+  play: async ({ canvas, canvasElement }) => {
+    const gate = await canvas.findByRole(
+      "button",
+      { name: "Brandenburg Gate" },
+      { timeout: 10000 },
+    );
+    await expect(gate.tagName).toBe("BUTTON");
+    gate.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(canvas.getByText("Picked Brandenburg Gate")).toBeVisible();
+
+    const square = await canvas.findByRole("button", { name: "Alexanderplatz" });
+    const body = within(canvasElement);
+    square.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(canvas.getByText("Picked Alexanderplatz")).toBeVisible();
+    // The popup fades in.
+    const text = await body.findByText("Public square");
+    await waitFor(() => expect(text).toBeVisible());
+    // Focus is on the popup's close button now.
+    await expect(body.getByRole("button", { name: "Close popup" })).toHaveFocus();
+    await userEvent.keyboard(" ");
+    await waitFor(() => expect(body.queryByText("Public square")).not.toBeInTheDocument());
   },
 };
