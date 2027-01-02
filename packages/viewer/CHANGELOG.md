@@ -1,5 +1,36 @@
 # @elabs-ai/components-viewer
 
+## 6.5.0
+
+### Patch Changes
+
+- Updated dependencies [7ef3fe5]
+- Updated dependencies [e95336b]
+- Updated dependencies [5fe386f]
+- Updated dependencies [a1cf387]
+- Updated dependencies [88de0cb]
+- Updated dependencies [42db7b2]
+- Updated dependencies [e1ef5ec]
+- Updated dependencies [f6d2386]
+- Updated dependencies [061bc16]
+- Updated dependencies [d87c24e]
+- Updated dependencies [40de706]
+- Updated dependencies [14eec2d]
+- Updated dependencies [2c6d018]
+- Updated dependencies [7ce5d6f]
+- Updated dependencies [20a0b15]
+- Updated dependencies [6f0ab67]
+- Updated dependencies [9537532]
+- Updated dependencies [188702b]
+- Updated dependencies [018251d]
+- Updated dependencies [accf081]
+- Updated dependencies [755d98f]
+- Updated dependencies [cc03776]
+- Updated dependencies [d0285e8]
+- Updated dependencies [a3bdbdd]
+  - @elabs-ai/components-ui@6.5.0
+  - @elabs-ai/components-tokens@6.5.0
+
 ## 6.4.0
 
 ### Patch Changes

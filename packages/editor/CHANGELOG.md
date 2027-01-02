@@ -1,5 +1,58 @@
 # @elabs-ai/components-editor
 
+## 6.5.0
+
+### Patch Changes
+
+- 40d4bc2: `MarkdownEditor` no longer drops a `:::` directive that holds raw HTML when it loads a document. The HTML is shown as its source, as it is outside a directive, and kept when saving. The same goes for a footnote that holds raw HTML and for an empty paragraph inside a directive. A directive whose content the editor cannot build keeps its source text and shows the "unknown block" alert.
+
+  A directive that nobody edited keeps its text, but Windows line endings in it become `\n`, like in the rest of the saved document.
+
+- 4d503a5: `MarkdownEditor` and the visual mode of `MarkdownWorkspace` no longer lose text the editor has no control for. The words after the language of a code fence (` ```js title="x" `), an inline `<br>` and link definitions that nothing uses are saved as they were written. A `<br>` is now shown as a line break, and such a definition as its source text.
+
+  Frontmatter is no longer shown in the visual editor as a rule and a heading, and typing at the start of the file cannot break it. `MarkdownEditor` used to rewrite it on every save; it is now kept as it was.
+
+- 6bbb3e5: Editor and process are now built one file per module, so an app's bundler keeps only what it imports: `CodeEditor` no longer brings Milkdown, and `MarkdownPreview` no longer brings Monaco. The entry points and the exports map are unchanged, so there is nothing to migrate.
+
+  The markdown preview loads Shiki and KaTeX on first use. Code blocks show unhighlighted text until the highlighter arrives. Math shows its TeX source as plain text until KaTeX arrives; on a server-rendered page that means one layout shift at hydration. If either one cannot be downloaded, the plain text stays and the next code block or formula to mount tries again. The KaTeX stylesheet is still yours to import (`katex/dist/katex.min.css`).
+
+  The editor package now declares its stylesheets as side effects, so webpack and Next.js production builds keep them.
+
+- a2e57ef: Saving an iteration template right after typing no longer loses the last words.
+
+  In `IterationTemplateDialog` and `IterationBuilderDialog`, the WYSIWYG editor reports an edit up to
+  200 ms late. Save now asks it for the newest text first.
+
+- 6b53219: `MarkdownWorkspace` and `MarkdownEditor`: switching to another file (a new `value` and `onChange`) right after typing no longer saves the first file's text over the second. The edit goes to the `onChange` that came with the first file. `MarkdownEditor` used to drop it.
+- b64ba96: `MarkdownWorkspace`: an edit made in the first moments of the WYSIWYG mode, or right before leaving it, now reaches `onChange`; the latter also holds for unmounting `MarkdownEditor`. A new `value` set from outside while the WYSIWYG mode is open is now loaded into the editor; before, it stayed off screen and the next edit replaced it with the old document. Text typed right before such a value arrives is sent to `onChange` first. A host that only trims or reformats what `onChange` gave it does not move the caret.
+- 72b1cab: `MarkdownWorkspace`: an edit in the WYSIWYG mode no longer deletes or repeats other text. This happened in files with Windows line endings and in files without blank lines between a heading, a paragraph and a list. Blocks you did not touch keep their original bytes, an edited block is written with the file's own line endings, and a byte order mark stays. Text the editor cannot show (link definitions, or a directive it fails to load) stays in the file; when the block around it is edited or removed, it moves right behind that block.
+- Updated dependencies [7ef3fe5]
+- Updated dependencies [e95336b]
+- Updated dependencies [5fe386f]
+- Updated dependencies [a1cf387]
+- Updated dependencies [88de0cb]
+- Updated dependencies [42db7b2]
+- Updated dependencies [e1ef5ec]
+- Updated dependencies [f6d2386]
+- Updated dependencies [061bc16]
+- Updated dependencies [d87c24e]
+- Updated dependencies [40de706]
+- Updated dependencies [14eec2d]
+- Updated dependencies [2c6d018]
+- Updated dependencies [7ce5d6f]
+- Updated dependencies [20a0b15]
+- Updated dependencies [6f0ab67]
+- Updated dependencies [9537532]
+- Updated dependencies [188702b]
+- Updated dependencies [018251d]
+- Updated dependencies [accf081]
+- Updated dependencies [755d98f]
+- Updated dependencies [cc03776]
+- Updated dependencies [d0285e8]
+- Updated dependencies [a3bdbdd]
+  - @elabs-ai/components-ui@6.5.0
+  - @elabs-ai/components-tokens@6.5.0
+
 ## 6.4.0
 
 ### Patch Changes

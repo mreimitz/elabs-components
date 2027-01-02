@@ -1,5 +1,44 @@
 # @elabs-ai/components-maps
 
+## 6.5.0
+
+### Minor Changes
+
+- d7efc90: Clusters, routes and markers on a map now work from the keyboard.
+  - `MapClusterLayer`: every cluster in view, and with `onPointClick` every unclustered point, is a button. **New tab stops appear without any change in your code.** Name them with `clusterLabel` and `pointLabel` (English by default).
+  - `MapRoute`: a route with `onClick` or `onMouseEnter` is a button; focus and blur call `onMouseEnter` and `onMouseLeave`. Name it with `label`.
+  - `MapMarker`: **DOM change** — with `onClick`, the marker element is a `<button>` instead of a `<div>`. It is named by the new `aria-label` prop, else by the text inside it. Give an icon-only marker an `aria-label`, and do not put links or buttons inside a clickable marker. A CSS selector on `div.maplibregl-marker` no longer matches it. A clickable marker without a popup or tooltip is a **new tab stop**. Keep `onClick` defined for the marker's whole life and guard inside the handler: switching it between a function and `undefined` rebuilds the marker, which drops focus and closes an open popup.
+  - `MapControls`: corners and the marker popup's close button use logical sides, so `"bottom-right"` is on the left in a right-to-left document. MapLibre's attribution stays at the physical bottom right, so in a right-to-left document with attribution shown, `"bottom-left"` sits over it; use `"bottom-right"` there.
+
+### Patch Changes
+
+- Updated dependencies [7ef3fe5]
+- Updated dependencies [e95336b]
+- Updated dependencies [5fe386f]
+- Updated dependencies [a1cf387]
+- Updated dependencies [88de0cb]
+- Updated dependencies [42db7b2]
+- Updated dependencies [e1ef5ec]
+- Updated dependencies [f6d2386]
+- Updated dependencies [061bc16]
+- Updated dependencies [d87c24e]
+- Updated dependencies [40de706]
+- Updated dependencies [14eec2d]
+- Updated dependencies [2c6d018]
+- Updated dependencies [7ce5d6f]
+- Updated dependencies [20a0b15]
+- Updated dependencies [6f0ab67]
+- Updated dependencies [9537532]
+- Updated dependencies [188702b]
+- Updated dependencies [018251d]
+- Updated dependencies [accf081]
+- Updated dependencies [755d98f]
+- Updated dependencies [cc03776]
+- Updated dependencies [d0285e8]
+- Updated dependencies [a3bdbdd]
+  - @elabs-ai/components-ui@6.5.0
+  - @elabs-ai/components-tokens@6.5.0
+
 ## 6.4.0
 
 ### Patch Changes

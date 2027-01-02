@@ -3,7 +3,7 @@
   "$id": "https://github.com/mreimitz/elabs-components/packages/charts/schemas/chart-spec.schema.json",
   "title": "ChartSpec",
   "description": "A chart as data, drawn by AutoChart. `x-chart-types` on a field lists the chart types that read it; a field without that list says in its description where it applies.",
-  "x-package-version": "6.4.0",
+  "x-package-version": "6.5.0",
   "anyOf": [
     { "$ref": "#/$defs/ChartSpec" },
     { "$ref": "#/$defs/SankeyChartSpec" },

@@ -1,5 +1,23 @@
 # @elabs-ai/components-tokens
 
+## 6.5.0
+
+### Minor Changes
+
+- d87c24e: New subpath `@elabs-ai/components-tokens/drawn-colors`: a check of a finished page. `collectDrawnColors` runs in a page of your own browser, for example with Playwright's `page.evaluate`, and reads the colours it draws. `checkDrawnColors` needs no browser and reports each colour that is not from the theme and each text or icon that is too faint, with the element, the pair and the page. A part of the page with its own `data-theme` is held against that theme. What cannot be read, such as the pixels of an image or a section that fades in later, is listed as not checked.
+
+  The subpath has no React in it. The library brings no browser.
+
+- 6f0ab67: Overlays opened inside a region with its own theme now look like that region.
+  - `Dialog`, `AlertDialog`, `Sheet`, `Drawer`, `Popover`, `DropdownMenu`, `ContextMenu`, `Menubar`, `Select` and `Tooltip`: opened inside a `ThemeProvider` with an `attributeTarget`, they take that region's theme, density, decoration, motion preference, `tokenOverrides` and `LocaleProvider` direction. Before, they fell back to the theme of the page. They still render on the document body, so the region cannot cut them off. Nothing changes under an app-level `ThemeProvider`.
+  - New `useThemeScope()` in `@elabs-ai/components-tokens`: the region's attributes and token overrides, to spread on content you portal yourself. It returns `null` outside a themed region.
+
+### Patch Changes
+
+- a3bdbdd: Charts now depend on the stable visx 4.0 line instead of the `4.0.1-alpha.0` prerelease, and on `motion` 12.26.2 or later.
+
+  The AI and tokens packages only changed their development dependencies; their peer ranges are the same as before.
+
 ## 6.4.0
 
 No changes in this release.

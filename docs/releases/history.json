@@ -1,4 +1,19 @@
 {
+  "6.5.0": {
+    "date": "2027-01-02",
+    "added": [
+      "Faq",
+      "PricingTable",
+      "Question",
+      "RichText",
+      "Section",
+      "SiteFooter",
+      "SiteHeader",
+      "SiteLink",
+      "SiteNav",
+      "Testimonial"
+    ]
+  },
   "6.4.0": { "date": "2027-01-01", "added": [] },
   "6.2.0": { "date": "2027-01-01", "added": ["AssetFrame"] },
   "6.1.0": { "date": "2026-10-07", "added": [] },

@@ -1,5 +1,229 @@
 # @elabs-ai/components-charts
 
+## 6.5.0
+
+### Minor Changes
+
+- 8e81f1c: A stored website page becomes HTML that needs no JavaScript. New subpath `@elabs-ai/components-ai/a2ui/static` with one function, `renderSurfaceToHtml(page, options)`, for Node. It checks the page and its frame, draws them with `A2uiSurface`, and returns the document, the body, the head, a stylesheet with the organization's tokens, and every problem with its path. The same input gives the same bytes. It reads no file and fetches nothing: resolve the bindings and compile the stylesheet first.
+
+  New in `@elabs-ai/components-charts`: `CHARTS_A2UI_STATIC_BINDINGS`, for a catalog whose pages are written once. `AutoChart` is then complete without a browser, on a phone as on a desktop.
+
+  New error codes `unresolved-binding` and `not-static`, both only from `renderSurfaceToHtml`.
+
+- a1cf387: `AutoChart` draws four more charts from a spec. `sankey` and `network` take `nodes` and `links`,
+  `tree` takes flat rows with an `idKey` and a `parentKey`, and `parallel` is an ordinary flat spec
+  whose series are the axes. All four must be named; the type is never guessed.
+
+  `validateChartSpec` reports a link to a missing node, a duplicate id, or a loop in a sankey or a
+  tree, and `AutoChart` draws its fallback for one instead of failing. Each of the three has a largest size
+  (a sankey 200 nodes, a force network 100, a tree 1,000 rows); a larger one is reported as
+  `too-large` and not drawn. A `color` or `tone` on a sankey or network node or link is refused, since
+  the theme colours them.
+
+  Their drawing code loads on demand; `preloadStructuredCharts` fetches it early, for server HTML that
+  never hydrates or a screen you know is next. What that saves depends on your bundler. With Vite, an
+  app that never uses them does not ship their code in its first load. With esbuild and `splitting` it
+  does: the first load of `AutoChart` grows from 303.7 to 351.3 KB gzip, and that of `SankeyChart`
+  imported on its own from 27.0 to 64.7 KB, because esbuild keeps every module the package entry
+  reaches.
+
+  A missing value on a parallel axis is now a gap in the line, read out as “no value”. Before, a row
+  missing any value was left out. Two rows with the same name each announce their own numbers. New
+  message keys: `charts.chart.tooLarge` and `charts.chart.noValue`.
+
+  A flat `ChartSpec` is unchanged. New types: `AnyChartSpec` (what `AutoChart` accepts),
+  `SankeyChartSpec`, `NetworkChartSpec`, `TreeChartSpec`. `validateChartSpec` given a `ChartSpec`
+  still returns one; given `unknown` it now returns an `AnyChartSpec`, which `isStructuredChartSpec`
+  narrows.
+
+  The `site-safe` profile is now 1.1.0: its `AutoChart` also takes a `parallel` spec. The specs made of
+  connections stay out of it, because they have no flat rows for a `binding`.
+
+- 88de0cb: Charts can be edited in place, with two opt-in callbacks. `onAnnotationChange(id, position)`
+  lets the reader move every annotation that has the new optional `id`, by drag or with the arrow
+  keys, and reports the new position in data units on drop. `onPartSelect(part)` reports which
+  axis, series, legend entry, annotation or title was selected, without also calling
+  `onDatapointClick`; in small multiples it also names the `panel`. Without either callback, and in a still chart (`StaticChartPreviewProvider`), the DOM is unchanged.
+
+  The `site-safe` profile, now 1.1.0, has one more optional field: a stored chart annotation may carry an `id`. Every tree stamped
+  with an earlier 1.x version stays valid.
+
+- 42db7b2: A line or area chart can shade the distance between a series and a target.
+  - In a `ChartSpec`: `fillBetween: [{ series, to, above?, below?, label? }]`, where `to` is a value or `{ series }`. It paints one tone where the series is above and another where it is below (gain and loss by default), and one side is always hatched, so the two also read apart without colour. The value axis grows to include the target, a `label` is drawn on a dashed line at a fixed target, and the chart's accessible description names the target in the reader's language (`charts.fillBetween.*` in the `LocaleProvider` messages). A stacked area ignores the field. `validateChartSpec` reports a malformed entry, an unknown series, a series filled to itself, a target the axis cannot show, a series that a moving average replaces, and a chart type that ignores the field.
+  - `AreaBand from` also takes a number. New props: `fillStyle`, `negativeFillStyle`, `nulls` and `dimmed`.
+  - `ChartMultiples scales.include` adds values the panels' value axis has to hold.
+
+  `AreaBand` changes where it was wrong before:
+  - With `negativeFill`, the colour now changes exactly where the two drawn edges cross, also on a curve. Before, the stretch around a crossing stayed empty.
+  - The `negativeFill` side is hatched by default. Set `negativeFillStyle="solid"` for the flat fill it had.
+  - `from="zero"` now always has the zero line on the value axis. Before, a series that was negative throughout could leave it off the plot.
+  - A missing value leaves a gap, like the line beside it, instead of a spike to the top of the plot.
+  - A band on a series that is drawn as a line dims with that line, and goes when the reader hides the series in the legend.
+
+- 0282364: Map charts can show regions your app provides, such as districts or sales areas.
+
+  Register the boundaries once by name: `<ChartConfigProvider value={{ geo: { "at-districts": { load: () => import("./at.json"), key: "iso" } } }}>`, then `geo: "at-districts"` in the spec. `match.feature` is now optional and defaults to the set's `key`. The map is framed on the regions that have data, so a set of any size fills the plot.
+  - `AutoChart` reports data rows that match no region through the new `onUnmatchedRows`, and with a console warning in development. `validateChartSpec` warns about them for an inline map.
+  - Several rows for one region: the last is drawn, the others are reported through the new `onDuplicateRows`, the console and `validateChartSpec`.
+  - `validateChartSpec(spec, { geoNames })` refuses an unknown map name and lists the known ones.
+  - The bundled US map is now called `"us-states-schematic"`: squares near each state, not borders. `"us-states"` keeps working as an alias, and an app can register real boundaries under it.
+  - In a bundled or registered set, a region without a row is drawn as "no data", even when the boundary file has a number under the series name. An inline map is drawn as given; with a `match`, `validateChartSpec` warns about such regions.
+  - New guide: the bundled maps, their keys, and how to prepare your own file.
+
+- e1ef5ec: Three bar treatments can now be written in a `ChartSpec`:
+  - `highlight: { series?: string[], categories?: (string | number)[] }` sets a mark apart: it keeps its paint and the rest step back. Bars read both lists, line and area charts read `series`. A name that is not in the data highlights nothing. The chart's accessible description names the highlighted marks, in the reader's language (`charts.highlight.marks` and `charts.highlight.marksIn` in the `LocaleProvider` messages).
+  - `labels.values` also prints values on bars (`all`, `first`, `last`, `peaks`).
+  - `series[].fillStyle: "hatch"` draws a series hatched, for a forecast or a plan.
+
+  `validateChartSpec` checks all three and warns when the chart type ignores one.
+
+  On the components: `Bar highlightMode="dim"` keeps every bar's own colour around the highlighted one, and `Line` and `Area` take `dimmed`. A hatched `Bar` series now has a hollow legend swatch.
+
+- 4c63969: Each chart can print its numbers and dates in its own language format, so a German and an American chart can share a page.
+
+  `ChartSpec.locale` (a BCP 47 tag such as `"de-AT"`) reaches the axis ticks, value labels, tooltip, legend values, accessible names and descriptions, and the table of an enclosing `ChartFrame`. Sankey, network and tree specs take it too. `ChartConfigProvider` takes the same `locale` for every chart inside it. Built-in words still come from `LocaleProvider`.
+
+  `ChartSpec.dateFormat` and `XAxis dateFormat` also accept an `Intl.DateTimeFormat` options object, for example `{ day: "2-digit", month: "2-digit" }`. The time zone, calendar, numbering system and hour cycle in `ChartSpec.dateFormat` reach every date text of the chart, so the axis, the tooltip, the accessible names and the table of an enclosing `ChartFrame` name the same day. `ChartConfigProvider dateOptions` sets them for hand-composed charts. A time zone is ignored when any x value is a date without a time: `"2026-07-01"` is that day everywhere.
+
+  `validateChartSpec` reports a locale or a date option that `Intl` refuses. `AutoChart` then keeps the locale of the surrounding `ChartConfigProvider`, else the app's, or the automatic labels instead of failing.
+
+  Also without a `locale` of its own, a chart now follows the app's in three more places:
+  - Screen readers hear grouped numbers for choropleth regions, unit charts and the threads of a `SankeyChart`: `1,234.5` in English, where it was `1234.5`.
+  - An x value with a fraction uses the decimal mark of the app's locale, `2,5` in German. Whole numbers such as years stay ungrouped.
+  - A line of a parallel-coordinates chart that is named by a date reads as that day, `Oct 1, 2024`, where it was the raw `2024-10-01`.
+
+  If only some x values are dates without a time, a requested time zone is ignored for the whole chart. `validateChartSpec` now warns about that, and so does the console in development.
+
+  The A2UI `site-safe` profile is version 1.1.0, because its charts accept the new `locale`, date options and region-set fields. Pages stamped with an earlier 1.x version stay valid.
+
+- 9d284f6: An app can check a stored chart and list its options without running a chart. The package now ships a JSON Schema of every spec `AutoChart` takes, and a description of every chart component, both as plain JSON.
+  - `@elabs-ai/components-charts/chart-spec.schema.json`: each field with its description, type and allowed values. Where the code states them in one place, also the default (`default`) and the chart types that read the field (`x-chart-types`).
+  - `@elabs-ai/components-charts/chart-definitions.json`: each chart component with its props, data roles and spec types.
+  - Both carry the package version, and a Node script can import them without React. The README has examples, and lists where the schema and `validateChartSpec` differ.
+
+- e12e7af: A series in a `ChartSpec` can name its colour as a theme role: `series: [{ key: "won", tone: "positive" }]`. The roles are `series-1` to `series-12`, `positive`, `negative` and `neutral` (`ChartTone`, with `CHART_TONES`, `isChartTone` and `resolveChartTone`). A `negative` series is also hatched (bars), dashed (line, area, the outline of a radar) or drawn as diamonds (scatter), and its legend swatch matches, so a gain and a loss read apart without colour. `validateChartSpec` warns when a spec takes that cue away.
+
+  There are no free colours. `validateChartSpec` now reports a series `color` that AutoChart does not paint, as an error that names the field, for example `series[0].color`. Before, it was dropped silently. `var(--chart-1)` to `var(--chart-12)` keep working; the A2UI catalog now accepts only that token there, not `var(--primary)`, which was never painted.
+
+  On the components: `Scatter` now draws the `shape` it was given, `RadarData` takes `outline: "dashed"`, and the legend of a line or area chart shows a dashed swatch for a series that is dashed from its first point.
+
+  The legend, tooltip and description of a `scatter` spec now use the series `label`; they printed the `key`.
+
+  **Migrating:** replace the colour with a `tone`, or remove it and the theme picks one. An app that needs a brand colour defines a theme.
+
+- f6d2386: A stored chart can now open zoomed in on a part of its data with some marks set apart, move from one such view to the next, and tell the app what the reader zoomed to.
+  - `ChartSpec.view` holds `{ window?, highlight? }`. The window is `{ kind: "time", from, to }` with ISO dates or `{ kind: "index", start, end }` with row numbers, so it survives JSON; a date without a time is that day in every time zone. In a chart with a `timeZone` such a date starts at midnight there. An end without a time is included in full: `to: "2024-03-05"` holds all of that day, `"2024-02"` all of February. `line`, `area`, `stream`, `bar`, `diverging-bar` and `dual-axis` charts read the window, also in every panel of a `facet`.
+  - A changed `view` moves the mounted chart from the old window to the new one, at once under reduced motion. The value axis keeps fitting all rows, so steps can be compared.
+  - `AutoChart onViewChange(view)` reports each zoom or pan of the reader when it ends. With it the view is controlled; without it `view` is a start the reader can change.
+  - `view.highlight` is used in place of `highlight` while it is set, on every chart type that reads `highlight`: rows, steps and panels too.
+  - The chart's description says which range is shown, and a view the app moves to is announced once (`charts.view.*` in the `LocaleProvider` messages).
+
+  `validateChartSpec` refuses a window it cannot read and warns about one that fits nothing. New types: `ChartSpecView`, `ChartSpecWindow`.
+
+- a217d28: Saved charts can now mark their own totals, set one step, row, cell or panel apart, add a note to a waterfall step, and show more in each small-multiple title.
+  - `kindKey` names the column that marks a waterfall row as `"step"`, `"total"` or `"subtotal"`, so a total called "Opening", or a total in another language, is drawn as one. Without it, totals are still guessed from the label.
+  - `highlight` now also sets apart a waterfall step or a dumbbell row (`categories`), heatmap rows, columns and cells (`rows`, `categories`) and whole facet panels (`panels`). The chart's description names what is set apart.
+  - New component props behind it: `highlightKey` on `WaterfallChart` and `DumbbellChart`, `columnHighlight` on `HeatmapChart`, `dimmed` on `PieSlice`.
+  - Waterfall: `stepTones` (named theme roles; a `"negative"` step is also hatched), `connectors`, `start`, `end`, `callouts` (a note above a step) and `labels.steps`. On the component, `stepFillStyle` hatches one kind of step. A screen reader now gets the callouts of every `WaterfallChart`, after the chart's description.
+  - Heatmap: `xOrder`, `yOrder`, and `labels.values: { placement: "all" }` prints every cell's value.
+  - `facet` takes `minPanelWidth`, `reverse`, `syncHover`, `showAt` (by panel key) and `panelTitle` (a panel's end value, change or hovered value beside its title), and splits a dumbbell too. A `DumbbellChart` inside `ChartMultiples` now measures on the grid's shared scale unless it sets `valueAxis.range`. The render function of `ChartMultiples` also receives the list of panels drawn at the current width. `validateChartSpec` reports a `facet` that the chart type ignores.
+
+- 279039f: A saved scatter chart or heatmap can now be split into small multiples, one panel per group, where the same value looks the same in every panel.
+  - `facet` in a `ChartSpec` now applies to `scatter` and `heatmap`. `validateChartSpec` accepts it there and still reports it for a type that cannot do it.
+  - Scatter panels share the x and y range, and one colour, size and shape scale, under one legend. A log axis is shared too. `ScatterChart` inside your own `ChartMultiples` does the same.
+  - Heatmap panels share one colour ramp and one key, and every row and column stands in the same place, also when a panel has no data for it. `HeatmapChart` inside your own `ChartMultiples` shares the ramp and the order; pass `legend={false}` there to avoid a key per panel.
+  - New: `facet.scales.x: "independent"` (and `scales.x` on `ChartMultiples`) gives each panel its own x range and labels. On a heatmap, `scales.y: "independent"` gives each panel its own ramp and key.
+  - New: `dimmed` on `Scatter`, which draws a series as quiet context, as on `Line` and `Area`.
+  - A heatmap with its peak ring turned off now names its largest value in its description, where it used to say "no values".
+
+- 6072036: Every scatter point can be reached with the keyboard, and more charts say their unit.
+  - `ScatterChart` takes `onDatapointClick`, `copyValueOnActivate`, `datapointLabel` and `maxInteractiveDatapoints`, as line, area and bar charts do. With `onDatapointClick` or `copyValueOnActivate` set, Tab enters the points, the arrow keys move between them from left to right and Enter activates one; a click activates the point under the pointer. A `ScatterChart` with neither prop is unchanged.
+  - Above `maxInteractiveDatapoints` (default 500) a `ScatterChart` mounts no keyboard targets; a click still works. Other charts keep a target for every point.
+  - Every `AutoChart` scatter now has these keyboard targets, because `AutoChart` turns `copyValueOnActivate` on by default, as it already did for its other kinds: a click or Enter on a point copies its exact value. Pass `copyValueOnActivate={false}` to turn that off.
+  - The spoken name of a pie slice, funnel stage, heatmap cell, treemap tile, distribution dot or waterfall step now prints its value in the chart's `valueFormat`: "Direct: €12,000.50", where it was "Direct: 12,000.5". A funnel's own `formatValue` is used as it is. A `datapointLabel` still replaces the whole name.
+  - A `SankeyChart` takes its node and link counts, and the state of a pinned thread, from the `LocaleProvider`. A pinned thread is now announced as "selected", where it was "pinned".
+
+- be476b9: Stacked area charts now line up with the numbers on their value axis. The axis fits the stack's totals per `yAxisId`, and bands, tooltip dots, markers, keyboard targets and reference lines share that scale; before, a stack of 160 stood at the label 100. A `YAxis domain` still wins, and a chart that set one to work around this can drop it. `offset="expand"` runs the axis from 0 to 1 and prints percent by default; `"silhouette"` and `"wiggle"` show the distance from their moving baseline. A `Line` child of a stacked `AreaChart` keeps its own value and no longer counts as a band. Inside `ChartMultiples`, the panel scale fits what the stacks cover, for every `offset`, with nothing to set. The navigator's shadow leaves a `Line` child out of the stack's totals.
+- b88829d: A chart's tooltip and its spoken datapoint names print values in the chart's own format, under the series' label.
+  - `AutoChart` passes `spec.valueFormat` and `spec.currency` to the tooltip of its line, area, bar, diverging, scatter, candlestick and dual-axis charts. A churn of `0.0346` with `valueFormat: "percent"` reads "Logo churn 3.5%", where it was "0.035".
+  - A hand-written `BarChart` tooltip takes the `unit`, `valueFormat` and `currency` of its `YAxis` or `BarValueAxis`, as line, area and scatter charts did already. Two bar axes with different formats lend neither, and a 100 % stack keeps plain numbers, because its rows hold the raw values.
+  - A currency in a tooltip keeps its cents: `$1,234.50`, where it was `$1,234.5`, and `$1,234.56`, where it was `$1,234.6`. Whole amounts stay `$1,234`. A `decimals` in the format still wins.
+  - Screen readers hear the same label and value on line, area, bar and composed charts: "Net sales, South: €1,234.50", where it was "sales, South: 1,234.5". A `datapointLabel` still replaces the whole name.
+
+  `ChartDatapoint.seriesLabel`, as `onDatapointClick` receives it from these charts, is now the series' `name` when it has one. It was always the `dataKey`. Read `seriesKey` if you need the key.
+
+### Patch Changes
+
+- 16c31c3: A zoomed chart no longer paints annotations of the part it does not show. A vertical reference line outside the shown range, its label, a text note and a numbered marker return when the chart shows their position again; before, they stood over the value axis or were cut off in the right margin. A line exactly on an edge stays, and the label of a line near the left edge prints to its right. Note text stays inside a zoomed plot. An annotation dragged past the edge lands on the last day inside.
+- 54a7776: Linked selection works on every `AutoChart` type when `spec.fields.category` names another column than the label, such as a code. `selectionStates` now receives that column's value on waterfall, pie, unit, heatmap and treemap charts too, where it received the visible label. On a treemap it is the field of that name on the hierarchy node.
+  - **Changes what you receive:** with `fields.category` set, the `category` that `onDatapointClick` reports is that value as well, on every type, so a click can be passed straight back as the selection. The label is still in the datum.
+  - Without `fields.category` both keep reporting what they did.
+  - `HeatmapChart` passes the data row to `selectionStates` as its third argument, as the other charts do.
+
+- 3d0e6d7: Tapping a `BarChart` or `WaterfallChart` on a touch screen now shows the tooltip of the tapped bar and keeps it open, as the line, area and composed charts do. A second tap, Esc or a tap outside closes it; swiping up or down scrolls the page, and no longer leaves a tooltip open on any of these charts. The marker that shows the hovered value on a heatmap or map colour key now has a contrasting edge, so it is visible on the darkest and the lightest steps too.
+- bcb36a5: Tapping a `CandlestickChart` on a touch screen shows and keeps its tooltip instead of crashing the chart, and hovering one with the mouse no longer re-renders it without end.
+- 4a9da68: The accessible description of a chart follows a legend that hides series (`legend: { interactive: "toggle" }`). A hidden series is no longer counted or named: not in the generated summary, the highlight, a shading, or the sentence about its trend, moving average, forecast or error bars. Showing the series again brings its sentences back. This holds for `AutoChart` and for a `LineChart`, `AreaChart`, `BarChart` or `ComposedChart` used directly.
+- d0c6f68: A chart date without a time is that calendar day in every time zone. `"2026-07-01"`, `"2026-07"` and `"2026"` were read as midnight UTC and shown in local time, so west of UTC every label, tooltip and accessible name said the day before. They now mean the start of that day in the reader's own time zone. This covers all time axes, `AutoChart` specs, analytics, the navigator, annotations and `Gantt`. Strings with a time, numbers and `Date` objects keep their meaning.
+  - Data without a time of day no longer shows one: not on the axis, in the tooltip, in the names of data points, or in range and navigator bounds.
+  - Across a clock change, daily forecasts, a moved `Gantt` bar and the arrow keys of range and navigator handles no longer repeat or skip a day.
+  - **If you turn a handler's `Date` back into a day**, read it in local time (`getFullYear()`, `getMonth()`, `getDate()`). For data written as date-only strings, `toISOString().slice(0, 10)` now gives the day before in time zones east of UTC.
+
+- 7afa9db: `ComposedChart`: hovering a legend entry while another series is hidden highlights the series you point at, not its neighbour. A `stacked="percent"` chart with a line on the right axis and no `YAxis` draws its bars at full height; they were one or two pixels high.
+- 11a39c9: `ComposedChart` keeps its data inside the plot in four more cases. An axis holds the whole stack when a line sits on the other axis, and it goes below zero for a line that does; a chart that already fitted keeps its axis. In a scrolled or zoomed window every part stands on its own row's stack. A bar series toggled off in the legend leaves no gap, and the axis fits what is left, as in `BarChart`.
+- f81c7aa: `ComposedChart` draws bars below zero where their values are. In a stack, positive parts go up from zero and negative parts go down, as in `BarChart`, and the value axis holds the whole stack and the lines beside it. Before, a negative part was not painted and the parts after it stood too low. Grouped bars below zero now start at the zero line instead of the bottom of the plot. Tooltip dots sit on the outer end of each stacked part. All-positive stacks keep their bars exactly as they were.
+- 21e9a17: The dual-axis tooltip table heads its columns "Left scale" and "Right scale" also when the series have names, as every `dual-axis` `ChartSpec` with labels does. The `inline` tooltip value is now painted in a readable shade of its series colour instead of the raw line colour, which was too pale on a light background.
+- ba4d140: Charts keep their marks in a full-page browser screenshot. The browser shrinks the window to 1 × 1 and back for it, and line, bar and pie charts could come out blank.
+- a1cfed7: After a zoom, the series names at the line ends are no longer crossed by their own lines. When a line goes on past the zoomed window, its name now sits at the plot's right edge, at the height the line leaves it. A series that ends or has a gap inside the window keeps its name at its last point, and value labels still name real data points. The lines of a zoomed `LineChart`, `AreaChart` or `ComposedChart` now also stop at the plot's edges when the chart is not animated (`animationDuration={0}`, a server render).
+- 9c0e3d8: Selecting a value range, rectangle, lasso or ellipse on a chart whose series all use the right axis now reports values from that axis. It used to read the empty left axis (0 to 100), so a value range selected the wrong rows or none. Charts with a series on the left axis are unchanged.
+- 9c0aecc: `SankeyChart` can be read in a phone-sized container. Below 768 px its side margins follow the
+  names, at most a quarter of the width per side, instead of a fixed 180 px. A name too long for that
+  is shortened, and a label that would touch another is left out; the hover box and the text for
+  screen readers keep every name in full. An explicit `margin` still wins, and wider charts are
+  unchanged.
+- accf081: The blocks of a stored website page collapse from the width of the page or section around them, not from the width of the window. A phone preview in a narrow box of a desktop editor now shows what a phone shows, and so does the static HTML, without JavaScript.
+  - `Section` and the `Page` of a stored site are `@container`s. `Grid`, `Hero`, `FeatureGrid` and `StatsBand` of a stored page follow them. The same components in an app, and the `Grid` of an agent's surface, still follow the window.
+  - A `Hero` with a picture starts and ends where the content of a `Section` of the default width does.
+  - A `SiteLink` with one very long word breaks it instead of leaving the page, and a text link has the size of the running text.
+  - A `Hero` breaks a very long word too, in its title and in its eyebrow.
+  - A chart shortens a series name in its key that is wider than the chart, instead of drawing it past the edge. The chart's text summary still has the whole name. The title of an `AutoChart` breaks a very long word.
+  - A level 1 `Heading` is one step smaller on a phone.
+  - In a `SiteShell`, what the keyboard reaches stays clear of a sticky header whose navigation wraps onto more rows.
+
+- f6d2386: A zoomed chart in a still render (`StaticChartPreviewProvider`) no longer shows zoom buttons that do nothing.
+- 6de1a44: When a line or area chart gets new data, its value axis now moves to fit it, so large new values are no longer drawn outside the chart. `LineChart`, `AreaChart` and `ComposedChart` (and the `AutoChart` specs drawn with them) all do this on a mounted chart. The move is tweened, or immediate under reduced motion and with `yDomainTween={false}`, and the entrance does not replay. Panning a visible window still holds the axis still unless `tweenYDomainOnXDomainChange` is set.
+- 3e45849: Wide labels on a chart's value axis, such as `+200 %` or `700 km`, no longer run past the edge of the chart. The margin on that side grows to fit them, up to 112 px and a third of the chart's width. This covers line, area, composed, bar, scatter and candlestick charts, left and right axes, and the navigator strip and zoom controls under them. A chart whose labels already fit does not move, and a `left` or `right` you set in `margin` is always kept. The panels of a `ChartMultiples` share one width, so their plots stay aligned. Separate charts stacked above each other can now start at different places when only one has wide labels; give them the same `margin` to line them up.
+- a3bdbdd: Charts now depend on the stable visx 4.0 line instead of the `4.0.1-alpha.0` prerelease, and on `motion` 12.26.2 or later.
+
+  The AI and tokens packages only changed their development dependencies; their peer ranges are the same as before.
+
+- c993759: `BarChart` draws its zero line at zero when every bar uses the right axis. It used to take the height from the empty left axis, so the line sat at the bottom of the plot. Charts with a bar on the left axis are unchanged.
+- Updated dependencies [7ef3fe5]
+- Updated dependencies [e95336b]
+- Updated dependencies [5fe386f]
+- Updated dependencies [a1cf387]
+- Updated dependencies [88de0cb]
+- Updated dependencies [42db7b2]
+- Updated dependencies [e1ef5ec]
+- Updated dependencies [f6d2386]
+- Updated dependencies [061bc16]
+- Updated dependencies [d87c24e]
+- Updated dependencies [40de706]
+- Updated dependencies [14eec2d]
+- Updated dependencies [2c6d018]
+- Updated dependencies [7ce5d6f]
+- Updated dependencies [20a0b15]
+- Updated dependencies [6f0ab67]
+- Updated dependencies [9537532]
+- Updated dependencies [188702b]
+- Updated dependencies [018251d]
+- Updated dependencies [accf081]
+- Updated dependencies [755d98f]
+- Updated dependencies [cc03776]
+- Updated dependencies [d0285e8]
+- Updated dependencies [a3bdbdd]
+  - @elabs-ai/components-ui@6.5.0
+  - @elabs-ai/components-tokens@6.5.0
+
 ## 6.4.0
 
 ### Minor Changes

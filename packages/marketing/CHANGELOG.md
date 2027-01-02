@@ -1,5 +1,62 @@
 # @elabs-ai/components-marketing
 
+## 6.5.0
+
+### Minor Changes
+
+- f038326: A stored website page can use four marketing sections. The `site-safe` profile 1.1.0 has `Hero`, `FeatureGrid`, `StatsBand` and `CTASection`; pages stored under 1.0.x stay valid.
+  - `@elabs-ai/components-marketing` exports what they render as: `createA2uiCatalog({ ...SITE_SAFE_UI_BINDINGS, ...MARKETING_A2UI_BINDINGS }, SITE_SAFE_PROFILE.components)`. Install it at the same version and add its `@source` line.
+  - **If you draw the whole profile, add these bindings when you upgrade:** `createA2uiCatalog` throws for a block without a component. Without the package, leave the four out with `defineSiteProfile` and `allow`.
+  - `Hero` sits on the page, the other three in a `Section`. `actions` takes up to two `SiteLink` blocks, `media` one `Image` or `AssetFrame`. An icon of a `FeatureGrid` is one of 24 names. Stored sections do not animate.
+  - In your own code, the four components now take a `ref`, pass `id`, `aria-*` and other attributes on to their root element, line up a link beside a button, and wrap a long word that would leave a narrow screen.
+  - **Looks different:** `StatsBand` has one column on a phone, where it had two.
+
+- e95336b: A stored website page can have questions with answers, customer quotes and a table of plans. `@elabs-ai/components-marketing` has the components `Faq`, `Testimonial` and `PricingTable`, and the `site-safe` profile 1.1.0 the blocks of the same names. Their bindings are in `MARKETING_A2UI_BINDINGS`.
+  - `Faq` is native `<details>`: it opens without JavaScript. The answers are rich text on a stored page.
+  - `Testimonial` is a card, or with `size="lg"` one large quote on its own.
+  - `PricingTable` is a table in a wide place and one card for each plan in a narrow one. On a stored page its rows are inline or come from a table of the host with a `binding`.
+  - Rich text inside a list or an object of a block, also one of your own types, now reaches its component already drawn. A prop that is rich text itself stays a string.
+  - The blocks `marketing-faq-01`, `marketing-testimonials-01`, `marketing-testimonials-02` and `marketing-pricing-02` are built on them and now need `@elabs-ai/components-marketing`.
+
+- 8fb3c48: Marketing sections use the type roles, so their headings and text follow the density setting and a theme's display face. `Hero` now sits on the paper ground (a background colour class in `className` replaces it, `bg-transparent` opts out; on a decorated page wrap it in an opaque band). Visible size changes: the hero headline is 30px instead of 36px on a phone, ledes and use-case titles are 16px instead of 18px, stat values are 32px with tabular figures.
+- accf081: The blocks of a stored website page collapse from the width of the page or section around them, not from the width of the window. A phone preview in a narrow box of a desktop editor now shows what a phone shows, and so does the static HTML, without JavaScript.
+  - `Section` and the `Page` of a stored site are `@container`s. `Grid`, `Hero`, `FeatureGrid` and `StatsBand` of a stored page follow them. The same components in an app, and the `Grid` of an agent's surface, still follow the window.
+  - A `Hero` with a picture starts and ends where the content of a `Section` of the default width does.
+  - A `SiteLink` with one very long word breaks it instead of leaving the page, and a text link has the size of the running text.
+  - A `Hero` breaks a very long word too, in its title and in its eyebrow.
+  - A chart shortens a series name in its key that is wider than the chart, instead of drawing it past the edge. The chart's text summary still has the whole name. The title of an `AutoChart` breaks a very long word.
+  - A level 1 `Heading` is one step smaller on a phone.
+  - In a `SiteShell`, what the keyboard reaches stays clear of a sticky header whose navigation wraps onto more rows.
+
+### Patch Changes
+
+- Updated dependencies [7ef3fe5]
+- Updated dependencies [e95336b]
+- Updated dependencies [5fe386f]
+- Updated dependencies [a1cf387]
+- Updated dependencies [88de0cb]
+- Updated dependencies [42db7b2]
+- Updated dependencies [e1ef5ec]
+- Updated dependencies [f6d2386]
+- Updated dependencies [061bc16]
+- Updated dependencies [d87c24e]
+- Updated dependencies [40de706]
+- Updated dependencies [14eec2d]
+- Updated dependencies [2c6d018]
+- Updated dependencies [7ce5d6f]
+- Updated dependencies [20a0b15]
+- Updated dependencies [6f0ab67]
+- Updated dependencies [9537532]
+- Updated dependencies [188702b]
+- Updated dependencies [018251d]
+- Updated dependencies [accf081]
+- Updated dependencies [755d98f]
+- Updated dependencies [cc03776]
+- Updated dependencies [d0285e8]
+- Updated dependencies [a3bdbdd]
+  - @elabs-ai/components-ui@6.5.0
+  - @elabs-ai/components-tokens@6.5.0
+
 ## 6.4.0
 
 ### Patch Changes

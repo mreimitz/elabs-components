@@ -1,5 +1,64 @@
 # @elabs-ai/components-data
 
+## 6.5.0
+
+### Minor Changes
+
+- 061bc16: A `DataTable` cell can show a value against its target:
+  `meta.visual: { kind: "bullet", targetKey: "quota" }`. The value is a bar, the target a taller
+  upright tick, and every row shares one scale. Optional `bands` shade fixed thresholds behind the
+  bar. With a fixed range, a value or target past the end is drawn as an arrow at the edge. The target and the band's name are read out with the value. New message keys:
+  `data.table.bulletTarget` and `data.table.bulletNoTarget`.
+- 40de706: Long content stays fast: a growing terminal log and a large table.
+
+  **`DataTable`**: `enableRowVirtualization` also takes `"auto"`, which virtualizes once `data` has more
+  than 500 rows and leaves a smaller table as it is. It stays off with `enablePagination`,
+  `manualPagination`, `enableRowReorder`, `renderDetail` or `onLoadMore`, and in server-rendered HTML.
+  The default is still off. A table that leaves the prop unset and renders more than 500 rows logs one
+  warning in development; `false` silences it.
+
+  `DataTable` rows are memoised: a row re-renders when its data, the columns or the table state
+  change, not on every render of the parent. A `cell` renderer that reads something other than its
+  arguments, React state or context needs new `columns` to show the change, and `data` mutated in
+  place is not picked up.
+
+  **`Terminal`** parses only the unfinished end of a growing `output` instead of all of it on every
+  chunk. The new `scrollback` prop caps how many of the newest lines stay rendered, 10,000 by default;
+  `Infinity` keeps every line. When lines are dropped, one line above the log says how many (message
+  key `terminal.output.droppedLines`). The copy button still copies everything, but the browser's find
+  and select-all miss the dropped lines. From 100 lines on, the `<pre>` holds several `<code>` children
+  instead of one. An escape sequence cut in half by a chunk no longer shows its first half.
+
+### Patch Changes
+
+- Updated dependencies [7ef3fe5]
+- Updated dependencies [e95336b]
+- Updated dependencies [5fe386f]
+- Updated dependencies [a1cf387]
+- Updated dependencies [88de0cb]
+- Updated dependencies [42db7b2]
+- Updated dependencies [e1ef5ec]
+- Updated dependencies [f6d2386]
+- Updated dependencies [061bc16]
+- Updated dependencies [d87c24e]
+- Updated dependencies [40de706]
+- Updated dependencies [14eec2d]
+- Updated dependencies [2c6d018]
+- Updated dependencies [7ce5d6f]
+- Updated dependencies [20a0b15]
+- Updated dependencies [6f0ab67]
+- Updated dependencies [9537532]
+- Updated dependencies [188702b]
+- Updated dependencies [018251d]
+- Updated dependencies [accf081]
+- Updated dependencies [755d98f]
+- Updated dependencies [cc03776]
+- Updated dependencies [d0285e8]
+- Updated dependencies [a3bdbdd]
+  - @elabs-ai/components-ui@6.5.0
+  - @elabs-ai/components-tokens@6.5.0
+  - @elabs-ai/components-icons@6.5.0
+
 ## 6.4.0
 
 ### Patch Changes

@@ -1,5 +1,256 @@
 # @elabs-ai/components-ai
 
+## 6.5.0
+
+### Minor Changes
+
+- 2dba33a: A stored website page can show the path to it and a menu of its parts: the `site-safe` profile 1.1.0 has the blocks `Breadcrumb` and `TableOfContents`, and `SITE_SAFE_UI_BINDINGS` their components.
+  - `Breadcrumb` takes the pages above this one as link targets, and the name of this page in `current`.
+  - `TableOfContents` takes the `id`s of elements on the same page. The validator reports one that is not there as `unknown-anchor`.
+  - Both are plain links and work without JavaScript. Nothing follows the scroll position on a stored page.
+
+- 7cc5fc9: A stored page can show images and running text. The `site-safe` profile 1.1.0 has two more blocks, `Image` and `RichText`. Pages stored under 1.0.0 and 1.0.1 stay valid.
+  - `Image` names an asset (`src: { asset }`), never an address. `alt` is required unless `decorative` is true, and `aspectRatio` always, so the box is there before the image loads. It is always an `<img>`, where a browser runs no script of an SVG.
+  - The file's address comes from the same `resolveLink` on `A2uiSurface`. Its new second argument is `"image"` for an image and `"link"` for a link; a function that takes only the target still works. An image without an address keeps its box, with a placeholder, and is reported to `onError` as `unresolved-image`.
+  - `RichText` takes `site-markdown-1`: paragraphs, emphasis, strong text, lists of one level, and links written as `[text](page:<id>)`, `(asset:<id>)`, `(https://…)` or `(mailto:<address>)`. HTML, images and any other markup are refused by the validator, and come out as plain text in a page that was never checked.
+  - For a host's own block types: `A2UI_IMAGE_SOURCE_SCHEMA`, `A2UI_RICH_TEXT_SCHEMA` and, on a prop, `requiredUnless`. Without React: `resolveA2uiImage` and `parseA2uiRichText`.
+
+- f038326: A stored website page can use four marketing sections. The `site-safe` profile 1.1.0 has `Hero`, `FeatureGrid`, `StatsBand` and `CTASection`; pages stored under 1.0.x stay valid.
+  - `@elabs-ai/components-marketing` exports what they render as: `createA2uiCatalog({ ...SITE_SAFE_UI_BINDINGS, ...MARKETING_A2UI_BINDINGS }, SITE_SAFE_PROFILE.components)`. Install it at the same version and add its `@source` line.
+  - **If you draw the whole profile, add these bindings when you upgrade:** `createA2uiCatalog` throws for a block without a component. Without the package, leave the four out with `defineSiteProfile` and `allow`.
+  - `Hero` sits on the page, the other three in a `Section`. `actions` takes up to two `SiteLink` blocks, `media` one `Image` or `AssetFrame`. An icon of a `FeatureGrid` is one of 24 names. Stored sections do not animate.
+  - In your own code, the four components now take a `ref`, pass `id`, `aria-*` and other attributes on to their root element, line up a link beside a button, and wrap a long word that would leave a narrow screen.
+  - **Looks different:** `StatsBand` has one column on a phone, where it had two.
+
+- 7ef3fe5: A stored page can link. The `site-safe` profile, now version 1.1.0, has a new block, `SiteLink`, drawn as a text link or as a button. Pages stored under 1.0.0 stay valid. Its `to` is exactly one of `{ page, anchor? }`, `{ asset }`, `{ external }` and `{ mailto }`. There is no raw `href`.
+  - `A2uiSurface` takes `resolveLink(to)`, which returns the `href` of a page or an asset. The library renders an `<a href>`, also in static HTML, and never navigates.
+  - A target without an address is drawn as plain text and reported to `onError` as `unresolved-link`, with its path. The validator's `context` reports a missing page, anchor or asset before that.
+  - `external` is an `https://` address with a public host name. Any other scheme, `//host`, credentials, a port and an IP address are refused. `mailto` is one plain address. Both are checked again when the link is drawn, and so is what `resolveLink` returns.
+  - An outside link opens in a new tab and says so to a screen reader (new message key `ai.siteLink.external`).
+  - `A2UI_LINK_TARGET_SCHEMA` is the schema of `to` for a host's own block types, and `resolveA2uiLink` turns a target into an `href` without React.
+  - On a stored page `A2uiSurface` writes an element's `id` to the document as `site-<id>` (`a2uiElementId`), so an anchor has a place to land and a stored id cannot take one of the host's. Screens of the general catalog are unchanged.
+
+- e95336b: A stored website page can have questions with answers, customer quotes and a table of plans. `@elabs-ai/components-marketing` has the components `Faq`, `Testimonial` and `PricingTable`, and the `site-safe` profile 1.1.0 the blocks of the same names. Their bindings are in `MARKETING_A2UI_BINDINGS`.
+  - `Faq` is native `<details>`: it opens without JavaScript. The answers are rich text on a stored page.
+  - `Testimonial` is a card, or with `size="lg"` one large quote on its own.
+  - `PricingTable` is a table in a wide place and one card for each plan in a narrow one. On a stored page its rows are inline or come from a table of the host with a `binding`.
+  - Rich text inside a list or an object of a block, also one of your own types, now reaches its component already drawn. A prop that is rich text itself stays a string.
+  - The blocks `marketing-faq-01`, `marketing-testimonials-01`, `marketing-testimonials-02` and `marketing-pricing-02` are built on them and now need `@elabs-ai/components-marketing`.
+
+- bad2fa3: The approved website blocks are now one list that an assistant can read. `brand-ui.manifest.json` has a `sites` section, and `@elabs-ai/components-ai/a2ui/sites.json` is the same section as a small file for a server. For each block of the `site-safe` profile it gives the status, phase, slots, parents, guidance and the place of its schema in `@elabs-ai/components-ai/a2ui/site-safe.schema.json`.
+  - A block's `guidance` can now have `rules` (how to compose it) and an `example`. Every approved block has both. They are words: no page becomes valid or invalid by them.
+  - `defineSiteProfile` keeps `rules` and `example` of a host's own types. Those types are not in the file; a host merges them itself.
+  - `brand-ui a2ui catalog <Type> --profile site-safe` prints them.
+  - The `site-safe` profile is now version 1.0.1. Only its guidance changed, so pages stamped 1.0.0 stay valid and need no new stamp.
+
+- 8e81f1c: A stored website page becomes HTML that needs no JavaScript. New subpath `@elabs-ai/components-ai/a2ui/static` with one function, `renderSurfaceToHtml(page, options)`, for Node. It checks the page and its frame, draws them with `A2uiSurface`, and returns the document, the body, the head, a stylesheet with the organization's tokens, and every problem with its path. The same input gives the same bytes. It reads no file and fetches nothing: resolve the bindings and compile the stylesheet first.
+
+  New in `@elabs-ai/components-charts`: `CHARTS_A2UI_STATIC_BINDINGS`, for a catalog whose pages are written once. `AutoChart` is then complete without a browser, on a phone as on a desktop.
+
+  New error codes `unresolved-binding` and `not-static`, both only from `renderSurfaceToHtml`.
+
+- 29f87cb: Check a stored website page from the command line: `brand-ui audit --site <file>`.
+  - It is `brand-ui a2ui validate <file> --profile site-safe` under another name. It runs the validator of the library, so the codes, paths and messages are the same, and it exits 1 on any error and never on a warning.
+  - Both take `--host-types <file>`: a JSON file with the options your app passes to `defineSiteProfile`, so a page with your own blocks can be checked too.
+  - Errors from `validateA2uiSurface` now say what to use instead. An unknown block lists the blocks that fit in its place, and `className`, `style` or a colour names the prop that chooses the look, such as `tone`. Codes and paths have not changed; do not compare messages.
+  - `brand-ui a2ui validate` refuses a second file. It used to check the first one and ignore the rest.
+
+- a1cf387: `AutoChart` draws four more charts from a spec. `sankey` and `network` take `nodes` and `links`,
+  `tree` takes flat rows with an `idKey` and a `parentKey`, and `parallel` is an ordinary flat spec
+  whose series are the axes. All four must be named; the type is never guessed.
+
+  `validateChartSpec` reports a link to a missing node, a duplicate id, or a loop in a sankey or a
+  tree, and `AutoChart` draws its fallback for one instead of failing. Each of the three has a largest size
+  (a sankey 200 nodes, a force network 100, a tree 1,000 rows); a larger one is reported as
+  `too-large` and not drawn. A `color` or `tone` on a sankey or network node or link is refused, since
+  the theme colours them.
+
+  Their drawing code loads on demand; `preloadStructuredCharts` fetches it early, for server HTML that
+  never hydrates or a screen you know is next. What that saves depends on your bundler. With Vite, an
+  app that never uses them does not ship their code in its first load. With esbuild and `splitting` it
+  does: the first load of `AutoChart` grows from 303.7 to 351.3 KB gzip, and that of `SankeyChart`
+  imported on its own from 27.0 to 64.7 KB, because esbuild keeps every module the package entry
+  reaches.
+
+  A missing value on a parallel axis is now a gap in the line, read out as “no value”. Before, a row
+  missing any value was left out. Two rows with the same name each announce their own numbers. New
+  message keys: `charts.chart.tooLarge` and `charts.chart.noValue`.
+
+  A flat `ChartSpec` is unchanged. New types: `AnyChartSpec` (what `AutoChart` accepts),
+  `SankeyChartSpec`, `NetworkChartSpec`, `TreeChartSpec`. `validateChartSpec` given a `ChartSpec`
+  still returns one; given `unknown` it now returns an `AnyChartSpec`, which `isStructuredChartSpec`
+  narrows.
+
+  The `site-safe` profile is now 1.1.0: its `AutoChart` also takes a `parallel` spec. The specs made of
+  connections stay out of it, because they have no flat rows for a `binding`.
+
+- 88de0cb: Charts can be edited in place, with two opt-in callbacks. `onAnnotationChange(id, position)`
+  lets the reader move every annotation that has the new optional `id`, by drag or with the arrow
+  keys, and reports the new position in data units on drop. `onPartSelect(part)` reports which
+  axis, series, legend entry, annotation or title was selected, without also calling
+  `onDatapointClick`; in small multiples it also names the `panel`. Without either callback, and in a still chart (`StaticChartPreviewProvider`), the DOM is unchanged.
+
+  The `site-safe` profile, now 1.1.0, has one more optional field: a stored chart annotation may carry an `id`. Every tree stamped
+  with an earlier 1.x version stays valid.
+
+- 42db7b2: A line or area chart can shade the distance between a series and a target.
+  - In a `ChartSpec`: `fillBetween: [{ series, to, above?, below?, label? }]`, where `to` is a value or `{ series }`. It paints one tone where the series is above and another where it is below (gain and loss by default), and one side is always hatched, so the two also read apart without colour. The value axis grows to include the target, a `label` is drawn on a dashed line at a fixed target, and the chart's accessible description names the target in the reader's language (`charts.fillBetween.*` in the `LocaleProvider` messages). A stacked area ignores the field. `validateChartSpec` reports a malformed entry, an unknown series, a series filled to itself, a target the axis cannot show, a series that a moving average replaces, and a chart type that ignores the field.
+  - `AreaBand from` also takes a number. New props: `fillStyle`, `negativeFillStyle`, `nulls` and `dimmed`.
+  - `ChartMultiples scales.include` adds values the panels' value axis has to hold.
+
+  `AreaBand` changes where it was wrong before:
+  - With `negativeFill`, the colour now changes exactly where the two drawn edges cross, also on a curve. Before, the stretch around a crossing stayed empty.
+  - The `negativeFill` side is hatched by default. Set `negativeFillStyle="solid"` for the flat fill it had.
+  - `from="zero"` now always has the zero line on the value axis. Before, a series that was negative throughout could leave it off the plot.
+  - A missing value leaves a gap, like the line beside it, instead of a spike to the top of the plot.
+  - A band on a series that is drawn as a line dims with that line, and goes when the reader hides the series in the legend.
+
+- 0282364: Map charts can show regions your app provides, such as districts or sales areas.
+
+  Register the boundaries once by name: `<ChartConfigProvider value={{ geo: { "at-districts": { load: () => import("./at.json"), key: "iso" } } }}>`, then `geo: "at-districts"` in the spec. `match.feature` is now optional and defaults to the set's `key`. The map is framed on the regions that have data, so a set of any size fills the plot.
+  - `AutoChart` reports data rows that match no region through the new `onUnmatchedRows`, and with a console warning in development. `validateChartSpec` warns about them for an inline map.
+  - Several rows for one region: the last is drawn, the others are reported through the new `onDuplicateRows`, the console and `validateChartSpec`.
+  - `validateChartSpec(spec, { geoNames })` refuses an unknown map name and lists the known ones.
+  - The bundled US map is now called `"us-states-schematic"`: squares near each state, not borders. `"us-states"` keeps working as an alias, and an app can register real boundaries under it.
+  - In a bundled or registered set, a region without a row is drawn as "no data", even when the boundary file has a number under the series name. An inline map is drawn as given; with a `match`, `validateChartSpec` warns about such regions.
+  - New guide: the bundled maps, their keys, and how to prepare your own file.
+
+- e1ef5ec: Three bar treatments can now be written in a `ChartSpec`:
+  - `highlight: { series?: string[], categories?: (string | number)[] }` sets a mark apart: it keeps its paint and the rest step back. Bars read both lists, line and area charts read `series`. A name that is not in the data highlights nothing. The chart's accessible description names the highlighted marks, in the reader's language (`charts.highlight.marks` and `charts.highlight.marksIn` in the `LocaleProvider` messages).
+  - `labels.values` also prints values on bars (`all`, `first`, `last`, `peaks`).
+  - `series[].fillStyle: "hatch"` draws a series hatched, for a forecast or a plan.
+
+  `validateChartSpec` checks all three and warns when the chart type ignores one.
+
+  On the components: `Bar highlightMode="dim"` keeps every bar's own colour around the highlighted one, and `Line` and `Area` take `dimmed`. A hatched `Bar` series now has a hollow legend swatch.
+
+- 4c63969: Each chart can print its numbers and dates in its own language format, so a German and an American chart can share a page.
+
+  `ChartSpec.locale` (a BCP 47 tag such as `"de-AT"`) reaches the axis ticks, value labels, tooltip, legend values, accessible names and descriptions, and the table of an enclosing `ChartFrame`. Sankey, network and tree specs take it too. `ChartConfigProvider` takes the same `locale` for every chart inside it. Built-in words still come from `LocaleProvider`.
+
+  `ChartSpec.dateFormat` and `XAxis dateFormat` also accept an `Intl.DateTimeFormat` options object, for example `{ day: "2-digit", month: "2-digit" }`. The time zone, calendar, numbering system and hour cycle in `ChartSpec.dateFormat` reach every date text of the chart, so the axis, the tooltip, the accessible names and the table of an enclosing `ChartFrame` name the same day. `ChartConfigProvider dateOptions` sets them for hand-composed charts. A time zone is ignored when any x value is a date without a time: `"2026-07-01"` is that day everywhere.
+
+  `validateChartSpec` reports a locale or a date option that `Intl` refuses. `AutoChart` then keeps the locale of the surrounding `ChartConfigProvider`, else the app's, or the automatic labels instead of failing.
+
+  Also without a `locale` of its own, a chart now follows the app's in three more places:
+  - Screen readers hear grouped numbers for choropleth regions, unit charts and the threads of a `SankeyChart`: `1,234.5` in English, where it was `1234.5`.
+  - An x value with a fraction uses the decimal mark of the app's locale, `2,5` in German. Whole numbers such as years stay ungrouped.
+  - A line of a parallel-coordinates chart that is named by a date reads as that day, `Oct 1, 2024`, where it was the raw `2024-10-01`.
+
+  If only some x values are dates without a time, a requested time zone is ignored for the whole chart. `validateChartSpec` now warns about that, and so does the console in development.
+
+  The A2UI `site-safe` profile is version 1.1.0, because its charts accept the new `locale`, date options and region-set fields. Pages stamped with an earlier 1.x version stay valid.
+
+- e12e7af: A series in a `ChartSpec` can name its colour as a theme role: `series: [{ key: "won", tone: "positive" }]`. The roles are `series-1` to `series-12`, `positive`, `negative` and `neutral` (`ChartTone`, with `CHART_TONES`, `isChartTone` and `resolveChartTone`). A `negative` series is also hatched (bars), dashed (line, area, the outline of a radar) or drawn as diamonds (scatter), and its legend swatch matches, so a gain and a loss read apart without colour. `validateChartSpec` warns when a spec takes that cue away.
+
+  There are no free colours. `validateChartSpec` now reports a series `color` that AutoChart does not paint, as an error that names the field, for example `series[0].color`. Before, it was dropped silently. `var(--chart-1)` to `var(--chart-12)` keep working; the A2UI catalog now accepts only that token there, not `var(--primary)`, which was never painted.
+
+  On the components: `Scatter` now draws the `shape` it was given, `RadarData` takes `outline: "dashed"`, and the legend of a line or area chart shows a dashed swatch for a series that is dashed from its first point.
+
+  The legend, tooltip and description of a `scatter` spec now use the series `label`; they printed the `key`.
+
+  **Migrating:** replace the colour with a `tone`, or remove it and the theme picks one. An app that needs a brand colour defines a theme.
+
+- f6d2386: A stored chart can now open zoomed in on a part of its data with some marks set apart, move from one such view to the next, and tell the app what the reader zoomed to.
+  - `ChartSpec.view` holds `{ window?, highlight? }`. The window is `{ kind: "time", from, to }` with ISO dates or `{ kind: "index", start, end }` with row numbers, so it survives JSON; a date without a time is that day in every time zone. In a chart with a `timeZone` such a date starts at midnight there. An end without a time is included in full: `to: "2024-03-05"` holds all of that day, `"2024-02"` all of February. `line`, `area`, `stream`, `bar`, `diverging-bar` and `dual-axis` charts read the window, also in every panel of a `facet`.
+  - A changed `view` moves the mounted chart from the old window to the new one, at once under reduced motion. The value axis keeps fitting all rows, so steps can be compared.
+  - `AutoChart onViewChange(view)` reports each zoom or pan of the reader when it ends. With it the view is controlled; without it `view` is a start the reader can change.
+  - `view.highlight` is used in place of `highlight` while it is set, on every chart type that reads `highlight`: rows, steps and panels too.
+  - The chart's description says which range is shown, and a view the app moves to is announced once (`charts.view.*` in the `LocaleProvider` messages).
+
+  `validateChartSpec` refuses a window it cannot read and warns about one that fits nothing. New types: `ChartSpecView`, `ChartSpecWindow`.
+
+- 061bc16: A `DataTable` cell can show a value against its target:
+  `meta.visual: { kind: "bullet", targetKey: "quota" }`. The value is a bar, the target a taller
+  upright tick, and every row shares one scale. Optional `bands` shade fixed thresholds behind the
+  bar. With a fixed range, a value or target past the end is drawn as an arrow at the edge. The target and the band's name are read out with the value. New message keys:
+  `data.table.bulletTarget` and `data.table.bulletNoTarget`.
+- 2c6d018: A stored website page says what its document needs, and the validator reports what a reader would miss.
+  - `Page` in the `site-safe` profile 1.1.0 takes `lang`, `description`, `image` (the preview of a link) and `noindex`. The title stays the `title` beside `root`. `a2uiPageHead(page, site)` returns the values for the head of the document, with the site's own title and language for a page that has none.
+  - New warnings, in the library and in `brand-ui a2ui validate`: `missing-title`, `missing-lang`, `second-h1`, `skipped-heading` and `stray-landmark`, each with its path. Warnings do not make a page invalid, so pages stored under 1.0.x stay valid.
+  - A type in a profile lists the headings it draws in `headings`. Types you add with `defineSiteProfile` take the same field.
+  - In a `SiteShell` with a sticky header, a link or control that gets keyboard focus no longer ends up under the header.
+
+- 733f18e: New `Question` card (`QuestionPrompt`, `QuestionOptions`, `QuestionOption`, `QuestionOther`,
+  `QuestionSubmit`) for a multiple-choice question the agent asks mid-run. `Conversation` gains
+  `defaultScrollTop` to restore a saved thread, and the message being read now stays put when older
+  history is prepended.
+- 188702b: A website gets its frame from the library. New in `@elabs-ai/components-ui`, for use in a `SiteShell`:
+  - `SiteHeader` and `SiteNav`: brand, links or groups of links, and up to two actions. `current` marks the open page with `aria-current="page"`. Where the bar is too narrow, CSS moves the links into a menu. Groups and the menu are native `<details>`: every link is in static HTML, and they open without JavaScript. New message keys `ui.siteNav.label` and `ui.siteNav.openMenu`.
+  - `SiteFooter`: name, columns of links, and a row for legal links and a note. It has no state; its static HTML is complete.
+  - `Section`: a band of a page with an optional header, four grounds (`tone`), three widths and three spacings.
+  - In a `SiteShell`, `<main>`, a `Section` with an `id` and the elements of a stored page stop below a sticky header when a link leads to them. A `scroll-mt-*` of your own still wins.
+
+  The `site-safe` profile 1.1.0 has the same parts for stored sites: `SiteHeader`, `SiteFooter` and `Section`, and a second root type, `SiteFrame`. A site stores its frame once, and `A2uiSurface` draws it around each page with the new props `page` and `currentPage`. Pages stored under 1.0.x stay valid. Code that saves a page should now check that the root is a `Page`.
+
+- 018251d: A stored website page can have columns, cards, callouts and headings.
+  - The `site-safe` profile 1.1.0 has six more blocks: `Grid` (columns), `Stack`, `Card`, `Alert` (a callout), `Heading` and `Text`. Their props are flat and closed, so a stored card can never be a clickable box.
+  - `Heading` and the `title` of a `Card` have a `level`, which the validator counts in the outline of the page.
+  - A callout is a note with an icon that names its tone. It is no live region, so a screen reader does not announce it when the page loads.
+  - `RichText`, `Image`, `AssetFrame`, `AutoChart` and `SiteLink` may sit in the new blocks where they fit.
+
+- accf081: The blocks of a stored website page collapse from the width of the page or section around them, not from the width of the window. A phone preview in a narrow box of a desktop editor now shows what a phone shows, and so does the static HTML, without JavaScript.
+  - `Section` and the `Page` of a stored site are `@container`s. `Grid`, `Hero`, `FeatureGrid` and `StatsBand` of a stored page follow them. The same components in an app, and the `Grid` of an agent's surface, still follow the window.
+  - A `Hero` with a picture starts and ends where the content of a `Section` of the default width does.
+  - A `SiteLink` with one very long word breaks it instead of leaving the page, and a text link has the size of the running text.
+  - A `Hero` breaks a very long word too, in its title and in its eyebrow.
+  - A chart shortens a series name in its key that is wider than the chart, instead of drawing it past the edge. The chart's text summary still has the whole name. The title of an `AutoChart` breaks a very long word.
+  - A level 1 `Heading` is one step smaller on a phone.
+  - In a `SiteShell`, what the keyboard reaches stays clear of a sticky header whose navigation wraps onto more rows.
+
+### Patch Changes
+
+- 7b3f8ac: The A2UI validator now says so when it is handed a message from Google's public A2UI: brand-ui's
+  own format is not wire-compatible with it. Such a document was rejected before and still is.
+- 279039f: A saved scatter chart or heatmap can now be split into small multiples, one panel per group, where the same value looks the same in every panel.
+  - `facet` in a `ChartSpec` now applies to `scatter` and `heatmap`. `validateChartSpec` accepts it there and still reports it for a type that cannot do it.
+  - Scatter panels share the x and y range, and one colour, size and shape scale, under one legend. A log axis is shared too. `ScatterChart` inside your own `ChartMultiples` does the same.
+  - Heatmap panels share one colour ramp and one key, and every row and column stands in the same place, also when a panel has no data for it. `HeatmapChart` inside your own `ChartMultiples` shares the ramp and the order; pass `legend={false}` there to avoid a key per panel.
+  - New: `facet.scales.x: "independent"` (and `scales.x` on `ChartMultiples`) gives each panel its own x range and labels. On a heatmap, `scales.y: "independent"` gives each panel its own ramp and key.
+  - New: `dimmed` on `Scatter`, which draws a series as quiet context, as on `Line` and `Area`.
+  - A heatmap with its peak ring turned off now names its largest value in its description, where it used to say "no values".
+
+- c2b7a00: `MessageTable` shows a `date` cell without a time, such as `"2026-07-01"`, as that day in every time zone. West of UTC it used to show the day before.
+- 14eec2d: Screen readers now announce a name for the pop-ups of `ColorPicker`, `DatePicker`, `DateRangePicker`, `TreeSelect`, `VirtualSelect` and `MicSelector`, and for the usage bar in `TokenUsage`'s card. Each pop-up takes the control's `aria-label` where it has one, else its placeholder.
+
+  Submenus in `ContextMenu` and `Menubar` now show. They opened inside the parent menu, which clipped them out of sight.
+
+- d0285e8: `@elabs-ai/components-ui` depends on the single `radix-ui` package instead of 28 separate `@radix-ui/react-*` packages, and the Radix primitives move to their current releases. Component props do not change, but toggle groups announce differently: `ToggleGroup type="single"` now has `role="radiogroup"` and `type="multiple"` has `role="toolbar"` (both were `group`), and `ToolbarToggleGroup` follows the same rule. Update any test or selector that looks for `role="group"`. If your own code imports an `@radix-ui/react-*` package that you never listed in your `package.json`, add it (or import from `radix-ui`).
+
+  If you copied our `react-scroll-area` or `react-select` patch for a strict Content Security Policy, replace it: the versions are now `1.4.7` and `2.5.3`.
+
+- a3bdbdd: Charts now depend on the stable visx 4.0 line instead of the `4.0.1-alpha.0` prerelease, and on `motion` 12.26.2 or later.
+
+  The AI and tokens packages only changed their development dependencies; their peer ranges are the same as before.
+
+- Updated dependencies [7ef3fe5]
+- Updated dependencies [e95336b]
+- Updated dependencies [5fe386f]
+- Updated dependencies [a1cf387]
+- Updated dependencies [88de0cb]
+- Updated dependencies [42db7b2]
+- Updated dependencies [e1ef5ec]
+- Updated dependencies [f6d2386]
+- Updated dependencies [061bc16]
+- Updated dependencies [d87c24e]
+- Updated dependencies [40de706]
+- Updated dependencies [14eec2d]
+- Updated dependencies [2c6d018]
+- Updated dependencies [7ce5d6f]
+- Updated dependencies [20a0b15]
+- Updated dependencies [6f0ab67]
+- Updated dependencies [9537532]
+- Updated dependencies [188702b]
+- Updated dependencies [018251d]
+- Updated dependencies [accf081]
+- Updated dependencies [755d98f]
+- Updated dependencies [cc03776]
+- Updated dependencies [d0285e8]
+- Updated dependencies [a3bdbdd]
+  - @elabs-ai/components-ui@6.5.0
+  - @elabs-ai/components-tokens@6.5.0
+  - @elabs-ai/components-icons@6.5.0
+
 ## 6.4.0
 
 ### Patch Changes
