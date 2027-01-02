@@ -124,14 +124,16 @@ import {
   type ObjectCentricMapLabels,
 } from "./map-model";
 import {
+  PROCESS_ACTIVITY_ROLE_MESSAGE_KEYS,
+  PROCESS_TRANSITION_SHAPE_MESSAGE_KEYS,
+} from "./map-message-keys";
+import {
   buildProcessMapModel,
   processGraphStructureKey,
-  PROCESS_ACTIVITY_ROLE_MESSAGE_KEYS,
   PROCESS_FILTER_INTENT_KINDS,
   PROCESS_FILTER_INTENT_LABELS,
   PROCESS_FILTER_INTENT_MESSAGE_KEYS,
   PROCESS_SELECTION_STATE_MESSAGE_KEYS,
-  PROCESS_TRANSITION_SHAPE_MESSAGE_KEYS,
   type ProcessFilterIntent,
   type ProcessMapEdge,
   type ProcessMapModel,

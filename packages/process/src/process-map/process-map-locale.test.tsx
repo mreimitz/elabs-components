@@ -14,10 +14,12 @@ import { discoverObjectCentricGraph } from "../core/discover-object-centric-grap
 import { OCEL_SAMPLE } from "../core/fixtures/ocel-sample";
 import type { DurationStats, ProcessGraph, TransitionStats } from "../core/types";
 import {
-  activityAriaLabel,
-  activityRole,
   PROCESS_ACTIVITY_ROLE_MESSAGE_KEYS,
   PROCESS_TRANSITION_SHAPE_MESSAGE_KEYS,
+} from "./map-message-keys";
+import {
+  activityAriaLabel,
+  activityRole,
   processEdgeId,
   transitionAriaLabel,
   transitionShape,

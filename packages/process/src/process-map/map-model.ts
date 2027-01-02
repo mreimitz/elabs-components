@@ -280,7 +280,7 @@ export interface ProcessActivityRow {
   primaryLabel: string;
   secondaryLabel?: string;
   reworkCount?: number;
-  /** Canonical English — translate through {@link PROCESS_ACTIVITY_ROLE_MESSAGE_KEYS}. */
+  /** Canonical English, as {@link activityRole} answers it. */
   role: ProcessActivityRole;
   selectionState: ProcessSelectionState;
   /** Object-centric — RM-066. Per-type counts, as printed in the table twin. */
@@ -294,7 +294,7 @@ export interface ProcessTransitionRow {
   target: string;
   primaryLabel: string;
   secondaryLabel?: string;
-  /** Canonical English — translate through {@link PROCESS_TRANSITION_SHAPE_MESSAGE_KEYS}. */
+  /** Canonical English, as {@link transitionShape} answers it. */
   shape: ProcessTransitionShape;
   selectionState: ProcessSelectionState;
   /** Object-centric — RM-066. The object type's display name. */
@@ -888,7 +888,7 @@ export type ProcessTransitionShape = "Self-loop" | "Back edge" | "Forward";
 /**
  * The CANONICAL (English, un-localized) word for an activity's position in the process, so
  * "this is where cases start" survives without the start/end glyph. The table's Role cells
- * resolve it through {@link PROCESS_ACTIVITY_ROLE_MESSAGE_KEYS} + `t()` at the render site.
+ * translate it at the render site (`map-message-keys.ts`).
  */
 export function activityRole(data: ProcessActivityNodeData): ProcessActivityRole {
   if (data.isStart && data.isEnd) return "Start and end";
@@ -899,32 +899,14 @@ export function activityRole(data: ProcessActivityNodeData): ProcessActivityRole
 
 /**
  * The CANONICAL (English, un-localized) word for an edge's shape — the non-colour channel,
- * said in text. The table's Shape cells resolve it through
- * {@link PROCESS_TRANSITION_SHAPE_MESSAGE_KEYS} + `t()` at the render site.
+ * said in text. The table's Shape cells translate it at the render site
+ * (`map-message-keys.ts`).
  */
 export function transitionShape(data: ProcessTransitionEdgeData): ProcessTransitionShape {
   if (data.isSelfLoop) return "Self-loop";
   if (data.isBackEdge) return "Back edge";
   return "Forward";
 }
-
-/** The locale message key for each {@link activityRole} word. */
-export const PROCESS_ACTIVITY_ROLE_MESSAGE_KEYS: Readonly<Record<ProcessActivityRole, string>> =
-  Object.freeze({
-    "Start and end": "process.map.roleStartEnd",
-    Start: "process.map.roleStart",
-    End: "process.map.roleEnd",
-    Step: "process.map.roleStep",
-  });
-
-/** The locale message key for each {@link transitionShape} word. */
-export const PROCESS_TRANSITION_SHAPE_MESSAGE_KEYS: Readonly<
-  Record<ProcessTransitionShape, string>
-> = Object.freeze({
-  "Self-loop": "process.map.shapeSelfLoop",
-  "Back edge": "process.map.shapeBackEdge",
-  Forward: "process.map.shapeForward",
-});
 
 /**
  * The CANONICAL (English, un-localized) word for a row's selection/filter state (#373) —
