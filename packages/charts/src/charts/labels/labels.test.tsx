@@ -1,3 +1,4 @@
+import { THEME_COLORS } from "@elabs-ai/components-tokens/drawn-colors";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -142,6 +143,8 @@ describe("label engine — series end labels", () => {
       `color-mix(in oklab, var(--chart-3) ${SERIES_LABEL_INK_MIX}%, var(--chart-label))`,
     );
     expect(seriesLabelInk("url(#g)")).toBe("var(--chart-label)");
+    // The drawn proof of a website page knows this mix as a colour of the theme (#648).
+    expect(THEME_COLORS["--chart-3 as a label"]).toBe(seriesLabelInk("var(--chart-3)"));
   });
 
   // Maintainer decision 7: the default applies only with two or more Line/Area
