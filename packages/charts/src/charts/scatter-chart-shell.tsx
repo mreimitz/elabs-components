@@ -37,11 +37,18 @@ import {
   useValueAxisConfigs,
   useValueAxisWarnings,
 } from "./cartesian-shell-hooks";
+import {
+  ChartDatapointLayer,
+  useActivateDatapoint,
+  useChartDatapointsEnabled,
+} from "./chart-datapoint-layer";
 import { useChartFormatters } from "./chart-formatters";
 import { useChartLocale } from "./chart-locale";
 import { type ChartPhase, DEFAULT_CHART_LIFECYCLE } from "./chart-phase";
 import { fallbackXLabel, isInvalidDate, parseDateValue } from "./chart-x-value-utils";
 import { findYAxisTooltipHint, withYAxisTooltipHint } from "./time-series-chart-shell";
+import { type ScatterTargets, ScatterTargetsContext, scatterTargetAt } from "./scatter-targets";
+import { useSeriesValueText } from "./tooltip/series-value-text";
 import { useChartInteraction } from "./use-chart-interaction";
 import {
   ChartSelectionGestureHost,
@@ -344,6 +351,27 @@ export function ScatterChartInner({
 
   const canInteract = isLoaded;
 
+  // Drill-down: the points register themselves (`scatter-targets.ts`); a click looks up
+  // the same targets the keyboard layer draws its buttons from.
+  const datapointsEnabled = useChartDatapointsEnabled();
+  const activateDatapoint = useActivateDatapoint();
+  const seriesValueText = useSeriesValueText(children, lines);
+  const scatterTargetsRef = useRef<ScatterTargets>(new Map());
+  const handlePlotClick = useCallback(
+    (
+      { pointerX, pointerY }: { pointerX: number; pointerY: number },
+      event: React.MouseEvent<SVGGElement>,
+    ) => {
+      const target = scatterTargetAt(
+        scatterTargetsRef.current,
+        pointerX + margin.left,
+        pointerY + margin.top,
+      );
+      if (target) activateDatapoint?.(target, event, "pointer", true);
+    },
+    [activateDatapoint, margin.left, margin.top],
+  );
+
   const { tooltipData, setTooltipData, interactionHandlers, interactionStyle } =
     useChartInteraction({
       xScale,
@@ -355,6 +383,7 @@ export function ScatterChartInner({
       xAccessor,
       bisectDate,
       canInteract,
+      onPlotClick: activateDatapoint ? handlePlotClick : undefined,
     });
 
   if (width < 10 || height < 10) {
@@ -442,13 +471,17 @@ export function ScatterChartInner({
               <rect fill="transparent" height={innerHeight} width={innerWidth} x={0} y={0} />
 
               {annotationBackChildren}
-              {preOverlayChildren}
+              <ScatterTargetsContext value={scatterTargetsRef}>
+                {preOverlayChildren}
+              </ScatterTargetsContext>
               {annotationFrontChildren}
               {postOverlayChildren}
               {/* RM-142: renders null unless selection gestures are enabled. */}
               <ChartSelectionGestureLayer margin={margin} xDataKey={xDataKey} />
             </g>
           </svg>
+          {/* The keyboard targets: real buttons, outside the aria-hidden svg. */}
+          {datapointsEnabled ? <ChartDatapointLayer valueText={seriesValueText} /> : null}
           {/* RM-143/144: the gesture controls' host — the svg sits at the plot root's
               origin, so an `absolute inset-0` sibling shares its coordinates. Null when off. */}
           <ChartSelectionGestureHost />

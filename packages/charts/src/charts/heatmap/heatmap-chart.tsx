@@ -115,6 +115,7 @@ import {
   sampleContinuousInk,
 } from "./heatmap-scale";
 import { HeatmapTooltip } from "./heatmap-tooltip";
+import { useFormatValueText } from "../tooltip/series-value-text";
 import { type ChartSelectionProps, ChartSelectionProvider } from "../chart-selection";
 import {
   ChartPlotBox,
@@ -643,6 +644,8 @@ interface HeatmapBodyProps {
   emptyMarkScale: number;
   cellRadius: number;
   formatValue: (value: number) => string;
+  /** The value in a target's accessible name. */
+  valueText: ReturnType<typeof useFormatValueText>;
   formatColumnLabel: (cell: HeatmapCellDatum) => string;
   revealOn: ChartRevealOn;
   rowHighlight?: (rowLabel: string) => boolean;
@@ -681,6 +684,7 @@ function HeatmapBody({
   scale,
   showValueHalo,
   showValues,
+  valueText,
   variant,
   width,
 }: HeatmapBodyProps) {
@@ -999,7 +1003,7 @@ function HeatmapBody({
         </svg>
         {loading ? <ChartLoadingLabel text={tChart("charts.chart.loading")} /> : <HeatmapTooltip />}
         {/* Real <button>s, never inside the aria-hidden SVG (#349). */}
-        <ChartDatapointLayer />
+        <ChartDatapointLayer valueText={valueText} />
         <ChartSelectionGestureHost />
       </div>
     </HeatmapProvider>
@@ -1378,6 +1382,7 @@ const HeatmapChartShell = forwardRef<HTMLDivElement, HeatmapChartShellProps>(
     const rootRef = useRef<HTMLDivElement | null>(null);
     const mergedRootRef = useMemo(() => mergeRefs(ref, rootRef), [ref]);
     const formatValue = useChartValueFormatter(valueFormat);
+    const valueText = useFormatValueText(valueFormat);
     const formatValueSet = useChartValueSetFormatterFactory(valueFormat);
     const resolvedMode: HeatmapMode = mode ?? (variant === "calendar" ? "dot" : "cell");
     // RM-193 — `labels` replaces `showValues`; the palette-computed default now lives in
@@ -1605,6 +1610,7 @@ const HeatmapChartShell = forwardRef<HTMLDivElement, HeatmapChartShellProps>(
                       emptyValue={emptyValue}
                       formatColumnLabel={formatColumnLabel}
                       formatValue={formatValue}
+                      valueText={valueText}
                       grid={grid}
                       height={height}
                       loading={loading}

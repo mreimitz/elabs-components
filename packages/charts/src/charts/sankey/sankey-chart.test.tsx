@@ -23,6 +23,7 @@ vi.mock("../chart-parent-size", () => {
 });
 
 import { sankey, sankeyCenter } from "d3-sankey";
+import { LocaleProvider } from "@elabs-ai/components-ui";
 import { resetWarnOnce } from "@elabs-ai/components-ui/definition";
 import { SankeyChart as SankeyChartDouble } from "../../test";
 import { useSankey } from "./sankey-context";
@@ -254,6 +255,26 @@ describe("SankeyChart — accessibility (RM-184)", () => {
     );
     const figure = screen.getByRole("figure", { name: "Money flow" });
     expect(figure).toHaveAccessibleDescription("Sankey diagram, 2 nodes, 1 link");
+  });
+
+  it("says the counts in the app's language (RM-224)", () => {
+    render(
+      <LocaleProvider
+        locale="de-DE"
+        messages={{
+          "charts.network.nodes": { one: "{count} Knoten", other: "{count} Knoten" },
+          "charts.network.links": { one: "{count} Verbindung", other: "{count} Verbindungen" },
+        }}
+      >
+        <SankeyChart accessibleLabel="Geldfluss" data={minimalData}>
+          <SankeyLink />
+          <SankeyNode />
+        </SankeyChart>
+      </LocaleProvider>,
+    );
+    expect(screen.getByRole("figure")).toHaveAccessibleDescription(
+      "Sankey diagram, 2 Knoten, 1 Verbindung",
+    );
   });
 
   it("an explicit accessibleDescription overrides the generated one", () => {

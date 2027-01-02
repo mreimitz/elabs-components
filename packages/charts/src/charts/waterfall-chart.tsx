@@ -60,15 +60,18 @@ import type {
 } from "./chart-datapoint";
 import {
   type ChartDatapointTarget,
+  defaultDatapointLabel,
   padDatapointRect,
   useActivateDatapoint,
   useChartDatapointsEnabled,
   useRegisterDatapointTargets,
 } from "./chart-datapoint-layer";
 import { useChartValueFormatter, useChartValueSetFormatter } from "./chart-formatters";
+import { useChartLocale } from "./chart-locale";
 import { Grid } from "./grid";
 import { isDataLabelsOn, type ChartDataLabelsConfig } from "./props/data-labels";
 import { ChartTooltip } from "./tooltip";
+import { useFormatValueText } from "./tooltip/series-value-text";
 import {
   HAIRLINE_HATCH_OUTLINE_WIDTH,
   hairlineHatchId,
@@ -1310,6 +1313,13 @@ const WaterfallChartUnscoped = forwardRef<HTMLDivElement, WaterfallChartProps>(
     );
     const isHorizontal = orientation === "horizontal";
 
+    // The steps' spoken names: `BarChart` has no value axis here to read the format from.
+    const { locale } = useChartLocale();
+    const valueText = useFormatValueText(valueFormat);
+    const stepLabel: ChartDatapointLabel = (point) =>
+      (datapointLabel as ChartDatapointLabel | undefined)?.(point).trim() ||
+      defaultDatapointLabel(point, tChart, locale, undefined, valueText(point));
+
     // `QuietDot` (RM-017) is aria-hidden — the duty to restate the fact it
     // draws falls on the container. `zoomToDifferences` is the only case
     // this chart ever renders one (a checkpoint as a point, not a bar), so
@@ -1370,7 +1380,7 @@ const WaterfallChartUnscoped = forwardRef<HTMLDivElement, WaterfallChartProps>(
               plotHeight={plotHeight ?? height}
               copyValueOnActivate={copyValueOnActivate}
               data={rows as unknown as Record<string, unknown>[]}
-              datapointLabel={datapointLabel as ChartDatapointLabel | undefined}
+              datapointLabel={stepLabel}
               margin={margin}
               maxInteractiveDatapoints={maxInteractiveDatapoints}
               onDatapointClick={onDatapointClick as ChartDatapointClickHandler | undefined}

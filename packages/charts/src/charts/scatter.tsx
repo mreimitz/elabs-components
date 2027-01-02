@@ -21,6 +21,7 @@ import {
   type ScatterColorByConfig,
   type ScatterShapeByConfig,
 } from "./scatter-encodings";
+import { useScatterTargets } from "./scatter-targets";
 import { SeriesMarkers, type SeriesMarkersProps } from "./series-markers";
 import { StaticSeriesPointMarker } from "./series-point-marker";
 import { isPaletteFill, type SeriesMarkerShape, seriesMarkerShape } from "./series-pattern";
@@ -650,6 +651,16 @@ export function Scatter(rawProps: ScatterProps) {
     () => (sizeKey ? scatterSizeDomainMax(data, sizeKey) : 0),
     [data, sizeKey],
   );
+  useScatterTargets({
+    dataKey,
+    seriesIndex,
+    seriesLabel: seriesConfig?.name ?? dataKey,
+    points,
+    radius,
+    sizeKey,
+    sizeDomainMax,
+    sizeRange,
+  });
   const colorByResolution = useMemo(() => resolveColorBy(data, colorBy), [data, colorBy]);
   const shapeByResolution = useMemo(() => resolveShapeBy(data, shapeBy), [data, shapeBy]);
   const radiusOf = sizeKey

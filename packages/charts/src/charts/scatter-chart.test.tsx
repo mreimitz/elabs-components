@@ -23,6 +23,7 @@ vi.mock("./layout-size", async (importOriginal) => ({
 import { type TooltipData, useChartHover } from "./chart-context";
 import { resolveExtremeLabelY } from "./scatter";
 import { ScatterChart, Scatter } from "./scatter-chart";
+import { scatterTargetAt } from "./scatter-targets";
 import { CustomShapes } from "./custom-shapes";
 import { XAxis } from "./x-axis";
 import { niceYDomain } from "./y-domain-utils";
@@ -52,6 +53,76 @@ const nonDateXData = [
   { ch: "A", value: 5 },
   { ch: "B", value: 8 },
 ];
+
+describe("ScatterChart drill-down (RM-224)", () => {
+  const TARGET = '[data-slot="chart-datapoint-layer-target"]';
+  const numeric = [
+    { weight: 10, mpg: 30 },
+    { weight: 20, mpg: 20 },
+    { weight: 30, mpg: 10 },
+  ];
+  const draw = (props: Partial<React.ComponentProps<typeof ScatterChart>> = {}) =>
+    render(
+      <ScatterChart
+        animationDuration={0}
+        data={numeric}
+        tooltip={false}
+        xDataKey="weight"
+        {...props}
+      >
+        <Scatter dataKey="mpg" name="Economy" />
+      </ScatterChart>,
+    ).container;
+
+  it("adds nothing without a handler, also when only onPartSelect is set", () => {
+    expect(draw().querySelector('[data-slot="chart-datapoint-layer"]')).toBeNull();
+    expect(
+      draw({ onPartSelect: () => {} }).querySelector('[data-slot="chart-datapoint-layer"]'),
+    ).toBeNull();
+  });
+
+  it("is one tab stop, moves with the arrows and activates the focused point", async () => {
+    const onDatapointClick = vi.fn();
+    const container = draw({ onDatapointClick });
+    const targets = [...container.querySelectorAll<HTMLButtonElement>(TARGET)];
+    expect(targets.map((target) => target.getAttribute("aria-label"))).toEqual([
+      "Economy, 10: 30",
+      "Economy, 20: 20",
+      "Economy, 30: 10",
+    ]);
+    expect(container.querySelectorAll(`${TARGET}[tabindex="0"]`)).toHaveLength(1);
+    expect(targets.every((target) => target.closest("svg") === null)).toBe(true);
+    targets[0]?.focus();
+    fireEvent.keyDown(targets[0] as Element, { key: "ArrowRight" });
+    await waitFor(() => expect(targets[1]).toHaveFocus());
+    fireEvent.click(targets[1] as Element);
+    expect(onDatapointClick).toHaveBeenCalledTimes(1);
+    expect(onDatapointClick.mock.calls[0]?.[0]).toMatchObject({
+      datum: numeric[1],
+      index: 1,
+      seriesKey: "mpg",
+      seriesLabel: "Economy",
+      source: "keyboard",
+      value: 20,
+    });
+  });
+});
+
+describe("scatterTargetAt", () => {
+  const target = (id: string, x: number, size = 24) =>
+    ({ id, rect: { x: x - size / 2, y: 50 - size / 2, width: size, height: size } }) as never;
+  const targets = new Map([
+    ["a", [target("a0", 100), target("a1", 110)]],
+    ["b", [target("b0", 300, 60)]],
+  ]);
+  it("takes the nearest point whose box holds the pointer, and nothing on empty plot", () => {
+    expect(scatterTargetAt(targets, 103, 50)?.id).toBe("a0");
+    expect(scatterTargetAt(targets, 108, 50)?.id).toBe("a1");
+    expect(scatterTargetAt(targets, 325, 50)?.id).toBe("b0");
+    expect(scatterTargetAt(targets, 200, 50)).toBeUndefined();
+    expect(scatterTargetAt(targets, 100, 90)).toBeUndefined();
+  });
+});
 
 describe("ScatterChart", () => {
   it("is exported as a function / forwardRef component", () => {

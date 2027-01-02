@@ -438,6 +438,7 @@ const FAMILIES: Record<ChartFamilyName, Family> = {
       <ScatterChart
         animationDuration={0}
         data={daily}
+        onDatapointClick={s.onDatapointClick}
         onSelectionIntent={s.onSelectionIntent}
         selectionGestures={["rect"]}
       >
@@ -445,9 +446,8 @@ const FAMILIES: Record<ChartFamilyName, Family> = {
       </ScatterChart>
     ),
     hover: true,
-    activeSlots: ['[data-slot="chart-selection-gesture"]'],
-    select:
-      "ScatterChart takes no onDatapointClick; its committing path is the selection gesture, an active-layer surface checked above",
+    activeSlots: ['[data-slot="chart-selection-gesture"]', TARGET],
+    select: { target: TARGET, handler: "onDatapointClick" },
   },
   DensityScatterChart: {
     element: (s) => (

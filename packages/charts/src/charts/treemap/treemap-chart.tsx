@@ -43,6 +43,7 @@ import { useHighDecorationOf } from "../use-high-decoration";
 import { useTextMeasurerOf } from "../use-text-measurer";
 import { HaloText } from "../../marks/halo-text";
 import { ChartTooltipBox } from "../tooltip/tooltip-box";
+import { useFormatValueText } from "../tooltip/series-value-text";
 import { ChartTooltipContent, type TooltipRow } from "../tooltip/tooltip-content";
 import {
   computeTreemapLayout,
@@ -476,6 +477,7 @@ const TreemapChartBody = forwardRef<HTMLDivElement, TreemapChartProps>(function 
   }, [activeLayout.leaves]);
 
   const formatValue = useChartValueFormatter(valueFormat);
+  const valueText = useFormatValueText(valueFormat); // spoken names
   const formatShare = useChartValueFormatter("percent");
   // One scale, one notation (#250): tile values are a SET, so compaction is
   // decided across every leaf on screen, never per tile ("1K" beside "400").
@@ -841,7 +843,7 @@ const TreemapChartBody = forwardRef<HTMLDivElement, TreemapChartProps>(function 
               </ChartTooltipBox>
             )}
 
-            <ChartDatapointLayer />
+            <ChartDatapointLayer valueText={valueText} />
           </>
         )
       )}

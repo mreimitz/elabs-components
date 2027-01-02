@@ -449,6 +449,7 @@ const SankeyChartCore = memo(function SankeyChartCore({
   // already reads as a route + value. This override only adds the one thing
   // the target payload can't carry — CURRENT pin state, which lives here.
   const { formatNumber } = useChartLocale();
+  const t = useChartTranslate();
   const threadDatapointLabel = useCallback(
     (point: { index: number; category?: unknown; value?: unknown }) => {
       const category = point.category == null ? "" : String(point.category);
@@ -456,10 +457,10 @@ const SankeyChartCore = memo(function SankeyChartCore({
         typeof point.value === "number"
           ? formatNumber(point.value, { maximumFractionDigits: 6 })
           : String(point.value ?? "");
-      const base = `${category}: ${value}`;
-      return pinnedLinkIndex === point.index ? `${base}, pinned` : base;
+      const label = t("charts.datapoint.labelNoSeries", { category, value });
+      return pinnedLinkIndex === point.index ? t("charts.datapoint.selected", { label }) : label;
     },
-    [formatNumber, pinnedLinkIndex],
+    [formatNumber, pinnedLinkIndex, t],
   );
 
   const threads = mode === "threads" ? data.links : EMPTY_THREADS;

@@ -22,6 +22,8 @@ import { DEFAULT_CHART_ENTER_TRANSITION } from "./animation";
 import { ChartA11yLabel, type ChartA11yProps, useChartA11yContainerProps } from "./chart-a11y";
 // Labels — RM-110
 import { useChartAutoSummary } from "./chart-a11y";
+import type { ChartInteractionProps } from "./chart-datapoint";
+import { AutoChartDatapointProvider } from "./chart-datapoint-layer";
 import { useColorByBoundaryFormat } from "./chart-formatters";
 import { useChartLocale } from "./chart-locale";
 import {
@@ -83,6 +85,7 @@ import { useResolvedChartProps } from "./use-resolved-chart-props";
 export interface ScatterChartProps
   extends
     ChartEditingProps,
+    ChartInteractionProps,
     ChartSelectionProps,
     ChartSelectionGestureProps,
     FrameSizeGroupProps,
@@ -90,8 +93,8 @@ export interface ScatterChartProps
     Pick<ChartStateGroupProps, "status"> {
   /**
    * Reports which part was selected: an axis, a legend entry or an annotation
-   * with an `id`. A click on a point reports no series: this chart has no
-   * per-point targets, so a series is reachable through its legend entry only.
+   * with an `id`. A click on a point reports no series: it is a datapoint click
+   * (`onDatapointClick`). A series is reachable through its legend entry.
    */
   onPartSelect?: ChartPartSelectHandler;
   /** Data array — each item should have a date field and numeric values */
@@ -428,6 +431,10 @@ const ScatterChartBase = forwardRef<HTMLDivElement, ScatterChartBaseProps>(funct
     accessibleLabel,
     accessibleDescription,
     legend,
+    onDatapointClick,
+    copyValueOnActivate,
+    datapointLabel,
+    maxInteractiveDatapoints,
   },
   forwardedRef,
 ) {
@@ -567,23 +574,32 @@ const ScatterChartBase = forwardRef<HTMLDivElement, ScatterChartBaseProps>(funct
     >
       <ChartA11yLabel descId={descId} description={fullDescription} />
       {width > 0 && height > 0 ? (
-        <ChartInner
-          animationDuration={animationDuration}
-          animationEasing={animationEasing}
-          containerRef={containerRef}
-          data={data}
-          enterTransition={enterTransition}
-          height={height}
-          legendHoveredKey={legendHoveredKey}
-          margin={margin}
-          onPhaseChange={onPhaseChange}
-          revealSignature={revealSignature}
-          width={width}
-          xDataKey={xDataKey}
-          xScaleType={xScaleType}
+        // `onPartSelect` alone mounts nothing here: see its own doc.
+        <AutoChartDatapointProvider
+          copyValueOnActivate={copyValueOnActivate}
+          datapointLabel={datapointLabel}
+          disabled={!onDatapointClick && !copyValueOnActivate}
+          maxInteractiveDatapoints={maxInteractiveDatapoints}
+          onDatapointClick={onDatapointClick}
         >
-          {children}
-        </ChartInner>
+          <ChartInner
+            animationDuration={animationDuration}
+            animationEasing={animationEasing}
+            containerRef={containerRef}
+            data={data}
+            enterTransition={enterTransition}
+            height={height}
+            legendHoveredKey={legendHoveredKey}
+            margin={margin}
+            onPhaseChange={onPhaseChange}
+            revealSignature={revealSignature}
+            width={width}
+            xDataKey={xDataKey}
+            xScaleType={xScaleType}
+          >
+            {children}
+          </ChartInner>
+        </AutoChartDatapointProvider>
       ) : null}
     </ChartPlotRoot>,
   );
