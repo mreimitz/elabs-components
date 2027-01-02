@@ -12,21 +12,12 @@ import {
   updateHappyPathStep,
 } from "./happy-path-editor";
 
-// React Flow needs `DOMMatrixReadOnly` to mount; jsdom lacks it (see process-map.test.tsx).
-if (typeof globalThis.DOMMatrixReadOnly === "undefined") {
-  class DOMMatrixReadOnlyPolyfill {
-    m22 = 1;
-    constructor(_init?: unknown) {}
-  }
-  globalThis.DOMMatrixReadOnly = DOMMatrixReadOnlyPolyfill as unknown as typeof DOMMatrixReadOnly;
-}
-
 afterEach(cleanup);
 
 /**
- * Find a control by its `aria-label`. React Flow keeps nodes `visibility: hidden` until
- * measured — which never happens under jsdom — so role and accessible-name queries see
- * nothing inside the canvas here. The computed names are asserted in the browser, by the
+ * Find a control by its `aria-label`. React Flow keeps nodes `visibility: hidden` until it
+ * has measured them, a frame after mount, so role and accessible-name queries see nothing
+ * inside the canvas before then. The computed names are asserted in the browser, by the
  * story's play function.
  */
 async function byLabel(name: string): Promise<HTMLElement> {

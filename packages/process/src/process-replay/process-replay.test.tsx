@@ -13,16 +13,6 @@ import {
   type ProcessReplayTokens,
 } from "./replay-tokens-context";
 
-// jsdom has no `DOMMatrixReadOnly`, which React Flow's transform math needs to mount the
-// canvas at all — the same missing-browser-API fill `process-map.test.tsx` documents.
-if (typeof globalThis.DOMMatrixReadOnly === "undefined") {
-  class DOMMatrixReadOnlyPolyfill {
-    m22 = 1;
-    constructor(_init?: unknown) {}
-  }
-  globalThis.DOMMatrixReadOnly = DOMMatrixReadOnlyPolyfill as unknown as typeof DOMMatrixReadOnly;
-}
-
 const log = fixture as EventLog;
 const graph = discoverGraph(log);
 const HOUR = 3_600_000;
