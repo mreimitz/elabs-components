@@ -315,6 +315,13 @@ export interface ChartFacetScopeValue {
   resolveStackScale?: (
     extentOf: (rows: Record<string, unknown>[]) => [number, number] | null,
   ) => { domain?: [number, number]; ticks?: number[] } | undefined;
+  /** The widest margin any panel's value-axis labels need: every panel keeps it (#514). */
+  axisLabelRoom?: { left: number; right: number };
+  /**
+   * A panel reports the margin its own labels need (`null` when it has no such need any
+   * more). Must be a stable function.
+   */
+  onAxisLabelRoom?: (panelKey: string, room: { left: number; right: number } | null) => void;
 }
 
 const ChartFacetScopeContext = createContext<ChartFacetScopeValue | null>(null);

@@ -5,7 +5,8 @@ status: planned
 priority: P1
 effort: M (2 days)
 wave: 7
-depends_on: [RM-169, RM-190, RM-191, RM-192, RM-193, RM-194, RM-195, RM-196, RM-197]
+depends_on:
+  [RM-169, RM-190, RM-191, RM-192, RM-193, RM-194, RM-195, RM-196, RM-197, RM-268, RM-269, RM-271]
 blocks: []
 agent: brand-ui-component-builder
 model: opus
@@ -56,3 +57,5 @@ The 2026-10-01 release amendment to ADR 0042 moved this item from 6.0 to 7.0 bec
 ## Orchestrator notes
 
 Start only when the maintainer says to prepare 7.0, after the 6.x warning period has shipped. The release itself goes through `brand-ui-release`.
+
+Library-lead track (2027-01-02): Waits for RM-268 (the `api-surface` rule), RM-269 (codemods that apply) and RM-271 (the upgrade fixture). Each removal carries a breaking record with a codemod entry or a waiver, and the major is not cut inside ninety days of the previous one without a maintainer waiver (RM-272; decisions R1 and R5 in `docs/review/2027-01-02-library-lead-plan.md` §2).
