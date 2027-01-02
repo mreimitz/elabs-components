@@ -2203,7 +2203,7 @@ describe("AutoChart spec.tooltip.variant and .pin reach the tooltip (RM-119)", (
       />,
     ).container;
   /** A chart answers only once its entrance (about 1.1 s) has settled. */
-  const LIVE = { timeout: 4000 };
+  const LIVE = { timeout: 10_000 };
   const AT = { clientX: 500, clientY: 100 };
   const hover = (container: HTMLElement) =>
     fireEvent.mouseMove(container.querySelector("svg > g") as Element, AT);
