@@ -185,7 +185,7 @@ function MarketingLandingTemplate() {
             fade. It paints `--deco-grid` on a masked ::before layer, so the ink rides
             the dial and the band is INERT at decoration 0 — light and
             dark render exactly as before. */}
-        <section data-decoration-fade="top" className="bg-background">
+        <section className="bg-background">
           {/* HAIRLINE RAILS — the hero band is framed by the content column's own
               construction lines: a dashed rail down each edge of the content column (72rem
               less its two 1.5rem gutters, so the rails meet the ruled grid below)

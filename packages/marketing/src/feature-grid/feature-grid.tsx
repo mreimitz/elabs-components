@@ -56,8 +56,8 @@ export const FeatureGrid = forwardRef<HTMLDivElement, FeatureGridProps>(function
           {f.icon}
         </div>
       ) : null}
-      <h3 className="font-medium text-foreground">{f.title}</h3>
-      <p className="text-sm text-muted-foreground">{f.description}</p>
+      <h3 className="text-subtitle text-foreground">{f.title}</h3>
+      <p className="text-body text-muted-foreground">{f.description}</p>
     </div>
   ));
 
