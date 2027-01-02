@@ -444,24 +444,32 @@ export const EndLabelsWhenZoomed: Story = {
         textX: Number(group?.querySelector("text")?.getAttribute("x")),
       };
     };
-    await waitFor(() => expect(label("search").textX).toBeGreaterThan(0));
-    const clip = canvasElement.querySelector("clipPath > rect");
-    const edge = Number(clip?.getAttribute("width")) + Number(clip?.getAttribute("x"));
-    const paths = canvasElement.querySelectorAll<SVGPathElement>("path.visx-linepath");
-    for (const [i, key] of ["search", "ads"].entries()) {
-      const path = paths[i] as SVGPathElement;
-      // The browser's own geometry says how high the drawn line is at the edge.
+    // The browser's own geometry says how high a drawn line is at the plot's edge.
+    const drawnY = (path: SVGPathElement, x: number) => {
       let lo = 0;
       let hi = path.getTotalLength();
       for (let step = 0; step < 30; step += 1) {
         const mid = (lo + hi) / 2;
-        if (path.getPointAtLength(mid).x < edge) lo = mid;
+        if (path.getPointAtLength(mid).x < x) lo = mid;
         else hi = mid;
       }
-      expect(Math.abs(label(key).x - edge)).toBeLessThan(0.01);
-      expect(Math.abs(label(key).y - path.getPointAtLength(lo).y)).toBeLessThan(0.5);
-      expect(label(key).textX).toBeGreaterThan(edge);
-    }
+      return path.getPointAtLength(lo).y;
+    };
+    const readEdge = () => {
+      const clip = canvasElement.querySelector("clipPath > rect");
+      return Number(clip?.getAttribute("width")) + Number(clip?.getAttribute("x"));
+    };
+    await waitFor(() => {
+      const edge = readEdge();
+      const paths = canvasElement.querySelectorAll<SVGPathElement>("path.visx-linepath");
+      for (const [i, key] of ["search", "ads"].entries()) {
+        expect(Math.abs(label(key).x - edge)).toBeLessThan(0.01);
+        expect(label(key).textX).toBeGreaterThan(edge);
+        const atEdge = drawnY(paths[i] as SVGPathElement, edge);
+        expect(Math.abs(label(key).y - atEdge)).toBeLessThan(0.5);
+      }
+    });
+    const edge = readEdge();
     expect(label("referral").x).toBeLessThan(edge);
     expect(label("pilot").x).toBeLessThan(label("referral").x);
   },

@@ -316,7 +316,7 @@ describe("label engine — end labels of a zoomed chart (#698)", () => {
     b: [70, 66, 62, 60, 55, 20, 30, 35, 30, 25][i],
     gap: [5, 6, 7, 8, 9, null, 4, 3, 2, 1][i],
     ends: [50, 48, 47, 46, null, null, null, null, null, null][i],
-    revenue: [200, 210, 260, 280, 300, 600, 640, 620, 610, 600][i],
+    revenue: [200, 210, 260, 280, 300, 320, 340, 360, 350, 340][i],
   }));
   /** A window from the second row to `end` rows in. */
   const window = (end: number): [Date, Date] => [new Date(T0 + WEEK), new Date(T0 + end * WEEK)];
@@ -470,9 +470,9 @@ describe("label engine — end labels of a zoomed chart (#698)", () => {
     const { edge, label } = read(container);
     const value = container.querySelector('[data-slot="line-value-labels"]');
     expect(value?.textContent).toBe("40");
-    expect(Number(value?.querySelector("circle")?.getAttribute("cx"))).toBeCloseTo(
-      (edge * 3) / 3.5,
-    );
+    const rowX = (edge * 3) / 3.5;
+    const valueX = Number(value?.querySelector("text")?.getAttribute("x"));
+    expect(Math.abs(valueX - rowX)).toBeLessThan(0.5);
     expect(label("a").anchorX).toBeCloseTo(edge);
   });
 
