@@ -397,10 +397,17 @@ export const FramedChart: Story = {
 
     await clickAt(plot, box, bandCentre(2), 0.97); // South
     await waitFor(() => expect(bar.getByText("1 selected")).toBeVisible());
-    // Escape from the frame's own table-flip control still cancels. Focus opens
-    // that control's tooltip, and the first Escape is the tooltip's (layered
-    // dismissal: an Escape another layer handled is never the session's).
-    within(frameRoot).getByRole("button", { name: /table/i }).focus();
+    // Escape from the frame's own table-flip control still cancels. Reaching
+    // that control by keyboard opens its tooltip (focus right after a pointer
+    // press does not, so Tab away and back), and the first Escape is the
+    // tooltip's (layered dismissal: an Escape another layer handled is never
+    // the session's).
+    const tableFlip = within(frameRoot).getByRole("button", { name: /table/i });
+    tableFlip.focus();
+    await userEvent.tab({ shift: true });
+    await userEvent.tab();
+    await expect(tableFlip).toHaveFocus();
+    await waitFor(() => expect(document.querySelector('[role="tooltip"]')).not.toBeNull());
     await userEvent.keyboard("{Escape}");
     await expect(bar.getByText("1 selected")).toBeVisible();
     await waitFor(() => expect(document.querySelector('[role="tooltip"]')).toBeNull());

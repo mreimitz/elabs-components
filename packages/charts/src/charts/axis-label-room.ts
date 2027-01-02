@@ -42,7 +42,7 @@ import {
   Y_TICK_TARGET_TALL,
 } from "./tick-targets";
 import { estimateTextWidth } from "./use-text-measurer";
-import { resolveYAxisProps, type YAxisProps } from "./y-axis";
+import type { YAxisProps } from "./y-axis";
 import {
   DualAxisContext,
   VALUE_AXIS_LABEL_PADDING_PX,
@@ -145,7 +145,12 @@ export function useReportedAxisLabelRoom(): [AxisLabelRoom, (room: AxisLabelRoom
 
 type ValueScale = TickableScale & ((value: number) => number | undefined);
 
-/** The `YAxis` children with outside labels, aliases resolved as the axis itself resolves them. */
+/**
+ * The `YAxis` children with outside labels. Reads the raw props: the tick and unit helpers
+ * below apply the axis's own defaults and its `numTicks` alias, so `orientation` is the one
+ * alias left to read here. The axis's definition would do it all, but every chart would then
+ * ship it, with or without a `YAxis` (`check-chart-treeshake.mjs`).
+ */
 function collectLabelledAxes(
   children: ReactNode,
   defaultTicks: number[] | undefined,
@@ -159,7 +164,8 @@ function collectLabelledAxes(
         return;
       }
       if (!isNamedChartChild(child, "YAxis")) return;
-      const props = resolveYAxisProps(child.props as YAxisProps);
+      const raw = child.props as YAxisProps;
+      const props = { ...raw, position: raw.position ?? raw.orientation };
       if (props.labelPlacement === "inside") return;
       axes.push(
         defaultTicks && props.ticks === undefined && props.yAxisId == null

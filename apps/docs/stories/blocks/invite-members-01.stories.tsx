@@ -52,7 +52,8 @@ export const ComposesAndSends: Story = {
     await expect(canvas.getByText("2 invites ready to send.")).toBeVisible();
     await userEvent.click(canvas.getByRole("combobox", { name: "Role for grace@acme.example" }));
     await userEvent.click(await within(document.body).findByRole("option", { name: "Admin" }));
-    await userEvent.click(canvas.getByRole("button", { name: "Send 2 invites" }));
+    // The page leaves `aria-hidden` a moment after the list closes.
+    await userEvent.click(await canvas.findByRole("button", { name: "Send 2 invites" }));
     await expect(await canvas.findByText("2 invites sent")).toBeVisible();
     await expect(canvas.getByText(/^Admin · sent/)).toBeVisible();
   },

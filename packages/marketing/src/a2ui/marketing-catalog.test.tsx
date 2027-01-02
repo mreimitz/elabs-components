@@ -46,6 +46,11 @@ describe("the marketing sections of a stored page", () => {
     expect([...container.children].map((el) => el.id).join("")).toBe("abcdefg");
   });
 
+  it("the hero has no textured ground: contrast on it cannot be checked", () => {
+    const { container } = render(<Hero title="t" />);
+    expect(container.firstElementChild).not.toHaveClass("bg-paper");
+  });
+
   it("an icon is drawn by its name; another name draws nothing", () => {
     const features = ["clock", "constructor", undefined].map((icon, i) => ({
       title: `t${i}`,

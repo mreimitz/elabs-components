@@ -115,7 +115,8 @@ export const LockSync: Story = {
     await userEvent.click(await body.findByRole("option", { name: "Share of cases" }));
 
     // Locked: the edge select follows the node select to the same value.
-    const edgeSelect = canvas.getByRole("combobox", { name: "Transition" });
+    // The page leaves `aria-hidden` a moment after the list closes.
+    const edgeSelect = await canvas.findByRole("combobox", { name: "Transition" });
     await waitFor(() => expect(edgeSelect).toHaveTextContent("Share of cases"));
 
     // Unlocking, then changing the node metric again, must NOT drag the edge along.
