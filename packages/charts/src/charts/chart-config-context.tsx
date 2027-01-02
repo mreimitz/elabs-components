@@ -282,6 +282,17 @@ export interface ChartFacetScopeValue {
   yTicks?: number[];
   /** The x extent every panel shares (time x only), when the panels' own extents differ. */
   xDomain?: [Date, Date];
+  /** Shared numeric x: the raw `[min, max]` of every panel's x values (#695). */
+  xExtent?: [number, number];
+  /** Shared y: the raw `[min, max]` of every panel's values, for a scale `yDomain` cannot serve (log, #695). */
+  yExtent?: [number, number];
+  /**
+   * The rows of every panel, in input order and whatever this width hides, so a colour, a
+   * size, a shape or a category order is resolved once for the grid (#695).
+   */
+  panelRows?: ReadonlyArray<Record<string, unknown>[]>;
+  /** Shared y: the raw `[min, max]` every panel's colour ramp covers, hidden panels included (#695). */
+  colorExtent?: [number, number];
   /** Row key drawn as a muted baseline series behind the panel's own series. */
   baselineKey?: string;
   /** Stroke style of that baseline. Default `"solid"`. */

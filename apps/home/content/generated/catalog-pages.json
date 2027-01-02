@@ -10010,6 +10010,26 @@
         "description": "A dumbbell per year, on one shared scale and under one legend."
       },
       {
+        "id": "charts-autochart--facet-scatter",
+        "name": "Facet Scatter",
+        "description": "One scatter per region: one range on both axes, one size scale and one colour key for all."
+      },
+      {
+        "id": "charts-autochart--facet-scatter-own-range",
+        "name": "Facet Scatter Own Range",
+        "description": "`scales.x: \"independent\"`: each panel keeps its own price range and prints its own labels."
+      },
+      {
+        "id": "charts-autochart--facet-heatmap",
+        "name": "Facet Heatmap",
+        "description": "One heatmap per site: one ramp, one key, and every weekday and hour in the same place."
+      },
+      {
+        "id": "charts-autochart--facet-heatmap-highlight",
+        "name": "Facet Heatmap Highlight",
+        "description": "A highlighted heatmap panel is outlined: a faded shade would read as a lower value."
+      },
+      {
         "id": "charts-autochart--waterfall-step-options",
         "name": "Waterfall Step Options",
         "description": "`stepTones` paints the steps in theme roles: a negative tone is hatched too, never hue alone."
@@ -26547,6 +26567,13 @@
             "type": "ScatterLabels",
             "description": "Point labels with collision avoidance (RM-110): `{ key, mode?, priority? }` — `key` is the row field holding the label text; `mode` `\"auto\"` (default: thinned by plot area, fewer at narrow widths) | `\"all\"` | a predicate; `priority` decides who survives (default: the y value). Wave-1 integration (RM-115 × RM-110): when `sizeKey` is set and `labels` does not supply its own `priority`, the bubble's OWN `sizeKey` value becomes the priority reader — the biggest bubbles keep their labels first, matching what the eye already reads as \"important\" on a bubble chart. Every label that is not painted is restated `sr-only` by the chart. Unlike `labelExtremes` it never fades the unlabelled points.",
             "kind": "object"
+          },
+          {
+            "name": "dimmed",
+            "optional": true,
+            "type": "boolean",
+            "description": "Draw this series as context around another one: its points rest at a low opacity while their labels keep full contrast. Default: `false`.",
+            "kind": "boolean"
           },
           {
             "name": "dataKey",

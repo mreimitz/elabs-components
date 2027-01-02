@@ -1742,7 +1742,7 @@
               "description": "With `facet`: whole panels, by the `by` value (or the series key of a series facet).",
               "type": "array",
               "items": { "type": "string" },
-              "x-chart-types": ["line", "area", "bar", "pie", "dumbbell"]
+              "x-chart-types": ["line", "area", "bar", "pie", "dumbbell", "scatter", "heatmap"]
             }
           },
           "additionalProperties": false,
@@ -1755,7 +1755,8 @@
             "waterfall",
             "dumbbell",
             "heatmap",
-            "pie"
+            "pie",
+            "scatter"
           ]
         },
         "view": {
@@ -1827,7 +1828,8 @@
             "waterfall",
             "dumbbell",
             "heatmap",
-            "pie"
+            "pie",
+            "scatter"
           ]
         },
         "fillBetween": {
@@ -2057,7 +2059,7 @@
           "additionalProperties": false
         },
         "facet": {
-          "description": "Small multiples for `line`/`area`/`bar`/`pie`/`dumbbell`: one panel per `by` column value, or per series with `{ series: true }` — see `FacetSpec`.\n\nWHEN TO USE. The moment a line chart turns into spaghetti — from about six series up, `AutoChart` logs a hint saying so. Keep `scales.y: \"shared\"` so the panels are comparable, and say so in the caption when you switch to `\"independent\"`; `sort` the panels by the fact the reader came for (`\"end\"`, `\"delta\"`), and use `baseline` to repeat the whole behind each one.\n\nSmall multiples — the serialisable subset of `ChartMultiples`, honoured by `line`, `area`, `bar`, `pie` and `dumbbell` specs (ignored elsewhere; a dumbbell splits by a column only, since a panel needs both its measures). The value-domain pin is the existing `axes.y.domain`.\n\nPresets:\n- **Split bars** — one panel per measure: `{ type: \"bar\", orientation: \"horizontal\", facet: { by: { series: true }, scales: { y: \"independent\" } } }`.\n- **Multiple pies** — one pie per group: `{ type: \"pie\", facet: { by: \"region\" } }`.",
+          "description": "Small multiples for `line`/`area`/`bar`/`pie`/`dumbbell`/`scatter`/`heatmap`: one panel per `by` column value, or per series with `{ series: true }` — see `FacetSpec`.\n\nWHEN TO USE. The moment a line chart turns into spaghetti — from about six series up, `AutoChart` logs a hint saying so. Keep `scales.y: \"shared\"` so the panels are comparable, and say so in the caption when you switch to `\"independent\"`; `sort` the panels by the fact the reader came for (`\"end\"`, `\"delta\"`), and use `baseline` to repeat the whole behind each one.\n\nSmall multiples — the serialisable subset of `ChartMultiples`, honoured by `line`, `area`, `bar`, `pie`, `dumbbell`, `scatter` and `heatmap` specs (ignored elsewhere; a dumbbell splits by a column only, since a panel needs both its measures). The value-domain pin is the existing `axes.y.domain`.\n\nA scatter's `colorBy`, `size` and `shapeBy` and a heatmap's rows and columns are always read over the whole grid, so the same value looks the same in every panel.\n\nPresets:\n- **Split bars** — one panel per measure: `{ type: \"bar\", orientation: \"horizontal\", facet: { by: { series: true }, scales: { y: \"independent\" } } }`.\n- **Multiple pies** — one pie per group: `{ type: \"pie\", facet: { by: \"region\" } }`.",
           "type": "object",
           "properties": {
             "by": {
@@ -2100,9 +2102,10 @@
               ]
             },
             "scales": {
-              "description": "`y: \"shared\"` (default) or `\"independent\"`; `rangeRounding` aligns independent gridlines.",
+              "description": "`x` and `y`: `\"shared\"` (default) or `\"independent\"`; `rangeRounding` aligns independent gridlines. A heatmap's `y` is its colour ramp, and its columns always line up.",
               "type": "object",
               "properties": {
+                "x": { "type": "string", "enum": ["independent", "shared"] },
                 "y": { "type": "string", "enum": ["independent", "shared"] },
                 "rangeRounding": { "type": "boolean" }
               },
@@ -2263,7 +2266,7 @@
           },
           "required": ["by"],
           "additionalProperties": false,
-          "x-chart-types": ["line", "area", "bar", "pie", "dumbbell"]
+          "x-chart-types": ["line", "area", "bar", "pie", "dumbbell", "scatter", "heatmap"]
         },
         "dataFormat": {
           "description": "`type: \"waterfall\"` only: `\"differences\"` (default, signed deltas) or `\"runningTotals\"` (every row's value is the running total at that row, converted once). See `WaterfallChart dataFormat`.\n\nWHEN TO USE. Set `\"runningTotals\"` when your rows are BALANCES rather than movements — an account statement, a cumulative headcount — so the chart derives the steps instead of stacking the totals on top of each other. Leave the default when each row is already a delta.",

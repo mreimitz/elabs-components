@@ -74,6 +74,7 @@ import {
 } from "../chart-a11y";
 import { chartCssVars, resolvePalette } from "../chart-context";
 import { warnChartOnce } from "../chart-breakpoint";
+import { useChartFacetScope } from "../chart-config-context";
 import type { ChartInteractionProps } from "../chart-datapoint";
 import {
   ChartDatapointLayer,
@@ -429,7 +430,7 @@ interface PlacedCell {
   date: Date | null;
 }
 
-interface Grid {
+export interface Grid {
   cells: PlacedCell[];
   columns: number;
   rows: number;
@@ -444,6 +445,29 @@ interface Grid {
 /** The column strip's shadow pools each column's largest value (RM-141). */
 const HEATMAP_OVERVIEW_KEYS = ["value"] as const;
 
+/**
+ * The labels of every panel in one order (#695). Panels usually agree on an order and one of
+ * them misses a label, so a label not seen before goes in front of the next label its own
+ * panel shares with the list, and to the end when there is none.
+ */
+export function mergeLabelOrder(
+  panels: ReadonlyArray<readonly Record<string, unknown>[]>,
+  key: string,
+): string[] {
+  const merged: string[] = [];
+  const known = new Set<string>();
+  for (const rows of panels) {
+    const labels = [...new Set(rows.map((row) => toKey(row[key])))];
+    labels.forEach((label, index) => {
+      if (known.has(label)) return;
+      const next = labels.slice(index + 1).find((later) => known.has(later));
+      merged.splice(next === undefined ? merged.length : merged.indexOf(next), 0, label);
+      known.add(label);
+    });
+  }
+  return merged;
+}
+
 const EMPTY_GRID: Grid = {
   cells: [],
   columns: 0,
@@ -453,7 +477,7 @@ const EMPTY_GRID: Grid = {
   monthTicks: [],
 };
 
-function buildMatrixGrid(
+export function buildMatrixGrid(
   data: Record<string, unknown>[],
   x: string,
   y: string,
@@ -556,21 +580,26 @@ interface HeatmapScale {
   missingCount: number;
 }
 
-function buildHeatmapScale(
+/** The chart's own defaults, for the shared key of a faceted heatmap (#695). Internal. */
+export const HEATMAP_DEFAULTS = HEATMAP_CHART.defaults;
+
+export function buildHeatmapScale(
   grid: Grid,
   palette: HeatmapPalette,
   steps: number,
   showValues: boolean,
   highlight: HeatmapHighlight,
+  /** The value range of the ramp, when it covers more than these cells (a facet grid, #695). */
+  extent?: readonly [number, number],
 ): HeatmapScale {
   const values = grid.cells
     .map((cell) => cell.value)
     .filter((value): value is number => value !== null);
   const missingCount = grid.cells.length - values.length;
   const zeroCount = values.filter((value) => value === 0).length;
-  const min = values.length ? Math.min(...values) : 0;
-  const max = values.length ? Math.max(...values) : 0;
-  const maxAbs = values.length ? Math.max(Math.abs(min), Math.abs(max)) : 0;
+  const [min, max] =
+    extent ?? (values.length ? [Math.min(...values), Math.max(...values)] : [0, 0]);
+  const maxAbs = Math.max(Math.abs(min), Math.abs(max));
   const diverging = palette === "diverging";
   const { lo, hi } = heatmapDomain(min, max, diverging);
 
@@ -580,16 +609,20 @@ function buildHeatmapScale(
   const negativeInk = diverging ? (rampColors[0] as string) : undefined;
   const buckets = continuous ? [] : buildHeatmapBuckets(lo, hi, rampColors);
 
-  let peakCell: PlacedCell | null = null;
-  if (highlight === "max") {
-    for (const cell of grid.cells) {
-      if (cell.value !== null && (peakCell === null || cell.value > (peakCell.value as number))) {
-        peakCell = cell;
-      }
+  let maxCell: PlacedCell | null = null;
+  for (const cell of grid.cells) {
+    if (cell.value !== null && (maxCell === null || cell.value > (maxCell.value as number))) {
+      maxCell = cell;
     }
-  } else if (typeof highlight === "function") {
-    peakCell = grid.cells.find((cell) => cell.index >= 0 && highlight(cell.datum)) ?? null;
   }
+  const peakCell =
+    highlight === "max"
+      ? maxCell
+      : typeof highlight === "function"
+        ? (grid.cells.find((cell) => cell.index >= 0 && highlight(cell.datum)) ?? null)
+        : null;
+  // With the ring off the sentence still names the largest value, not "no values" (#695).
+  const named = highlight === "none" ? maxCell : peakCell;
 
   // A hatched swatch is the legend's half of decision 3: the key has to show
   // the second channel, or it describes a chart nobody is looking at.
@@ -618,10 +651,7 @@ function buildHeatmapScale(
     negativeInk,
     swatches,
     peakId: peakCell?.id ?? null,
-    peak:
-      peakCell && peakCell.value !== null
-        ? { x: peakCell.x, y: peakCell.y, value: peakCell.value }
-        : null,
+    peak: named && named.value !== null ? { x: named.x, y: named.y, value: named.value } : null,
     zeroCount,
     missingCount,
   };
@@ -1395,16 +1425,29 @@ const HeatmapChartShell = forwardRef<HTMLDivElement, HeatmapChartShellProps>(
       [marginProp, variant],
     );
 
+    // #695: in a `ChartMultiples` panel the rows, the columns and (shared y) the ramp are the
+    // grid's, so the same cell sits at the same place and an equal value has an equal shade.
+    const facet = useChartFacetScope();
+    const panelRows = facet?.panelRows;
+    const rampExtent = facet?.colorExtent;
+    const columnOrder = useMemo(
+      () => xOrder ?? (panelRows ? mergeLabelOrder(panelRows, xDataKey ?? "") : undefined),
+      [panelRows, xDataKey, xOrder],
+    );
+    const rowOrder = useMemo(
+      () => yOrder ?? (panelRows ? mergeLabelOrder(panelRows, yDataKey ?? "") : undefined),
+      [panelRows, yDataKey, yOrder],
+    );
     const grid = useMemo(() => {
       if (data.length === 0) return EMPTY_GRID;
       return variant === "calendar"
         ? buildCalendarGrid(data, xDataKey ?? "", valueKey)
-        : buildMatrixGrid(data, xDataKey ?? "", yDataKey ?? "", valueKey, xOrder, yOrder);
-    }, [data, valueKey, variant, xDataKey, xOrder, yDataKey, yOrder]);
+        : buildMatrixGrid(data, xDataKey ?? "", yDataKey ?? "", valueKey, columnOrder, rowOrder);
+    }, [columnOrder, data, rowOrder, valueKey, variant, xDataKey, yDataKey]);
 
     const scale = useMemo(
-      () => buildHeatmapScale(grid, palette, steps, resolvedShowValues, highlight),
-      [grid, highlight, palette, resolvedShowValues, steps],
+      () => buildHeatmapScale(grid, palette, steps, resolvedShowValues, highlight, rampExtent),
+      [grid, highlight, palette, rampExtent, resolvedShowValues, steps],
     );
 
     // Category scrolling — RM-141: a COLUMN window. `"auto"` shows as many
@@ -1460,6 +1503,7 @@ const HeatmapChartShell = forwardRef<HTMLDivElement, HeatmapChartShellProps>(
               steps,
               resolvedShowValues,
               highlight,
+              rampExtent,
             )
           : scale,
       [
@@ -1468,6 +1512,7 @@ const HeatmapChartShell = forwardRef<HTMLDivElement, HeatmapChartShellProps>(
         grid,
         highlight,
         palette,
+        rampExtent,
         resolvedShowValues,
         scale,
         steps,
@@ -1521,9 +1566,10 @@ const HeatmapChartShell = forwardRef<HTMLDivElement, HeatmapChartShellProps>(
       [tChart, formatValue, grid.columns, grid.rows, scale.missingCount, scale.peak, variant],
     );
 
+    // A panel's title is its name, so without this the grid would never say what it holds.
     const accessibleDescription = useDescriptionWithNote(
       accessibleLabel ?? summary,
-      accessibleDescriptionProp,
+      accessibleDescriptionProp ?? (facet && accessibleLabel ? summary : undefined),
     );
     const {
       role,

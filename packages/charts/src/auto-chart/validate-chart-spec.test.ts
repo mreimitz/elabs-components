@@ -1119,11 +1119,30 @@ describe("facet (#482)", () => {
     ).toEqual([]);
   });
 
-  it.each(["scatter", "radar", "funnel"])("reports a facet that a %s ignores", (type) => {
+  it.each(["radar", "funnel", "waterfall"])("reports a facet that a %s ignores", (type) => {
     expect(found({ type, facet: { by: "region" } })).toContainEqual([
       "facet",
       "not-applicable",
       "warning",
+    ]);
+  });
+
+  it("takes a facet on a scatter and a heatmap, and reports what they cannot do with it", () => {
+    const facet = { by: "region", scales: { x: "independent" }, baseline: { key: "West" } };
+    expect(found({ type: "scatter", facet: { by: "region" } })).toEqual([]);
+    expect(found({ type: "scatter", facet }).map(([path]) => path)).toEqual(["facet.baseline"]);
+    const heat = {
+      type: "heatmap",
+      x: "hour",
+      series: ["visits"],
+      data: ["West", "East"].flatMap((region) =>
+        ["Mon", "Tue"].map((day, i) => ({ region, day, hour: `0${i}`, visits: i })),
+      ),
+    };
+    expect(found({ ...heat, facet: { by: "region" } })).toEqual([]);
+    expect(found({ ...heat, facet }).map(([path]) => path)).toEqual([
+      "facet.baseline",
+      "facet.scales.x",
     ]);
   });
 
