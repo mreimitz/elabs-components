@@ -889,8 +889,8 @@ export interface ChartSpec {
 
   // Facet — RM-120
   /**
-   * Small multiples for `line`/`area`/`bar`/`pie`/`dumbbell`: one panel per `by` column
-   * value, or per series with `{ series: true }` — see {@link FacetSpec}.
+   * Small multiples for `line`/`area`/`bar`/`pie`/`dumbbell`/`scatter`/`heatmap`: one panel
+   * per `by` column value, or per series with `{ series: true }` — see {@link FacetSpec}.
    *
    * WHEN TO USE. The moment a line chart turns into spaghetti — from about
    * six series up, `AutoChart` logs a hint saying so. Keep `scales.y:
@@ -1165,9 +1165,12 @@ export interface AxisSpec {
 // Facet — RM-120
 /**
  * Small multiples (RM-120) — the serialisable subset of `ChartMultiples`,
- * honoured by `line`, `area`, `bar`, `pie` and `dumbbell` specs (ignored elsewhere; a
- * dumbbell splits by a column only, since a panel needs both its measures). The
- * value-domain pin is the existing `axes.y.domain`.
+ * honoured by `line`, `area`, `bar`, `pie`, `dumbbell`, `scatter` and `heatmap` specs
+ * (ignored elsewhere; a dumbbell splits by a column only, since a panel needs both its
+ * measures). The value-domain pin is the existing `axes.y.domain`.
+ *
+ * A scatter's `colorBy`, `size` and `shapeBy` and a heatmap's rows and columns are always
+ * read over the whole grid, so the same value looks the same in every panel.
  *
  * Presets:
  * - **Split bars** — one panel per measure: `{ type: "bar", orientation:
@@ -1179,8 +1182,15 @@ export interface FacetSpec {
   by: string | { series: true };
   /** Panels per row, per breakpoint. Default `{ base: "auto", narrow: 1 }`. */
   columns?: Responsive<number | "auto">;
-  /** `y: "shared"` (default) or `"independent"`; `rangeRounding` aligns independent gridlines. */
-  scales?: { y?: "shared" | "independent"; rangeRounding?: boolean };
+  /**
+   * `x` and `y`: `"shared"` (default) or `"independent"`; `rangeRounding` aligns independent
+   * gridlines. A heatmap's `y` is its colour ramp, and its columns always line up.
+   */
+  scales?: {
+    x?: "shared" | "independent";
+    y?: "shared" | "independent";
+    rangeRounding?: boolean;
+  };
   /** Panel order: `"start" | "end" | "delta" | "deltaPercent" | "range" | "title" | "data"`. */
   sort?: FacetSort;
   /** A muted series behind every panel: a panel `key` (removed from the grid) or a row `series` key. */

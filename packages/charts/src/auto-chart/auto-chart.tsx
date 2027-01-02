@@ -53,7 +53,7 @@ import type {
 import { sourceRowOf, withSourceRow } from "../charts/source-row";
 import type { ChartSelectionIntentHandler } from "../charts/selection/types"; // Selection chrome — RM-145
 import { chartCssVars, resolvePalette } from "../charts/chart-context";
-import { useChartValueFormatter } from "../charts/chart-formatters";
+import { useChartValueFormatter, useColorByBoundaryFormat } from "../charts/chart-formatters";
 import { isDateOnly, parseDateValue } from "../charts/chart-x-value-utils";
 
 import {
@@ -126,6 +126,9 @@ import type {
   ContainerLegendProp,
 } from "../charts/legend/use-container-legend";
 import { SharedLegendHoverProvider } from "../charts/legend/legend-hover";
+import { HeatmapFacetLegend } from "../charts/heatmap/heatmap-facet-legend";
+import { resolveColorBy } from "../charts/scatter-encodings";
+import { splitFacetRows } from "../multiples/facet-layout";
 import type { XAxisProps } from "../charts/x-axis";
 import { useChartConfig } from "../charts/chart-config-context";
 import { FILL_BETWEEN_OPACITY } from "../charts/chart-opacity";
@@ -200,7 +203,12 @@ import type { NavigatorWindow } from "../charts/navigator/types";
 import { NavigatorViewProvider } from "../charts/navigator/navigator-view";
 import { describeViewRange, VIEW_TYPES } from "./chart-spec-view";
 import { type ChartSpecViewState, useChartSpecView } from "./use-chart-spec-view";
-import { drawablePanelKeys, facetTitleFigure, isFacetApplied } from "./chart-spec-facet";
+import {
+  drawablePanelKeys,
+  facetBaselineOf,
+  facetTitleFigure,
+  isFacetApplied,
+} from "./chart-spec-facet";
 import { FacetPanelTitle } from "../multiples/facet-panel-title";
 import { fillTargetsBySeries, resolveSpecFills, type SpecFill } from "./chart-spec-fill";
 import {
@@ -449,7 +457,7 @@ function usesLegendEngine(type: ChartType): boolean {
 
 /** What a legend row needs of a series (or of a pie slice). */
 type AutoLegendItem = Pick<NormalizedSeries, "key" | "label" | "color"> &
-  Partial<Pick<NormalizedSeries, "fillStyle" | "dashFromIndex">> & {
+  Partial<Pick<NormalizedSeries, "fillStyle" | "dashFromIndex" | "isNegative">> & {
     /** A hollow swatch, like the start marker of a dumbbell. */
     isHollow?: boolean;
   };
@@ -542,6 +550,23 @@ function dumbbellLegendItems(spec: ChartSpec, series: NormalizedSeries[]): AutoL
     color: chartCssVars.foreground,
     isHollow: i === 0,
   }));
+}
+
+/**
+ * The colours of a faceted scatter's `colorBy`, as `ScatterChart` keys them for itself: read
+ * over the rows of every panel, in panel order, as the points are. Empty without one.
+ */
+function facetColorByItems(
+  spec: ChartSpec,
+  formatBoundary: (value: number) => string,
+): AutoLegendItem[] {
+  if (!spec.colorBy || !spec.facet) return [];
+  const { by } = spec.facet;
+  const rows =
+    typeof by === "string" ? splitFacetRows(spec.data, by).flatMap((g) => g.rows) : spec.data;
+  return resolveColorBy(rows, spec.colorBy, { formatBoundary }).legend.map(
+    ({ label, color }, i) => ({ key: `${label}-${i}`, label, color: color ?? "var(--chart-1)" }),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -1278,6 +1303,7 @@ function renderChart(
               key={s.key}
               colorBy={spec.colorBy}
               dataKey={s.key}
+              dimmed={s.highlight?.dimmed}
               name={s.label}
               fill={s.color}
               // #675: no ring, so a small diamond does not read as a round dot.
@@ -1421,7 +1447,7 @@ function renderChart(
     case "heatmap":
     case "calendar": {
       const valueKey = series[0]?.key ?? "";
-      const yKey = secondCategoricalField(spec) ?? "";
+      const yKey = links.heatmapPanel?.rowKey ?? secondCategoricalField(spec) ?? "";
       return (
         // The heatmap draws its cells into its own plot box, so a plot height
         // resizes the cells rather than clipping them.
@@ -1439,6 +1465,7 @@ function renderChart(
           xOrder={spec.xOrder}
           yOrder={spec.yOrder}
           labels={spec.labels?.values?.placement === "all" ? true : undefined}
+          legend={links.heatmapPanel?.legend}
           {...heatmapHighlightProps(series[0]?.highlight)}
           valueFormat={spec.valueFormat}
           accessibleLabel={spec.title}
@@ -2018,6 +2045,11 @@ type AutoChartLinkProps = Pick<
 > & {
   /** View — #678: the stored window, for the containers that have one. */
   view?: ChartSpecViewState["windowProps"];
+  /**
+   * A heatmap panel of a facet — #695: the row column found in the whole data (one panel may
+   * hold a single row), and whether the panel keys its own ramp.
+   */
+  heatmapPanel?: { rowKey: string | null; legend: boolean };
 };
 
 /**
@@ -2261,6 +2293,7 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
   // Resolved here, above every early return, because it is a hook. `renderChart`
   // is a plain function and receives the result.
   const yFormat = useChartValueFormatter(spec.valueFormat, spec.currency);
+  const formatBoundary = useColorByBoundaryFormat();
   // Memoised above every early return (rules of hooks) so a re-render that
   // doesn't change `spec.series`/`spec.data`/`spec.x` (e.g. a `height` or
   // `className` change from the caller) doesn't re-walk + re-allocate either —
@@ -2522,17 +2555,20 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
   // does not repeat those names in a legend below it, unless the spec asks.
   // A candlestick is coloured by direction (rising / falling), so a key of its
   // open/high/low/close columns names colours the plot never draws: opt-in only.
+  const colorByItems =
+    type === "scatter" && isFacetApplied(spec.facet, type)
+      ? facetColorByItems(spec, formatBoundary)
+      : [];
   const showLegend =
     spec.legend ??
     (type !== "candlestick" &&
-      legendItems.length > 1 &&
+      Math.max(legendItems.length, colorByItems.length) > 1 &&
       !everySeriesEndLabelled(spec, type, series));
 
   // Facet + legend engine (RM-118 × RM-120, orchestrator ruling): a faceted
-  // spec of a type this wave's legend engine covers — today that intersection
-  // is `FACETED_CHART_TYPES ∩ LEGEND_ENGINE_TYPES` = line/area/bar/pie, the
-  // only faceted types (`renderFacetedChart` is only ever reached for those
-  // four) — whose legend is shown gets ONE shared `ChartLegend` above the
+  // spec of a type this wave's legend engine covers — every faceted type but
+  // heatmap, which keys a ramp instead (#695, `FacetedAutoChart`) — whose
+  // legend is shown gets ONE shared `ChartLegend` above the
   // whole grid, never one per panel. This generic `LEGEND_ENGINE_TYPES.has(type)`
   // check is what restored the wave-2-merge regression for line/area (before
   // that merge, `AutoLegend` rendered this same single shared legend; the
@@ -2566,7 +2602,12 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
         // F09: one legend spans every panel, so no single number is each
         // entry's own yet. NaN is `ChartLegend`'s "no value": with
         // `legend: { values: true }` the column stays blank, never a false 0.
-        items: (type === "dumbbell" ? dumbbellLegendItems(spec, series) : legendItems).map((s) => ({
+        items: (type === "dumbbell"
+          ? dumbbellLegendItems(spec, series)
+          : colorByItems.length > 0
+            ? colorByItems
+            : legendItems
+        ).map((s) => ({
           key: s.key,
           label: s.label,
           color: s.color,
@@ -2578,15 +2619,17 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
             ? { marker: "dashed" as const }
             : {}),
           ...(type === "dumbbell" && s.isHollow ? { marker: "hollow" as const } : {}),
+          ...(type === "scatter" && s.isNegative ? { shape: "diamond" as const } : {}),
         })),
         showValue: legendConfig?.values === true,
         title: legendConfig?.title as string | undefined,
         "aria-label": t("charts.legend.label"),
         interactive:
           // A dumbbell legend keys the two ends of every row, so there is no mark to single out.
-          type === "dumbbell"
+          // Nor does a colour of `colorBy` name a series.
+          type === "dumbbell" || colorByItems.length > 0
             ? "none"
-            : type === "pie" && legendConfig?.interactive === "toggle"
+            : (type === "pie" || type === "scatter") && legendConfig?.interactive === "toggle"
               ? "hover"
               : (legendConfig?.interactive ?? "hover"),
       }
@@ -2911,7 +2954,7 @@ function highlightedPanelTitles(
 ): string[] {
   if (!isFacetApplied(spec.facet, type)) return [];
   const keys = series.map((s) => s.key);
-  const drawn = new Set(drawablePanelKeys(spec.facet, keys, spec.data));
+  const drawn = new Set(drawablePanelKeys(spec.facet, type, keys, spec.data));
   const wanted = [...(pick(spec.highlight?.panels, drawn) ?? [])];
   return typeof spec.facet.by === "string"
     ? wanted
@@ -2967,7 +3010,7 @@ function ViewStatus({
 // ChartMultiples — RM-120
 /**
  * `facetLegend` → the one shared `ChartLegend` `FacetedAutoChart` mounts
- * above the grid for a faceted line/area/bar/pie spec — same show/hide
+ * above the grid of a faceted spec (a heatmap has its ramp key there) — same show/hide
  * decision and object-config shape (`values`/`title`/`interactive`) the
  * non-faceted container legend engine reads, built once from `legendItems`
  * (the spec's full, unfiltered series for line/area/bar; the deduped
@@ -2982,6 +3025,9 @@ interface FacetLegend {
   /** Resolved `interactive` — pie is already capped at `"hover"`. */
   interactive: ContainerLegendInteractive;
 }
+
+/** A highlighted heatmap panel (#695): nothing in it dims, and its peak ring gives way. */
+const NAMED_PANEL_SERIES: SeriesHighlight = { dimmed: false, named: false };
 
 interface FacetedAutoChartProps {
   type: ChartType;
@@ -3002,9 +3048,9 @@ const NO_HIDDEN_KEYS: ReadonlySet<string> = new Set();
  * `ChartSpec.facet` → `ChartMultiples`: one `renderChart` per panel, with the
  * panel's rows and title (its accessible label). `{ series: true }` keeps one
  * series per panel. The spec's `title` stays outside the grid; `facetLegend`
- * set (line/area/bar/pie only — the `FACETED_CHART_TYPES ∩ LEGEND_ENGINE_TYPES`
- * intersection; see `AutoChart`'s `showFacetLegend`) mounts ONE shared
- * `ChartLegend` above the whole grid, never one per panel.
+ * set (see `AutoChart`'s `showFacetLegend`) mounts ONE shared `ChartLegend` above
+ * the whole grid, never one per panel; a heatmap mounts its one ramp key there, unless
+ * `scales.y: "independent"` gives each panel a ramp of its own (#695).
  *
  * #610: that shared legend drives every panel. Hover (or keyboard focus) on
  * an item publishes its key through `SharedLegendHoverProvider`, which each
@@ -3054,7 +3100,16 @@ function FacetedAutoChart({
     effectiveHidden.size === 0 ? series : series.filter((s) => !effectiveHidden.has(s.key));
 
   const bySeries = typeof facet.by !== "string";
-  const data = type === "line" || type === "area" ? timeCoercedData : spec.data;
+  const isTimeScatter = type === "scatter" && spec.xType !== "number";
+  const data = type === "line" || type === "area" || isTimeScatter ? timeCoercedData : spec.data;
+  // #695: a heatmap draws its first series only, so the others must not stretch its ramp.
+  const drawnSeries = type === "heatmap" && !bySeries ? visibleSeries.slice(0, 1) : visibleSeries;
+  const heatmapRowKey = type === "heatmap" ? secondCategoricalField(spec) : null;
+  const sharesRamp = type === "heatmap" && facet.scales?.y !== "independent";
+  const panelLinks: AutoChartLinkProps =
+    type === "heatmap"
+      ? { ...links, heatmapPanel: { rowKey: heatmapRowKey, legend: !sharesRamp } }
+      : links;
   const { showAt, panelTitle: titleSpec } = facet;
   const panelTitle: ChartMultiplesProps["panelTitle"] = titleSpec
     ? (panel, hovered) => (
@@ -3071,12 +3126,12 @@ function FacetedAutoChart({
   );
   const grid = (
     <ChartMultiples
-      baseline={facet.baseline}
+      baseline={facetBaselineOf(facet, type)}
       by={facet.by}
       columns={facet.columns}
       data={data}
       dataKeys={
-        type === "dumbbell" ? dumbbellMeasures(spec, series) : visibleSeries.map((s) => s.key)
+        type === "dumbbell" ? dumbbellMeasures(spec, series) : drawnSeries.map((s) => s.key)
       }
       minPanelWidth={facet.minPanelWidth}
       panelHeight={facet.panelHeight}
@@ -3104,7 +3159,9 @@ function FacetedAutoChart({
         const isContext = highlightedPanels?.has(panel.key) === false;
         const panelSeries = isContext
           ? ownSeries.map((s) => ({ ...s, highlight: CONTEXT_PANEL_SERIES }))
-          : ownSeries;
+          : type === "heatmap" && highlightedPanels
+            ? ownSeries.map((s) => ({ ...s, highlight: s.highlight ?? NAMED_PANEL_SERIES }))
+            : ownSeries;
         const isNamed = highlightedPanels !== null && !isContext;
         const chart = renderChart(
           type,
@@ -3115,7 +3172,7 @@ function FacetedAutoChart({
           undefined,
           yFormat,
           copyValueOnActivate,
-          links,
+          panelLinks,
         );
         return (
           <MarksNote
@@ -3128,12 +3185,44 @@ function FacetedAutoChart({
             type={type}
             window={window}
           >
-            {chart}
+            {/* A heatmap's shade is its value, so a named panel is outlined, never the rest faded. */}
+            {type === "heatmap" && isNamed && ownSeries.every((s) => !s.highlight) ? (
+              <div
+                className="rounded-md outline-1 outline-offset-4 outline-chart-foreground outline-dashed"
+                data-slot="auto-chart-highlighted-panel"
+              >
+                {chart}
+              </div>
+            ) : (
+              chart
+            )}
           </MarksNote>
         );
       }}
     </ChartMultiples>
   );
+  if (sharesRamp) {
+    return (
+      <div className="flex w-full flex-col gap-4" data-slot="auto-chart-facet-legend-root">
+        <HeatmapFacetLegend
+          panels={
+            typeof facet.by === "string"
+              ? splitFacetRows(data, facet.by).map(({ rows }) => ({
+                  rows,
+                  valueKey: drawnSeries[0]?.key ?? "",
+                }))
+              : drawnSeries.map((s) => ({ rows: data, valueKey: s.key }))
+          }
+          valueFormat={spec.valueFormat}
+          xDataKey={spec.x}
+          xOrder={spec.xOrder}
+          yDataKey={heatmapRowKey ?? ""}
+          yOrder={spec.yOrder}
+        />
+        {grid}
+      </div>
+    );
+  }
   if (!facetLegend) return grid;
   return (
     <div className="flex w-full flex-col gap-4" data-slot="auto-chart-facet-legend-root">
@@ -3200,11 +3289,12 @@ function barRichnessProps(spec: ChartSpec) {
 // Highlight — #679
 /**
  * `highlight` as the props of a heatmap. Its shade is the value, so nothing dims: rows, columns
- * or cells are outlined, and the ring on the largest value gives way.
+ * or cells are outlined, and the ring on the largest value gives way. So it does in a facet
+ * panel next to a highlighted one (#695), which has nothing of its own to outline.
  */
 function heatmapHighlightProps(highlight: NormalizedSeries["highlight"]) {
-  if (!highlight?.grid) return {};
-  const { rows, columns } = highlight.grid;
+  if (!highlight) return {};
+  const { rows, columns } = highlight.grid ?? {};
   return {
     highlight: "none" as const,
     ...(rows ? { rowHighlight: (label: string) => rows.has(label) } : {}),

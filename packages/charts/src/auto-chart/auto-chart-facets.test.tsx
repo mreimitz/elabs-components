@@ -13,7 +13,18 @@ vi.mock("../charts/layout-size", async (importOriginal) => ({
   useLayoutMeasure: () => [() => undefined, MEASURED_BOX],
 }));
 
-import { DumbbellChart, Grid, Line, LineChart, XAxis, YAxis, ChartTooltip } from "../charts";
+import {
+  DumbbellChart,
+  Grid,
+  HeatmapChart,
+  Line,
+  LineChart,
+  Scatter,
+  ScatterChart,
+  XAxis,
+  YAxis,
+  ChartTooltip,
+} from "../charts";
 import { ChartConfigProvider } from "../charts/chart-config-context";
 import { SELECTION_EXCLUDED_OPACITY } from "../charts/chart-opacity";
 import { ChartMultiples, type ChartMultiplesProps } from "../multiples";
@@ -284,5 +295,361 @@ describe("ChartSpec.facet on a dumbbell", () => {
     const root = draw(<AutoChart spec={spec({ facet: { by: { series: true } } })} />);
     expect(root.querySelector('[data-slot="chart-multiples"]')).toBeNull();
     expect(root.querySelectorAll('[data-slot="dumbbell-chart"]')).toHaveLength(1);
+  });
+});
+
+/** The element of one panel. */
+const panelOf = (root: HTMLElement, key: string) => {
+  const panel = root.querySelector<HTMLElement>(`[data-panel-key="${key}"]`);
+  if (!panel) throw new Error(`no panel ${key}`);
+  return panel;
+};
+const describedBy = (panel: HTMLElement) => {
+  const figure = panel.querySelector('[role="figure"]');
+  const id = figure?.getAttribute("aria-describedby");
+  return id ? (panel.querySelector(`[id="${id}"]`)?.textContent ?? "") : "";
+};
+
+describe("ChartSpec.facet on a scatter", () => {
+  // The same point (price 50, sales 20, score 5, margin 8) sits in two very different ranges.
+  const shops = [
+    { region: "North", price: 50, sales: 20, score: 5, margin: 8, kind: "A" },
+    { region: "North", price: 10, sales: 4, score: 1, margin: 2, kind: "B" },
+    { region: "South", price: 400, sales: 90, score: 9, margin: 40, kind: "C" },
+    { region: "South", price: 50, sales: 20, score: 5, margin: 8, kind: "A" },
+  ];
+  const spec = (extra: Partial<ChartSpec> = {}): ChartSpec => ({
+    type: "scatter",
+    data: shops,
+    x: "price",
+    xType: "number",
+    series: ["sales"],
+    size: { key: "margin" },
+    colorBy: { key: "score", scale: "sequential" },
+    facet: { by: "region" },
+    ...extra,
+  });
+  /** What one point looks like: where it is, how big and in which colour. */
+  const point = (root: HTMLElement, panel: string, index: number) =>
+    panelOf(root, panel).querySelector(`[data-slot="scatter-point"][data-index="${index}"]`)
+      ?.innerHTML;
+  const count = (root: HTMLElement, panel: string) =>
+    panelOf(root, panel).querySelectorAll('[data-slot="scatter-point"]').length;
+
+  it("draws the panels like ChartMultiples", () => {
+    const auto = draw(<AutoChart spec={spec()} />);
+    expect(panels(auto)).toEqual(["North", "South"]);
+    const drawn = grid(auto);
+    cleanup();
+    const hand = draw(
+      <ChartMultiples by="region" data={shops} dataKeys={["sales"]} xDataKey="price">
+        {(panel) => (
+          <ScatterChart
+            accessibleLabel={panel.title}
+            data={panel.data}
+            xDataKey="price"
+            xScale="linear"
+          >
+            <Grid horizontal />
+            <Scatter
+              colorBy={{ key: "score", scale: "sequential" }}
+              dataKey="sales"
+              fill="var(--chart-1)"
+              sizeKey="margin"
+            />
+            <XAxis />
+            <YAxis formatValue={String} />
+            <ChartTooltip />
+          </ScatterChart>
+        )}
+      </ChartMultiples>,
+    );
+    expect(drawn).toBe(grid(hand));
+  });
+
+  it("gives the same point the same place, size and colour in every panel", () => {
+    const root = draw(<AutoChart spec={spec()} />);
+    expect(point(root, "North", 0)).toBeTruthy();
+    expect(point(root, "North", 0)).toBe(point(root, "South", 1));
+    expect(point(root, "South", 0)).not.toBe(point(root, "South", 1));
+  });
+
+  it.each(["x", "y"] as const)("lets each panel fit its own %s, colour and size kept", (axis) => {
+    const root = draw(
+      <AutoChart spec={spec({ facet: { by: "region", scales: { [axis]: "independent" } } })} />,
+    );
+    const marks = (panel: string, index: number) => {
+      const circles = [
+        ...panelOf(root, panel).querySelectorAll(
+          `[data-slot="scatter-point"][data-index="${index}"] circle`,
+        ),
+      ];
+      const read = (name: string) => circles.map((c) => c.getAttribute(name)).join();
+      return { x: read("cx"), y: read("cy"), look: [read("r"), read("fill"), read("stroke")] };
+    };
+    const [north, south] = [marks("North", 0), marks("South", 1)];
+    expect(north.look).toEqual(south.look);
+    expect(north[axis]).not.toBe(south[axis]);
+    const other = axis === "x" ? "y" : "x";
+    expect(north[other]).toBe(south[other]);
+  });
+
+  it("keys the colours once, above the grid", () => {
+    const root = draw(<AutoChart spec={spec({ colorBy: { key: "kind" } })} />);
+    const legends = root.querySelectorAll('[data-slot="chart-legend"]');
+    expect(legends).toHaveLength(1);
+    expect(legends[0]?.textContent).toBe("ABC");
+    expect(legends[0]?.closest('[data-slot="chart-multiples"]')).toBeNull();
+  });
+
+  it("keeps every colour when a panel is hidden at this width", () => {
+    const facet: FacetSpec = { by: "region", showAt: { South: { base: true, narrow: false } } };
+    const wide = draw(<AutoChart spec={spec({ facet })} />);
+    const before = panelOf(wide, "North").querySelector(
+      '[data-slot="scatter-point"][data-index="0"] circle',
+    );
+    const look = (el: Element | null) => [el?.getAttribute("r"), el?.getAttribute("fill")];
+    const expected = look(before);
+    cleanup();
+    const narrow = draw(<AutoChart spec={spec({ facet })} />, "narrow");
+    expect(panels(narrow)).toEqual(["North"]);
+    expect(
+      look(narrow.querySelector('[data-slot="scatter-point"][data-index="0"] circle')),
+    ).toEqual(expected);
+  });
+
+  it("draws panels with one point, with only missing values and with negative ones", () => {
+    const data = [
+      { region: "One", price: 50, sales: 20 },
+      { region: "None", price: 20, sales: null },
+      { region: "None", price: null, sales: null },
+      { region: "Loss", price: 50, sales: 20 },
+      { region: "Loss", price: 90, sales: -30 },
+    ];
+    const root = draw(<AutoChart spec={spec({ data, size: undefined, colorBy: undefined })} />);
+    expect(panels(root)).toEqual(["One", "None", "Loss"]);
+    expect(point(root, "One", 0)).toBe(point(root, "Loss", 0));
+    expect(root.innerHTML).not.toMatch(/NaN|Infinity/);
+  });
+
+  it("holds the grid's ranges in a panel without rows", () => {
+    const rows = (region: string) => shops.filter((row) => row.region === region);
+    const root = draw(
+      <ChartMultiples
+        dataKeys={["sales"]}
+        panels={[
+          { key: "North", data: rows("North") },
+          { key: "Empty", data: [] },
+        ]}
+        xDataKey="price"
+      >
+        {(panel) => (
+          <ScatterChart accessibleLabel={panel.title} data={panel.data} xDataKey="price">
+            <Scatter dataKey="sales" />
+            <XAxis />
+          </ScatterChart>
+        )}
+      </ChartMultiples>,
+    );
+    expect(count(root, "North")).toBe(2);
+    expect(count(root, "Empty")).toBe(0);
+    expect(root.innerHTML).not.toMatch(/NaN|Infinity/);
+  });
+
+  it("shares a log scale on both axes", () => {
+    const log = { scale: "log" } as const;
+    const root = draw(<AutoChart spec={spec({ axes: { x: log, y: log } })} />);
+    expect(point(root, "North", 0)).toBe(point(root, "South", 1));
+    const logged = point(root, "North", 0);
+    cleanup();
+    expect(logged).not.toBe(point(draw(<AutoChart spec={spec()} />), "North", 0));
+  });
+
+  it("shares a time axis read from ISO dates", () => {
+    const data = [
+      { region: "North", day: "2024-01-01", sales: 3 },
+      { region: "North", day: "2024-02-01", sales: 9 },
+      { region: "South", day: "2024-02-01", sales: 9 },
+      { region: "South", day: "2024-06-01", sales: 5 },
+    ];
+    const root = draw(
+      <AutoChart
+        spec={spec({ data, x: "day", xType: "time", size: undefined, colorBy: undefined })}
+      />,
+    );
+    expect(point(root, "North", 1)).toBeTruthy();
+    expect(point(root, "North", 1)).toBe(point(root, "South", 0));
+  });
+
+  it("describes each panel's own data and names a highlighted panel", () => {
+    const root = draw(<AutoChart spec={spec({ highlight: { panels: ["South"] } })} />);
+    const [north, south] = [panelOf(root, "North"), panelOf(root, "South")];
+    expect(describedBy(north)).toContain("20");
+    expect(describedBy(north)).not.toContain("90");
+    expect(describedBy(south)).toContain("90");
+    expect(describedBy(south)).toMatch(/South/);
+    expect(describedBy(north)).not.toMatch(/South|North/);
+    const faded = `g[opacity="${SELECTION_EXCLUDED_OPACITY}"] [data-slot="scatter-point"]`;
+    expect(north.querySelectorAll(faded)).toHaveLength(2);
+    expect(south.querySelectorAll(faded)).toHaveLength(0);
+  });
+});
+
+describe("ChartSpec.facet on a heatmap", () => {
+  const visits = [
+    { site: "Shop", day: "Mon", hour: "09", count: 10 },
+    { site: "Shop", day: "Mon", hour: "10", count: 20 },
+    { site: "Shop", day: "Wed", hour: "09", count: 30 },
+    // Blog has a Tuesday and a noon that Shop lacks, and lacks Shop's ten o'clock.
+    { site: "Blog", day: "Mon", hour: "09", count: 10 },
+    { site: "Blog", day: "Tue", hour: "12", count: 90 },
+    { site: "Blog", day: "Wed", hour: "09", count: null },
+  ];
+  const spec = (extra: Partial<ChartSpec> = {}): ChartSpec => ({
+    type: "heatmap",
+    data: visits,
+    x: "hour",
+    series: ["count"],
+    facet: { by: "site" },
+    ...extra,
+  });
+  const cells = (root: HTMLElement, panel: string) =>
+    [...panelOf(root, panel).querySelectorAll('[data-slot="heatmap-cell"]')].map(
+      (el) => el.innerHTML,
+    );
+  const axis = (root: HTMLElement, panel: string) =>
+    [...panelOf(root, panel).querySelectorAll('[data-slot="heatmap-axes"] text')].map(
+      (el) => el.textContent,
+    );
+  const legends = (root: HTMLElement) => root.querySelectorAll('[data-slot="heatmap-legend"]');
+
+  it("draws the panels like ChartMultiples", () => {
+    const auto = draw(<AutoChart spec={spec()} />);
+    expect(panels(auto)).toEqual(["Shop", "Blog"]);
+    const drawn = grid(auto);
+    cleanup();
+    const hand = draw(
+      <ChartMultiples by="site" data={visits} dataKeys={["count"]} xDataKey="hour">
+        {(panel) => (
+          <HeatmapChart
+            accessibleLabel={panel.title}
+            copyValueOnActivate
+            data={panel.data}
+            legend={false}
+            valueKey="count"
+            xDataKey="hour"
+            yDataKey="day"
+          />
+        )}
+      </ChartMultiples>,
+    );
+    expect(drawn).toBe(grid(hand));
+  });
+
+  it("gives an equal value the same place and shade, under one legend", () => {
+    const root = draw(<AutoChart spec={spec()} />);
+    expect(cells(root, "Shop")[0]).toContain("var(--chart-");
+    // Monday 09 is 10 in both, the lowest of one panel's range and of the other's.
+    expect(cells(root, "Shop")[0]).toBe(cells(root, "Blog")[0]);
+    expect(legends(root)).toHaveLength(1);
+    expect(legends(root)[0]?.closest('[data-slot="chart-multiples"]')).toBeNull();
+    expect(legends(root)[0]?.textContent).toMatch(/10.*90/);
+    // Shop's own peak (30) is a pale step next to Blog's 90, not the darkest one.
+    const fill = (panel: string, id: string) =>
+      panelOf(root, panel)
+        .querySelector(`[data-heatmap-cell="${id}"] rect:nth-of-type(2)`)
+        ?.getAttribute("fill");
+    expect(fill("Shop", "0:2")).toBeTruthy();
+    expect(fill("Shop", "0:2")).not.toBe(fill("Blog", "2:1"));
+  });
+
+  it("keeps one order of rows and columns when a panel misses one", () => {
+    const root = draw(<AutoChart spec={spec()} />);
+    expect(axis(root, "Shop")).toEqual(["Mon", "Tue", "Wed", "09", "10", "12"]);
+    expect(axis(root, "Blog")).toEqual(axis(root, "Shop"));
+    expect(cells(root, "Shop")).toHaveLength(9);
+  });
+
+  it("finds the rows of a panel that holds a single one", () => {
+    const data = [...visits, { site: "Docs", day: "Tue", hour: "10", count: 40 }];
+    const root = draw(<AutoChart spec={spec({ data })} />);
+    expect(axis(root, "Docs")).toEqual(axis(root, "Shop"));
+  });
+
+  it("follows xOrder and yOrder in every panel", () => {
+    const root = draw(
+      <AutoChart spec={spec({ xOrder: ["12", "09"], yOrder: ["Wed", "Mon", "Tue"] })} />,
+    );
+    for (const panel of ["Shop", "Blog"]) {
+      expect(axis(root, panel)).toEqual(["Wed", "Mon", "Tue", "12", "09"]);
+    }
+  });
+
+  it("gives each panel its own ramp and key with independent values", () => {
+    const root = draw(
+      <AutoChart spec={spec({ facet: { by: "site", scales: { y: "independent" } } })} />,
+    );
+    expect(legends(root)).toHaveLength(2);
+    expect(legends(panelOf(root, "Shop"))[0]?.textContent).toMatch(/10.*30/);
+    expect(legends(panelOf(root, "Blog"))[0]?.textContent).toMatch(/10.*90/);
+  });
+
+  it("draws a panel with only missing values", () => {
+    const data = [...visits, { site: "Docs", day: "Mon", hour: "09", count: null }];
+    const root = draw(<AutoChart spec={spec({ data })} />);
+    expect(
+      panelOf(root, "Docs").querySelectorAll('[data-slot="heatmap-missing-mark"]'),
+    ).toHaveLength(9);
+    expect(root.querySelectorAll('[data-slot="heatmap-legend-missing"]')).toHaveLength(1);
+  });
+
+  it("shares a diverging ramp around zero", () => {
+    const change = [
+      { site: "Shop", day: "Mon", hour: "09", count: -5 },
+      { site: "Shop", day: "Tue", hour: "09", count: 5 },
+      { site: "Blog", day: "Mon", hour: "09", count: -5 },
+      { site: "Blog", day: "Tue", hour: "09", count: 80 },
+    ];
+    const root = draw(
+      <ChartMultiples by="site" data={change} dataKeys={["count"]} xDataKey="hour">
+        {(panel) => (
+          <HeatmapChart
+            accessibleLabel={panel.title}
+            data={panel.data}
+            highlight="none"
+            palette="diverging"
+            valueKey="count"
+            xDataKey="hour"
+            yDataKey="day"
+          />
+        )}
+      </ChartMultiples>,
+    );
+    expect(cells(root, "Shop")[0]).toBe(cells(root, "Blog")[0]);
+    for (const key of legends(root)) expect(key.textContent).toMatch(/80.*80/);
+  });
+
+  it("describes each panel's own data", () => {
+    const root = draw(<AutoChart spec={spec()} />);
+    expect(describedBy(panelOf(root, "Shop"))).toMatch(/peak 30 at Wed 09/);
+    expect(describedBy(panelOf(root, "Blog"))).toMatch(/peak 90 at Tue 12/);
+  });
+
+  it("outlines a highlighted panel and fades no shade", () => {
+    const plain = cells(draw(<AutoChart spec={spec()} />), "Shop")[0];
+    cleanup();
+    const root = draw(<AutoChart spec={spec({ highlight: { panels: ["Blog"] } })} />);
+    const outline = '[data-slot="auto-chart-highlighted-panel"]';
+    expect(panelOf(root, "Blog").querySelector(outline)).toBeTruthy();
+    expect(panelOf(root, "Shop").querySelector(outline)).toBeNull();
+    expect(cells(root, "Shop")[0]).toBe(plain);
+    expect(describedBy(panelOf(root, "Blog"))).toMatch(/peak 90.*Blog/);
+    expect(describedBy(panelOf(root, "Shop"))).not.toMatch(/Blog/);
+  });
+
+  it("outlines a highlighted row in every panel", () => {
+    const root = draw(<AutoChart spec={spec({ highlight: { rows: ["Tue"] } })} />);
+    expect(root.querySelectorAll('[data-row-highlight="Tue"]')).toHaveLength(2);
+    expect(describedBy(panelOf(root, "Shop"))).toMatch(/peak 30.*Tue/);
   });
 });
