@@ -83,71 +83,76 @@ const CASES = [
 const nextPicture = () =>
   new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
 
-/** Sets the width in turn and collects what is wrong at each, once everything has settled. */
+/** Sets the width in turn and checks each one. A fault has to last to fail: see `waitFor` below. */
 async function checkWidths(root: ParentNode, setWidth: (width: number) => void) {
   await expect(root.querySelectorAll("[data-case]")).toHaveLength(CASES.length);
   await expect(root.querySelector("[data-slot=a2ui-surface-error]")).toBeNull();
   const ratios = new Map<Element, number>();
   for (const width of Object.values(SITE_WIDTHS)) {
     setWidth(width);
-    // The media queries of a frame are read again with its next picture.
+    // The media and container queries are read again with the next picture.
     await nextPicture();
     // A chart measures itself, and draws anew after the box has changed.
-    await waitFor(
-      () => {
-        for (const chart of root.querySelectorAll("[data-a2ui-type=AutoChart]"))
-          expect(chart.querySelector("svg")).not.toBeNull();
-        expect(sidewaysScroll(root), `at ${width} px`).toEqual([]);
-      },
-      { timeout: 10_000 },
-    );
-
-    const phone = width <= SITE_WIDTHS.phone;
-    const columns = (selector: string) =>
-      [...root.querySelectorAll(selector)].map(
-        (el) => getComputedStyle(el).gridTemplateColumns.split(" ").length,
-      );
-    for (const selector of [
-      "[data-a2ui-type=Grid]",
-      "[data-a2ui-type=FeatureGrid]",
-      "[data-a2ui-type=StatsBand]",
-      "[data-slot=site-footer-columns]",
-      "[data-a2ui-type=Hero] > div",
-    ]) {
-      const counts = columns(selector);
-      await expect(counts.length, selector).toBeGreaterThan(0);
-      if (phone) await expect(Math.max(...counts), `${selector} at ${width} px`).toBe(1);
-      if (width === SITE_WIDTHS.desktop)
-        await expect(Math.max(...counts), `${selector} at ${width} px`).toBeGreaterThan(1);
-    }
-    for (const media of root.querySelectorAll("[data-a2ui-type=Hero] > div > div + div")) {
-      const text = media.previousElementSibling!.getBoundingClientRect();
-      const { top } = media.getBoundingClientRect();
-      if (phone) await expect(top, `Hero at ${width} px`).toBeGreaterThanOrEqual(text.bottom);
-      if (width === SITE_WIDTHS.desktop) await expect(top).toBeLessThan(text.bottom);
-    }
-    for (const nav of root.querySelectorAll("[data-slot=site-nav]")) {
-      if (!nav.querySelector("[data-slot=site-nav-list]")) continue;
-      const shown = (slot: string) => {
-        const part = nav.querySelector(`[data-slot=${slot}]`);
-        return part !== null && getComputedStyle(part).display !== "none";
-      };
-      const where = () =>
-        `${nav.closest<HTMLElement>("[data-case]")?.dataset.case} at ${width} px, the navigation is ${nav.getBoundingClientRect().width} px`;
-      await waitFor(() => {
-        expect(shown("site-nav-menu"), `menu of ${where()}`).toBe(width < 768);
-        expect(shown("site-nav-list"), `links of ${where()}`).toBe(width >= 768);
-      });
-    }
-    for (const image of root.querySelectorAll("[data-slot=site-image]")) {
-      const box = image.getBoundingClientRect();
-      await expect(box.width).toBeGreaterThan(0);
-      const ratio = box.width / box.height;
-      await expect(ratio, `image at ${width} px`).toBeCloseTo(ratios.get(image) ?? ratio, 1);
-      ratios.set(image, ratio);
-    }
+    await waitFor(() => checkWidth(root, width, ratios), { timeout: 10_000 });
+    for (const image of root.querySelectorAll("[data-slot=site-image]"))
+      ratios.set(image, ratioOf(image));
   }
   setWidth(SITE_WIDTHS.phone);
+}
+
+const ratioOf = (el: Element) => {
+  const { width, height } = el.getBoundingClientRect();
+  return width / height;
+};
+
+function checkWidth(root: ParentNode, width: number, ratios: Map<Element, number>) {
+  const phone = width <= SITE_WIDTHS.phone;
+  const desktop = width === SITE_WIDTHS.desktop;
+  /** What a failure is about: the case, the width and the size of the element. */
+  const at = (el: Element) => {
+    const box = el.getBoundingClientRect();
+    return `${el.closest<HTMLElement>("[data-case]")?.dataset.case} at ${width} px (${box.width} x ${box.height})`;
+  };
+
+  for (const chart of root.querySelectorAll("[data-a2ui-type=AutoChart]"))
+    expect(chart.querySelector("svg"), at(chart)).not.toBeNull();
+  expect(sidewaysScroll(root), `at ${width} px`).toEqual([]);
+
+  for (const selector of [
+    "[data-a2ui-type=Grid]",
+    "[data-a2ui-type=FeatureGrid]",
+    "[data-a2ui-type=StatsBand]",
+    "[data-slot=site-footer-columns]",
+    "[data-a2ui-type=Hero] > div",
+  ]) {
+    const counts = [...root.querySelectorAll(selector)].map(
+      (el) => getComputedStyle(el).gridTemplateColumns.split(" ").length,
+    );
+    expect(counts.length, selector).toBeGreaterThan(0);
+    if (phone) expect(Math.max(...counts), `${selector} at ${width} px`).toBe(1);
+    if (desktop) expect(Math.max(...counts), `${selector} at ${width} px`).toBeGreaterThan(1);
+  }
+
+  for (const media of root.querySelectorAll("[data-a2ui-type=Hero] > div > div + div")) {
+    const text = media.previousElementSibling!.getBoundingClientRect();
+    const { top } = media.getBoundingClientRect();
+    if (phone) expect(top, at(media)).toBeGreaterThanOrEqual(text.bottom);
+    if (desktop) expect(top, at(media)).toBeLessThan(text.bottom);
+  }
+
+  for (const nav of root.querySelectorAll("[data-slot=site-nav]")) {
+    if (!nav.querySelector("[data-slot=site-nav-list]")) continue;
+    const shown = (slot: string) =>
+      nav.querySelector(`[data-slot=${slot}]`)?.checkVisibility() ?? false;
+    expect(shown("site-nav-menu"), `menu of ${at(nav)}`).toBe(width < 768);
+    expect(shown("site-nav-list"), `links of ${at(nav)}`).toBe(width >= 768);
+  }
+
+  for (const image of root.querySelectorAll("[data-slot=site-image]")) {
+    expect(image.getBoundingClientRect().width, at(image)).toBeGreaterThan(0);
+    const ratio = ratioOf(image);
+    expect(ratio, `image of ${at(image)}`).toBeCloseTo(ratios.get(image) ?? ratio, 1);
+  }
 }
 
 /** The editor: boxes of each width in a wide window, as for a phone preview. */
