@@ -94,11 +94,13 @@ async function checkWidths(root: ParentNode, setWidth: (width: number) => void) 
     await nextPicture();
     // A chart measures itself, and draws anew after the box has changed.
     await waitFor(() => checkWidth(root, width, ratios), { timeout: 10_000 });
-    for (const image of root.querySelectorAll("[data-slot=site-image]"))
-      ratios.set(image, ratioOf(image));
+    for (const image of root.querySelectorAll(PICTURE)) ratios.set(image, ratioOf(image));
   }
   setWidth(SITE_WIDTHS.phone);
 }
+
+/** The picture, and not the block around it, which a row of a grid stretches. */
+const PICTURE = "[data-slot=site-image] > :first-child";
 
 const ratioOf = (el: Element) => {
   const { width, height } = el.getBoundingClientRect();
@@ -148,7 +150,7 @@ function checkWidth(root: ParentNode, width: number, ratios: Map<Element, number
     expect(shown("site-nav-list"), `links of ${at(nav)}`).toBe(width >= 768);
   }
 
-  for (const image of root.querySelectorAll("[data-slot=site-image]")) {
+  for (const image of root.querySelectorAll(PICTURE)) {
     expect(image.getBoundingClientRect().width, at(image)).toBeGreaterThan(0);
     const ratio = ratioOf(image);
     expect(ratio, `image of ${at(image)}`).toBeCloseTo(ratios.get(image) ?? ratio, 1);
