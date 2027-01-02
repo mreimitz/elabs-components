@@ -152,6 +152,47 @@
       },
       "schema": "#/$defs/AutoChart"
     },
+    "Breadcrumb": {
+      "status": "approved",
+      "phase": "mvp",
+      "source": "@elabs-ai/components-ui",
+      "summary": "The path to this page: a link to each page above it, then the name of this one.",
+      "rendering": "server",
+      "slots": {},
+      "parents": ["Section", "Stack"],
+      "guidance": {
+        "use": "Show where a page sits in a site with more than two levels.",
+        "avoid": [
+          "On the home page or a page directly below it",
+          "The steps a reader took to get here"
+        ],
+        "rules": [
+          "Put it first on the page, in a `Section` with `spacing` \"sm\" and no `title`.",
+          "Use the names the pages have in the navigation."
+        ],
+        "example": {
+          "type": "Breadcrumb",
+          "props": {
+            "items": [
+              {
+                "label": "Home",
+                "to": {
+                  "page": "home"
+                }
+              },
+              {
+                "label": "Guides",
+                "to": {
+                  "page": "guides"
+                }
+              }
+            ],
+            "current": "Late containers"
+          }
+        }
+      },
+      "schema": "#/$defs/Breadcrumb"
+    },
     "Card": {
       "status": "approved",
       "phase": "mvp",
@@ -1044,6 +1085,40 @@
         }
       },
       "schema": "#/$defs/StatsBand"
+    },
+    "TableOfContents": {
+      "status": "approved",
+      "phase": "mvp",
+      "source": "@elabs-ai/components-ui",
+      "summary": "A menu of the parts of this page. Each entry leads to an element on it.",
+      "rendering": "server",
+      "slots": {},
+      "parents": ["Section", "Stack", "Grid"],
+      "guidance": {
+        "use": "Let a reader jump to a part of a long page.",
+        "avoid": ["A page that fits on two screens", "Links to other pages"],
+        "rules": [
+          "Give each part an `id`, on its `Section` or `Heading`, and name that `id` in `anchor`.",
+          "Use the words of the heading, or a shorter form of them.",
+          "Use one on a page, and do not give it the name of the site's navigation."
+        ],
+        "example": {
+          "type": "TableOfContents",
+          "props": {
+            "items": [
+              {
+                "label": "Fees",
+                "anchor": "fees"
+              },
+              {
+                "label": "What helps",
+                "anchor": "help"
+              }
+            ]
+          }
+        }
+      },
+      "schema": "#/$defs/TableOfContents"
     },
     "Testimonial": {
       "status": "approved",

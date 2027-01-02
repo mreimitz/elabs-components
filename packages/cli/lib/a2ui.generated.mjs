@@ -7007,6 +7007,144 @@ var SITE_SAFE_PROFILE = {
         },
       },
     },
+    Breadcrumb: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary: "The path to this page: a link to each page above it, then the name of this one.",
+      rendering: "server",
+      props: {
+        current: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          required: true,
+          maxLength: 120,
+          description: "The name of this page. It is no link, and is marked as the current page.",
+        },
+        items: {
+          type: "array",
+          required: true,
+          minItems: 1,
+          maxItems: 6,
+          items: {
+            type: "object",
+            properties: {
+              label: {
+                type: "text",
+                pattern:
+                  "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                maxLength: 60,
+              },
+              to: {
+                type: "object",
+                description:
+                  "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+                anyOf: [
+                  {
+                    type: "object",
+                    description: "A page of this site, optionally the element with this id on it.",
+                    properties: {
+                      page: {
+                        type: "string",
+                        pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                        refersTo: "page",
+                      },
+                      anchor: {
+                        type: "string",
+                        pattern: "^\\w[\\w.\\-]{0,127}$",
+                        refersTo: "anchor",
+                      },
+                    },
+                    requiredProperties: ["page"],
+                  },
+                  {
+                    type: "object",
+                    description: "An asset of the host application.",
+                    properties: {
+                      asset: {
+                        type: "string",
+                        pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                        refersTo: "asset",
+                      },
+                    },
+                    requiredProperties: ["asset"],
+                  },
+                  {
+                    type: "object",
+                    description: "An address outside the site. It opens in a new tab.",
+                    properties: {
+                      external: {
+                        type: "string",
+                        pattern:
+                          '^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\"<>]*)?$',
+                        maxLength: 2048,
+                        format: "https-url",
+                        description: "A full https:// address.",
+                      },
+                    },
+                    requiredProperties: ["external"],
+                  },
+                  {
+                    type: "object",
+                    description: "An e-mail address.",
+                    properties: {
+                      mailto: {
+                        type: "string",
+                        pattern:
+                          "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                        maxLength: 254,
+                        description: "One address, without mailto:.",
+                      },
+                    },
+                    requiredProperties: ["mailto"],
+                  },
+                ],
+              },
+            },
+            requiredProperties: ["label", "to"],
+          },
+          description: "The pages above this one, from the top down, without this page.",
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Section", "Stack"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Show where a page sits in a site with more than two levels.",
+        avoid: [
+          "On the home page or a page directly below it",
+          "The steps a reader took to get here",
+        ],
+        rules: [
+          'Put it first on the page, in a `Section` with `spacing` "sm" and no `title`.',
+          "Use the names the pages have in the navigation.",
+        ],
+        example: {
+          type: "Breadcrumb",
+          props: {
+            items: [
+              {
+                label: "Home",
+                to: {
+                  page: "home",
+                },
+              },
+              {
+                label: "Guides",
+                to: {
+                  page: "guides",
+                },
+              },
+            ],
+            current: "Late containers",
+          },
+        },
+      },
+    },
     Card: {
       status: "approved",
       phase: "mvp",
@@ -7429,6 +7567,7 @@ var SITE_SAFE_PROFILE = {
         "Image",
         "RichText",
         "Stack",
+        "TableOfContents",
         "Testimonial",
       ],
     },
@@ -8172,6 +8311,7 @@ var SITE_SAFE_PROFILE = {
         "Alert",
         "AssetFrame",
         "AutoChart",
+        "Breadcrumb",
         "CTASection",
         "Card",
         "Faq",
@@ -8183,6 +8323,7 @@ var SITE_SAFE_PROFILE = {
         "RichText",
         "Stack",
         "StatsBand",
+        "TableOfContents",
         "Testimonial",
         "Text",
       ],
@@ -9149,12 +9290,14 @@ var SITE_SAFE_PROFILE = {
         "Alert",
         "AssetFrame",
         "AutoChart",
+        "Breadcrumb",
         "Card",
         "Heading",
         "Image",
         "RichText",
         "SiteLink",
         "Stack",
+        "TableOfContents",
         "Testimonial",
         "Text",
       ],
@@ -9229,6 +9372,78 @@ var SITE_SAFE_PROFILE = {
               {
                 value: "24 h",
                 label: "Notice of a delay",
+              },
+            ],
+          },
+        },
+      },
+    },
+    TableOfContents: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary: "A menu of the parts of this page. Each entry leads to an element on it.",
+      rendering: "server",
+      props: {
+        items: {
+          type: "array",
+          required: true,
+          minItems: 2,
+          maxItems: 20,
+          items: {
+            type: "object",
+            properties: {
+              label: {
+                type: "text",
+                pattern:
+                  "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                maxLength: 120,
+              },
+              anchor: {
+                type: "string",
+                pattern: "^\\w[\\w.\\-]{0,127}$",
+                refersTo: "anchor",
+                description: "The `id` of an element on this page.",
+              },
+            },
+            requiredProperties: ["label", "anchor"],
+          },
+          description: "The entries, in the order of the page.",
+        },
+        title: {
+          type: "text",
+          description:
+            'The words above the list, which also name the menu. Without it "On this page".',
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 60,
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Section", "Stack", "Grid"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Let a reader jump to a part of a long page.",
+        avoid: ["A page that fits on two screens", "Links to other pages"],
+        rules: [
+          "Give each part an `id`, on its `Section` or `Heading`, and name that `id` in `anchor`.",
+          "Use the words of the heading, or a shorter form of them.",
+          "Use one on a page, and do not give it the name of the site's navigation.",
+        ],
+        example: {
+          type: "TableOfContents",
+          props: {
+            items: [
+              {
+                label: "Fees",
+                anchor: "fees",
+              },
+              {
+                label: "What helps",
+                anchor: "help",
               },
             ],
           },
