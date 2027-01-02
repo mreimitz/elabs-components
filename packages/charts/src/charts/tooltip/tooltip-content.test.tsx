@@ -37,7 +37,7 @@ describe("ChartTooltipContent", () => {
       />,
     );
     expect(screen.getByText("$1,102,900")).toBeInTheDocument();
-    expect(screen.getByText("$1,234.5")).toBeInTheDocument();
+    expect(screen.getByText("$1,234.50")).toBeInTheDocument();
   });
 
   it("renders optional children", () => {

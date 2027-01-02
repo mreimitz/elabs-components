@@ -287,6 +287,44 @@ export const CurrencyFormatted: Story = {
 };
 
 /**
+ * `valueFormat` and the series label reach the hover readout and the spoken name of
+ * each point, not only the axis: a churn of 0.0346 reads "Logo churn 3.5%".
+ */
+export const PercentReadout: Story = {
+  args: {
+    spec: {
+      type: "line",
+      data: [
+        { week: "2026-06-19", churn: 0.0412 },
+        { week: "2026-06-26", churn: 0.0361 },
+        { week: "2026-07-03", churn: 0.0299 },
+        { week: "2026-07-10", churn: 0.0346 },
+      ],
+      x: "week",
+      series: [{ key: "churn", label: "Logo churn" }],
+      title: "Weekly logo churn",
+      valueFormat: "percent",
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    const point = await within(canvasElement).findByRole("button", {
+      name: "Logo churn, Jul 10, 2026: 3.5%",
+    });
+    point.focus();
+    // The chart answers focus only once its entrance has played, which outlasts the
+    // default one-second wait.
+    await waitFor(
+      () =>
+        expect(canvasElement.querySelector('[data-slot="chart-tooltip-box"]')).toHaveTextContent(
+          "Logo churn3.5%",
+        ),
+      { timeout: 5000 },
+    );
+  },
+};
+
+/**
  * Values are compacted on the axis and in the tooltip, so the exact figure has
  * to stay reachable: `AutoChart` defaults `copyValueOnActivate` to `true`, which
  * mounts the keyboard datapoint layer (real buttons OUTSIDE the aria-hidden

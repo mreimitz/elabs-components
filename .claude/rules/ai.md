@@ -27,7 +27,7 @@ streaming|error"`; empty (no text/attachments) never submits. ADR 0022: running 
 - Never re-export a wrapped renderer's security-default prop (#36): a `...props` wrapper
   around Streamdown must `Omit<>` sanitizer-override keys AND strip them at runtime
   (`stripSanitizerOverrides`). `pnpm check --rule sanitizer-passthrough`.
-- A2UI (`packages/ai/src/a2ui/`, D2): `core/` is engine-free (no React) — the validator,
+- A2UI (`packages/ai/src/a2ui/`, D2): it is brand-ui's own format; it is not wire-compatible with Google's public A2UI specification. `core/` is engine-free (no React) — the validator,
   JSON completer and schema builder are bundled into the CLI by `pnpm gen`; never import
   React there. `catalog.source.json` decides what an agent may emit; `catalog.generated.ts`
   is derived (never hand-edit); every non-builtin type needs a binding in `ui-catalog.tsx`
