@@ -281,6 +281,8 @@ const ChartCore = memo(function ChartCore({
       nice: true,
     });
   }, [innerHeight, valueRows, analyticsExtents]);
+  // One object per scale: a new one on every render would re-anchor the tooltip
+  // on every render, which never ends.
   const yScales = useMemo(() => wrapSingleYScale(yScale), [yScale]);
   useFitAxisLabels(axisLabelRoom, {
     children,
@@ -313,10 +315,6 @@ const ChartCore = memo(function ChartCore({
 
   // revealSignature replays enter.
   const { isLoaded, revealEpoch } = useChartEnterReveal({ animationDuration, revealSignature });
-
-  // One object per scale: a new one on every render would re-anchor the tooltip
-  // on every render, which never ends.
-  const yScales = useMemo(() => wrapSingleYScale(yScale), [yScale]);
 
   const { tooltipData, setTooltipData, interactionHandlers, interactionStyle } =
     useChartInteraction({
