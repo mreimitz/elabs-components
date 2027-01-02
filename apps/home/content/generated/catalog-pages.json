@@ -35063,8 +35063,8 @@
           {
             "name": "enableRowVirtualization",
             "optional": true,
-            "type": "boolean",
-            "description": "Opt-in to row virtualization (for very large lists). Mutually exclusive with enablePagination in practice — if both are set, virtualization wins: every row stays reachable by scrolling and no pager renders.",
+            "type": "boolean | \"auto\"",
+            "description": "Row virtualization: only the rows near the scroll position are in the DOM, in a scroll box of `maxBodyHeight` with a sticky header. Off by default; `true` for a list known to be large. `\"auto\"` switches it on once `data` has more than 500 rows, unless the table pages (`enablePagination` / `manualPagination`), reorders rows, renders row detail or loads more on scroll. The browser's find and print see only the rows in the DOM. Mutually exclusive with `enablePagination` in practice — if both are set, virtualization wins: every row stays reachable by scrolling and no pager renders. @default false",
             "from": "DataTableProps"
           },
           {
@@ -35782,8 +35782,8 @@
           {
             "name": "enableRowVirtualization",
             "optional": true,
-            "type": "boolean",
-            "description": "Opt-in to row virtualization (for very large lists). Mutually exclusive with enablePagination in practice — if both are set, virtualization wins: every row stays reachable by scrolling and no pager renders."
+            "type": "boolean | \"auto\"",
+            "description": "Row virtualization: only the rows near the scroll position are in the DOM, in a scroll box of `maxBodyHeight` with a sticky header. Off by default; `true` for a list known to be large. `\"auto\"` switches it on once `data` has more than 500 rows, unless the table pages (`enablePagination` / `manualPagination`), reorders rows, renders row detail or loads more on scroll. The browser's find and print see only the rows in the DOM. Mutually exclusive with `enablePagination` in practice — if both are set, virtualization wins: every row stays reachable by scrolling and no pager renders. @default false"
           },
           {
             "name": "estimateRowHeight",
@@ -36238,6 +36238,11 @@
         "id": "data-datatable--virtualized-10-k",
         "name": "Virtualized 10 K",
         "description": "10 000 generated rows with row virtualization enabled. Only a small window of rows is rendered in the DOM at any time. Scroll the container to verify smooth windowing. (Real perf/smoothness cannot be measured in jsdom — use this story in a browser.)"
+      },
+      {
+        "id": "data-datatable--auto-virtualized",
+        "name": "Auto Virtualized",
+        "description": "`enableRowVirtualization=\"auto\"`: above 500 rows the table windows itself, inside a scroll box of `maxBodyHeight` with a sticky header; up to 500 it is a plain table."
       },
       {
         "id": "data-datatable--server-side",
@@ -67213,6 +67218,12 @@
             "type": "string"
           },
           {
+            "name": "scrollback",
+            "optional": true,
+            "type": "number",
+            "description": "How many of the newest lines stay rendered; older ones leave the DOM, as in a terminal's own scrollback, and one line says how many. The copy button still copies the whole `output`. Pass `Infinity` to keep every line. @default 10000"
+          },
+          {
             "name": "isStreaming",
             "optional": true,
             "type": "boolean"
@@ -67699,6 +67710,11 @@
         "id": "terminal-terminal--streaming",
         "name": "Streaming",
         "description": "`isStreaming` — the not-ready signal for output still arriving (see .claude/rules/loading-states.md). Renders a blinking cursor block and keeps the streaming status slot mounted, instead of a layout-shaped skeleton — there is already partial content to show."
+      },
+      {
+        "id": "terminal-terminal--scrollback",
+        "name": "Scrollback",
+        "description": "`scrollback` caps how many of the newest lines stay rendered (10,000 by default). One line says how many older ones are gone; the copy button still copies them all."
       }
     ],
     "block": null,

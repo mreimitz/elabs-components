@@ -322,6 +322,49 @@ export const Virtualized10k: Story = {
   },
 };
 
+// ─── AutoVirtualized ─────────────────────────────────────────────────────────
+
+const manyServices = Array.from({ length: 5_000 }, (_, i) => ({
+  service: `service-${i}`,
+  env: (["prod", "staging", "dev"] as const)[i % 3]!,
+  status: (["healthy", "degraded", "down"] as const)[i % 3]!,
+  latencyMs: (i * 7919) % 5_000,
+}));
+
+/**
+ * `enableRowVirtualization="auto"`: above 500 rows the table windows itself, inside a
+ * scroll box of `maxBodyHeight` with a sticky header; up to 500 it is a plain table.
+ */
+export const AutoVirtualized: Story = {
+  render: () => (
+    <DataTable
+      columns={columns}
+      data={manyServices}
+      caption="Services"
+      enableRowVirtualization="auto"
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const table = canvas.getByRole("table", { name: "Services" });
+    const mounted = () => table.querySelectorAll("tbody tr[aria-rowindex]");
+    await waitFor(() => expect(mounted().length).toBeGreaterThan(0));
+    await expect(mounted().length).toBeLessThan(60);
+    await expect(table).toHaveAttribute("aria-rowcount", "5001");
+
+    // The scroll region is the keyboard's way to the rows that are not mounted.
+    const region = table.parentElement!;
+    region.focus();
+    await expect(region).toHaveFocus();
+    region.scrollTop = region.scrollHeight;
+    await waitFor(() => expect(canvas.getByText("service-4999")).toBeInTheDocument());
+    // The header row stays on screen, at the top of the box.
+    const header = table.querySelector("thead")!.getBoundingClientRect();
+    await expect(Math.abs(header.top - region.getBoundingClientRect().top)).toBeLessThan(3);
+    region.scrollTop = 0;
+  },
+};
+
 // ─── ServerSide ───────────────────────────────────────────────────────────────
 
 /**
