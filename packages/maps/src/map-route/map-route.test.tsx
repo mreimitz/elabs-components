@@ -1,4 +1,4 @@
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("maplibre-gl", async () => {
@@ -212,5 +212,50 @@ describe("MapRoute", () => {
 
     expect(map.getLayer("route-arrows-aisle")).toBeUndefined();
     expect(map.hasImage("route-arrow-aisle")).toBe(false);
+  });
+});
+
+describe("MapRoute — keyboard access (RM-225)", () => {
+  const LINE: [number, number][] = [
+    [0, 0],
+    [10, 10],
+  ];
+
+  it("gives a clickable route a button that mirrors click and hover", async () => {
+    const onClick = vi.fn();
+    const onMouseEnter = vi.fn();
+    const onMouseLeave = vi.fn();
+    render(
+      <MapCanvas>
+        <MapRoute
+          coordinates={LINE}
+          label="Night line"
+          onClick={onClick}
+          onMouseEnter={onMouseEnter}
+          onMouseLeave={onMouseLeave}
+        />
+      </MapCanvas>,
+    );
+    const button = await screen.findByRole("button", { name: "Night line" });
+    button.focus();
+    expect(onMouseEnter).toHaveBeenCalledTimes(1);
+    fireEvent.click(button);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    button.blur();
+    expect(onMouseLeave).toHaveBeenCalledTimes(1);
+  });
+
+  it("names it by id, and offers nothing without a handler or when not interactive", async () => {
+    render(
+      <MapCanvas>
+        <MapRoute coordinates={LINE} id="tram-4" onClick={() => {}} />
+        <MapRoute coordinates={LINE} id="backdrop" />
+        <MapRoute coordinates={LINE} id="off" interactive={false} onClick={() => {}} />
+      </MapCanvas>,
+    );
+    await screen.findByRole("button", { name: "tram-4" });
+    expect(document.querySelectorAll('[data-slot="map-route-keyboard-list"] button')).toHaveLength(
+      1,
+    );
   });
 });

@@ -1,14 +1,6 @@
 "use client";
 
-import {
-  createContext,
-  memo,
-  type ReactNode,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { memo, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import { cn, useLocale } from "@elabs-ai/components-ui";
 import { ChartAxisPart } from "./chart-axis-part";
 import { ChartHtmlLayer, type ChartHtmlTarget, useChartHtmlTarget } from "./chart-html-layer";
@@ -35,7 +27,15 @@ import {
   type ValueScaleType,
   type YAxisOrientation,
 } from "./y-axis-scales";
-import { resolveYAxisTickCount, valueAxisTicks } from "./y-axis-ticks";
+import {
+  DualAxisContext,
+  VALUE_AXIS_LABEL_PADDING_PX,
+  valueAxisIsPainted,
+  valueAxisTickLabel,
+  valueAxisTickValues,
+} from "./y-axis-labels";
+import { resolveYAxisTickCount } from "./y-axis-ticks";
+import { applyAliases, resolveProps } from "@elabs-ai/components-ui/definition";
 import { Y_AXIS_PART } from "../definitions/parts/y-axis.definition";
 import { useResolvedChartProps } from "./use-resolved-chart-props";
 
@@ -130,13 +130,6 @@ export interface YAxisProps {
   sideLabel?: ReactNode | "auto";
 }
 
-/**
- * Set by `ComposedChart` when `yAxes` is on (RM-121): a two-axis chart keeps
- * both value axes at the narrow tier (`density="sm"` otherwise drops the value
- * axis), because the chart cannot be read without its two scales. Internal.
- */
-export const DualAxisContext = createContext(false);
-
 /** Resolve `sideLabel="auto"` through the locale seam. Internal. */
 export function useSideLabel(
   sideLabel: ReactNode | "auto" | undefined,
@@ -145,6 +138,11 @@ export function useSideLabel(
   const { t } = useLocale();
   if (sideLabel !== "auto") return sideLabel;
   return position === "right" ? t("charts.axis.rightScale") : t("charts.axis.leftScale");
+}
+
+/** A `YAxis` element's props as the axis itself reads them: aliases and defaults applied. Internal. */
+export function resolveYAxisProps(rawProps: YAxisProps): YAxisProps {
+  return resolveProps(Y_AXIS_PART, applyAliases(Y_AXIS_PART, withoutNonFiniteNumTicks(rawProps)));
 }
 
 export function YAxis(rawProps: YAxisProps) {
@@ -165,17 +163,8 @@ export function YAxis(rawProps: YAxisProps) {
   }, []);
 
   const container = useChartHtmlTarget(containerRef, mounted);
-  // RM-127 (a-4): RM-072's trade reads "drop the VALUE axis, the CATEGORY axis
-  // still says what each mark is". A numeric x (`xScaleType: "linear"` — a
-  // scatter of spend against conversions) has no category axis: both axes are
-  // quantitative, so dropping this one leaves the plot with no readable scale
-  // in either direction. Such a chart keeps its value axis at `sm`, exactly as
-  // a dual-axis chart does.
   const quantitativeX = xScaleType === "linear";
-  // RM-072: the value axis is the first furniture a small tile drops — `sm`
-  // keeps only the category axis, `xs` keeps none.
-  // RM-121: a dual-axis chart keeps both value axes at `sm` (see `DualAxisContext`).
-  if (!container || density === "xs" || (density === "sm" && !dualAxis && !quantitativeX)) {
+  if (!container || !valueAxisIsPainted(density, { dualAxis, quantitativeX })) {
     return null;
   }
 
@@ -224,10 +213,7 @@ const YAxisInner = memo(function YAxisInner({
     }),
   );
   const tickValues = useMemo(
-    () =>
-      tickValuesProp && tickValuesProp.length > 0
-        ? tickValuesProp.filter((value) => Number.isFinite(yScale(value)))
-        : valueAxisTicks(yScale, tickTarget),
+    () => valueAxisTickValues(yScale, tickValuesProp, tickTarget),
     [yScale, tickTarget, tickValuesProp],
   );
   // #250: one unit for the whole tick set, whatever the count.
@@ -241,21 +227,11 @@ const YAxisInner = memo(function YAxisInner({
   // every one of those RM-108 behaviours).
   const ticks = useMemo(
     () =>
-      tickValues.map((value, index) => {
-        // A unit repeated on every tick is visual noise the reader already
-        // filtered out by the second tick — Datawrapper's River charts paint it
-        // once (RM-109). `unitOn` names WHICH tick carries it.
-        const paintsUnit =
-          unit != null &&
-          (unitOn === "all" ||
-            (unitOn === "first" && index === 0) ||
-            (unitOn === "last" && index === tickValues.length - 1));
-        return {
-          value,
-          y: (yScale(value) ?? 0) + margin.top,
-          label: paintsUnit ? `${format(value)} ${unit}` : format(value),
-        };
-      }),
+      tickValues.map((value, index) => ({
+        value,
+        y: (yScale(value) ?? 0) + margin.top,
+        label: valueAxisTickLabel(tickValues, index, { format, unit, unitOn }),
+      })),
     [tickValues, yScale, margin.top, format, unit, unitOn],
   );
 
@@ -339,8 +315,16 @@ const YAxisInner = memo(function YAxisInner({
                           paddingBottom: INSIDE_TICK_PADDING_PX,
                         }
                     : isLeft
-                      ? { right: 0, justifyContent: "flex-end", paddingRight: 8 }
-                      : { left: 0, justifyContent: "flex-start", paddingLeft: 8 }),
+                      ? {
+                          right: 0,
+                          justifyContent: "flex-end",
+                          paddingRight: VALUE_AXIS_LABEL_PADDING_PX,
+                        }
+                      : {
+                          left: 0,
+                          justifyContent: "flex-start",
+                          paddingLeft: VALUE_AXIS_LABEL_PADDING_PX,
+                        }),
                 }}
               >
                 {/* RM-109: a unit-bearing tick ("700 km") is the widest label the

@@ -2123,7 +2123,7 @@
     "summary": "The x and y axes every chart composes: tick placement, number and date formats, units, gridlines and the compact narrow-width form.",
     "question": "",
     "block": null,
-    "stories": 13,
+    "stories": 14,
     "first": "charts-axes--width-derived-ticks",
     "featured": 0
   },
@@ -4293,7 +4293,7 @@
     "summary": "Clusters dense point data into count bubbles that split apart as you zoom in.",
     "question": "",
     "block": null,
-    "stories": 1,
+    "stories": 2,
     "first": "maps-mapclusterlayer--default",
     "featured": 2
   },
@@ -4363,7 +4363,7 @@
     "summary": "A point on the map, optionally carrying content, a label, a popup or a tooltip.",
     "question": "",
     "block": null,
-    "stories": 5,
+    "stories": 6,
     "first": "maps-mapmarker--default",
     "featured": 0
   },
@@ -4419,7 +4419,7 @@
     "summary": "A GeoJSON line layer for routes/paths.",
     "question": "",
     "block": null,
-    "stories": 2,
+    "stories": 3,
     "first": "maps-maproute--default",
     "featured": 3
   },
