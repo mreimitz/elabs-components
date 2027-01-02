@@ -399,11 +399,12 @@ export const QuarterlySubtotals: Story = {
  * total-bounded group — the checkpoints themselves never move. */
 export const SortedDecreasesFirst: Story = {
   render: () => (
-    <div className="h-72 w-full max-w-[560px]">
+    <div className="h-72 w-full max-w-[720px]">
       <WaterfallChart
-        accessibleLabel="Gross to net revenue bridge, decreases sorted first"
-        data={grossToNet}
+        accessibleLabel="Quarterly balance bridge, decreases sorted first in each quarter"
+        data={monthsByQuarter}
         sort="decreasesFirst"
+        subtotalBy="quarter"
       />
     </div>
   ),

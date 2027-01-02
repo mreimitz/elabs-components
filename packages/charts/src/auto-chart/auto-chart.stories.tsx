@@ -5,7 +5,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button } from "@elabs-ai/components-ui";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { ChartConfigProvider } from "../charts/chart-config-context";
-import { measureTitleVsTopTick } from "../charts/axis-title.story-measure";
+import { measureTickRows, measureTitleVsTopTick } from "../charts/axis-title.story-measure";
 import { AutoChart } from "./auto-chart";
 import type {
   ChartSpec,
@@ -283,6 +283,44 @@ export const CurrencyFormatted: Story = {
       valueFormat: "currency",
     } satisfies ChartSpec,
     plotHeight: 280,
+  },
+};
+
+/**
+ * `valueFormat` and the series label reach the hover readout and the spoken name of
+ * each point, not only the axis: a churn of 0.0346 reads "Logo churn 3.5%".
+ */
+export const PercentReadout: Story = {
+  args: {
+    spec: {
+      type: "line",
+      data: [
+        { week: "2026-06-19", churn: 0.0412 },
+        { week: "2026-06-26", churn: 0.0361 },
+        { week: "2026-07-03", churn: 0.0299 },
+        { week: "2026-07-10", churn: 0.0346 },
+      ],
+      x: "week",
+      series: [{ key: "churn", label: "Logo churn" }],
+      title: "Weekly logo churn",
+      valueFormat: "percent",
+    } satisfies ChartSpec,
+    plotHeight: 280,
+  },
+  play: async ({ canvasElement }) => {
+    const point = await within(canvasElement).findByRole("button", {
+      name: "Logo churn, Jul 10, 2026: 3.5%",
+    });
+    point.focus();
+    // The chart answers focus only once its entrance has played, which outlasts the
+    // default one-second wait.
+    await waitFor(
+      () =>
+        expect(canvasElement.querySelector('[data-slot="chart-tooltip-box"]')).toHaveTextContent(
+          "Logo churn3.5%",
+        ),
+      { timeout: 5000 },
+    );
   },
 };
 
@@ -1052,17 +1090,6 @@ const dualAxisSpecData = [
   { month: "2024-06-01", orders: 468, conversion: 6.1 },
 ];
 
-/** Tick label rows (px, from each tick's own `top`) of the value axis on `side`. */
-function dualAxisTickRows(root: HTMLElement, side: "left" | "right"): number[] {
-  const axis = Array.from(root.querySelectorAll<HTMLElement>('[data-slot="y-axis"]')).find((el) => {
-    const column = el.firstElementChild as HTMLElement | null;
-    return side === "left" ? column?.style.left === "0px" : column?.style.right === "0px";
-  });
-  return Array.from(axis?.querySelectorAll<HTMLElement>(":scope > div > div") ?? []).map((tick) =>
-    Math.round(Number.parseFloat(tick.style.top)),
-  );
-}
-
 /**
  * `type: "dual-axis"`: order counts as columns on the left scale, the
  * conversion rate as a line on the right. `axes.y2.align: "ticks"` puts both
@@ -1088,9 +1115,9 @@ export const DualAxisSpec: Story = {
   },
   play: async ({ canvasElement }) => {
     await waitFor(() => {
-      const left = dualAxisTickRows(canvasElement, "left");
-      expect(left.length).toBeGreaterThanOrEqual(3);
-      expect(dualAxisTickRows(canvasElement, "right")).toEqual(left);
+      const left = measureTickRows(canvasElement, "left");
+      expect(new Set(left).size).toBeGreaterThanOrEqual(3);
+      expect(measureTickRows(canvasElement, "right")).toEqual(left);
     });
     const rows = canvasElement.querySelectorAll('[data-slot="chart-legend-split-row"]');
     await expect(rows).toHaveLength(2);
@@ -1874,6 +1901,123 @@ export const FacetDumbbell: Story = {
   play: async ({ canvasElement }) => {
     await waitFor(() =>
       expect(canvasElement.querySelectorAll('[data-slot="dumbbell-chart"]')).toHaveLength(2),
+    );
+  },
+};
+
+/** One row per shop: North is small and cheap, South large and dear, with a few shops alike. */
+const facetShops = [
+  { region: "North", format: "City", price: 12, rating: 3.6, staff: 6 },
+  { region: "North", format: "Retail park", price: 18, rating: 3.9, staff: 14 },
+  { region: "North", format: "City", price: 24, rating: 4.1, staff: 9 },
+  { region: "North", format: "Station", price: 30, rating: 3.2, staff: 4 },
+  { region: "North", format: "Retail park", price: 36, rating: 4.4, staff: 22 },
+  { region: "South", format: "Station", price: 30, rating: 3.2, staff: 4 },
+  { region: "South", format: "City", price: 52, rating: 4.3, staff: 18 },
+  { region: "South", format: "Retail park", price: 64, rating: 4.6, staff: 48 },
+  { region: "South", format: "City", price: 78, rating: 4.0, staff: 25 },
+  { region: "South", format: "Station", price: 88, rating: 2.7, staff: 11 },
+  { region: "West", format: "City", price: 41, rating: 3.8, staff: 12 },
+];
+
+const facetScatterSpec = {
+  type: "scatter",
+  title: "Dearer shops rate higher, except at stations",
+  description: "Price and rating of eleven shops in three regions, sized by staff.",
+  x: "price",
+  xType: "number",
+  series: [{ key: "rating", label: "Rating" }],
+  data: facetShops,
+  size: { key: "staff", range: [4, 16] },
+  colorBy: { key: "format" },
+  axes: { x: { title: "Price per item (€)" } },
+  facet: { by: "region" },
+} satisfies ChartSpec;
+
+/** One scatter per region: one range on both axes, one size scale and one colour key for all. */
+export const FacetScatter: Story = {
+  args: { spec: facetScatterSpec },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-slot="scatter-point"]')).toHaveLength(11),
+    );
+    expect(canvasElement.querySelectorAll('[data-slot="chart-legend"]')).toHaveLength(1);
+  },
+};
+
+/** `scales.x: "independent"`: each panel keeps its own price range and prints its own labels. */
+export const FacetScatterOwnRange: Story = {
+  args: {
+    spec: {
+      ...facetScatterSpec,
+      title: "Each region on its own price range",
+      facet: { by: "region", scales: { x: "independent" } },
+      highlight: { panels: ["South"] },
+    } satisfies ChartSpec,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-slot="scatter-point"]')).toHaveLength(11),
+    );
+  },
+};
+
+/** Two sites, of which the second opens later and is closed on Wednesday. */
+const facetVisits = [
+  ...["Mon", "Tue", "Wed", "Thu"].flatMap((day, d) =>
+    ["09", "12", "15", "18"].map((hour, h) => ({
+      site: "Museum",
+      day,
+      hour,
+      visits: 12 + d * 6 + h * 9,
+    })),
+  ),
+  ...["Mon", "Tue", "Thu"].flatMap((day, d) =>
+    ["12", "15", "18", "21"].map((hour, h) => ({
+      site: "Cinema",
+      day,
+      hour,
+      visits: 12 + d * 15 + h * 31,
+    })),
+  ),
+];
+
+const facetHeatmapSpec = {
+  type: "heatmap",
+  title: "The cinema fills up when the museum closes",
+  description: "Visits by weekday and hour at two sites.",
+  x: "hour",
+  series: [{ key: "visits", label: "Visits" }],
+  data: facetVisits,
+  xOrder: ["09", "12", "15", "18", "21"],
+  facet: { by: "site" },
+} satisfies ChartSpec;
+
+/** One heatmap per site: one ramp, one key, and every weekday and hour in the same place. */
+export const FacetHeatmap: Story = {
+  args: { spec: facetHeatmapSpec },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-slot="heatmap-cell"]')).toHaveLength(40),
+    );
+    expect(canvasElement.querySelectorAll('[data-slot="heatmap-legend"]')).toHaveLength(1);
+  },
+};
+
+/** A highlighted heatmap panel is outlined: a faded shade would read as a lower value. */
+export const FacetHeatmapHighlight: Story = {
+  args: {
+    spec: {
+      ...facetHeatmapSpec,
+      title: "The cinema is the one to staff for the evening",
+      highlight: { panels: ["Cinema"] },
+    } satisfies ChartSpec,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('[data-slot="auto-chart-highlighted-panel"]'),
+      ).toHaveLength(1),
     );
   },
 };

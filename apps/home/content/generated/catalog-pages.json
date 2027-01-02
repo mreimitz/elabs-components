@@ -6810,6 +6810,11 @@
         "id": "ai-site-frame--phone-menu",
         "name": "Phone Menu",
         "description": "In a narrow pane the navigation is in the menu."
+      },
+      {
+        "id": "ai-site-frame--long-navigation",
+        "name": "Long Navigation",
+        "description": "A long navigation wraps and makes the sticky header taller. What the keyboard reaches on the way back up is still clear of it (WCAG 2.4.11)."
       }
     ],
     "block": null,
@@ -7217,7 +7222,17 @@
       {
         "id": "ai-site-sections--whole-page",
         "name": "Whole Page",
-        "description": "All four, each where it belongs: `Hero` on the page, the others in a `Section`."
+        "description": "`Hero` sits on the page, the others in a `Section`."
+      },
+      {
+        "id": "ai-site-sections--plans-quotes-and-questions",
+        "name": "Plans Quotes And Questions",
+        "description": "`PricingTable`, `Testimonial` and `Faq`. An answer is rich text."
+      },
+      {
+        "id": "ai-site-sections--bound-plans",
+        "name": "Bound Plans",
+        "description": "The plans come from a table of the host (`binding`), and so do their labels."
       },
       {
         "id": "ai-site-sections--hero-without-media",
@@ -7233,6 +7248,137 @@
         "id": "ai-site-sections--long-words",
         "name": "Long Words",
         "description": "A word that is longer than a phone is wide breaks; the page does not scroll sideways."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/ai/site-wayfinding": {
+    "section": "components",
+    "slug": "site-wayfinding",
+    "name": "Site Wayfinding",
+    "title": "AI/Site Wayfinding",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "A2uiSurface",
+    "importFrom": "@elabs-ai/components-ai",
+    "docsId": "ai-site-wayfinding--docs",
+    "file": "packages/ai/src/a2ui/site-wayfinding.stories.tsx",
+    "summary": "The SAFE generative-UI path: renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "The SAFE generative-UI path (D2): renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
+      "category": "ai",
+      "relationships": {
+        "usedInside": ["Message", "ToolOutput", "Artifact"],
+        "pairsWith": ["uiCatalog", "createA2uiCatalog", "validateA2uiSurface"],
+        "avoidNextTo": [
+          "JSXPreview for the same surface — pick the data path or the escape hatch, not both"
+        ]
+      },
+      "stateTokens": {
+        "loading": "layout-shaped Skeleton + role=status live region until the first node paints",
+        "streaming": "isStreaming → the JSON prefix is completed, valid nodes draw, invalid-yet nodes are pruned; no error until the input settles",
+        "error": "settled + invalid → role=alert listing every problem with its path; onError once"
+      },
+      "antiPatterns": [
+        "Letting the agent emit className, style or code — a surface is data; the validator rejects anything outside `brand-ui a2ui catalog`.",
+        "Resolving actions inside the surface — `on.<event>` names a host verb; the app's onAction decides what it means (D5).",
+        "Reaching for A2UI for a chat that only shows messages — that is a conversation (UIMessage); A2UI is for screens the agent designs.",
+        "Extending the catalog with a component that owns its own colours — every catalog type renders on semantic tokens so a surface inherits the app's theme."
+      ]
+    },
+    "api": [
+      {
+        "name": "A2uiSurface",
+        "extends": ["Omit<ComponentProps<\"div\">, \"children\" | \"onError\">"],
+        "props": [
+          {
+            "name": "surface",
+            "optional": false,
+            "type": "A2uiSurfaceSpec | string | null | undefined",
+            "description": "The agent's surface: a parsed spec, or its JSON text (may be a streaming prefix)."
+          },
+          {
+            "name": "catalog",
+            "optional": true,
+            "type": "A2uiCatalog",
+            "description": "Which types render, and how. Defaults to the shipped `uiCatalog`."
+          },
+          {
+            "name": "onAction",
+            "optional": true,
+            "type": "A2uiActionHandler",
+            "description": "Receives every `on.<event>` binding the user triggers."
+          },
+          {
+            "name": "isStreaming",
+            "optional": true,
+            "type": "boolean",
+            "description": "Content is arriving incrementally — build up, suppress transient errors."
+          },
+          {
+            "name": "loading",
+            "optional": true,
+            "type": "boolean",
+            "description": "No surface yet (fetch-then-show) — forces the skeleton."
+          },
+          {
+            "name": "resolveLink",
+            "optional": true,
+            "type": "A2uiLinkResolver",
+            "description": "Where the pages and assets of a stored page are: a link asks for the address of a `page` or an `asset`, and an image for that of its file (second argument `\"image\"`). Keep the function stable between renders (`useCallback`)."
+          },
+          {
+            "name": "page",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "For a surface whose root is a `SiteFrame`: the page to draw in its `<main>`, usually an `A2uiSurface` of its own. It shows also when the frame itself cannot be drawn."
+          },
+          {
+            "name": "currentPage",
+            "optional": true,
+            "type": "string",
+            "description": "For a surface whose root is a `SiteFrame`: the `id` of the page the reader is on. Its link in the navigation gets `aria-current=\"page\"`."
+          },
+          {
+            "name": "onError",
+            "optional": true,
+            "type": "(errors: A2uiError[]) => void",
+            "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target, and each image without an address as one `unresolved-image`."
+          },
+          {
+            "name": "skeleton",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Replace the default skeleton (shown before the first paint while pending)."
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "ai-site-wayfinding--long-guide",
+        "name": "Long Guide",
+        "description": "A whole page in the frame of its site, with three navigations that each have a name."
+      },
+      {
+        "id": "ai-site-wayfinding--paths",
+        "name": "Paths",
+        "description": "A short path, and a deep one with long names on a phone. \"Ports\" has no address, so it is text."
+      },
+      {
+        "id": "ai-site-wayfinding--menus",
+        "name": "Menus",
+        "description": "With the words of the library above the list, and with words of the author."
+      },
+      {
+        "id": "ai-site-wayfinding--long-words",
+        "name": "Long Words",
+        "description": "A word that is longer than a phone is wide breaks."
       }
     ],
     "block": null,
@@ -8021,6 +8167,11 @@
         "id": "charts-annotations--parent-sized-height",
         "name": "Parent Sized Height",
         "description": "A chart that takes its parent's height keeps taking it when annotations or analytics wrap it, and the narrow-tier key shares that height. A chart sized by its aspect ratio keeps that size."
+      },
+      {
+        "id": "charts-annotations--zoomed-window",
+        "name": "Zoomed Window",
+        "description": "A chart zoomed to ten days paints only the lines and notes of those days: a line on either edge stays, its label inside the plot, and a note near the edge keeps its text inside. Showing all days brings the others back."
       }
     ],
     "block": null,
@@ -9624,6 +9775,11 @@
         "description": "Currency-formatted y-axis via the `valueFormat` hint (line chart)."
       },
       {
+        "id": "charts-autochart--percent-readout",
+        "name": "Percent Readout",
+        "description": "`valueFormat` and the series label reach the hover readout and the spoken name of each point, not only the axis: a churn of 0.0346 reads \"Logo churn 3.5%\"."
+      },
+      {
         "id": "charts-autochart--copy-exact-value",
         "name": "Copy Exact Value",
         "description": "Values are compacted on the axis and in the tooltip, so the exact figure has to stay reachable: `AutoChart` defaults `copyValueOnActivate` to `true`, which mounts the keyboard datapoint layer (real buttons OUTSIDE the aria-hidden `<svg>`) and a persistent polite live region for the \"copied\" announcement. Clicking or pressing Enter on a point copies its exact value."
@@ -9857,6 +10013,26 @@
         "id": "charts-autochart--facet-dumbbell",
         "name": "Facet Dumbbell",
         "description": "A dumbbell per year, on one shared scale and under one legend."
+      },
+      {
+        "id": "charts-autochart--facet-scatter",
+        "name": "Facet Scatter",
+        "description": "One scatter per region: one range on both axes, one size scale and one colour key for all."
+      },
+      {
+        "id": "charts-autochart--facet-scatter-own-range",
+        "name": "Facet Scatter Own Range",
+        "description": "`scales.x: \"independent\"`: each panel keeps its own price range and prints its own labels."
+      },
+      {
+        "id": "charts-autochart--facet-heatmap",
+        "name": "Facet Heatmap",
+        "description": "One heatmap per site: one ramp, one key, and every weekday and hour in the same place."
+      },
+      {
+        "id": "charts-autochart--facet-heatmap-highlight",
+        "name": "Facet Heatmap Highlight",
+        "description": "A highlighted heatmap panel is outlined: a faded shade would read as a lower value."
       },
       {
         "id": "charts-autochart--waterfall-step-options",
@@ -17742,6 +17918,11 @@
         "description": "The `\"compact\"` preset string on the same axis/data, for comparison."
       },
       {
+        "id": "charts-formatting--bar-axis-format",
+        "name": "Bar Axis Format",
+        "description": "A `BarChart` with no `ChartTooltip` and no `datapointLabel` of its own: the default hover readout and the spoken names still print the value as the `YAxis` formats it, to the cent, under the name of the `Bar`."
+      },
+      {
         "id": "charts-formatting--axis-unit",
         "name": "Axis Unit",
         "description": "`YAxis unit=\"km\"` paints the unit on the LAST tick only (the default)."
@@ -19769,6 +19950,11 @@
         "id": "charts-labels--bar-values-with-annotations",
         "name": "Bar Values With Annotations",
         "description": "Bar value labels with annotations: a target line and a note over the labelled columns."
+      },
+      {
+        "id": "charts-labels--end-labels-when-zoomed",
+        "name": "End Labels When Zoomed",
+        "description": "A window that ends between two weeks. A line that goes on past the window is named where it leaves the plot; one that has a gap or its end before that keeps its name at its own last point. Value labels stay on real weeks."
       },
       {
         "id": "charts-labels--bubble-labels-with-trend-and-shapes",
@@ -23701,6 +23887,12 @@
             "optional": true,
             "type": "string",
             "description": "Accessible name for the target group. Defaults to a localized generic name."
+          },
+          {
+            "name": "valueText",
+            "optional": true,
+            "type": "(target: ChartDatapointTarget) => string | undefined",
+            "description": "The value in a target's default name, already formatted (\"$1,234.56\"). `undefined` prints the plain grouped number. A `datapointLabel` still wins."
           }
         ],
         "variants": null,
@@ -26380,6 +26572,13 @@
             "type": "ScatterLabels",
             "description": "Point labels with collision avoidance (RM-110): `{ key, mode?, priority? }` — `key` is the row field holding the label text; `mode` `\"auto\"` (default: thinned by plot area, fewer at narrow widths) | `\"all\"` | a predicate; `priority` decides who survives (default: the y value). Wave-1 integration (RM-115 × RM-110): when `sizeKey` is set and `labels` does not supply its own `priority`, the bubble's OWN `sizeKey` value becomes the priority reader — the biggest bubbles keep their labels first, matching what the eye already reads as \"important\" on a bubble chart. Every label that is not painted is restated `sr-only` by the chart. Unlike `labelExtremes` it never fades the unlabelled points.",
             "kind": "object"
+          },
+          {
+            "name": "dimmed",
+            "optional": true,
+            "type": "boolean",
+            "description": "Draw this series as context around another one: its points rest at a low opacity while their labels keep full contrast. Default: `false`.",
+            "kind": "boolean"
           },
           {
             "name": "dataKey",
@@ -29428,7 +29627,7 @@
             "name": "color",
             "optional": false,
             "type": "string",
-            "description": "The hovered series' own ink — matches its line/area stroke."
+            "description": "The hovered series' stroke. The text is this hue, darkened (or lightened) until it reads."
           },
           {
             "name": "pointerY",
@@ -29493,6 +29692,11 @@
         "id": "charts-tooltip-presets--focus",
         "name": "Focus",
         "description": "`focus` — the tooltip's nearest-series resolution drives RM-112's per-series dim (`SeriesHoverDim`): hovering closer to one series' line fades the other two to the shared excluded opacity. `ChartTooltip focus` registers the request on its own — no `focusOnHover` on the `LineChart` container below."
+      },
+      {
+        "id": "charts-tooltip-presets--sentence",
+        "name": "Sentence",
+        "description": "A full sentence instead of a label and a number: `rows` returns ONE row whose `label` is the sentence and whose `value` is empty. The sentence carries the unit, so it reads on its own: “3.4 % of workers were unemployed”, not “3.4 %”."
       },
       {
         "id": "charts-tooltip-presets--touch-pin",
@@ -30228,6 +30432,12 @@
             "optional": true,
             "type": "string",
             "description": "Accessible name for the target group. Defaults to a localized generic name."
+          },
+          {
+            "name": "valueText",
+            "optional": true,
+            "type": "(target: ChartDatapointTarget) => string | undefined",
+            "description": "The value in a target's default name, already formatted (\"$1,234.56\"). `undefined` prints the plain grouped number. A `datapointLabel` still wins."
           }
         ],
         "variants": null,
@@ -30724,6 +30934,12 @@
             "optional": true,
             "type": "string",
             "description": "Accessible name for the target group. Defaults to a localized generic name."
+          },
+          {
+            "name": "valueText",
+            "optional": true,
+            "type": "(target: ChartDatapointTarget) => string | undefined",
+            "description": "The value in a target's default name, already formatted (\"$1,234.56\"). `undefined` prints the plain grouped number. A `datapointLabel` still wins."
           }
         ],
         "variants": null,
@@ -40700,7 +40916,7 @@
             "name": "value",
             "optional": true,
             "type": "string",
-            "description": "Controlled markdown value. Pair with `onChange`. To show another file, change both in the same render, and add a `key` per file if two can hold the same text."
+            "description": "Controlled markdown value. Pair with `onChange`. To show another file, change both in the same render, and add a `key` per file if two can hold the same text. Frontmatter is not shown, and is written back in front of every edit."
           },
           {
             "name": "defaultValue",
@@ -41086,6 +41302,11 @@
         "id": "editor-markdownworkspace--focus-writing",
         "name": "Focus Writing",
         "description": "Focus writing (Ulysses Phase A): typewriter scrolling + paragraph focus in the WYSIWYG mode. The \"Focus\" toggle in the mode row turns it on; the active paragraph stays at full opacity while the rest dim."
+      },
+      {
+        "id": "editor-markdownworkspace--keeps-source-text",
+        "name": "Keeps Source Text",
+        "description": "Text the visual editor has no control for is saved as it was written: the words after a code fence's language, a `<br>`, and link definitions nothing uses, which are shown as their source. Frontmatter is left out of the editor, as in the preview, so typing at the very start cannot break it. Switch to Source to see it."
       },
       {
         "id": "editor-markdownworkspace--no-focus-toggle",
@@ -46161,7 +46382,7 @@
       {
         "id": "foundations-decoration--fade",
         "name": "Fade",
-        "description": "The GROUND FADE (`data-decoration-fade`) — an opt-in region gesture that fades the ambient graph paper out instead of ruling a region edge to edge. It paints the SAME `--deco-grid` on a decorative `::before` layer and masks THAT, so the ink still rides the dial (inert at decoration 0) and the region's own content is never masked — the text in each panel stays at full opacity. The fade OWNS its region's ground. Opaque surfaces are never ruled themselves — the ambient sheet is painted once, behind the page — so a nested surface can't punch a crisp, full-strength rectangle into the field that was just faded out (the third panel below nests a `bg-card`). Budget: it spends the region's one focal drafting gesture. For a one-off fade on a single element, use Tailwind's own `mask-t-from-*` / `mask-radial-*` utilities. Shipped in anger on `Patterns/Templates/Starters/Marketing`, whose hero band carries `data-decoration-fade=\"top\"` so the sheet fades in behind the headline instead of starting on a hard ruled edge — that template, not this matrix, is the surface to judge the gesture on. Sweep it with the **Decoration** toolbar (this story pins the dial to 10 so the gesture is visible on every theme; at 0 the mask has nothing to reveal)."
+        "description": "The GROUND FADE (`data-decoration-fade`) — an opt-in region gesture that fades the ambient graph paper out instead of ruling a region edge to edge. It paints the SAME `--deco-grid` on a decorative `::before` layer and masks THAT, so the ink still rides the dial (inert at decoration 0) and the region's own content is never masked — the text in each panel stays at full opacity. The fade OWNS its region's ground. Opaque surfaces are never ruled themselves — the ambient sheet is painted once, behind the page — so a nested surface can't punch a crisp, full-strength rectangle into the field that was just faded out (the third panel below nests a `bg-card`). Budget: it spends the region's one focal drafting gesture. For a one-off fade on a single element, use Tailwind's own `mask-t-from-*` / `mask-radial-*` utilities. Typical use: a page's first band carries `data-decoration-fade=\"top\"` so the sheet fades in behind the headline instead of starting on a hard ruled edge. No shipped template uses it at present, so this matrix is the surface to judge the gesture on. Sweep it with the **Decoration** toolbar (this story pins the dial to 10 so the gesture is visible on every theme; at 0 the mask has nothing to reveal)."
       },
       {
         "id": "foundations-decoration--ambient-ground",
@@ -51538,6 +51759,70 @@
     "block": null,
     "template": null
   },
+  "components/marketing/faq": {
+    "section": "components",
+    "slug": "faq",
+    "name": "Faq",
+    "title": "Marketing/Faq",
+    "group": "Marketing",
+    "package": "marketing",
+    "component": "Faq",
+    "importFrom": "@elabs-ai/components-marketing",
+    "docsId": "marketing-faq--docs",
+    "file": "packages/marketing/src/faq/faq.stories.tsx",
+    "summary": "Questions, each with an answer that opens below it.",
+    "question": "",
+    "about": "",
+    "intent": null,
+    "api": [
+      {
+        "name": "Faq",
+        "extends": ["Omit<HTMLAttributes<HTMLDivElement>, \"children\">"],
+        "props": [
+          {
+            "name": "items",
+            "optional": false,
+            "type": "FaqItem[]",
+            "description": "The questions, in reading order."
+          },
+          {
+            "name": "defaultOpen",
+            "optional": true,
+            "type": "number",
+            "description": "The position of the answer that is open at first, from 0. Without it all are closed."
+          },
+          {
+            "name": "single",
+            "optional": true,
+            "type": "boolean",
+            "description": "Opening an answer closes the one that was open. @default false"
+          },
+          {
+            "name": "headingLevel",
+            "optional": true,
+            "type": "2 | 3 | 4 | 5 | 6",
+            "description": "The level of each question's heading. @default 3"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "marketing-faq--default",
+        "name": "Default",
+        "description": ""
+      },
+      {
+        "id": "marketing-faq--one-at-a-time",
+        "name": "One At A Time",
+        "description": "Opening an answer closes the other one."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
   "components/marketing/featuregrid": {
     "section": "components",
     "slug": "featuregrid",
@@ -51911,6 +52196,67 @@
     "block": null,
     "template": null
   },
+  "components/marketing/pricingtable": {
+    "section": "components",
+    "slug": "pricingtable",
+    "name": "PricingTable",
+    "title": "Marketing/PricingTable",
+    "group": "Marketing",
+    "package": "marketing",
+    "component": "PricingTable",
+    "importFrom": "@elabs-ai/components-marketing",
+    "docsId": "marketing-pricingtable--docs",
+    "file": "packages/marketing/src/pricing-table/pricing-table.stories.tsx",
+    "summary": "Plans compared feature by feature: one column for each plan, and in a narrow container one card for each.",
+    "question": "",
+    "about": "",
+    "intent": null,
+    "api": [
+      {
+        "name": "PricingTable",
+        "extends": ["Omit<HTMLAttributes<HTMLDivElement>, \"children\">"],
+        "props": [
+          {
+            "name": "plans",
+            "optional": false,
+            "type": "readonly PricingTablePlan[]"
+          },
+          {
+            "name": "groups",
+            "optional": false,
+            "type": "readonly PricingTableGroup[]"
+          },
+          {
+            "name": "stickyHeader",
+            "optional": true,
+            "type": "boolean",
+            "description": "Keep the plans in view while the rows scroll. They get the page's ground. @default false"
+          },
+          {
+            "name": "labels",
+            "optional": true,
+            "type": "Partial<PricingTableLabels>"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "marketing-pricingtable--default",
+        "name": "Default",
+        "description": ""
+      },
+      {
+        "id": "marketing-pricingtable--narrow",
+        "name": "Narrow",
+        "description": "In a narrow container each plan is a card."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
   "components/marketing/statsband": {
     "section": "components",
     "slug": "statsband",
@@ -51961,6 +52307,93 @@
       {
         "id": "marketing-statsband--two-stats",
         "name": "Two Stats",
+        "description": ""
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/marketing/testimonial": {
+    "section": "components",
+    "slug": "testimonial",
+    "name": "Testimonial",
+    "title": "Marketing/Testimonial",
+    "group": "Marketing",
+    "package": "marketing",
+    "component": "Testimonial",
+    "importFrom": "@elabs-ai/components-marketing",
+    "docsId": "marketing-testimonial--docs",
+    "file": "packages/marketing/src/testimonial/testimonial.stories.tsx",
+    "summary": "One quote with who said it: a card to set beside others, or at size \"lg\" one on its own.",
+    "question": "",
+    "about": "",
+    "intent": null,
+    "api": [
+      {
+        "name": "Testimonial",
+        "extends": ["Omit<HTMLAttributes<HTMLElement>, \"children\" | \"role\">"],
+        "props": [
+          {
+            "name": "quote",
+            "optional": false,
+            "type": "ReactNode",
+            "description": "What was said, without quotation marks: the component sets those of the page's language."
+          },
+          {
+            "name": "name",
+            "optional": false,
+            "type": "string",
+            "description": "Who said it."
+          },
+          {
+            "name": "role",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "What the person does, and where."
+          },
+          {
+            "name": "company",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "The company, beside the person. Shown at size `\"lg\"`."
+          },
+          {
+            "name": "avatar",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "A square picture, or an `AvatarFallback` of your own. Without it: the initials of `name`."
+          },
+          {
+            "name": "rating",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "A read-only `Rating`, when the quote came with one."
+          },
+          {
+            "name": "size",
+            "optional": true,
+            "type": "\"default\" | \"lg\"",
+            "description": "`\"lg\"` is one quote on its own, in large type and without a card. The type is larger still in a `@container` of 42rem. @default \"default\""
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "marketing-testimonial--default",
+        "name": "Default",
+        "description": ""
+      },
+      {
+        "id": "marketing-testimonial--large",
+        "name": "Large",
+        "description": "One quote on its own, with the company beside the person."
+      },
+      {
+        "id": "marketing-testimonial--with-rating",
+        "name": "With Rating",
         "description": ""
       }
     ],
@@ -60562,7 +60995,7 @@
     "importFrom": null,
     "docsId": "patterns-blocks-marketing-faq--docs",
     "file": "apps/docs/stories/blocks/marketing-faq-01.stories.tsx",
-    "summary": "An Accordion of pre-sale questions beside a person to ask.",
+    "summary": "Pre-sale questions that open one at a time, beside a person to ask.",
     "question": "",
     "about": "",
     "intent": null,
@@ -60577,9 +61010,13 @@
     "block": {
       "name": "marketing-faq-01",
       "title": "Marketing — FAQ",
-      "description": "An Accordion of pre-sale questions beside a person to ask.",
+      "description": "Pre-sale questions that open one at a time, beside a person to ask.",
       "categories": ["marketing"],
-      "dependencies": ["@elabs-ai/components-tokens", "@elabs-ai/components-ui"],
+      "dependencies": [
+        "@elabs-ai/components-marketing",
+        "@elabs-ai/components-tokens",
+        "@elabs-ai/components-ui"
+      ],
       "registryDependencies": []
     },
     "template": null
@@ -61142,7 +61579,11 @@
       "title": "Marketing — Pricing compare",
       "description": "The full feature matrix: four plans with price and a button in a header row that stays in view while the feature groups (Core, Collaboration, Security, Support) scroll past, cells that say included, not included or the limit in words, and a billing toggle that recomputes every price. The popular plan is named as such and framed; below @3xl the rows stack into one card per plan.",
       "categories": ["marketing"],
-      "dependencies": ["@elabs-ai/components-tokens", "@elabs-ai/components-ui", "lucide-react"],
+      "dependencies": [
+        "@elabs-ai/components-marketing",
+        "@elabs-ai/components-tokens",
+        "@elabs-ai/components-ui"
+      ],
       "registryDependencies": []
     },
     "template": null
@@ -61336,7 +61777,11 @@
       "title": "Marketing — Testimonial spotlight",
       "description": "One customer at a time at full size: the quote, who said it, the company wordmark, their rating and the number the quote is about. Previous, next, the dots and the arrow keys move between quotes; the strip of wordmarks jumps straight to a customer. Nothing advances on its own, and the quote is announced politely when it changes.",
       "categories": ["marketing"],
-      "dependencies": ["@elabs-ai/components-tokens", "@elabs-ai/components-ui", "lucide-react"],
+      "dependencies": [
+        "@elabs-ai/components-marketing",
+        "@elabs-ai/components-tokens",
+        "@elabs-ai/components-ui"
+      ],
       "registryDependencies": []
     },
     "template": null
@@ -61369,7 +61814,11 @@
       "title": "Marketing — Testimonials",
       "description": "A masonry wall of quotes with name, role and a read-only Rating.",
       "categories": ["marketing"],
-      "dependencies": ["@elabs-ai/components-tokens", "@elabs-ai/components-ui"],
+      "dependencies": [
+        "@elabs-ai/components-marketing",
+        "@elabs-ai/components-tokens",
+        "@elabs-ai/components-ui"
+      ],
       "registryDependencies": []
     },
     "template": null
@@ -65634,6 +66083,11 @@
         "id": "process-processmap--table-view-selection",
         "name": "Table View Selection",
         "description": "The accessible twin WITH an active selection AND an active filter exclusion (#373) — the cell of the story matrix that was missing before this fix. No shipped story combined `tableView` with a real `selection`/`selectionStates`, so the twin's state gap never reached the blocking interaction + axe job or autodocs. Locks that a selected row and an excluded row are each named for their real, perceivable state."
+      },
+      {
+        "id": "process-processmap--localized",
+        "name": "Localized",
+        "description": "Inside a German `LocaleProvider`: the table's Role and Shape cells and the accessible names of the canvas's nodes and edges follow the provider's messages (#414). Each name is a whole message, so a language can put its words in its own order."
       },
       {
         "id": "process-processmap--loading",

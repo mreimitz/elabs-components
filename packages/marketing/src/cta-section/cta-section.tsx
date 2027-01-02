@@ -24,9 +24,7 @@ export const CTASection = forwardRef<HTMLElement, CTASectionProps>(function CTAS
       )}
       {...props}
     >
-      <h2 className="max-w-full text-balance break-words text-3xl font-semibold tracking-tight">
-        {title}
-      </h2>
+      <h2 className="max-w-full text-balance break-words font-display text-display">{title}</h2>
       {description ? (
         // Inherit `color` from the `.bg-primary` section root, exactly like the
         // heading above — do NOT re-declare `text-primary-foreground` (or any
@@ -34,7 +32,7 @@ export const CTASection = forwardRef<HTMLElement, CTASectionProps>(function CTAS
         // ink override only re-inks elements that themselves carry `.bg-primary`;
         // a descendant that sets its own `-foreground` class silently steps
         // outside that contract and stops being re-inked (#393).
-        <p className="w-full max-w-2xl text-base break-words">{description}</p>
+        <p className="w-full max-w-2xl text-subtitle font-normal break-words">{description}</p>
       ) : null}
       {actions ? (
         <div className="flex flex-wrap items-center justify-center gap-3">{actions}</div>

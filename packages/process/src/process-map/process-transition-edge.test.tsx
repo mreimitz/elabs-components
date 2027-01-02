@@ -1,12 +1,9 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-// @xyflow/react requires real layout/measurement (React Flow renders no edges
-// under jsdom at all — confirmed empirically: the full `<ProcessMap>` canvas
-// leaves `.react-flow__edges`/`.react-flow__edgelabel-renderer` both empty even
-// with the DOMMatrixReadOnly polyfill in place, because edge geometry depends on
-// a real `ResizeObserver` measurement pass jsdom never runs). So this file tests
-// `ProcessTransitionEdge` STANDALONE, the pattern its own context module
+// This file tests `ProcessTransitionEdge` STANDALONE, so each case can hand it exact props
+// and coordinates; `process-map.test.tsx` covers the same edge on the real canvas, which
+// does draw edges under jsdom (see `vitest.setup.ts`). It is the pattern its context module
 // documents as intentional (`process-map-context.ts`: "so `ProcessActivityNode`
 // and `ProcessTransitionEdge` render correctly outside a `ProcessMap`"), mocking
 // only the `@xyflow/react` primitives its `FlowWeightedEdge`/`FlowEdgePath`

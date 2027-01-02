@@ -62,6 +62,7 @@ import type { EditorCompletionProvider } from "../lib/editor-completions";
 import type { EditorContentAccess, EditorSelection } from "../lib/editor-content-access";
 import { proseMirrorContentAccess, selectionWatchPlugin } from "../lib/editor-content-access-prose";
 import { markdownScaleVars } from "../lib/markdown/markdown-scale";
+import { joinFrontmatter, splitFrontmatter } from "../lib/markdown/frontmatter";
 import { splitBom, type SourceRange } from "../lib/markdown/merge";
 import {
   IterationEditContext,
@@ -73,6 +74,7 @@ import { customDirectiveNames, directivePlugins } from "./directive-nodes";
 import { directiveViewPlugins } from "./directive-views";
 import { exitKeymapPlugins } from "./exit-keymap";
 import { configureHeadingIds, findHeadingById, headingIdPlugins } from "./heading-ids";
+import { keepSourceNodePlugins, keepSourceRemarkPlugins } from "./kept-source";
 import { Milkdown, MilkdownProvider, useEditor, useInstance } from "./milkdown-react";
 import { pasteEmbedPlugin, type EmbedAssetFn } from "./paste-embed";
 import { brandSlashViewPlugins, type SlashCommand } from "./slash";
@@ -128,7 +130,10 @@ export interface MarkdownEditorHandle extends EditorContentAccess {
 export interface LoadedMarkdown {
   source: string;
   serialized: string;
-  /** The parts of `source` (not counting a byte order mark) the engine could not show. */
+  /**
+   * The parts of `source` the engine could not show, not counting a byte order mark
+   * and the frontmatter.
+   */
   unloaded: readonly SourceRange[];
 }
 
@@ -157,6 +162,7 @@ export interface MarkdownEditorProps extends Omit<
   /**
    * Controlled markdown value. Pair with `onChange`. To show another file, change
    * both in the same render, and add a `key` per file if two can hold the same text.
+   * Frontmatter is not shown, and is written back in front of every edit.
    */
   value?: string;
   /** Initial markdown for uncontrolled use. */
@@ -238,6 +244,15 @@ export interface MarkdownEditorProps extends Omit<
 
 export type { EmbedAssetFn };
 
+/**
+ * What the engine gets, and the frontmatter it does not get: typing in the document
+ * could only break it. Line endings become `\n`, as in everything the engine writes.
+ */
+function splitDocument(markdown: string): { frontmatter: string; body: string } {
+  const { frontmatter, body } = splitFrontmatter(splitBom(markdown).text);
+  return { frontmatter: frontmatter.replace(/\r\n?/g, "\n"), body };
+}
+
 interface ViewProps {
   initialValue: string;
   value?: string;
@@ -294,7 +309,13 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
   const lastMarkdown = useRef(initialValue);
   // See `MarkdownEditorSessionHandle`. `null` until the current engine is ready.
   const loadedRef = useRef<LoadedMarkdown | null>(null);
-  /** The engine's text as last loaded or reported; anything newer is a pending edit. */
+  /** Frontmatter of the document in the engine, put back in front of all it writes. */
+  const frontmatter = useRef("");
+  const write = useCallback(
+    (editor: Editor) => joinFrontmatter(frontmatter.current, editor.action(getMarkdown())),
+    [],
+  );
+  /** The document as last loaded or reported; anything newer is a pending edit. */
   const reported = useRef<string | null>(null);
 
   // Renders the brand `:::` directives as live @brand React components inside the
@@ -363,6 +384,8 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
       );
 
       const source = lastMarkdown.current;
+      const initial = splitDocument(source);
+      frontmatter.current = initial.frontmatter;
       // An engine rebuilt by a prop change continues the same document: its
       // edits are still measured against what was loaded first.
       const before = loadedRef.current;
@@ -370,15 +393,19 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
       let editor = Editor.make()
         .config((ctx) => {
           ctx.set(rootCtx, root);
-          ctx.set(defaultValueCtx, splitBom(source).text);
+          ctx.set(defaultValueCtx, initial.body);
           configureHeadingIds(ctx);
           ctx.set(customDirectiveNames.key, new Set(JSON.parse(directiveNamesKey) as string[]));
           // Runs in the same task that shows the text, so before any edit.
           ctx.get(listenerCtx).mounted((mountedCtx) => {
             const latest = lastMarkdown.current;
-            if (latest !== source) replaceAll(splitBom(latest).text)(mountedCtx);
+            if (latest !== source) {
+              const next = splitDocument(latest);
+              frontmatter.current = next.frontmatter;
+              replaceAll(next.body)(mountedCtx);
+            }
             const unloaded = mountedCtx.get(unloadedSource.key);
-            const serialized = getMarkdown()(mountedCtx);
+            const serialized = joinFrontmatter(frontmatter.current, getMarkdown()(mountedCtx));
             reported.current = serialized;
             loadedRef.current =
               before && latest === source ? before : { source: latest, serialized, unloaded };
@@ -390,13 +417,16 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
             // Spread prev.attributes so we never clobber Milkdown's own view attrs.
             attributes: { ...prev.attributes, "aria-label": ariaLabel },
           }));
-          ctx.get(listenerCtx).markdownUpdated((_, markdown) => {
+          ctx.get(listenerCtx).markdownUpdated((_, body) => {
+            const markdown = joinFrontmatter(frontmatter.current, body);
             lastMarkdown.current = markdown;
             reported.current = markdown;
             onChangeRef.current?.(markdown);
           });
         })
+        .use(keepSourceRemarkPlugins)
         .use(commonmark)
+        .use(keepSourceNodePlugins)
         .use(unloadedSourcePlugins)
         .use(gfm)
         .use(tableViewPlugins(pluginViewFactory))
@@ -446,7 +476,7 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
     if (!editor) return;
     let markdown: string;
     try {
-      markdown = editor.action(getMarkdown());
+      markdown = write(editor);
     } catch (error) {
       // Runs while React unmounts: a document that cannot be written must not
       // take the page down with it.
@@ -457,7 +487,7 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
     lastMarkdown.current = markdown;
     reported.current = markdown;
     onChangeRef.current?.(markdown);
-  }, [getInstance]);
+  }, [getInstance, write]);
 
   // Controlled sync: push external `value` into the editor only when it diverges
   // from what the editor last emitted (avoids clobbering on our own echo).
@@ -468,9 +498,11 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
     if (!editor) return;
     reportPendingEdit();
     lastMarkdown.current = value;
-    editor.action(replaceAll(splitBom(value).text));
-    reported.current = editor.action(getMarkdown());
-  }, [loading, value, getInstance, reportPendingEdit]);
+    const next = splitDocument(value);
+    frontmatter.current = next.frontmatter;
+    editor.action(replaceAll(next.body));
+    reported.current = write(editor);
+  }, [loading, value, getInstance, reportPendingEdit, write]);
 
   // Must stay below the effect above: an edit still pending when another file's
   // `value` arrives belongs to the previous `onChange`.
@@ -572,9 +604,14 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
         }
       };
 
+      const readMarkdown = (): string => {
+        const editor = getInstance();
+        return editor ? write(editor) : lastMarkdown.current;
+      };
+
       const access = proseMirrorContentAccess({
         getView,
-        getText: () => getInstance()?.action(getMarkdown()) ?? lastMarkdown.current,
+        getText: readMarkdown,
         serializeSlice,
         parseAndReplace,
         listeners: selectionListeners,
@@ -590,8 +627,11 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
         onSelectionChange: access.onSelectionChange,
 
         // Markdown-specific methods.
-        getMarkdown: () => getInstance()?.action(getMarkdown()) ?? lastMarkdown.current,
-        serialized: () => getInstance()?.action(getMarkdown()) ?? null,
+        getMarkdown: readMarkdown,
+        serialized: () => {
+          const editor = getInstance();
+          return editor ? write(editor) : null;
+        },
 
         // For MarkdownWorkspace only (MarkdownEditorSessionHandle).
         loaded: () => loadedRef.current,
@@ -603,18 +643,24 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
             lastMarkdown.current = markdown;
             return;
           }
-          const { text } = splitBom(markdown);
-          const parsed = editor.action((ctx) => ctx.get(parserCtx)(text));
+          const next = splitDocument(markdown);
+          const parsed = editor.action((ctx) => ctx.get(parserCtx)(next.body));
           const unloaded = editor.action((ctx) => ctx.get(unloadedSource.key));
-          const spelled = parsed && editor.action((ctx) => ctx.get(serializerCtx)(parsed));
+          const spelled =
+            parsed &&
+            joinFrontmatter(
+              next.frontmatter,
+              editor.action((ctx) => ctx.get(serializerCtx)(parsed)),
+            );
           if (spelled !== null && spelled === reported.current) {
             loadedRef.current = { source: markdown, serialized: spelled, unloaded };
             return;
           }
           reportPendingEdit();
           lastMarkdown.current = markdown;
-          editor.action(replaceAll(text));
-          const serialized = editor.action(getMarkdown());
+          frontmatter.current = next.frontmatter;
+          editor.action(replaceAll(next.body));
+          const serialized = write(editor);
           reported.current = serialized;
           loadedRef.current = { source: markdown, serialized, unloaded };
         },
@@ -630,9 +676,9 @@ const MarkdownEditorView = forwardRef<MarkdownEditorHandle, ViewProps>(function 
           // the shared outline parser, and scroll to it. No-op when none. (#273)
           const editor = getInstance();
           if (!editor) return;
-          const md = editor.action(getMarkdown());
-          const preceding = parseMarkdownOutline(md)
-            .filter((item) => item.line <= line)
+          const offset = frontmatter.current.split("\n").length - 1;
+          const preceding = parseMarkdownOutline(editor.action(getMarkdown()))
+            .filter((item) => item.line + offset <= line)
             .at(-1);
           if (preceding) scrollHeadingBySlug(editor, preceding.id);
         },

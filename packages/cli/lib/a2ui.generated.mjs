@@ -987,6 +987,18 @@ function own2(table, key) {
   return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : void 0;
 }
 var ENVELOPE_KEYS = /* @__PURE__ */ new Set(["a2ui", "profile", "profileVersion", "title", "root"]);
+var PUBLIC_A2UI_KEYS = [
+  "createSurface",
+  "updateComponents",
+  "updateDataModel",
+  "deleteSurface",
+  "callRendererFunction",
+  "agentFunctionResponse",
+];
+var PUBLIC_A2UI_NOTE =
+  "This looks like Google's public A2UI: brand-ui's own format is not wire-compatible with it (see \u201CGenerative UI (A2UI)\u201D in the brand-ui docs).";
+var isPublicA2uiMessage = (v) =>
+  isRecord4(v) && typeof v.version === "string" && PUBLIC_A2UI_KEYS.some((k) => isRecord4(v[k]));
 function show(value) {
   try {
     return JSON.stringify(value);
@@ -1601,6 +1613,8 @@ function validateA2uiSurface(input, catalog, { context } = {}) {
   const warnings = [];
   const report = (e) => errors.push({ ...e, node: "root" });
   if (!isRecord4(input)) {
+    const note =
+      Array.isArray(input) && input.some(isPublicA2uiMessage) ? `. ${PUBLIC_A2UI_NOTE}` : "";
     return {
       ok: false,
       spec: null,
@@ -1609,7 +1623,7 @@ function validateA2uiSurface(input, catalog, { context } = {}) {
           path: "",
           node: "root",
           code: "invalid-root",
-          message: 'expected { "a2ui": "1", "root": \u2026 }',
+          message: `expected { "a2ui": "1", "root": \u2026 }${note}`,
         },
       ],
       warnings: [],
@@ -1617,10 +1631,11 @@ function validateA2uiSurface(input, catalog, { context } = {}) {
     };
   }
   if (input.a2ui !== A2UI_VERSION) {
+    const note = input.a2ui === void 0 && isPublicA2uiMessage(input) ? `. ${PUBLIC_A2UI_NOTE}` : "";
     report({
       path: "a2ui",
       code: "unsupported-version",
-      message: `expected "a2ui": "${A2UI_VERSION}"; got ${show(input.a2ui)}`,
+      message: `expected "a2ui": "${A2UI_VERSION}"; got ${show(input.a2ui)}${note}`,
     });
   }
   if (input.title !== void 0 && typeof input.title !== "string") {
@@ -5478,6 +5493,10 @@ var SITE_SAFE_PROFILE = {
                 scales: {
                   type: "object",
                   properties: {
+                    x: {
+                      type: "string",
+                      enum: ["independent", "shared"],
+                    },
                     y: {
                       type: "string",
                       enum: ["independent", "shared"],
@@ -6992,6 +7011,144 @@ var SITE_SAFE_PROFILE = {
         },
       },
     },
+    Breadcrumb: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary: "The path to this page: a link to each page above it, then the name of this one.",
+      rendering: "server",
+      props: {
+        current: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          required: true,
+          maxLength: 120,
+          description: "The name of this page. It is no link, and is marked as the current page.",
+        },
+        items: {
+          type: "array",
+          required: true,
+          minItems: 1,
+          maxItems: 6,
+          items: {
+            type: "object",
+            properties: {
+              label: {
+                type: "text",
+                pattern:
+                  "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                maxLength: 60,
+              },
+              to: {
+                type: "object",
+                description:
+                  "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+                anyOf: [
+                  {
+                    type: "object",
+                    description: "A page of this site, optionally the element with this id on it.",
+                    properties: {
+                      page: {
+                        type: "string",
+                        pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                        refersTo: "page",
+                      },
+                      anchor: {
+                        type: "string",
+                        pattern: "^\\w[\\w.\\-]{0,127}$",
+                        refersTo: "anchor",
+                      },
+                    },
+                    requiredProperties: ["page"],
+                  },
+                  {
+                    type: "object",
+                    description: "An asset of the host application.",
+                    properties: {
+                      asset: {
+                        type: "string",
+                        pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+                        refersTo: "asset",
+                      },
+                    },
+                    requiredProperties: ["asset"],
+                  },
+                  {
+                    type: "object",
+                    description: "An address outside the site. It opens in a new tab.",
+                    properties: {
+                      external: {
+                        type: "string",
+                        pattern:
+                          '^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\"<>]*)?$',
+                        maxLength: 2048,
+                        format: "https-url",
+                        description: "A full https:// address.",
+                      },
+                    },
+                    requiredProperties: ["external"],
+                  },
+                  {
+                    type: "object",
+                    description: "An e-mail address.",
+                    properties: {
+                      mailto: {
+                        type: "string",
+                        pattern:
+                          "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                        maxLength: 254,
+                        description: "One address, without mailto:.",
+                      },
+                    },
+                    requiredProperties: ["mailto"],
+                  },
+                ],
+              },
+            },
+            requiredProperties: ["label", "to"],
+          },
+          description: "The pages above this one, from the top down, without this page.",
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Section", "Stack"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Show where a page sits in a site with more than two levels.",
+        avoid: [
+          "On the home page or a page directly below it",
+          "The steps a reader took to get here",
+        ],
+        rules: [
+          'Put it first on the page, in a `Section` with `spacing` "sm" and no `title`.',
+          "Use the names the pages have in the navigation.",
+        ],
+        example: {
+          type: "Breadcrumb",
+          props: {
+            items: [
+              {
+                label: "Home",
+                to: {
+                  page: "home",
+                },
+              },
+              {
+                label: "Guides",
+                to: {
+                  page: "guides",
+                },
+              },
+            ],
+            current: "Late containers",
+          },
+        },
+      },
+    },
     Card: {
       status: "approved",
       phase: "mvp",
@@ -7137,6 +7294,93 @@ var SITE_SAFE_PROFILE = {
                 variant: "secondary",
               },
             },
+          },
+        },
+      },
+    },
+    Faq: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-marketing",
+      summary: "Questions, each with an answer that opens below it. Works without JavaScript.",
+      rendering: "server",
+      props: {
+        defaultOpen: {
+          type: "number",
+          description:
+            "The position of the answer that is open at first, from 0. Without it all are closed.",
+          minimum: 0,
+          maximum: 29,
+        },
+        items: {
+          type: "array",
+          required: true,
+          description: "The questions, in reading order.",
+          minItems: 1,
+          maxItems: 30,
+          items: {
+            type: "object",
+            properties: {
+              question: {
+                type: "text",
+                pattern:
+                  "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                maxLength: 200,
+              },
+              answer: {
+                type: "text",
+                format: "site-markdown-1",
+                pattern:
+                  "^(?=[\\s\\S]*?[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0])(?![ \\t]*#{1,6}(?:[ \\t]|(?:[\\r\\n]|$))|[ \\t]*>|[ \\t]*(?:-{3,}|\\*{3,}|_{3,}|={3,})[ \\t]*(?:[\\r\\n]|$)|[ \\t]*\\[[^\\]\\r\\n]*\\]:|(?: {2}|\\t| \\t)[ \\t]*(?:[\\-*+]|[0-9]{1,9}[.)])[ \\t])(?:[^<\\\\\\]!`\\r\\n]|[\\r\\n](?![ \\t]*#{1,6}(?:[ \\t]|(?:[\\r\\n]|$))|[ \\t]*>|[ \\t]*(?:-{3,}|\\*{3,}|_{3,}|={3,})[ \\t]*(?:[\\r\\n]|$)|[ \\t]*\\[[^\\]\\r\\n]*\\]:|(?: {2}|\\t| \\t)[ \\t]*(?:[\\-*+]|[0-9]{1,9}[.)])[ \\t])|\\\\[!-\\/:-@\\[-`\\{-~]|\\\\(?![!-\\/:-@\\[-`\\{-~])|<(?![A-Za-z/!?])|!(?!\\[)|\\](?!\\()|\\]\\((?:page:[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}(?:#\\w[\\w.\\-]{0,127})?|asset:[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}|https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\\"<>()]*)?|mailto:[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59}))\\))*$",
+                description:
+                  "Paragraphs with a blank line between them, *emphasis*, **strong**, lists with - or 1. and links: [text](page:<id>), [text](page:<id>#<anchor>), [text](asset:<id>), [text](https://\u2026), [text](mailto:<address>). No other markup and no HTML.",
+                maxLength: 2e3,
+              },
+            },
+            requiredProperties: ["question", "answer"],
+          },
+        },
+        single: {
+          type: "boolean",
+          description: "Opening an answer closes the one that was open. @default false",
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Section"],
+      headings: [
+        {
+          from: "items[].question",
+          level: 3,
+        },
+      ],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Answer what readers ask most, where each needs only some of the answers.",
+        avoid: [
+          "Text that every reader needs, which should be open on the page",
+          "A single question",
+        ],
+        rules: [
+          "Give the `Section` around it a `title`: the questions are level-3 headings below it.",
+          "Write the question as a reader asks it, and answer it in the first sentence.",
+          "An answer is rich text: paragraphs, lists and links.",
+        ],
+        example: {
+          type: "Faq",
+          props: {
+            items: [
+              {
+                question: "Can I cancel at any time?",
+                answer: "Yes, at the end of each month. See [plans](page:pricing).",
+              },
+              {
+                question: "Which ports are covered?",
+                answer: "All ports in Europe and North America.",
+              },
+            ],
           },
         },
       },
@@ -7319,7 +7563,17 @@ var SITE_SAFE_PROFILE = {
           ],
         },
       },
-      childTypes: ["Alert", "AssetFrame", "AutoChart", "Card", "Image", "RichText", "Stack"],
+      childTypes: [
+        "Alert",
+        "AssetFrame",
+        "AutoChart",
+        "Card",
+        "Image",
+        "RichText",
+        "Stack",
+        "TableOfContents",
+        "Testimonial",
+      ],
     },
     Heading: {
       status: "approved",
@@ -7540,7 +7794,7 @@ var SITE_SAFE_PROFILE = {
       commonProps: false,
       slots: {},
       children: false,
-      parents: ["Page", "Section", "AssetFrame", "Grid", "Stack", "Card", "Hero"],
+      parents: ["Page", "Section", "AssetFrame", "Grid", "Stack", "Card", "Hero", "Testimonial"],
       idMaxLength: 128,
       events: {},
       guidance: {
@@ -7663,6 +7917,232 @@ var SITE_SAFE_PROFILE = {
         "Stack",
         "Text",
       ],
+    },
+    PricingTable: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-marketing",
+      summary:
+        "Plans compared feature by feature: a column for each plan, and a card for each on a phone.",
+      rendering: "server",
+      props: {
+        columns: {
+          type: "array",
+          minItems: 2,
+          maxItems: 40,
+          description: "What is compared. The first column is the name of the plan.",
+          items: {
+            type: "object",
+            properties: {
+              key: {
+                type: "string",
+                pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+              },
+              label: {
+                type: "text",
+                maxLength: 200,
+              },
+              format: {
+                type: "object",
+                properties: {
+                  style: {
+                    type: "string",
+                    enum: ["number", "percent", "currency"],
+                  },
+                  decimals: {
+                    type: "number",
+                    minimum: 0,
+                    maximum: 6,
+                  },
+                  currency: {
+                    type: "string",
+                    pattern: "^[A-Z]{3}$",
+                  },
+                  abbreviate: {
+                    type: "boolean",
+                  },
+                },
+                requiredProperties: ["style"],
+              },
+            },
+            requiredProperties: ["key", "label"],
+          },
+        },
+        highlight: {
+          type: "text",
+          maxLength: 80,
+          description: "The name of the plan to frame, as it is in its row.",
+        },
+        highlightLabel: {
+          type: "text",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 40,
+          description:
+            'The words on the framed plan. The default is "Most popular" in the language of the app.',
+        },
+        price: {
+          type: "string",
+          pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+          description:
+            'The `key` of the column with the price, which is shown large under the name. Its label is the line below, such as "a month".',
+        },
+        rows: {
+          type: "array",
+          minItems: 1,
+          maxItems: 6,
+          description:
+            "One row for each plan, with a cell for each column. True and false are drawn as a tick and a dash.",
+          items: {
+            type: "array",
+            maxItems: 40,
+            items: {
+              type: "text",
+              anyOf: [
+                {
+                  type: "text",
+                  maxLength: 2e3,
+                },
+                {
+                  type: "number",
+                },
+                {
+                  type: "boolean",
+                },
+                {
+                  type: "null",
+                },
+              ],
+            },
+          },
+        },
+        binding: {
+          type: "object",
+          description: "A table of the host application, in place of inline data.",
+          properties: {
+            table: {
+              type: "string",
+              pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$",
+              refersTo: "table",
+            },
+            view: {
+              type: "string",
+              pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+              refersTo: "view",
+            },
+            columns: {
+              type: "array",
+              minItems: 1,
+              maxItems: 40,
+              items: {
+                type: "string",
+                pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+              },
+            },
+            sort: {
+              type: "array",
+              maxItems: 5,
+              items: {
+                type: "object",
+                properties: {
+                  column: {
+                    type: "string",
+                    pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+                  },
+                  dir: {
+                    type: "string",
+                    enum: ["asc", "desc"],
+                  },
+                },
+                requiredProperties: ["column", "dir"],
+              },
+            },
+            limit: {
+              type: "number",
+              minimum: 1,
+              maximum: 6,
+            },
+            format: {
+              type: "array",
+              maxItems: 50,
+              items: {
+                type: "object",
+                properties: {
+                  column: {
+                    type: "string",
+                    pattern: "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+                  },
+                  format: {
+                    type: "string",
+                    pattern:
+                      "^(?:number(?::[0-6])?|percent(?::[0-6])?|currency:[A-Z]{3}(?::[0-6])?)$",
+                  },
+                },
+                requiredProperties: ["column", "format"],
+              },
+            },
+          },
+          requiredProperties: ["table", "columns"],
+        },
+      },
+      binding: {
+        rows: "rows",
+        columns: "columns",
+        required: ["rows", "columns"],
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Section"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Compare two to five plans by the same features.",
+        avoid: [
+          "Two or three plans with a short list each: a `Grid` of `Card` blocks shows them better, with a link in each",
+          "Data that is no list of plans",
+        ],
+        rules: [
+          "One row is one plan, although the reader sees a plan as a column.",
+          "Keep prices in the host's table and use a `binding`: then page and price list agree.",
+          'Write a limit as text, such as "Up to 10", and what is in or out as true or false.',
+          "Put the link to sign up in the `actions` of the `Section`.",
+        ],
+        example: {
+          type: "PricingTable",
+          props: {
+            columns: [
+              {
+                key: "plan",
+                label: "Plan",
+              },
+              {
+                key: "price",
+                label: "a month",
+                format: {
+                  style: "currency",
+                  currency: "EUR",
+                  decimals: 0,
+                },
+              },
+              {
+                key: "users",
+                label: "Users",
+              },
+              {
+                key: "history",
+                label: "Shared history",
+              },
+            ],
+            rows: [
+              ["Free", 0, "1", false],
+              ["Team", 20, "Up to 10", true],
+            ],
+            price: "price",
+            highlight: "Team",
+          },
+        },
+      },
     },
     RichText: {
       status: "approved",
@@ -7835,15 +8315,20 @@ var SITE_SAFE_PROFILE = {
         "Alert",
         "AssetFrame",
         "AutoChart",
+        "Breadcrumb",
         "CTASection",
         "Card",
+        "Faq",
         "FeatureGrid",
         "Grid",
         "Heading",
         "Image",
+        "PricingTable",
         "RichText",
         "Stack",
         "StatsBand",
+        "TableOfContents",
+        "Testimonial",
         "Text",
       ],
     },
@@ -8809,12 +9294,15 @@ var SITE_SAFE_PROFILE = {
         "Alert",
         "AssetFrame",
         "AutoChart",
+        "Breadcrumb",
         "Card",
         "Heading",
         "Image",
         "RichText",
         "SiteLink",
         "Stack",
+        "TableOfContents",
+        "Testimonial",
         "Text",
       ],
     },
@@ -8890,6 +9378,148 @@ var SITE_SAFE_PROFILE = {
                 label: "Notice of a delay",
               },
             ],
+          },
+        },
+      },
+    },
+    TableOfContents: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-ui",
+      summary: "A menu of the parts of this page. Each entry leads to an element on it.",
+      rendering: "server",
+      props: {
+        items: {
+          type: "array",
+          required: true,
+          minItems: 2,
+          maxItems: 20,
+          items: {
+            type: "object",
+            properties: {
+              label: {
+                type: "text",
+                pattern:
+                  "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                maxLength: 120,
+              },
+              anchor: {
+                type: "string",
+                pattern: "^\\w[\\w.\\-]{0,127}$",
+                refersTo: "anchor",
+                description: "The `id` of an element on this page.",
+              },
+            },
+            requiredProperties: ["label", "anchor"],
+          },
+          description: "The entries, in the order of the page.",
+        },
+        title: {
+          type: "text",
+          description:
+            'The words above the list, which also name the menu. Without it "On this page".',
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 60,
+        },
+      },
+      commonProps: false,
+      slots: {},
+      children: false,
+      parents: ["Section", "Stack", "Grid"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Let a reader jump to a part of a long page.",
+        avoid: ["A page that fits on two screens", "Links to other pages"],
+        rules: [
+          "Give each part an `id`, on its `Section` or `Heading`, and name that `id` in `anchor`.",
+          "Use the words of the heading, or a shorter form of them.",
+          "Use one on a page, and do not give it the name of the site's navigation.",
+        ],
+        example: {
+          type: "TableOfContents",
+          props: {
+            items: [
+              {
+                label: "Fees",
+                anchor: "fees",
+              },
+              {
+                label: "What helps",
+                anchor: "help",
+              },
+            ],
+          },
+        },
+      },
+    },
+    Testimonial: {
+      status: "approved",
+      phase: "mvp",
+      source: "@elabs-ai/components-marketing",
+      summary: "What one person said, with the name, the role and a portrait or the initials.",
+      rendering: "server",
+      props: {
+        name: {
+          type: "text",
+          required: true,
+          description: "Who said it.",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 80,
+        },
+        quote: {
+          type: "text",
+          required: true,
+          description: "What the person said, without quotation marks: they are added.",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 600,
+        },
+        role: {
+          type: "text",
+          description: "What the person does, and where.",
+          pattern:
+            "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+          maxLength: 120,
+        },
+        size: {
+          type: "string",
+          enum: ["default", "lg"],
+          description: '"lg" is one quote on its own, in large type and without a card.',
+          default: "default",
+        },
+      },
+      commonProps: false,
+      slots: {
+        avatar: {
+          accepts: ["Image"],
+          max: 1,
+          description: "A portrait, cut to a circle. Without it the initials are shown.",
+        },
+      },
+      children: false,
+      parents: ["Section", "Grid", "Stack"],
+      idMaxLength: 128,
+      events: {},
+      guidance: {
+        use: "Show what a real customer said, in their own words.",
+        avoid: [
+          "A quote that nobody said, or that the person did not release",
+          "Praise without a fact in it",
+        ],
+        rules: [
+          'Put several into a `Grid`, all of size "default".',
+          'Use "lg" for one quote in a `Section` of its own.',
+          "Make the portrait `decorative`: the name stands beside it.",
+        ],
+        example: {
+          type: "Testimonial",
+          props: {
+            quote: "We see a delay a day before it reaches us.",
+            name: "Name of the customer",
+            role: "Head of logistics, name of the company",
           },
         },
       },
@@ -10078,7 +10708,7 @@ var CHARTS_A2UI_CATALOG_SCHEMA = {
       spec: {
         type: "object",
         required: true,
-        description: `{ data: row[], x: string, series: string[] | { key, label?, tone?: series-1..series-12|positive|negative|neutral (a named theme role; a free colour is refused; negative is also hatched, dashed or a diamond), axis?: left|right, mark?: line|area|column, fillStyle?: solid|hatch (bar, diverging-bar and dual-axis columns: hatch a forecast or a plan) }[] (type: "dual-axis" only: default axis left, mark line; needs \u22651 line series; a column may sit on either axis), type?: line|area|bar|pie|scatter|radar|funnel|candlestick|heatmap|calendar|waterfall|dumbbell|unit|treemap|histogram|box|strip|bump|stream|diverging-bar|dual-axis|choropleth|parallel|sankey|network|tree (name parallel, sankey, network and tree yourself, they are never picked for you; parallel: x is the entity, 3 to 6 series are the axes; sankey, network and tree take the shapes at the end instead of data/x/series), xType?: time|category|number, y2?, axes?: { y2?: { align?: independent|ticks, proportional?: boolean, zero?: both|auto } } (type: "dual-axis" only, right axis vs left; default align ticks, zero auto), group?, title?, description?, stacked?: boolean|percent|diverging, orientation?: vertical|horizontal, donut?, legend?: boolean | { position?: top|bottom|left|right|none, layout?: row|stack|split, interactive?: hover|toggle|none (default hover: hovering an item dims the other series; toggle: items hide/show a series), values?: boolean (show each item's value), title?: string } (default: shown when 2+ series are not all end-labelled; candlestick: only when asked), valueFormat?: number|compact|currency|percent, currency?, locale?: string (BCP 47 tag such as de-AT: the numbers and dates of this chart; default the surrounding locale; does not translate words), dateFormat?: year|yearShort|month|day|weekday|hour|minute | Intl.DateTimeFormat options object such as { day: "2-digit", month: "2-digit" } (time x-axis; default picked from the span; its timeZone is ignored when any x value is a date without a time), palette?: mono|sequential|categorical, emphasis?: analytical|editorial, kind?: steps|records|ranking|change (change: a two-measure spec reads as a before/after move, for dumbbell), nulls?: gap|zero|connect (line/area/stream non-numeric sample, default gap), curve?: linear|monotone|natural|step|step-before|step-after (line/area/stream, default monotone), symbols?: { placement?: all|ends|first|last, shape?: circle|square|triangle|diamond|cross|star|plus|hexagon, style?: filled|hollow, size? } (line/area/stream point markers), size?: { key, range?: [lo,hi] } (scatter bubble size), shapeBy?: { key, shapes?: marker-shape[] } (scatter shape by category), trend?: linear|log (scatter trend line), shapes?: [{ kind: line|path, \u2026 }] (scatter reference lines/areas), variant?: dumbbell|slope|arrow|dots (dumbbell only, default dumbbell), valueKeys?: string[] (dumbbell variant dots only: one dot per key, in order, and one legend entry each; default the two measures), delta?: { show, mode: absolute|percent } (dumbbell delta label), groupSmall?: { threshold?, max?, label? } (pie: fold small slices into an Other slice), half?: boolean (pie half-donut, default false), labels?: { series?: end|key|none, values?: { placement: first|last|all|peaks, count?, minGap?, outline?, matchColor?, format? } (line/area/bar/diverging-bar), points?: { key, mode?: auto|all, priorityKey? }, slices?: { placement?: inside|outside|none, show: (label|value|percent)[], matchColor?, minAngle? }, comparison?: value|difference|none, steps?: { totals: all|totalsOnly, differences?: absolute|percent|none, placement?: inside|outside, matchColor? } (waterfall) } (label engine; heatmap/calendar: values { placement: all } prints every cell), annotations?: [{ kind: text|range|line|row, \u2026 }] (notes, bands, reference lines, row notes in data units), analytics?: [{ kind: line|band|trend|window|forecast|errorBars, of?: series|all, \u2026 }] (computed overlays \u2014 line: { value: mean|median|min|max|sum|number|{ percentile }|{ stddev, around? }, axis?: x|y, label?: none|value|computation|text, ifOverflow?: clip|extend }; band: { from, to } | { spread: { percentiles: [lo,hi] }|{ stddev }|{ ci } }; trend: { model?: linear|log|exp|pow|{ poly: 2..6 }|{ loess }, ci?, extent?: data|domain }; window: { k, reduce?: mean|median|sum|min|max|ewm, replace? }; forecast: { horizon, season?, interval? }; errorBars: { low: field|{ percent }, high?, band? }), selection?: { gestures: (range|rect|lasso|radial)[], confirm?: immediate|explicit, field? } (bar/line/area/scatter/heatmap/histogram/box/strip selection gestures with a toolbar \u2014 a bar chart with range and lasso selection is { gestures: [range, lasso] }; explicit previews until the reader confirms; intents arrive as the selectionIntent event), highlight?: { series?: string[], categories?: (string|number)[], rows?: (string|number)[], panels?: string[] } (the marks the chart is about keep their paint, the rest step back; bar/diverging-bar read series and categories, line/area/stream read series, waterfall/dumbbell read categories, heatmap outlines categories = columns and rows, both = the cells where they cross; panels: facet panel keys, on any faceted type), view?: { window?: { kind: time, from, to } | { kind: index, start, end }, highlight? } (opens the chart on a part of its data and sets marks apart; a changed view moves the chart there. window for line/area/stream/bar/diverging-bar/dual-axis: ISO dates on a time x, else row numbers from 0 with end exclusive; its highlight replaces highlight), divergingCenter?: string (neutral series when stacked is diverging), fillBetween?: { series: string, to: number | { series: string }, above?: tone, below?: tone, label? }[] (line and unstacked area: shades a series against a target or another series, above and below in different tones, one side hatched), sort?: asc|desc|none|{by,dir} (bar) | start|end|delta|deltaPercent|data|label|none (dumbbell) | desc|none (pie) | data|increasesFirst|decreasesFirst (waterfall, default data), groupBy?: string (bar/dumbbell row grouping; waterfall: a subtotal after each group), colorBy?: { key, scale?: categorical|sequential|diverging, steps? } (bar per-bar / scatter per-point colour), overlays?: [{ kind: value|range, \u2026 }] (bar value markers, range spans), comparison?: { key, label? } (bar muted prior-period column), notes?: string (italic notes under an enclosing ChartFrame), byline?: { kind?: chart|map|table, author } (ChartFrame footer: kind + author), source?: string | { name, href? } (ChartFrame footer attribution), altText?: string (image text alternative, default: description), tooltip?: { variant?: rows|table|inline, focus?: boolean, pin?: boolean } (forwarded to ChartTooltip, default rows), facet?: { by: string | { series: true }, columns?, scales?: { y?: shared|independent, rangeRounding? }, sort?: start|end|delta|deltaPercent|range|title|data, baseline?: { key } | { series }, panelHeight?, minPanelWidth?: number, reverse?: boolean, syncHover?: boolean (default true), showAt?: { <panel key>: boolean | { base, medium?, narrow? } }, panelTitle?: { value?: end|delta|deltaPercent|hovered, format? } } (line/area/bar/pie small multiples; dumbbell with by: a column), dataFormat?: differences|runningTotals (waterfall only, default differences), zoomToDifferences?: boolean (waterfall only, default false), kindKey?: string (waterfall only: the column holding step|total|subtotal; without it totals are guessed from the label), stepTones?: { increase?, decrease?, total? } (waterfall only: a named theme role each; negative is also hatched), connectors?: boolean|thin|thick, start?: { show?, label? }, end?: { show?, label? }, callouts?: { label, note }[] (these four waterfall only: the line between steps, the first and last column, a note above a step named as in the data), xOrder?: string[], yOrder?: string[] (heatmap only: column and row order; a label left out is not drawn), scrollbar?: miniChart|bar|auto|none (bar/diverging-bar/heatmap/calendar and line/area on a category x: an overview strip that scrolls the categories; default none, or auto when maxVisibleItems is set), maxVisibleItems?: number (categories shown at once, the rest scroll behind the strip and the value axis keeps the full domain; for > 30 categories set maxVisibleItems), geo?: world | us-states-schematic | a region set the app registered | GeoJSON FeatureCollection (type: "choropleth" only: the map; world has id = ISO 3166-1 NUMERIC code as three digits, 040 not AT, and name; us-states-schematic draws one square per state, not its borders, id = two-letter postal code; us-states is an older name for the same drawing unless the app registers real boundaries under it), match?: { row, feature? } (type: "choropleth" only: joins a data row to a region \u2014 row[row] === feature.properties[feature], compared as text; feature defaults to the key of the set, else id; a row without a region is left out), scale?: { key?, type: continuous|stepped, method?, steps?, domain?, palette? } (type: "choropleth" only: the colour scale; key defaults to the first series key) } \u2014 or, for connections: { type: sankey, nodes: { id, label? }[], links: { source, target, value }[] (node ids; value \u2265 0; no loops; at most 200 nodes, 400 links), valueFormat?, currency? } | { type: network, nodes: { id, label?, value?, group? }[], links: { source, target, value? }[] (node ids; loops are fine), layout?: force|circular|arc (default force: at most 100 nodes, 300 links; circular and arc: 500 and 1000), valueFormat? } | { type: tree, data: row[], idKey, parentKey (empty on the one root row), labelKey? (at most 1000 rows, 200 levels) }; each also takes title?, locale?, description?, altText?, notes?, byline?, source?`,
+        description: `{ data: row[], x: string, series: string[] | { key, label?, tone?: series-1..series-12|positive|negative|neutral (a named theme role; a free colour is refused; negative is also hatched, dashed or a diamond), axis?: left|right, mark?: line|area|column, fillStyle?: solid|hatch (bar, diverging-bar and dual-axis columns: hatch a forecast or a plan) }[] (type: "dual-axis" only: default axis left, mark line; needs \u22651 line series; a column may sit on either axis), type?: line|area|bar|pie|scatter|radar|funnel|candlestick|heatmap|calendar|waterfall|dumbbell|unit|treemap|histogram|box|strip|bump|stream|diverging-bar|dual-axis|choropleth|parallel|sankey|network|tree (name parallel, sankey, network and tree yourself, they are never picked for you; parallel: x is the entity, 3 to 6 series are the axes; sankey, network and tree take the shapes at the end instead of data/x/series), xType?: time|category|number, y2?, axes?: { y2?: { align?: independent|ticks, proportional?: boolean, zero?: both|auto } } (type: "dual-axis" only, right axis vs left; default align ticks, zero auto), group?, title?, description?, stacked?: boolean|percent|diverging, orientation?: vertical|horizontal, donut?, legend?: boolean | { position?: top|bottom|left|right|none, layout?: row|stack|split, interactive?: hover|toggle|none (default hover: hovering an item dims the other series; toggle: items hide/show a series), values?: boolean (show each item's value), title?: string } (default: shown when 2+ series are not all end-labelled; candlestick: only when asked), valueFormat?: number|compact|currency|percent, currency?, locale?: string (BCP 47 tag such as de-AT: the numbers and dates of this chart; default the surrounding locale; does not translate words), dateFormat?: year|yearShort|month|day|weekday|hour|minute | Intl.DateTimeFormat options object such as { day: "2-digit", month: "2-digit" } (time x-axis; default picked from the span; its timeZone is ignored when any x value is a date without a time), palette?: mono|sequential|categorical, emphasis?: analytical|editorial, kind?: steps|records|ranking|change (change: a two-measure spec reads as a before/after move, for dumbbell), nulls?: gap|zero|connect (line/area/stream non-numeric sample, default gap), curve?: linear|monotone|natural|step|step-before|step-after (line/area/stream, default monotone), symbols?: { placement?: all|ends|first|last, shape?: circle|square|triangle|diamond|cross|star|plus|hexagon, style?: filled|hollow, size? } (line/area/stream point markers), size?: { key, range?: [lo,hi] } (scatter bubble size), shapeBy?: { key, shapes?: marker-shape[] } (scatter shape by category), trend?: linear|log (scatter trend line), shapes?: [{ kind: line|path, \u2026 }] (scatter reference lines/areas), variant?: dumbbell|slope|arrow|dots (dumbbell only, default dumbbell), valueKeys?: string[] (dumbbell variant dots only: one dot per key, in order, and one legend entry each; default the two measures), delta?: { show, mode: absolute|percent } (dumbbell delta label), groupSmall?: { threshold?, max?, label? } (pie: fold small slices into an Other slice), half?: boolean (pie half-donut, default false), labels?: { series?: end|key|none, values?: { placement: first|last|all|peaks, count?, minGap?, outline?, matchColor?, format? } (line/area/bar/diverging-bar), points?: { key, mode?: auto|all, priorityKey? }, slices?: { placement?: inside|outside|none, show: (label|value|percent)[], matchColor?, minAngle? }, comparison?: value|difference|none, steps?: { totals: all|totalsOnly, differences?: absolute|percent|none, placement?: inside|outside, matchColor? } (waterfall) } (label engine; heatmap/calendar: values { placement: all } prints every cell), annotations?: [{ kind: text|range|line|row, \u2026 }] (notes, bands, reference lines, row notes in data units), analytics?: [{ kind: line|band|trend|window|forecast|errorBars, of?: series|all, \u2026 }] (computed overlays \u2014 line: { value: mean|median|min|max|sum|number|{ percentile }|{ stddev, around? }, axis?: x|y, label?: none|value|computation|text, ifOverflow?: clip|extend }; band: { from, to } | { spread: { percentiles: [lo,hi] }|{ stddev }|{ ci } }; trend: { model?: linear|log|exp|pow|{ poly: 2..6 }|{ loess }, ci?, extent?: data|domain }; window: { k, reduce?: mean|median|sum|min|max|ewm, replace? }; forecast: { horizon, season?, interval? }; errorBars: { low: field|{ percent }, high?, band? }), selection?: { gestures: (range|rect|lasso|radial)[], confirm?: immediate|explicit, field? } (bar/line/area/scatter/heatmap/histogram/box/strip selection gestures with a toolbar \u2014 a bar chart with range and lasso selection is { gestures: [range, lasso] }; explicit previews until the reader confirms; intents arrive as the selectionIntent event), highlight?: { series?: string[], categories?: (string|number)[], rows?: (string|number)[], panels?: string[] } (the marks the chart is about keep their paint, the rest step back; bar/diverging-bar read series and categories, line/area/stream read series, waterfall/dumbbell read categories, heatmap outlines categories = columns and rows, both = the cells where they cross; panels: facet panel keys, on any faceted type), view?: { window?: { kind: time, from, to } | { kind: index, start, end }, highlight? } (opens the chart on a part of its data and sets marks apart; a changed view moves the chart there. window for line/area/stream/bar/diverging-bar/dual-axis: ISO dates on a time x, else row numbers from 0 with end exclusive; its highlight replaces highlight), divergingCenter?: string (neutral series when stacked is diverging), fillBetween?: { series: string, to: number | { series: string }, above?: tone, below?: tone, label? }[] (line and unstacked area: shades a series against a target or another series, above and below in different tones, one side hatched), sort?: asc|desc|none|{by,dir} (bar) | start|end|delta|deltaPercent|data|label|none (dumbbell) | desc|none (pie) | data|increasesFirst|decreasesFirst (waterfall, default data), groupBy?: string (bar/dumbbell row grouping; waterfall: a subtotal after each group), colorBy?: { key, scale?: categorical|sequential|diverging, steps? } (bar per-bar / scatter per-point colour), overlays?: [{ kind: value|range, \u2026 }] (bar value markers, range spans), comparison?: { key, label? } (bar muted prior-period column), notes?: string (italic notes under an enclosing ChartFrame), byline?: { kind?: chart|map|table, author } (ChartFrame footer: kind + author), source?: string | { name, href? } (ChartFrame footer attribution), altText?: string (image text alternative, default: description), tooltip?: { variant?: rows|table|inline, focus?: boolean, pin?: boolean } (forwarded to ChartTooltip, default rows), facet?: { by: string | { series: true }, columns?, scales?: { x?: shared|independent, y?: shared|independent, rangeRounding? }, sort?: start|end|delta|deltaPercent|range|title|data, baseline?: { key } | { series }, panelHeight?, minPanelWidth?: number, reverse?: boolean, syncHover?: boolean (default true), showAt?: { <panel key>: boolean | { base, medium?, narrow? } }, panelTitle?: { value?: end|delta|deltaPercent|hovered, format? } } (line/area/bar/pie/scatter/heatmap small multiples; dumbbell with by: a column; heatmap: scales.y is its colour ramp), dataFormat?: differences|runningTotals (waterfall only, default differences), zoomToDifferences?: boolean (waterfall only, default false), kindKey?: string (waterfall only: the column holding step|total|subtotal; without it totals are guessed from the label), stepTones?: { increase?, decrease?, total? } (waterfall only: a named theme role each; negative is also hatched), connectors?: boolean|thin|thick, start?: { show?, label? }, end?: { show?, label? }, callouts?: { label, note }[] (these four waterfall only: the line between steps, the first and last column, a note above a step named as in the data), xOrder?: string[], yOrder?: string[] (heatmap only: column and row order; a label left out is not drawn), scrollbar?: miniChart|bar|auto|none (bar/diverging-bar/heatmap/calendar and line/area on a category x: an overview strip that scrolls the categories; default none, or auto when maxVisibleItems is set), maxVisibleItems?: number (categories shown at once, the rest scroll behind the strip and the value axis keeps the full domain; for > 30 categories set maxVisibleItems), geo?: world | us-states-schematic | a region set the app registered | GeoJSON FeatureCollection (type: "choropleth" only: the map; world has id = ISO 3166-1 NUMERIC code as three digits, 040 not AT, and name; us-states-schematic draws one square per state, not its borders, id = two-letter postal code; us-states is an older name for the same drawing unless the app registers real boundaries under it), match?: { row, feature? } (type: "choropleth" only: joins a data row to a region \u2014 row[row] === feature.properties[feature], compared as text; feature defaults to the key of the set, else id; a row without a region is left out), scale?: { key?, type: continuous|stepped, method?, steps?, domain?, palette? } (type: "choropleth" only: the colour scale; key defaults to the first series key) } \u2014 or, for connections: { type: sankey, nodes: { id, label? }[], links: { source, target, value }[] (node ids; value \u2265 0; no loops; at most 200 nodes, 400 links), valueFormat?, currency? } | { type: network, nodes: { id, label?, value?, group? }[], links: { source, target, value? }[] (node ids; loops are fine), layout?: force|circular|arc (default force: at most 100 nodes, 300 links; circular and arc: 500 and 1000), valueFormat? } | { type: tree, data: row[], idKey, parentKey (empty on the one root row), labelKey? (at most 1000 rows, 200 levels) }; each also takes title?, locale?, description?, altText?, notes?, byline?, source?`,
         anyOf: [
           {
             type: "object",
@@ -12678,6 +13308,10 @@ var CHARTS_A2UI_CATALOG_SCHEMA = {
                   scales: {
                     type: "object",
                     properties: {
+                      x: {
+                        type: "string",
+                        enum: ["independent", "shared"],
+                      },
                       y: {
                         type: "string",
                         enum: ["independent", "shared"],

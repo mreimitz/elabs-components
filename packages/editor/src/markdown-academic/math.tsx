@@ -13,11 +13,17 @@
  * the `\def`-bomb DoS guard), and `throwOnError: false` (a bad expression renders
  * a contained error, never crashes the page). a11y: `output: "htmlAndMathml"`
  * emits MathML (read by assistive tech) alongside the visual HTML.
+ *
+ * LOADING: KaTeX is reached only by dynamic `import()`, when the first expression
+ * mounts. Until it arrives (and in server-rendered HTML) the TeX source shows as
+ * plain text, the same not-ready state `@elabs-ai/components-ai` uses for math. A
+ * failed download stays in that state (a missing engine says nothing about the
+ * expression); the error state is only for TeX that KaTeX could not render.
  */
 import { useLocale } from "@elabs-ai/components-ui";
 import { cn } from "@elabs-ai/components-ui/lib/cn";
-import katex from "katex";
-import { useMemo, type HTMLAttributes } from "react";
+import type Katex from "katex";
+import { useMemo, useSyncExternalStore, type HTMLAttributes } from "react";
 import { visit } from "unist-util-visit";
 
 /** Block math element (`$$…$$`). */
@@ -70,8 +76,50 @@ function readTex(rest: TagProps): string {
   return (rest[MATH_ATTR] as string | undefined) ?? (rest[MATH_PROP] as string | undefined) ?? "";
 }
 
+type KatexEngine = typeof Katex;
+
+/** `null` until KaTeX has arrived, including after a failed download. */
+let engine: KatexEngine | null = null;
+let loading = false;
+const listeners = new Set<() => void>();
+
+/** Subscribing starts the one shared load; a failed load is retried by the next mount. */
+function subscribeToEngine(notify: () => void) {
+  listeners.add(notify);
+  if (!loading && engine === null) {
+    loading = true;
+    import("katex").then(
+      (mod) => {
+        engine = mod.default;
+        loading = false;
+        for (const listener of listeners) listener();
+      },
+      () => {
+        loading = false;
+      },
+    );
+  }
+  return () => {
+    listeners.delete(notify);
+  };
+}
+
+const getEngine = () => engine;
+// Hydration always starts from the loading state, matching the server's HTML.
+const getServerEngine = () => null;
+
+/** The expression's KaTeX HTML; `null` while there is no engine. */
+function useKatex(tex: string, displayMode: boolean) {
+  const katex = useSyncExternalStore(subscribeToEngine, getEngine, getServerEngine);
+  return useMemo(() => katex && renderKatex(katex, tex, displayMode), [katex, tex, displayMode]);
+}
+
 /** Render TeX to a KaTeX HTML string (safe options); never throws. */
-function renderKatex(tex: string, displayMode: boolean): { html: string; error: boolean } {
+function renderKatex(
+  katex: KatexEngine,
+  tex: string,
+  displayMode: boolean,
+): { html: string; error: boolean } {
   try {
     return {
       html: katex.renderToString(tex, {
@@ -98,8 +146,15 @@ export interface MathProps extends Omit<HTMLAttributes<HTMLElement>, "children">
 /** Inline math (`$…$`) → KaTeX, in the text flow. */
 export function MathInline({ tex, className, ...props }: MathProps) {
   const { t } = useLocale();
-  const { html, error } = useMemo(() => renderKatex(tex, false), [tex]);
-  if (error) {
+  const result = useKatex(tex, false);
+  if (!result) {
+    return (
+      <span className={className} {...props}>
+        {tex}
+      </span>
+    );
+  }
+  if (result.error) {
     return (
       <code
         className={cn("text-destructive-text", className)}
@@ -119,7 +174,7 @@ export function MathInline({ tex, className, ...props }: MathProps) {
       aria-label={tex}
       className={cn("inline-block align-middle", className)}
       // KaTeX output is generated with trust:false + bounded maxExpand (safe).
-      dangerouslySetInnerHTML={{ __html: html }}
+      dangerouslySetInnerHTML={{ __html: result.html }}
       {...props}
     />
   );
@@ -128,8 +183,15 @@ export function MathInline({ tex, className, ...props }: MathProps) {
 /** Block math (`$$…$$`) → centered display KaTeX. */
 export function MathBlock({ tex, className, ...props }: MathProps) {
   const { t } = useLocale();
-  const { html, error } = useMemo(() => renderKatex(tex, true), [tex]);
-  if (error) {
+  const result = useKatex(tex, true);
+  if (!result) {
+    return (
+      <div className={cn("my-3 overflow-x-auto text-center", className)} {...props}>
+        {tex}
+      </div>
+    );
+  }
+  if (result.error) {
     return (
       <pre
         className={cn(
@@ -149,7 +211,7 @@ export function MathBlock({ tex, className, ...props }: MathProps) {
       role="math"
       aria-label={tex}
       className={cn("my-3 overflow-x-auto text-center", className)}
-      dangerouslySetInnerHTML={{ __html: html }}
+      dangerouslySetInnerHTML={{ __html: result.html }}
       {...props}
     />
   );

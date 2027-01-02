@@ -73,10 +73,16 @@
           "$ref": "#/$defs/AutoChart"
         },
         {
+          "$ref": "#/$defs/Breadcrumb"
+        },
+        {
           "$ref": "#/$defs/CTASection"
         },
         {
           "$ref": "#/$defs/Card"
+        },
+        {
+          "$ref": "#/$defs/Faq"
         },
         {
           "$ref": "#/$defs/FeatureGrid"
@@ -95,6 +101,9 @@
         },
         {
           "$ref": "#/$defs/Page"
+        },
+        {
+          "$ref": "#/$defs/PricingTable"
         },
         {
           "$ref": "#/$defs/RichText"
@@ -119,6 +128,12 @@
         },
         {
           "$ref": "#/$defs/StatsBand"
+        },
+        {
+          "$ref": "#/$defs/TableOfContents"
+        },
+        {
+          "$ref": "#/$defs/Testimonial"
         },
         {
           "$ref": "#/$defs/Text"
@@ -2724,6 +2739,9 @@
                     "scales": {
                       "type": "object",
                       "properties": {
+                        "x": {
+                          "enum": ["independent", "shared"]
+                        },
                         "y": {
                           "enum": ["independent", "shared"]
                         },
@@ -4193,6 +4211,118 @@
       "required": ["type", "props"],
       "additionalProperties": false
     },
+    "Breadcrumb": {
+      "type": "object",
+      "description": "The path to this page: a link to each page above it, then the name of this one.",
+      "properties": {
+        "type": {
+          "const": "Breadcrumb"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "current": {
+              "description": "The name of this page. It is no link, and is marked as the current page.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 120
+            },
+            "items": {
+              "description": "The pages above this one, from the top down, without this page.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                    "maxLength": 60
+                  },
+                  "to": {
+                    "description": "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+                    "anyOf": [
+                      {
+                        "description": "A page of this site, optionally the element with this id on it.",
+                        "type": "object",
+                        "properties": {
+                          "page": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                          },
+                          "anchor": {
+                            "type": "string",
+                            "pattern": "^\\w[\\w.\\-]{0,127}$"
+                          }
+                        },
+                        "required": ["page"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "description": "An asset of the host application.",
+                        "type": "object",
+                        "properties": {
+                          "asset": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                          }
+                        },
+                        "required": ["asset"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "description": "An address outside the site. It opens in a new tab.",
+                        "type": "object",
+                        "properties": {
+                          "external": {
+                            "description": "A full https:// address.",
+                            "type": "string",
+                            "pattern": "^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\\"<>]*)?$",
+                            "maxLength": 2048
+                          }
+                        },
+                        "required": ["external"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "description": "An e-mail address.",
+                        "type": "object",
+                        "properties": {
+                          "mailto": {
+                            "description": "One address, without mailto:.",
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                            "maxLength": 254
+                          }
+                        },
+                        "required": ["mailto"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": ["label", "to"],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 6
+            }
+          },
+          "required": ["current", "items"],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
+      "additionalProperties": false
+    },
     "CTASection": {
       "type": "object",
       "description": "A panel in the theme's primary colour with a heading, a sentence and up to two links: what to do next.",
@@ -4321,6 +4451,67 @@
         }
       },
       "required": ["type"],
+      "additionalProperties": false
+    },
+    "Faq": {
+      "type": "object",
+      "description": "Questions, each with an answer that opens below it. Works without JavaScript.",
+      "properties": {
+        "type": {
+          "const": "Faq"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "defaultOpen": {
+              "description": "The position of the answer that is open at first, from 0. Without it all are closed.",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 29
+            },
+            "items": {
+              "description": "The questions, in reading order.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                    "maxLength": 200
+                  },
+                  "answer": {
+                    "description": "Paragraphs with a blank line between them, *emphasis*, **strong**, lists with - or 1. and links: [text](page:<id>), [text](page:<id>#<anchor>), [text](asset:<id>), [text](https://…), [text](mailto:<address>). No other markup and no HTML.",
+                    "type": "string",
+                    "pattern": "^(?=[\\s\\S]*?[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0])(?![ \\t]*#{1,6}(?:[ \\t]|(?:[\\r\\n]|$))|[ \\t]*>|[ \\t]*(?:-{3,}|\\*{3,}|_{3,}|={3,})[ \\t]*(?:[\\r\\n]|$)|[ \\t]*\\[[^\\]\\r\\n]*\\]:|(?: {2}|\\t| \\t)[ \\t]*(?:[\\-*+]|[0-9]{1,9}[.)])[ \\t])(?:[^<\\\\\\]!`\\r\\n]|[\\r\\n](?![ \\t]*#{1,6}(?:[ \\t]|(?:[\\r\\n]|$))|[ \\t]*>|[ \\t]*(?:-{3,}|\\*{3,}|_{3,}|={3,})[ \\t]*(?:[\\r\\n]|$)|[ \\t]*\\[[^\\]\\r\\n]*\\]:|(?: {2}|\\t| \\t)[ \\t]*(?:[\\-*+]|[0-9]{1,9}[.)])[ \\t])|\\\\[!-\\/:-@\\[-`\\{-~]|\\\\(?![!-\\/:-@\\[-`\\{-~])|<(?![A-Za-z/!?])|!(?!\\[)|\\](?!\\()|\\]\\((?:page:[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}(?:#\\w[\\w.\\-]{0,127})?|asset:[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}|https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\\"<>()]*)?|mailto:[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59}))\\))*$",
+                    "maxLength": 2000
+                  }
+                },
+                "required": ["question", "answer"],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 30
+            },
+            "single": {
+              "description": "Opening an answer closes the one that was open. @default false",
+              "type": "boolean"
+            }
+          },
+          "required": ["items"],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
       "additionalProperties": false
     },
     "FeatureGrid": {
@@ -4466,6 +4657,12 @@
               },
               {
                 "$ref": "#/$defs/Stack"
+              },
+              {
+                "$ref": "#/$defs/TableOfContents"
+              },
+              {
+                "$ref": "#/$defs/Testimonial"
               }
             ]
           }
@@ -4783,6 +4980,226 @@
       "required": ["type"],
       "additionalProperties": false
     },
+    "PricingTable": {
+      "type": "object",
+      "description": "Plans compared feature by feature: a column for each plan, and a card for each on a phone.",
+      "properties": {
+        "type": {
+          "const": "PricingTable"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "columns": {
+              "description": "What is compared. The first column is the name of the plan.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}$"
+                  },
+                  "label": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "format": {
+                    "type": "object",
+                    "properties": {
+                      "style": {
+                        "enum": ["number", "percent", "currency"]
+                      },
+                      "decimals": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 6
+                      },
+                      "currency": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{3}$"
+                      },
+                      "abbreviate": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": ["style"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["key", "label"],
+                "additionalProperties": false
+              },
+              "minItems": 2,
+              "maxItems": 40
+            },
+            "highlight": {
+              "description": "The name of the plan to frame, as it is in its row.",
+              "type": "string",
+              "maxLength": 80
+            },
+            "highlightLabel": {
+              "description": "The words on the framed plan. The default is \"Most popular\" in the language of the app.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 40
+            },
+            "price": {
+              "description": "The `key` of the column with the price, which is shown large under the name. Its label is the line below, such as \"a month\".",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}$"
+            },
+            "rows": {
+              "description": "One row for each plan, with a cell for each column. True and false are drawn as a tick and a dash.",
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 2000
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "maxItems": 40
+              },
+              "minItems": 1,
+              "maxItems": 6
+            },
+            "binding": {
+              "description": "A table of the host application, in place of inline data.",
+              "type": "object",
+              "properties": {
+                "table": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                },
+                "view": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}$"
+                },
+                "columns": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}$"
+                  },
+                  "minItems": 1,
+                  "maxItems": 40
+                },
+                "sort": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "column": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}$"
+                      },
+                      "dir": {
+                        "enum": ["asc", "desc"]
+                      }
+                    },
+                    "required": ["column", "dir"],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 5
+                },
+                "limit": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 6
+                },
+                "format": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "column": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}$"
+                      },
+                      "format": {
+                        "type": "string",
+                        "pattern": "^(?:number(?::[0-6])?|percent(?::[0-6])?|currency:[A-Z]{3}(?::[0-6])?)$"
+                      }
+                    },
+                    "required": ["column", "format"],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 50
+                }
+              },
+              "required": ["table", "columns"],
+              "additionalProperties": false
+            }
+          },
+          "allOf": [
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "required": ["binding"]
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "required": ["rows"]
+                      },
+                      {
+                        "required": ["columns"]
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "anyOf": [
+                {
+                  "required": ["binding"]
+                },
+                {
+                  "required": ["rows"]
+                }
+              ]
+            },
+            {
+              "anyOf": [
+                {
+                  "required": ["binding"]
+                },
+                {
+                  "required": ["columns"]
+                }
+              ]
+            }
+          ],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
+      "additionalProperties": false
+    },
     "RichText": {
       "type": "object",
       "description": "Paragraphs and lists with emphasis and links, written in a small closed subset of Markdown.",
@@ -4912,10 +5329,16 @@
                 "$ref": "#/$defs/AutoChart"
               },
               {
+                "$ref": "#/$defs/Breadcrumb"
+              },
+              {
                 "$ref": "#/$defs/CTASection"
               },
               {
                 "$ref": "#/$defs/Card"
+              },
+              {
+                "$ref": "#/$defs/Faq"
               },
               {
                 "$ref": "#/$defs/FeatureGrid"
@@ -4930,6 +5353,9 @@
                 "$ref": "#/$defs/Image"
               },
               {
+                "$ref": "#/$defs/PricingTable"
+              },
+              {
                 "$ref": "#/$defs/RichText"
               },
               {
@@ -4937,6 +5363,12 @@
               },
               {
                 "$ref": "#/$defs/StatsBand"
+              },
+              {
+                "$ref": "#/$defs/TableOfContents"
+              },
+              {
+                "$ref": "#/$defs/Testimonial"
               },
               {
                 "$ref": "#/$defs/Text"
@@ -5743,6 +6175,9 @@
                 "$ref": "#/$defs/AutoChart"
               },
               {
+                "$ref": "#/$defs/Breadcrumb"
+              },
+              {
                 "$ref": "#/$defs/Card"
               },
               {
@@ -5759,6 +6194,12 @@
               },
               {
                 "$ref": "#/$defs/Stack"
+              },
+              {
+                "$ref": "#/$defs/TableOfContents"
+              },
+              {
+                "$ref": "#/$defs/Testimonial"
               },
               {
                 "$ref": "#/$defs/Text"
@@ -5809,6 +6250,135 @@
             }
           },
           "required": ["stats"],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
+      "additionalProperties": false
+    },
+    "TableOfContents": {
+      "type": "object",
+      "description": "A menu of the parts of this page. Each entry leads to an element on it.",
+      "properties": {
+        "type": {
+          "const": "TableOfContents"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "description": "The entries, in the order of the page.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                    "maxLength": 120
+                  },
+                  "anchor": {
+                    "description": "The `id` of an element on this page.",
+                    "type": "string",
+                    "pattern": "^\\w[\\w.\\-]{0,127}$"
+                  }
+                },
+                "required": ["label", "anchor"],
+                "additionalProperties": false
+              },
+              "minItems": 2,
+              "maxItems": 20
+            },
+            "title": {
+              "description": "The words above the list, which also name the menu. Without it \"On this page\".",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 60
+            }
+          },
+          "required": ["items"],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
+      "additionalProperties": false
+    },
+    "Testimonial": {
+      "type": "object",
+      "description": "What one person said, with the name, the role and a portrait or the initials.",
+      "properties": {
+        "type": {
+          "const": "Testimonial"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "description": "Who said it.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 80
+            },
+            "quote": {
+              "description": "What the person said, without quotation marks: they are added.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 600
+            },
+            "role": {
+              "description": "What the person does, and where.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 120
+            },
+            "size": {
+              "description": "\"lg\" is one quote on its own, in large type and without a card.",
+              "default": "default",
+              "enum": ["default", "lg"]
+            },
+            "avatar": {
+              "description": "A portrait, cut to a circle. Without it the initials are shown.",
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Image"
+                    }
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/Image"
+                      }
+                    ]
+                  },
+                  "maxItems": 1
+                }
+              ]
+            }
+          },
+          "required": ["name", "quote"],
           "additionalProperties": false
         },
         "on": {

@@ -1252,6 +1252,14 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   "ai.testResults.skippedCount": { one: "{count} skipped", other: "{count} skipped" },
   "ai.testResults.testsPassed": "{passed}/{total} tests passed",
 
+  // ── @elabs-ai/components-marketing ────────────────────────────────────────
+  // The `PricingTable` block of a stored page. In code its `labels` prop says these.
+  "marketing.pricingTable.caption": "Features by plan",
+  "marketing.pricingTable.feature": "Feature",
+  "marketing.pricingTable.included": "Included",
+  "marketing.pricingTable.notIncluded": "Not included",
+  "marketing.pricingTable.highlighted": "Most popular",
+
   // ── @elabs-ai/components-editor ───────────────────────────────────────────
   // DecisionCard (ai-objects). Status vocabulary + the card's own accessible name
   // and the "Alternatives considered" section (shared by its heading and its list's
@@ -1672,6 +1680,33 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // no key: it prints nothing, by design.
   "process.map.stateSelected": "Selected",
   "process.map.stateExcluded": "Excluded",
+  // The Role and Shape columns' CELL values (#414), mapped from `activityRole`/
+  // `transitionShape`'s canonical words at the render site, like the State cells above.
+  "process.map.roleStartEnd": "Start and end",
+  "process.map.roleStart": "Start",
+  "process.map.roleEnd": "End",
+  "process.map.roleStep": "Step",
+  "process.map.shapeSelfLoop": "Self-loop",
+  "process.map.shapeBackEdge": "Back edge",
+  "process.map.shapeForward": "Forward",
+  // Accessible names of the canvas's nodes and edges (#414): one of the `activityName*`/
+  // `transitionName*` phrases, then the metric, then repeats and selection state when there
+  // are any, as a comma-separated list. Each role and shape is a whole phrase of its own so a
+  // translation can reorder and inflect it.
+  "process.map.activityNameStartEnd": "{activity} — start and end",
+  "process.map.activityNameStart": "{activity} — start",
+  "process.map.activityNameEnd": "{activity} — end",
+  "process.map.activityNameStep": "{activity} — step",
+  "process.map.transitionNameSelfLoop": "Self-loop on {activity}",
+  "process.map.transitionNameBackEdge": "Back edge from {source} to {target}",
+  "process.map.transitionNameForward": "Transition from {source} to {target}",
+  "process.map.nameMetric": "{metric} {value}",
+  "process.map.nameRework": {
+    one: "{count} repeated execution",
+    other: "{count} repeated executions",
+  },
+  "process.map.nameSelected": "selected",
+  "process.map.nameExcluded": "excluded",
   // Filter-intent menu item ACCESSIBLE names (#346). A transition's menu offers the same
   // four intents once per endpoint (eight items total); the visible text
   // (`PROCESS_FILTER_INTENT_LABELS` in map-model.ts) stays unsuffixed and compact, so these

@@ -1,7 +1,7 @@
 import { SITE_SAFE_PROFILE } from "./core/site-safe.generated";
 import type { A2uiSurfaceSpec } from "./core/spec";
 
-/** A page of all four marketing sections (#641), for the test and the story. */
+/** Pages of the marketing sections (#641, #650), for the tests and the stories. */
 const button = (page: string, label: string, variant?: string) => ({
   type: "SiteLink",
   props: { to: { page }, label, ...(variant ? { variant } : {}) },
@@ -74,6 +74,64 @@ export const CTA = {
   },
 };
 
+export const FAQ = {
+  type: "Faq",
+  id: "questions",
+  props: {
+    defaultOpen: 0,
+    items: [
+      {
+        question: "Can I cancel at any time?",
+        answer: "Yes, at the end of each month. See [the plans](page:plans).",
+      },
+      {
+        question: "What do I need to start?",
+        answer: "Two things:\n\n- the **numbers** of your containers\n- an address for the alerts",
+      },
+      { question: "Who sees our data?", answer: "Only the people you invite." },
+    ],
+  },
+};
+export const TESTIMONIAL = {
+  type: "Testimonial",
+  id: "quote",
+  props: {
+    quote: "This is where a customer says what changed, in one or two sentences.",
+    name: "First Customer",
+    role: "Role, name of the company",
+  },
+};
+const portrait = {
+  type: "Image",
+  props: { src: { asset: "ws/landscape" }, decorative: true, aspectRatio: 1.5 },
+};
+/** The price list of a made-up product. */
+export const PRICING = {
+  type: "PricingTable",
+  id: "plans",
+  props: {
+    price: "price",
+    highlight: "Team",
+    columns: [
+      { key: "plan", label: "Plan" },
+      {
+        key: "price",
+        label: "a month",
+        format: { style: "currency", currency: "EUR", decimals: 0 },
+      },
+      { key: "containers", label: "Containers a month", format: { style: "number" } },
+      { key: "alerts", label: "Alerts by e-mail" },
+      { key: "history", label: "Shared history" },
+      { key: "support", label: "Answer from support" },
+    ] as object[],
+    rows: [
+      ["Free", 0, 10, true, false, null],
+      ["Team", 40, 1000, true, true, "Within a day"],
+      ["Company", "On request", 20000, true, true, "Within an hour"],
+    ] as unknown[][],
+  },
+};
+
 export const sitePage = (...children: object[]) =>
   ({
     a2ui: "1",
@@ -90,4 +148,34 @@ export const WHOLE_PAGE = sitePage(
   section({ spacing: "sm", width: "wide" }, STATS),
   section({ title: "What you get", tone: "muted" }, FEATURES),
   section({ spacing: "lg" }, CTA),
+);
+
+/** The sections that answer and convince (#650). */
+export const SECOND_PAGE = sitePage(
+  section({ title: "Compare the plans" }, PRICING),
+  {
+    type: "Section",
+    props: { title: "What customers say", tone: "muted" },
+    children: [
+      {
+        type: "Grid",
+        props: { columns: 2 },
+        children: [
+          TESTIMONIAL,
+          {
+            type: "Testimonial",
+            props: { ...TESTIMONIAL.props, name: "Second Customer", avatar: [portrait] },
+          },
+        ],
+      },
+    ],
+  },
+  section(
+    {},
+    {
+      type: "Testimonial",
+      props: { ...TESTIMONIAL.props, name: "Third Customer", size: "lg", avatar: portrait },
+    },
+  ),
+  section({ title: "Questions", width: "prose" }, FAQ),
 );

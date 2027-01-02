@@ -110,6 +110,61 @@ describe("CTASection contract (browser)", () => {
   }
 });
 
+// ── Faq (packages/marketing/src/faq/faq.tsx) ────────────────────────────────────────
+import * as stories_faq from "../../../packages/marketing/src/faq/faq.stories";
+describe("Faq contract (browser)", () => {
+  const meta = stories_faq.default as { component?: unknown; args?: Record<string, unknown> };
+  const Default = (stories_faq as { Default?: { args?: Record<string, unknown> } }).Default;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- probe target; see file header
+  const Component = meta.component as any;
+  const args = { ...(meta.args ?? {}), ...(Default?.args ?? {}) };
+
+  for (const theme of BUILT_IN_THEMES) {
+    for (const width of WIDTHS) {
+      describe(`theme=${theme} width=${width}`, () => {
+        async function mount() {
+          document.documentElement.setAttribute("data-theme", theme);
+          await page.viewport(width, 900);
+          return mountReact(<Component {...args} />);
+        }
+
+        contractIt(
+          "marketing-faq--default",
+          theme,
+          width,
+          "axe",
+          "has no axe violations",
+          async () => {
+            const { container, unmount } = await mount();
+            try {
+              const results = await axe.run(container, { runOnly: ["wcag2a", "wcag2aa"] });
+              expect(results.violations.map((v) => v.id)).toEqual([]);
+            } finally {
+              unmount();
+            }
+          },
+        );
+
+        contractIt(
+          "marketing-faq--default",
+          theme,
+          width,
+          "overflow",
+          "does not overflow horizontally",
+          async () => {
+            const { unmount } = await mount();
+            try {
+              expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+            } finally {
+              unmount();
+            }
+          },
+        );
+      });
+    }
+  }
+});
+
 // ── FeatureGrid (packages/marketing/src/feature-grid/feature-grid.tsx) ────────────────────────────────────────
 import * as stories_feature_grid from "../../../packages/marketing/src/feature-grid/feature-grid.stories";
 describe("FeatureGrid contract (browser)", () => {
@@ -285,6 +340,65 @@ describe("LogoStrip contract (browser)", () => {
   }
 });
 
+// ── PricingTable (packages/marketing/src/pricing-table/pricing-table.tsx) ────────────────────────────────────────
+import * as stories_pricing_table from "../../../packages/marketing/src/pricing-table/pricing-table.stories";
+describe("PricingTable contract (browser)", () => {
+  const meta = stories_pricing_table.default as {
+    component?: unknown;
+    args?: Record<string, unknown>;
+  };
+  const Default = (stories_pricing_table as { Default?: { args?: Record<string, unknown> } })
+    .Default;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- probe target; see file header
+  const Component = meta.component as any;
+  const args = { ...(meta.args ?? {}), ...(Default?.args ?? {}) };
+
+  for (const theme of BUILT_IN_THEMES) {
+    for (const width of WIDTHS) {
+      describe(`theme=${theme} width=${width}`, () => {
+        async function mount() {
+          document.documentElement.setAttribute("data-theme", theme);
+          await page.viewport(width, 900);
+          return mountReact(<Component {...args} />);
+        }
+
+        contractIt(
+          "marketing-pricingtable--default",
+          theme,
+          width,
+          "axe",
+          "has no axe violations",
+          async () => {
+            const { container, unmount } = await mount();
+            try {
+              const results = await axe.run(container, { runOnly: ["wcag2a", "wcag2aa"] });
+              expect(results.violations.map((v) => v.id)).toEqual([]);
+            } finally {
+              unmount();
+            }
+          },
+        );
+
+        contractIt(
+          "marketing-pricingtable--default",
+          theme,
+          width,
+          "overflow",
+          "does not overflow horizontally",
+          async () => {
+            const { unmount } = await mount();
+            try {
+              expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+            } finally {
+              unmount();
+            }
+          },
+        );
+      });
+    }
+  }
+});
+
 // ── StatsBand (packages/marketing/src/stats-band/stats-band.tsx) ────────────────────────────────────────
 import * as stories_stats_band from "../../../packages/marketing/src/stats-band/stats-band.stories";
 describe("StatsBand contract (browser)", () => {
@@ -325,6 +439,64 @@ describe("StatsBand contract (browser)", () => {
 
         contractIt(
           "marketing-statsband--default",
+          theme,
+          width,
+          "overflow",
+          "does not overflow horizontally",
+          async () => {
+            const { unmount } = await mount();
+            try {
+              expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+            } finally {
+              unmount();
+            }
+          },
+        );
+      });
+    }
+  }
+});
+
+// ── Testimonial (packages/marketing/src/testimonial/testimonial.tsx) ────────────────────────────────────────
+import * as stories_testimonial from "../../../packages/marketing/src/testimonial/testimonial.stories";
+describe("Testimonial contract (browser)", () => {
+  const meta = stories_testimonial.default as {
+    component?: unknown;
+    args?: Record<string, unknown>;
+  };
+  const Default = (stories_testimonial as { Default?: { args?: Record<string, unknown> } }).Default;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- probe target; see file header
+  const Component = meta.component as any;
+  const args = { ...(meta.args ?? {}), ...(Default?.args ?? {}) };
+
+  for (const theme of BUILT_IN_THEMES) {
+    for (const width of WIDTHS) {
+      describe(`theme=${theme} width=${width}`, () => {
+        async function mount() {
+          document.documentElement.setAttribute("data-theme", theme);
+          await page.viewport(width, 900);
+          return mountReact(<Component {...args} />);
+        }
+
+        contractIt(
+          "marketing-testimonial--default",
+          theme,
+          width,
+          "axe",
+          "has no axe violations",
+          async () => {
+            const { container, unmount } = await mount();
+            try {
+              const results = await axe.run(container, { runOnly: ["wcag2a", "wcag2aa"] });
+              expect(results.violations.map((v) => v.id)).toEqual([]);
+            } finally {
+              unmount();
+            }
+          },
+        );
+
+        contractIt(
+          "marketing-testimonial--default",
           theme,
           width,
           "overflow",

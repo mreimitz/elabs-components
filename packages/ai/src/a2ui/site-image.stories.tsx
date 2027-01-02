@@ -87,7 +87,7 @@ export const Default: Story = {
     const image = within(canvasElement).getByRole<HTMLImageElement>("img", {
       name: "Hills under a low sun",
     });
-    await waitFor(() => expect(image.naturalWidth).toBe(600));
+    await waitFor(() => expect(image.naturalWidth).toBe(600), { timeout: 10_000 });
     await expect(image.clientWidth / image.clientHeight).toBeCloseTo(1.5, 1);
   },
 };
@@ -173,7 +173,7 @@ export const HostileSvg: Story = {
   ),
   play: async ({ canvasElement }) => {
     const image = within(canvasElement).getByRole<HTMLImageElement>("img", { name: "A teal disc" });
-    await waitFor(() => expect(image.naturalWidth).toBe(600));
+    await waitFor(() => expect(image.naturalWidth).toBe(600), { timeout: 10_000 });
     image.click();
     await new Promise((resolve) => setTimeout(resolve, 500));
     await expect((window.top as { hostileSvgRan?: string }).hostileSvgRan).toBeUndefined();

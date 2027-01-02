@@ -608,7 +608,7 @@
     "group": "Marketing",
     "package": "patterns",
     "component": "MarketingFaq",
-    "summary": "An Accordion of pre-sale questions beside a person to ask.",
+    "summary": "Pre-sale questions that open one at a time, beside a person to ask.",
     "question": "",
     "block": "marketing-faq-01",
     "stories": 1,
@@ -1885,7 +1885,7 @@
     "summary": "Declarative annotations: text notes, ranges, reference lines and row notes in data units.",
     "question": "",
     "block": null,
-    "stories": 12,
+    "stories": 13,
     "first": "charts-annotations--bikes-recipe",
     "featured": 0
   },
@@ -2081,7 +2081,7 @@
     "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
     "question": "",
     "block": null,
-    "stories": 69,
+    "stories": 74,
     "first": "charts-autochart--line-inferred",
     "featured": 0
   },
@@ -3291,6 +3291,20 @@
   },
   {
     "section": "components",
+    "slug": "faq",
+    "name": "Faq",
+    "group": "Marketing",
+    "package": "marketing",
+    "component": "Faq",
+    "summary": "Questions, each with an answer that opens below it.",
+    "question": "",
+    "block": null,
+    "stories": 2,
+    "first": "marketing-faq--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
     "slug": "featuregrid",
     "name": "FeatureGrid",
     "group": "Marketing",
@@ -3663,7 +3677,7 @@
     "summary": "",
     "question": "",
     "block": null,
-    "stories": 9,
+    "stories": 10,
     "first": "charts-formatting--value-format-object-spec",
     "featured": 0
   },
@@ -4097,7 +4111,7 @@
     "summary": "Series and value labels on a chart: end labels, key labels and the collision layout that keeps every label readable or restates it for assistive technology.",
     "question": "",
     "block": null,
-    "stories": 9,
+    "stories": 10,
     "first": "charts-labels--end-labels-with-key-fallback",
     "featured": 0
   },
@@ -4489,7 +4503,7 @@
     "summary": "A markdown editing workspace: the editor with its outline, preview and toolbar arranged as one document surface.",
     "question": "",
     "block": null,
-    "stories": 10,
+    "stories": 11,
     "first": "editor-markdownworkspace--split",
     "featured": 1
   },
@@ -5027,6 +5041,20 @@
   },
   {
     "section": "components",
+    "slug": "pricingtable",
+    "name": "PricingTable",
+    "group": "Marketing",
+    "package": "marketing",
+    "component": "PricingTable",
+    "summary": "Plans compared feature by feature: one column for each plan, and in a narrow container one card for each.",
+    "question": "",
+    "block": null,
+    "stories": 2,
+    "first": "marketing-pricingtable--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
     "slug": "processcompare",
     "name": "ProcessCompare",
     "group": "Performance",
@@ -5077,7 +5105,7 @@
     "summary": "Directly-follows process map: activities as nodes, transitions as edges, both painted from one metric choice, with an accessible table twin.",
     "question": "",
     "block": null,
-    "stories": 13,
+    "stories": 14,
     "first": "process-processmap--frequency",
     "featured": 1
   },
@@ -5609,7 +5637,7 @@
     "summary": "The SAFE generative-UI path: renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
     "question": "",
     "block": null,
-    "stories": 6,
+    "stories": 7,
     "first": "ai-site-frame--default",
     "featured": 0
   },
@@ -5665,8 +5693,22 @@
     "summary": "The SAFE generative-UI path: renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
     "question": "",
     "block": null,
-    "stories": 4,
+    "stories": 6,
     "first": "ai-site-sections--whole-page",
+    "featured": 0
+  },
+  {
+    "section": "components",
+    "slug": "site-wayfinding",
+    "name": "Site Wayfinding",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "A2uiSurface",
+    "summary": "The SAFE generative-UI path: renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
+    "question": "",
+    "block": null,
+    "stories": 4,
+    "first": "ai-site-wayfinding--long-guide",
     "featured": 0
   },
   {
@@ -6231,6 +6273,20 @@
   },
   {
     "section": "components",
+    "slug": "testimonial",
+    "name": "Testimonial",
+    "group": "Marketing",
+    "package": "marketing",
+    "component": "Testimonial",
+    "summary": "One quote with who said it: a card to set beside others, or at size \"lg\" one on its own.",
+    "question": "",
+    "block": null,
+    "stories": 3,
+    "first": "marketing-testimonial--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
     "slug": "testresults",
     "name": "TestResults",
     "group": "Agent Activity",
@@ -6421,7 +6477,7 @@
     "summary": "Hover readout for the point/series under the pointer.",
     "question": "",
     "block": null,
-    "stories": 8,
+    "stories": 9,
     "first": "charts-tooltip-presets--rows",
     "featured": 0
   },

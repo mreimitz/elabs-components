@@ -17,7 +17,9 @@ import { afterAll, beforeAll, expect, test, vi } from "vitest";
 
 import { parseMarkdown } from "../../markdown/parse";
 import { directivePlugins } from "../../markdown-editor/directive-nodes";
+import { keepSourceNodePlugins, keepSourceRemarkPlugins } from "../../markdown-editor/kept-source";
 import { unloadedSource, unloadedSourcePlugins } from "../../markdown-editor/unloaded-source";
+import { joinFrontmatter, splitFrontmatter } from "./frontmatter";
 import { mergeNormalizedEdit, splitBom } from "./merge";
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env;
@@ -41,8 +43,11 @@ const broken = $remark("broken", () => () => (tree) => {
 });
 
 let editor: Editor;
+const lf = (s: string): string => s.replace(/\r\n?/g, "\n");
+/** The editor keeps the frontmatter out of its document and writes it back in front. */
+const cut = (markdown: string) => splitFrontmatter(splitBom(markdown).text);
 const load = (markdown: string): ProseNode =>
-  editor.action((ctx) => ctx.get(parserCtx)(splitBom(markdown).text)!);
+  editor.action((ctx) => ctx.get(parserCtx)(cut(markdown).body)!);
 const write = (doc: ProseNode): string => editor.action((ctx) => ctx.get(serializerCtx)(doc));
 
 beforeAll(async () => {
@@ -55,7 +60,9 @@ beforeAll(async () => {
       ctx.set(rootCtx, root);
       ctx.set(defaultValueCtx, "");
     })
+    .use(keepSourceRemarkPlugins)
     .use(commonmark)
+    .use(keepSourceNodePlugins)
     .use(unloadedSourcePlugins)
     .use(gfm)
     .use(directivePlugins)
@@ -68,6 +75,7 @@ afterAll(async () => {
   vi.restoreAllMocks();
 });
 
+type ProseJson = { type: string; attrs?: { value?: string }; content?: ProseJson[] };
 type Random = () => number;
 function mulberry32(seed: number): Random {
   let a = seed;
@@ -104,7 +112,7 @@ function generate(random: Random): Generated {
       () => `${seq()} **bold** _it_ \`code\``,
       () => `${seq()} __bold__ *it* <http://x.y> a\\*b`,
       () => {
-        editorOnly = true; // it drops the break
+        editorOnly = true; // a `<br>` on its own line is an empty paragraph to it
         return `${seq()}${pick(["<br>", " <br /> ", "<br/>\n"])}${seq()}`;
       },
     ])();
@@ -133,7 +141,8 @@ function generate(random: Random): Generated {
       () => `${pick(["1", "3"])}${pick([".", ")"])} ${seq()}\n4. ${seq()}`,
       () => `- [ ] ${seq()}\n- [x] ${seq()}`,
       () => `| h | ${seq()} |\n|---|:-:|\n| ${seq()} | 1 |`,
-      () => `${pick(["```js", "~~~", "```"])}\n${seq()}\n\n  ${seq()}\n`,
+      () =>
+        `${pick(["```js", "~~~", "```", '```js title="x"', "~~~ts {1,3} a`b"])}\n${seq()}\n\n  ${seq()}\n`,
       () => `> ${seq()}\n>\n> ${seq()}`,
       () => `> ${seq()}\n${seq()}`,
       () => `    ${seq()}`,
@@ -145,6 +154,17 @@ function generate(random: Random): Generated {
         editorOnly = true;
         words += 1;
         return `${seq()} [ref][r${words}]\n\n[r${words}]: http://u.v`;
+      },
+      () => {
+        editorOnly = true;
+        const definition = () => `[u${(words += 1)}]: http://u.v/${seq().replaceAll(" ", "-")}`;
+        const lines = [definition(), `${definition()} "t"`].slice(Math.floor(random() * 2));
+        return pick([
+          () => lines.join("\n"),
+          () => `> ${seq()}\n>\n> ${lines.join("\n> ")}`,
+          () => `${bullet} ${seq()}\n\n  ${lines.join("\n  ")}`,
+          () => `:::card\n${seq()} [see][u${words}]\n:::\n\n${lines.join("\n")}`,
+        ])();
       },
       panel,
       () => `::::card\n${seq()}\n\n${panel()}\n::::`,
@@ -225,19 +245,58 @@ function edit(doc: ProseNode, random: Random): { kind: string; edited: ProseNode
   return { kind, edited: tr.doc };
 }
 
-const lf = (s: string): string => s.replace(/\r\n?/g, "\n");
-
 /** The parsed tree without what may be respelled. */
 const tree = (markdown: string): string =>
   JSON.stringify(parseMarkdown(lf(markdown)), (name, value) =>
     name === "position" || name === "spread" ? undefined : value,
   );
 
-/** The loaded document without what the editor may respell, `**a _b_**` included. */
-const screen = (markdown: string): string =>
-  JSON.stringify(load(write(load(lf(markdown)))).toJSON(), (name, value) =>
-    name === "source" || name === "spread" ? undefined : value,
+/** The lines of every link definition the editor shows. */
+function shownDefinitions(markdown: string): Set<string> {
+  const lines = new Set<string>();
+  load(lf(markdown)).descendants((node) => {
+    if (node.type.name !== "brand_link_definition") return;
+    for (const line of (node.attrs.value as string).split("\n")) lines.add(line);
+  });
+  return lines;
+}
+
+const onlyDefinition = (node?: ProseJson) =>
+  node?.content?.length === 1 && node.content[0]!.type === "brand_link_definition"
+    ? node.content[0]!.attrs
+    : undefined;
+
+/**
+ * The loaded document without what the editor may respell, `**a _b_**` included.
+ * `definitions` leaves out any other definition: one whose last link was edited is
+ * still in the file, so it is on screen the next time the file is opened. A blank
+ * line between two definitions counts as spelling.
+ */
+function screen(markdown: string, definitions?: Set<string>): string {
+  const doc = load(write(load(lf(markdown)))).toJSON() as ProseJson;
+  const prune = (node: ProseJson): boolean => {
+    if (node.type === "brand_link_definition" && definitions) {
+      const lines = node.attrs!.value!.split("\n").filter((line) => definitions.has(line));
+      node.attrs!.value = lines.join("\n");
+      return lines.length > 0;
+    }
+    const before = node.content?.length ?? 0;
+    node.content = node.content?.filter(prune).reduce<ProseJson[]>((kept, child) => {
+      const [above, below] = [onlyDefinition(kept.at(-1)), onlyDefinition(child)];
+      if (above && below) above.value = `${above.value}\n${below.value}`;
+      else kept.push(child);
+      return kept;
+    }, []);
+    return before === 0 || node.content!.length > 0;
+  };
+  prune(doc);
+  return (
+    cut(lf(markdown)).frontmatter.trimEnd() +
+    JSON.stringify(doc, (name, value) =>
+      name === "source" || name === "spread" ? undefined : value,
+    )
   );
+}
 
 /** How often each word is in the file without being on screen. */
 function hiddenWords(markdown: string): Map<string, number> {
@@ -262,15 +321,17 @@ test(`merged text = the document on screen, for ${RUNS} random documents and edi
     const { source, eol, editorOnly } = generate(random);
     const doc = load(source);
     const unloaded = editor.action((ctx) => ctx.get(unloadedSource.key));
-    const baseline = write(doc);
+    const save = (node: ProseNode) => joinFrontmatter(lf(cut(source).frontmatter), write(node));
+    const baseline = save(doc);
     const { kind, edited: editedDoc } = edit(doc, random);
-    const edited = write(editedDoc);
+    const edited = save(editedDoc);
     if (edited === baseline) continue;
     cases += 1;
     const merged = mergeNormalizedEdit(source, baseline, edited, unloaded);
 
     const problems: string[] = [];
-    if (screen(merged) !== screen(edited)) problems.push("loads differently");
+    const shown = shownDefinitions(source);
+    if (screen(merged, shown) !== screen(edited, shown)) problems.push("loads differently");
     if (!editorOnly && tree(merged) !== tree(edited)) problems.push("parses differently");
     const before = hiddenWords(source);
     const after = hiddenWords(merged);
@@ -278,7 +339,9 @@ test(`merged text = the document on screen, for ${RUNS} random documents and edi
     const byEdit = hiddenWords(edited);
     for (const word of new Set([...before.keys(), ...after.keys()])) {
       const [was, is] = [before.get(word) ?? 0, after.get(word) ?? 0];
-      if (is < was || is > Math.max(was, byEdit.get(word) ?? 0)) {
+      const edits = byEdit.get(word) ?? 0;
+      // Below zero: on screen twice, as a URL typed into a heading is (link and text).
+      if (is < was + Math.min(0, edits) || is > Math.max(was, edits)) {
         problems.push(`hidden "${word}" ${was} -> ${is}`);
       }
     }

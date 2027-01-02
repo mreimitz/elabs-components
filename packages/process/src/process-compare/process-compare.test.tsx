@@ -2,8 +2,7 @@
  * Unit coverage for `ProcessCompare` (RM-064). Every side mounts a real `ProcessMap` canvas
  * on first render regardless of whether a test later toggles into `tableView` — the twin
  * bypasses React Flow/dagre entirely and is the cheapest way to assert on diff-state TEXT,
- * but the INITIAL mount still needs React Flow's transform math, hence the
- * same `DOMMatrixReadOnly` polyfill `process-map.test.tsx` carries.
+ * but the INITIAL mount still runs React Flow, on the layout APIs `vitest.setup.ts` fills in.
  */
 import { useState } from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -17,19 +16,6 @@ import { ProcessMap } from "../process-map/process-map";
 import { buildMapComparison } from "./compare-model";
 import { diffGraphs } from "../core/diff-graphs";
 import { ProcessCompare, type ProcessCompareProps } from "./process-compare";
-
-// jsdom ships no `DOMMatrixReadOnly`/`DOMMatrix` at all, which `@xyflow/react`'s internal
-// transform math calls unconditionally — see `process-map.test.tsx`'s identical polyfill.
-if (typeof globalThis.DOMMatrixReadOnly === "undefined") {
-  class DOMMatrixReadOnlyPolyfill {
-    m22 = 1;
-    constructor(_init?: unknown) {}
-  }
-  globalThis.DOMMatrixReadOnly = DOMMatrixReadOnlyPolyfill as unknown as typeof DOMMatrixReadOnly;
-}
-if (typeof globalThis.DOMMatrix === "undefined") {
-  globalThis.DOMMatrix = globalThis.DOMMatrixReadOnly as unknown as typeof DOMMatrix;
-}
 
 afterEach(cleanup);
 
@@ -235,7 +221,7 @@ describe("ProcessCompare — superimposed", () => {
     expect(node("A")).toHaveAttribute("data-diff-state", "common");
     expect(node("B")).toHaveAttribute("data-diff-state", "aOnly");
     expect(node("C")).toHaveAttribute("data-diff-state", "bOnly");
-    // jsdom never measures a node, so it stays hidden and has no computed name to ask for.
+    // A node is hidden, with no computed name to ask for, until React Flow has measured it.
     expect(node("A").getAttribute("aria-label")).toMatch(/, common, \+180% compared with Before$/);
     expect(node("B").getAttribute("aria-label")).toMatch(/, Before only$/);
     expect(node("C").getAttribute("aria-label")).toMatch(/, After only$/);

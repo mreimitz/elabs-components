@@ -571,7 +571,7 @@ test.each([
     `:::::card\nbody\n\n::::note\nkeep me\n\n<div>hi</div>\n::::\n\n::::note\na<br>b\n::::\n:::::\n`,
   ],
   ["a file with a byte order mark", `\uFEFF:::::card\nbody\n\n${PANEL}:::::\n`],
-  ["a file with a <br>", `body<br>two\n\n${PANEL}`, `Xbodytwo\n\n${PANEL}`],
+  ["a file with a <br>", `body<br>two\n\n${PANEL}`],
 ])(
   "#684 an edit in %s keeps the directive with raw HTML in place",
   async (_, source, expected = source.replace("body", "Xbody")) => {

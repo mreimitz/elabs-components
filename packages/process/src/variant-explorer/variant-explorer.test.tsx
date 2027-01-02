@@ -10,18 +10,6 @@ import { ProcessMap } from "../process-map/process-map";
 import { VariantExplorer } from "./variant-explorer";
 import { selectVariantsByCoverage } from "./variant-explorer-model";
 
-// React Flow's transform math needs these under jsdom — see `process-map.test.tsx`.
-if (typeof globalThis.DOMMatrixReadOnly === "undefined") {
-  class DOMMatrixReadOnlyPolyfill {
-    m22 = 1;
-    constructor(_init?: unknown) {}
-  }
-  globalThis.DOMMatrixReadOnly = DOMMatrixReadOnlyPolyfill as unknown as typeof DOMMatrixReadOnly;
-}
-if (typeof globalThis.DOMMatrix === "undefined") {
-  globalThis.DOMMatrix = globalThis.DOMMatrixReadOnly as unknown as typeof DOMMatrix;
-}
-
 // jsdom has no layout, so the virtualizer would see a 0px viewport. Give the explorer's
 // viewport a real height; everything else keeps jsdom's zero box.
 const VIEWPORT_HEIGHT = 400;

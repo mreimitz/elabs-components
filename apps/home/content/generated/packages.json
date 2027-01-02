@@ -68,7 +68,7 @@
     "description": "Hero, FeatureGrid, UseCaseCard, StatsBand, CTASection, LogoStrip.",
     "path": "packages/marketing",
     "layer": 2,
-    "exportCount": 10,
+    "exportCount": 14,
     "engines": []
   },
   {
@@ -95,7 +95,7 @@
     "description": "Semantic CSS-variable themes + ThemeProvider/useTheme.",
     "path": "packages/tokens",
     "layer": 0,
-    "exportCount": 19,
+    "exportCount": 20,
     "engines": []
   },
   {

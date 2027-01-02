@@ -411,7 +411,7 @@ export function useChartAnalyticsHost(input: ChartAnalyticsHostInput): ChartAnal
       extents,
       horizonX,
       replacedKeys,
-      description: describeAnalytics(resolved.marks, describable),
+      describable,
     };
   }, [
     has,
@@ -466,7 +466,20 @@ export function useChartAnalyticsHost(input: ChartAnalyticsHostInput): ChartAnal
     reportOccupied,
   ]);
 
-  const description = computed?.description;
+  // #696: a derived series leaves the plot with its measure, or on its own legend entry. A
+  // computed line or band stays drawn either way, so its sentence stays too.
+  const description = useMemo(
+    () =>
+      computed
+        ? describeAnalytics(
+            computed.resolved.marks,
+            computed.describable.filter(
+              (d) => !hiddenDerived.has(d.key) && !hiddenDerived.has(d.of),
+            ),
+          )
+        : undefined,
+    [computed, hiddenDerived],
+  );
   const provide = useCallback(
     (node: ReactNode): ReactNode =>
       value ? (

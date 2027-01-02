@@ -97,8 +97,11 @@ export interface SiteLinkProps extends Omit<
 
 const VISIBLE = new RegExp(A2UI_VISIBLE_TEXT_PATTERN, "u");
 
-/** A long label wraps on a phone, and a column of blocks does not stretch the link. */
-const FIT = "w-fit max-w-full min-w-0 break-words";
+/**
+ * A long label wraps on a phone, and a column of blocks does not stretch the link. `anywhere`, not
+ * `break-words`: in the flex box of a button only that lets one long word be narrower than itself.
+ */
+const FIT = "w-fit max-w-full min-w-0 wrap-anywhere";
 
 export const SiteLink = forwardRef<HTMLAnchorElement, SiteLinkProps>(function SiteLink(
   { to, label, variant = "link", className, ...props },
@@ -135,7 +138,8 @@ export const SiteLink = forwardRef<HTMLAnchorElement, SiteLinkProps>(function Si
   );
   if (variant === "link")
     return (
-      <ProseLink {...anchor} external={external} className={cn(FIT, className)}>
+      // The size of `RichText`, which a link often stands beside.
+      <ProseLink {...anchor} external={external} className={cn("text-body", FIT, className)}>
         {content}
       </ProseLink>
     );
