@@ -1,6 +1,891 @@
 {
   "releases": [
     {
+      "version": "6.5.0",
+      "date": "2027-01-02",
+      "title": "Whole websites from approved blocks",
+      "summary": "A stored website page can have a header and footer, sections, columns, cards, images, text and links, and becomes plain HTML that needs no JavaScript. Charts can be edited in place, and maps and scatter charts work from the keyboard. `AppShell` keeps its navigation on phones, and `MarkdownWorkspace` no longer loses text in some files.",
+      "todo": [
+        "If your app draws every block of the `site-safe` profile, add `MARKETING_A2UI_BINDINGS` to its catalog, or the new marketing blocks have nothing to draw them.",
+        "If your top bar already opens a plain navigation on phones, pass `mobileNav={null}` to `AppShell`, or it shows two buttons.",
+        "Chart specs: a series `color` that is not one of the chart tokens is now reported as an error. Use `tone`, or remove it and the theme picks one.",
+        "If you turn the `Date` of a chart handler back into a day, read it in local time.",
+        "`ToggleGroup` is now announced as a radio group or a toolbar. Update tests that look for the role `group`.",
+        "If your code imports an `@radix-ui/react-*` package, list it in your own `package.json`.",
+        "A clickable `MapMarker` is now a button. Give one that shows only an icon an `aria-label`, and put no links or buttons inside it.",
+        "Check `className` overrides that relied on two classes both staying: `cn()` now removes more of the earlier ones."
+      ],
+      "includes": [],
+      "added": [
+        {
+          "name": "Faq",
+          "docsId": "marketing-faq--docs"
+        },
+        {
+          "name": "PricingTable",
+          "docsId": "marketing-pricingtable--docs"
+        },
+        {
+          "name": "Question",
+          "docsId": "ai-question--docs"
+        },
+        {
+          "name": "RichText",
+          "docsId": "ai-rich-text--docs"
+        },
+        {
+          "name": "Section",
+          "docsId": "layout-section--docs"
+        },
+        {
+          "name": "SiteFooter",
+          "docsId": "layout-sitefooter--docs"
+        },
+        {
+          "name": "SiteHeader",
+          "docsId": "layout-siteheader--docs"
+        },
+        {
+          "name": "SiteLink",
+          "docsId": "ai-site-link--docs"
+        },
+        {
+          "name": "SiteNav",
+          "docsId": "layout-sitenav--docs"
+        },
+        {
+          "name": "Testimonial",
+          "docsId": "marketing-testimonial--docs"
+        }
+      ],
+      "notes": [
+        {
+          "id": "733f18e",
+          "kind": "new",
+          "lead": "New `Question` card (`QuestionPrompt`, `QuestionOptions`, `QuestionOption`, `QuestionOther`, `QuestionSubmit`) for a multiple-choice question the agent asks mid-run.",
+          "detail": "`Conversation` gains `defaultScrollTop` to restore a saved thread, and the message being read now stays put when older history is prepended.",
+          "packages": ["ai"],
+          "components": [
+            {
+              "name": "Question",
+              "docsId": "ai-question--docs"
+            }
+          ]
+        },
+        {
+          "id": "d87c24e",
+          "kind": "new",
+          "lead": "New subpath `@elabs-ai/components-tokens/drawn-colors`: a check of a finished page.",
+          "detail": "`collectDrawnColors` runs in a page of your own browser, for example with Playwright's `page.evaluate`, and reads the colours it draws. `checkDrawnColors` needs no browser and reports each colour that is not from the theme and each text or icon that is too faint, with the element, the pair and the page. A part of the page with its own `data-theme` is held against that theme. What cannot be read, such as the pixels of an image or a section that fades in later, is listed as not checked.\n\nThe subpath has no React in it. The library brings no browser.",
+          "packages": ["tokens"],
+          "components": []
+        },
+        {
+          "id": "a1cf387",
+          "kind": "new",
+          "lead": "`AutoChart` draws four more charts from a spec.",
+          "detail": "`sankey` and `network` take `nodes` and `links`, `tree` takes flat rows with an `idKey` and a `parentKey`, and `parallel` is an ordinary flat spec whose series are the axes. All four must be named; the type is never guessed.\n\n`validateChartSpec` reports a link to a missing node, a duplicate id, or a loop in a sankey or a\ntree, and `AutoChart` draws its fallback for one instead of failing. Each of the three has a largest size\n(a sankey 200 nodes, a force network 100, a tree 1,000 rows); a larger one is reported as\n`too-large` and not drawn. A `color` or `tone` on a sankey or network node or link is refused, since\nthe theme colours them.\n\nTheir drawing code loads on demand; `preloadStructuredCharts` fetches it early, for server HTML that\nnever hydrates or a screen you know is next. What that saves depends on your bundler. With Vite, an\napp that never uses them does not ship their code in its first load. With esbuild and `splitting` it\ndoes: the first load of `AutoChart` grows from 303.7 to 351.3 KB gzip, and that of `SankeyChart`\nimported on its own from 27.0 to 64.7 KB, because esbuild keeps every module the package entry\nreaches.\n\nA missing value on a parallel axis is now a gap in the line, read out as “no value”. Before, a row\nmissing any value was left out. Two rows with the same name each announce their own numbers. New\nmessage keys: `charts.chart.tooLarge` and `charts.chart.noValue`.\n\nA flat `ChartSpec` is unchanged. New types: `AnyChartSpec` (what `AutoChart` accepts),\n`SankeyChartSpec`, `NetworkChartSpec`, `TreeChartSpec`. `validateChartSpec` given a `ChartSpec`\nstill returns one; given `unknown` it now returns an `AnyChartSpec`, which `isStructuredChartSpec`\nnarrows.\n\nThe `site-safe` profile is now 1.1.0: its `AutoChart` also takes a `parallel` spec. The specs made of\nconnections stay out of it, because they have no flat rows for a `binding`.",
+          "packages": ["ai", "charts", "cli", "ui"],
+          "components": [
+            {
+              "name": "AutoChart",
+              "docsId": "charts-autochart--docs"
+            }
+          ]
+        },
+        {
+          "id": "7ce5d6f",
+          "kind": "new",
+          "lead": "`ProcessCompare` shows what changed between two runs without relying on colour, and its two maps move together.",
+          "detail": "- Superimposed, transitions are now marked as common, only in A or only in B, as activities already were. Each state has a glyph, an activity outline (solid, dashed, dotted) and a transition line (plain, hollow, beaded), plus `data-diff-state`. The words are in every accessible name and in a Comparison column of the table view.\n- Activities and transitions both runs have print their change, such as \"+180%\", measured in the metric on the map.\n- An activity's title no longer ends in its state (\"Check invoice · common\"). One-sided activities print \"Before only\" beside their number instead.\n- Side by side, panning or zooming one map moves the other the same way, and \"Fit view\" fits both. This is on by default; `syncViewports={false}` restores two independent maps.\n- A superimposed map no longer collapses to nothing in a parent without a fixed height, and the maps in a comparison drop the minimap, which covered half of them.\n- In a narrow panel the two maps stack, whatever the width of the screen.\n- `layoutEngine=\"elk\"` is passed on to the maps and keeps every label clear of the activities.\n- `ProcessMap` takes an optional `comparison` to draw the same marks. Without it the map is unchanged.",
+          "packages": ["process", "ui"],
+          "components": [
+            {
+              "name": "ProcessCompare",
+              "docsId": "process-processcompare--docs"
+            }
+          ]
+        },
+        {
+          "id": "061bc16",
+          "kind": "new",
+          "lead": "A `DataTable` cell can show a value against its target: `meta.visual: { kind: \"bullet\", targetKey: \"quota\" }`.",
+          "detail": "The value is a bar, the target a taller upright tick, and every row shares one scale. Optional `bands` shade fixed thresholds behind the bar. With a fixed range, a value or target past the end is drawn as an arrow at the edge. The target and the band's name are read out with the value. New message keys: `data.table.bulletTarget` and `data.table.bulletNoTarget`.",
+          "packages": ["ai", "cli", "data", "ui"],
+          "components": [
+            {
+              "name": "DataTable",
+              "docsId": "data-datatable--docs"
+            }
+          ]
+        },
+        {
+          "id": "2dba33a",
+          "kind": "new",
+          "lead": "A stored website page can show the path to it and a menu of its parts: the `site-safe` profile 1.1.0 has the blocks `Breadcrumb` and `TableOfContents`, and `SITE_SAFE_UI_BINDINGS` their components.",
+          "detail": "- `Breadcrumb` takes the pages above this one as link targets, and the name of this page in `current`.\n- `TableOfContents` takes the `id`s of elements on the same page. The validator reports one that is not there as `unknown-anchor`.\n- Both are plain links and work without JavaScript. Nothing follows the scroll position on a stored page.",
+          "packages": ["ai", "cli"],
+          "components": [
+            {
+              "name": "Breadcrumb",
+              "docsId": "navigation-breadcrumb--docs"
+            }
+          ]
+        },
+        {
+          "id": "188702b",
+          "kind": "new",
+          "lead": "A website gets its frame from the library.",
+          "detail": "New in `@elabs-ai/components-ui`, for use in a `SiteShell`:\n\n- `SiteHeader` and `SiteNav`: brand, links or groups of links, and up to two actions. `current` marks the open page with `aria-current=\"page\"`. Where the bar is too narrow, CSS moves the links into a menu. Groups and the menu are native `<details>`: every link is in static HTML, and they open without JavaScript. New message keys `ui.siteNav.label` and `ui.siteNav.openMenu`.\n- `SiteFooter`: name, columns of links, and a row for legal links and a note. It has no state; its static HTML is complete.\n- `Section`: a band of a page with an optional header, four grounds (`tone`), three widths and three spacings.\n- In a `SiteShell`, `<main>`, a `Section` with an `id` and the elements of a stored page stop below a sticky header when a link leads to them. A `scroll-mt-*` of your own still wins.\n\nThe `site-safe` profile 1.1.0 has the same parts for stored sites: `SiteHeader`, `SiteFooter` and `Section`, and a second root type, `SiteFrame`. A site stores its frame once, and `A2uiSurface` draws it around each page with the new props `page` and `currentPage`. Pages stored under 1.0.x stay valid. Code that saves a page should now check that the root is a `Page`.",
+          "packages": ["ai", "cli", "ui"],
+          "components": [
+            {
+              "name": "SiteHeader",
+              "docsId": "layout-siteheader--docs"
+            },
+            {
+              "name": "SiteNav",
+              "docsId": "layout-sitenav--docs"
+            },
+            {
+              "name": "SiteFooter",
+              "docsId": "layout-sitefooter--docs"
+            },
+            {
+              "name": "Section",
+              "docsId": "layout-section--docs"
+            }
+          ]
+        },
+        {
+          "id": "170c407",
+          "kind": "new",
+          "lead": "An object-centric `ProcessMap layoutEngine=\"elk\"` draws one ELK route per object type, each around the activities and with room for its own count.",
+          "detail": "Before, its lines were curves that could run behind an activity and lose their count there. The dagre default does not change.\n\n- `layoutFlowElk` takes `edgeEndOffset` to attach parallel edges side by side instead of all on the handle dot.",
+          "packages": ["flow", "process"],
+          "components": [
+            {
+              "name": "ProcessMap",
+              "docsId": "process-processmap--docs"
+            }
+          ]
+        },
+        {
+          "id": "d0285e8",
+          "kind": "new",
+          "lead": "`@elabs-ai/components-ui` depends on the single `radix-ui` package instead of 28 separate `@radix-ui/react-*` packages, and the Radix primitives move to their current releases.",
+          "detail": "Component props do not change, but toggle groups announce differently: `ToggleGroup type=\"single\"` now has `role=\"radiogroup\"` and `type=\"multiple\"` has `role=\"toolbar\"` (both were `group`), and `ToolbarToggleGroup` follows the same rule. Update any test or selector that looks for `role=\"group\"`. If your own code imports an `@radix-ui/react-*` package that you never listed in your `package.json`, add it (or import from `radix-ui`).\n\nIf you copied our `react-scroll-area` or `react-select` patch for a strict Content Security Policy, replace it: the versions are now `1.4.7` and `2.5.3`.",
+          "packages": ["ai", "ui"],
+          "components": []
+        },
+        {
+          "id": "b88829d",
+          "kind": "new",
+          "lead": "A chart's tooltip and its spoken datapoint names print values in the chart's own format, under the series' label.",
+          "detail": "- `AutoChart` passes `spec.valueFormat` and `spec.currency` to the tooltip of its line, area, bar, diverging, scatter, candlestick and dual-axis charts. A churn of `0.0346` with `valueFormat: \"percent\"` reads \"Logo churn 3.5%\", where it was \"0.035\".\n- A hand-written `BarChart` tooltip takes the `unit`, `valueFormat` and `currency` of its `YAxis` or `BarValueAxis`, as line, area and scatter charts did already. Two bar axes with different formats lend neither, and a 100 % stack keeps plain numbers, because its rows hold the raw values.\n- A currency in a tooltip keeps its cents: `$1,234.50`, where it was `$1,234.5`, and `$1,234.56`, where it was `$1,234.6`. Whole amounts stay `$1,234`. A `decimals` in the format still wins.\n- Screen readers hear the same label and value on line, area, bar and composed charts: \"Net sales, South: €1,234.50\", where it was \"sales, South: 1,234.5\". A `datapointLabel` still replaces the whole name.\n\n`ChartDatapoint.seriesLabel`, as `onDatapointClick` receives it from these charts, is now the series' `name` when it has one. It was always the `dataKey`. Read `seriesKey` if you need the key.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "42db7b2",
+          "kind": "new",
+          "lead": "A line or area chart can shade the distance between a series and a target.",
+          "detail": "- In a `ChartSpec`: `fillBetween: [{ series, to, above?, below?, label? }]`, where `to` is a value or `{ series }`. It paints one tone where the series is above and another where it is below (gain and loss by default), and one side is always hatched, so the two also read apart without colour. The value axis grows to include the target, a `label` is drawn on a dashed line at a fixed target, and the chart's accessible description names the target in the reader's language (`charts.fillBetween.*` in the `LocaleProvider` messages). A stacked area ignores the field. `validateChartSpec` reports a malformed entry, an unknown series, a series filled to itself, a target the axis cannot show, a series that a moving average replaces, and a chart type that ignores the field.\n- `AreaBand from` also takes a number. New props: `fillStyle`, `negativeFillStyle`, `nulls` and `dimmed`.\n- `ChartMultiples scales.include` adds values the panels' value axis has to hold.\n\n`AreaBand` changes where it was wrong before:\n- With `negativeFill`, the colour now changes exactly where the two drawn edges cross, also on a curve. Before, the stretch around a crossing stayed empty.\n- The `negativeFill` side is hatched by default. Set `negativeFillStyle=\"solid\"` for the flat fill it had.\n- `from=\"zero\"` now always has the zero line on the value axis. Before, a series that was negative throughout could leave it off the plot.\n- A missing value leaves a gap, like the line beside it, instead of a spike to the top of the plot.\n- A band on a series that is drawn as a line dims with that line, and goes when the reader hides the series in the legend.",
+          "packages": ["ai", "charts", "ui"],
+          "components": []
+        },
+        {
+          "id": "279039f",
+          "kind": "new",
+          "lead": "A saved scatter chart or heatmap can now be split into small multiples, one panel per group, where the same value looks the same in every panel.",
+          "detail": "- `facet` in a `ChartSpec` now applies to `scatter` and `heatmap`. `validateChartSpec` accepts it there and still reports it for a type that cannot do it.\n- Scatter panels share the x and y range, and one colour, size and shape scale, under one legend. A log axis is shared too. `ScatterChart` inside your own `ChartMultiples` does the same.\n- Heatmap panels share one colour ramp and one key, and every row and column stands in the same place, also when a panel has no data for it. `HeatmapChart` inside your own `ChartMultiples` shares the ramp and the order; pass `legend={false}` there to avoid a key per panel.\n- New: `facet.scales.x: \"independent\"` (and `scales.x` on `ChartMultiples`) gives each panel its own x range and labels. On a heatmap, `scales.y: \"independent\"` gives each panel its own ramp and key.\n- New: `dimmed` on `Scatter`, which draws a series as quiet context, as on `Line` and `Area`.\n- A heatmap with its peak ring turned off now names its largest value in its description, where it used to say \"no values\".",
+          "packages": ["ai", "charts"],
+          "components": []
+        },
+        {
+          "id": "e12e7af",
+          "kind": "new",
+          "lead": "A series in a `ChartSpec` can name its colour as a theme role: `series: [{ key: \"won\", tone: \"positive\" }]`.",
+          "detail": "The roles are `series-1` to `series-12`, `positive`, `negative` and `neutral` (`ChartTone`, with `CHART_TONES`, `isChartTone` and `resolveChartTone`). A `negative` series is also hatched (bars), dashed (line, area, the outline of a radar) or drawn as diamonds (scatter), and its legend swatch matches, so a gain and a loss read apart without colour. `validateChartSpec` warns when a spec takes that cue away.\n\nThere are no free colours. `validateChartSpec` now reports a series `color` that AutoChart does not paint, as an error that names the field, for example `series[0].color`. Before, it was dropped silently. `var(--chart-1)` to `var(--chart-12)` keep working; the A2UI catalog now accepts only that token there, not `var(--primary)`, which was never painted.\n\nOn the components: `Scatter` now draws the `shape` it was given, `RadarData` takes `outline: \"dashed\"`, and the legend of a line or area chart shows a dashed swatch for a series that is dashed from its first point.\n\nThe legend, tooltip and description of a `scatter` spec now use the series `label`; they printed the `key`.\n\n**Migrating:** replace the colour with a `tone`, or remove it and the theme picks one. An app that needs a brand colour defines a theme.",
+          "packages": ["ai", "charts", "cli"],
+          "components": []
+        },
+        {
+          "id": "f6d2386",
+          "kind": "new",
+          "lead": "A stored chart can now open zoomed in on a part of its data with some marks set apart, move from one such view to the next, and tell the app what the reader zoomed to.",
+          "detail": "- `ChartSpec.view` holds `{ window?, highlight? }`. The window is `{ kind: \"time\", from, to }` with ISO dates or `{ kind: \"index\", start, end }` with row numbers, so it survives JSON; a date without a time is that day in every time zone. In a chart with a `timeZone` such a date starts at midnight there. An end without a time is included in full: `to: \"2024-03-05\"` holds all of that day, `\"2024-02\"` all of February. `line`, `area`, `stream`, `bar`, `diverging-bar` and `dual-axis` charts read the window, also in every panel of a `facet`.\n- A changed `view` moves the mounted chart from the old window to the new one, at once under reduced motion. The value axis keeps fitting all rows, so steps can be compared.\n- `AutoChart onViewChange(view)` reports each zoom or pan of the reader when it ends. With it the view is controlled; without it `view` is a start the reader can change.\n- `view.highlight` is used in place of `highlight` while it is set, on every chart type that reads `highlight`: rows, steps and panels too.\n- The chart's description says which range is shown, and a view the app moves to is announced once (`charts.view.*` in the `LocaleProvider` messages).\n\n`validateChartSpec` refuses a window it cannot read and warns about one that fits nothing. New types: `ChartSpecView`, `ChartSpecWindow`.",
+          "packages": ["ai", "charts", "ui"],
+          "components": []
+        },
+        {
+          "id": "7ef3fe5",
+          "kind": "new",
+          "lead": "A stored page can link.",
+          "detail": "The `site-safe` profile, now version 1.1.0, has a new block, `SiteLink`, drawn as a text link or as a button. Pages stored under 1.0.0 stay valid. Its `to` is exactly one of `{ page, anchor? }`, `{ asset }`, `{ external }` and `{ mailto }`. There is no raw `href`.\n\n- `A2uiSurface` takes `resolveLink(to)`, which returns the `href` of a page or an asset. The library renders an `<a href>`, also in static HTML, and never navigates.\n- A target without an address is drawn as plain text and reported to `onError` as `unresolved-link`, with its path. The validator's `context` reports a missing page, anchor or asset before that.\n- `external` is an `https://` address with a public host name. Any other scheme, `//host`, credentials, a port and an IP address are refused. `mailto` is one plain address. Both are checked again when the link is drawn, and so is what `resolveLink` returns.\n- An outside link opens in a new tab and says so to a screen reader (new message key `ai.siteLink.external`).\n- `A2UI_LINK_TARGET_SCHEMA` is the schema of `to` for a host's own block types, and `resolveA2uiLink` turns a target into an `href` without React.\n- On a stored page `A2uiSurface` writes an element's `id` to the document as `site-<id>` (`a2uiElementId`), so an anchor has a place to land and a stored id cannot take one of the host's. Screens of the general catalog are unchanged.",
+          "packages": ["ai", "cli", "ui"],
+          "components": []
+        },
+        {
+          "id": "7cc5fc9",
+          "kind": "new",
+          "lead": "A stored page can show images and running text.",
+          "detail": "The `site-safe` profile 1.1.0 has two more blocks, `Image` and `RichText`. Pages stored under 1.0.0 and 1.0.1 stay valid.\n\n- `Image` names an asset (`src: { asset }`), never an address. `alt` is required unless `decorative` is true, and `aspectRatio` always, so the box is there before the image loads. It is always an `<img>`, where a browser runs no script of an SVG.\n- The file's address comes from the same `resolveLink` on `A2uiSurface`. Its new second argument is `\"image\"` for an image and `\"link\"` for a link; a function that takes only the target still works. An image without an address keeps its box, with a placeholder, and is reported to `onError` as `unresolved-image`.\n- `RichText` takes `site-markdown-1`: paragraphs, emphasis, strong text, lists of one level, and links written as `[text](page:<id>)`, `(asset:<id>)`, `(https://…)` or `(mailto:<address>)`. HTML, images and any other markup are refused by the validator, and come out as plain text in a page that was never checked.\n- For a host's own block types: `A2UI_IMAGE_SOURCE_SCHEMA`, `A2UI_RICH_TEXT_SCHEMA` and, on a prop, `requiredUnless`. Without React: `resolveA2uiImage` and `parseA2uiRichText`.",
+          "packages": ["ai", "cli"],
+          "components": []
+        },
+        {
+          "id": "8e81f1c",
+          "kind": "new",
+          "lead": "A stored website page becomes HTML that needs no JavaScript.",
+          "detail": "New subpath `@elabs-ai/components-ai/a2ui/static` with one function, `renderSurfaceToHtml(page, options)`, for Node. It checks the page and its frame, draws them with `A2uiSurface`, and returns the document, the body, the head, a stylesheet with the organization's tokens, and every problem with its path. The same input gives the same bytes. It reads no file and fetches nothing: resolve the bindings and compile the stylesheet first.\n\nNew in `@elabs-ai/components-charts`: `CHARTS_A2UI_STATIC_BINDINGS`, for a catalog whose pages are written once. `AutoChart` is then complete without a browser, on a phone as on a desktop.\n\nNew error codes `unresolved-binding` and `not-static`, both only from `renderSurfaceToHtml`.",
+          "packages": ["ai", "charts"],
+          "components": []
+        },
+        {
+          "id": "018251d",
+          "kind": "new",
+          "lead": "A stored website page can have columns, cards, callouts and headings.",
+          "detail": "- The `site-safe` profile 1.1.0 has six more blocks: `Grid` (columns), `Stack`, `Card`, `Alert` (a callout), `Heading` and `Text`. Their props are flat and closed, so a stored card can never be a clickable box.\n- `Heading` and the `title` of a `Card` have a `level`, which the validator counts in the outline of the page.\n- A callout is a note with an icon that names its tone. It is no live region, so a screen reader does not announce it when the page loads.\n- `RichText`, `Image`, `AssetFrame`, `AutoChart` and `SiteLink` may sit in the new blocks where they fit.",
+          "packages": ["ai", "cli", "ui"],
+          "components": []
+        },
+        {
+          "id": "e95336b",
+          "kind": "new",
+          "lead": "A stored website page can have questions with answers, customer quotes and a table of plans.",
+          "detail": "`@elabs-ai/components-marketing` has the components `Faq`, `Testimonial` and `PricingTable`, and the `site-safe` profile 1.1.0 the blocks of the same names. Their bindings are in `MARKETING_A2UI_BINDINGS`.\n\n- `Faq` is native `<details>`: it opens without JavaScript. The answers are rich text on a stored page.\n- `Testimonial` is a card, or with `size=\"lg\"` one large quote on its own.\n- `PricingTable` is a table in a wide place and one card for each plan in a narrow one. On a stored page its rows are inline or come from a table of the host with a `binding`.\n- Rich text inside a list or an object of a block, also one of your own types, now reaches its component already drawn. A prop that is rich text itself stays a string.\n- The blocks `marketing-faq-01`, `marketing-testimonials-01`, `marketing-testimonials-02` and `marketing-pricing-02` are built on them and now need `@elabs-ai/components-marketing`.",
+          "packages": ["ai", "cli", "marketing", "ui"],
+          "components": []
+        },
+        {
+          "id": "f038326",
+          "kind": "new",
+          "lead": "A stored website page can use four marketing sections.",
+          "detail": "The `site-safe` profile 1.1.0 has `Hero`, `FeatureGrid`, `StatsBand` and `CTASection`; pages stored under 1.0.x stay valid.\n\n- `@elabs-ai/components-marketing` exports what they render as: `createA2uiCatalog({ ...SITE_SAFE_UI_BINDINGS, ...MARKETING_A2UI_BINDINGS }, SITE_SAFE_PROFILE.components)`. Install it at the same version and add its `@source` line.\n- **If you draw the whole profile, add these bindings when you upgrade:** `createA2uiCatalog` throws for a block without a component. Without the package, leave the four out with `defineSiteProfile` and `allow`.\n- `Hero` sits on the page, the other three in a `Section`. `actions` takes up to two `SiteLink` blocks, `media` one `Image` or `AssetFrame`. An icon of a `FeatureGrid` is one of 24 names. Stored sections do not animate.\n- In your own code, the four components now take a `ref`, pass `id`, `aria-*` and other attributes on to their root element, line up a link beside a button, and wrap a long word that would leave a narrow screen.\n- **Looks different:** `StatsBand` has one column on a phone, where it had two.",
+          "packages": ["ai", "cli", "marketing"],
+          "components": []
+        },
+        {
+          "id": "2c6d018",
+          "kind": "new",
+          "lead": "A stored website page says what its document needs, and the validator reports what a reader would miss.",
+          "detail": "- `Page` in the `site-safe` profile 1.1.0 takes `lang`, `description`, `image` (the preview of a link) and `noindex`. The title stays the `title` beside `root`. `a2uiPageHead(page, site)` returns the values for the head of the document, with the site's own title and language for a page that has none.\n- New warnings, in the library and in `brand-ui a2ui validate`: `missing-title`, `missing-lang`, `second-h1`, `skipped-heading` and `stray-landmark`, each with its path. Warnings do not make a page invalid, so pages stored under 1.0.x stay valid.\n- A type in a profile lists the headings it draws in `headings`. Types you add with `defineSiteProfile` take the same field.\n- In a `SiteShell` with a sticky header, a link or control that gets keyboard focus no longer ends up under the header.",
+          "packages": ["ai", "cli", "ui"],
+          "components": []
+        },
+        {
+          "id": "9d284f6",
+          "kind": "new",
+          "lead": "An app can check a stored chart and list its options without running a chart.",
+          "detail": "The package now ships a JSON Schema of every spec `AutoChart` takes, and a description of every chart component, both as plain JSON.\n\n- `@elabs-ai/components-charts/chart-spec.schema.json`: each field with its description, type and allowed values. Where the code states them in one place, also the default (`default`) and the chart types that read the field (`x-chart-types`).\n- `@elabs-ai/components-charts/chart-definitions.json`: each chart component with its props, data roles and spec types.\n- Both carry the package version, and a Node script can import them without React. The README has examples, and lists where the schema and `validateChartSpec` differ.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "88de0cb",
+          "kind": "new",
+          "lead": "Charts can be edited in place, with two opt-in callbacks.",
+          "detail": "`onAnnotationChange(id, position)` lets the reader move every annotation that has the new optional `id`, by drag or with the arrow keys, and reports the new position in data units on drop. `onPartSelect(part)` reports which axis, series, legend entry, annotation or title was selected, without also calling `onDatapointClick`; in small multiples it also names the `panel`. Without either callback, and in a still chart (`StaticChartPreviewProvider`), the DOM is unchanged.\n\nThe `site-safe` profile, now 1.1.0, has one more optional field: a stored chart annotation may carry an `id`. Every tree stamped\nwith an earlier 1.x version stays valid.",
+          "packages": ["ai", "charts", "cli", "ui"],
+          "components": []
+        },
+        {
+          "id": "29f87cb",
+          "kind": "new",
+          "lead": "Check a stored website page from the command line: `brand-ui audit --site <file>`.",
+          "detail": "- It is `brand-ui a2ui validate <file> --profile site-safe` under another name. It runs the validator of the library, so the codes, paths and messages are the same, and it exits 1 on any error and never on a warning.\n- Both take `--host-types <file>`: a JSON file with the options your app passes to `defineSiteProfile`, so a page with your own blocks can be checked too.\n- Errors from `validateA2uiSurface` now say what to use instead. An unknown block lists the blocks that fit in its place, and `className`, `style` or a colour names the prop that chooses the look, such as `tone`. Codes and paths have not changed; do not compare messages.\n- `brand-ui a2ui validate` refuses a second file. It used to check the first one and ignore the rest.",
+          "packages": ["ai", "cli"],
+          "components": []
+        },
+        {
+          "id": "4c63969",
+          "kind": "new",
+          "lead": "Each chart can print its numbers and dates in its own language format, so a German and an American chart can share a page.",
+          "detail": "`ChartSpec.locale` (a BCP 47 tag such as `\"de-AT\"`) reaches the axis ticks, value labels, tooltip, legend values, accessible names and descriptions, and the table of an enclosing `ChartFrame`. Sankey, network and tree specs take it too. `ChartConfigProvider` takes the same `locale` for every chart inside it. Built-in words still come from `LocaleProvider`.\n\n`ChartSpec.dateFormat` and `XAxis dateFormat` also accept an `Intl.DateTimeFormat` options object, for example `{ day: \"2-digit\", month: \"2-digit\" }`. The time zone, calendar, numbering system and hour cycle in `ChartSpec.dateFormat` reach every date text of the chart, so the axis, the tooltip, the accessible names and the table of an enclosing `ChartFrame` name the same day. `ChartConfigProvider dateOptions` sets them for hand-composed charts. A time zone is ignored when any x value is a date without a time: `\"2026-07-01\"` is that day everywhere.\n\n`validateChartSpec` reports a locale or a date option that `Intl` refuses. `AutoChart` then keeps the locale of the surrounding `ChartConfigProvider`, else the app's, or the automatic labels instead of failing.\n\nAlso without a `locale` of its own, a chart now follows the app's in three more places:\n- Screen readers hear grouped numbers for choropleth regions, unit charts and the threads of a `SankeyChart`: `1,234.5` in English, where it was `1234.5`.\n- An x value with a fraction uses the decimal mark of the app's locale, `2,5` in German. Whole numbers such as years stay ungrouped.\n- A line of a parallel-coordinates chart that is named by a date reads as that day, `Oct 1, 2024`, where it was the raw `2024-10-01`.\n\nIf only some x values are dates without a time, a requested time zone is ignored for the whole chart. `validateChartSpec` now warns about that, and so does the console in development.\n\nThe A2UI `site-safe` profile is version 1.1.0, because its charts accept the new `locale`, date options and region-set fields. Pages stamped with an earlier 1.x version stay valid.",
+          "packages": ["ai", "charts", "cli"],
+          "components": []
+        },
+        {
+          "id": "6072036",
+          "kind": "new",
+          "lead": "Every scatter point can be reached with the keyboard, and more charts say their unit.",
+          "detail": "- `ScatterChart` takes `onDatapointClick`, `copyValueOnActivate`, `datapointLabel` and `maxInteractiveDatapoints`, as line, area and bar charts do. With `onDatapointClick` or `copyValueOnActivate` set, Tab enters the points, the arrow keys move between them from left to right and Enter activates one; a click activates the point under the pointer. A `ScatterChart` with neither prop is unchanged.\n- Above `maxInteractiveDatapoints` (default 500) a `ScatterChart` mounts no keyboard targets; a click still works. Other charts keep a target for every point.\n- Every `AutoChart` scatter now has these keyboard targets, because `AutoChart` turns `copyValueOnActivate` on by default, as it already did for its other kinds: a click or Enter on a point copies its exact value. Pass `copyValueOnActivate={false}` to turn that off.\n- The spoken name of a pie slice, funnel stage, heatmap cell, treemap tile, distribution dot or waterfall step now prints its value in the chart's `valueFormat`: \"Direct: €12,000.50\", where it was \"Direct: 12,000.5\". A funnel's own `formatValue` is used as it is. A `datapointLabel` still replaces the whole name.\n- A `SankeyChart` takes its node and link counts, and the state of a pinned thread, from the `LocaleProvider`. A pinned thread is now announced as \"selected\", where it was \"pinned\".",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "40de706",
+          "kind": "new",
+          "lead": "Long content stays fast: a growing terminal log and a large table.",
+          "detail": "**`DataTable`**: `enableRowVirtualization` also takes `\"auto\"`, which virtualizes once `data` has more\nthan 500 rows and leaves a smaller table as it is. It stays off with `enablePagination`,\n`manualPagination`, `enableRowReorder`, `renderDetail` or `onLoadMore`, and in server-rendered HTML.\nThe default is still off. A table that leaves the prop unset and renders more than 500 rows logs one\nwarning in development; `false` silences it.\n\n`DataTable` rows are memoised: a row re-renders when its data, the columns or the table state\nchange, not on every render of the parent. A `cell` renderer that reads something other than its\narguments, React state or context needs new `columns` to show the change, and `data` mutated in\nplace is not picked up.\n\n**`Terminal`** parses only the unfinished end of a growing `output` instead of all of it on every\nchunk. The new `scrollback` prop caps how many of the newest lines stay rendered, 10,000 by default;\n`Infinity` keeps every line. When lines are dropped, one line above the log says how many (message\nkey `terminal.output.droppedLines`). The copy button still copies everything, but the browser's find\nand select-all miss the dropped lines. From 100 lines on, the `<pre>` holds several `<code>` children\ninstead of one. An escape sequence cut in half by a chunk no longer shows its first half.",
+          "packages": ["data", "terminal", "ui"],
+          "components": []
+        },
+        {
+          "id": "0282364",
+          "kind": "new",
+          "lead": "Map charts can show regions your app provides, such as districts or sales areas.",
+          "detail": "Register the boundaries once by name: `<ChartConfigProvider value={{ geo: { \"at-districts\": { load: () => import(\"./at.json\"), key: \"iso\" } } }}>`, then `geo: \"at-districts\"` in the spec. `match.feature` is now optional and defaults to the set's `key`. The map is framed on the regions that have data, so a set of any size fills the plot.\n- `AutoChart` reports data rows that match no region through the new `onUnmatchedRows`, and with a console warning in development. `validateChartSpec` warns about them for an inline map.\n- Several rows for one region: the last is drawn, the others are reported through the new `onDuplicateRows`, the console and `validateChartSpec`.\n- `validateChartSpec(spec, { geoNames })` refuses an unknown map name and lists the known ones.\n- The bundled US map is now called `\"us-states-schematic\"`: squares near each state, not borders. `\"us-states\"` keeps working as an alias, and an app can register real boundaries under it.\n- In a bundled or registered set, a region without a row is drawn as \"no data\", even when the boundary file has a number under the series name. An inline map is drawn as given; with a `match`, `validateChartSpec` warns about such regions.\n- New guide: the bundled maps, their keys, and how to prepare your own file.",
+          "packages": ["ai", "charts", "cli"],
+          "components": []
+        },
+        {
+          "id": "8fb3c48",
+          "kind": "new",
+          "lead": "Marketing sections use the type roles, so their headings and text follow the density setting and a theme's display face.",
+          "detail": "`Hero` now sits on the paper ground (a background colour class in `className` replaces it, `bg-transparent` opts out; on a decorated page wrap it in an opaque band). Visible size changes: the hero headline is 30px instead of 36px on a phone, ledes and use-case titles are 16px instead of 18px, stat values are 32px with tabular figures.",
+          "packages": ["marketing"],
+          "components": []
+        },
+        {
+          "id": "a217d28",
+          "kind": "new",
+          "lead": "Saved charts can now mark their own totals, set one step, row, cell or panel apart, add a note to a waterfall step, and show more in each small-multiple title.",
+          "detail": "- `kindKey` names the column that marks a waterfall row as `\"step\"`, `\"total\"` or `\"subtotal\"`, so a total called \"Opening\", or a total in another language, is drawn as one. Without it, totals are still guessed from the label.\n- `highlight` now also sets apart a waterfall step or a dumbbell row (`categories`), heatmap rows, columns and cells (`rows`, `categories`) and whole facet panels (`panels`). The chart's description names what is set apart.\n- New component props behind it: `highlightKey` on `WaterfallChart` and `DumbbellChart`, `columnHighlight` on `HeatmapChart`, `dimmed` on `PieSlice`.\n- Waterfall: `stepTones` (named theme roles; a `\"negative\"` step is also hatched), `connectors`, `start`, `end`, `callouts` (a note above a step) and `labels.steps`. On the component, `stepFillStyle` hatches one kind of step. A screen reader now gets the callouts of every `WaterfallChart`, after the chart's description.\n- Heatmap: `xOrder`, `yOrder`, and `labels.values: { placement: \"all\" }` prints every cell's value.\n- `facet` takes `minPanelWidth`, `reverse`, `syncHover`, `showAt` (by panel key) and `panelTitle` (a panel's end value, change or hovered value beside its title), and splits a dumbbell too. A `DumbbellChart` inside `ChartMultiples` now measures on the grid's shared scale unless it sets `valueAxis.range`. The render function of `ChartMultiples` also receives the list of panels drawn at the current width. `validateChartSpec` reports a `facet` that the chart type ignores.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "accf081",
+          "kind": "new",
+          "lead": "The blocks of a stored website page collapse from the width of the page or section around them, not from the width of the window.",
+          "detail": "A phone preview in a narrow box of a desktop editor now shows what a phone shows, and so does the static HTML, without JavaScript.\n\n- `Section` and the `Page` of a stored site are `@container`s. `Grid`, `Hero`, `FeatureGrid` and `StatsBand` of a stored page follow them. The same components in an app, and the `Grid` of an agent's surface, still follow the window.\n- A `Hero` with a picture starts and ends where the content of a `Section` of the default width does.\n- A `SiteLink` with one very long word breaks it instead of leaving the page, and a text link has the size of the running text.\n- A `Hero` breaks a very long word too, in its title and in its eyebrow.\n- A chart shortens a series name in its key that is wider than the chart, instead of drawing it past the edge. The chart's text summary still has the whole name. The title of an `AutoChart` breaks a very long word.\n- A level 1 `Heading` is one step smaller on a phone.\n- In a `SiteShell`, what the keyboard reaches stays clear of a sticky header whose navigation wraps onto more rows.",
+          "packages": ["ai", "charts", "marketing", "ui"],
+          "components": []
+        },
+        {
+          "id": "e1ef5ec",
+          "kind": "new",
+          "lead": "Three bar treatments can now be written in a `ChartSpec`.",
+          "detail": "- `highlight: { series?: string[], categories?: (string | number)[] }` sets a mark apart: it keeps its paint and the rest step back. Bars read both lists, line and area charts read `series`. A name that is not in the data highlights nothing. The chart's accessible description names the highlighted marks, in the reader's language (`charts.highlight.marks` and `charts.highlight.marksIn` in the `LocaleProvider` messages).\n- `labels.values` also prints values on bars (`all`, `first`, `last`, `peaks`).\n- `series[].fillStyle: \"hatch\"` draws a series hatched, for a forecast or a plan.\n\n`validateChartSpec` checks all three and warns when the chart type ignores one.\n\nOn the components: `Bar highlightMode=\"dim\"` keeps every bar's own colour around the highlighted one, and `Line` and `Area` take `dimmed`. A hatched `Bar` series now has a hollow legend swatch.",
+          "packages": ["ai", "charts", "ui"],
+          "components": []
+        },
+        {
+          "id": "d7efc90",
+          "kind": "improved",
+          "lead": "Clusters, routes and markers on a map now work from the keyboard.",
+          "detail": "- `MapClusterLayer`: every cluster in view, and with `onPointClick` every unclustered point, is a button. **New tab stops appear without any change in your code.** Name them with `clusterLabel` and `pointLabel` (English by default).\n- `MapRoute`: a route with `onClick` or `onMouseEnter` is a button; focus and blur call `onMouseEnter` and `onMouseLeave`. Name it with `label`.\n- `MapMarker`: **DOM change** — with `onClick`, the marker element is a `<button>` instead of a `<div>`. It is named by the new `aria-label` prop, else by the text inside it. Give an icon-only marker an `aria-label`, and do not put links or buttons inside a clickable marker. A CSS selector on `div.maplibregl-marker` no longer matches it. A clickable marker without a popup or tooltip is a **new tab stop**. Keep `onClick` defined for the marker's whole life and guard inside the handler: switching it between a function and `undefined` rebuilds the marker, which drops focus and closes an open popup.\n- `MapControls`: corners and the marker popup's close button use logical sides, so `\"bottom-right\"` is on the left in a right-to-left document. MapLibre's attribution stays at the physical bottom right, so in a right-to-left document with attribution shown, `\"bottom-left\"` sits over it; use `\"bottom-right\"` there.",
+          "packages": ["maps"],
+          "components": [
+            {
+              "name": "MapClusterLayer",
+              "docsId": "maps-mapclusterlayer--docs"
+            },
+            {
+              "name": "MapRoute",
+              "docsId": "maps-maproute--docs"
+            },
+            {
+              "name": "MapMarker",
+              "docsId": "maps-mapmarker--docs"
+            },
+            {
+              "name": "MapControls",
+              "docsId": "maps-mapcontrols--docs"
+            }
+          ]
+        },
+        {
+          "id": "6f0ab67",
+          "kind": "improved",
+          "lead": "Overlays opened inside a region with its own theme now look like that region.",
+          "detail": "- `Dialog`, `AlertDialog`, `Sheet`, `Drawer`, `Popover`, `DropdownMenu`, `ContextMenu`, `Menubar`, `Select` and `Tooltip`: opened inside a `ThemeProvider` with an `attributeTarget`, they take that region's theme, density, decoration, motion preference, `tokenOverrides` and `LocaleProvider` direction. Before, they fell back to the theme of the page. They still render on the document body, so the region cannot cut them off. Nothing changes under an app-level `ThemeProvider`.\n- New `useThemeScope()` in `@elabs-ai/components-tokens`: the region's attributes and token overrides, to spread on content you portal yourself. It returns `null` outside a themed region.",
+          "packages": ["tokens", "ui"],
+          "components": [
+            {
+              "name": "Dialog",
+              "docsId": "overlays-dialog--docs"
+            },
+            {
+              "name": "AlertDialog",
+              "docsId": "overlays-alertdialog--docs"
+            },
+            {
+              "name": "Sheet",
+              "docsId": "overlays-sheet--docs"
+            },
+            {
+              "name": "Drawer",
+              "docsId": "overlays-drawer--docs"
+            },
+            {
+              "name": "Popover",
+              "docsId": "overlays-popover--docs"
+            },
+            {
+              "name": "DropdownMenu",
+              "docsId": "overlays-dropdownmenu--docs"
+            },
+            {
+              "name": "ContextMenu",
+              "docsId": "overlays-contextmenu--docs"
+            },
+            {
+              "name": "Menubar",
+              "docsId": "navigation-menubar--docs"
+            },
+            {
+              "name": "Select",
+              "docsId": "forms-select--docs"
+            },
+            {
+              "name": "Tooltip",
+              "docsId": "overlays-tooltip--docs"
+            }
+          ]
+        },
+        {
+          "id": "5fe386f",
+          "kind": "improved",
+          "lead": "`AppShell` no longer drops its navigation below the `md` breakpoint.",
+          "detail": "A `sidebar` without a drawer of its own, such as a plain `<nav>`, now gets a menu button at the start of the top bar that opens it in a drawer. A `<Sidebar>` keeps its own drawer and gets no second one. The new `mobileNav` prop replaces the button (for example with `<SidebarTrigger />`); pass `mobileNav={null}` if your top bar already opens a plain navigation on phones, or it will show two buttons. Above `md` nothing changes. Closing the mobile drawer of a `<Sidebar>` now also returns focus to the control that opened it.",
+          "packages": ["ui"],
+          "components": []
+        },
+        {
+          "id": "be476b9",
+          "kind": "improved",
+          "lead": "Stacked area charts now line up with the numbers on their value axis.",
+          "detail": "The axis fits the stack's totals per `yAxisId`, and bands, tooltip dots, markers, keyboard targets and reference lines share that scale; before, a stack of 160 stood at the label 100. A `YAxis domain` still wins, and a chart that set one to work around this can drop it. `offset=\"expand\"` runs the axis from 0 to 1 and prints percent by default; `\"silhouette\"` and `\"wiggle\"` show the distance from their moving baseline. A `Line` child of a stacked `AreaChart` keeps its own value and no longer counts as a band. Inside `ChartMultiples`, the panel scale fits what the stacks cover, for every `offset`, with nothing to set. The navigator's shadow leaves a `Line` child out of the stack's totals.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "bad2fa3",
+          "kind": "improved",
+          "lead": "The approved website blocks are now one list that an assistant can read.",
+          "detail": "`brand-ui.manifest.json` has a `sites` section, and `@elabs-ai/components-ai/a2ui/sites.json` is the same section as a small file for a server. For each block of the `site-safe` profile it gives the status, phase, slots, parents, guidance and the place of its schema in `@elabs-ai/components-ai/a2ui/site-safe.schema.json`.\n\n- A block's `guidance` can now have `rules` (how to compose it) and an `example`. Every approved block has both. They are words: no page becomes valid or invalid by them.\n- `defineSiteProfile` keeps `rules` and `example` of a host's own types. Those types are not in the file; a host merges them itself.\n- `brand-ui a2ui catalog <Type> --profile site-safe` prints them.\n- The `site-safe` profile is now version 1.0.1. Only its guidance changed, so pages stamped 1.0.0 stay valid and need no new stamp.",
+          "packages": ["ai", "cli"],
+          "components": []
+        },
+        {
+          "id": "0b6f377",
+          "kind": "improved",
+          "lead": "The MCP server (`brand-ui mcp` and the hosted one) now speaks protocol revisions `2025-11-25` and `2026-07-28` in addition to the earlier ones.",
+          "detail": "A client of the new revision connects with `server/discover`, without the `initialize` handshake.",
+          "packages": ["cli"],
+          "components": []
+        },
+        {
+          "id": "c993759",
+          "kind": "fixed",
+          "lead": "`BarChart` draws its zero line at zero when every bar uses the right axis.",
+          "detail": "It used to take the height from the empty left axis, so the line sat at the bottom of the plot. Charts with a bar on the left axis are unchanged.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "BarChart",
+              "docsId": "charts-barchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "f81c7aa",
+          "kind": "fixed",
+          "lead": "`ComposedChart` draws bars below zero where their values are.",
+          "detail": "In a stack, positive parts go up from zero and negative parts go down, as in `BarChart`, and the value axis holds the whole stack and the lines beside it. Before, a negative part was not painted and the parts after it stood too low. Grouped bars below zero now start at the zero line instead of the bottom of the plot. Tooltip dots sit on the outer end of each stacked part. All-positive stacks keep their bars exactly as they were.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "ComposedChart",
+              "docsId": "charts-composedchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "11a39c9",
+          "kind": "fixed",
+          "lead": "`ComposedChart` keeps its data inside the plot in four more cases.",
+          "detail": "An axis holds the whole stack when a line sits on the other axis, and it goes below zero for a line that does; a chart that already fitted keeps its axis. In a scrolled or zoomed window every part stands on its own row's stack. A bar series toggled off in the legend leaves no gap, and the axis fits what is left, as in `BarChart`.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "ComposedChart",
+              "docsId": "charts-composedchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "7afa9db",
+          "kind": "fixed",
+          "lead": "`ComposedChart`: hovering a legend entry while another series is hidden highlights the series you point at, not its neighbour.",
+          "detail": "A `stacked=\"percent\"` chart with a line on the right axis and no `YAxis` draws its bars at full height; they were one or two pixels high.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "ComposedChart",
+              "docsId": "charts-composedchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "4d503a5",
+          "kind": "fixed",
+          "lead": "`MarkdownEditor` and the visual mode of `MarkdownWorkspace` no longer lose text the editor has no control for.",
+          "detail": "The words after the language of a code fence (` ```js title=\"x\" `), an inline `<br>` and link definitions that nothing uses are saved as they were written. A `<br>` is now shown as a line break, and such a definition as its source text.\n\nFrontmatter is no longer shown in the visual editor as a rule and a heading, and typing at the start of the file cannot break it. `MarkdownEditor` used to rewrite it on every save; it is now kept as it was.",
+          "packages": ["editor"],
+          "components": [
+            {
+              "name": "MarkdownEditor",
+              "docsId": "editor-markdowneditor--docs"
+            },
+            {
+              "name": "MarkdownWorkspace",
+              "docsId": "editor-markdownworkspace--docs"
+            }
+          ]
+        },
+        {
+          "id": "40d4bc2",
+          "kind": "fixed",
+          "lead": "`MarkdownEditor` no longer drops a `:::` directive that holds raw HTML when it loads a document.",
+          "detail": "The HTML is shown as its source, as it is outside a directive, and kept when saving. The same goes for a footnote that holds raw HTML and for an empty paragraph inside a directive. A directive whose content the editor cannot build keeps its source text and shows the \"unknown block\" alert.\n\nA directive that nobody edited keeps its text, but Windows line endings in it become `\\n`, like in the rest of the saved document.",
+          "packages": ["editor"],
+          "components": [
+            {
+              "name": "MarkdownEditor",
+              "docsId": "editor-markdowneditor--docs"
+            }
+          ]
+        },
+        {
+          "id": "6b53219",
+          "kind": "fixed",
+          "lead": "`MarkdownWorkspace` and `MarkdownEditor`: switching to another file (a new `value` and `onChange`) right after typing no longer saves the first file's text over the second.",
+          "detail": "The edit goes to the `onChange` that came with the first file. `MarkdownEditor` used to drop it.",
+          "packages": ["editor"],
+          "components": [
+            {
+              "name": "MarkdownWorkspace",
+              "docsId": "editor-markdownworkspace--docs"
+            },
+            {
+              "name": "MarkdownEditor",
+              "docsId": "editor-markdowneditor--docs"
+            }
+          ]
+        },
+        {
+          "id": "72b1cab",
+          "kind": "fixed",
+          "lead": "`MarkdownWorkspace`: an edit in the WYSIWYG mode no longer deletes or repeats other text.",
+          "detail": "This happened in files with Windows line endings and in files without blank lines between a heading, a paragraph and a list. Blocks you did not touch keep their original bytes, an edited block is written with the file's own line endings, and a byte order mark stays. Text the editor cannot show (link definitions, or a directive it fails to load) stays in the file; when the block around it is edited or removed, it moves right behind that block.",
+          "packages": ["editor"],
+          "components": [
+            {
+              "name": "MarkdownWorkspace",
+              "docsId": "editor-markdownworkspace--docs"
+            }
+          ]
+        },
+        {
+          "id": "b64ba96",
+          "kind": "fixed",
+          "lead": "`MarkdownWorkspace`: an edit made in the first moments of the WYSIWYG mode, or right before leaving it, now reaches `onChange`; the latter also holds for unmounting `MarkdownEditor`.",
+          "detail": "A new `value` set from outside while the WYSIWYG mode is open is now loaded into the editor; before, it stayed off screen and the next edit replaced it with the old document. Text typed right before such a value arrives is sent to `onChange` first. A host that only trims or reformats what `onChange` gave it does not move the caret.",
+          "packages": ["editor"],
+          "components": [
+            {
+              "name": "MarkdownWorkspace",
+              "docsId": "editor-markdownworkspace--docs"
+            },
+            {
+              "name": "MarkdownEditor",
+              "docsId": "editor-markdowneditor--docs"
+            }
+          ]
+        },
+        {
+          "id": "c2b7a00",
+          "kind": "fixed",
+          "lead": "`MessageTable` shows a `date` cell without a time, such as `\"2026-07-01\"`, as that day in every time zone.",
+          "detail": "West of UTC it used to show the day before.",
+          "packages": ["ai"],
+          "components": [
+            {
+              "name": "MessageTable",
+              "docsId": "ai-messagetable--docs"
+            }
+          ]
+        },
+        {
+          "id": "20a0b15",
+          "kind": "fixed",
+          "lead": "`ProcessMap` speaks the language of its `LocaleProvider` in three more places: the Role and Shape cells of `tableView`, and the accessible names of the nodes and edges on the canvas.",
+          "detail": "- The new messages are `process.map.role*`, `process.map.shape*`, `process.map.activityName*`, `process.map.transitionName*`, `process.map.nameMetric`, `process.map.nameRework`, `process.map.nameSelected` and `process.map.nameExcluded`. Until you translate them they read in English, as before.\n- `activityRole()` and `transitionShape()` still answer in English.\n- `activityAriaLabel()`, `transitionAriaLabel()` and `buildProcessMapModel()` take an optional `t` from `useLocale()`. Without it they answer in English.\n- An activity that repeated once now reads \"1 repeated execution\", not \"1 repeated executions\".",
+          "packages": ["process", "ui"],
+          "components": [
+            {
+              "name": "ProcessMap",
+              "docsId": "process-processmap--docs"
+            },
+            {
+              "name": "LocaleProvider",
+              "docsId": "foundations-localization--docs"
+            }
+          ]
+        },
+        {
+          "id": "9c0aecc",
+          "kind": "fixed",
+          "lead": "`SankeyChart` can be read in a phone-sized container.",
+          "detail": "Below 768 px its side margins follow the names, at most a quarter of the width per side, instead of a fixed 180 px. A name too long for that is shortened, and a label that would touch another is left out; the hover box and the text for screen readers keep every name in full. An explicit `margin` still wins, and wider charts are unchanged.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "SankeyChart",
+              "docsId": "charts-sankeychart--docs"
+            }
+          ]
+        },
+        {
+          "id": "9537532",
+          "kind": "fixed",
+          "lead": "`SideDock` and `ContextRail` no longer move the page when a server-rendered page loads on a narrow screen.",
+          "detail": "The server cannot know the width, so its HTML holds the wide layout: an open `SideDock` squeezed the content beside a column that hydration then took away, and `ContextRail` added its 48px strip only after hydration. CSS now hides the dock's column below 1100px and holds the strip's place below 768px. With a custom `overlayBreakpoint` the server HTML still shows the wide layout between 768px and that width. The docs of both components now say that crossing `overlayBreakpoint` mounts their children again, so unsaved input belongs in state above them.",
+          "packages": ["ui"],
+          "components": [
+            {
+              "name": "SideDock",
+              "docsId": "layout-sidedock--docs"
+            },
+            {
+              "name": "ContextRail",
+              "docsId": "layout-contextrail--docs"
+            }
+          ]
+        },
+        {
+          "id": "cc03776",
+          "kind": "fixed",
+          "lead": "`Timeline`, `TimelineRoot` and `TimelineItem` can be rendered straight from a React Server Component.",
+          "detail": "The file had no `\"use client\"` line, so a server page that used them failed to build.",
+          "packages": ["ui"],
+          "components": [
+            {
+              "name": "Timeline",
+              "docsId": "core-timeline--docs"
+            }
+          ]
+        },
+        {
+          "id": "6bbb3e5",
+          "kind": "fixed",
+          "lead": "Editor and process are now built one file per module, so an app's bundler keeps only what it imports: `CodeEditor` no longer brings Milkdown, and `MarkdownPreview` no longer brings Monaco.",
+          "detail": "The entry points and the exports map are unchanged, so there is nothing to migrate.\n\nThe markdown preview loads Shiki and KaTeX on first use. Code blocks show unhighlighted text until the highlighter arrives. Math shows its TeX source as plain text until KaTeX arrives; on a server-rendered page that means one layout shift at hydration. If either one cannot be downloaded, the plain text stays and the next code block or formula to mount tries again. The KaTeX stylesheet is still yours to import (`katex/dist/katex.min.css`).\n\nThe editor package now declares its stylesheets as side effects, so webpack and Next.js production builds keep them.",
+          "packages": ["editor", "process"],
+          "components": [
+            {
+              "name": "CodeEditor",
+              "docsId": "editor-codeeditor--docs"
+            },
+            {
+              "name": "MarkdownPreview",
+              "docsId": "editor-markdownpreview--docs"
+            }
+          ]
+        },
+        {
+          "id": "54a7776",
+          "kind": "fixed",
+          "lead": "Linked selection works on every `AutoChart` type when `spec.fields.category` names another column than the label, such as a code.",
+          "detail": "`selectionStates` now receives that column's value on waterfall, pie, unit, heatmap and treemap charts too, where it received the visible label. On a treemap it is the field of that name on the hierarchy node.\n\n- **Changes what you receive:** with `fields.category` set, the `category` that `onDatapointClick` reports is that value as well, on every type, so a click can be passed straight back as the selection. The label is still in the datum.\n- Without `fields.category` both keep reporting what they did.\n- `HeatmapChart` passes the data row to `selectionStates` as its third argument, as the other charts do.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "AutoChart",
+              "docsId": "charts-autochart--docs"
+            }
+          ]
+        },
+        {
+          "id": "14eec2d",
+          "kind": "fixed",
+          "lead": "Screen readers now announce a name for the pop-ups of `ColorPicker`, `DatePicker`, `DateRangePicker`, `TreeSelect`, `VirtualSelect` and `MicSelector`, and for the usage bar in `TokenUsage`'s card.",
+          "detail": "Each pop-up takes the control's `aria-label` where it has one, else its placeholder.\n\nSubmenus in `ContextMenu` and `Menubar` now show. They opened inside the parent menu, which clipped them out of sight.",
+          "packages": ["ai", "ui"],
+          "components": [
+            {
+              "name": "ColorPicker",
+              "docsId": "forms-colorpicker--docs"
+            },
+            {
+              "name": "DatePicker",
+              "docsId": "forms-datepicker--docs"
+            },
+            {
+              "name": "DateRangePicker",
+              "docsId": "forms-daterangepicker--docs"
+            },
+            {
+              "name": "TreeSelect",
+              "docsId": "forms-treeselect--docs"
+            },
+            {
+              "name": "VirtualSelect",
+              "docsId": "forms-virtualselect--docs"
+            },
+            {
+              "name": "MicSelector",
+              "docsId": "ai-micselector--docs"
+            }
+          ]
+        },
+        {
+          "id": "3d0e6d7",
+          "kind": "fixed",
+          "lead": "Tapping a `BarChart` or `WaterfallChart` on a touch screen now shows the tooltip of the tapped bar and keeps it open, as the line, area and composed charts do.",
+          "detail": "A second tap, Esc or a tap outside closes it; swiping up or down scrolls the page, and no longer leaves a tooltip open on any of these charts. The marker that shows the hovered value on a heatmap or map colour key now has a contrasting edge, so it is visible on the darkest and the lightest steps too.",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "BarChart",
+              "docsId": "charts-barchart--docs"
+            },
+            {
+              "name": "WaterfallChart",
+              "docsId": "charts-waterfallchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "bcb36a5",
+          "kind": "fixed",
+          "lead": "Tapping a `CandlestickChart` on a touch screen shows and keeps its tooltip instead of crashing the chart, and hovering one with the mouse no longer re-renders it without end.",
+          "detail": "",
+          "packages": ["charts"],
+          "components": [
+            {
+              "name": "CandlestickChart",
+              "docsId": "charts-candlestickchart--docs"
+            }
+          ]
+        },
+        {
+          "id": "755d98f",
+          "kind": "fixed",
+          "lead": "`cn()` now runs on `tailwind-merge` 3, the release line for Tailwind CSS v4.",
+          "detail": "A `className` written with the v4 variable shorthand, such as `w-(--my-width)` or `text-(length:--my-size)`, now replaces the component's own class instead of landing beside it. Important utilities in v4's trailing form (`p-0!`) now replace each other too.\n\nCheck any `className` override that relied on two classes both surviving, because version 3 resolves more pairs: a later `px-*` now removes an earlier `ps-*`/`pe-*` (likewise `mx-*` over `ms-*`/`me-*` and `border-x` over `border-s`/`border-e`), and a later `sr-only` or `truncate` removes the earlier position, size, overflow and whitespace classes it sets itself. Two pairs no longer resolve: `outline` beside `outline-none`/`outline-dashed` both stay, and a background colour beside a gradient both stay (use `bg-none` to remove a gradient).",
+          "packages": ["ui"],
+          "components": []
+        },
+        {
+          "id": "d0c6f68",
+          "kind": "fixed",
+          "lead": "A chart date without a time is that calendar day in every time zone.",
+          "detail": "`\"2026-07-01\"`, `\"2026-07\"` and `\"2026\"` were read as midnight UTC and shown in local time, so west of UTC every label, tooltip and accessible name said the day before. They now mean the start of that day in the reader's own time zone. This covers all time axes, `AutoChart` specs, analytics, the navigator, annotations and `Gantt`. Strings with a time, numbers and `Date` objects keep their meaning.\n\n- Data without a time of day no longer shows one: not on the axis, in the tooltip, in the names of data points, or in range and navigator bounds.\n- Across a clock change, daily forecasts, a moved `Gantt` bar and the arrow keys of range and navigator handles no longer repeat or skip a day.\n- **If you turn a handler's `Date` back into a day**, read it in local time (`getFullYear()`, `getMonth()`, `getDate()`). For data written as date-only strings, `toISOString().slice(0, 10)` now gives the day before in time zones east of UTC.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "f6d2386-2",
+          "kind": "fixed",
+          "lead": "A zoomed chart in a still render (`StaticChartPreviewProvider`) no longer shows zoom buttons that do nothing.",
+          "detail": "",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "16c31c3",
+          "kind": "fixed",
+          "lead": "A zoomed chart no longer paints annotations of the part it does not show.",
+          "detail": "A vertical reference line outside the shown range, its label, a text note and a numbered marker return when the chart shows their position again; before, they stood over the value axis or were cut off in the right margin. A line exactly on an edge stays, and the label of a line near the left edge prints to its right. Note text stays inside a zoomed plot. An annotation dragged past the edge lands on the last day inside.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "a1cfed7",
+          "kind": "fixed",
+          "lead": "After a zoom, the series names at the line ends are no longer crossed by their own lines.",
+          "detail": "When a line goes on past the zoomed window, its name now sits at the plot's right edge, at the height the line leaves it. A series that ends or has a gap inside the window keeps its name at its last point, and value labels still name real data points. The lines of a zoomed `LineChart`, `AreaChart` or `ComposedChart` now also stop at the plot's edges when the chart is not animated (`animationDuration={0}`, a server render).",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "ba4d140",
+          "kind": "fixed",
+          "lead": "Charts keep their marks in a full-page browser screenshot.",
+          "detail": "The browser shrinks the window to 1 × 1 and back for it, and line, bar and pie charts could come out blank.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "a3bdbdd",
+          "kind": "fixed",
+          "lead": "Charts now depend on the stable visx 4.0 line instead of the `4.0.1-alpha.0` prerelease, and on `motion` 12.26.2 or later.",
+          "detail": "The AI and tokens packages only changed their development dependencies; their peer ranges are the same as before.",
+          "packages": ["ai", "charts", "tokens"],
+          "components": []
+        },
+        {
+          "id": "556b8ba",
+          "kind": "fixed",
+          "lead": "Coding agents can read the release notes as plain text.",
+          "detail": "`llms.txt` links to `https://elabs-ai.com/releases.md`, and the MCP tool `info` names its own version and that address.",
+          "packages": ["cli"],
+          "components": []
+        },
+        {
+          "id": "a2e57ef",
+          "kind": "fixed",
+          "lead": "Saving an iteration template right after typing no longer loses the last words.",
+          "detail": "In `IterationTemplateDialog` and `IterationBuilderDialog`, the WYSIWYG editor reports an edit up to\n200 ms late. Save now asks it for the newest text first.",
+          "packages": ["editor"],
+          "components": []
+        },
+        {
+          "id": "9c0e3d8",
+          "kind": "fixed",
+          "lead": "Selecting a value range, rectangle, lasso or ellipse on a chart whose series all use the right axis now reports values from that axis.",
+          "detail": "It used to read the empty left axis (0 to 100), so a value range selected the wrong rows or none. Charts with a series on the left axis are unchanged.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "7b3f8ac",
+          "kind": "fixed",
+          "lead": "The A2UI validator now says so when it is handed a message from Google's public A2UI: brand-ui's own format is not wire-compatible with it.",
+          "detail": "Such a document was rejected before and still is.",
+          "packages": ["ai"],
+          "components": []
+        },
+        {
+          "id": "4a9da68",
+          "kind": "fixed",
+          "lead": "The accessible description of a chart follows a legend that hides series (`legend: { interactive: \"toggle\" }`).",
+          "detail": "A hidden series is no longer counted or named: not in the generated summary, the highlight, a shading, or the sentence about its trend, moving average, forecast or error bars. Showing the series again brings its sentences back. This holds for `AutoChart` and for a `LineChart`, `AreaChart`, `BarChart` or `ComposedChart` used directly.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "21e9a17",
+          "kind": "fixed",
+          "lead": "The dual-axis tooltip table heads its columns \"Left scale\" and \"Right scale\" also when the series have names, as every `dual-axis` `ChartSpec` with labels does.",
+          "detail": "The `inline` tooltip value is now painted in a readable shade of its series colour instead of the raw line colour, which was too pale on a light background.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "6de1a44",
+          "kind": "fixed",
+          "lead": "When a line or area chart gets new data, its value axis now moves to fit it, so large new values are no longer drawn outside the chart.",
+          "detail": "`LineChart`, `AreaChart` and `ComposedChart` (and the `AutoChart` specs drawn with them) all do this on a mounted chart. The move is tweened, or immediate under reduced motion and with `yDomainTween={false}`, and the entrance does not replay. Panning a visible window still holds the axis still unless `tweenYDomainOnXDomainChange` is set.",
+          "packages": ["charts"],
+          "components": []
+        },
+        {
+          "id": "3e45849",
+          "kind": "fixed",
+          "lead": "Wide labels on a chart's value axis, such as `+200 %` or `700 km`, no longer run past the edge of the chart.",
+          "detail": "The margin on that side grows to fit them, up to 112 px and a third of the chart's width. This covers line, area, composed, bar, scatter and candlestick charts, left and right axes, and the navigator strip and zoom controls under them. A chart whose labels already fit does not move, and a `left` or `right` you set in `margin` is always kept. The panels of a `ChartMultiples` share one width, so their plots stay aligned. Separate charts stacked above each other can now start at different places when only one has wide labels; give them the same `margin` to line them up.",
+          "packages": ["charts"],
+          "components": []
+        }
+      ]
+    },
+    {
       "version": "6.4.0",
       "date": "2027-01-01",
       "title": "Stored website pages, and forms that keep what you type",

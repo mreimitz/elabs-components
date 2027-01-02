@@ -1,5 +1,188 @@
 # @elabs-ai/components-ui
 
+## 6.5.0
+
+### Minor Changes
+
+- 7ef3fe5: A stored page can link. The `site-safe` profile, now version 1.1.0, has a new block, `SiteLink`, drawn as a text link or as a button. Pages stored under 1.0.0 stay valid. Its `to` is exactly one of `{ page, anchor? }`, `{ asset }`, `{ external }` and `{ mailto }`. There is no raw `href`.
+  - `A2uiSurface` takes `resolveLink(to)`, which returns the `href` of a page or an asset. The library renders an `<a href>`, also in static HTML, and never navigates.
+  - A target without an address is drawn as plain text and reported to `onError` as `unresolved-link`, with its path. The validator's `context` reports a missing page, anchor or asset before that.
+  - `external` is an `https://` address with a public host name. Any other scheme, `//host`, credentials, a port and an IP address are refused. `mailto` is one plain address. Both are checked again when the link is drawn, and so is what `resolveLink` returns.
+  - An outside link opens in a new tab and says so to a screen reader (new message key `ai.siteLink.external`).
+  - `A2UI_LINK_TARGET_SCHEMA` is the schema of `to` for a host's own block types, and `resolveA2uiLink` turns a target into an `href` without React.
+  - On a stored page `A2uiSurface` writes an element's `id` to the document as `site-<id>` (`a2uiElementId`), so an anchor has a place to land and a stored id cannot take one of the host's. Screens of the general catalog are unchanged.
+
+- e95336b: A stored website page can have questions with answers, customer quotes and a table of plans. `@elabs-ai/components-marketing` has the components `Faq`, `Testimonial` and `PricingTable`, and the `site-safe` profile 1.1.0 the blocks of the same names. Their bindings are in `MARKETING_A2UI_BINDINGS`.
+  - `Faq` is native `<details>`: it opens without JavaScript. The answers are rich text on a stored page.
+  - `Testimonial` is a card, or with `size="lg"` one large quote on its own.
+  - `PricingTable` is a table in a wide place and one card for each plan in a narrow one. On a stored page its rows are inline or come from a table of the host with a `binding`.
+  - Rich text inside a list or an object of a block, also one of your own types, now reaches its component already drawn. A prop that is rich text itself stays a string.
+  - The blocks `marketing-faq-01`, `marketing-testimonials-01`, `marketing-testimonials-02` and `marketing-pricing-02` are built on them and now need `@elabs-ai/components-marketing`.
+
+- 5fe386f: `AppShell` no longer drops its navigation below the `md` breakpoint. A `sidebar` without a drawer of its own, such as a plain `<nav>`, now gets a menu button at the start of the top bar that opens it in a drawer. A `<Sidebar>` keeps its own drawer and gets no second one. The new `mobileNav` prop replaces the button (for example with `<SidebarTrigger />`); pass `mobileNav={null}` if your top bar already opens a plain navigation on phones, or it will show two buttons. Above `md` nothing changes. Closing the mobile drawer of a `<Sidebar>` now also returns focus to the control that opened it.
+- a1cf387: `AutoChart` draws four more charts from a spec. `sankey` and `network` take `nodes` and `links`,
+  `tree` takes flat rows with an `idKey` and a `parentKey`, and `parallel` is an ordinary flat spec
+  whose series are the axes. All four must be named; the type is never guessed.
+
+  `validateChartSpec` reports a link to a missing node, a duplicate id, or a loop in a sankey or a
+  tree, and `AutoChart` draws its fallback for one instead of failing. Each of the three has a largest size
+  (a sankey 200 nodes, a force network 100, a tree 1,000 rows); a larger one is reported as
+  `too-large` and not drawn. A `color` or `tone` on a sankey or network node or link is refused, since
+  the theme colours them.
+
+  Their drawing code loads on demand; `preloadStructuredCharts` fetches it early, for server HTML that
+  never hydrates or a screen you know is next. What that saves depends on your bundler. With Vite, an
+  app that never uses them does not ship their code in its first load. With esbuild and `splitting` it
+  does: the first load of `AutoChart` grows from 303.7 to 351.3 KB gzip, and that of `SankeyChart`
+  imported on its own from 27.0 to 64.7 KB, because esbuild keeps every module the package entry
+  reaches.
+
+  A missing value on a parallel axis is now a gap in the line, read out as “no value”. Before, a row
+  missing any value was left out. Two rows with the same name each announce their own numbers. New
+  message keys: `charts.chart.tooLarge` and `charts.chart.noValue`.
+
+  A flat `ChartSpec` is unchanged. New types: `AnyChartSpec` (what `AutoChart` accepts),
+  `SankeyChartSpec`, `NetworkChartSpec`, `TreeChartSpec`. `validateChartSpec` given a `ChartSpec`
+  still returns one; given `unknown` it now returns an `AnyChartSpec`, which `isStructuredChartSpec`
+  narrows.
+
+  The `site-safe` profile is now 1.1.0: its `AutoChart` also takes a `parallel` spec. The specs made of
+  connections stay out of it, because they have no flat rows for a `binding`.
+
+- 42db7b2: A line or area chart can shade the distance between a series and a target.
+  - In a `ChartSpec`: `fillBetween: [{ series, to, above?, below?, label? }]`, where `to` is a value or `{ series }`. It paints one tone where the series is above and another where it is below (gain and loss by default), and one side is always hatched, so the two also read apart without colour. The value axis grows to include the target, a `label` is drawn on a dashed line at a fixed target, and the chart's accessible description names the target in the reader's language (`charts.fillBetween.*` in the `LocaleProvider` messages). A stacked area ignores the field. `validateChartSpec` reports a malformed entry, an unknown series, a series filled to itself, a target the axis cannot show, a series that a moving average replaces, and a chart type that ignores the field.
+  - `AreaBand from` also takes a number. New props: `fillStyle`, `negativeFillStyle`, `nulls` and `dimmed`.
+  - `ChartMultiples scales.include` adds values the panels' value axis has to hold.
+
+  `AreaBand` changes where it was wrong before:
+  - With `negativeFill`, the colour now changes exactly where the two drawn edges cross, also on a curve. Before, the stretch around a crossing stayed empty.
+  - The `negativeFill` side is hatched by default. Set `negativeFillStyle="solid"` for the flat fill it had.
+  - `from="zero"` now always has the zero line on the value axis. Before, a series that was negative throughout could leave it off the plot.
+  - A missing value leaves a gap, like the line beside it, instead of a spike to the top of the plot.
+  - A band on a series that is drawn as a line dims with that line, and goes when the reader hides the series in the legend.
+
+- e1ef5ec: Three bar treatments can now be written in a `ChartSpec`:
+  - `highlight: { series?: string[], categories?: (string | number)[] }` sets a mark apart: it keeps its paint and the rest step back. Bars read both lists, line and area charts read `series`. A name that is not in the data highlights nothing. The chart's accessible description names the highlighted marks, in the reader's language (`charts.highlight.marks` and `charts.highlight.marksIn` in the `LocaleProvider` messages).
+  - `labels.values` also prints values on bars (`all`, `first`, `last`, `peaks`).
+  - `series[].fillStyle: "hatch"` draws a series hatched, for a forecast or a plan.
+
+  `validateChartSpec` checks all three and warns when the chart type ignores one.
+
+  On the components: `Bar highlightMode="dim"` keeps every bar's own colour around the highlighted one, and `Line` and `Area` take `dimmed`. A hatched `Bar` series now has a hollow legend swatch.
+
+- f6d2386: A stored chart can now open zoomed in on a part of its data with some marks set apart, move from one such view to the next, and tell the app what the reader zoomed to.
+  - `ChartSpec.view` holds `{ window?, highlight? }`. The window is `{ kind: "time", from, to }` with ISO dates or `{ kind: "index", start, end }` with row numbers, so it survives JSON; a date without a time is that day in every time zone. In a chart with a `timeZone` such a date starts at midnight there. An end without a time is included in full: `to: "2024-03-05"` holds all of that day, `"2024-02"` all of February. `line`, `area`, `stream`, `bar`, `diverging-bar` and `dual-axis` charts read the window, also in every panel of a `facet`.
+  - A changed `view` moves the mounted chart from the old window to the new one, at once under reduced motion. The value axis keeps fitting all rows, so steps can be compared.
+  - `AutoChart onViewChange(view)` reports each zoom or pan of the reader when it ends. With it the view is controlled; without it `view` is a start the reader can change.
+  - `view.highlight` is used in place of `highlight` while it is set, on every chart type that reads `highlight`: rows, steps and panels too.
+  - The chart's description says which range is shown, and a view the app moves to is announced once (`charts.view.*` in the `LocaleProvider` messages).
+
+  `validateChartSpec` refuses a window it cannot read and warns about one that fits nothing. New types: `ChartSpecView`, `ChartSpecWindow`.
+
+- 061bc16: A `DataTable` cell can show a value against its target:
+  `meta.visual: { kind: "bullet", targetKey: "quota" }`. The value is a bar, the target a taller
+  upright tick, and every row shares one scale. Optional `bands` shade fixed thresholds behind the
+  bar. With a fixed range, a value or target past the end is drawn as an arrow at the edge. The target and the band's name are read out with the value. New message keys:
+  `data.table.bulletTarget` and `data.table.bulletNoTarget`.
+- 40de706: Long content stays fast: a growing terminal log and a large table.
+
+  **`DataTable`**: `enableRowVirtualization` also takes `"auto"`, which virtualizes once `data` has more
+  than 500 rows and leaves a smaller table as it is. It stays off with `enablePagination`,
+  `manualPagination`, `enableRowReorder`, `renderDetail` or `onLoadMore`, and in server-rendered HTML.
+  The default is still off. A table that leaves the prop unset and renders more than 500 rows logs one
+  warning in development; `false` silences it.
+
+  `DataTable` rows are memoised: a row re-renders when its data, the columns or the table state
+  change, not on every render of the parent. A `cell` renderer that reads something other than its
+  arguments, React state or context needs new `columns` to show the change, and `data` mutated in
+  place is not picked up.
+
+  **`Terminal`** parses only the unfinished end of a growing `output` instead of all of it on every
+  chunk. The new `scrollback` prop caps how many of the newest lines stay rendered, 10,000 by default;
+  `Infinity` keeps every line. When lines are dropped, one line above the log says how many (message
+  key `terminal.output.droppedLines`). The copy button still copies everything, but the browser's find
+  and select-all miss the dropped lines. From 100 lines on, the `<pre>` holds several `<code>` children
+  instead of one. An escape sequence cut in half by a chunk no longer shows its first half.
+
+- 2c6d018: A stored website page says what its document needs, and the validator reports what a reader would miss.
+  - `Page` in the `site-safe` profile 1.1.0 takes `lang`, `description`, `image` (the preview of a link) and `noindex`. The title stays the `title` beside `root`. `a2uiPageHead(page, site)` returns the values for the head of the document, with the site's own title and language for a page that has none.
+  - New warnings, in the library and in `brand-ui a2ui validate`: `missing-title`, `missing-lang`, `second-h1`, `skipped-heading` and `stray-landmark`, each with its path. Warnings do not make a page invalid, so pages stored under 1.0.x stay valid.
+  - A type in a profile lists the headings it draws in `headings`. Types you add with `defineSiteProfile` take the same field.
+  - In a `SiteShell` with a sticky header, a link or control that gets keyboard focus no longer ends up under the header.
+
+- 7ce5d6f: `ProcessCompare` shows what changed between two runs without relying on colour, and its two maps move together.
+  - Superimposed, transitions are now marked as common, only in A or only in B, as activities already were. Each state has a glyph, an activity outline (solid, dashed, dotted) and a transition line (plain, hollow, beaded), plus `data-diff-state`. The words are in every accessible name and in a Comparison column of the table view.
+  - Activities and transitions both runs have print their change, such as "+180%", measured in the metric on the map.
+  - An activity's title no longer ends in its state ("Check invoice · common"). One-sided activities print "Before only" beside their number instead.
+  - Side by side, panning or zooming one map moves the other the same way, and "Fit view" fits both. This is on by default; `syncViewports={false}` restores two independent maps.
+  - A superimposed map no longer collapses to nothing in a parent without a fixed height, and the maps in a comparison drop the minimap, which covered half of them.
+  - In a narrow panel the two maps stack, whatever the width of the screen.
+  - `layoutEngine="elk"` is passed on to the maps and keeps every label clear of the activities.
+  - `ProcessMap` takes an optional `comparison` to draw the same marks. Without it the map is unchanged.
+
+- 6f0ab67: Overlays opened inside a region with its own theme now look like that region.
+  - `Dialog`, `AlertDialog`, `Sheet`, `Drawer`, `Popover`, `DropdownMenu`, `ContextMenu`, `Menubar`, `Select` and `Tooltip`: opened inside a `ThemeProvider` with an `attributeTarget`, they take that region's theme, density, decoration, motion preference, `tokenOverrides` and `LocaleProvider` direction. Before, they fell back to the theme of the page. They still render on the document body, so the region cannot cut them off. Nothing changes under an app-level `ThemeProvider`.
+  - New `useThemeScope()` in `@elabs-ai/components-tokens`: the region's attributes and token overrides, to spread on content you portal yourself. It returns `null` outside a themed region.
+
+- 188702b: A website gets its frame from the library. New in `@elabs-ai/components-ui`, for use in a `SiteShell`:
+  - `SiteHeader` and `SiteNav`: brand, links or groups of links, and up to two actions. `current` marks the open page with `aria-current="page"`. Where the bar is too narrow, CSS moves the links into a menu. Groups and the menu are native `<details>`: every link is in static HTML, and they open without JavaScript. New message keys `ui.siteNav.label` and `ui.siteNav.openMenu`.
+  - `SiteFooter`: name, columns of links, and a row for legal links and a note. It has no state; its static HTML is complete.
+  - `Section`: a band of a page with an optional header, four grounds (`tone`), three widths and three spacings.
+  - In a `SiteShell`, `<main>`, a `Section` with an `id` and the elements of a stored page stop below a sticky header when a link leads to them. A `scroll-mt-*` of your own still wins.
+
+  The `site-safe` profile 1.1.0 has the same parts for stored sites: `SiteHeader`, `SiteFooter` and `Section`, and a second root type, `SiteFrame`. A site stores its frame once, and `A2uiSurface` draws it around each page with the new props `page` and `currentPage`. Pages stored under 1.0.x stay valid. Code that saves a page should now check that the root is a `Page`.
+
+- 018251d: A stored website page can have columns, cards, callouts and headings.
+  - The `site-safe` profile 1.1.0 has six more blocks: `Grid` (columns), `Stack`, `Card`, `Alert` (a callout), `Heading` and `Text`. Their props are flat and closed, so a stored card can never be a clickable box.
+  - `Heading` and the `title` of a `Card` have a `level`, which the validator counts in the outline of the page.
+  - A callout is a note with an icon that names its tone. It is no live region, so a screen reader does not announce it when the page loads.
+  - `RichText`, `Image`, `AssetFrame`, `AutoChart` and `SiteLink` may sit in the new blocks where they fit.
+
+- accf081: The blocks of a stored website page collapse from the width of the page or section around them, not from the width of the window. A phone preview in a narrow box of a desktop editor now shows what a phone shows, and so does the static HTML, without JavaScript.
+  - `Section` and the `Page` of a stored site are `@container`s. `Grid`, `Hero`, `FeatureGrid` and `StatsBand` of a stored page follow them. The same components in an app, and the `Grid` of an agent's surface, still follow the window.
+  - A `Hero` with a picture starts and ends where the content of a `Section` of the default width does.
+  - A `SiteLink` with one very long word breaks it instead of leaving the page, and a text link has the size of the running text.
+  - A `Hero` breaks a very long word too, in its title and in its eyebrow.
+  - A chart shortens a series name in its key that is wider than the chart, instead of drawing it past the edge. The chart's text summary still has the whole name. The title of an `AutoChart` breaks a very long word.
+  - A level 1 `Heading` is one step smaller on a phone.
+  - In a `SiteShell`, what the keyboard reaches stays clear of a sticky header whose navigation wraps onto more rows.
+
+- d0285e8: `@elabs-ai/components-ui` depends on the single `radix-ui` package instead of 28 separate `@radix-ui/react-*` packages, and the Radix primitives move to their current releases. Component props do not change, but toggle groups announce differently: `ToggleGroup type="single"` now has `role="radiogroup"` and `type="multiple"` has `role="toolbar"` (both were `group`), and `ToolbarToggleGroup` follows the same rule. Update any test or selector that looks for `role="group"`. If your own code imports an `@radix-ui/react-*` package that you never listed in your `package.json`, add it (or import from `radix-ui`).
+
+  If you copied our `react-scroll-area` or `react-select` patch for a strict Content Security Policy, replace it: the versions are now `1.4.7` and `2.5.3`.
+
+### Patch Changes
+
+- 88de0cb: Charts can be edited in place, with two opt-in callbacks. `onAnnotationChange(id, position)`
+  lets the reader move every annotation that has the new optional `id`, by drag or with the arrow
+  keys, and reports the new position in data units on drop. `onPartSelect(part)` reports which
+  axis, series, legend entry, annotation or title was selected, without also calling
+  `onDatapointClick`; in small multiples it also names the `panel`. Without either callback, and in a still chart (`StaticChartPreviewProvider`), the DOM is unchanged.
+
+  The `site-safe` profile, now 1.1.0, has one more optional field: a stored chart annotation may carry an `id`. Every tree stamped
+  with an earlier 1.x version stays valid.
+
+- 14eec2d: Screen readers now announce a name for the pop-ups of `ColorPicker`, `DatePicker`, `DateRangePicker`, `TreeSelect`, `VirtualSelect` and `MicSelector`, and for the usage bar in `TokenUsage`'s card. Each pop-up takes the control's `aria-label` where it has one, else its placeholder.
+
+  Submenus in `ContextMenu` and `Menubar` now show. They opened inside the parent menu, which clipped them out of sight.
+
+- 20a0b15: `ProcessMap` speaks the language of its `LocaleProvider` in three more places: the Role and Shape cells of `tableView`, and the accessible names of the nodes and edges on the canvas.
+  - The new messages are `process.map.role*`, `process.map.shape*`, `process.map.activityName*`, `process.map.transitionName*`, `process.map.nameMetric`, `process.map.nameRework`, `process.map.nameSelected` and `process.map.nameExcluded`. Until you translate them they read in English, as before.
+  - `activityRole()` and `transitionShape()` still answer in English.
+  - `activityAriaLabel()`, `transitionAriaLabel()` and `buildProcessMapModel()` take an optional `t` from `useLocale()`. Without it they answer in English.
+  - An activity that repeated once now reads "1 repeated execution", not "1 repeated executions".
+
+- 9537532: `SideDock` and `ContextRail` no longer move the page when a server-rendered page loads on a narrow screen. The server cannot know the width, so its HTML holds the wide layout: an open `SideDock` squeezed the content beside a column that hydration then took away, and `ContextRail` added its 48px strip only after hydration. CSS now hides the dock's column below 1100px and holds the strip's place below 768px. With a custom `overlayBreakpoint` the server HTML still shows the wide layout between 768px and that width. The docs of both components now say that crossing `overlayBreakpoint` mounts their children again, so unsaved input belongs in state above them.
+- 755d98f: `cn()` now runs on `tailwind-merge` 3, the release line for Tailwind CSS v4. A `className` written with the v4 variable shorthand, such as `w-(--my-width)` or `text-(length:--my-size)`, now replaces the component's own class instead of landing beside it. Important utilities in v4's trailing form (`p-0!`) now replace each other too.
+
+  Check any `className` override that relied on two classes both surviving, because version 3 resolves more pairs: a later `px-*` now removes an earlier `ps-*`/`pe-*` (likewise `mx-*` over `ms-*`/`me-*` and `border-x` over `border-s`/`border-e`), and a later `sr-only` or `truncate` removes the earlier position, size, overflow and whitespace classes it sets itself. Two pairs no longer resolve: `outline` beside `outline-none`/`outline-dashed` both stay, and a background colour beside a gradient both stay (use `bg-none` to remove a gradient).
+
+- cc03776: `Timeline`, `TimelineRoot` and `TimelineItem` can be rendered straight from a React Server Component. The file had no `"use client"` line, so a server page that used them failed to build.
+- Updated dependencies [d87c24e]
+- Updated dependencies [6f0ab67]
+- Updated dependencies [a3bdbdd]
+  - @elabs-ai/components-tokens@6.5.0
+
 ## 6.4.0
 
 ### Patch Changes

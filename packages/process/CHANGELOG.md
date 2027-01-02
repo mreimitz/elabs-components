@@ -1,5 +1,95 @@
 # @elabs-ai/components-process
 
+## 6.5.0
+
+### Minor Changes
+
+- 170c407: An object-centric `ProcessMap layoutEngine="elk"` draws one ELK route per object type, each around the activities and with room for its own count. Before, its lines were curves that could run behind an activity and lose their count there. The dagre default does not change.
+  - `layoutFlowElk` takes `edgeEndOffset` to attach parallel edges side by side instead of all on the handle dot.
+
+- 7ce5d6f: `ProcessCompare` shows what changed between two runs without relying on colour, and its two maps move together.
+  - Superimposed, transitions are now marked as common, only in A or only in B, as activities already were. Each state has a glyph, an activity outline (solid, dashed, dotted) and a transition line (plain, hollow, beaded), plus `data-diff-state`. The words are in every accessible name and in a Comparison column of the table view.
+  - Activities and transitions both runs have print their change, such as "+180%", measured in the metric on the map.
+  - An activity's title no longer ends in its state ("Check invoice · common"). One-sided activities print "Before only" beside their number instead.
+  - Side by side, panning or zooming one map moves the other the same way, and "Fit view" fits both. This is on by default; `syncViewports={false}` restores two independent maps.
+  - A superimposed map no longer collapses to nothing in a parent without a fixed height, and the maps in a comparison drop the minimap, which covered half of them.
+  - In a narrow panel the two maps stack, whatever the width of the screen.
+  - `layoutEngine="elk"` is passed on to the maps and keeps every label clear of the activities.
+  - `ProcessMap` takes an optional `comparison` to draw the same marks. Without it the map is unchanged.
+
+### Patch Changes
+
+- 6bbb3e5: Editor and process are now built one file per module, so an app's bundler keeps only what it imports: `CodeEditor` no longer brings Milkdown, and `MarkdownPreview` no longer brings Monaco. The entry points and the exports map are unchanged, so there is nothing to migrate.
+
+  The markdown preview loads Shiki and KaTeX on first use. Code blocks show unhighlighted text until the highlighter arrives. Math shows its TeX source as plain text until KaTeX arrives; on a server-rendered page that means one layout shift at hydration. If either one cannot be downloaded, the plain text stays and the next code block or formula to mount tries again. The KaTeX stylesheet is still yours to import (`katex/dist/katex.min.css`).
+
+  The editor package now declares its stylesheets as side effects, so webpack and Next.js production builds keep them.
+
+- 20a0b15: `ProcessMap` speaks the language of its `LocaleProvider` in three more places: the Role and Shape cells of `tableView`, and the accessible names of the nodes and edges on the canvas.
+  - The new messages are `process.map.role*`, `process.map.shape*`, `process.map.activityName*`, `process.map.transitionName*`, `process.map.nameMetric`, `process.map.nameRework`, `process.map.nameSelected` and `process.map.nameExcluded`. Until you translate them they read in English, as before.
+  - `activityRole()` and `transitionShape()` still answer in English.
+  - `activityAriaLabel()`, `transitionAriaLabel()` and `buildProcessMapModel()` take an optional `t` from `useLocale()`. Without it they answer in English.
+  - An activity that repeated once now reads "1 repeated execution", not "1 repeated executions".
+
+- Updated dependencies [7ef3fe5]
+- Updated dependencies [e95336b]
+- Updated dependencies [8e81f1c]
+- Updated dependencies [16c31c3]
+- Updated dependencies [5fe386f]
+- Updated dependencies [a1cf387]
+- Updated dependencies [54a7776]
+- Updated dependencies [3d0e6d7]
+- Updated dependencies [bcb36a5]
+- Updated dependencies [4a9da68]
+- Updated dependencies [88de0cb]
+- Updated dependencies [42db7b2]
+- Updated dependencies [0282364]
+- Updated dependencies [e1ef5ec]
+- Updated dependencies [4c63969]
+- Updated dependencies [9d284f6]
+- Updated dependencies [e12e7af]
+- Updated dependencies [f6d2386]
+- Updated dependencies [a217d28]
+- Updated dependencies [d0c6f68]
+- Updated dependencies [7afa9db]
+- Updated dependencies [11a39c9]
+- Updated dependencies [f81c7aa]
+- Updated dependencies [061bc16]
+- Updated dependencies [d87c24e]
+- Updated dependencies [21e9a17]
+- Updated dependencies [170c407]
+- Updated dependencies [279039f]
+- Updated dependencies [ba4d140]
+- Updated dependencies [a1cfed7]
+- Updated dependencies [40de706]
+- Updated dependencies [14eec2d]
+- Updated dependencies [2c6d018]
+- Updated dependencies [7ce5d6f]
+- Updated dependencies [20a0b15]
+- Updated dependencies [6f0ab67]
+- Updated dependencies [9c0e3d8]
+- Updated dependencies [9c0aecc]
+- Updated dependencies [6072036]
+- Updated dependencies [9537532]
+- Updated dependencies [188702b]
+- Updated dependencies [018251d]
+- Updated dependencies [accf081]
+- Updated dependencies [be476b9]
+- Updated dependencies [f6d2386]
+- Updated dependencies [755d98f]
+- Updated dependencies [cc03776]
+- Updated dependencies [b88829d]
+- Updated dependencies [d0285e8]
+- Updated dependencies [6de1a44]
+- Updated dependencies [3e45849]
+- Updated dependencies [a3bdbdd]
+- Updated dependencies [c993759]
+  - @elabs-ai/components-ui@6.5.0
+  - @elabs-ai/components-charts@6.5.0
+  - @elabs-ai/components-data@6.5.0
+  - @elabs-ai/components-tokens@6.5.0
+  - @elabs-ai/components-flow@6.5.0
+
 ## 6.4.0
 
 ### Patch Changes

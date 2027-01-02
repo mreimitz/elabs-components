@@ -72,7 +72,7 @@ const CACHEABLE_METHODS = new Set(["server/discover", "tools/list"]);
  * `hosted` mode leaves these out of `tools/list` and refuses them by name.
  */
 export const LOCAL_ONLY_TOOLS = new Set(["audit"]);
-export const SERVER_INFO = { name: "brand-ui", version: "6.4.0" };
+export const SERVER_INFO = { name: "brand-ui", version: "6.5.0" };
 
 /**
  * Where a REMOTE caller can actually open what this server names.
