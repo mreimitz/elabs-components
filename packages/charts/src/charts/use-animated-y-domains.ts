@@ -2,7 +2,7 @@
 
 import { animate } from "motion/react";
 import { useReducedMotion } from "./use-reduced-motion";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChartPhase } from "./chart-phase";
 import { LINE_LOADING_PULSE_EASE } from "./line-loading-timing";
 import {
@@ -136,7 +136,19 @@ export interface UseAnimatedYDomainsOptions {
   allRowsByAxis?: Record<string, YDomain>;
 }
 
-export function useAnimatedYDomains({
+export interface AnimatedYDomains {
+  /** The domains to draw at this frame. */
+  animatedByAxis: Record<string, YDomain>;
+  /** The domains the axes come to rest on: the same, except while a tween runs. */
+  restingByAxis: Record<string, YDomain>;
+}
+
+export function useAnimatedYDomains(options: UseAnimatedYDomainsOptions): Record<string, YDomain> {
+  return useAnimatedYDomainState(options).animatedByAxis;
+}
+
+/** {@link useAnimatedYDomains}, with the domains the running tween is heading for. */
+export function useAnimatedYDomainState({
   enabled,
   durationMs,
   chartPhase,
@@ -148,7 +160,7 @@ export function useAnimatedYDomains({
   windowSignature = "",
   dataSignature = "",
   allRowsByAxis,
-}: UseAnimatedYDomainsOptions): Record<string, YDomain> {
+}: UseAnimatedYDomainsOptions): AnimatedYDomains {
   // One reduced-motion source (RM-189): the tokens hook — the person's own
   // motion setting wins over the OS.
   const reducedMotion = useReducedMotion();
@@ -183,6 +195,12 @@ export function useAnimatedYDomains({
   targetRef.current = targetByAxis;
 
   const [animatedByAxis, setAnimatedByAxis] = useState(destinationByAxis);
+  const [restingByAxis, setRestingByAxis] = useState(destinationByAxis);
+  const restOn = useCallback(
+    (domains: Record<string, YDomain>) =>
+      setRestingByAxis((prev) => (domainsEqual(prev, domains) ? prev : domains)),
+    [],
+  );
   const animatedRef = useRef(animatedByAxis);
   const prevPhaseRef = useRef(chartPhase);
   const onSettledRef = useRef(onSettled);
@@ -218,22 +236,26 @@ export function useAnimatedYDomains({
     const settle = () => {
       onSettledRef.current?.();
     };
+    const snapTo = (domains: Record<string, YDomain>) => {
+      restOn(domains);
+      snapDomains(domains, setAnimatedByAxis, animatedRef);
+    };
 
     // Keep grid spacing frozen while the series exits the viewport.
     if (chartPhase === "exiting") {
-      snapDomains(skeletonRef.current, setAnimatedByAxis, animatedRef);
+      snapTo(skeletonRef.current);
       return;
     }
     if (chartPhase === "exitingReady") {
-      snapDomains(targetRef.current, setAnimatedByAxis, animatedRef);
+      snapTo(targetRef.current);
       return;
     }
     if (chartPhase === "loading") {
-      snapDomains(skeletonRef.current, setAnimatedByAxis, animatedRef);
+      snapTo(skeletonRef.current);
       return;
     }
     if (chartPhase === "revealing" || chartPhase === "ready") {
-      snapDomains(targetRef.current, setAnimatedByAxis, animatedRef);
+      snapTo(targetRef.current);
       return;
     }
 
@@ -241,6 +263,7 @@ export function useAnimatedYDomains({
       return;
     }
 
+    restOn(destinationRef.current);
     controlRef.current = tweenDomains({
       destination: destinationRef.current,
       durationMs,
@@ -250,7 +273,7 @@ export function useAnimatedYDomains({
       setAnimatedByAxis,
       onSettled: settle,
     });
-  }, [chartPhase, durationMs, enabled, isTargetPhase, reducedMotion]);
+  }, [chartPhase, durationMs, enabled, isTargetPhase, reducedMotion, restOn]);
 
   // One effect for every reason the target can move while the axis already shows
   // real data: a legend toggle (RM-118), new `data` (#672) and, opted in, a brush.
@@ -294,6 +317,7 @@ export function useAnimatedYDomains({
 
     appliedRef.current = targetSignature;
     controlRef.current?.stop();
+    restOn(targetRef.current);
     controlRef.current = tweenDomains({
       destination: targetRef.current,
       durationMs,
@@ -310,10 +334,11 @@ export function useAnimatedYDomains({
     hiddenKeysSignature,
     isLiveDomainPhase,
     reducedMotion,
+    restOn,
     targetSignature,
     tweenOnTargetChange,
     windowSignature,
   ]);
 
-  return animatedByAxis;
+  return { animatedByAxis, restingByAxis };
 }
