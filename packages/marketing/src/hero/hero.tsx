@@ -15,7 +15,14 @@ export interface HeroProps extends Omit<HTMLAttributes<HTMLElement>, "title" | "
   animate?: boolean;
 }
 
-/** Marketing hero. Centered when no media, split when media is provided. */
+/**
+ * Marketing hero. Centered when no media, split when media is provided. Sits on the
+ * `bg-paper` ground; a background COLOUR class in `className` (`bg-card`,
+ * `bg-transparent` to opt out) replaces it. Gradient, image and variant-prefixed
+ * classes (`dark:bg-card`) do not. The paper paints a texture layer and no fill, so
+ * on a page whose own ground is decorated, wrap the hero in an opaque band
+ * (`bg-background`) or the two textures stack.
+ */
 export const Hero = forwardRef<HTMLElement, HeroProps>(function Hero(
   { eyebrow, title, description, actions, media, animate = true, className, ...props },
   ref,
@@ -23,17 +30,22 @@ export const Hero = forwardRef<HTMLElement, HeroProps>(function Hero(
   const split = Boolean(media);
 
   const eyebrowEl = eyebrow ? (
-    <span className="inline-block rounded-full border bg-surface px-3 py-1 text-xs font-medium text-muted-foreground">
+    <span className="inline-block rounded-full border bg-surface px-3 py-1 text-meta font-medium text-muted-foreground">
       {eyebrow}
     </span>
   ) : null;
   const titleEl = (
-    <h1 className="text-balance text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
+    <h1 className="text-balance font-display text-display text-foreground sm:text-display-lg">
       {title}
     </h1>
   );
   const descriptionEl = description ? (
-    <p className={cn("text-lg text-muted-foreground", !split && "mx-auto max-w-2xl")}>
+    <p
+      className={cn(
+        "text-subtitle font-normal text-muted-foreground",
+        !split && "mx-auto max-w-2xl",
+      )}
+    >
       {description}
     </p>
   ) : null;
@@ -63,7 +75,7 @@ export const Hero = forwardRef<HTMLElement, HeroProps>(function Hero(
   const mediaEl = split ? <div className="min-w-0">{media}</div> : null;
 
   return (
-    <section ref={ref} className={cn("w-full px-4 py-16 sm:py-24", className)} {...props}>
+    <section ref={ref} className={cn("bg-paper w-full px-4 py-16 sm:py-24", className)} {...props}>
       <div
         className={cn(
           "mx-auto grid max-w-7xl items-center gap-10",
