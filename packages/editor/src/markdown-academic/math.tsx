@@ -16,7 +16,9 @@
  *
  * LOADING: KaTeX is reached only by dynamic `import()`, when the first expression
  * mounts. Until it arrives (and in server-rendered HTML) the TeX source shows as
- * plain text, the same not-ready state `@elabs-ai/components-ai` uses for math.
+ * plain text, the same not-ready state `@elabs-ai/components-ai` uses for math. A
+ * failed download stays in that state (a missing engine says nothing about the
+ * expression); the error state is only for TeX that KaTeX could not render.
  */
 import { useLocale } from "@elabs-ai/components-ui";
 import { cn } from "@elabs-ai/components-ui/lib/cn";
@@ -76,25 +78,25 @@ function readTex(rest: TagProps): string {
 
 type KatexEngine = typeof Katex;
 
-/** `null` while loading; `"failed"` once the fetch has settled without an engine. */
-let engine: KatexEngine | "failed" | null = null;
+/** `null` until KaTeX has arrived, including after a failed download. */
+let engine: KatexEngine | null = null;
 let loading = false;
 const listeners = new Set<() => void>();
-
-function settleEngine(next: KatexEngine | "failed") {
-  engine = next;
-  loading = false;
-  for (const notify of listeners) notify();
-}
 
 /** Subscribing starts the one shared load; a failed load is retried by the next mount. */
 function subscribeToEngine(notify: () => void) {
   listeners.add(notify);
-  if (!loading && (engine === null || engine === "failed")) {
+  if (!loading && engine === null) {
     loading = true;
     import("katex").then(
-      (mod) => settleEngine(mod.default),
-      () => settleEngine("failed"),
+      (mod) => {
+        engine = mod.default;
+        loading = false;
+        for (const listener of listeners) listener();
+      },
+      () => {
+        loading = false;
+      },
     );
   }
   return () => {
@@ -106,14 +108,10 @@ const getEngine = () => engine;
 // Hydration always starts from the loading state, matching the server's HTML.
 const getServerEngine = () => null;
 
-/** The expression's KaTeX HTML; `null` while the engine is still loading. */
+/** The expression's KaTeX HTML; `null` while there is no engine. */
 function useKatex(tex: string, displayMode: boolean) {
   const katex = useSyncExternalStore(subscribeToEngine, getEngine, getServerEngine);
-  return useMemo(() => {
-    if (katex === null) return null;
-    if (katex === "failed") return { html: "", error: true };
-    return renderKatex(katex, tex, displayMode);
-  }, [katex, tex, displayMode]);
+  return useMemo(() => katex && renderKatex(katex, tex, displayMode), [katex, tex, displayMode]);
 }
 
 /** Render TeX to a KaTeX HTML string (safe options); never throws. */
