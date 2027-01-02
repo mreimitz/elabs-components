@@ -1293,6 +1293,8 @@ function renderChart(
           legend={containerLegend}
           xDataKey={x}
           xScale={spec.xType === "number" ? "linear" : "time"}
+          copyValueOnActivate={copyValueOnActivate}
+          onDatapointClick={links.onDatapointClick}
           accessibleLabel={spec.title}
           accessibleDescription={spec.description ?? spec.altText}
         >
@@ -1962,8 +1964,8 @@ export interface AutoChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "ti
    * Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that
    * family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar,
    * dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar,
-   * parallel, network, tree). A tree's `datum.data` is the row from the spec.
-   * Absent on scatter/radar/candlestick/sankey — those containers don't accept it yet.
+   * parallel, network, tree, scatter). A tree's `datum.data` is the row from the spec.
+   * Absent on radar/candlestick/sankey — those containers don't accept it yet.
    * Unset by default, so the default render stays byte-identical (#349's own rule:
    * "with it unset the chart renders exactly as before").
    *

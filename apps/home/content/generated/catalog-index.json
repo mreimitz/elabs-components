@@ -5399,7 +5399,7 @@
     "summary": "Point cloud for correlation between two continuous measures.",
     "question": "",
     "block": null,
-    "stories": 23,
+    "stories": 24,
     "first": "charts-scatterchart--default",
     "featured": 0
   },

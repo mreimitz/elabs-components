@@ -201,6 +201,7 @@ export interface FunnelChartProps
 // ─── Defaults ───────────────────────────────────────────────────────
 
 import { useChartFormatters, useChartValueFormatter } from "./chart-formatters";
+import { useFormatValueText } from "./tooltip/series-value-text";
 import { CHART_HAIRLINE_WIDTH } from "../chart-hairline";
 import {
   ChartPlotRoot,
@@ -936,6 +937,12 @@ export const FunnelChartBody = forwardRef<HTMLDivElement, FunnelChartProps>(
     // chart's own `locale`), never the host's.
     const { intFmt: fmtVal } = useChartFormatters(locale);
     const formatValue = formatValueProp ?? (valueFormatWanted ? valueFormatFormatter : fmtVal);
+    // Spoken names: the caller's own formatter wins there too.
+    const valueFormatText = useFormatValueText(valueFormat, currency, locale);
+    const valueText = (target: ChartDatapointTarget) =>
+      formatValueProp && typeof target.value === "number"
+        ? formatValueProp(target.value)
+        : valueFormatText(target);
 
     // F09: the one entry's value is the first stage, the 100% every stage's
     // share is measured against. Printed only with `legend={{ values: true }}`.
@@ -1437,7 +1444,7 @@ export const FunnelChartBody = forwardRef<HTMLDivElement, FunnelChartProps>(
 
               {/* Keyboard drill-down targets — real <button>s in a positioned
               sibling layer, never inside the aria-hidden grid SVG (#349). */}
-              <ChartDatapointLayer />
+              <ChartDatapointLayer valueText={valueText} />
             </>
           )}
         </div>

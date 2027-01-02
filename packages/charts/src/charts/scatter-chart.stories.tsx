@@ -2,7 +2,8 @@ import { useState, type ReactNode } from "react";
 import { seededRnd } from "../marks/seeded-rnd";
 import { createLocalSelectionDriver, useSelectionDriver } from "./selection/local-selection-driver";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
+import type { ChartDatapoint } from "./chart-datapoint";
 import { contrastRgb, paintedSrgb } from "./on-mark-ink.story-measure";
 import { ChartTooltip } from "./tooltip";
 import { Grid } from "./grid";
@@ -128,6 +129,64 @@ export const WithYGradient: Story = {
       </ScatterChart>
     </div>
   ),
+};
+
+function DrilldownDemo() {
+  const [selected, setSelected] = useState<ChartDatapoint | null>(null);
+  return (
+    <div className="flex w-full max-w-[720px] flex-col gap-3">
+      <ScatterChart
+        accessibleLabel="Fuel economy by vehicle weight"
+        data={numericXData}
+        onDatapointClick={setSelected}
+        xDataKey="weight"
+        xScale="linear"
+      >
+        <Grid horizontal />
+        <Scatter dataKey="mpg" name="Fuel economy" />
+        <XAxis />
+        <YAxis unit="mpg" />
+      </ScatterChart>
+      <output className="rounded-md border border-border bg-card px-3 py-2 text-body text-card-foreground">
+        {selected
+          ? `${selected.seriesLabel}, ${String(selected.category)}: ${selected.value} (${selected.source})`
+          : "Click a point, or Tab in and press Enter."}
+      </output>
+    </div>
+  );
+}
+
+/**
+ * `onDatapointClick` makes every point reachable: click it, or Tab into the chart, move with
+ * the arrow keys and press Enter. Each point announces its series, x and y with the axis’
+ * unit; `datapointLabel` replaces that name. `copyValueOnActivate` copies the value instead
+ * when there is no handler.
+ */
+export const Drilldown: Story = {
+  render: () => <DrilldownDemo />,
+  play: async ({ canvas, canvasElement }) => {
+    const targets = () =>
+      canvasElement.querySelectorAll<HTMLElement>('[data-slot="chart-datapoint-layer-target"]');
+    await waitFor(() => expect(targets()).toHaveLength(numericXData.length));
+    await userEvent.tab(); // the figure
+    await expect(canvas.getByRole("figure")).toHaveFocus();
+    await userEvent.tab(); // its points: one stop
+    await expect(targets()[0]).toHaveFocus();
+    for (const [index, row] of numericXData.entries()) {
+      await expect(targets()[index]).toHaveAccessibleName(
+        `Fuel economy, ${row.weight}: ${row.mpg} mpg`,
+      );
+    }
+    await userEvent.keyboard("{ArrowRight}");
+    await waitFor(() => expect(targets()[1]).toHaveFocus());
+    // Focus shows what hover shows, once the 1.1 s entrance is over.
+    await waitFor(
+      () => expect(document.querySelector('[data-slot="chart-tooltip-box"]')).not.toBeNull(),
+      { timeout: 5000 },
+    );
+    await userEvent.keyboard("{Enter}");
+    await expect(canvas.getByText(/\(keyboard\)$/)).toBeVisible();
+  },
 };
 
 /** Accessible variant — announces label + description to screen readers on focus. */

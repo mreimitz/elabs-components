@@ -6,6 +6,7 @@ import { getChartChildComponentName } from "../chart-defs";
 import { makeValueFmt } from "../chart-formatters";
 import { useChartLocale } from "../chart-locale";
 import type { YAxisTooltipHint } from "../time-series-chart-shell";
+import type { ChartValueFormat } from "../value-format";
 import { normalizeYAxisId } from "../y-axis-scales";
 import { exactValueFormatSpec } from "./exact-value-format";
 
@@ -68,6 +69,42 @@ function findTooltipHint(children: ReactNode): YAxisTooltipHint | undefined {
   return hint;
 }
 
+/** One value in full, in the chart's own style: never abbreviated, and with its unit. */
+function spokenValue(
+  locale: string,
+  value: number,
+  { unit, valueFormat, currency }: YAxisTooltipHint,
+  configCurrency: string | undefined,
+): string {
+  const code = currency ?? configCurrency;
+  const spec = exactValueFormatSpec(valueFormat ?? "number", code);
+  // As many digits as a plain spoken number keeps.
+  if ((spec.style ?? "number") === "number") spec.decimals ??= 6;
+  const text = makeValueFmt(locale, spec, code)(value);
+  return unit ? `${text} ${unit}` : text;
+}
+
+/**
+ * {@link useSeriesValueText} for a family that takes ONE `valueFormat` for the whole chart
+ * (pie, funnel, heatmap, treemap, distribution, waterfall). `undefined` without a format.
+ */
+export function useFormatValueText(
+  valueFormat: ChartValueFormat | undefined,
+  currency?: string,
+  ownLocale?: string,
+): (target: Pick<ChartDatapointTarget, "value">) => string | undefined {
+  const { locale } = useChartLocale();
+  const { currency: configCurrency } = useChartConfig();
+  return useMemo(
+    () =>
+      ({ value }) =>
+        valueFormat === undefined || typeof value !== "number" || !Number.isFinite(value)
+          ? undefined
+          : spokenValue(ownLocale ?? locale, value, { valueFormat, currency }, configCurrency),
+    [valueFormat, currency, ownLocale, locale, configCurrency],
+  );
+}
+
 /**
  * How a datapoint's value is SPOKEN: in the style its tooltip row prints (the
  * `ChartTooltip`'s own format, else that of the axis the series sits on).
@@ -91,13 +128,7 @@ export function useSeriesValueText(
       if (!line || typeof value !== "number" || !Number.isFinite(value)) return undefined;
       const hint =
         tooltip ?? (isShare?.(line) ? undefined : axes.get(normalizeYAxisId(line.yAxisId)));
-      if (!hint) return undefined;
-      const currency = hint.currency ?? configCurrency;
-      const spec = exactValueFormatSpec(hint.valueFormat ?? "number", currency);
-      // As many digits as a plain spoken number keeps.
-      if ((spec.style ?? "number") === "number") spec.decimals ??= 6;
-      const text = makeValueFmt(locale, spec, currency)(value);
-      return hint.unit ? `${text} ${hint.unit}` : text;
+      return hint ? spokenValue(locale, value, hint, configCurrency) : undefined;
     };
   }, [children, lines, isShare, locale, configCurrency]);
 }

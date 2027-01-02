@@ -30,6 +30,7 @@ import {
   useChartDatapointsEnabled,
 } from "../chart-datapoint-layer";
 import type { ChartDatapointClickHandler } from "../chart-datapoint";
+import { type ChartSelectionPoint, resolveMarkState, useChartSelection } from "../chart-selection";
 import { ChartLoadingLabel } from "../chart-loading-label";
 import { DEFAULT_CHART_STATUS, type ChartStatus } from "../chart-phase";
 import type { ChartEmptyState } from "../props/chart-state";
@@ -449,17 +450,22 @@ const SankeyChartCore = memo(function SankeyChartCore({
   // already reads as a route + value. This override only adds the one thing
   // the target payload can't carry — CURRENT pin state, which lives here.
   const { formatNumber } = useChartLocale();
+  const t = useChartTranslate();
+  const selection = useChartSelection();
   const threadDatapointLabel = useCallback(
-    (point: { index: number; category?: unknown; value?: unknown }) => {
+    (point: ChartSelectionPoint & { index: number; value?: unknown }) => {
       const category = point.category == null ? "" : String(point.category);
       const value =
         typeof point.value === "number"
           ? formatNumber(point.value, { maximumFractionDigits: 6 })
           : String(point.value ?? "");
-      const base = `${category}: ${value}`;
-      return pinnedLinkIndex === point.index ? `${base}, pinned` : base;
+      const label = t("charts.datapoint.labelNoSeries", { category, value });
+      // The layer adds "selected" itself to a thread the selection input selects.
+      return pinnedLinkIndex === point.index && resolveMarkState(selection, point) !== "selected"
+        ? t("charts.datapoint.selected", { label })
+        : label;
     },
-    [formatNumber, pinnedLinkIndex],
+    [formatNumber, pinnedLinkIndex, selection, t],
   );
 
   const threads = mode === "threads" ? data.links : EMPTY_THREADS;
