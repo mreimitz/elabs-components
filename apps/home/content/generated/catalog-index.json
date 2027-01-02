@@ -2893,7 +2893,7 @@
     "summary": "Auto-stick-to-bottom chat transcript region.",
     "question": "",
     "block": null,
-    "stories": 4,
+    "stories": 3,
     "first": "ai-conversation--default",
     "featured": 7
   },
