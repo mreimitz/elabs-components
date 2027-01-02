@@ -3702,6 +3702,12 @@
             "optional": true,
             "type": "boolean",
             "description": "The assistant response is still arriving (loading-states.md `isStreaming`). `role=\"log\"` otherwise announces every incoming token to assistive tech as it streams in — deafening. While `true`, `aria-live` is suppressed (`\"off\"`) and `aria-busy` is set; once streaming ends, `aria-live` returns to `\"polite\"` so the settled content is what actually gets announced. @default false"
+          },
+          {
+            "name": "defaultScrollTop",
+            "optional": true,
+            "type": "number",
+            "description": "Restores a saved thread: the transcript opens at this scroll offset (px) instead of at the bottom. Read once, on mount; remount (`key={threadId}`) to restore another thread. It is applied once, the first time the transcript has content, so render the turns then (not a placeholder). Save the offset from `contextRef.current.scrollRef.current.scrollTop`."
           }
         ],
         "variants": null,
@@ -3802,6 +3808,16 @@
         "id": "ai-conversation--empty-state-centering",
         "name": "Empty State Centering",
         "description": "**Layout lock (#72).** With zero messages, `ConversationEmptyState` must render vertically centred in the conversation canvas — not pinned to the top with a gap of empty space below (the original bug: `ConversationContent` never grew past its shrink-wrapped content size, so the canvas's extra height sat unused below it). This can only be verified with real CSS layout (`getBoundingClientRect`), never a class-string assertion — jsdom performs no layout, and asserting a class name would have passed on the buggy `size-full` markup verbatim (`size-full` was always present; it just had nothing to fill). Per `.claude/rules/component-api.md` § \"Regression locks with observable side effects\", this runs in the ordinary full-suite invocation, not only isolated. We deliberately measure `ConversationEmptyState`'s OWN rendered box against the outer canvas (`role=\"log\"`'s parent), not against `ConversationContent`'s box — the empty state is `size-full` inside `ConversationContent`, so comparing it to its immediate parent is tautological (it always exactly fills it, bug or not). Comparing against the fixed-height canvas is what actually distinguishes \"pinned to the top of a tall canvas\" from \"filling — and centred within — the canvas\"."
+      },
+      {
+        "id": "ai-conversation--restored-scroll-position",
+        "name": "Restored Scroll Position",
+        "description": "Thread restore: `defaultScrollTop` opens the transcript where the reader left it."
+      },
+      {
+        "id": "ai-conversation--prepended-history",
+        "name": "Prepended History",
+        "description": "Prepended history: the message being read stays where it is, at the top and mid-thread."
       }
     ],
     "block": null,
@@ -6236,6 +6252,179 @@
       {
         "id": "ai-plan--changes-requested",
         "name": "Changes Requested",
+        "description": ""
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/ai/question": {
+    "section": "components",
+    "slug": "question",
+    "name": "Question",
+    "title": "AI/Question",
+    "group": "Agent Activity",
+    "package": "ai",
+    "component": "Question",
+    "importFrom": "@elabs-ai/components-ai",
+    "docsId": "ai-question--docs",
+    "file": "packages/ai/src/question.stories.tsx",
+    "summary": "A question the agent asks mid-run: one or several options, an optional free-text answer, and an answered state.",
+    "question": "",
+    "about": "",
+    "intent": null,
+    "api": [
+      {
+        "name": "Question",
+        "extends": ["Omit<ComponentProps<\"div\">, \"onSubmit\">"],
+        "props": [
+          {
+            "name": "mode",
+            "optional": true,
+            "type": "QuestionMode",
+            "description": "One choice or several. @default \"single\""
+          },
+          {
+            "name": "answer",
+            "optional": true,
+            "type": "QuestionAnswerValue | null",
+            "description": "Controlled answer: `null` while open, the value once answered. Omit it and the card marks itself answered on submit."
+          },
+          {
+            "name": "defaultAnswer",
+            "optional": true,
+            "type": "QuestionAnswerValue",
+            "description": "Uncontrolled starting answer, for a question restored from history."
+          },
+          {
+            "name": "onAnswer",
+            "optional": true,
+            "type": "(answer: QuestionAnswerValue) => void",
+            "description": "The user submitted an answer."
+          },
+          {
+            "name": "disabled",
+            "optional": true,
+            "type": "boolean",
+            "description": "The question can be read but not answered (e.g. the run was stopped)."
+          },
+          {
+            "name": "answeredLabel",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Text of the status badge on an answered card. Defaults to the badge's own label."
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "QuestionOption",
+        "extends": ["ChoiceProps"],
+        "props": [
+          {
+            "name": "value",
+            "optional": false,
+            "type": "string",
+            "from": "ChoiceProps"
+          },
+          {
+            "name": "label",
+            "optional": false,
+            "type": "ReactNode",
+            "from": "ChoiceProps"
+          },
+          {
+            "name": "description",
+            "optional": true,
+            "type": "ReactNode",
+            "from": "ChoiceProps"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "QuestionOptions",
+        "extends": ["Omit<ComponentProps<\"div\">, \"dir\" | \"defaultValue\" | \"onChange\">"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "QuestionOther",
+        "extends": ["Omit<ComponentProps<\"div\">, \"children\">"],
+        "props": [
+          {
+            "name": "label",
+            "optional": false,
+            "type": "string",
+            "description": "Names the free-text choice and its text field."
+          },
+          {
+            "name": "description",
+            "optional": true,
+            "type": "ReactNode"
+          },
+          {
+            "name": "placeholder",
+            "optional": true,
+            "type": "string",
+            "description": "Hint inside the text field."
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "QuestionPrompt",
+        "extends": ["ComponentProps<\"p\">"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      },
+      {
+        "name": "QuestionSubmit",
+        "extends": ["ComponentProps<typeof Button>"],
+        "props": [],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "ai-question--single",
+        "name": "Single",
+        "description": ""
+      },
+      {
+        "id": "ai-question--multiple",
+        "name": "Multiple",
+        "description": ""
+      },
+      {
+        "id": "ai-question--with-other",
+        "name": "With Other",
+        "description": ""
+      },
+      {
+        "id": "ai-question--answered",
+        "name": "Answered",
+        "description": ""
+      },
+      {
+        "id": "ai-question--disabled",
+        "name": "Disabled",
+        "description": ""
+      },
+      {
+        "id": "ai-question--keyboard-single",
+        "name": "Keyboard Single",
+        "description": "Tab to the options, arrows to move, Enter or Space to choose, Tab to submit."
+      },
+      {
+        "id": "ai-question--keyboard-multiple-with-other",
+        "name": "Keyboard Multiple With Other",
         "description": ""
       }
     ],

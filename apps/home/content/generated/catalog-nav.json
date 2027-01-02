@@ -2977,6 +2977,14 @@
   },
   {
     "section": "components",
+    "slug": "question",
+    "name": "Question",
+    "group": "Agent Activity",
+    "package": "ai",
+    "component": "Question"
+  },
+  {
+    "section": "components",
     "slug": "radarchart",
     "name": "RadarChart",
     "group": "Comparison",
