@@ -3257,6 +3257,14 @@
   },
   {
     "section": "components",
+    "slug": "site-wayfinding",
+    "name": "Site Wayfinding",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "A2uiSurface"
+  },
+  {
+    "section": "components",
     "slug": "sitefooter",
     "name": "SiteFooter",
     "group": "Layout",

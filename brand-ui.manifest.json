@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T02:57:05.605Z",
+  "generatedAt": "2027-01-02T13:23:32.787Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -2342,6 +2342,50 @@
         },
         "schema": "#/$defs/AutoChart"
       },
+      "Breadcrumb": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ui",
+        "summary": "The path to this page: a link to each page above it, then the name of this one.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Section",
+          "Stack"
+        ],
+        "guidance": {
+          "use": "Show where a page sits in a site with more than two levels.",
+          "avoid": [
+            "On the home page or a page directly below it",
+            "The steps a reader took to get here"
+          ],
+          "rules": [
+            "Put it first on the page, in a `Section` with `spacing` \"sm\" and no `title`.",
+            "Use the names the pages have in the navigation."
+          ],
+          "example": {
+            "type": "Breadcrumb",
+            "props": {
+              "items": [
+                {
+                  "label": "Home",
+                  "to": {
+                    "page": "home"
+                  }
+                },
+                {
+                  "label": "Guides",
+                  "to": {
+                    "page": "guides"
+                  }
+                }
+              ],
+              "current": "Late containers"
+            }
+          }
+        },
+        "schema": "#/$defs/Breadcrumb"
+      },
       "Card": {
         "status": "approved",
         "phase": "mvp",
@@ -3329,6 +3373,47 @@
           }
         },
         "schema": "#/$defs/StatsBand"
+      },
+      "TableOfContents": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ui",
+        "summary": "A menu of the parts of this page. Each entry leads to an element on it.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Section",
+          "Stack",
+          "Grid"
+        ],
+        "guidance": {
+          "use": "Let a reader jump to a part of a long page.",
+          "avoid": [
+            "A page that fits on two screens",
+            "Links to other pages"
+          ],
+          "rules": [
+            "Give each part an `id`, on its `Section` or `Heading`, and name that `id` in `anchor`.",
+            "Use the words of the heading, or a shorter form of them.",
+            "Use one on a page, and do not give it the name of the site's navigation."
+          ],
+          "example": {
+            "type": "TableOfContents",
+            "props": {
+              "items": [
+                {
+                  "label": "Fees",
+                  "anchor": "fees"
+                },
+                {
+                  "label": "What helps",
+                  "anchor": "help"
+                }
+              ]
+            }
+          }
+        },
+        "schema": "#/$defs/TableOfContents"
       },
       "Testimonial": {
         "status": "approved",
@@ -27170,7 +27255,7 @@
               "name": "color",
               "optional": false,
               "type": "string",
-              "description": "The hovered series' own ink — matches its line/area stroke."
+              "description": "The hovered series' stroke. The text is this hue, darkened (or lightened) until it reads."
             },
             {
               "name": "pointerY",
@@ -34745,6 +34830,13 @@
               "kind": "object"
             },
             {
+              "name": "dimmed",
+              "optional": true,
+              "type": "boolean",
+              "description": "Draw this series as context around another one: its points rest at a low opacity while their labels keep full contrast. Default: `false`.",
+              "kind": "boolean"
+            },
+            {
               "name": "dataKey",
               "optional": false,
               "type": "string",
@@ -41658,7 +41750,7 @@
               "name": "value",
               "optional": true,
               "type": "string",
-              "description": "Controlled markdown value. Pair with `onChange`. To show another file, change both in the same render, and add a `key` per file if two can hold the same text."
+              "description": "Controlled markdown value. Pair with `onChange`. To show another file, change both in the same render, and add a `key` per file if two can hold the same text. Frontmatter is not shown, and is written back in front of every edit."
             },
             {
               "name": "defaultValue",
@@ -47774,6 +47866,10 @@
           "module": "packages/process/src/process-map/map-model.ts"
         },
         {
+          "name": "ProcessActivityRole",
+          "module": "packages/process/src/process-map/map-model.ts"
+        },
+        {
           "name": "ProcessActivityRow",
           "module": "packages/process/src/process-map/map-model.ts"
         },
@@ -47919,6 +48015,10 @@
         },
         {
           "name": "ProcessTransitionRow",
+          "module": "packages/process/src/process-map/map-model.ts"
+        },
+        {
+          "name": "ProcessTransitionShape",
           "module": "packages/process/src/process-map/map-model.ts"
         },
         {
@@ -52357,6 +52457,58 @@
             "Fixing a flat or wrong-looking surface inside a component — change the theme's token, not the component.",
             "Adding `dark:` overrides in a component — semantic tokens make every theme work, not only dark.",
             "Assuming a Storybook decorator supplies this context — the global decorator only sets data-theme, so a useTheme story must wrap itself."
+          ]
+        }
+      },
+      "subpaths": {
+        "@elabs-ai/components-tokens/drawn-colors": {
+          "components": [
+            {
+              "name": "THEME_COLORS",
+              "kind": "value",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            }
+          ],
+          "hooks": [],
+          "types": [
+            {
+              "name": "CheckDrawnColorsOptions",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "CollectDrawnColorsOptions",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "DrawnColor",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "DrawnColorReport",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "DrawnLayer",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "DrawnPage",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "NotChecked",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            }
+          ],
+          "otherExports": [
+            {
+              "name": "checkDrawnColors",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "collectDrawnColors",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            }
           ]
         }
       }

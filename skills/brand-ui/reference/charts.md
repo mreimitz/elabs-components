@@ -89,6 +89,30 @@ Key composition primitives per chart family:
 - **Sankey** — `SankeyNode`, `SankeyLink`, `SankeyTooltip`
 - **Choropleth** — `ChoroplethFeatureComponent`, `ChoroplethGraticule`, `ChoroplethTooltip`
 
+## Tooltips
+
+The cartesian charts show a tooltip without a `ChartTooltip` child. Add one to change it:
+
+- `variant="rows"` (default) · `"table"` (one column per series, for dual axes or 3+ series) ·
+  `"inline"` (the value at the mark, no box).
+- `focus` fades every series but the nearest. `valueInTitle` moves the value to the `ChartFrame` title.
+- `pin`: a tap keeps the tooltip open until a second tap, Esc or a tap outside. On by default for touch.
+
+**A full sentence.** Return ONE row: the sentence is its `label`, its `value` is empty. Put the
+unit in the sentence (“3.4 % of workers were unemployed”, not “3.4 %”), so it reads on its own.
+
+```tsx
+<ChartTooltip
+  rows={(point) => [
+    {
+      color: "var(--chart-1)",
+      label: `${formatRate(point.rate as number)} % of workers were unemployed`,
+      value: "",
+    },
+  ]}
+/>
+```
+
 ## Map keys and region sets
 
 `{ type: "choropleth" }` joins a row to a region by text, exactly. Get the key right:

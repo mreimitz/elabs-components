@@ -55,7 +55,7 @@ export const Hero = forwardRef<HTMLElement, HeroProps>(function Hero(
     </div>
   ) : null;
 
-  const stackClassName = cn("min-w-0 space-y-6 break-words", !split && "mx-auto");
+  const stackClassName = cn("min-w-0 space-y-6 wrap-anywhere", !split && "mx-auto");
   const stack = animate ? (
     <RevealGroup appear="up" speed="slow" staggerMs={80} className={stackClassName}>
       {eyebrowEl}

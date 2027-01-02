@@ -59,6 +59,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | useTasteProfile | hook |  | `@elabs-ai/components-tokens` |  |
 | useTheme | hook |  | `@elabs-ai/components-tokens` |  |
 | useThemeScope | hook |  | `@elabs-ai/components-tokens` |  |
+| THEME_COLORS | component |  | `@elabs-ai/components-tokens/drawn-colors` |  |
 
 ## @elabs-ai/components-icons
 

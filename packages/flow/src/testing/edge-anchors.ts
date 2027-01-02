@@ -5,7 +5,7 @@
  *
  * Why this lives in a real browser and not in a unit test: React Flow derives
  * edge endpoints from `handleBounds`, which it fills in from measured DOM boxes.
- * jsdom measures nothing, so `handleBounds` is empty there and any assertion
+ * jsdom has no layout, so `handleBounds` is empty or made up there and any assertion
  * about where an edge lands is vacuous. These helpers therefore read both sides
  * in SCREEN coordinates — the handle via `getBoundingClientRect()`, the path via
  * its own `getScreenCTM()` so the viewport's pan/zoom transform is accounted for

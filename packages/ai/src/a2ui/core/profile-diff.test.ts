@@ -420,6 +420,7 @@ describe("diffA2uiProfiles", () => {
     expect(lines(ATLAS_PROFILE, narrow)).toEqual([
       "type-removed Alert",
       "type-removed AutoChart",
+      "type-removed Breadcrumb",
       "type-removed CTASection",
       "type-removed Card",
       "type-removed Faq",
@@ -436,6 +437,7 @@ describe("diffA2uiProfiles", () => {
       "type-removed SiteLink",
       "type-removed Stack",
       "type-removed StatsBand",
+      "type-removed TableOfContents",
       "type-removed Testimonial",
       "type-removed Text",
       "type-removed atlas:AtlasGallery",

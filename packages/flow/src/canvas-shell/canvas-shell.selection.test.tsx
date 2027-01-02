@@ -6,7 +6,7 @@ import {
   type NodeProps,
   type OnSelectionChangeParams,
 } from "@xyflow/react";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { FlowNode, type BrandFlowNode } from "../flow-node/flow-node";
 import { CanvasShell } from "./canvas-shell";
 import { useNamedNodes } from "./node-aria-label";
@@ -14,63 +14,18 @@ import { useNamedNodes } from "./node-aria-label";
 /*
  * Issue 536 lock. Unlike `canvas-shell.test.tsx`, this file renders the REAL React Flow
  * engine: the bug lives in how React Flow's own keyboard/click selection meets a
- * controlled canvas, which a mocked engine cannot show. jsdom lacks the layout APIs React
- * Flow measures with, so they are shimmed the way React Flow's testing guide does.
+ * controlled canvas, which a mocked engine cannot show. `vitest.setup.ts` supplies the
+ * layout APIs React Flow measures with.
  */
-class ResizeObserverShim {
-  constructor(private readonly callback: ResizeObserverCallback) {}
-  observe(target: Element) {
-    this.callback([{ target } as ResizeObserverEntry], this as unknown as ResizeObserver);
-  }
-  unobserve() {}
-  disconnect() {}
-}
-
-class DOMMatrixReadOnlyShim {
-  m22: number;
-  constructor(transform?: string) {
-    const scale = transform?.match(/scale\(([0-9.]+)\)/)?.[1];
-    this.m22 = scale === undefined ? 1 : Number(scale);
-  }
-}
-
-const offsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetWidth");
-const offsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
-
-beforeAll(() => {
-  vi.stubGlobal("ResizeObserver", ResizeObserverShim);
-  vi.stubGlobal("DOMMatrixReadOnly", DOMMatrixReadOnlyShim);
-  Object.defineProperties(HTMLElement.prototype, {
-    offsetWidth: {
-      configurable: true,
-      get(this: HTMLElement) {
-        return parseFloat(this.style.width) || 160;
-      },
-    },
-    offsetHeight: {
-      configurable: true,
-      get(this: HTMLElement) {
-        return parseFloat(this.style.height) || 60;
-      },
-    },
-  });
-});
-
-afterAll(() => {
-  vi.unstubAllGlobals();
-  if (offsetWidth) Object.defineProperty(HTMLElement.prototype, "offsetWidth", offsetWidth);
-  if (offsetHeight) Object.defineProperty(HTMLElement.prototype, "offsetHeight", offsetHeight);
-});
-
 afterEach(cleanup);
 
 const nodeTypes = { brand: FlowNode };
 
 /**
  * A static fixture: module-level, never updated — the tour surface's original shape.
- * `initialWidth`/`initialHeight` stand in for the measurement jsdom cannot perform: React
- * Flow keeps an unmeasured node `visibility: hidden`, and a hidden element has no
- * accessible name to assert.
+ * `initialWidth`/`initialHeight` make the nodes visible from the first render: React Flow
+ * keeps an unmeasured node `visibility: hidden`, and a hidden element has no accessible
+ * name to assert.
  */
 const SIZE = { initialWidth: 160, initialHeight: 60 };
 const NODES: BrandFlowNode[] = [

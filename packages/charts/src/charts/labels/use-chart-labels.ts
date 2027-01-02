@@ -12,6 +12,7 @@
  */
 
 import { Children, createContext, isValidElement, type ReactNode, useContext } from "react";
+import { ellipsize } from "../category-axis-plan";
 import {
   type ChartBreakpoint,
   isResponsiveByBreakpoint,
@@ -340,12 +341,14 @@ export function reserveChartLabels(
   let x = 0;
   let row = 0;
   for (const item of keyItems) {
-    const itemWidth = KEY_SWATCH_WIDTH + measure(item.name);
+    // A name that is wider than a whole row would leave the chart; the summary still has all of it.
+    const name = ellipsize(item.name, rowWidth - KEY_SWATCH_WIDTH, measure).display;
+    const itemWidth = KEY_SWATCH_WIDTH + measure(name);
     if (x > 0 && x + itemWidth > rowWidth) {
       row += 1;
       x = 0;
     }
-    keyLayout.push({ ...item, x, row });
+    keyLayout.push({ ...item, name, x, row });
     x += itemWidth + KEY_ITEM_GAP;
   }
   const rows = keyLayout.length > 0 ? row + 1 : 0;

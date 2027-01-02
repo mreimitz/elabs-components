@@ -132,7 +132,9 @@ import {
 } from "./chart-phase";
 import type { ChartRevealOn } from "./chart-reveal-clip";
 import { generateCategoricalSkeletonData } from "./generate-chart-skeleton-data";
+import { CHART_TOUCH_ACTION } from "./gestures/touch-action";
 import { useScheduledTooltip } from "./use-scheduled-tooltip";
+import { useTouchTooltip } from "./use-touch-tooltip";
 import { useStableValue } from "./use-stable-value";
 import { useTextMeasurerOf } from "./use-text-measurer";
 import {
@@ -814,7 +816,7 @@ const ChartCore = memo(function ChartCore({
   legendHoveredKey = null,
   navigator,
 }: ChartInnerProps) {
-  const { tooltipData, setTooltipData, scheduleTooltip, clearTooltip } =
+  const { tooltipData, setTooltipData, scheduleTooltip, commitTooltipNow, clearTooltip } =
     useScheduledTooltip<TooltipData>();
   const hoveredBarIndex = tooltipData?.index ?? null;
 
@@ -1375,29 +1377,20 @@ const ChartCore = memo(function ChartCore({
   const chartPhase: ChartPhase = isLoadingStatus ? "loading" : isLoaded ? "ready" : "revealing";
   useChartPhaseReport(chartPhase, onPhaseChange);
 
-  // Mouse move handler
-  const handleMouseMove = useCallback(
-    (event: React.MouseEvent<SVGGElement>) => {
-      const point = localPoint(event);
-      if (!point) {
-        return;
-      }
-
+  // The tooltip of the band under a point, for the mouse and a finger alike
+  const resolveTooltipAt = useCallback(
+    (point: { x: number; y: number }): TooltipData | null => {
       const pos = isHorizontal ? point.y - margin.top : point.x - margin.left;
 
-      // Find which band the mouse is over
+      // Find which band the point is over
       const bandIndex = Math.floor(pos / columnWidth);
       // RM-141: a band index is into the WINDOW; the tooltip's row index is
       // into the full `data` (inactive, the window is the whole data).
       const clampedIndex = Math.max(windowStart, Math.min(windowEnd - 1, windowStart + bandIndex));
       const d = data[clampedIndex];
 
-      if (!d) {
-        return;
-      }
-      if (isBarGroupHeaderRow(d)) {
-        clearTooltip();
-        return;
+      if (!d || isBarGroupHeaderRow(d)) {
+        return null;
       }
       // Every stack reads its segment ends straight off the layout.
       const extentsAt = stackLayout?.extents.get(clampedIndex);
@@ -1494,13 +1487,13 @@ const ChartCore = memo(function ChartCore({
         tooltipX = barPos + bandWidth / 2;
       }
 
-      scheduleTooltip({
+      return {
         point: d,
         index: clampedIndex,
         x: tooltipX,
         yPositions,
         xPositions: Object.keys(xPositions).length > 0 ? xPositions : undefined,
-      });
+      };
     },
     [
       categoryScale,
@@ -1518,8 +1511,6 @@ const ChartCore = memo(function ChartCore({
       barGroupGaps,
       barStackGaps,
       stackMode,
-      scheduleTooltip,
-      clearTooltip,
       yScales,
       primaryYScale,
       stackLayout,
@@ -1528,9 +1519,28 @@ const ChartCore = memo(function ChartCore({
     ],
   );
 
-  const handleMouseLeave = useCallback(() => {
-    clearTooltip();
-  }, [clearTooltip]);
+  const handleMouseMove = useCallback(
+    (event: React.MouseEvent<SVGGElement>) => {
+      const point = localPoint(event);
+      if (!point) {
+        return;
+      }
+      const tooltip = resolveTooltipAt(point);
+      if (tooltip) {
+        scheduleTooltip(tooltip);
+      } else {
+        clearTooltip();
+      }
+    },
+    [resolveTooltipAt, scheduleTooltip, clearTooltip],
+  );
+
+  const touchHandlers = useTouchTooltip({
+    resolveAt: resolveTooltipAt,
+    commitTooltipNow,
+    scheduleTooltip,
+    clearTooltip,
+  });
 
   const canInteract = isLoaded && !isLoadingStatus;
   const datapointsEnabled = useChartDatapointsEnabled();
@@ -1658,9 +1668,13 @@ const ChartCore = memo(function ChartCore({
       <rect fill="transparent" height={height} width={width} x={0} y={0} />
 
       <g
-        onMouseLeave={canInteract ? handleMouseLeave : undefined}
+        {...(canInteract ? touchHandlers : undefined)}
+        onMouseLeave={canInteract ? clearTooltip : undefined}
         onMouseMove={canInteract ? handleMouseMove : undefined}
-        style={{ cursor: canInteract ? "crosshair" : "default" }}
+        style={{
+          cursor: canInteract ? "crosshair" : "default",
+          touchAction: CHART_TOUCH_ACTION,
+        }}
         transform={`translate(${margin.left},${margin.top})`}
       >
         {/* Background rect for mouse event detection */}
@@ -2029,6 +2043,7 @@ const BarChartPlot = forwardRef<HTMLDivElement, BarChartPlotProps>(function BarC
     children,
     data,
     xDataKey,
+    hiddenKeys: containerLegend.hiddenKeys,
   });
   const {
     role,

@@ -2081,7 +2081,7 @@
     "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
     "question": "",
     "block": null,
-    "stories": 70,
+    "stories": 74,
     "first": "charts-autochart--line-inferred",
     "featured": 0
   },
@@ -4503,7 +4503,7 @@
     "summary": "A markdown editing workspace: the editor with its outline, preview and toolbar arranged as one document surface.",
     "question": "",
     "block": null,
-    "stories": 10,
+    "stories": 11,
     "first": "editor-markdownworkspace--split",
     "featured": 1
   },
@@ -5105,7 +5105,7 @@
     "summary": "Directly-follows process map: activities as nodes, transitions as edges, both painted from one metric choice, with an accessible table twin.",
     "question": "",
     "block": null,
-    "stories": 13,
+    "stories": 14,
     "first": "process-processmap--frequency",
     "featured": 1
   },
@@ -5637,7 +5637,7 @@
     "summary": "The SAFE generative-UI path: renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
     "question": "",
     "block": null,
-    "stories": 6,
+    "stories": 7,
     "first": "ai-site-frame--default",
     "featured": 0
   },
@@ -5695,6 +5695,20 @@
     "block": null,
     "stories": 6,
     "first": "ai-site-sections--whole-page",
+    "featured": 0
+  },
+  {
+    "section": "components",
+    "slug": "site-wayfinding",
+    "name": "Site Wayfinding",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "A2uiSurface",
+    "summary": "The SAFE generative-UI path: renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
+    "question": "",
+    "block": null,
+    "stories": 4,
+    "first": "ai-site-wayfinding--long-guide",
     "featured": 0
   },
   {
@@ -6463,7 +6477,7 @@
     "summary": "Hover readout for the point/series under the pointer.",
     "question": "",
     "block": null,
-    "stories": 8,
+    "stories": 9,
     "first": "charts-tooltip-presets--rows",
     "featured": 0
   },

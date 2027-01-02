@@ -23,6 +23,7 @@ import { ChartA11yLabel, type ChartA11yProps, useChartA11yContainerProps } from 
 // Labels — RM-110
 import { useChartAutoSummary } from "./chart-a11y";
 import { useColorByBoundaryFormat } from "./chart-formatters";
+import { useChartFacetScope } from "./chart-config-context";
 import { useChartLocale } from "./chart-locale";
 import {
   applySeriesPalette,
@@ -33,7 +34,7 @@ import {
   resolvePalette,
   type SeriesPaletteSlots,
 } from "./chart-context";
-import { ChartLegendHoverProvider } from "./legend/legend-hover";
+import { ChartLegendHoverProvider, useSharedLegendHoveredKey } from "./legend/legend-hover";
 import type { ChartPhase, ChartStatus } from "./chart-phase";
 import { type ContainerLegendProp, useContainerLegend } from "./legend/use-container-legend";
 import { Scatter, type ScatterProps } from "./scatter";
@@ -465,11 +466,15 @@ const ScatterChartBase = forwardRef<HTMLDivElement, ScatterChartBaseProps>(funct
   // rows above (never both at once). See the `legend` prop's own doc.
   const formatBoundary = useColorByBoundaryFormat();
   const colorByConfig = useMemo(() => extractScatterColorBy(children), [children]);
+  // #695: a panel's key names the colours its points take, and those span the whole grid.
+  const facetRows = useChartFacetScope()?.panelRows;
   const colorByLegendItems: ChartLegendEntry[] = useMemo(() => {
     if (!colorByConfig) {
       return [];
     }
-    const resolution = resolveColorBy(data, colorByConfig, { formatBoundary });
+    const resolution = resolveColorBy(facetRows?.flat() ?? data, colorByConfig, {
+      formatBoundary,
+    });
     const counts = legendValues ? countColorByStops(data, colorByConfig, resolution) : null;
     return resolution.legend.map((item, i) => ({
       key: `${item.label}-${i}`,
@@ -478,7 +483,7 @@ const ScatterChartBase = forwardRef<HTMLDivElement, ScatterChartBaseProps>(funct
       kind: "color" as const,
       ...(counts ? { value: counts[i] } : {}),
     }));
-  }, [colorByConfig, data, formatBoundary, legendValues]);
+  }, [colorByConfig, data, facetRows, formatBoundary, legendValues]);
   const effectiveLegendItems = colorByLegendItems.length > 0 ? colorByLegendItems : legendItems;
   const [legendHoveredIndex, setLegendHoveredIndex] = useState<number | null>(null);
   const handleLegendHoverChange = useCallback((index: number | null) => {
@@ -497,6 +502,8 @@ const ScatterChartBase = forwardRef<HTMLDivElement, ScatterChartBaseProps>(funct
   // `seriesIndex` against.
   const legendHoveredKey =
     legendHoveredIndex !== null ? (effectiveLegendItems[legendHoveredIndex]?.key ?? null) : null;
+  // A facet grid's one legend (#695), which this chart does not paint itself.
+  const sharedLegendHoveredKey = useSharedLegendHoveredKey();
 
   // Labels — RM-110: the auto summary stands in for a missing accessibleDescription.
   const description = useChartAutoSummary("scatter", {
@@ -574,7 +581,7 @@ const ScatterChartBase = forwardRef<HTMLDivElement, ScatterChartBaseProps>(funct
           data={data}
           enterTransition={enterTransition}
           height={height}
-          legendHoveredKey={legendHoveredKey}
+          legendHoveredKey={legendHoveredKey ?? sharedLegendHoveredKey}
           margin={margin}
           onPhaseChange={onPhaseChange}
           revealSignature={revealSignature}
