@@ -62,6 +62,7 @@ import { PieSlice, type PieSliceProps } from "./pie-slice";
 import { groupSmallSlices, type PieGroupSmallOptions } from "./pie-grouping";
 import { PieLabels, type PieLabelField, type PieLabelPlacement } from "./pie-labels";
 import { useChartValueFormatter, useChartValueSetFormatter } from "./chart-formatters";
+import { useFormatValueText } from "./tooltip/series-value-text";
 import { isPaletteFill, makeSeriesPattern, seriesPatternId } from "./series-pattern";
 import { useHighDecorationOf } from "./use-high-decoration";
 import { type ChartSelectionProps, ChartSelectionProvider } from "./chart-selection";
@@ -505,6 +506,7 @@ const PieChartCore = memo(function PieChartCore({
     maxFractionDigits,
     locale,
   );
+  const valueText = useFormatValueText(valueFormat, currency, locale); // spoken names
   const pieLabelPercentFmt = useChartValueFormatter("percent", undefined, undefined, locale);
 
   // Decoration pattern fills
@@ -891,7 +893,7 @@ const PieChartCore = memo(function PieChartCore({
             coordinate space is the SVG's own (#349). */}
           {datapointsEnabled ? (
             <div className="relative" style={{ gridArea: "1 / 1" }}>
-              <ChartDatapointLayer />
+              <ChartDatapointLayer valueText={valueText} />
             </div>
           ) : null}
 

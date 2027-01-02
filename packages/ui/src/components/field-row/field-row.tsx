@@ -8,7 +8,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { Slot } from "@radix-ui/react-slot";
+import { Slot } from "radix-ui/slot";
 import { cn } from "../../lib/cn";
 import { hasRenderableContent } from "../../lib/has-renderable-content";
 import { Label } from "../label";

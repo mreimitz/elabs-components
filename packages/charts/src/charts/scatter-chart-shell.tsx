@@ -19,12 +19,10 @@ import {
 } from "react";
 import { DEFAULT_ANIMATION_EASING } from "./animation";
 import { splitChartAnnotationsChild } from "./annotations/chart-annotations";
-import {
-  type ChartContextValue,
-  ChartProvider,
-  type LineConfig,
-  type Margin,
-} from "./chart-context";
+import { type ChartContextValue, ChartProvider, type LineConfig } from "./chart-context";
+import { useAxisLabelRoom, useFitAxisLabels } from "./axis-label-room";
+import type { GrowableMargin } from "./chart-margin";
+import { useTextMeasurerOf } from "./use-text-measurer";
 import {
   isGradientDefComponent,
   isPatternDefComponent,
@@ -37,12 +35,21 @@ import {
   useValueAxisConfigs,
   useValueAxisWarnings,
 } from "./cartesian-shell-hooks";
+import {
+  ChartDatapointLayer,
+  DEFAULT_MAX_INTERACTIVE_DATAPOINTS,
+  useActivateDatapoint,
+  useChartDatapointsEnabled,
+} from "./chart-datapoint-layer";
+import { warnChartOnce } from "./chart-breakpoint";
 import { useChartFacetScope } from "./chart-config-context";
 import { useChartFormatters } from "./chart-formatters";
 import { useChartLocale } from "./chart-locale";
 import { type ChartPhase, DEFAULT_CHART_LIFECYCLE } from "./chart-phase";
 import { fallbackXLabel, isInvalidDate, parseDateValue } from "./chart-x-value-utils";
 import { findYAxisTooltipHint, withYAxisTooltipHint } from "./time-series-chart-shell";
+import { type ScatterTargets, ScatterTargetsContext, scatterTargetAt } from "./scatter-targets";
+import { useSeriesValueText } from "./tooltip/series-value-text";
 import { useChartInteraction } from "./use-chart-interaction";
 import {
   ChartSelectionGestureHost,
@@ -110,7 +117,7 @@ export interface ScatterChartInnerProps {
    * every value is a `number`, which infers `"linear"`.
    */
   xScaleType?: ScatterXScaleType;
-  margin: Margin;
+  margin: GrowableMargin;
   animationDuration: number;
   animationEasing?: string;
   enterTransition?: Transition;
@@ -119,6 +126,8 @@ export interface ScatterChartInnerProps {
   containerRef: React.RefObject<HTMLDivElement | null>;
   lines: LineConfig[];
   onPhaseChange?: (phase: ChartPhase) => void;
+  /** Above this many points the keyboard layer is not mounted. Default 500. */
+  maxInteractiveDatapoints?: number;
 }
 
 export function ScatterChartInner({
@@ -127,7 +136,7 @@ export function ScatterChartInner({
   data,
   xDataKey,
   xScaleType,
-  margin,
+  margin: marginProp,
   animationDuration,
   animationEasing = DEFAULT_ANIMATION_EASING,
   enterTransition,
@@ -136,9 +145,14 @@ export function ScatterChartInner({
   containerRef,
   lines,
   onPhaseChange,
+  maxInteractiveDatapoints = DEFAULT_MAX_INTERACTIVE_DATAPOINTS,
 }: ScatterChartInnerProps) {
   const unpaintedStore = useUnpaintedLabelsStore(); // Labels — RM-110
 
+  // #514: widened for value-axis labels; `useFitAxisLabels` below settles it.
+  const axisLabelRoom = useAxisLabelRoom(marginProp, width);
+  const { margin } = axisLabelRoom;
+  const { measure } = useTextMeasurerOf(containerRef);
   const innerWidth = Math.max(0, width - margin.left - margin.right);
   const innerHeight = Math.max(0, height - margin.top - margin.bottom);
 
@@ -379,6 +393,47 @@ export function ScatterChartInner({
 
   const canInteract = isLoaded;
 
+  // Drill-down: the points register themselves (`scatter-targets.ts`); a click looks up
+  // the same targets the keyboard layer draws its buttons from.
+  const datapointsEnabled = useChartDatapointsEnabled();
+  // A button per point costs more than it gives on a dense cloud, so none above the cap.
+  const overCap = useMemo(() => {
+    if (!datapointsEnabled) return false;
+    let count = 0;
+    for (const { dataKey } of lines) {
+      for (const row of data) {
+        const value = row[dataKey];
+        if (typeof value === "number" || typeof value === "string") count += 1;
+      }
+    }
+    return count > maxInteractiveDatapoints;
+  }, [data, datapointsEnabled, lines, maxInteractiveDatapoints]);
+  useEffect(() => {
+    if (!overCap) return;
+    warnChartOnce(
+      "scatter-max-interactive-datapoints",
+      `[ScatterChart] more than ${maxInteractiveDatapoints} points: they take clicks but no keyboard ` +
+        "focus. Raise `maxInteractiveDatapoints`, or give the data a table (ChartFrame's flip-to-table).",
+    );
+  }, [maxInteractiveDatapoints, overCap]);
+  const activateDatapoint = useActivateDatapoint();
+  const seriesValueText = useSeriesValueText(children, lines);
+  const scatterTargetsRef = useRef<ScatterTargets>(new Map());
+  const handlePlotClick = useCallback(
+    (
+      { pointerX, pointerY }: { pointerX: number; pointerY: number },
+      event: React.MouseEvent<SVGGElement>,
+    ) => {
+      const target = scatterTargetAt(
+        scatterTargetsRef.current,
+        pointerX + margin.left,
+        pointerY + margin.top,
+      );
+      if (target) activateDatapoint?.(target, event, "pointer", true);
+    },
+    [activateDatapoint, margin.left, margin.top],
+  );
+
   const { tooltipData, setTooltipData, interactionHandlers, interactionStyle } =
     useChartInteraction({
       xScale,
@@ -390,6 +445,7 @@ export function ScatterChartInner({
       xAccessor,
       bisectDate,
       canInteract,
+      onPlotClick: activateDatapoint ? handlePlotClick : undefined,
     });
 
   // The grid's round ticks belong to the grid's linear domain: a log axis, or one the caller
@@ -402,6 +458,17 @@ export function ScatterChartInner({
     [facet, ownYTicks],
   );
   const scopedChildren = useFacetScopedChildren(children, { baseline: false, scope: panelScope });
+  useFitAxisLabels(axisLabelRoom, {
+    children,
+    defaultTicks: panelScope?.yTicks,
+    height,
+    innerHeight,
+    measure,
+    quantitativeX: resolvedXScaleType === "linear",
+    width,
+    yScale,
+    yScales,
+  });
 
   if (width < 10 || height < 10) {
     return null;
@@ -488,13 +555,19 @@ export function ScatterChartInner({
               <rect fill="transparent" height={innerHeight} width={innerWidth} x={0} y={0} />
 
               {annotationBackChildren}
-              {preOverlayChildren}
+              <ScatterTargetsContext value={scatterTargetsRef}>
+                {preOverlayChildren}
+              </ScatterTargetsContext>
               {annotationFrontChildren}
               {postOverlayChildren}
               {/* RM-142: renders null unless selection gestures are enabled. */}
               <ChartSelectionGestureLayer margin={margin} xDataKey={xDataKey} />
             </g>
           </svg>
+          {/* The keyboard targets: real buttons, outside the aria-hidden svg. */}
+          {datapointsEnabled && !overCap ? (
+            <ChartDatapointLayer valueText={seriesValueText} />
+          ) : null}
           {/* RM-143/144: the gesture controls' host — the svg sits at the plot root's
               origin, so an `absolute inset-0` sibling shares its coordinates. Null when off. */}
           <ChartSelectionGestureHost />

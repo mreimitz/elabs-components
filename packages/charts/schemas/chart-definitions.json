@@ -6896,7 +6896,9 @@
       "aliases": [],
       "codeOnly": [
         "children",
+        "datapointLabel",
         "onAnnotationChange",
+        "onDatapointClick",
         "onPartSelect",
         "onPhaseChange",
         "onSelectionIntent",
@@ -6986,6 +6988,12 @@
           "kind": "string",
           "tier": "advanced"
         },
+        "copyValueOnActivate": {
+          "description": "Copy a datapoint’s exact value to the clipboard when it is activated.",
+          "group": "interaction",
+          "kind": "boolean",
+          "tier": "advanced"
+        },
         "data": {
           "description": "Rows to plot: one object per x value.",
           "group": null,
@@ -7073,6 +7081,12 @@
               "kind": "object"
             }
           ],
+          "tier": "advanced"
+        },
+        "maxInteractiveDatapoints": {
+          "description": "Number of keyboard targets above which a development warning is logged.",
+          "group": "interaction",
+          "kind": "number",
           "tier": "advanced"
         },
         "palette": {
@@ -7166,7 +7180,14 @@
           "values": ["time", "linear"]
         }
       },
-      "groups": ["a11y", "selection", "selection-gesture", "analytics", "frame-size"],
+      "groups": [
+        "a11y",
+        "selection",
+        "selection-gesture",
+        "interaction",
+        "analytics",
+        "frame-size"
+      ],
       "id": "ScatterChart",
       "label": "Scatter chart",
       "prose": {

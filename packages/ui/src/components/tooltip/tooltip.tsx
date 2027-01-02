@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, type ComponentPropsWithoutRef, type ElementRef } from "react";
-import * as TooltipPrimitive from "@radix-ui/react-tooltip";
+import * as TooltipPrimitive from "radix-ui/tooltip";
 import { cn } from "../../lib/cn";
 import { useThemeScopeProps } from "../../lib/use-theme-scope-props";
 

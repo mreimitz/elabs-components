@@ -34,7 +34,7 @@ function renderSwitch(
 describe("MetricLayerSwitch — rendering", () => {
   it("renders the layer toggle group and both metric selects", () => {
     renderSwitch();
-    expect(screen.getByRole("group", { name: "Metric layer" })).toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "Metric layer" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Activity" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Transition" })).toBeInTheDocument();
   });

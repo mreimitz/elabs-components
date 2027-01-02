@@ -77,8 +77,15 @@ export type MapMarkerProps = MapPosition & {
   showAt?: MapResponsive<boolean>;
   /** A text label drawn with the marker (see {@link MapMarkerLabelSpec}). */
   label?: MapMarkerLabelSpec;
-  /** Callback when the marker is clicked. */
+  /**
+   * Callback when the marker is clicked. A marker with `onClick` is a real
+   * `<button>`: Tab reaches it, Enter/Space click it. Its name is `aria-label`,
+   * else the text inside it — so give an icon-only marker an `aria-label`, and
+   * put no other interactive element inside it.
+   */
   onClick?: (e: MouseEvent) => void;
+  /** The marker's accessible name. A `draggable` marker takes `dragLabel` instead. */
+  "aria-label"?: string;
   /** Callback when the mouse enters the marker. */
   onMouseEnter?: (e: MouseEvent) => void;
   /** Callback when the mouse leaves the marker. */
@@ -119,6 +126,7 @@ export function MapMarker({
   dragLabel,
   showAt = true,
   label,
+  "aria-label": ariaLabel,
   ...markerOptions
 }: MapMarkerProps) {
   const { map, plan } = useMap();
@@ -162,6 +170,10 @@ export function MapMarker({
   const initialRef = useRef({ longitude, latitude, draggable });
   initialRef.current = { longitude, latitude, draggable };
 
+  // The element's tag is fixed at construction, so gaining or losing `onClick`
+  // rebuilds the instance, like `anchor`/`className` below.
+  const clickable = onClick !== undefined;
+
   // Builds (and tears down) the actual MapLibre `Marker` instance. This is a
   // real `useEffect`, never `useMemo`: `useMemo`'s initializer runs during
   // RENDER — including on the server, where `document` doesn't exist — and
@@ -169,15 +181,18 @@ export function MapMarker({
   // a memoized value), which would silently leak marker instances/listeners.
   //
   // `anchor` and `className` have no MapLibre setter (`Marker` bakes both into
-  // its constructor), so they are the only options that must REBUILD the
-  // instance; every other option (position, draggable, offset, rotation,
+  // its constructor), so they are (with `clickable`) the only ones that REBUILD
+  // the instance; every other option (position, draggable, offset, rotation,
   // alignment) has a live setter and is kept in sync by the effect further
   // below without ever recreating the marker.
   useEffect(() => {
+    const element: HTMLElement = document.createElement(clickable ? "button" : "div");
+    if (element instanceof HTMLButtonElement) element.type = "button";
+
     const markerInstance = new MapLibreGL.Marker({
       anchor,
       className,
-      element: document.createElement("div"),
+      element,
       draggable: initialRef.current.draggable,
     }).setLngLat([initialRef.current.longitude, initialRef.current.latitude]);
 
@@ -187,13 +202,25 @@ export function MapMarker({
     // element wears the same `focus-ring` every other control does.
     markerInstance.getElement()?.classList.add("focus-ring");
 
-    const handleClick = (e: MouseEvent) => callbacksRef.current.onClick?.(e);
+    // A popup toggles on MapLibre's own `keypress` handler for Enter/Space. The
+    // button then also emits a `click`, which would bubble to the map and
+    // toggle the popup shut again — so a key-born click stops here.
+    let fromKey = false;
+    const handleKeyPress = (e: KeyboardEvent) => {
+      if (e.key === "Enter" || e.key === " ") fromKey = clickable;
+    };
+    const handleClick = (e: MouseEvent) => {
+      if (fromKey && e.detail === 0) e.stopPropagation();
+      fromKey = false;
+      callbacksRef.current.onClick?.(e);
+    };
     const handleMouseEnter = (e: MouseEvent) => callbacksRef.current.onMouseEnter?.(e);
     const handleMouseLeave = (e: MouseEvent) => callbacksRef.current.onMouseLeave?.(e);
 
-    markerInstance.getElement()?.addEventListener("click", handleClick);
-    markerInstance.getElement()?.addEventListener("mouseenter", handleMouseEnter);
-    markerInstance.getElement()?.addEventListener("mouseleave", handleMouseLeave);
+    element.addEventListener("keypress", handleKeyPress);
+    element.addEventListener("click", handleClick);
+    element.addEventListener("mouseenter", handleMouseEnter);
+    element.addEventListener("mouseleave", handleMouseLeave);
 
     const handleDragStart = () => {
       const lngLat = markerInstance.getLngLat();
@@ -222,7 +249,17 @@ export function MapMarker({
     markerInstance.on("dragend", handleDragEnd);
 
     setMarker(markerInstance);
-  }, [anchor, className]);
+
+    return () => {
+      element.removeEventListener("keypress", handleKeyPress);
+      element.removeEventListener("click", handleClick);
+      element.removeEventListener("mouseenter", handleMouseEnter);
+      element.removeEventListener("mouseleave", handleMouseLeave);
+      markerInstance.off("dragstart", handleDragStart);
+      markerInstance.off("drag", handleDrag);
+      markerInstance.off("dragend", handleDragEnd);
+    };
+  }, [anchor, className, clickable]);
 
   // Attaches/detaches the CURRENT marker instance to the map — its own effect
   // so both a `map` change and an `anchor`/`className`-driven rebuild above
@@ -351,6 +388,49 @@ export function MapMarker({
       else element.setAttribute("aria-label", hadLabel);
     };
   }, [draggable, dragLabel, map, marker, t]);
+
+  // The name. MapLibre writes a generic "Map marker" `aria-label` in `addTo`,
+  // which would hide the button's own text, so it is dropped whenever there is
+  // text to be named by. Declared after the `addTo` effect on purpose.
+  useEffect(() => {
+    const element = marker?.getElement();
+    if (!element || !map || !visible || draggable) return;
+    if (!ariaLabel && !clickable) return;
+
+    const original = element.getAttribute("aria-label");
+    const textOf = (nodes: Node[]) =>
+      nodes
+        .map((node) => node.textContent?.trim() ?? "")
+        .filter(Boolean)
+        .join(" ");
+    const name = () => {
+      if (ariaLabel) {
+        element.setAttribute("aria-label", ariaLabel);
+        return;
+      }
+      const children = [...element.childNodes];
+      const isLabel = (node: Node) =>
+        node instanceof HTMLElement && node.dataset.slot === "map-marker-label";
+      if (textOf(children.filter((node) => !isLabel(node)))) {
+        element.removeAttribute("aria-label");
+        return;
+      }
+      // Label only: name it outright — a label clamped out of view is
+      // `visibility: hidden` and would otherwise take the name with it.
+      const fallback = textOf(children.filter(isLabel)) || original;
+      if (fallback) element.setAttribute("aria-label", fallback);
+    };
+
+    name();
+    // Content and labels arrive through portals, and change with their props.
+    const observer = new MutationObserver(name);
+    observer.observe(element, { childList: true, characterData: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      if (original === null) element.removeAttribute("aria-label");
+      else element.setAttribute("aria-label", original);
+    };
+  }, [ariaLabel, clickable, draggable, map, marker, visible]);
 
   // No marker yet (first client tick after mount, or the moment an
   // `anchor`/`className` rebuild is in flight) — render nothing rather than
@@ -537,7 +617,7 @@ function PopupCloseButton({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={onClick}
       aria-label={t("maps.popup.close")}
-      className="absolute top-1 right-1 z-10 inline-flex size-5 items-center justify-center rounded-sm text-foreground transition-colors duration-fast after:absolute after:-inset-0.5 hover:bg-muted focus-ring-inset"
+      className="absolute end-1 top-1 z-10 inline-flex size-5 items-center justify-center rounded-sm text-foreground transition-colors duration-fast after:absolute after:-inset-0.5 hover:bg-muted focus-ring-inset"
     >
       <X className="size-3.5" aria-hidden="true" />
     </button>
@@ -584,8 +664,8 @@ export function MapMarkerPopup({
     return () => {
       marker.setPopup(null);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- popup/marker/container are stable
-  }, [map]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- popup/container are stable
+  }, [map, marker]);
 
   // Sync popup options when they change.
   useEffect(() => {
@@ -672,8 +752,8 @@ export function MapMarkerTooltip({ children, className, ...popupOptions }: MapMa
       if (element && hadTabIndex === null) element.removeAttribute("tabindex");
       tooltip.remove();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- tooltip/marker/container are stable
-  }, [map]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tooltip/container are stable
+  }, [map, marker]);
 
   // Sync tooltip options when they change.
   useEffect(() => {

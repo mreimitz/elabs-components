@@ -22,6 +22,8 @@ import { DEFAULT_CHART_ENTER_TRANSITION } from "./animation";
 import { ChartA11yLabel, type ChartA11yProps, useChartA11yContainerProps } from "./chart-a11y";
 // Labels — RM-110
 import { useChartAutoSummary } from "./chart-a11y";
+import type { ChartInteractionProps } from "./chart-datapoint";
+import { AutoChartDatapointProvider } from "./chart-datapoint-layer";
 import { useColorByBoundaryFormat } from "./chart-formatters";
 import { useChartFacetScope } from "./chart-config-context";
 import { useChartLocale } from "./chart-locale";
@@ -73,7 +75,7 @@ import {
 import { CHART_TOUCH_ACTION } from "./gestures/touch-action";
 import type { ResolvedProps } from "@elabs-ai/components-ui/definition";
 import { SCATTER_CHART } from "../definitions/scatter-chart.definition";
-import { DEFAULT_CARTESIAN_MARGIN, resolveChartMargin } from "./chart-margin";
+import { resolveCartesianMargin } from "./chart-margin";
 import { ChartLoadingPlot } from "./chart-loading-plot";
 import type { ChartStateGroupProps } from "./props/chart-state";
 import type { FrameSizeGroupProps } from "./props/frame-size";
@@ -84,6 +86,7 @@ import { useResolvedChartProps } from "./use-resolved-chart-props";
 export interface ScatterChartProps
   extends
     ChartEditingProps,
+    ChartInteractionProps,
     ChartSelectionProps,
     ChartSelectionGestureProps,
     FrameSizeGroupProps,
@@ -91,10 +94,16 @@ export interface ScatterChartProps
     Pick<ChartStateGroupProps, "status"> {
   /**
    * Reports which part was selected: an axis, a legend entry or an annotation
-   * with an `id`. A click on a point reports no series: this chart has no
-   * per-point targets, so a series is reachable through its legend entry only.
+   * with an `id`. A click on a point reports no series: it is a datapoint click
+   * (`onDatapointClick`). A series is reachable through its legend entry.
    */
   onPartSelect?: ChartPartSelectHandler;
+  /**
+   * Most points that still get a keyboard target each. Default 500. Above it this chart
+   * mounts no keyboard targets at all: a click still activates a point, but offer the
+   * values another way too, such as `ChartFrame`'s table.
+   */
+  maxInteractiveDatapoints?: number;
   /** Data array — each item should have a date field and numeric values */
   data: Record<string, unknown>[];
   /** Key in data for the x-axis (date). Default: "date" */
@@ -334,6 +343,7 @@ interface ChartInnerProps {
   onPhaseChange?: (phase: ChartPhase) => void;
   /** The legend item currently hovered or keyboard-focused (RM-118 / #610) — dims every other series via `ChartLegendHoverProvider`. */
   legendHoveredKey?: string | null;
+  maxInteractiveDatapoints?: number;
 }
 
 /** `ChartLegendHoverProvider` needs a stable `onHoverChange` — points never originate hover themselves. */
@@ -356,6 +366,7 @@ function ChartInner({
   containerRef,
   onPhaseChange,
   legendHoveredKey,
+  maxInteractiveDatapoints,
 }: ChartInnerProps) {
   // See `use-stable-value.ts`: collapses back to the previous reference when
   // the extracted series content is unchanged, even though `children` gets a
@@ -391,6 +402,7 @@ function ChartInner({
         height={height}
         lines={lines}
         margin={margin}
+        maxInteractiveDatapoints={maxInteractiveDatapoints}
         onPhaseChange={onPhaseChange}
         revealSignature={revealSignature}
         width={width}
@@ -429,11 +441,15 @@ const ScatterChartBase = forwardRef<HTMLDivElement, ScatterChartBaseProps>(funct
     accessibleLabel,
     accessibleDescription,
     legend,
+    onDatapointClick,
+    copyValueOnActivate,
+    datapointLabel,
+    maxInteractiveDatapoints,
   },
   forwardedRef,
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const margin = resolveChartMargin(marginProp, DEFAULT_CARTESIAN_MARGIN);
+  const margin = resolveCartesianMargin(marginProp);
   const plotBox = { aspectRatio, plotHeight, defaultPlotHeight: DEFAULT_CHART_PLOT_HEIGHT };
   const staticSize = useStaticPlotSize(plotBox);
   const [measureRef, bounds] = useLayoutMeasure({ staticSize });
@@ -574,23 +590,33 @@ const ScatterChartBase = forwardRef<HTMLDivElement, ScatterChartBaseProps>(funct
     >
       <ChartA11yLabel descId={descId} description={fullDescription} />
       {width > 0 && height > 0 ? (
-        <ChartInner
-          animationDuration={animationDuration}
-          animationEasing={animationEasing}
-          containerRef={containerRef}
-          data={data}
-          enterTransition={enterTransition}
-          height={height}
-          legendHoveredKey={legendHoveredKey ?? sharedLegendHoveredKey}
-          margin={margin}
-          onPhaseChange={onPhaseChange}
-          revealSignature={revealSignature}
-          width={width}
-          xDataKey={xDataKey}
-          xScaleType={xScaleType}
+        // `onPartSelect` alone mounts nothing here: see its own doc.
+        <AutoChartDatapointProvider
+          copyValueOnActivate={copyValueOnActivate}
+          datapointLabel={datapointLabel}
+          disabled={!onDatapointClick && !copyValueOnActivate}
+          maxInteractiveDatapoints={maxInteractiveDatapoints}
+          onDatapointClick={onDatapointClick}
         >
-          {children}
-        </ChartInner>
+          <ChartInner
+            animationDuration={animationDuration}
+            animationEasing={animationEasing}
+            containerRef={containerRef}
+            data={data}
+            enterTransition={enterTransition}
+            height={height}
+            legendHoveredKey={legendHoveredKey ?? sharedLegendHoveredKey}
+            margin={margin}
+            maxInteractiveDatapoints={maxInteractiveDatapoints}
+            onPhaseChange={onPhaseChange}
+            revealSignature={revealSignature}
+            width={width}
+            xDataKey={xDataKey}
+            xScaleType={xScaleType}
+          >
+            {children}
+          </ChartInner>
+        </AutoChartDatapointProvider>
       ) : null}
     </ChartPlotRoot>,
   );

@@ -71,10 +71,12 @@ import { RingChart } from "./ring-chart";
 import { SankeyChart } from "./sankey/sankey-chart";
 import { SankeyNode } from "./sankey/sankey-node";
 import { SankeyThreadLinks } from "./sankey/sankey-threads";
+import { Scatter, ScatterChart } from "./scatter-chart";
 import { TreeChart } from "./tree-chart";
 import { TreemapChart } from "./treemap/treemap-chart";
 import { UnitChart } from "./unit-chart";
 import { WaterfallChart } from "./waterfall-chart";
+import { YAxis } from "./y-axis";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TARGET = '[data-slot="chart-datapoint-layer-target"]';
@@ -203,6 +205,38 @@ const CASES: FamilyCase[] = [
       <ComposedChart data={months} onDatapointClick={noop} xDataKey="month" xScale="band">
         <Line dataKey="profit" />
       </ComposedChart>
+    ),
+  },
+  {
+    name: "ScatterChart",
+    sources: ["scatter-targets.ts"],
+    element: () => (
+      <ScatterChart
+        data={[
+          { weight: 1200.5, mpg: 31 },
+          { weight: 1800, mpg: 24 },
+        ]}
+        onDatapointClick={noop}
+        xDataKey="weight"
+      >
+        <Scatter dataKey="mpg" />
+      </ScatterChart>
+    ),
+  },
+  {
+    name: "ScatterChart (categorical y)",
+    sources: ["scatter-targets.ts"],
+    element: () => (
+      <ScatterChart
+        data={[
+          { minutes: 12, team: "Core" },
+          { minutes: 18, team: "Edge" },
+        ]}
+        onDatapointClick={noop}
+        xDataKey="minutes"
+      >
+        <Scatter dataKey="team" jitter={0.3} yType="category" />
+      </ScatterChart>
     ),
   },
   {
@@ -526,6 +560,119 @@ describe("datapoint target names — every family, no datapointLabel", () => {
       }
     },
   );
+});
+
+/** Every target's name, once the chart has registered them. */
+async function spoken(element: ReactElement): Promise<string[]> {
+  const { container } = render(<LocaleProvider locale="en-US">{element}</LocaleProvider>);
+  await waitFor(() => expect(container.querySelector(TARGET)).not.toBeNull());
+  return [...container.querySelectorAll(TARGET)].map((button) =>
+    (button.getAttribute("aria-label") ?? "").replace(/\s/gu, " "),
+  );
+}
+
+describe("datapoint target names — the value carries the chart's own unit (RM-224)", () => {
+  const usd = "currency" as const;
+  it.each<[string, ReactElement, string]>([
+    [
+      "ScatterChart, from its value axis",
+      <ScatterChart
+        data={[{ weight: 1200, mpg: 31.5 }]}
+        key="scatter"
+        onDatapointClick={noop}
+        xDataKey="weight"
+      >
+        <Scatter dataKey="mpg" name="Economy" />
+        <YAxis unit="mpg" />
+      </ScatterChart>,
+      "Economy, 1200: 31.5 mpg",
+    ],
+    [
+      "PieChart",
+      <PieChart
+        currency="EUR"
+        data={[{ label: "Direct", value: 12000.5 }]}
+        key="pie"
+        onDatapointClick={noop}
+        size={240}
+        valueFormat={usd}
+      >
+        <PieSlice index={0} />
+      </PieChart>,
+      "Direct: €12,000.50",
+    ],
+    [
+      "FunnelChart",
+      <FunnelChart
+        data={[{ label: "Visitors", value: 12000 }]}
+        key="funnel"
+        onDatapointClick={noop}
+        valueFormat={{ suffix: " users" }}
+      />,
+      "Visitors: 12,000 users",
+    ],
+    [
+      "FunnelChart, the caller's own formatter",
+      <FunnelChart
+        data={[{ label: "Visitors", value: 12000 }]}
+        formatValue={(value) => `${value} people`}
+        key="funnel-own"
+        onDatapointClick={noop}
+      />,
+      "Visitors: 12000 people",
+    ],
+    [
+      "HeatmapChart",
+      <HeatmapChart
+        data={[{ day: "Mon", hour: "09", load: 0.425 }]}
+        key="heatmap"
+        onDatapointClick={noop}
+        valueFormat="percent"
+        valueKey="load"
+        x="hour"
+        y="day"
+      />,
+      "Mon, 09: 42.5%",
+    ],
+    [
+      "TreemapChart",
+      <TreemapChart
+        data={{
+          name: "Cost",
+          children: [{ name: "Platform", children: [{ name: "CI", value: 1234.5 }] }],
+        }}
+        key="treemap"
+        onDatapointClick={noop}
+        valueFormat={usd}
+      />,
+      "CI: $1,234.50",
+    ],
+    [
+      "DistributionChart",
+      <DistributionChart
+        data={[{ team: "Core", minutes: 12 }]}
+        groupKey="team"
+        key="distribution"
+        kind="strip"
+        onDatapointClick={noop}
+        valueFormat={{ suffix: " min" }}
+        valueKey="minutes"
+      />,
+      "Core: 12 min",
+    ],
+    [
+      "WaterfallChart",
+      <WaterfallChart
+        data={[{ label: "Refunds", value: -1234.5 }]}
+        key="waterfall"
+        onDatapointClick={noop}
+        valueFormat={usd}
+      />,
+      "Refunds: -$1,234.50",
+    ],
+  ])("%s", async (_name, element, expected) => {
+    expect((await spoken(element))[0]).toContain(expected);
+  });
 });
 
 describe("defaultDatapointLabel — the shared template", () => {

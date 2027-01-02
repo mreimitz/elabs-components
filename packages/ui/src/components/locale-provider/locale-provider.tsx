@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, use, useMemo, type ReactNode } from "react";
-import { DirectionProvider } from "@radix-ui/react-direction";
+import { DirectionProvider } from "radix-ui/direction";
 import { DEFAULT_MESSAGES, type MessageValue, type PluralCategory } from "./messages";
 
 // ---------------------------------------------------------------------------

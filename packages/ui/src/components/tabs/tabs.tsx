@@ -10,7 +10,7 @@ import {
   type ComponentPropsWithoutRef,
   type ElementRef,
 } from "react";
-import * as TabsPrimitive from "@radix-ui/react-tabs";
+import * as TabsPrimitive from "radix-ui/tabs";
 import { cva, type VariantProps } from "class-variance-authority";
 import { useReducedMotion } from "@elabs-ai/components-tokens";
 import { cn } from "../../lib/cn";

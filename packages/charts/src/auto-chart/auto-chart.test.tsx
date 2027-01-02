@@ -410,6 +410,19 @@ describe("AutoChart", () => {
     expect(container.firstChild).toBeInTheDocument();
   });
 
+  it("'scatter' points are keyboard targets by default: Enter copies the value (RM-224)", () => {
+    const draw = (copyValueOnActivate?: boolean) =>
+      render(
+        <AutoChart
+          copyValueOnActivate={copyValueOnActivate}
+          height={280}
+          spec={{ type: "scatter", data: numericXData, x: "x", xType: "number", series: ["y"] }}
+        />,
+      ).container.querySelectorAll('button[data-slot="chart-datapoint-layer-target"]');
+    expect(draw()).toHaveLength(numericXData.length);
+    expect(draw(false)).toHaveLength(0);
+  });
+
   it("'scatter' with xType: 'number' renders numeric x ticks, never an epoch date (#302)", () => {
     // The spec-level lock: `xType: "number"` is a documented, public
     // `ChartSpec` field (`chart-spec.ts`) — a caller who sets it correctly
@@ -1879,7 +1892,7 @@ describe("AutoChart fields.category (#687)", () => {
   };
 
   /** Every `AutoChart` type that hands `selectionStates` to its container. */
-  const SELECTABLE: { name: string; spec: ChartSpec; labels?: string[]; clicks?: false }[] = [
+  const SELECTABLE: { name: string; spec: ChartSpec; labels?: string[] }[] = [
     { name: "line", spec: { ...base, type: "line", xType: "category" } },
     { name: "area", spec: { ...base, type: "area", xType: "category" } },
     { name: "stream", spec: { ...base, type: "stream", xType: "category" } },
@@ -1908,12 +1921,10 @@ describe("AutoChart fields.category (#687)", () => {
       labels: rows.map((row) => row.day),
     },
     { name: "heatmap", spec: { ...base, type: "heatmap", y2: "team" } },
-    // Its container takes no `onDatapointClick`.
     {
       name: "scatter",
       spec: { ...base, type: "scatter", x: "target", xType: "number" },
       labels: ["15", "20", "9"],
-      clicks: false,
     },
   ];
 
@@ -1949,16 +1960,16 @@ describe("AutoChart fields.category (#687)", () => {
     return { asked: [...asked].sort(), clicked: [...clicked].sort() };
   };
 
-  it.each(SELECTABLE)("$name asks for and reports the code", ({ spec, clicks }) => {
+  it.each(SELECTABLE)("$name asks for and reports the code", ({ spec }) => {
     const { asked, clicked } = measure({ ...spec, fields: { category: "code" } });
     expect(asked).toEqual(codes);
-    expect(clicked).toEqual(clicks === false ? [] : codes);
+    expect(clicked).toEqual(codes);
   });
 
   it.each(SELECTABLE)("$name keeps its label without fields.category", (entry) => {
     const { asked, clicked } = measure(entry.spec);
     expect(asked).toEqual(entry.labels ?? labels);
-    expect(clicked).toEqual(entry.clicks === false ? [] : (entry.labels ?? labels));
+    expect(clicked).toEqual(entry.labels ?? labels);
   });
 
   // The loop above activates the keyboard targets; a pointer clicks the drawn marks.

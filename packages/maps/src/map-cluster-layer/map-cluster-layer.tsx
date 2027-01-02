@@ -1,9 +1,10 @@
 "use client";
 
 import type MapLibreGL from "maplibre-gl";
-import { useEffect, useId, useMemo } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { useMap } from "../map-canvas/map-context";
+import { type MapKeyboardEntry, MapKeyboardList } from "../lib/map-keyboard-list";
 import { useTokenColor } from "../lib/use-token-color";
 import { warnMapOnce } from "../lib/warn-once";
 
@@ -31,14 +32,70 @@ export type MapClusterLayerProps<P extends GeoJSON.GeoJsonProperties = GeoJSON.G
     ) => void;
     /** Callback when a cluster is clicked. If not provided, zooms into the cluster. */
     onClusterClick?: (clusterId: number, coordinates: [number, number], pointCount: number) => void;
+    /**
+     * The name of a cluster in the keyboard list — one button per cluster in
+     * view, shown on the cluster while it has focus. Pass it to localize.
+     * Defaults to "Cluster of {pointCount} points".
+     */
+    clusterLabel?: (cluster: {
+      clusterId: number;
+      pointCount: number;
+      coordinates: [number, number];
+    }) => string;
+    /**
+     * The name of an unclustered point in the keyboard list (rendered only with
+     * `onPointClick`). Pass it to name the place and to localize. Defaults to
+     * "Point {id}", from the feature's id, `properties.id` or list position.
+     */
+    pointLabel?: (feature: GeoJSON.Feature<GeoJSON.Point, P>, index: number) => string;
   };
 
 const DEFAULT_CLUSTER_THRESHOLDS: [number, number] = [100, 750];
+
+/** A cluster or point currently drawn in the viewport. */
+interface RenderedEntry {
+  key: string;
+  coordinates: [number, number];
+  /** The rendered feature, handed to `onPointClick` exactly as a click does. */
+  feature: MapLibreGL.MapGeoJSONFeature;
+  cluster: { clusterId: number; pointCount: number } | null;
+}
+
+/**
+ * What the two circle layers show right now, west to east. A feature on a tile
+ * border is reported once per tile, hence the key.
+ */
+function readRenderedEntries(features: MapLibreGL.MapGeoJSONFeature[]): RenderedEntry[] {
+  const entries = new Map<string, RenderedEntry>();
+  for (const feature of features) {
+    const coordinates = (feature.geometry as GeoJSON.Point).coordinates.slice() as [number, number];
+    const clusterId = feature.properties?.cluster_id as number | undefined;
+    const key =
+      clusterId !== undefined
+        ? `cluster-${clusterId}`
+        : `point-${feature.id ?? ""}-${coordinates.join(",")}-${JSON.stringify(feature.properties)}`;
+    entries.set(key, {
+      key,
+      coordinates,
+      feature,
+      cluster:
+        clusterId !== undefined
+          ? { clusterId, pointCount: feature.properties?.point_count as number }
+          : null,
+    });
+  }
+  return [...entries.values()].sort(
+    (a, b) => a.coordinates[0] - b.coordinates[0] || b.coordinates[1] - a.coordinates[1],
+  );
+}
 
 /**
  * Clustered point rendering for large point datasets. Cluster circles step
  * through the status tokens (success → warning → destructive) as the point
  * count grows; strokes and count labels use the page surface for contrast.
+ *
+ * Every cluster in view — and, with `onPointClick`, every unclustered point —
+ * is also a button in a keyboard list (WCAG 2.1.1), which follows the camera.
  *
  * NOT for a plan map. The count inside each circle is a `symbol` `text-field`,
  * and a blank style — which every plan uses — ships no glyph endpoint, so the
@@ -54,6 +111,8 @@ export function MapClusterLayer<P extends GeoJSON.GeoJsonProperties = GeoJSON.Ge
   pointColor,
   onPointClick,
   onClusterClick,
+  clusterLabel,
+  pointLabel,
 }: MapClusterLayerProps<P>) {
   const { map, isLoaded, plan } = useMap();
   const id = useId();
@@ -223,31 +282,50 @@ export function MapClusterLayer<P extends GeoJSON.GeoJsonProperties = GeoJSON.Ge
     surface,
   ]);
 
+  // Zoom into the cluster unless the consumer handles it — pointer and keyboard.
+  const activateCluster = async (
+    clusterId: number,
+    coordinates: [number, number],
+    pointCount: number,
+  ) => {
+    if (onClusterClick) {
+      onClusterClick(clusterId, coordinates, pointCount);
+      return;
+    }
+    const source = map?.getSource(sourceId) as MapLibreGL.GeoJSONSource | undefined;
+    if (!map || !source) return;
+    let zoom: number;
+    try {
+      zoom = await source.getClusterExpansionZoom(clusterId);
+    } catch {
+      // The buttons are a snapshot of the last idle frame: the cluster may be
+      // gone by the time its button is pressed.
+      return;
+    }
+    map.easeTo({
+      center: coordinates,
+      zoom,
+    });
+  };
+  const activateClusterRef = useRef(activateCluster);
+  activateClusterRef.current = activateCluster;
+
   // Handle click events.
   useEffect(() => {
     if (!isLoaded || !map) return;
 
     // Cluster click handler — zoom into the cluster by default.
-    const handleClusterClick = async (e: MapLibreGL.MapMouseEvent) => {
+    const handleClusterClick = (e: MapLibreGL.MapMouseEvent) => {
       const features = map.queryRenderedFeatures(e.point, {
         layers: [clusterLayerId],
       });
       const feature = features[0];
       if (!feature) return;
-      const clusterId = feature.properties?.cluster_id as number;
-      const pointCount = feature.properties?.point_count as number;
-      const coordinates = (feature.geometry as GeoJSON.Point).coordinates as [number, number];
-
-      if (onClusterClick) {
-        onClusterClick(clusterId, coordinates, pointCount);
-      } else {
-        const source = map.getSource(sourceId) as MapLibreGL.GeoJSONSource;
-        const zoom = await source.getClusterExpansionZoom(clusterId);
-        map.easeTo({
-          center: coordinates,
-          zoom,
-        });
-      }
+      void activateClusterRef.current(
+        feature.properties?.cluster_id as number,
+        (feature.geometry as GeoJSON.Point).coordinates as [number, number],
+        feature.properties?.point_count as number,
+      );
     };
 
     // Unclustered point click handler.
@@ -302,7 +380,85 @@ export function MapClusterLayer<P extends GeoJSON.GeoJsonProperties = GeoJSON.Ge
       map.off("mouseenter", unclusteredLayerId, handleMouseEnterPoint);
       map.off("mouseleave", unclusteredLayerId, handleMouseLeavePoint);
     };
-  }, [isLoaded, map, clusterLayerId, unclusteredLayerId, sourceId, onClusterClick, onPointClick]);
+  }, [isLoaded, map, clusterLayerId, unclusteredLayerId, onPointClick]);
 
-  return null;
+  // The circles live in WebGL, so the keyboard list is read back from what the
+  // map has drawn, each time it settles (camera moved, data or style loaded).
+  const [rendered, setRendered] = useState<RenderedEntry[]>([]);
+  const listRef = useRef<HTMLDivElement>(null);
+  const focusedKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!isLoaded || !map) return;
+
+    const refresh = () => {
+      if (!map.getLayer(clusterLayerId)) return;
+      // Remember the focused entry: a zoom replaces the buttons under it.
+      const active = document.activeElement as HTMLElement | null;
+      focusedKeyRef.current = listRef.current?.contains(active)
+        ? (active?.dataset.key ?? null)
+        : null;
+      setRendered(
+        readRenderedEntries(
+          map.queryRenderedFeatures({ layers: [clusterLayerId, unclusteredLayerId] }),
+        ),
+      );
+    };
+
+    map.on("idle", refresh);
+    refresh();
+    return () => {
+      map.off("idle", refresh);
+    };
+  }, [isLoaded, map, clusterLayerId, unclusteredLayerId]);
+
+  // Focus never falls to the page when the focused feature is gone: it moves to
+  // the first entry now in view, or to the map itself.
+  useLayoutEffect(() => {
+    const key = focusedKeyRef.current;
+    focusedKeyRef.current = null;
+    // Only when focus actually fell to the page. Focus the user (or a click
+    // handler that opened a panel) moved somewhere else is left alone.
+    const active = document.activeElement;
+    if (!key || !map || (active && active !== document.body)) return;
+    const buttons = [...(listRef.current?.querySelectorAll("button") ?? [])];
+    const next = buttons.find((button) => button.dataset.key === key) ?? buttons[0];
+    (next ?? map.getCanvas()).focus();
+  }, [map, rendered]);
+
+  if (!map) return null;
+
+  const entries: MapKeyboardEntry[] = [];
+  let pointIndex = 0;
+  for (const { key, coordinates, feature, cluster } of rendered) {
+    if (cluster) {
+      entries.push({
+        key,
+        position: coordinates,
+        label:
+          clusterLabel?.({ ...cluster, coordinates }) ?? `Cluster of ${cluster.pointCount} points`,
+        onActivate: () => void activateCluster(cluster.clusterId, coordinates, cluster.pointCount),
+      });
+    } else if (onPointClick) {
+      const point = feature as unknown as GeoJSON.Feature<GeoJSON.Point, P>;
+      const index = pointIndex++;
+      entries.push({
+        key,
+        position: coordinates,
+        label:
+          pointLabel?.(point, index) ??
+          `Point ${feature.id ?? feature.properties?.id ?? index + 1}`,
+        onActivate: () => onPointClick(point, coordinates),
+      });
+    }
+  }
+
+  return (
+    <MapKeyboardList
+      entries={entries}
+      map={map}
+      ref={listRef}
+      slot="map-cluster-layer-keyboard-list"
+    />
+  );
 }

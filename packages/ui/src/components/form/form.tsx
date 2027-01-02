@@ -9,7 +9,7 @@ import {
   type ElementRef,
   type HTMLAttributes,
 } from "react";
-import { Slot } from "@radix-ui/react-slot";
+import { Slot } from "radix-ui/slot";
 import {
   Controller,
   FormProvider,

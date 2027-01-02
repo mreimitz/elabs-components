@@ -23,6 +23,7 @@ vi.mock("../chart-parent-size", () => {
 });
 
 import { ChartConfigProvider } from "../chart-config-context";
+import { ChartSelectionProvider } from "../chart-selection";
 import { SankeyChart, type SankeyData } from "./sankey-chart";
 import type { SankeyLinkDatum, SankeyNodeDatum } from "./sankey-context";
 import { SankeyLink } from "./sankey-link";
@@ -304,6 +305,32 @@ describe("SankeyChart mode='threads' — rendering", () => {
 
     const firstVisible = first.querySelectorAll("path")[0] as SVGPathElement;
     expect(firstVisible.getAttribute("opacity")).toBe("1");
+  });
+
+  it("names a pinned thread as selected, once, also when the selection selects it (RM-224)", () => {
+    const pinned = (ui: React.ReactElement) => {
+      const { container } = render(ui);
+      const target = container.querySelector(
+        '[data-slot="chart-datapoint-layer-target"]',
+      ) as HTMLElement;
+      const before = target.getAttribute("aria-label");
+      fireEvent.click(target);
+      return [before, target.getAttribute("aria-label")];
+    };
+    const chart = (
+      <SankeyChart data={threadsData} mode="threads">
+        <SankeyThreadLinks />
+        <SankeyNode />
+      </SankeyChart>
+    );
+    const name = "Src A › Hub › Dst X: 10";
+    expect(pinned(chart)).toEqual([name, `${name}, selected`]);
+    cleanup();
+    expect(
+      pinned(
+        <ChartSelectionProvider selectionStates={() => "selected"}>{chart}</ChartSelectionProvider>,
+      ),
+    ).toEqual([`${name}, selected`, `${name}, selected`]);
   });
 
   it("clicking the same thread again releases the pin (toggle)", () => {

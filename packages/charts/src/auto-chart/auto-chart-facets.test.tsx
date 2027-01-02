@@ -346,6 +346,7 @@ describe("ChartSpec.facet on a scatter", () => {
         {(panel) => (
           <ScatterChart
             accessibleLabel={panel.title}
+            copyValueOnActivate
             data={panel.data}
             xDataKey="price"
             xScale="linear"
@@ -372,6 +373,42 @@ describe("ChartSpec.facet on a scatter", () => {
     expect(point(root, "North", 0)).toBeTruthy();
     expect(point(root, "North", 0)).toBe(point(root, "South", 1));
     expect(point(root, "South", 0)).not.toBe(point(root, "South", 1));
+  });
+
+  it("gives every panel its own keyboard targets, each on its drawn point (RM-224)", () => {
+    const onDatapointClick = vi.fn();
+    const root = draw(<AutoChart onDatapointClick={onDatapointClick} spec={spec()} />);
+    const shift = (el: Element | null | undefined) =>
+      (/translate\(([^,]+),\s*([^)]+)\)/.exec(el?.getAttribute("transform") ?? "") ?? [])
+        .slice(1)
+        .map(Number);
+    for (const [panel, names] of [
+      ["North", ["10", "50"]],
+      ["South", ["50", "400"]],
+    ] as const) {
+      const box = panelOf(root, panel);
+      const targets = [
+        ...box.querySelectorAll<HTMLElement>('[data-slot="chart-datapoint-layer-target"]'),
+      ];
+      // Left to right, and only this panel's points.
+      expect(
+        targets.map((el) => /, (\d+):/.exec(el.getAttribute("aria-label") ?? "")?.[1]),
+      ).toEqual(names);
+      expect(targets.filter((el) => el.tabIndex === 0)).toHaveLength(1);
+      for (const el of targets) {
+        const index = el.dataset.targetId?.split(":").at(-1);
+        const mark = box.querySelector(`[data-slot="scatter-point"][data-index="${index}"]`);
+        const [x = NaN, y = NaN] = shift(mark?.querySelector("g[transform]"));
+        const [left = NaN, top = NaN] = shift(mark?.closest("svg")?.querySelector(":scope > g"));
+        const px = (name: "left" | "top" | "width" | "height") => Number.parseFloat(el.style[name]);
+        expect(px("left") + px("width") / 2).toBeCloseTo(left + x, 3);
+        expect(px("top") + px("height") / 2).toBeCloseTo(top + y, 3);
+      }
+    }
+    fireEvent.click(
+      panelOf(root, "South").querySelector('[data-slot="chart-datapoint-layer-target"]')!,
+    );
+    expect(onDatapointClick.mock.calls[0]?.[0].datum).toMatchObject({ region: "South", price: 50 });
   });
 
   it.each(["x", "y"] as const)("lets each panel fit its own %s, colour and size kept", (axis) => {

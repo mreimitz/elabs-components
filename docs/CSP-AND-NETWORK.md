@@ -116,8 +116,8 @@ from this repo's `patches/` (they are attached to the release):
 ```json
 "pnpm": {
   "patchedDependencies": {
-    "@radix-ui/react-scroll-area@1.2.10": "patches/@radix-ui__react-scroll-area@1.2.10.patch",
-    "@radix-ui/react-select@2.2.6": "patches/@radix-ui__react-select@2.2.6.patch"
+    "@radix-ui/react-scroll-area@1.4.7": "patches/@radix-ui__react-scroll-area@1.4.7.patch",
+    "@radix-ui/react-select@2.5.3": "patches/@radix-ui__react-select@2.5.3.patch"
   }
 }
 ```

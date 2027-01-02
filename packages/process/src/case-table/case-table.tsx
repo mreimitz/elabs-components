@@ -138,6 +138,9 @@ export const CaseTable = forwardRef<HTMLDivElement, CaseTableProps>(function Cas
         emptyMessage={emptyMessage ?? t("process.caseTable.empty")}
         onRowClick={onCaseOpen ? (row) => onCaseOpen(row.original.caseId) : undefined}
         caption={t("process.caseTable.tableLabel")}
+        // Explicit: a long case list keeps its full-height layout, and the
+        // table's development hint about large unvirtualized tables stays quiet.
+        enableRowVirtualization={false}
       />
     </div>
   );

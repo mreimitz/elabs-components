@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T15:40:42.297Z",
+  "generatedAt": "2027-01-02T15:14:34.982Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -5301,36 +5301,6 @@
           "module": "packages/ai/src/prompt-input.tsx"
         },
         {
-          "name": "Question",
-          "kind": "value",
-          "module": "packages/ai/src/question.tsx"
-        },
-        {
-          "name": "QuestionOption",
-          "kind": "value",
-          "module": "packages/ai/src/question.tsx"
-        },
-        {
-          "name": "QuestionOptions",
-          "kind": "value",
-          "module": "packages/ai/src/question.tsx"
-        },
-        {
-          "name": "QuestionOther",
-          "kind": "value",
-          "module": "packages/ai/src/question.tsx"
-        },
-        {
-          "name": "QuestionPrompt",
-          "kind": "value",
-          "module": "packages/ai/src/question.tsx"
-        },
-        {
-          "name": "QuestionSubmit",
-          "kind": "value",
-          "module": "packages/ai/src/question.tsx"
-        },
-        {
           "name": "Queue",
           "kind": "value",
           "module": "packages/ai/src/queue.tsx"
@@ -7780,38 +7750,6 @@
         {
           "name": "PromptInputToolsProps",
           "module": "packages/ai/src/prompt-input.tsx"
-        },
-        {
-          "name": "QuestionAnswerValue",
-          "module": "packages/ai/src/question.tsx"
-        },
-        {
-          "name": "QuestionMode",
-          "module": "packages/ai/src/question.tsx"
-        },
-        {
-          "name": "QuestionOptionProps",
-          "module": "packages/ai/src/question.tsx"
-        },
-        {
-          "name": "QuestionOptionsProps",
-          "module": "packages/ai/src/question.tsx"
-        },
-        {
-          "name": "QuestionOtherProps",
-          "module": "packages/ai/src/question.tsx"
-        },
-        {
-          "name": "QuestionPromptProps",
-          "module": "packages/ai/src/question.tsx"
-        },
-        {
-          "name": "QuestionProps",
-          "module": "packages/ai/src/question.tsx"
-        },
-        {
-          "name": "QuestionSubmitProps",
-          "module": "packages/ai/src/question.tsx"
         },
         {
           "name": "QueueItemActionProps",
@@ -10771,12 +10709,6 @@
               "optional": true,
               "type": "boolean",
               "description": "The assistant response is still arriving (loading-states.md `isStreaming`). `role=\"log\"` otherwise announces every incoming token to assistive tech as it streams in — deafening. While `true`, `aria-live` is suppressed (`\"off\"`) and `aria-busy` is set; once streaming ends, `aria-live` returns to `\"polite\"` so the settled content is what actually gets announced. @default false"
-            },
-            {
-              "name": "defaultScrollTop",
-              "optional": true,
-              "type": "number",
-              "description": "Restores a saved thread: the transcript opens at this scroll offset (px) instead of at the bottom. Read once, on mount; remount (`key={threadId}`) to restore another thread. It is applied once, the first time the transcript has content, so render the turns then (not a placeholder). Save the offset from `contextRef.current.scrollRef.current.scrollTop`."
             }
           ]
         },
@@ -13163,116 +13095,6 @@
         "PromptInputTools": {
           "extends": [
             "HTMLAttributes<HTMLDivElement>"
-          ],
-          "props": []
-        },
-        "Question": {
-          "extends": [
-            "Omit<ComponentProps<\"div\">, \"onSubmit\">"
-          ],
-          "props": [
-            {
-              "name": "mode",
-              "optional": true,
-              "type": "QuestionMode",
-              "description": "One choice or several. @default \"single\""
-            },
-            {
-              "name": "answer",
-              "optional": true,
-              "type": "QuestionAnswerValue | null",
-              "description": "Controlled answer: `null` while open, the value once answered. Omit it and the card marks itself answered on submit."
-            },
-            {
-              "name": "defaultAnswer",
-              "optional": true,
-              "type": "QuestionAnswerValue",
-              "description": "Uncontrolled starting answer, for a question restored from history."
-            },
-            {
-              "name": "onAnswer",
-              "optional": true,
-              "type": "(answer: QuestionAnswerValue) => void",
-              "description": "The user submitted an answer."
-            },
-            {
-              "name": "disabled",
-              "optional": true,
-              "type": "boolean",
-              "description": "The question can be read but not answered (e.g. the run was stopped)."
-            },
-            {
-              "name": "answeredLabel",
-              "optional": true,
-              "type": "ReactNode",
-              "description": "Text of the status badge on an answered card. Defaults to the badge's own label."
-            }
-          ]
-        },
-        "QuestionOption": {
-          "extends": [
-            "ChoiceProps"
-          ],
-          "props": [
-            {
-              "name": "value",
-              "optional": false,
-              "type": "string",
-              "from": "ChoiceProps"
-            },
-            {
-              "name": "label",
-              "optional": false,
-              "type": "ReactNode",
-              "from": "ChoiceProps"
-            },
-            {
-              "name": "description",
-              "optional": true,
-              "type": "ReactNode",
-              "from": "ChoiceProps"
-            }
-          ]
-        },
-        "QuestionOptions": {
-          "extends": [
-            "Omit<ComponentProps<\"div\">, \"dir\" | \"defaultValue\" | \"onChange\">"
-          ],
-          "props": []
-        },
-        "QuestionOther": {
-          "extends": [
-            "Omit<ComponentProps<\"div\">, \"children\">"
-          ],
-          "props": [
-            {
-              "name": "label",
-              "optional": false,
-              "type": "string",
-              "description": "Names the free-text choice and its text field."
-            },
-            {
-              "name": "description",
-              "optional": true,
-              "type": "ReactNode"
-            },
-            {
-              "name": "placeholder",
-              "optional": true,
-              "type": "string",
-              "description": "Hint inside the text field."
-            }
-          ]
-        },
-        "QuestionPrompt": {
-          "extends": [
-            "ComponentProps<\"p\">"
-          ],
-          "props": []
-        },
-        "QuestionSubmit": {
-          "extends": [
-            "ComponentProps<typeof Button>"
           ],
           "props": []
         },
@@ -16952,7 +16774,6 @@
         "PromptInputEffort": "ai-composer-promptinputeffort--docs",
         "PromptInputMode": "ai-composer-promptinputmode--docs",
         "PromptInputSlash": "ai-composer-promptinputslash--docs",
-        "Question": "ai-question--docs",
         "RichText": "ai-rich-text--docs",
         "SelectionToolbar": "ai-selectiontoolbar--docs",
         "SessionHeader": "ai-sessionheader--docs",
@@ -24032,7 +23853,7 @@
               "name": "onDatapointClick",
               "optional": true,
               "type": "ChartDatapointClickHandler",
-              "description": "Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar, dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar, parallel, network, tree). A tree's `datum.data` is the row from the spec. Absent on scatter/radar/candlestick/sankey — those containers don't accept it yet. Unset by default, so the default render stays byte-identical (#349's own rule: \"with it unset the chart renders exactly as before\"). `point.category` is the value `selectionStates` is asked for: the mark's `spec.fields.category` when that is set, else its `x`."
+              "description": "Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar, dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar, parallel, network, tree, scatter). A tree's `datum.data` is the row from the spec. Absent on radar/candlestick/sankey — those containers don't accept it yet. Unset by default, so the default render stays byte-identical (#349's own rule: \"with it unset the chart renders exactly as before\"). `point.category` is the value `selectionStates` is asked for: the mark's `spec.fields.category` when that is set, else its `x`."
             },
             {
               "name": "onSelectionIntent",
@@ -35156,6 +34977,7 @@
         "ScatterChart": {
           "extends": [
             "ChartEditingProps",
+            "ChartInteractionProps",
             "ChartSelectionProps",
             "ChartSelectionGestureProps",
             "FrameSizeGroupProps",
@@ -35168,7 +34990,15 @@
               "name": "onPartSelect",
               "optional": true,
               "type": "ChartPartSelectHandler",
-              "description": "Reports which part was selected: an axis, a legend entry or an annotation with an `id`. A click on a point reports no series: this chart has no per-point targets, so a series is reachable through its legend entry only."
+              "description": "Reports which part was selected: an axis, a legend entry or an annotation with an `id`. A click on a point reports no series: it is a datapoint click (`onDatapointClick`). A series is reachable through its legend entry."
+            },
+            {
+              "name": "maxInteractiveDatapoints",
+              "optional": true,
+              "type": "number",
+              "description": "Most points that still get a keyboard target each. Default 500. Above it this chart mounts no keyboard targets at all: a click still activates a point, but offer the values another way too, such as `ChartFrame`'s table.",
+              "kind": "number",
+              "group": "interaction"
             },
             {
               "name": "data",
@@ -35328,6 +35158,29 @@
               "type": "AnnotationChangeHandler",
               "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
               "from": "ChartEditingProps"
+            },
+            {
+              "name": "onDatapointClick",
+              "optional": true,
+              "type": "ChartDatapointClickHandler<Record<string, unknown>>",
+              "description": "Fires when a datapoint is activated by pointer OR keyboard. Setting it is what enables the interaction layer — with it unset the chart renders exactly as before, with no extra DOM and no new focusables.",
+              "from": "ChartInteractionProps"
+            },
+            {
+              "name": "copyValueOnActivate",
+              "optional": true,
+              "type": "boolean",
+              "description": "Put the datapoint's EXACT value on the clipboard when it is activated — the recovery path for compact axis labels and tooltips, reachable by mouse AND keyboard because activation rides `ChartDatapointLayer`'s real buttons. Default `false` on a raw chart container: turning it on mounts the interaction layer, and the documented guarantee is that a chart with no interaction props renders byte-identical DOM. `AutoChart` — the spec-driven surface, where the caller never sees the axis config — turns it on by default. A consumer-supplied `onDatapointClick` always wins; the two never both run.",
+              "from": "ChartInteractionProps",
+              "kind": "boolean",
+              "group": "interaction"
+            },
+            {
+              "name": "datapointLabel",
+              "optional": true,
+              "type": "ChartDatapointLabel<Record<string, unknown>>",
+              "description": "Override the accessible name of each keyboard target.",
+              "from": "ChartInteractionProps"
             },
             {
               "name": "selectionStates",
@@ -40215,8 +40068,8 @@
             {
               "name": "enableRowVirtualization",
               "optional": true,
-              "type": "boolean",
-              "description": "Opt-in to row virtualization (for very large lists). Mutually exclusive with enablePagination in practice — if both are set, virtualization wins: every row stays reachable by scrolling and no pager renders.",
+              "type": "boolean | \"auto\"",
+              "description": "Row virtualization: only the rows near the scroll position are in the DOM, in a scroll box of `maxBodyHeight` with a sticky header. Off by default; `true` for a list known to be large. `\"auto\"` switches it on once `data` has more than 500 rows, unless the table pages (`enablePagination` / `manualPagination`), reorders rows, renders row detail or loads more on scroll. The browser's find and print see only the rows in the DOM. Mutually exclusive with `enablePagination` in practice — if both are set, virtualization wins: every row stays reachable by scrolling and no pager renders. @default false",
               "from": "DataTableProps"
             },
             {
@@ -40807,8 +40660,8 @@
             {
               "name": "enableRowVirtualization",
               "optional": true,
-              "type": "boolean",
-              "description": "Opt-in to row virtualization (for very large lists). Mutually exclusive with enablePagination in practice — if both are set, virtualization wins: every row stays reachable by scrolling and no pager renders."
+              "type": "boolean | \"auto\"",
+              "description": "Row virtualization: only the rows near the scroll position are in the DOM, in a scroll box of `maxBodyHeight` with a sticky header. Off by default; `true` for a list known to be large. `\"auto\"` switches it on once `data` has more than 500 rows, unless the table pages (`enablePagination` / `manualPagination`), reorders rows, renders row detail or loads more on scroll. The browser's find and print see only the rows in the DOM. Mutually exclusive with `enablePagination` in practice — if both are set, virtualization wins: every row stays reachable by scrolling and no pager renders. @default false"
             },
             {
               "name": "estimateRowHeight",
@@ -45721,6 +45574,18 @@
               "optional": true,
               "type": "(clusterId: number, coordinates: [number, number], pointCount: number) => void",
               "description": "Callback when a cluster is clicked. If not provided, zooms into the cluster."
+            },
+            {
+              "name": "clusterLabel",
+              "optional": true,
+              "type": "(cluster: { clusterId: number; pointCount: number; coordinates: [number, number]; }) => string",
+              "description": "The name of a cluster in the keyboard list — one button per cluster in view, shown on the cluster while it has focus. Pass it to localize. Defaults to \"Cluster of {pointCount} points\"."
+            },
+            {
+              "name": "pointLabel",
+              "optional": true,
+              "type": "(feature: GeoJSON.Feature<GeoJSON.Point, P>, index: number) => string",
+              "description": "The name of an unclustered point in the keyboard list (rendered only with `onPointClick`). Pass it to name the place and to localize. Defaults to \"Point {id}\", from the feature's id, `properties.id` or list position."
             }
           ]
         },
@@ -45731,7 +45596,7 @@
               "name": "position",
               "optional": true,
               "type": "\"top-left\" | \"top-right\" | \"bottom-left\" | \"bottom-right\"",
-              "description": "Position of the controls on the map (default: \"bottom-right\")."
+              "description": "Position of the controls on the map (default: \"bottom-right\"). \"left\" and \"right\" mean the inline start and end: they swap in right-to-left."
             },
             {
               "name": "showZoom",
@@ -46040,7 +45905,7 @@
               "name": "onClick",
               "optional": true,
               "type": "(e: MouseEvent) => void",
-              "description": "Callback when the marker is clicked."
+              "description": "Callback when the marker is clicked. A marker with `onClick` is a real `<button>`: Tab reaches it, Enter/Space click it. Its name is `aria-label`, else the text inside it — so give an icon-only marker an `aria-label`, and put no other interactive element inside it."
             },
             {
               "name": "onMouseEnter",
@@ -46557,6 +46422,12 @@
               "optional": true,
               "type": "() => void",
               "description": "Callback when the mouse leaves the route line."
+            },
+            {
+              "name": "label",
+              "optional": true,
+              "type": "string",
+              "description": "The route's name in the keyboard list. A route with `onClick` or `onMouseEnter` gets a button there: focus fires `onMouseEnter`, blur `onMouseLeave`, Enter/Space `onClick` (WCAG 2.1.1). Say which route it is, and localize here. Defaults to `id`, then \"Route\"."
             },
             {
               "name": "interactive",
@@ -50914,6 +50785,12 @@
               "name": "output",
               "optional": false,
               "type": "string"
+            },
+            {
+              "name": "scrollback",
+              "optional": true,
+              "type": "number",
+              "description": "How many of the newest lines stay rendered; older ones leave the DOM, as in a terminal's own scrollback, and one line says how many. The copy button still copies the whole `output`. Pass `Infinity` to keep every line. @default 10000"
             },
             {
               "name": "isStreaming",

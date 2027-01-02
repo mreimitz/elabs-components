@@ -7,7 +7,7 @@ import {
   type HTMLAttributes,
   type ReactNode,
 } from "react";
-import * as AvatarPrimitive from "@radix-ui/react-avatar";
+import * as AvatarPrimitive from "radix-ui/avatar";
 import { cn } from "../../lib/cn";
 import { initialsOf } from "../../lib/initials";
 

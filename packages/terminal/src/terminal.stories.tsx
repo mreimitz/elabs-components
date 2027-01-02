@@ -71,3 +71,26 @@ export const Streaming: Story = {
     await expect(cursor).not.toBeNull();
   },
 };
+
+const LONG_LOG = Array.from(
+  { length: 400 },
+  (_, i) =>
+    `\x1b[2m${String(i + 1).padStart(3, "0")}\x1b[0m ` +
+    (i % 40 === 39 ? "\x1b[33mwarn\x1b[0m retrying upload" : "\x1b[32m✓\x1b[0m chunk uploaded"),
+).join("\n");
+
+/**
+ * `scrollback` caps how many of the newest lines stay rendered (10,000 by
+ * default). One line says how many older ones are gone; the copy button still copies them all.
+ */
+export const Scrollback: Story = {
+  args: { output: LONG_LOG, scrollback: 12 },
+  play: async ({ canvasElement }) => {
+    const text = canvasElement.querySelector("pre")?.textContent ?? "";
+    await expect(text.split("\n")).toHaveLength(12);
+    await expect(text.startsWith("389 ")).toBe(true);
+    await expect(
+      within(canvasElement).getByText("… 388 earlier lines not shown. Copy has all of them."),
+    ).toBeVisible();
+  },
+};

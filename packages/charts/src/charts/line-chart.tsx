@@ -74,7 +74,7 @@ import {
 import { CHART_TOUCH_ACTION } from "./gestures/touch-action";
 import type { ResolvedProps } from "@elabs-ai/components-ui/definition";
 import { LINE_CHART } from "../definitions/line-chart.definition";
-import { DEFAULT_CARTESIAN_MARGIN, resolveChartMargin } from "./chart-margin";
+import { resolveCartesianMargin } from "./chart-margin";
 import type { ChartStateGroupProps } from "./props/chart-state";
 import type { FrameSizeGroupProps } from "./props/frame-size";
 import type { LegendGroupProps } from "./props/legend";
@@ -580,7 +580,7 @@ const LineChartPlot = forwardRef<HTMLDivElement, LineChartPlotProps>(function Li
 
   const mergedRef = useMemo(() => mergeRefs(containerRef, ref), [ref]);
 
-  const margin = resolveChartMargin(marginProp, DEFAULT_CARTESIAN_MARGIN);
+  const margin = resolveCartesianMargin(marginProp);
   // Labels — RM-110: the auto summary stands in for a missing accessibleDescription.
   const description = useChartAutoSummary("line", {
     accessibleLabel,

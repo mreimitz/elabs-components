@@ -92,6 +92,13 @@ export interface ChartDatapointTarget extends Omit<ChartDatapoint, "source"> {
    * shows the hover of this x and not of the box's centre.
    */
   pointX?: number;
+  /**
+   * Position within the arrow-key row, where that is not the datapoint's `index`: a
+   * scatter's rows can be in any order, its keys still move left to right.
+   */
+  order?: number;
+  /** The value in words, for a target whose value is no number: spoken and copied as it is. */
+  text?: string;
 }
 
 /**
@@ -171,7 +178,9 @@ function createTargetStore(): TargetStore {
     }
     // Row-major: series first, then position within the series. The roving
     // arrow-key model reads straight off this ordering.
-    next.sort((a, b) => a.seriesIndex - b.seriesIndex || a.index - b.index);
+    next.sort(
+      (a, b) => a.seriesIndex - b.seriesIndex || (a.order ?? a.index) - (b.order ?? b.index),
+    );
     snapshot = next;
     for (const listener of listeners) {
       listener();
@@ -253,7 +262,7 @@ export function defaultDatapointLabel(
   const rawSeries = (point.seriesLabel ?? point.seriesKey ?? "").trim();
   const series = rawSeries === category ? "" : rawSeries;
   const hasValue = typeof point.value === "number" && Number.isFinite(point.value);
-  if (!hasValue) {
+  if (!hasValue && valueText === undefined) {
     return series
       ? t("charts.datapoint.labelNoValue", { series, category })
       : t("charts.datapoint.labelNoSeriesNoValue", { category });
@@ -377,6 +386,8 @@ export function ChartDatapointProvider({
           id: _id,
           rect: _rect,
           pointX: _pointX,
+          order: _order,
+          text,
           seriesIndex: _seriesIndex,
           ...point
         } = target;
@@ -411,6 +422,8 @@ export function ChartDatapointProvider({
         }
         if (copyOnActivateRef.current && typeof point.value === "number") {
           void copy(exactValueString(point.value));
+        } else if (copyOnActivateRef.current && text) {
+          void copy(text);
         }
       },
       labelFor: (target, valueText) => {
@@ -418,6 +431,8 @@ export function ChartDatapointProvider({
           id: _id,
           rect: _rect,
           pointX: _pointX,
+          order: _order,
+          text,
           seriesIndex: _seriesIndex,
           ...point
         } = target;
@@ -426,7 +441,8 @@ export function ChartDatapointProvider({
         // nameless button is the one outcome the shared default exists to rule
         // out, so a blank override falls through to it.
         const customName = custom ? custom(point).trim() : "";
-        const name = customName || defaultDatapointLabel(point, t, locale, dateOptions, valueText);
+        const name =
+          customName || defaultDatapointLabel(point, t, locale, dateOptions, valueText ?? text);
         // Selection input (RM-073): a resolved `selected`/`excluded` state joins
         // the name, so it is announced, not only painted.
         const state = resolveMarkState(selection, point);

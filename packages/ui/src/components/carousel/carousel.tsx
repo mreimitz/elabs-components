@@ -12,7 +12,7 @@ import {
   type HTMLAttributes,
   type KeyboardEvent,
 } from "react";
-import { useDirection } from "@radix-ui/react-direction";
+import { useDirection } from "radix-ui/direction";
 import useEmblaCarousel, { type UseEmblaCarouselType } from "embla-carousel-react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { cn } from "../../lib/cn";
