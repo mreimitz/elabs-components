@@ -1694,7 +1694,13 @@ export const RegionOverlays: Story = {
 
     const regionCard = await canvas.findByTestId("region-card");
     const region = canvas.getByTestId("region");
-    await expect(background(regionCard)).not.toBe(background(canvas.getByTestId("page-card")));
+    // The region's theme is written in an effect and the card's colour transitions to it, so
+    // wait until the card shows the region's own colour before comparing anything with it.
+    await waitFor(() => {
+      expect(region).toHaveAttribute("data-theme");
+      expect(background(regionCard)).not.toBe(background(canvas.getByTestId("page-card")));
+      expect(regionCard.getAnimations()).toHaveLength(0);
+    });
 
     await userEvent.click(canvas.getByRole("button", { name: "Filter" }));
     const popover = await body.findByRole("dialog", { name: "Filter" });
