@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { CustomerStory } from "@/components/customer-story-01/customer-story";
 
 /**
@@ -47,6 +47,7 @@ export const OpensAScreen: Story = {
     await userEvent.keyboard("{ArrowRight}");
     await expect(await screen.findByRole("dialog", { name: "Screen 3 of 5" })).toBeVisible();
     await userEvent.keyboard("{Escape}");
-    await expect(screen.queryByRole("dialog")).toBeNull();
+    // One Escape has to do it: a swallowed key still fails here, a slow redraw does not.
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   },
 };
