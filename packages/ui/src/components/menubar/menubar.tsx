@@ -6,7 +6,7 @@ import {
   type ElementRef,
   type HTMLAttributes,
 } from "react";
-import * as MenubarPrimitive from "@radix-ui/react-menubar";
+import * as MenubarPrimitive from "radix-ui/menubar";
 import { Check, ChevronRight, Circle } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { useThemeScopeProps } from "../../lib/use-theme-scope-props";
@@ -19,7 +19,7 @@ export {
   Portal as MenubarPortal,
   Sub as MenubarSub,
   RadioGroup as MenubarRadioGroup,
-} from "@radix-ui/react-menubar";
+} from "radix-ui/menubar";
 
 export const Menubar = forwardRef<
   ElementRef<typeof MenubarPrimitive.Root>,

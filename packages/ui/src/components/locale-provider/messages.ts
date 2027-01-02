@@ -1391,6 +1391,7 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   "editor.markdownToolbar.directiveMetric": "Metric",
   "editor.markdownToolbar.directiveTimeline": "Timeline",
   // MarkdownWorkspace's focus-writing toggle.
+  "editor.markdownWorkspace.mode": "Editor mode",
   "editor.markdownWorkspace.focusWriting": "Focus writing",
   "editor.markdownWorkspace.focus": "Focus",
   "editor.markdownWorkspace.focusWritingHint": "Typewriter scrolling · inactive paragraphs dim",

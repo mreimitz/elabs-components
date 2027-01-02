@@ -22,7 +22,7 @@
  * with ordinary flex utilities and `ToolbarSeparator` between them.
  */
 
-import * as ToolbarPrimitive from "@radix-ui/react-toolbar";
+import * as ToolbarPrimitive from "radix-ui/toolbar";
 import { cva, type VariantProps } from "class-variance-authority";
 import { forwardRef, type ComponentPropsWithoutRef, type ElementRef } from "react";
 
@@ -145,6 +145,9 @@ export const ToolbarToggleGroup = forwardRef<
       ref={ref}
       data-slot="toolbar-toggle-group"
       className={cn("flex items-center gap-1", className)}
+      // radix-ui 1.10 gives a multiple toggle group role="toolbar". Inside a
+      // Toolbar that would nest a second toolbar, so it stays a plain group.
+      {...(props.type === "multiple" ? { role: "group" } : {})}
       {...props}
     />
   );

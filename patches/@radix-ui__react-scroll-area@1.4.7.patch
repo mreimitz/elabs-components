@@ -1,0 +1,28 @@
+diff --git a/dist/index.js b/dist/index.js
+index a6b29e516a3d112e97be9e91a6a5476aee8eb342..2d54cbac652aa2f5756c3e87257abce26ee20bea 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -229,9 +229,6 @@ var ScrollAreaViewportStyle = /* @__PURE__ */ React2.memo(
+     return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+       "style",
+       {
+-        dangerouslySetInnerHTML: {
+-          __html: `[data-radix-scroll-area-viewport]{scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;}[data-radix-scroll-area-viewport]::-webkit-scrollbar{display:none}`
+-        },
+         nonce
+       }
+     );
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 82e58d4cb35c43d8eb584f56ae65c4427edb4967..3831db02ecc2ef07a3006bffbfe33861ef2d3623 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -183,9 +183,6 @@ var ScrollAreaViewportStyle = /* @__PURE__ */ React2.memo(
+     return /* @__PURE__ */ jsx(
+       "style",
+       {
+-        dangerouslySetInnerHTML: {
+-          __html: `[data-radix-scroll-area-viewport]{scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;}[data-radix-scroll-area-viewport]::-webkit-scrollbar{display:none}`
+-        },
+         nonce
+       }
+     );

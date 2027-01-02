@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { createPortal } from "react-dom";
-import { useDirection } from "@radix-ui/react-direction";
+import { useDirection } from "radix-ui/direction";
 import { LocaleProvider, useLocale } from "./locale-provider";
 
 // ---------------------------------------------------------------------------

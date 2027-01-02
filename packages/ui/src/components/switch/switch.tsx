@@ -1,5 +1,5 @@
 import { forwardRef, type ComponentPropsWithoutRef, type ElementRef } from "react";
-import * as SwitchPrimitive from "@radix-ui/react-switch";
+import * as SwitchPrimitive from "radix-ui/switch";
 import { cn } from "../../lib/cn";
 
 export const Switch = forwardRef<

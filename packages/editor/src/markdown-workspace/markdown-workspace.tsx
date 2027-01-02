@@ -707,6 +707,7 @@ export const MarkdownWorkspace = forwardRef<MarkdownWorkspaceHandle, MarkdownWor
           variant="segmented"
           size="sm"
           className="rounded-md p-0.5"
+          aria-label={t("editor.markdownWorkspace.mode")}
         >
           {MODES.map(({ value: m, label, icon: Icon }) => (
             <Tooltip key={m}>

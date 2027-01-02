@@ -8,7 +8,7 @@
  * primitives (or a `text-<role>` utility) — never a raw size utility (sm/xl/…).
  */
 import { forwardRef, type HTMLAttributes } from "react";
-import { Slot } from "@radix-ui/react-slot";
+import { Slot } from "radix-ui/slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../../lib/cn";
 

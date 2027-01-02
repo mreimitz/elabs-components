@@ -12,7 +12,7 @@ const families: ThemeFamilySwitchFamily[] = [
 describe("ThemeFamilySwitch", () => {
   it("names every chip by its family and marks the active one", () => {
     render(<ThemeFamilySwitch families={families} value="ocean" onChange={() => {}} />);
-    expect(screen.getByRole("group", { name: "Theme family" })).toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "Theme family" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Ocean" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("radio", { name: "Qlik" })).toHaveAttribute("aria-checked", "false");
   });
@@ -53,7 +53,7 @@ describe("ThemeFamilySwitch", () => {
     const { rerender } = render(
       <ThemeFamilySwitch families={families} value="default" onChange={() => {}} mode="light" />,
     );
-    expect(screen.queryByRole("group", { name: "Colour mode" })).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "Colour mode" })).toBeNull();
     rerender(
       <ThemeFamilySwitch
         families={families}

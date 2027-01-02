@@ -1,7 +1,7 @@
 import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { DirectionProvider } from "@radix-ui/react-direction";
+import { DirectionProvider } from "radix-ui/direction";
 import {
   Carousel,
   CarouselContent,
