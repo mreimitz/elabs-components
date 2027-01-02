@@ -1,22 +1,32 @@
 /** The changes of one release: the first few, then the rest behind one fold. */
 import { releasesCopy as copy } from "../../content/copy";
-import { componentHref, type ReleaseNote } from "../../lib/releases";
+import { componentHref, type ReleaseNote } from "../../lib/release-links";
 import { NoteRows, type NoteRowData } from "./note-rows";
 
-const toRow = ({ id, kind, lead, detail, components }: ReleaseNote): NoteRowData => ({
+const toRow = (
+  { id, kind, lead, detail, components }: ReleaseNote,
+  docsBase?: string,
+): NoteRowData => ({
   id,
   kind,
   lead,
   detail,
   links: components.flatMap((component) => {
-    const href = componentHref(component);
+    const href = componentHref(component, docsBase);
     return href ? [{ name: component.name, href }] : [];
   }),
 });
 
-export function NoteList({ notes, first }: { notes: ReleaseNote[]; first: number }) {
+interface NoteListProps {
+  notes: ReleaseNote[];
+  first: number;
+  /** Storybook only: see `componentHref`. */
+  docsBase?: string;
+}
+
+export function NoteList({ notes, first, docsBase }: NoteListProps) {
   if (notes.length === 0) return null;
-  const rows = notes.map(toRow);
+  const rows = notes.map((note) => toRow(note, docsBase));
   // Never a fold for a single row.
   const shown = rows.length <= first + 1 ? rows.length : first;
   const rest = rows.slice(shown);

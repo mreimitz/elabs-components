@@ -1541,6 +1541,9 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                           },
                         ],
                       },
+                      id: {
+                        type: "text",
+                      },
                     },
                     requiredProperties: ["kind", "x", "y", "text"],
                   },
@@ -1589,6 +1592,9 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                           },
                         },
                         requiredProperties: ["id", "value"],
+                      },
+                      id: {
+                        type: "text",
                       },
                       x1: {
                         type: "any",
@@ -1660,6 +1666,9 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                           },
                         },
                         requiredProperties: ["id", "value"],
+                      },
+                      id: {
+                        type: "text",
                       },
                       y1: {
                         type: "any",
@@ -1733,6 +1742,9 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                         },
                         requiredProperties: ["id", "value"],
                       },
+                      id: {
+                        type: "text",
+                      },
                       x: {
                         type: "any",
                         anyOf: [
@@ -1794,6 +1806,9 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                         },
                         requiredProperties: ["id", "value"],
                       },
+                      id: {
+                        type: "text",
+                      },
                       y: {
                         type: "any",
                         anyOf: [
@@ -1824,6 +1839,9 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                       color: {
                         type: "string",
                         pattern: "^(muted|series:.+)$",
+                      },
+                      id: {
+                        type: "text",
                       },
                     },
                     requiredProperties: ["kind", "category", "text"],
@@ -2315,6 +2333,93 @@ export const SITE_SAFE_PROFILE: A2uiProfile = {
                   type: "array",
                   items: {
                     type: "text",
+                  },
+                },
+              },
+            },
+            view: {
+              type: "object",
+              properties: {
+                window: {
+                  type: "object",
+                  anyOf: [
+                    {
+                      type: "object",
+                      properties: {
+                        kind: {
+                          type: "string",
+                          enum: ["time"],
+                        },
+                        from: {
+                          type: "text",
+                        },
+                        to: {
+                          type: "text",
+                        },
+                      },
+                      requiredProperties: ["kind", "from", "to"],
+                    },
+                    {
+                      type: "object",
+                      properties: {
+                        kind: {
+                          type: "string",
+                          enum: ["index"],
+                        },
+                        start: {
+                          type: "number",
+                        },
+                        end: {
+                          type: "number",
+                        },
+                      },
+                      requiredProperties: ["kind", "start", "end"],
+                    },
+                  ],
+                },
+                highlight: {
+                  type: "object",
+                  properties: {
+                    series: {
+                      type: "array",
+                      items: {
+                        type: "text",
+                      },
+                    },
+                    categories: {
+                      type: "array",
+                      items: {
+                        type: "any",
+                        anyOf: [
+                          {
+                            type: "text",
+                          },
+                          {
+                            type: "number",
+                          },
+                        ],
+                      },
+                    },
+                    rows: {
+                      type: "array",
+                      items: {
+                        type: "any",
+                        anyOf: [
+                          {
+                            type: "text",
+                          },
+                          {
+                            type: "number",
+                          },
+                        ],
+                      },
+                    },
+                    panels: {
+                      type: "array",
+                      items: {
+                        type: "text",
+                      },
+                    },
                   },
                 },
               },

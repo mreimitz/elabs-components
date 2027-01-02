@@ -14,7 +14,7 @@
  * `stackGap` out of a segment's pixel span, shared by `Bar` and `SeriesBar`.
  *
  * `BarChart` and `ComposedChart` share the rest of their stacking here too
- * (RM-182, review F14): the cumulative offsets (`cumulativeStackOffsets`) and
+ * (RM-182, review F14): the sign-split layout (`computeBarStackLayout`) and
  * the percent stack's axis rewrite (`applyPercentStackAxes`, the one helper
  * that touches React elements: it clones the chart's `YAxis` children).
  */
@@ -246,6 +246,19 @@ export function computeBarStackLayout({
   return { mode, extents, totals, min, max };
 }
 
+/**
+ * Where each part of a laid-out stack STARTS, per row index: its end nearest
+ * zero. The part runs from there by its own value, up or down, so the start plus
+ * the value is its outer end whatever the sign (`ComposedChart`'s `SeriesBar`).
+ */
+export function stackStartOffsets(extents: BarStackExtents): Map<number, Map<string, number>> {
+  const offsets = new Map<number, Map<string, number>>();
+  for (const [index, row] of extents) {
+    offsets.set(index, new Map(Array.from(row, ([key, [lo, hi]]) => [key, lo < 0 ? hi : lo])));
+  }
+  return offsets;
+}
+
 /** A stack's two outer ends in value space: the lowest and highest edge of any of its segments. */
 export interface BarStackBounds {
   min: number;
@@ -267,8 +280,8 @@ export function stackBounds(segments: Iterable<readonly [number, number]>): BarS
 }
 
 /**
- * The segments of one row of a CUMULATIVE stack, `ComposedChart`'s plain
- * `stacked` path that adds each series onto a running total: every numeric value in `keys` runs
+ * The segments of one row of a stack given as start offsets, `ComposedChart`'s
+ * plain `stacked` path (`stackStartOffsets`): every numeric value in `keys` runs
  * from its `offsets` entry to that entry plus the value.
  */
 export function cumulativeStackSegments(
@@ -291,8 +304,8 @@ export function cumulativeStackSegments(
 /**
  * The offsets of a CUMULATIVE stack, per row index: where each series in `keys`
  * starts, which is the running total of the numeric values declared before it
- * (a non-numeric value adds nothing). A missing row gets no entry. One copy for
- * `BarChart` and `ComposedChart` (RM-182, review F14).
+ * (a non-numeric value adds nothing). A missing row gets no entry. A signed
+ * running total, published for custom marks: no bar is drawn from it.
  */
 export function cumulativeStackOffsets(
   data: readonly (Record<string, unknown> | null | undefined)[],

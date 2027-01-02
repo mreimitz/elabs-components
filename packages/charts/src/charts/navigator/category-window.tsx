@@ -36,13 +36,16 @@ import {
 import { useControllableState } from "@elabs-ai/components-ui";
 import { resolveResponsive, useChartBreakpoint } from "../chart-breakpoint";
 import { useChartInteractionPolicy } from "../chart-config-context";
+import { useStaticChartPreview } from "../static-chart-preview-context";
 import { ChartNavigator, navigatorThickness } from "./chart-navigator";
 import {
   clampWindow,
   DEFAULT_INDEX_MIN_SPAN,
   initialWindow,
   type NumericWindow,
+  windowInExtent,
 } from "./navigator-window";
+import { useMovedWindow, useNavigatorView } from "./navigator-view";
 import type {
   ChartNavigatorProps,
   NavigatorChangeMeta,
@@ -80,6 +83,8 @@ export interface CategoryWindowState {
   zoomable: boolean;
   /** Zoomed in with no strip: the container draws `[start, end)` and shows zoom buttons. */
   zoomed: boolean;
+  /** The window comes from `ChartSpec.view`, so it is drawn whether or not it can be zoomed (#678). */
+  held: boolean;
   /** The container draws `[start, end)` only — a strip is on, or the chart is zoomed. */
   sliced: boolean;
   /** Zoom's change handler: rounds to whole rows; zooming back out to every row clears the window. */
@@ -147,6 +152,15 @@ export function useCategoryWindow(
   navigator: ChartNavigatorProps | undefined,
   count: number,
   readableCount: number,
+  {
+    gestures = true,
+    minRows = 1,
+  }: {
+    /** The container has the zoom gestures. Without them a stored view brings the strip (not to a still picture). */
+    gestures?: boolean;
+    /** The fewest rows a stored view may show. */
+    minRows?: number;
+  } = {},
 ): CategoryWindowState {
   const props = navigator ?? EMPTY_PROPS;
   const {
@@ -164,7 +178,16 @@ export function useCategoryWindow(
   const resolvedMax =
     maxVisibleItems === undefined ? undefined : resolveResponsive(maxVisibleItems, breakpoint);
   const visibleCount = resolveVisibleCount(resolvedMax, readableCount, count);
-  const active = isCategoryWindowActive(props, count, visibleCount);
+  const view = useNavigatorView();
+  const held = view?.held === true;
+  const still = useStaticChartPreview();
+  const given = held ? indexNumeric(windowProp) : null;
+  const viewRows = given && windowInExtent(given, [0, count]);
+  const active = isCategoryWindowActive(
+    held && (gestures || still || !viewRows) ? { ...props, window: undefined } : props,
+    count,
+    visibleCount,
+  );
   const minSpan = Math.min(Math.max(1, minSpanProp ?? DEFAULT_INDEX_MIN_SPAN), Math.max(1, count));
 
   // The shared controlled/uncontrolled primitive. Uncontrolled, the stored
@@ -175,17 +198,18 @@ export function useCategoryWindow(
     null,
   );
   const defaultNumeric = indexNumeric(defaultWindow);
-  const raw: NumericWindow =
-    stored ??
-    (windowProp === undefined
+  const rest: NumericWindow =
+    windowProp === undefined || (held && active)
       ? (defaultNumeric ?? initialWindow(align, [0, count], visibleCount))
-      : { start: 0, end: count });
+      : { start: 0, end: count };
+  const [shown, stopMove] = useMovedWindow(held ? viewRows : stored, rest, view?.moveId);
+  const raw = shown ?? rest;
   // Zoom is direct manipulation: the host's `active` layer owns it (RM-167).
   const { active: activeLayer } = useChartInteractionPolicy();
   const zoomable = zoom && count > 2 && activeLayer;
-  const zoomed = !active && zoomable && stored !== null;
+  const zoomed = !active && (zoomable || held) && shown !== null;
   const sliced = active || zoomed;
-  const settled = sliced ? settle(raw, count, minSpan) : { start: 0, end: count };
+  const settled = sliced ? settle(raw, count, held ? minRows : minSpan) : { start: 0, end: count };
   const start = settled.start;
   const end = settled.end;
 
@@ -196,13 +220,15 @@ export function useCategoryWindow(
   const onStripChange = useCallback(
     (next: NavigatorWindow, meta: NavigatorChangeMeta) => {
       if (next.kind !== "index") return;
+      stopMove();
       setStored({ start: next.start, end: next.end });
       onWindowChange?.(next, meta);
     },
-    [onWindowChange, setStored],
+    [onWindowChange, setStored, stopMove],
   );
   const onZoomChange = useCallback(
     (next: NumericWindow, meta: NavigatorChangeMeta) => {
+      stopMove();
       const rounded = settle(next, count, minSpan);
       if (!active && rounded.start <= 0 && rounded.end >= count) {
         setStored(null);
@@ -212,7 +238,7 @@ export function useCategoryWindow(
       setStored(rounded);
       onWindowChange?.({ kind: "index", ...rounded }, meta);
     },
-    [active, count, minSpan, onWindowChange, setStored],
+    [active, count, minSpan, onWindowChange, setStored, stopMove],
   );
 
   return {
@@ -228,6 +254,7 @@ export function useCategoryWindow(
     onStripChange,
     zoomable,
     zoomed,
+    held,
     sliced,
     onZoomChange,
   };

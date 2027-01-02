@@ -19,6 +19,13 @@
  * - `"use client"` — uses hooks and relies on ResizeObserver internally.
  */
 
+import {
+  type AnnotationChangeHandler,
+  ChartEditingProvider,
+  type ChartPartSelectHandler,
+  useChartPartSelect,
+} from "../charts/annotations/chart-editing-context";
+import { ChartTitlePart } from "../charts/chart-title-part";
 import type { ScatterLabels } from "../charts/labels/point-labels";
 import { hasDisplayName, resolveSeriesLabelMode } from "../charts/labels/use-chart-labels";
 import {
@@ -39,11 +46,15 @@ import { withAnnotationDescription } from "../charts/annotations/annotation-type
 import { ChartAnnotations } from "../charts/annotations/chart-annotations";
 import type { ChartDatapointClickHandler } from "../charts/chart-datapoint";
 import type { ChartHoverCategory } from "../charts/chart-hover-link";
-import type { ChartSelectionStatesResolver } from "../charts/chart-selection";
+import type {
+  ChartSelectionCategory,
+  ChartSelectionStatesResolver,
+} from "../charts/chart-selection";
+import { sourceRowOf, withSourceRow } from "../charts/source-row";
 import type { ChartSelectionIntentHandler } from "../charts/selection/types"; // Selection chrome — RM-145
 import { chartCssVars, resolvePalette } from "../charts/chart-context";
 import { useChartValueFormatter } from "../charts/chart-formatters";
-import { parseDateValue } from "../charts/chart-x-value-utils";
+import { isDateOnly, parseDateValue } from "../charts/chart-x-value-utils";
 
 import {
   AreaChart,
@@ -122,6 +133,7 @@ import { chartRowDate } from "../charts/chart-x-value-utils";
 import {
   ChartDateScope,
   ChartLocaleScope,
+  type ChartLocaleValue,
   useChartLocale,
   useOwnChartLocale,
 } from "../charts/chart-locale";
@@ -144,6 +156,7 @@ import type {
   ChartSpec,
   ChartSeriesSpec,
   // Choropleth — RM-124
+  ChartSpecView, // View — #678
   ChartType,
   FacetSpec,
 } from "./chart-spec";
@@ -182,7 +195,12 @@ import {
   waterfallDatum,
   waterfallSortOf,
 } from "./chart-spec-highlight";
-import { facetTitleFigure, isFacetApplied } from "./chart-spec-facet";
+// View — #678
+import type { NavigatorWindow } from "../charts/navigator/types";
+import { NavigatorViewProvider } from "../charts/navigator/navigator-view";
+import { describeViewRange, VIEW_TYPES } from "./chart-spec-view";
+import { type ChartSpecViewState, useChartSpecView } from "./use-chart-spec-view";
+import { drawablePanelKeys, facetTitleFigure, isFacetApplied } from "./chart-spec-facet";
 import { FacetPanelTitle } from "../multiples/facet-panel-title";
 import { fillTargetsBySeries, resolveSpecFills, type SpecFill } from "./chart-spec-fill";
 import {
@@ -664,6 +682,7 @@ function renderDualAxisChart(
       dimExcluded={links.dimExcluded}
       selectionStates={links.selectionStates}
       onDatapointClick={links.onDatapointClick}
+      {...links.view} // View — #678
     >
       <Grid horizontal mode={axisProps.gridMode} />
       {dual
@@ -1031,6 +1050,7 @@ function renderChart(
           selectionStates={links.selectionStates}
           onDatapointClick={links.onDatapointClick}
           {...categoryScrollProps(spec)}
+          {...links.view} // View — #678
         >
           <Grid horizontal mode={axisProps.gridMode} />
           {fillBands(resolveSpecFills(spec, type, series, timeData), series, curve)}
@@ -1087,6 +1107,7 @@ function renderChart(
           selectionStates={links.selectionStates}
           onDatapointClick={links.onDatapointClick}
           {...categoryScrollProps(spec)}
+          {...links.view} // View — #678
         >
           <Grid horizontal mode={axisProps.gridMode} />
           {fillBands(fills, series, curve)}
@@ -1144,6 +1165,7 @@ function renderChart(
           // BarChart — RM-113
           {...barRichnessProps(spec)}
           {...categoryScrollProps(spec)}
+          {...links.view} // View — #678
         >
           {/* Gridlines run ACROSS the value axis, so they swap with orientation. */}
           <Grid horizontal={!isHorizontal} mode={axisProps.gridMode} vertical={isHorizontal} />
@@ -1197,7 +1219,7 @@ function renderChart(
           dimExcluded={links.dimExcluded}
           selectionStates={links.selectionStates}
           onDatapointClick={links.onDatapointClick}
-          data={pieData}
+          data={withSourceRows(spec, pieData, resolvedData)}
           innerRadius={innerRadius}
           legend={containerLegend}
           accessibleLabel={spec.title}
@@ -1330,7 +1352,7 @@ function renderChart(
 
       return (
         <FunnelChart
-          data={funnelData}
+          data={withSourceRows(spec, funnelData, resolvedData)}
           color={series[0]?.color ?? "var(--chart-1)"}
           orientation={(orientation as "horizontal" | "vertical" | undefined) ?? "horizontal"}
           plotHeight={plotHeight}
@@ -1438,7 +1460,7 @@ function renderChart(
       return (
         <WaterfallChart
           analytics={spec.analytics} // Analytics — RM-138 / RM-139
-          data={steps}
+          data={withSourceRows(spec, steps, resolvedData)}
           dataFormat={spec.dataFormat}
           plotHeight={plotHeight}
           orientation={orientation ?? "vertical"}
@@ -1549,7 +1571,7 @@ function renderChart(
           dimExcluded={links.dimExcluded}
           selectionStates={links.selectionStates}
           onDatapointClick={links.onDatapointClick}
-          data={unitData}
+          data={withSourceRows(spec, unitData, resolvedData)}
           layout="waffle"
           palette={isChartSpecPalette(spec.palette) ? spec.palette : undefined}
           // RM-183 review round 2 (F1): `UnitChart`'s own `plotHeight` prop
@@ -1581,7 +1603,7 @@ function renderChart(
           dimExcluded={links.dimExcluded}
           selectionStates={links.selectionStates}
           onDatapointClick={links.onDatapointClick}
-          data={hierarchy}
+          data={categoryFieldOf(spec) ? withSourceNodes(hierarchy) : hierarchy}
           // A spec is model output: an invented palette falls back to the
           // documented mono default rather than reaching the layout (#306).
           palette={isChartSpecPalette(spec.palette) ? spec.palette : "mono"}
@@ -1674,6 +1696,7 @@ function renderChart(
             copyValueOnActivate={copyValueOnActivate}
             {...barRichnessProps(spec)}
             {...categoryScrollProps(spec)}
+            {...links.view} // View — #678
             stacked="diverging"
             legend={containerLegend}
           >
@@ -1712,6 +1735,7 @@ function renderChart(
           accessibleDescription={spec.description ?? spec.altText}
           copyValueOnActivate={copyValueOnActivate}
           {...categoryScrollProps(spec)}
+          {...links.view} // View — #678
           legend={containerLegend}
         >
           <Grid horizontal mode={axisProps.gridMode} />
@@ -1886,8 +1910,9 @@ export interface AutoChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "ti
   copyValueOnActivate?: boolean;
   /**
    * Selection input (RM-073), forwarded to the chosen container. The resolver's
-   * `category` is read from `spec.fields.category` (default `spec.x`), so a host
-   * maps selection without knowing the chart type.
+   * `category` is read from `spec.fields.category` (default `spec.x`; on a treemap
+   * that field of the hierarchy node, default its `name`), so a host maps selection
+   * without knowing the chart type.
    */
   selectionStates?: ChartSelectionStatesResolver;
   /** Dim `excluded` marks. Default `true`. Forwarded with `selectionStates`. */
@@ -1904,6 +1929,9 @@ export interface AutoChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "ti
    * Absent on scatter/radar/candlestick/sankey — those containers don't accept it yet.
    * Unset by default, so the default render stays byte-identical (#349's own rule:
    * "with it unset the chart renders exactly as before").
+   *
+   * `point.category` is the value `selectionStates` is asked for: the mark's
+   * `spec.fields.category` when that is set, else its `x`.
    */
   onDatapointClick?: ChartDatapointClickHandler;
   /**
@@ -1912,6 +1940,41 @@ export interface AutoChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "ti
    * distribution families. With `spec.selection` unset nothing mounts.
    */
   onSelectionIntent?: ChartSelectionIntentHandler;
+  // View — #678
+  /**
+   * Called when the reader changes what the chart shows, once per zoom or pan when it ends,
+   * with the whole `view` to store: put it in `spec.view` and the chart draws the same picture
+   * again, also after `JSON.stringify`. Back at all of the data the view has no `window`.
+   *
+   * Setting it makes the view CONTROLLED: the chart always shows `spec.view`, so a host that
+   * does not store the report puts the reader back. Without it `spec.view` is a start the
+   * reader can change, and the chart moves again when `spec.view` changes.
+   *
+   * In a `facet` over dates a reader can zoom, and the zoom is reported, when the panels share
+   * one date range; when their ranges differ there is no zoom and nothing is reported.
+   *
+   * Never called for a change the host made, so storing every report does not loop. Highlight
+   * is not changed by any gesture; it comes back as it was given.
+   */
+  onViewChange?: (view: ChartSpecView) => void;
+  /**
+   * Lets the reader move every `spec.annotations` entry that has an `id`, on
+   * the families that draw annotations, except `choropleth`: a note on a map can
+   * neither be moved nor selected. Write the position back into the spec:
+   * `{ ...annotation, ...position }`.
+   */
+  onAnnotationChange?: AnnotationChangeHandler;
+  /**
+   * Reports which part was selected: an axis, a series, a legend entry, an
+   * annotation with an `id`, or the title `AutoChart` draws itself. A title a
+   * `ChartFrame` draws is reported by the frame's own `onPartSelect`. With
+   * `spec.facet`, a part inside a panel also names its `panel`. These types report
+   * their title only: `sankey`, `network`, `tree`, `parallel`, `heatmap`,
+   * `calendar`, `unit`, `histogram`, `box`, `choropleth` and `funnel` (plus its
+   * legend entry when it shows a legend). A `strip` adds its series, a `bump` one
+   * series per entity, keyed by the entity's name.
+   */
+  onPartSelect?: ChartPartSelectHandler;
   /**
    * `type: "choropleth"` only: the data rows that matched no region (#682). The map can
    * only leave them out, so this is where a host learns that numbers are missing from it.
@@ -1942,7 +2005,10 @@ type AutoChartLinkProps = Pick<
   | "onSelectionIntent"
   | "onUnmatchedRows"
   | "onDuplicateRows"
->;
+> & {
+  /** View — #678: the stored window, for the containers that have one. */
+  view?: ChartSpecViewState["windowProps"];
+};
 
 /**
  * `spec.selection` → the container's gesture props (RM-145). Empty unless the
@@ -1960,26 +2026,109 @@ function selectionSpecProps(spec: ChartSpec, links: AutoChartLinkProps) {
   };
 }
 
+/** `spec.fields.category` (RM-073) when it names another column than `x`. */
+function categoryFieldOf(spec: ChartSpec): string | undefined {
+  const field = spec.fields?.category;
+  return field && field !== spec.x ? field : undefined;
+}
+
+/** Families that build their own datums: only a marked one has a row, never read the datum itself. */
+const BUILT_DATUM_TYPES: ReadonlySet<ChartType> = new Set([
+  "pie",
+  "funnel",
+  "waterfall",
+  "unit",
+  "treemap",
+]);
+
+/** Marks each datum a family builds with its row, for `specCategoryReader` (#687). */
+function withSourceRows<T extends object>(
+  spec: ChartSpec,
+  data: T[],
+  rows: Record<string, unknown>[],
+): T[] {
+  return categoryFieldOf(spec) ? data.map((datum, i) => withSourceRow(datum, rows[i])) : data;
+}
+
+const MARKED_HIERARCHIES = new WeakMap<TreemapNode, TreemapNode>();
+
+/** A treemap's nodes, each marked with itself. One copy per tree: a new one resets the zoom. */
+function withSourceNodes(node: TreemapNode): TreemapNode {
+  const known = MARKED_HIERARCHIES.get(node);
+  if (known) return known;
+  const copy = withSourceRow(
+    node.children ? { ...node, children: node.children.map(withSourceNodes) } : node,
+    { ...node },
+  );
+  MARKED_HIERARCHIES.set(node, copy);
+  return copy;
+}
+
+/**
+ * Reads a mark's category from `spec.fields.category`, or `undefined` when the
+ * spec names no such column. A mark without a value there (a fold into "Other",
+ * an inserted subtotal) keeps its label.
+ */
+function specCategoryReader(spec: ChartSpec, type: ChartType) {
+  const field = categoryFieldOf(spec);
+  if (!field) return undefined;
+  // A heatmap cell without a row of its own takes the value of its column.
+  let rowByLabel: Map<string, Record<string, unknown>> | undefined;
+  const rowLabelled = (label: unknown) => {
+    if (!rowByLabel) {
+      rowByLabel = new Map();
+      for (const row of spec.data ?? []) {
+        const key = String(row[spec.x]);
+        if (!rowByLabel.has(key)) rowByLabel.set(key, row);
+      }
+    }
+    return rowByLabel.get(String(label));
+  };
+  return <T extends ChartSelectionCategory | undefined>(
+    category: T,
+    datum: Record<string, unknown> | undefined,
+  ): T | ChartSelectionCategory => {
+    const row = BUILT_DATUM_TYPES.has(type) ? sourceRowOf(datum) : (datum ?? rowLabelled(category));
+    const value = row?.[field];
+    return value instanceof Date || typeof value === "string" || typeof value === "number"
+      ? value
+      : category;
+  };
+}
+
 /**
  * Re-keys a selection resolver onto `spec.fields` (RM-073). With no `fields`
  * (or `fields.category === x`) the host's resolver passes through untouched.
  */
 function resolveSpecSelection(
   spec: ChartSpec,
+  type: ChartType,
   resolver: ChartSelectionStatesResolver | undefined,
 ): ChartSelectionStatesResolver | undefined {
-  const categoryField = spec.fields?.category;
-  if (!resolver || !categoryField || categoryField === spec.x) return resolver;
-  return (category, seriesKey, datum) => {
-    const mapped = datum?.[categoryField];
-    return resolver(
-      mapped instanceof Date || typeof mapped === "string" || typeof mapped === "number"
-        ? mapped
-        : category,
-      seriesKey,
-      datum,
-    );
-  };
+  const read = specCategoryReader(spec, type);
+  if (!resolver || !read) return resolver;
+  return (category, seriesKey, datum) => resolver(read(category, datum), seriesKey, datum);
+}
+
+/** Reports a click or key press with the category `selectionStates` is asked for (#687). */
+function resolveSpecDatapointClick(
+  spec: ChartSpec,
+  type: ChartType,
+  handler: ChartDatapointClickHandler | undefined,
+): ChartDatapointClickHandler | undefined {
+  const read = specCategoryReader(spec, type);
+  if (!handler || !read) return handler;
+  return (point, event) =>
+    handler({ ...point, category: read(point.category, point.datum) }, event);
+}
+
+/** The title `AutoChart` draws outside a frame, selectable when a host listens. */
+function AutoChartTitle({ children }: { children: ReactNode }) {
+  return (
+    <ChartTitlePart onPartSelect={useChartPartSelect()}>
+      <p className="mb-1 text-subtitle text-foreground">{children}</p>
+    </ChartTitlePart>
+  );
 }
 
 /** What the flat-spec hooks read while a structured spec is on screen (#681). */
@@ -2022,6 +2171,9 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
     selectionStates,
     onDatapointClick,
     onSelectionIntent,
+    onViewChange,
+    onAnnotationChange,
+    onPartSelect,
     onUnmatchedRows,
     onDuplicateRows,
     ...props
@@ -2034,7 +2186,14 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
   // Structured specs — #681: drawn by `StructuredChart` below. The hooks still
   // run, over a flat spec with nothing in it.
   const structured = isStructuredChartSpec(anySpec) ? anySpec : null;
-  const spec = isStructuredChartSpec(anySpec) ? NO_FLAT_SPEC : anySpec;
+  const flatSpec = isStructuredChartSpec(anySpec) ? NO_FLAT_SPEC : anySpec;
+  // View — #678: the highlight of the view takes the place of the spec's own, so everything
+  // below reads one `spec.highlight`.
+  const viewHighlight = flatSpec.view?.highlight;
+  const spec = useMemo(
+    () => (viewHighlight ? { ...flatSpec, highlight: viewHighlight } : flatSpec),
+    [flatSpec, viewHighlight],
+  );
   const structuredIssue = useMemo(
     () => (structured ? structuredSpecIssue(structured) : null),
     [structured],
@@ -2100,7 +2259,23 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
   // A spec that is still ARRIVING (an agent streaming an A2UI surface) has `data` before it has
   // `series`, or neither yet. These run above the guards below, so they must take a partial spec
   // without throwing; the guards then draw the empty box until the rest lands.
-  const highlightType = spec.highlight ? highlightChartType(spec) : null;
+  // View — #678
+  const usesView = spec.view !== undefined || onViewChange !== undefined;
+  const arrivedType = spec.highlight || usesView ? arrivedChartType(spec) : null;
+  const dateOnly = useMemo(
+    () =>
+      usesView && Array.isArray(spec.data) && spec.data.every((row) => isDateOnly(row?.[spec.x])),
+    [spec.data, spec.x, usesView],
+  );
+  const view = useChartSpecView({
+    view: spec.view,
+    onViewChange,
+    supported: VIEW_TYPES.has(spec.type ?? arrivedType ?? "pie"),
+    dateOnly,
+    timeZone: dateOptions?.timeZone,
+  });
+  const highlightType =
+    arrivedType && spec.highlight && HIGHLIGHT_TYPES.has(arrivedType) ? arrivedType : null;
   const highlightRowKey = highlightType === "heatmap" ? secondCategoricalField(spec) : null;
   const drawn = useMemo(
     () => (highlightType ? drawnMarks(spec, highlightType, highlightRowKey) : null),
@@ -2188,7 +2363,9 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
         {...props}
       >
         {structured.title && !showsChromeTitle ? (
-          <p className="mb-1 text-subtitle text-foreground">{structured.title}</p>
+          <ChartEditingProvider onPartSelect={onPartSelect}>
+            <AutoChartTitle>{structured.title}</AutoChartTitle>
+          </ChartEditingProvider>
         ) : null}
         <AutoChartErrorBoundary
           fallback={<ChartFallback message="Unable to display this chart" style={fallbackStyle} />}
@@ -2411,9 +2588,10 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
     dimExcluded,
     hoverCategory,
     onHoverCategory,
-    selectionStates: resolveSpecSelection(spec, selectionStates),
-    onDatapointClick,
+    selectionStates: resolveSpecSelection(spec, type, selectionStates),
+    onDatapointClick: resolveSpecDatapointClick(spec, type, onDatapointClick),
     onSelectionIntent,
+    view: view.windowProps,
     onUnmatchedRows,
     onDuplicateRows,
   };
@@ -2432,6 +2610,7 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
         copyValueOnActivate={copyValueOnActivate}
         links={links}
         facetLegend={facetLegend}
+        window={view.window}
       />
     ) : (
       renderChart(
@@ -2457,10 +2636,17 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
           renamed={drawn?.renamed}
           series={series}
           valueFormat={yFormat}
-          x={spec.x}
+          spec={spec}
+          type={type}
+          window={view.window}
         >
           {chartNode}
         </MarksNote>
+      );
+    }
+    if (chartNode !== null) {
+      chartNode = (
+        <NavigatorViewProvider value={view.navigatorView}>{chartNode}</NavigatorViewProvider>
       );
     }
   } catch {
@@ -2502,40 +2688,53 @@ const AutoChartBody = forwardRef<HTMLDivElement, AutoChartProps>(function AutoCh
     </AutoChartErrorBoundary>
   );
   return (
-    <div
-      ref={ref}
-      className={cn("flex w-full flex-col", fillsFrame && "h-full min-h-0", className)}
-      {...props}
-    >
-      {/* Outside a frame, with no frame yet drawing this title as its
+    <ChartEditingProvider onAnnotationChange={onAnnotationChange} onPartSelect={onPartSelect}>
+      <div
+        ref={ref}
+        className={cn("flex w-full flex-col", fillsFrame && "h-full min-h-0", className)}
+        {...props}
+      >
+        {/* Outside a frame, with no frame yet drawing this title as its
           own header (bare, a tile with `headerSlot`, an explicit frame
           title, first paint before the frame confirms), or during SSR — this
           paragraph is the title. Once the frame confirms it draws the same
           title, this yields to it, never the other way around. */}
-      {title && !showsChromeTitle ? (
-        <p className="mb-1 text-subtitle text-foreground">{title}</p>
-      ) : null}
-      {showLegend && AUTO_LEGEND_FALLBACK_TYPES.has(type) ? (
-        <AutoLegend series={legendItems} title={legendConfig?.title} />
-      ) : null}
-      {spec.annotations?.length && ANNOTATED_CHART_TYPES.has(type) ? (
-        // Annotations — RM-111: one layout scope for the plot and its key, so
-        // the key lists the notes the layer had to demote to a marker.
-        <AnnotationLayoutProvider>
-          {chartBody}
-          <AnnotationKey annotations={spec.annotations} />
-        </AnnotationLayoutProvider>
-      ) : (
-        chartBody
-      )}
-    </div>
+        {title && !showsChromeTitle ? <AutoChartTitle>{title}</AutoChartTitle> : null}
+        {showLegend && AUTO_LEGEND_FALLBACK_TYPES.has(type) ? (
+          <AutoLegend series={legendItems} title={legendConfig?.title} />
+        ) : null}
+        {spec.annotations?.length && ANNOTATED_CHART_TYPES.has(type) ? (
+          // Annotations — RM-111: one layout scope for the plot and its key, so
+          // the key lists the notes the layer had to demote to a marker.
+          <AnnotationLayoutProvider>
+            {chartBody}
+            <AnnotationKey annotations={spec.annotations} />
+          </AnnotationLayoutProvider>
+        ) : (
+          chartBody
+        )}
+        {usesView || view.changes > 0 ? (
+          // Reads the same spec as the chart, so it may fail where the chart does.
+          <AutoChartErrorBoundary fallback={null}>
+            <ViewStatus
+              changes={view.changes}
+              type={type}
+              spec={spec}
+              series={series}
+              drawn={drawn}
+              window={view.window}
+            />
+          </AutoChartErrorBoundary>
+        ) : null}
+      </div>
+    </ChartEditingProvider>
   );
 });
 
 // Highlight — #674
-/** The chart type `highlight` is read for; `null` while the spec is still arriving. */
-function highlightChartType(spec: ChartSpec): ChartType | null {
-  if (spec.type && !HIGHLIGHT_TYPES.has(spec.type)) return null;
+/** The chart type a spec draws; `null` while the spec is still arriving. */
+function arrivedChartType(spec: ChartSpec): ChartType | null {
+  if (spec.type) return spec.type;
   if (!Array.isArray(spec.data) || spec.data.length === 0) return null;
   if (!Array.isArray(spec.series) || spec.series.length === 0) return null;
   return spec.type ?? inferChartType(spec);
@@ -2585,25 +2784,79 @@ function fillBands(
   });
 }
 
+type Translate = ReturnType<typeof useLocale>["t"];
+
+/** What `highlight` sets apart, as a sentence. `panels` are the titles of highlighted panels. */
+function highlightSentence(
+  t: Translate,
+  locale: string,
+  names: ReturnType<typeof highlightedMarkNames>,
+  panels: readonly string[] = [],
+): string | undefined {
+  const series = names?.series ?? [];
+  const categories = names?.categories ?? [];
+  const list = (items: readonly string[]) =>
+    new Intl.ListFormat(locale, { type: "conjunction" }).format(items);
+  const marks =
+    series.length > 0 && categories.length > 0 && panels.length === 0
+      ? { what: series, where: categories }
+      : { what: [...series, ...categories], where: panels };
+  if (marks.what.length === 0 && marks.where.length === 0) return undefined;
+  return marks.what.length > 0 && marks.where.length > 0
+    ? t("charts.highlight.marksIn", {
+        series: list(marks.what),
+        categories: list(marks.where),
+      })
+    : t("charts.highlight.marks", { marks: list([...marks.what, ...marks.where]) });
+}
+
+// View — #678
+/** The range a stored window shows, as a sentence; `undefined` when the chart shows all. */
+function viewSentence(
+  t: Translate,
+  { locale, dateOptions }: ChartLocaleValue,
+  type: ChartType,
+  spec: ChartSpec,
+  series: readonly NormalizedSeries[],
+  rows: Record<string, unknown>[],
+  window: NavigatorWindow | null,
+): string | undefined {
+  // Each panel counts its own rows, so no row name holds for the whole grid.
+  if (window?.kind === "index" && isFacetApplied(spec.facet, type)) return t("charts.view.part");
+  const seriesKeys = series.map((s) => s.key);
+  const range = describeViewRange(window, { type, spec, seriesKeys, rows, locale, dateOptions });
+  if (!range) return undefined;
+  return range.start === range.end
+    ? t("charts.view.one", { item: range.start })
+    : t("charts.view.window", { start: range.start, end: range.end });
+}
 /**
- * Says what `fillBetween` shades and then what `highlight` sets apart, at the end of the
- * description of the chart inside: both are ink only, so a screen reader would never hear of them.
+ * Says what `fillBetween` shades, which range the chart shows and what `highlight` sets apart, at
+ * the end of the description of the chart inside: all three are only drawn, so a screen reader
+ * would never hear of them.
  */
 function MarksNote({
+  type,
+  spec,
   series,
   fills,
   valueFormat,
   rows,
-  x,
+  window,
   panel,
   renamed,
   children,
 }: {
+  type: ChartType;
+  /** The spec of this chart; in a facet, the panel's. */
+  spec: ChartSpec;
   series: readonly NormalizedSeries[];
   fills: readonly SpecFill[];
   valueFormat: (value: number) => string;
+  /** The rows with a mark. */
   rows: readonly Record<string, unknown>[];
-  x: string;
+  /** View — #678: the stored window the chart rests on. */
+  window: NavigatorWindow | null;
   /** The title of a highlighted facet panel, when the panel itself is all that is set apart. */
   panel?: string;
   /** Rows drawn under another name than the one in the data. */
@@ -2611,20 +2864,7 @@ function MarksNote({
   children: ReactNode;
 }) {
   const { t, locale } = useLocale();
-  const names =
-    panel === undefined
-      ? highlightedMarkNames(series, rows, x, renamed)
-      : { series: [panel], categories: [] };
-  const list = (items: string[]) =>
-    new Intl.ListFormat(locale, { type: "conjunction" }).format(items);
-  const highlightNote = !names
-    ? undefined
-    : names.series.length > 0 && names.categories.length > 0
-      ? t("charts.highlight.marksIn", {
-          series: list(names.series),
-          categories: list(names.categories),
-        })
-      : t("charts.highlight.marks", { marks: list([...names.series, ...names.categories]) });
+  const chartLocale = useChartLocale();
   const shaded = fills.filter((fill) => fill.hasArea);
   const fillNotes = shaded.map(({ seriesLabel, target, above }) => {
     const value = "value" in target ? valueFormat(target.value) : undefined;
@@ -2639,8 +2879,79 @@ function MarksNote({
       { series: seriesLabel, target: name },
     );
   });
-  const note = [...fillNotes, highlightNote].filter(Boolean).join(" ") || undefined;
-  return <ChartDescriptionNoteContext value={note}>{children}</ChartDescriptionNoteContext>;
+  const note = [
+    ...fillNotes,
+    viewSentence(t, chartLocale, type, spec, series, spec.data, window),
+    panel === undefined
+      ? highlightSentence(t, locale, highlightedMarkNames(series, rows, spec.x, renamed))
+      : highlightSentence(t, locale, null, [panel]),
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    <ChartDescriptionNoteContext value={note || undefined}>{children}</ChartDescriptionNoteContext>
+  );
+}
+
+/** The titles of the panels `highlight.panels` names; none when it leaves no panel out. */
+function highlightedPanelTitles(
+  spec: ChartSpec,
+  type: ChartType,
+  series: readonly NormalizedSeries[],
+): string[] {
+  if (!isFacetApplied(spec.facet, type)) return [];
+  const keys = series.map((s) => s.key);
+  const drawn = new Set(drawablePanelKeys(spec.facet, keys, spec.data));
+  const wanted = [...(pick(spec.highlight?.panels, drawn) ?? [])];
+  return typeof spec.facet.by === "string"
+    ? wanted
+    : wanted.map((key) => series.find((s) => s.key === key)?.label ?? key);
+}
+
+/**
+ * Announces a view the host moved to, once. It mounts empty and is filled afterwards, or a
+ * screen reader would miss the first one; a later zoom by the reader empties it again (the
+ * chart announces that one itself).
+ */
+function ViewStatus({
+  changes,
+  type,
+  spec,
+  series,
+  drawn,
+  window,
+}: {
+  changes: number;
+  type: ChartType;
+  spec: ChartSpec;
+  series: readonly NormalizedSeries[];
+  drawn: DrawnMarks | null;
+  window: NavigatorWindow | null;
+}) {
+  const { t, locale } = useLocale();
+  const chartLocale = useChartLocale();
+  const range = viewSentence(t, chartLocale, type, spec, series, spec.data, window);
+  const marks = highlightSentence(
+    t,
+    locale,
+    highlightedMarkNames(series, drawn?.rows ?? spec.data, spec.x, drawn?.renamed),
+    highlightedPanelTitles(spec, type, series),
+  );
+  // A chart without a window shows all of its data anyway: news only when nothing else is.
+  const all = VIEW_TYPES.has(type) || !marks ? t("charts.view.all") : undefined;
+  const text = [range ?? all, marks].filter(Boolean).join(" ");
+  const [said, setSaid] = useState("");
+  const last = useRef({ changes: 0, text });
+  useEffect(() => {
+    if (last.current.changes !== changes) setSaid(text);
+    else if (last.current.text !== text) setSaid("");
+    last.current = { changes, text };
+  }, [changes, text]);
+  return (
+    <span role="status" aria-live="polite" className="sr-only" data-slot="auto-chart-view-status">
+      {said}
+    </span>
+  );
 }
 
 // ChartMultiples — RM-120
@@ -2672,6 +2983,7 @@ interface FacetedAutoChartProps {
   copyValueOnActivate: boolean;
   links: AutoChartLinkProps;
   facetLegend?: FacetLegend;
+  window: NavigatorWindow | null;
 }
 
 const NO_HIDDEN_KEYS: ReadonlySet<string> = new Set();
@@ -2702,7 +3014,9 @@ function FacetedAutoChart({
   copyValueOnActivate,
   links,
   facetLegend,
+  window,
 }: FacetedAutoChartProps) {
+  const onPartSelect = useChartPartSelect();
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [hiddenKeys, setHiddenKeys] = useState<ReadonlySet<string>>(NO_HIDDEN_KEYS);
   const interactive = facetLegend?.interactive ?? "none";
@@ -2776,6 +3090,7 @@ function FacetedAutoChart({
         const ownSeries = bySeries
           ? visibleSeries.filter((s) => s.key === panel.key)
           : visibleSeries;
+        const panelSpec = { ...spec, data: panel.data, facet: undefined, title: panel.title };
         const isContext = highlightedPanels?.has(panel.key) === false;
         const panelSeries = isContext
           ? ownSeries.map((s) => ({ ...s, highlight: CONTEXT_PANEL_SERIES }))
@@ -2783,7 +3098,7 @@ function FacetedAutoChart({
         const isNamed = highlightedPanels !== null && !isContext;
         const chart = renderChart(
           type,
-          { ...spec, data: panel.data, facet: undefined, title: panel.title },
+          panelSpec,
           panelSeries,
           panel.data,
           panel.data,
@@ -2799,7 +3114,9 @@ function FacetedAutoChart({
             rows={panel.data}
             series={panelSeries}
             valueFormat={yFormat}
-            x={spec.x}
+            spec={panelSpec}
+            type={type}
+            window={window}
           >
             {chart}
           </MarksNote>
@@ -2830,6 +3147,12 @@ function FacetedAutoChart({
         onHover={interactive === "none" ? undefined : setHoveredIndex}
         hiddenKeys={interactive === "toggle" ? hiddenKeys : undefined}
         onToggleKey={interactive === "toggle" ? toggleKey : undefined}
+        toggleControl={interactive === "toggle" && onPartSelect ? "checkbox" : undefined}
+        onItemClick={
+          onPartSelect
+            ? (item) => onPartSelect({ kind: "legend-item", key: item.key ?? item.label })
+            : undefined
+        }
       />
       <SharedLegendHoverProvider hoveredKey={sharedHoveredKey}>{grid}</SharedLegendHoverProvider>
     </div>

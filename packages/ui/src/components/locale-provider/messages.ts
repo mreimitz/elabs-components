@@ -603,6 +603,12 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // `{series}` and `{categories}` are lists in the reader's language.
   "charts.highlight.marks": "Highlighted: {marks}.",
   "charts.highlight.marksIn": "Highlighted: {series} in {categories}.",
+  // ChartSpec.view (#678): which part of the data is in focus, in the chart's description and
+  // said once when the host moves to another view.
+  "charts.view.window": "Showing {start} to {end}.",
+  "charts.view.one": "Showing {item}.",
+  "charts.view.part": "Showing part of each panel.",
+  "charts.view.all": "Showing all data.",
   // ChartSpec.fillBetween (#680), said in the same place. `{target}` is a series name, a
   // formatted value, or `labelledTarget` when the target has a name.
   "charts.fillBetween.hatchedBelow":
@@ -618,6 +624,19 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   // series, a positioned sibling of the chart's own aria-hidden <svg>.
   "charts.seriesFocus.groupLabel": "Spotlight a series",
   "charts.seriesFocus.itemLabel": "Spotlight {series}",
+  // Chart editing (issue 673): the targets `onAnnotationChange` and
+  // `onPartSelect` add beside the chart, and the live region of a move.
+  "charts.edit.annotations": "Annotations",
+  "charts.edit.annotation": "Annotation: {label}",
+  "charts.edit.moveAnnotation": "Move annotation: {label}",
+  "charts.edit.moveHint": "Arrow keys move, Shift moves further, Enter places, Escape cancels.",
+  "charts.edit.moved": "{label} moved to {position}",
+  "charts.edit.cancelled": "Move of {label} cancelled",
+  "charts.edit.axisX": "Select x axis",
+  "charts.edit.axisY": "Select y axis",
+  "charts.edit.axisY2": "Select second y axis",
+  "charts.edit.series": "Select series {series}",
+  "charts.edit.title": "Select chart title",
   // ChartNavigator (RM-140): the overview strip's slider group, its two
   // thumbs, an index thumb's value text and the live-region range announcement.
   "charts.navigator.label": "Chart navigator",

@@ -1563,6 +1563,9 @@
                                 "additionalProperties": false
                               }
                             ]
+                          },
+                          "id": {
+                            "type": "string"
                           }
                         },
                         "required": ["kind", "x", "y", "text"],
@@ -1611,6 +1614,9 @@
                             },
                             "required": ["id", "value"],
                             "additionalProperties": false
+                          },
+                          "id": {
+                            "type": "string"
                           },
                           "x1": {
                             "anyOf": [
@@ -1680,6 +1686,9 @@
                             "required": ["id", "value"],
                             "additionalProperties": false
                           },
+                          "id": {
+                            "type": "string"
+                          },
                           "y1": {
                             "anyOf": [
                               {
@@ -1747,6 +1756,9 @@
                             "required": ["id", "value"],
                             "additionalProperties": false
                           },
+                          "id": {
+                            "type": "string"
+                          },
                           "x": {
                             "anyOf": [
                               {
@@ -1804,6 +1816,9 @@
                             "required": ["id", "value"],
                             "additionalProperties": false
                           },
+                          "id": {
+                            "type": "string"
+                          },
                           "y": {
                             "anyOf": [
                               {
@@ -1833,6 +1848,9 @@
                           "color": {
                             "type": "string",
                             "pattern": "^(muted|series:.+)$"
+                          },
+                          "id": {
+                            "type": "string"
                           }
                         },
                         "required": ["kind", "category", "text"],
@@ -2306,6 +2324,92 @@
                       "items": {
                         "type": "string"
                       }
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "view": {
+                  "type": "object",
+                  "properties": {
+                    "window": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "enum": ["time"]
+                            },
+                            "from": {
+                              "type": "string"
+                            },
+                            "to": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["kind", "from", "to"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "enum": ["index"]
+                            },
+                            "start": {
+                              "type": "number"
+                            },
+                            "end": {
+                              "type": "number"
+                            }
+                          },
+                          "required": ["kind", "start", "end"],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "highlight": {
+                      "type": "object",
+                      "properties": {
+                        "series": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "categories": {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ]
+                          }
+                        },
+                        "rows": {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ]
+                          }
+                        },
+                        "panels": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "additionalProperties": false
                     }
                   },
                   "additionalProperties": false

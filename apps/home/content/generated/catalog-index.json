@@ -2081,7 +2081,7 @@
     "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
     "question": "",
     "block": null,
-    "stories": 68,
+    "stories": 69,
     "first": "charts-autochart--line-inferred",
     "featured": 0
   },
@@ -2795,7 +2795,7 @@
     "summary": "One cartesian frame that layers several series types (bars + lines + areas) together.",
     "question": "",
     "block": null,
-    "stories": 9,
+    "stories": 11,
     "first": "charts-composedchart--default",
     "featured": 0
   },
@@ -3190,6 +3190,20 @@
     "stories": 17,
     "first": "charts-dumbbellchart--default",
     "featured": 8
+  },
+  {
+    "section": "components",
+    "slug": "editing",
+    "name": "Editing",
+    "group": "Analytics and Interaction",
+    "package": "charts",
+    "component": "ChartAnnotations",
+    "summary": "Two opt-in callbacks for an authoring surface.",
+    "question": "",
+    "block": null,
+    "stories": 6,
+    "first": "charts-editing--move-and-select",
+    "featured": 0
   },
   {
     "section": "components",

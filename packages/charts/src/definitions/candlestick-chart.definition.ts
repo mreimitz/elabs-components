@@ -19,7 +19,7 @@ import { DEFAULT_ANIMATION_DURATION_MS } from "../charts/animation";
 import type { CandlestickChartProps, OHLCDataPoint } from "../charts/candlestick-chart";
 import { DEFAULT_CHART_STATUS } from "../charts/chart-phase";
 import { chartStateGroup } from "../charts/props/chart-state";
-import { analyticsCommons, navigatorCommons } from "../charts/props/commons";
+import { analyticsCommons, navigatorCommons, editingCommons } from "../charts/props/commons";
 import { frameSizeGroup } from "../charts/props/frame-size";
 import { motionGroup } from "../charts/props/motion";
 import { tooltipGroup } from "../charts/props/tooltip";
@@ -96,7 +96,13 @@ export const CANDLESTICK_CHART = /* @__PURE__ */ defineChart<CandlestickChartPro
       description: "Has no effect on CandlestickChart; remove the prop.",
     }),
   },
-  codeOnly: ["children", "style", "xDomain", ...navigatorCommons.codeOnly],
+  codeOnly: [
+    ...editingCommons.codeOnly,
+    "children",
+    "style",
+    "xDomain",
+    ...navigatorCommons.codeOnly,
+  ],
   defaults: {
     xDataKey: "date",
     animationDuration: DEFAULT_ANIMATION_DURATION_MS,

@@ -473,6 +473,13 @@ test("brand-ui a2ui diff: two profiles, exit 1 when a stored tree can break", ()
   const [major, minor] = profileVersion.split(".").map(Number);
   const nextMinor = `${major}.${minor + 1}.0`;
 
+  // The file of an earlier version stays as it was; 1.1.0 added the optional `id` of an annotation.
+  const earlier = profileVersionPath({ ...source, profileVersion: "1.0.1" });
+  const since = run(join(REPO_ROOT, earlier), "site-safe");
+  assert.equal(since.status, 0, since.stdout);
+  assert.match(since.stdout, /AutoChart\.spec\.annotations\[\]\.id +prop-added/);
+  assert.match(since.stdout, /needs a minor version$/m);
+
   const dir = mkdtempSync(join(tmpdir(), "brand-ui-diff-"));
   try {
     const file = join(dir, "next.json");

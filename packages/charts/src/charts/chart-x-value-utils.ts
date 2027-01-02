@@ -45,7 +45,7 @@ export function fallbackXLabel(rawValue: unknown, locale?: string): string {
 }
 
 /** Whether a `YYYY-MM-DD` exists: `Date` rolls `2024-02-31` over to March 2. */
-function isCalendarDay(day: string): boolean {
+export function isCalendarDay(day: string): boolean {
   const date = new Date(day);
   return !isInvalidDate(date) && date.toISOString().startsWith(day);
 }
@@ -91,6 +91,11 @@ export function itemLabels(
 /** `2026`, `2026-07` or `2026-07-01`: a date string that names no time. */
 const DATE_ONLY = /^\d{4}(-\d{2}(-\d{2})?)?$/;
 
+/** Whether a raw date value names a day, a month or a year, and no time. */
+export function isDateOnly(value: unknown): value is string {
+  return typeof value === "string" && DATE_ONLY.test(value);
+}
+
 /**
  * The ONE way this package reads a raw date value (#694). A string without a time means
  * that calendar day in EVERY time zone, so it becomes LOCAL midnight (the first of the
@@ -104,7 +109,7 @@ const DATE_ONLY = /^\d{4}(-\d{2}(-\d{2})?)?$/;
 export function parseDateValue(value: unknown): Date {
   if (value instanceof Date) return value;
   const date = new Date(value as string | number);
-  if (typeof value !== "string" || !DATE_ONLY.test(value)) return date;
+  if (!isDateOnly(value)) return date;
   const local = new Date(0);
   local.setFullYear(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
   local.setHours(0, 0, 0, 0);

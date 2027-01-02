@@ -38,11 +38,15 @@ describe("CodeBlock", () => {
 
     const { container } = render(<CodeBlock code="const a = 1;" language="tsx" />);
 
-    await waitFor(() => {
-      const pre = container.querySelector("pre");
-      expect(pre?.style.backgroundColor).toBe("rgb(255, 255, 255)");
-    });
-  });
+    // The first block of the file loads shiki itself, which takes seconds on a busy machine.
+    await waitFor(
+      () => {
+        const pre = container.querySelector("pre");
+        expect(pre?.style.backgroundColor).toBe("rgb(255, 255, 255)");
+      },
+      { timeout: 15_000 },
+    );
+  }, 20_000);
 
   // #315 follow-up — a CodeBlock nested inside a region-scoped
   // `<div data-theme="…">` (a supported ThemeProvider/decorator pattern, see

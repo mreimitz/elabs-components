@@ -17,6 +17,7 @@ import {
   navigatorCommons,
   selectionCommons,
   selectionGestureCommons,
+  editingCommons,
 } from "../charts/props/commons";
 import { frameSizeGroup } from "../charts/props/frame-size";
 import { legendGroup } from "../charts/props/legend";
@@ -88,6 +89,7 @@ export const LINE_CHART = /* @__PURE__ */ defineChart<LineChartProps>()({
     hoverCategory: hoverCategoryField,
   },
   codeOnly: [
+    ...editingCommons.codeOnly,
     "children",
     "xDomain",
     "style",

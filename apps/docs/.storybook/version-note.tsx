@@ -10,7 +10,7 @@ export function VersionNote({ children }: { children: ReactNode }) {
   return (
     <p>
       <strong>{name}</strong> ·{" "}
-      <a href={RELEASE_NOTES_URL} target="_blank" rel="noopener noreferrer">
+      <a href={RELEASE_NOTES_URL} target="_top">
         {children}
       </a>
     </p>

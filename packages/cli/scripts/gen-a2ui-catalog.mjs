@@ -114,6 +114,7 @@ const ENTRY = [
   'export { completeJson, parseSurfaceJson } from "./complete-json";',
   'export { buildA2uiSurfaceSchema, buildA2uiProfileSchema, A2UI_SURFACE_SCHEMA_ID } from "./schema";',
   'export { diffA2uiProfiles, isProfileVersionStepEnough } from "./profile-diff";',
+  'export { defineSiteProfile } from "./host-profile";',
   'export { SITE_SAFE_PROFILE } from "./site-safe.generated";',
   'export { A2UI_CATALOG_SCHEMA, A2UI_CATALOG_VERSION } from "./catalog.generated";',
   'export { CHARTS_A2UI_CATALOG_SCHEMA } from "a2ui-charts-catalog";',

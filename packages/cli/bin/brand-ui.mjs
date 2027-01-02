@@ -11,6 +11,7 @@
  *   brand-ui chart-for "<shape>"    Rank chart containers for a data shape (RM-040)
  *   brand-ui a2ui <verb>            A2UI surface catalog / schema / validate / example / diff (D2)
  *   brand-ui audit <path> [--json] [--strict]  Static token/style + anti-slop lint (no LLM)
+ *   brand-ui audit --site <file>    A stored website page: `a2ui validate --profile site-safe`
  *
  * The vibe-coder-plugin experience engine (scaffold is implemented — VP-02 #123;
  * scan/map/codemod are #121 skeletons, full behavior in VP-03):
@@ -67,7 +68,16 @@ import {
 // installed as a consumer dependency. Keeping it out of the top-level import
 // graph is what lets `info`/`search`/`docs` run in a consuming project.
 
-const [cmd, ...argv] = process.argv.slice(2);
+/** `audit --site <file>` is `a2ui validate <file> --profile site-safe`: one validator, one output. */
+function withAlias([cmd, ...argv]) {
+  const isSite = (a) => /^--site(=|$)/.test(a);
+  if (cmd !== "audit" || !argv.some(isSite)) return [cmd, ...argv];
+  const files = argv.flatMap((a) => (isSite(a) ? a.slice("--site=".length) || [] : a));
+  const named = argv.some((a) => /^--profile(=|$)/.test(a));
+  return ["a2ui", "validate", ...files, ...(named ? [] : ["--profile", "site-safe"])];
+}
+
+const [cmd, ...argv] = withAlias(process.argv.slice(2));
 // `--out <dir>` and `search`'s `--offset <n>` / `--limit <n>` take values; pull
 // them (and their values) out before the plain flag/positional split so the
 // directory or number isn't mistaken for an argument (`search dashboard --offset 30`
@@ -550,20 +560,20 @@ function cmdChartFor() {
 
 /**
  * `brand-ui a2ui catalog [<Type>] | schema | validate <file> | example`
- * `| diff <from> <to>` `[--profile site-safe]` `[--context <file>]` (D2 — the
- * generative-UI path) — agent tooling for A2UI surfaces v1. Thin renderer over
- * lib/a2ui.mjs, which runs the `pnpm gen` bundle of the ai package's engine-free
- * core. `validate`, `diff` and a failed read/parse exit 1. Lazily imported, like `mcp`.
+ * `| diff <from> <to>` `[--profile site-safe]` `[--context <file>]`
+ * `[--host-types <file>]` (D2 — the generative-UI path) — agent tooling for A2UI
+ * surfaces v1. Thin renderer over lib/a2ui.mjs, which runs the `pnpm gen` bundle of the
+ * ai package's engine-free core. `validate`, `diff` and a failed read/parse exit 1. Lazily imported, like `mcp`.
  */
 async function cmdA2ui() {
   const lib = await import("../lib/a2ui.mjs");
-  const [verb, arg, second] = positionals("--profile", "--context");
+  const [verb, arg, second] = positionals("--profile", "--context", "--host-types");
   const fail = (message) => {
     console.error(`a2ui: ${message}`);
     process.exit(1);
   };
   // A mistyped flag must not fall back to the general catalog and pass.
-  const accepted = /^--(json|(profile|context)(=.*)?)$/s;
+  const accepted = /^--(json|(profile|context|host-types)(=.*)?)$/s;
   const unknown = argv.find((a) => a.startsWith("-") && !accepted.test(a));
   if (unknown) fail(`unknown flag "${unknown}"\n${lib.A2UI_USAGE}`);
   const profile = flagValue("--profile");
@@ -573,9 +583,10 @@ async function cmdA2ui() {
       fail(`unknown profile "${profile ?? ""}". Profiles: ${known}`);
     if (verb === "example" || verb === "diff") fail(`${verb} has no --profile`);
   }
-  const hasContext = rest.some((a) => /^--context(=|$)/.test(a));
-  if (hasContext && !(verb === "validate" && profile))
-    fail("--context goes with validate and --profile");
+  const given = (flag) => rest.some((a) => a === flag || a.startsWith(`${flag}=`));
+  for (const flag of ["--context", "--host-types"])
+    if (given(flag) && !(verb === "validate" && profile))
+      fail(`${flag} goes with validate and --profile`);
   if (verb === "schema") return console.log(JSON.stringify(lib.a2uiSchema(profile), null, 2));
   if (verb === "example") return console.log(JSON.stringify(lib.A2UI_EXAMPLE, null, 2));
   if (verb === "catalog") {
@@ -612,16 +623,26 @@ async function cmdA2ui() {
   }
   if (verb === "validate") {
     if (!arg) fail(`validate needs a <file>\n${lib.A2UI_USAGE}`);
+    // `pages/*.json` must not pass because the first page does.
+    if (second) fail(`validate takes one file; got ${arg} and ${second}`);
     const spec = load(arg);
-    let context;
-    if (hasContext) {
-      const file = flagValue("--context");
-      if (!file) fail("--context needs a <file>");
-      context = load(file);
-      const problem = lib.contextProblem(context);
-      if (problem) fail(`${file} ${problem}`);
+    const fileOf = (flag) => {
+      if (!given(flag)) return [];
+      const file = flagValue(flag);
+      if (!file) fail(`${flag} needs a <file>`);
+      return [file, load(file)];
+    };
+    const [contextFile, context] = fileOf("--context");
+    const problem = contextFile && lib.contextProblem(context);
+    if (problem) fail(`${contextFile} ${problem}`);
+    const [hostFile, host] = fileOf("--host-types");
+    let catalog;
+    try {
+      if (hostFile) catalog = lib.hostCatalog(profile, host);
+    } catch (error) {
+      fail(`${hostFile}: ${error.message}`);
     }
-    const result = lib.validateSurface(spec, profile, context);
+    const result = lib.validateSurface(spec, profile, context, catalog);
     out({ file: arg, ...result }, lib.renderValidationText(arg, result));
     if (!result.ok) process.exit(1);
     return;
@@ -1244,12 +1265,16 @@ const GENERAL_HELP = `brand-ui <command>
       schema             agent may emit (props, enums, events), the JSON Schema, a validator
       validate <file>    (path, code, message; exit 1 when invalid) and a starter example
       example            [--profile site-safe] the blocks and rules of a stored website page
+                         [--context <file>] also check its links and assets against the site
+                         [--host-types <file>] with the app's own blocks (defineSiteProfile)
       diff <from> <to>   what changed between two profile versions; exit 1 when a stored
                          tree can break. Each side: a profile file, or site-safe
   audit <path> [--json]  Static token/style + content & visual anti-slop lint
                          [--strict] exit 1 on any blocking style finding or content
                          slop (the "blocks done" gate for generated output)
                          [--register=product|brand] overrides the active taste profile
+      --site <file>      check a stored website page instead (a JSON block tree): the same
+                         as a2ui validate <file> --profile site-safe, with its flags
 
   create <dir>           New runnable app from a template, no interview:
       [--template <a>]   dashboard (default) | data-app | ai-assistant | flow-workspace
@@ -1300,9 +1325,9 @@ const SUBCOMMAND_HELP = {
   docs: "usage: brand-ui docs <Component...> [--json]\n  Locate a component and print its real props from source (or structured JSON with --json)",
   "chart-for":
     'usage: brand-ui chart-for "<data shape>" [--json]\n  Rank @elabs-ai/components-charts chart containers for a data shape — see skills/brand-ui/reference/chart-selection.md\n  Matching copy-own registry blocks are listed separately (`blocks` in --json).',
-  a2ui: "usage: brand-ui a2ui <catalog [<Type>]|schema|validate <file>|example|diff <from> <to>> [--profile site-safe] [--context <file>] [--json]\n  validate exits 1 when the surface is invalid, diff when a stored tree can break; <from>, <to>: a profile file or site-safe\n  Agent tooling for A2UI surfaces v1 — an agent-designed screen as data, rendered by <A2uiSurface>",
+  a2ui: "usage: brand-ui a2ui <catalog [<Type>]|schema|validate <file>|example|diff <from> <to>> [--profile site-safe] [--context <file>] [--host-types <file>] [--json]\n  validate exits 1 when the surface is invalid, diff when a stored tree can break; <from>, <to>: a profile file or site-safe\n  Agent tooling for A2UI surfaces v1 — an agent-designed screen as data, rendered by <A2uiSurface>",
   audit:
-    "usage: brand-ui audit <path> [--json] [--strict] [--register=product|brand]\n  Static token/style + content & visual anti-slop lint",
+    "usage: brand-ui audit <path> [--json] [--strict] [--register=product|brand]\n  Static token/style + content & visual anti-slop lint\n       brand-ui audit --site <file.json> [--context <file>] [--host-types <file>] [--json]\n  A stored website page: the same as a2ui validate <file.json> --profile site-safe. Exits 1 on any error, never on a warning",
   create:
     'usage: brand-ui create <dir> [--template dashboard|data-app|ai-assistant|flow-workspace|settings|marketing] [--shell flagship|dashboard|mail|double-sided|minimal] [--theme light|dark] [--title "<name>"] [--force] [--install]\n' +
     "  New runnable Vite + React app on a brand-ui template — tokens, Tailwind @source lines, ThemeProvider and agent context wired",

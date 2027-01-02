@@ -580,6 +580,14 @@ describe("validateChartSpec — never throws", () => {
     expect(validateChartSpec(spec).ok).toBe(false);
   });
 
+  it("accepts annotations with an id, without a warning (#673)", () => {
+    const result = validateChartSpec({
+      ...CHART_TYPE_FIXTURES.line,
+      annotations: [{ id: "launch", kind: "line", y: 110, label: "Goal" }],
+    });
+    expect(result).toMatchObject({ ok: true, issues: [] });
+  });
+
   it("reports ok:false for every one of them", () => {
     for (const input of garbageInputs) {
       expect(validateChartSpec(input).ok).toBe(false);
@@ -741,6 +749,140 @@ describe("validateChartSpec — mark fields that say nothing (#674, #675)", () =
     expect(validateChartSpec({ ...pie, series: [{ key, tone: "negative" }] }).issues).toEqual([
       expect.objectContaining({ path: "series[0].tone", code: "not-applicable" }),
     ]);
+  });
+});
+
+describe("validateChartSpec — view (#678)", () => {
+  const bar = CHART_TYPE_FIXTURES.bar;
+  const line = {
+    type: "line",
+    x: "on",
+    series: ["v"],
+    data: ["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04"].map((on, v) => ({ on, v })),
+  };
+  const time = (from: unknown, to: unknown) => ({ window: { kind: "time", from, to } });
+  const rows = (start: unknown, end: unknown) => ({ window: { kind: "index", start, end } });
+  const found = (spec: object, view: unknown) => {
+    const result = validateChartSpec({ ...spec, view });
+    return [result.ok, ...result.issues.map((i) => `${i.path} ${i.code}`)];
+  };
+
+  it("accepts a window and a highlight that fit", () => {
+    expect(found(line, { ...time("2026-01-02", "2026-01-03"), highlight: {} })).toEqual([true]);
+    // Partly outside is a window too: it is cut to the data.
+    expect(found(line, time("2025-01-01", "2026-01-02T12:00:00Z"))).toEqual([true]);
+    expect(found(line, rows(1, 3))).toEqual([true]);
+    expect(found(bar, { ...rows(0, 2), highlight: { categories: ["West"] } })).toEqual([true]);
+    expect(found(line, {})).toEqual([true]);
+  });
+
+  it.each([
+    ["view wrong-type", "all"],
+    ["view wrong-type", null],
+    ["view.window wrong-type", { window: [0, 3] }],
+    ["view.window.kind invalid-value", { window: { kind: "rows", start: 0, end: 3 } }],
+    ["view.window.from invalid-value", time("soon", "2026-01-03")],
+    ["view.window.from invalid-value", time("5", "2026-01-03")],
+    ["view.window.to invalid-value", time("2026-01-02", "2026-02-30")],
+    ["view.window.from invalid-value", time("2026-02-30T10:00:00Z", "2026-03-03")],
+    ["view.window.to invalid-value", time("2026-01-02", undefined)],
+    ["view.window.start invalid-value", rows("0", 3)],
+    ["view.window.end invalid-value", rows(0, 2.5)],
+    ["view.highlight wrong-type", { highlight: "v" }],
+    ["view.highlight.series wrong-type", { highlight: { series: "v" } }],
+  ])("refuses a malformed view: %s", (issue, view) => {
+    expect(found(line, view)).toEqual([false, issue]);
+  });
+
+  it.each([
+    ["view.window reversed", line, time("2026-01-03", "2026-01-02")],
+    ["view.window empty", line, time("2026-01-02", "2026-01-02")],
+    ["view.window empty", bar, rows(1, 1)],
+    ["view.window outside-data", line, time("2030-01-01", "2031-01-01")],
+    ["view.window outside-data", bar, rows(50, 60)],
+    ["view.window.kind not-applicable", bar, time("2026-01-02", "2026-01-03")],
+    ["view.window.kind not-applicable", { ...bar, type: "line" }, time("2026", "2027")],
+    ["view.zoom unknown-field", line, { zoom: 2 }],
+    ["view.window.step unknown-field", line, { window: { ...rows(0, 2).window, step: 1 } }],
+    ["view.highlight.series[0] unknown-series", line, { highlight: { series: ["ghost"] } }],
+    ["view.highlight.categories[0] unknown-category", bar, { highlight: { categories: ["X"] } }],
+  ])("warns about a view that does not fit: %s", (issue, spec, view) => {
+    expect(found(spec, view)).toEqual([true, issue]);
+    const { severity } = validateChartSpec({ ...spec, view }).issues[0] ?? {};
+    expect(severity).toBe("warning");
+  });
+
+  it("warns once on a chart type without a window, and on a highlight a type does not read", () => {
+    const view = { ...rows(0, 2), highlight: { categories: ["Direct"] } };
+    expect(found(CHART_TYPE_FIXTURES.pie, view)).toEqual([true, "view not-applicable"]);
+    const tree = {
+      type: "tree",
+      idKey: "id",
+      parentKey: "up",
+      data: [{ id: "a" }, { id: "b", up: "a" }],
+    };
+    const { ok, issues } = validateChartSpec(tree);
+    expect([ok, issues]).toEqual([true, []]);
+    expect(found(tree, view)).toEqual([true, "view not-applicable"]);
+    const dual = { ...line, type: "dual-axis", series: [{ key: "v", mark: "line" }] };
+    expect(found(dual, { highlight: { series: ["v"] } })).toContain(
+      "view.highlight not-applicable",
+    );
+  });
+
+  it("reports the window and the highlight apart where a type reads only one (#679)", () => {
+    const { heatmap, waterfall, pie } = CHART_TYPE_FIXTURES;
+    const noWindow = "view.window not-applicable";
+    expect(found(heatmap, { ...rows(0, 2) })).toEqual([true, noWindow]);
+    expect(found(waterfall, { ...rows(0, 2), highlight: { series: ["x"] } })).toEqual([
+      true,
+      noWindow,
+      "view.highlight.series not-applicable",
+    ]);
+    expect(found(waterfall, { highlight: { categories: ["Nowhere"] } })).toEqual([
+      true,
+      "view.highlight.categories[0] unknown-category",
+    ]);
+    const data = [
+      { x: "a", v: 1, region: "N" },
+      { x: "b", v: 2, region: "S" },
+    ];
+    const panels = { ...pie, data, x: "x", series: ["v"], facet: { by: "region" } };
+    expect(found(panels, { highlight: { panels: ["N"] } })).toEqual([true]);
+    expect(found(panels, { ...rows(0, 1), highlight: { panels: ["E"] } })).toEqual([
+      true,
+      noWindow,
+      "view.highlight.panels[0] unknown-panel",
+    ]);
+    expect(found(bar, { highlight: { panels: ["N"] } })).toEqual([
+      true,
+      "view.highlight.panels not-applicable",
+    ]);
+  });
+
+  it("measures a window of rows against the panels, not the whole table", () => {
+    const data = ["N", "S"].flatMap((region) =>
+      ["a", "b", "c"].map((name, v) => ({ name, v, region })),
+    );
+    const spec = { type: "bar", x: "name", series: ["v"], data, facet: { by: "region" } };
+    expect(found(spec, rows(1, 3))).toEqual([true]);
+    expect(found(spec, rows(4, 6))).toEqual([true, "view.window outside-data"]);
+    expect(found({ ...spec, facet: undefined }, rows(4, 6))).toEqual([true]);
+  });
+
+  it("reads a day in the time zone of the chart (#676)", () => {
+    const data = [5, 8, 11].map((hour) => ({
+      on: new Date(Date.UTC(2026, 0, 2, hour)).toISOString(),
+      v: hour,
+    }));
+    const spec = { ...line, data, dateFormat: { hour: "numeric", timeZone: "America/New_York" } };
+    // 2 January starts at 05:00 UTC there, so the day before ends just before the data.
+    expect(found(spec, time("2026-01-02", "2026-01-02"))).toEqual([true]);
+    expect(found(spec, time("2026-01-01", "2026-01-01"))).toEqual([
+      true,
+      "view.window outside-data",
+    ]);
+    expect(found(spec, time("2026-01-02", "2026-01-03"))).toEqual([true]);
   });
 });
 

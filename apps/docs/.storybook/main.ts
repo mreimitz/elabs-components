@@ -8,6 +8,8 @@ import { promisify } from "node:util";
 import type { StorybookConfig } from "@storybook/react-vite";
 import tailwindcss from "@tailwindcss/vite";
 import remarkGfm from "remark-gfm";
+import { readUpcoming } from "../../../scripts/lib/releases.mjs";
+import { recentChanges } from "./recent-changes.mjs";
 import { hasUnreleasedChanges } from "./version-label.mjs";
 
 const require = createRequire(import.meta.url);
@@ -61,6 +63,28 @@ async function releaseChanges(): Promise<string> {
     .catch(fromFile)
     .catch(() => null);
   return JSON.stringify(changes).replaceAll("<", "\\u003c");
+}
+
+/**
+ * `virtual:release-notes`, for the pages (virtual-modules.d.ts): what waits for the next release,
+ * and the newest change per component page. Read at start and not kept in a committed file, which
+ * every branch with a changeset would have to regenerate (scripts/lib/releases.mjs).
+ */
+function releaseNotesModule() {
+  const id = "virtual:release-notes";
+  return {
+    name: "brand-ui:release-notes",
+    resolveId: (source: string) => (source === id ? `\0${id}` : undefined),
+    load: (source: string) => {
+      if (source !== `\0${id}`) return undefined;
+      const file = join(REPO_ROOT, "apps/home/content/generated/releases.json");
+      const { releases } = JSON.parse(readFileSync(file, "utf8"));
+      const asOf = new Date().toISOString().slice(0, 10);
+      const next = { ...readUpcoming({ root: REPO_ROOT }), asOf };
+      return `export const next = ${JSON.stringify(next)};
+export const recent = ${JSON.stringify(recentChanges(releases, next))};`;
+    },
+  };
 }
 
 /** Storybook passes its server to this setting, but its config type does not list it. */
@@ -166,7 +190,7 @@ const config: Config = {
     </style>`,
   async viteFinal(viteConfig) {
     viteConfig.plugins = viteConfig.plugins ?? [];
-    viteConfig.plugins.push(tailwindcss());
+    viteConfig.plugins.push(tailwindcss(), releaseNotesModule());
 
     // Trusted-Types safety — resolve two transitive markdown deps to their
     // DOM-FREE builds (their `browser` condition points at `innerHTML`/

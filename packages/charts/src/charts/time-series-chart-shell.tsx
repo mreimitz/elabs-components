@@ -33,7 +33,9 @@ import {
   type NumericWindow,
   medianStep,
   toNumericWindow,
+  windowInExtent,
 } from "./navigator/navigator-window";
+import { useMovedWindow, useNavigatorView } from "./navigator/navigator-view";
 import { ChartZoomControls } from "./gestures/chart-zoom-controls";
 import { CHART_ZOOM_STEP, useWindowZoom } from "./gestures/use-window-zoom";
 import type { ChartNavigatorProps, NavigatorChangeMeta, NavigatorWindow } from "./navigator/types";
@@ -74,7 +76,15 @@ import {
 import { ValueLabels } from "./labels/value-labels";
 import { useTextMeasurerOf } from "./use-text-measurer";
 import { resolveChartChildElement } from "./chart-child-passthrough";
-import { ChartProvider, type LineConfig, type Margin, type TooltipData } from "./chart-context";
+import {
+  chartCssVars,
+  ChartProvider,
+  type LineConfig,
+  type Margin,
+  type TooltipData,
+} from "./chart-context";
+import { stackedValueExtent } from "./bar-stacking";
+import { useChartPartSelect } from "./annotations/chart-editing-context";
 import {
   ChartDatapointLayer,
   type ChartDatapointTarget,
@@ -143,8 +153,14 @@ import {
   applyValueAxisConfigs,
   groupLinesByYAxisId,
   normalizeYAxisId,
+  valueExtent,
 } from "./y-axis-scales";
-import { computeYDomainsByAxis } from "./y-domain-utils";
+import {
+  computeYDomainsByAxis,
+  isLoadingChromePhase,
+  niceYDomain,
+  resolveValueDomain,
+} from "./y-domain-utils";
 // Analytics — RM-138 / RM-139
 import {
   useAnalyticsExtents,
@@ -155,6 +171,28 @@ import { widenDomainForAnalytics } from "./analytics/resolve-analytics";
 import { collectAreaBandTargets, isAreaBandOn, withPositiveTargets } from "./area-band-targets";
 import { useStableValue } from "./use-stable-value";
 import type { ChartValueFormat } from "./value-format";
+
+/** How near a line a click must land to select its series, in px (a 24px target). */
+const SERIES_HIT_RADIUS = 12;
+/**
+ * How far from a stacked band a click still counts as on its edge line, in px: half the line
+ * (`Area`'s default `strokeWidth` is 2), plus the up to 1px a browser takes off a click's
+ * position when it rounds it down to a whole pixel.
+ */
+const STACK_EDGE_REACH = 2;
+
+function distanceToSegment(
+  x: number,
+  y: number,
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const length = dx * dx + dy * dy;
+  const t = length === 0 ? 0 : Math.min(Math.max(((x - a.x) * dx + (y - a.y) * dy) / length, 0), 1);
+  return Math.hypot(x - (a.x + t * dx), y - (a.y + t * dy));
+}
 
 /** Stable empty array so a non-interactive chart never re-registers targets. */
 const EMPTY_DATAPOINT_TARGETS: ChartDatapointTarget[] = [];
@@ -201,6 +239,28 @@ function analyticsHorizonMax(
     if (Number.isFinite(t) && t > max) max = t;
   }
   return max;
+}
+
+/**
+ * The domain of an axis that carries bars. A stack counts as its two towers
+ * (`stackedValueExtent`, the sum the parts are laid out with). `domain` stays as
+ * it is while the bars and the lines beside them fit it; when they do not, or a
+ * bar goes below zero, the axis is fitted to all of them, zero included.
+ */
+function resolveBarAxisDomain(
+  data: Record<string, unknown>[],
+  barKeys: string[],
+  otherKeys: string[],
+  stacked: boolean,
+  domain: [number, number],
+): [number, number] {
+  if (barKeys.length === 0) return domain;
+  const bars = stacked ? stackedValueExtent(data, barKeys) : valueExtent(data, barKeys);
+  const values = [...bars, ...valueExtent(data, otherKeys)];
+  const [lo, hi] = niceYDomain(domain);
+  return bars[0] < 0 || Math.min(...values) < lo || Math.max(...values) > hi
+    ? resolveValueDomain(values, { includeZero: true })
+    : domain;
 }
 
 function resolveTimeSeriesYDomain(
@@ -548,7 +608,12 @@ export function TimeSeriesNavigatorHost({
     xDomainProp === undefined &&
     facet?.xDomain === undefined;
   const timeX = (xScaleType === undefined || xScaleType === "time") && data.length > 1;
-  const candidate = scrollbar !== "none" && timeX && (explicit || windowGiven || autoByRows);
+  // A stored view (#678): see `navigator-view.tsx`. It reads the window its own way and, in a
+  // faceted grid, narrows the extent every panel shares.
+  const view = useNavigatorView();
+  const held = view?.held === true && timeX && xDomainProp === undefined;
+  const candidate =
+    scrollbar !== "none" && timeX && (explicit || (windowGiven && !held) || autoByRows);
   // Pinch zoom narrows the same window with no strip mounted. A caller (or a
   // facet grid) driving `xDomain` owns the axis, so the gestures stay off; so
   // does a host policy with `active: false` (RM-167).
@@ -557,10 +622,10 @@ export function TimeSeriesNavigatorHost({
     zoom && activeLayer && timeX && xDomainProp === undefined && facet?.xDomain === undefined;
 
   const times = useMemo(() => {
-    if (!candidate && !zoomCandidate) return null;
+    if (!candidate && !zoomCandidate && !held) return null;
     const out = data.map((row) => coerceTime(row[xDataKey]));
     return out.every(Number.isFinite) ? out : null;
-  }, [candidate, zoomCandidate, data, xDataKey]);
+  }, [candidate, zoomCandidate, held, data, xDataKey]);
   const timesValid = times !== null && times.length > 1;
   const active = candidate && timesValid;
   const zoomable = zoomCandidate && timesValid;
@@ -576,7 +641,12 @@ export function TimeSeriesNavigatorHost({
     () => analyticsHorizonMax(horizonX, (raw) => new Date(coerceTime(raw)), dataLast),
     [dataLast, horizonX],
   );
-  const extent = useMemo<[number, number]>(() => [first, last], [first, last]);
+  const facetFirst = held ? facet?.xDomain?.[0].getTime() : undefined;
+  const facetLast = held ? facet?.xDomain?.[1].getTime() : undefined;
+  const extent = useMemo<[number, number]>(
+    () => [facetFirst ?? first, facetLast ?? last],
+    [facetFirst, facetLast, first, last],
+  );
   const minSpan = useMemo(
     () => minSpanProp ?? (times ? defaultMinSpan("time", times) : 0),
     [minSpanProp, times],
@@ -610,10 +680,24 @@ export function TimeSeriesNavigatorHost({
     windowProp === undefined ? undefined : windowProp ? toTimeWindow(windowProp) : null,
     null,
   );
-  const rawWindow: NumericWindow =
-    storedWindow ??
-    (windowProp === undefined ? defaultNumeric : { start: extent[0], end: extent[1] });
-  const settled = clampWindow(rawWindow, extent, minSpan);
+  const restWindow: NumericWindow =
+    windowProp === undefined || (held && active)
+      ? defaultNumeric
+      : { start: extent[0], end: extent[1] };
+  const viewWindow = useMemo<NumericWindow | null>(() => {
+    if (!held || !windowProp || !timesValid) return null;
+    if (windowProp.kind === "time") return windowInExtent(toNumericWindow(windowProp), extent);
+    const rows = windowInExtent(windowProp, [0, times.length]);
+    const span = rows && indexWindowToTimeWindow(rows, times);
+    // One row is an instant: show its surroundings.
+    return span && (span.end > span.start ? span : clampWindow(span, extent, minSpan));
+  }, [extent, held, minSpan, times, timesValid, windowProp]);
+  const [shownWindow, stopMove] = useMovedWindow(
+    held ? viewWindow : storedWindow,
+    restWindow,
+    view?.moveId,
+  );
+  const settled = clampWindow(shownWindow ?? restWindow, extent, held ? 0 : minSpan);
   const windowStart = settled.start;
   const windowEnd = settled.end;
 
@@ -633,22 +717,30 @@ export function TimeSeriesNavigatorHost({
 
   const handleWindowChange = useCallback(
     (next: NavigatorWindow, meta: NavigatorChangeMeta) => {
+      stopMove();
       setStoredWindow(toNumericWindow(next));
       onWindowChange?.(next, meta);
     },
-    [onWindowChange, setStoredWindow],
+    [onWindowChange, setStoredWindow, stopMove],
   );
 
   // ── Pinch / trackpad / keyboard zoom (on by default) ──────────────────────
   // Without a strip the chart rests on the full extent with `storedWindow`
   // null — the DOM and `xDomain` are exactly what they were before zoom
   // existed. A zoom stores a window; zooming back out to everything clears it.
-  const zoomed = !active && zoomable && storedWindow !== null;
+  const zoomed = !active && (zoomable || held) && timesValid && shownWindow !== null;
   const zoomWindowNow: NumericWindow =
     active || zoomed ? settled : { start: extent[0], end: extent[1] };
   // `null` until the first zoom: the live region then mounts EMPTY on that
   // gesture's first frame, so its commit text is a change AT announces.
   const [zoomAnnouncement, setZoomAnnouncement] = useState<string | null>(null);
+  // Once the host moves the view (#678) the text would name a range no longer shown; what is
+  // shown then is named by `AutoChart`'s own region.
+  const [announcedMove, setAnnouncedMove] = useState(view?.moveId);
+  if (announcedMove !== view?.moveId) {
+    setAnnouncedMove(view?.moveId);
+    setZoomAnnouncement((prev) => prev && "");
+  }
   const describeWindow = useCallback(
     (w: NumericWindow) => {
       const step = times ? medianStep(times) : 0;
@@ -673,6 +765,7 @@ export function TimeSeriesNavigatorHost({
   );
   const handleZoomChange = useCallback(
     (next: NumericWindow, meta: NavigatorChangeMeta) => {
+      stopMove();
       const full = next.start <= extent[0] && next.end >= extent[1];
       if (full && !active) {
         setStoredWindow(null);
@@ -688,7 +781,7 @@ export function TimeSeriesNavigatorHost({
       if (meta.phase === "commit") setZoomAnnouncement(describeWindow(next));
       else setZoomAnnouncement((prev) => prev ?? "");
     },
-    [active, describeWindow, extent, onWindowChange, setStoredWindow],
+    [active, describeWindow, extent, onWindowChange, setStoredWindow, stopMove],
   );
   const { zoomBy, reset: resetZoom } = useWindowZoom({
     enabled: zoomable,
@@ -727,7 +820,7 @@ export function TimeSeriesNavigatorHost({
   }, [active, containerRef, stripMounted, thickness]);
 
   if (!active) {
-    if (!zoomable) {
+    if (!zoomable && !zoomed) {
       return <>{children({ xDomain: xDomainProp, xDomainSlotCount: xDomainSlotCountProp })}</>;
     }
     return (
@@ -735,7 +828,7 @@ export function TimeSeriesNavigatorHost({
         {zoomed
           ? children({ xDomain: navigatorXDomain, xDomainSlotCount: navigatorSlotCount })
           : children({ xDomain: xDomainProp, xDomainSlotCount: xDomainSlotCountProp })}
-        {zoomed ? (
+        {zoomed && zoomable ? (
           <ChartZoomControls
             canZoomIn={settled.end - settled.start > minSpan}
             onReset={() => {
@@ -917,19 +1010,26 @@ export function TimeSeriesChartInner(props: TimeSeriesChartInnerProps) {
     (navigator.scrollbar !== undefined ||
       navigator.window !== undefined ||
       navigator.defaultWindow !== undefined);
-  const bandX =
-    props.xScaleType === "band" ||
-    (props.xScaleType === undefined &&
-      wantsStrip &&
+  // Under `AutoChart` the axis decides alone: a view that comes or goes must not swap the host
+  // below, which would remount the chart (#678).
+  const view = useNavigatorView();
+  const readsAxis = props.xScaleType === undefined && (wantsStrip || view !== null);
+  const fallsBackToBand = useMemo(
+    () =>
+      readsAxis &&
       resolveXScaleType({ data: props.data, xDataKey: props.xDataKey, xScaleType: undefined })
-        .type === "band");
+        .type === "band",
+    [props.data, props.xDataKey, readsAxis],
+  );
+  const bandX = props.xScaleType === "band" || fallsBackToBand;
   if (bandX) {
     return (
       <CategorySeriesNavigatorHost
         containerRef={props.containerRef}
         data={props.data}
         margin={props.margin}
-        navigator={navigator}
+        // No strip and no stored view: the gestures stay off, as they always were here.
+        navigator={wantsStrip || !view || view.held ? navigator : { ...navigator, zoom: false }}
         stacked={areaStacked || Boolean(props.composedStacked)}
         valueKeys={valueKeys}
         width={width}
@@ -971,6 +1071,7 @@ export function TimeSeriesChartInner(props: TimeSeriesChartInnerProps) {
             {...coreProps}
             xDomain={domain.xDomain}
             xDomainSlotCount={domain.xDomainSlotCount}
+            yDomainFromAllRows={view?.held}
           />
         )
       }
@@ -1135,6 +1236,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   const analyticsExtents = useAnalyticsExtents();
   const analyticsHorizonX = useAnalyticsHorizonX();
   const analyticsReplaced = useAnalyticsReplacedKeys();
+  const barStackExtents = useContext(SeriesBarStackExtentsContext);
   // The value an `AreaBand` shades to belongs on the axis (#680).
   const bandTargets = useStableValue(collectAreaBandTargets(children, lines, hiddenKeys));
   const resolveYDomain = useCallback(
@@ -1149,17 +1251,40 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       );
       const axisGroups = groupLinesByYAxisId(lines);
       const usesDefaultOnly = axisGroups.size === 1 && axisGroups.has(DEFAULT_Y_AXIS_ID);
-      const domainMax = usesDefaultOnly && yScaleDomainMax != null ? yScaleDomainMax : undefined;
+      const composedBarKeys = dataKeys.filter((key) => composedBarDataKeys?.includes(key));
+      // A percent stack draws in fractions: its raw values say nothing about the
+      // axis, which ends at the whole whatever the other axes hold.
+      const holdsPercentStack = barStackExtents != null && composedBarKeys.length > 0;
+      const barKeys = holdsPercentStack ? [] : composedBarKeys;
+      const domainMax = usesDefaultOnly || holdsPercentStack ? yScaleDomainMax : undefined;
+      const otherKeys = dataKeys.filter((key) => !barKeys.includes(key));
       // Analytics — RM-138: `ifOverflow: "extend"` and derived series widen the domain.
       return widenDomainForAnalytics(
-        areaStacker && areaStackOffset && stacksAreas
-          ? resolveAreaStackYDomain(sourceData, dataKeys, areaStacker(stackRows), areaStackOffset)
-          : resolveTimeSeriesYDomain(sourceData, dataKeys, domainMax),
+        resolveBarAxisDomain(
+          // All rows, as the axis holds still while a window pans over them.
+          composedStacked ? stackRows : sourceData,
+          barKeys,
+          otherKeys,
+          Boolean(composedStacked),
+          areaStacker && areaStackOffset && stacksAreas
+            ? resolveAreaStackYDomain(sourceData, dataKeys, areaStacker(stackRows), areaStackOffset)
+            : resolveTimeSeriesYDomain(sourceData, dataKeys, domainMax),
+        ),
         [...analyticsExtents, ...bandTargets],
         dataKeys,
       );
     },
-    [analyticsExtents, areaStacker, areaStackOffset, bandTargets, lines, yScaleDomainMax],
+    [
+      analyticsExtents,
+      areaStacker,
+      areaStackOffset,
+      bandTargets,
+      barStackExtents,
+      composedBarDataKeys,
+      composedStacked,
+      lines,
+      yScaleDomainMax,
+    ],
   );
 
   const skeletonData = useMemo(() => {
@@ -1219,7 +1344,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   // no data yet), never the decimated or brushed slice — otherwise a category's
   // slot would move as the visible window changes.
   const encoderSource = data.length > 0 ? data : skeletonData;
-  const { xAccessor, labelOf, xValueToPosition } = useMemo(
+  const { xAccessor, labelOf, xValueToPosition, xPositionToValue, xCategories } = useMemo(
     () =>
       buildXValueEncoder({
         data: encoderSource,
@@ -1239,6 +1364,15 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
     }
     return filterDataByXDomain(plotData, xDomain, xAccessor);
   }, [plotData, xDomain, xAccessor]);
+
+  // A stack is laid out once, for every row of the data; a window shows only some.
+  const composedRowIndexes = useMemo(() => {
+    if (!(composedStacked && xDomain)) {
+      return undefined;
+    }
+    const indexOf = new Map(plotData.map((row, index) => [row, index]));
+    return visiblePlotData.map((row) => indexOf.get(row) ?? 0);
+  }, [composedStacked, plotData, visiblePlotData, xDomain]);
 
   // F09: the container legend's "last visible point" values. The caller's
   // own rows (never the skeleton or the decimated slice) inside the visible
@@ -1549,9 +1683,8 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   // tooltip already runs, and picks the closest SERIES by vertical distance.
   const activateDatapoint = useActivateDatapoint();
   const datapointsEnabled = useChartDatapointsEnabled();
-  const barStackExtents = useContext(SeriesBarStackExtentsContext);
 
-  // Where a value sits on its axis: a stacked column's own top edge, not its raw
+  // Where a value sits on its axis: a stacked column's own outer edge, not its raw
   // value. In a percent stack the axis runs 0–1, so a raw 112 would put the
   // keyboard target far above the plot, where focus finds no mark (#610).
   const plottedValue = useCallback(
@@ -1561,13 +1694,15 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
         const row = visiblePlotData[rowIndex];
         return row ? areaPlottedValue(areaBandOf, row, dataKey, value) : value;
       }
-      const extent = barStackExtents?.get(rowIndex)?.get(dataKey);
-      return extent ? extent[1] : value + (composedStackOffsets?.get(rowIndex)?.get(dataKey) ?? 0);
+      const dataRow = composedRowIndexes?.[rowIndex] ?? rowIndex;
+      const extent = barStackExtents?.get(dataRow)?.get(dataKey);
+      return extent ? extent[1] : value + (composedStackOffsets?.get(dataRow)?.get(dataKey) ?? 0);
     },
     [
       areaBandOf,
       barStackExtents,
       composedBarDataKeys,
+      composedRowIndexes,
       composedStacked,
       composedStackOffsets,
       visiblePlotData,
@@ -1582,7 +1717,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
         return null;
       }
       const value = row[line.dataKey];
-      if (typeof value !== "number") {
+      if (typeof value !== "number" || !Number.isFinite(value)) {
         return null;
       }
       const axisScale = yScales[normalizeYAxisId(line.yAxisId)] ?? yScale;
@@ -1649,9 +1784,70 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
 
   useRegisterDatapointTargets("series", datapointTargets);
 
+  // `onPartSelect`: the series drawn under the pointer, or `null` over empty plot.
+  const partSelect = useChartPartSelect();
+  const seriesAt = useCallback(
+    (x: number, y: number, rowIndex: number, target: EventTarget): string | null => {
+      const mark = target instanceof Element ? target.closest("[data-series-key]") : null;
+      const markKey = mark?.getAttribute("data-series-key") ?? null;
+      const isBand = areaStacked && (mark === null || mark.matches("path"));
+      if (markKey !== null && !isBand) return markKey;
+      if (isBand) {
+        // A stacked band is drawn at running totals: ask the painted shapes. The event
+        // target is not enough, because a band's edge line and its neighbour overlap.
+        const bands =
+          containerRef.current?.querySelectorAll<SVGPathElement>("path[data-series-key]");
+        if (!bands || typeof DOMPoint !== "function") return markKey;
+        // The edge line is centred on the band's boundary, so half of it lies outside the
+        // band: look just below the pointer first, then at it, then just above.
+        for (const dy of [STACK_EDGE_REACH, 0, -STACK_EDGE_REACH]) {
+          const point = new DOMPoint(x, y + dy);
+          const hit = [...bands].find((band) => band.isPointInFill?.(point));
+          if (hit) return hit.getAttribute("data-series-key");
+        }
+        return markKey;
+      }
+      let best: string | null = null;
+      let bestDistance = SERIES_HIT_RADIUS;
+      for (const line of lines) {
+        if (composedBarDataKeys?.includes(line.dataKey) || hiddenKeys?.has(line.dataKey)) continue;
+        const axisScale = yScales[normalizeYAxisId(line.yAxisId)] ?? yScale;
+        const pointAt = (index: number) => {
+          const row = visiblePlotData[index];
+          const value = row?.[line.dataKey];
+          return row && typeof value === "number"
+            ? { x: xScale(xAccessor(row)) ?? 0, y: axisScale(value) ?? 0 }
+            : null;
+        };
+        const at = pointAt(rowIndex);
+        if (!at) continue;
+        for (const end of [pointAt(rowIndex - 1), at, pointAt(rowIndex + 1)]) {
+          const distance = end ? distanceToSegment(x, y, at, end) : Number.POSITIVE_INFINITY;
+          if (distance <= bestDistance) {
+            bestDistance = distance;
+            best = line.dataKey;
+          }
+        }
+      }
+      return best;
+    },
+    [
+      areaStacked,
+      composedBarDataKeys,
+      containerRef,
+      hiddenKeys,
+      lines,
+      visiblePlotData,
+      xAccessor,
+      xScale,
+      yScale,
+      yScales,
+    ],
+  );
+
   const handlePlotClick = useCallback(
     (
-      { pointerY, tooltip }: { tooltip: TooltipData; pointerY: number },
+      { pointerX, pointerY, tooltip }: { tooltip: TooltipData; pointerX: number; pointerY: number },
       event: React.MouseEvent<SVGGElement>,
     ) => {
       if (!activateDatapoint) {
@@ -1672,28 +1868,48 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
           bestIndex = seriesIndex;
         }
       });
+      if (partSelect) {
+        const hit = seriesAt(pointerX, pointerY, tooltip.index, event.target);
+        if (hit !== null) {
+          partSelect({ kind: "series", key: hit });
+          return;
+        }
+      }
       const target = buildTarget(tooltip.index, bestIndex < 0 ? 0 : bestIndex);
       if (target) {
-        activateDatapoint(target, event);
+        // A click on the empty plot selects no series: it stays a datapoint click.
+        activateDatapoint(target, event, "pointer", true);
       }
     },
-    [activateDatapoint, buildTarget, lines],
+    [activateDatapoint, buildTarget, lines, partSelect, seriesAt],
   );
 
   const { tooltipData, setTooltipData, interactionHandlers, interactionStyle } =
     useChartInteraction({
-      areaBandOf,
       bisectDate,
       canInteract,
       data: visiblePlotData,
       lines,
       margin,
       onPlotClick: activateDatapoint ? handlePlotClick : undefined,
+      plottedValue,
       xAccessor,
       xScale,
       yScale,
       yScales,
     });
+
+  // The zero line of each axis that carries bars, as in `BarChart`: drawn only
+  // where zero is not the plot's own floor, so nowhere on an all-positive chart.
+  const zeroLines = isLoadingChromePhase(chartPhase)
+    ? []
+    : Array.from(
+        new Set(
+          lines
+            .filter((line) => composedBarDataKeys?.includes(line.dataKey))
+            .map((line) => (yScales[normalizeYAxisId(line.yAxisId)] ?? yScale)(0) ?? innerHeight),
+        ),
+      ).filter((y) => y >= 0 && y < innerHeight);
 
   const defsChildren: ReactElement[] = [];
   const clipExcludedChildren: ReactElement[] = [];
@@ -1790,6 +2006,8 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       notifyLoadingPulseComplete,
       xAccessor,
       xValueToPosition,
+      xPositionToValue,
+      xCategories,
       xScaleType: xScaleResolution.type,
       dateLabels,
       xDomain,
@@ -1800,6 +2018,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       composedBarGap,
       composedStacked,
       composedStackOffsets,
+      composedRowIndexes,
       composedStackGap,
     }),
     [
@@ -1835,6 +2054,8 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       notifyLoadingPulseComplete,
       xAccessor,
       xValueToPosition,
+      xPositionToValue,
+      xCategories,
       xScaleResolution.type,
       dateLabels,
       xDomain,
@@ -1845,6 +2066,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       composedBarGap,
       composedStacked,
       composedStackOffsets,
+      composedRowIndexes,
       composedStackGap,
     ],
   );
@@ -1994,6 +2216,17 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
 
         {annotationBackChildren}
         {clipExcludedChildren}
+        {zeroLines.map((y) => (
+          <line
+            key={y}
+            stroke={chartCssVars.foregroundMuted}
+            strokeWidth={0.8}
+            x1={0}
+            x2={innerWidth}
+            y1={y}
+            y2={y}
+          />
+        ))}
         {useClipReveal ? (
           <g clipPath={`url(#${clipPathId})`}>{preOverlayChildren}</g>
         ) : (

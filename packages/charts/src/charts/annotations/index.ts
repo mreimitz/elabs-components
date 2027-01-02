@@ -5,6 +5,7 @@ export {
   type AnnotationConnector,
   type AnnotationDisplay,
   type AnnotationPlanEntry,
+  type AnnotationPosition,
   type AnnotationValue,
   type ChartAnnotation,
   type ChartAnnotationOf,
@@ -18,6 +19,12 @@ export {
   planAnnotations,
   withAnnotationDescription,
 } from "./annotation-types";
+export type {
+  AnnotationChangeHandler,
+  ChartEditingProps,
+  ChartPart,
+  ChartPartSelectHandler,
+} from "./chart-editing-context";
 export { AnnotationKey, type AnnotationKeyProps } from "./annotation-key";
 export {
   ChartAnnotations,
