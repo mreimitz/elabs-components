@@ -153,6 +153,24 @@ function own<T>(table: Record<string, T>, key: string): T | undefined {
 /** The keys of the surface document itself. */
 const ENVELOPE_KEYS = new Set(["a2ui", "profile", "profileVersion", "title", "root"]);
 
+/** The message keys of Google's public A2UI (1.0 and 0.9), a format this library does not read. */
+const PUBLIC_A2UI_KEYS = [
+  "createSurface",
+  "updateComponents",
+  "updateDataModel",
+  "deleteSurface",
+  "callRendererFunction",
+  "agentFunctionResponse",
+] as const;
+
+const PUBLIC_A2UI_NOTE =
+  "This looks like Google's public A2UI: brand-ui's own format is not wire-compatible with it " +
+  "(see “Generative UI (A2UI)” in the brand-ui docs).";
+
+/** A public A2UI message: a `version` beside one of its message keys. */
+const isPublicA2uiMessage = (v: unknown): boolean =>
+  isRecord(v) && typeof v.version === "string" && PUBLIC_A2UI_KEYS.some((k) => isRecord(v[k]));
+
 /** `value` as a message shows it. `JSON.stringify` throws on a cyclic or very deep value. */
 function show(value: unknown): string {
   try {
@@ -890,6 +908,9 @@ export function validateA2uiSurface(
   const warnings: A2uiError[] = [];
   const report: Report = (e) => errors.push({ ...e, node: "root" });
   if (!isRecord(input)) {
+    // A public A2UI exchange is often a list of messages.
+    const note =
+      Array.isArray(input) && input.some(isPublicA2uiMessage) ? `. ${PUBLIC_A2UI_NOTE}` : "";
     return {
       ok: false,
       spec: null,
@@ -898,7 +919,7 @@ export function validateA2uiSurface(
           path: "",
           node: "root",
           code: "invalid-root",
-          message: 'expected { "a2ui": "1", "root": … }',
+          message: `expected { "a2ui": "1", "root": … }${note}`,
         },
       ],
       warnings: [],
@@ -906,10 +927,12 @@ export function validateA2uiSurface(
     };
   }
   if (input.a2ui !== A2UI_VERSION) {
+    const note =
+      input.a2ui === undefined && isPublicA2uiMessage(input) ? `. ${PUBLIC_A2UI_NOTE}` : "";
     report({
       path: "a2ui",
       code: "unsupported-version",
-      message: `expected "a2ui": "${A2UI_VERSION}"; got ${show(input.a2ui)}`,
+      message: `expected "a2ui": "${A2UI_VERSION}"; got ${show(input.a2ui)}${note}`,
     });
   }
   if (input.title !== undefined && typeof input.title !== "string") {

@@ -609,6 +609,18 @@ function own2(table, key) {
   return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : void 0;
 }
 var ENVELOPE_KEYS = /* @__PURE__ */ new Set(["a2ui", "profile", "profileVersion", "title", "root"]);
+var PUBLIC_A2UI_KEYS = [
+  "createSurface",
+  "updateComponents",
+  "updateDataModel",
+  "deleteSurface",
+  "callRendererFunction",
+  "agentFunctionResponse",
+];
+var PUBLIC_A2UI_NOTE =
+  "This looks like Google's public A2UI: brand-ui's own format is not wire-compatible with it (see \u201CGenerative UI (A2UI)\u201D in the brand-ui docs).";
+var isPublicA2uiMessage = (v) =>
+  isRecord3(v) && typeof v.version === "string" && PUBLIC_A2UI_KEYS.some((k) => isRecord3(v[k]));
 function show(value) {
   try {
     return JSON.stringify(value);
@@ -1188,6 +1200,8 @@ function validateA2uiSurface(input, catalog, { context } = {}) {
   const warnings = [];
   const report = (e) => errors.push({ ...e, node: "root" });
   if (!isRecord3(input)) {
+    const note =
+      Array.isArray(input) && input.some(isPublicA2uiMessage) ? `. ${PUBLIC_A2UI_NOTE}` : "";
     return {
       ok: false,
       spec: null,
@@ -1196,7 +1210,7 @@ function validateA2uiSurface(input, catalog, { context } = {}) {
           path: "",
           node: "root",
           code: "invalid-root",
-          message: 'expected { "a2ui": "1", "root": \u2026 }',
+          message: `expected { "a2ui": "1", "root": \u2026 }${note}`,
         },
       ],
       warnings: [],
@@ -1204,10 +1218,11 @@ function validateA2uiSurface(input, catalog, { context } = {}) {
     };
   }
   if (input.a2ui !== A2UI_VERSION) {
+    const note = input.a2ui === void 0 && isPublicA2uiMessage(input) ? `. ${PUBLIC_A2UI_NOTE}` : "";
     report({
       path: "a2ui",
       code: "unsupported-version",
-      message: `expected "a2ui": "${A2UI_VERSION}"; got ${show(input.a2ui)}`,
+      message: `expected "a2ui": "${A2UI_VERSION}"; got ${show(input.a2ui)}${note}`,
     });
   }
   if (input.title !== void 0 && typeof input.title !== "string") {
