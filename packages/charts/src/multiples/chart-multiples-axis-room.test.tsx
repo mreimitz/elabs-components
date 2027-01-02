@@ -10,8 +10,21 @@ vi.mock("../charts/chart-parent-size", () => ({
     children: (size: { width: number; height: number }) => React.ReactNode;
   }) => children({ width: 400, height: 280 }),
 }));
+vi.mock("../charts/layout-size", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../charts/layout-size")>()),
+  useLayoutMeasure: () => [() => {}, { width: 400, height: 280 }],
+}));
 
-import { Bar, BarChart, Line, LineChart, StaticChartPreviewProvider, YAxis } from "../charts";
+import {
+  Bar,
+  BarChart,
+  Line,
+  LineChart,
+  Scatter,
+  ScatterChart,
+  StaticChartPreviewProvider,
+  YAxis,
+} from "../charts";
 import { ChartConfigProvider, useChartFacetScope } from "../charts/chart-config-context";
 import { type Margin, useChartStable } from "../charts/chart-context";
 import { ChartMultiples } from "./chart-multiples";
@@ -43,7 +56,7 @@ function Probe() {
 
 function grid(
   scales: "shared" | "independent",
-  kind: "line" | "bar" = "line",
+  kind: "line" | "bar" | "scatter" = "line",
   format = plain,
   rows = ROWS,
 ) {
@@ -56,10 +69,16 @@ function grid(
         data={rows}
         dataKeys={["value"]}
         scales={{ y: scales }}
-        xDataKey={kind === "line" ? "month" : "name"}
+        xDataKey={kind === "bar" ? "name" : "month"}
       >
         {(panel) =>
-          kind === "line" ? (
+          kind === "scatter" ? (
+            <ScatterChart animationDuration={0} data={panel.data} xDataKey="month">
+              <Scatter dataKey="value" />
+              <YAxis formatValue={format} />
+              <Probe />
+            </ScatterChart>
+          ) : kind === "line" ? (
             <LineChart animationDuration={0} data={panel.data} xDataKey="month">
               <Line dataKey="value" />
               <YAxis formatValue={format} />
@@ -84,6 +103,8 @@ describe("ChartMultiples with wide value-axis labels", () => {
     ["independent", "line"],
     ["shared", "bar"],
     ["independent", "bar"],
+    ["shared", "scatter"],
+    ["independent", "scatter"],
   ] as const)("%s y, %s: every panel has the same, wider margin", (scales, kind) => {
     render(grid(scales, kind));
     expect(margins.South?.left).toBeGreaterThan(40);

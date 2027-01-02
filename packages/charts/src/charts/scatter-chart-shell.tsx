@@ -322,16 +322,6 @@ export function ScatterChartInner({
     yScales,
     scaleLinear<number>().range([innerHeight, 0]).domain([0, 100]),
   );
-  useFitAxisLabels(axisLabelRoom, {
-    children,
-    height,
-    innerHeight,
-    measure,
-    quantitativeX: resolvedXScaleType === "linear",
-    width,
-    yScale,
-    yScales,
-  });
 
   // #352: `xAccessor` coerces any `xDataKey` value via `new Date(...)`; a
   // non-Date-coercible value (e.g. a categorical string) produces an Invalid
@@ -414,6 +404,17 @@ export function ScatterChartInner({
     [facet, ownYTicks],
   );
   const scopedChildren = useFacetScopedChildren(children, { baseline: false, scope: panelScope });
+  useFitAxisLabels(axisLabelRoom, {
+    children,
+    defaultTicks: panelScope?.yTicks,
+    height,
+    innerHeight,
+    measure,
+    quantitativeX: resolvedXScaleType === "linear",
+    width,
+    yScale,
+    yScales,
+  });
 
   if (width < 10 || height < 10) {
     return null;
