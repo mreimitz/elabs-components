@@ -261,3 +261,16 @@ test("SITE_ORIGIN alone (no siteRoutes) still overrides the default /?path= form
     /^story: https:\/\/rm-100\.vercel\.app\/\?path=\/docs\/core-button--docs$/m,
   );
 });
+
+test("over HTTP, 2026-07-28 is discovered and lists the hosted tools without a handshake", async () => {
+  const _meta = {
+    "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+    "io.modelcontextprotocol/clientCapabilities": {},
+  };
+  const found = await (await post(rpc("server/discover", { _meta }))).json();
+  assert.deepEqual(found.result.supportedVersions, ["2026-07-28"]);
+
+  const list = await (await post(rpc("tools/list", { _meta }))).json();
+  assert.equal(list.result.resultType, "complete");
+  assert.ok(!list.result.tools.some((t) => t.name === "audit"));
+});

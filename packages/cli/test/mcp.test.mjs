@@ -6,7 +6,14 @@ import { tmpdir } from "node:os";
 import { PassThrough } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { handleMessage, runMcpServer, TOOLS, SERVER_INFO } from "../lib/mcp.mjs";
+import {
+  handleMessage,
+  runMcpServer,
+  TOOLS,
+  SERVER_INFO,
+  SUPPORTED_PROTOCOL_VERSIONS,
+  MODERN_PROTOCOL_VERSIONS,
+} from "../lib/mcp.mjs";
 import { findRepoRoot } from "../lib/core.mjs";
 
 // WP-03 #81 — the persistent `brand-ui mcp` server. These exercise the PURE
@@ -238,4 +245,70 @@ test("chart_for lists charts first, then copy-own registry blocks in their own s
   assert.doesNotMatch(charts, /kpi-movers-01/);
   assert.match(blocks, /npx shadcn@latest add https:\/\/elabs-ai\.com\/r\/<block>\.json/);
   assert.match(blocks, /kpi-movers-01 {2}\(registry block, score/);
+});
+
+// RM-258 — every revision the server claims to speak is negotiated here.
+for (const version of ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]) {
+  test(`initialize negotiates protocol ${version}`, () => {
+    const res = call("initialize", { protocolVersion: version });
+    assert.equal(res.result.protocolVersion, version);
+  });
+}
+
+test("the handshake list is exactly the tested one and never offers a modern revision", () => {
+  assert.deepEqual(SUPPORTED_PROTOCOL_VERSIONS, [
+    "2025-11-25",
+    "2025-06-18",
+    "2025-03-26",
+    "2024-11-05",
+  ]);
+  assert.deepEqual(MODERN_PROTOCOL_VERSIONS, ["2026-07-28"]);
+  const res = call("initialize", { protocolVersion: "2026-07-28" });
+  assert.equal(res.result.protocolVersion, "2024-11-05");
+});
+
+const envelope = (version = "2026-07-28") => ({
+  "io.modelcontextprotocol/protocolVersion": version,
+  "io.modelcontextprotocol/clientCapabilities": {},
+});
+const modern = (method, params = {}) => call(method, { ...params, _meta: envelope() });
+
+test("2026-07-28: server/discover names the revision, capabilities and cache policy", () => {
+  const { result } = modern("server/discover");
+  assert.deepEqual(result.supportedVersions, ["2026-07-28"]);
+  assert.deepEqual(result.capabilities, { tools: {} });
+  assert.equal(result.resultType, "complete");
+  assert.equal(result.ttlMs, 0);
+  assert.equal(result.cacheScope, "private");
+  assert.deepEqual(result._meta["io.modelcontextprotocol/serverInfo"], SERVER_INFO);
+});
+
+test("2026-07-28: tools/list and tools/call answer without a handshake", () => {
+  const list = modern("tools/list").result;
+  assert.equal(list.tools.length, TOOLS.length);
+  assert.equal(list.resultType, "complete");
+  assert.equal(list.ttlMs, 0);
+
+  const out = modern("tools/call", { name: "search", arguments: {} }).result;
+  assert.equal(out.resultType, "complete");
+  assert.equal(out.isError, true);
+  assert.equal(out.ttlMs, undefined, "a tool result is not cacheable");
+});
+
+test("2026-07-28: refusals — unknown revision, missing capabilities, removed methods", () => {
+  const unknown = call("tools/list", { _meta: envelope("2099-01-01") }).error;
+  assert.equal(unknown.code, -32022);
+  assert.deepEqual(unknown.data, { supported: ["2026-07-28"], requested: "2099-01-01" });
+
+  const bare = call("tools/list", {
+    _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" },
+  });
+  assert.equal(bare.error.code, -32602);
+
+  assert.equal(modern("initialize").error.code, -32601);
+  assert.equal(modern("ping").error.code, -32601);
+  assert.equal(modern("tools/call", { name: "nope" }).error.code, -32602);
+  // Without the envelope the method does not exist, which tells a probing client
+  // to fall back to `initialize`.
+  assert.equal(call("server/discover", {}).error.code, -32601);
 });
