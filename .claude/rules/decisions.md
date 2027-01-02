@@ -19,7 +19,7 @@ Pick by what the agent produces: a **conversation** (text, tool calls, reasoning
 inside the chat** → A2UI: `{ "a2ui": "1", "root": … }` of catalog types (`brand-ui a2ui
 catalog`), rendered by `A2uiSurface`, actions to the host's `onAction`; **ad-hoc agent
 JSX** → `JSXPreview` (shipped), the escape hatch, never the default. Never wire model calls into a component
-(D5). A2UI here is brand-ui's own format; it is not wire-compatible with Google's public A2UI specification. Detail: `.claude/rules/ai.md`.
+(D5). Detail: `.claude/rules/ai.md`.
 
 ## D5 — scope boundary (what brand-ui ISN'T)
 

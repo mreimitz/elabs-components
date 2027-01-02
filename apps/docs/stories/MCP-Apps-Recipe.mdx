@@ -21,11 +21,11 @@ sends data that your own components draw. An MCP App is someone else's page runn
 
 These are named in their own documentation. None was tried here.
 
-| Renderer (from documentation)       | Where to read                                                                    |
-| ----------------------------------- | -------------------------------------------------------------------------------- |
-| `MCPAppRenderer` in `@ai-sdk/react` | [AI SDK reference](https://ai-sdk.dev/docs/reference/ai-sdk-ui/mcp-app-renderer) |
-| `McpAppRenderer` in assistant-ui    | [assistant-ui documentation](https://www.assistant-ui.com/docs/tools/mcp-apps)   |
-| `@mcp-ui/client`                    | [MCP Apps overview](https://modelcontextprotocol.io/extensions/apps/overview)    |
+| Renderer (from documentation)                                                              | Where to read                                                                    |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| `MCPAppRenderer` in `@ai-sdk/react`                                                        | [AI SDK reference](https://ai-sdk.dev/docs/reference/ai-sdk-ui/mcp-app-renderer) |
+| `McpAppRenderer` in assistant-ui (an option object for its tools, not a drop-in component) | [assistant-ui documentation](https://www.assistant-ui.com/docs/tools/mcp-apps)   |
+| `@mcp-ui/client`                                                                           | [MCP Apps overview](https://modelcontextprotocol.io/extensions/apps/overview)    |
 
 Check the renderer's own page for its props, the versions it needs and whether it is marked
 experimental. The renderer is a dependency of **your app**; `@elabs-ai/components-ai` does not
@@ -90,17 +90,27 @@ A page may ignore any of this.
 The renderer draws the frame and talks to the page. These stay with your app, whichever renderer
 you use. Check each one.
 
-- [ ] **A second origin.** Serve the sandbox page from a different web address than your app. Never
-      serve an unknown server's page from your app's own origin.
+- [ ] **A second origin.** Serve the sandbox page from a different origin than your app: ideally a
+      separate domain that sets no cookies, on a server you control. A different path on the same
+      host is not enough. Never serve an unknown server’s page from your app’s own origin.
 - [ ] **A content security policy.** Build it from the domains the resource declares, enforce it on
       the sandbox page, and keep every undeclared domain blocked.
-- [ ] **Sandbox attributes.** Never give the page access to your app's origin, cookies or storage.
+- [ ] **Sandbox attributes.** The frame carries `sandbox`. The specification asks for
+      `allow-scripts` and `allow-same-origin`; that pair is safe only because the frame is on the
+      second origin. On your app’s own origin it gives the page your cookies and storage. Add no
+      flag that lets the page navigate the top window or open popups that escape the sandbox, and
+      grant camera, microphone and similar permissions only on purpose.
+- [ ] **Checked messages.** When you post to the frame, name the sandbox origin as the target, never
+      `*`; some renderers default to the wildcard. Act on an incoming message only when it comes
+      from the frame’s own window and the sandbox origin, and only after checking its shape.
+- [ ] **No secrets in what the page receives.** Keep tokens and session data out of the host context
+      and the tool results you send to the page.
 - [ ] **Fetching the page.** Your app reads the `ui://` resource from the server.
-- [ ] **Tool permissions.** Check every tool call the page asks for, on your server. Reject tools
-      that are not marked for use by apps, check that this user may run it, and ask for consent
-      where the action changes something.
+- [ ] **Tool permissions.** Check every tool call the page asks for, on your server. A tool is
+      callable by apps unless its visibility leaves `"app"` out; reject those. Check that this user
+      may run the tool, and ask for consent where the action changes something.
 - [ ] **Everything else the page asks for.** Opening a link, posting a chat message or adding to the
-      model's context is your decision. Refuse what you have not handled.
+      model’s context is your decision. Refuse what you have not handled.
 - [ ] **A fallback.** Show the tool's text result when the page cannot be shown.
 
 Do not use `WebPreview` as the frame. It is for previewing work you trust, and it has no content
