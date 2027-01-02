@@ -246,7 +246,8 @@ brand-ui a2ui catalog         # generative UI: the types an agent may emit as da
 When the agent has to **design a screen at runtime** — not write it ahead of time — it
 emits an A2UI surface: JSON naming catalog types, validated against the catalog and
 rendered by `<A2uiSurface>` from `@elabs-ai/components-ai`, with actions routed back to
-your app. `brand-ui a2ui catalog | schema | validate | example` and the hosted MCP's `a2ui`
+your app. This is brand-ui's own format; it is not wire-compatible with Google's public A2UI specification.
+`brand-ui a2ui catalog | schema | validate | example` and the hosted MCP's `a2ui`
 tool are its tooling; the page is
 [Generative UI (A2UI)](https://elabs-ai.com/?path=/docs/docs-generative-ui-a2ui--docs).
 

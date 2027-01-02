@@ -138,6 +138,15 @@ The components render the AI SDK `UIMessage` data model. **Your app owns the mod
 calls** (`useChat`, transport, providers) — `@elabs-ai/components-ai` imports the `ai` SDK as
 **types only**, never at runtime (D6 / ADR-0008). See `docs/DECISIONS.md` §D5.
 
+**A2UI (`A2uiSurface`).** This is brand-ui's own format; it is not wire-compatible
+with Google's public A2UI specification. See
+[Generative UI (A2UI)](https://elabs-ai.com/storybook/?path=/docs/docs-generative-ui-a2ui--docs).
+
+**MCP Apps.** There is no frame component. The recipe for mounting an existing
+renderer inside `Tool`, and what your app must own, is
+[MCP Apps](https://elabs-ai.com/storybook/?path=/docs/docs-mcp-apps--docs) (not run in a
+real app).
+
 Usage, props and composition patterns live in Storybook and
 `docs/component-inventory.md`. This file covers only what you need to know when
 **deploying** it.
