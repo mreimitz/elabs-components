@@ -294,7 +294,14 @@ export function MapClusterLayer<P extends GeoJSON.GeoJsonProperties = GeoJSON.Ge
     }
     const source = map?.getSource(sourceId) as MapLibreGL.GeoJSONSource | undefined;
     if (!map || !source) return;
-    const zoom = await source.getClusterExpansionZoom(clusterId);
+    let zoom: number;
+    try {
+      zoom = await source.getClusterExpansionZoom(clusterId);
+    } catch {
+      // The buttons are a snapshot of the last idle frame: the cluster may be
+      // gone by the time its button is pressed.
+      return;
+    }
     map.easeTo({
       center: coordinates,
       zoom,
@@ -410,7 +417,10 @@ export function MapClusterLayer<P extends GeoJSON.GeoJsonProperties = GeoJSON.Ge
   useLayoutEffect(() => {
     const key = focusedKeyRef.current;
     focusedKeyRef.current = null;
-    if (!key || !map || listRef.current?.contains(document.activeElement)) return;
+    // Only when focus actually fell to the page. Focus the user (or a click
+    // handler that opened a panel) moved somewhere else is left alone.
+    const active = document.activeElement;
+    if (!key || !map || (active && active !== document.body)) return;
     const buttons = [...(listRef.current?.querySelectorAll("button") ?? [])];
     const next = buttons.find((button) => button.dataset.key === key) ?? buttons[0];
     (next ?? map.getCanvas()).focus();
