@@ -74,6 +74,7 @@ import { AutoChartDatapointProvider, ChartDatapointLayer } from "../chart-datapo
 import { useChartValueFormatter, useChartValueSetFormatterFactory } from "../chart-formatters";
 import { isPaletteFill, makeSeriesPattern, seriesPatternId } from "../series-pattern";
 import { ChartTooltipBox } from "../tooltip/tooltip-box";
+import { useFormatValueText } from "../tooltip/series-value-text";
 import { useHighDecorationOf } from "../use-high-decoration";
 import { ChartTooltipContent } from "../tooltip/tooltip-content";
 import { useOnMarkInk } from "../use-on-mark-ink";
@@ -313,6 +314,7 @@ const DistributionChartUnscoped = forwardRef<HTMLDivElement, DistributionChartPr
     });
     const formatValue = useChartValueFormatter(valueFormat, currency);
     const formatValueSet = useChartValueSetFormatterFactory(valueFormat, currency);
+    const valueText = useFormatValueText(valueFormat, currency); // spoken names
     // Analytics — RM-138: statistics in `referenceLines` and `analytics` line/band
     // entries resolve against the RECORD rows' `valueKey`.
     const t = useChartTranslate();
@@ -532,7 +534,7 @@ const DistributionChartUnscoped = forwardRef<HTMLDivElement, DistributionChartPr
           </p>
         ) : null}
         {/* The keyboard targets: real buttons, OUTSIDE the aria-hidden svg. */}
-        <ChartDatapointLayer />
+        <ChartDatapointLayer valueText={valueText} />
         {/* RM-143/144: range bubbles / thumbs / keyboard rectangle; null when gestures are off. */}
         <ChartSelectionGestureHost />
       </ChartPlotRoot>

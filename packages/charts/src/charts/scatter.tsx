@@ -23,6 +23,7 @@ import {
   type ScatterColorByConfig,
   type ScatterShapeByConfig,
 } from "./scatter-encodings";
+import { useScatterTargets } from "./scatter-targets";
 import { DimmedMarkers } from "./series-hover-dim";
 import { SeriesMarkers, type SeriesMarkersProps } from "./series-markers";
 import { StaticSeriesPointMarker } from "./series-point-marker";
@@ -672,6 +673,16 @@ export function Scatter(rawProps: ScatterProps) {
     () => resolveShapeBy(encodingRows, shapeBy),
     [encodingRows, shapeBy],
   );
+  useScatterTargets({
+    dataKey,
+    seriesIndex,
+    seriesLabel: seriesConfig?.name ?? dataKey,
+    points,
+    radius,
+    sizeKey,
+    sizeDomainMax,
+    sizeRange,
+  });
   const radiusOf = sizeKey
     ? (p: ScatterPointDatum) => resolveScatterSizeRadius(p.d[sizeKey], sizeDomainMax, sizeRange)
     : undefined;

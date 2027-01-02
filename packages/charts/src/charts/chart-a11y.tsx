@@ -46,6 +46,7 @@ import {
 } from "react";
 import { useChartLocale } from "./chart-locale";
 import type { ChartDateOptions } from "./chart-locale-tag";
+import { useChartTranslate } from "./chart-messages";
 import { getDateFormat } from "./intl-cache";
 import { getChartChildComponentName } from "./chart-defs";
 import { makeValueSetFmt } from "./chart-formatters";
@@ -420,19 +421,18 @@ export function useChartAutoSummary(
   const { locale, dateOptions } = useChartLocale();
   const { accessibleLabel, accessibleDescription, data, children, xDataKey, graph, hiddenKeys } =
     input;
+  const t = useChartTranslate();
   const frameAltText = use(ChartFrameAltTextContext);
   const authored = accessibleDescription || (accessibleLabel ? frameAltText : undefined);
   const wanted = Boolean(accessibleLabel) && !authored;
   const summary = useMemo(() => {
     if (!wanted) return undefined;
     if (kind === "sankey") {
-      const nodeCount = graph?.nodes ?? 0;
-      const linkCount = graph?.links ?? 0;
-      return (
-        `${SANKEY_SUMMARY_KIND_LABEL}, ` +
-        `${nodeCount} ${nodeCount === 1 ? "node" : "nodes"}, ` +
-        `${linkCount} ${linkCount === 1 ? "link" : "links"}`
-      );
+      return [
+        SANKEY_SUMMARY_KIND_LABEL,
+        t("charts.network.nodes", { count: graph?.nodes ?? 0 }),
+        t("charts.network.links", { count: graph?.links ?? 0 }),
+      ].join(", ");
     }
     const rows = data as readonly Record<string, unknown>[];
     const { series: allSeries, format } =
@@ -453,7 +453,7 @@ export function useChartAutoSummary(
       formatX: (x) => formatSummaryX(x, locale, allX, dateOptions),
       formatShare: (v) => new Intl.NumberFormat(locale, { style: "percent" }).format(v),
     });
-  }, [wanted, data, kind, children, xDataKey, locale, dateOptions, graph, hiddenKeys]);
+  }, [wanted, data, kind, children, xDataKey, locale, dateOptions, graph, hiddenKeys, t]);
   const description = authored || summary;
   return useDescriptionWithNote(accessibleLabel, description, hiddenKeys);
 }
