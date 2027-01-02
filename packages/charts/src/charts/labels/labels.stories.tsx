@@ -388,6 +388,93 @@ export const BarValuesWithAnnotations: Story = {
   },
 };
 
+const WEEK = 7 * 86_400_000;
+const FIRST_WEEK = Date.UTC(2026, 0, 5);
+// Weekly visits. The referral count misses week 18; the pilot stopped in week 14.
+const visits = Array.from({ length: 30 }, (_, i) => ({
+  date: new Date(FIRST_WEEK + i * WEEK),
+  search: Math.round(620 + Math.sin(i / 1.7) * 150 + i * 9),
+  ads: Math.round(430 + Math.cos(i / 2.1) * 120),
+  referral: i === 18 ? null : Math.round(240 + Math.sin(i / 1.3) * 55),
+  pilot: i > 14 ? null : Math.round(40 + i * 7),
+}));
+
+/**
+ * A window that ends between two weeks. A line that goes on past the window is
+ * named where it leaves the plot; one that has a gap or its end before that
+ * keeps its name at its own last point. Value labels stay on real weeks.
+ */
+export const EndLabelsWhenZoomed: Story = {
+  render: () => (
+    <div className="w-full max-w-[900px]">
+      <LineChart
+        accessibleLabel="Weekly visits by channel"
+        animationDuration={0}
+        data={visits}
+        defaultWindow={{
+          kind: "time",
+          start: new Date(FIRST_WEEK + 5.5 * WEEK),
+          end: new Date(FIRST_WEEK + 17.6 * WEEK),
+        }}
+      >
+        <Grid horizontal />
+        <Line
+          dataKey="search"
+          name="Search"
+          stroke="var(--chart-1)"
+          valueLabels={{ placement: "last" }}
+        />
+        <Line curve="step" dataKey="ads" name="Ads" stroke="var(--chart-2)" />
+        <Line dataKey="referral" name="Referral" stroke="var(--chart-3)" />
+        <Line dataKey="pilot" name="Pilot" stroke="var(--chart-4)" />
+        <XAxis />
+        <YAxis />
+      </LineChart>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const label = (key: string) => {
+      const group = canvasElement.querySelector(
+        `[data-slot="series-end-labels"] [data-series="${key}"]`,
+      );
+      const leader = group?.querySelector("line");
+      return {
+        x: Number(leader?.getAttribute("x1")) - 1,
+        y: Number(leader?.getAttribute("y1")),
+        textX: Number(group?.querySelector("text")?.getAttribute("x")),
+      };
+    };
+    // The browser's own geometry says how high a drawn line is at the plot's edge.
+    const drawnY = (path: SVGPathElement, x: number) => {
+      let lo = 0;
+      let hi = path.getTotalLength();
+      for (let step = 0; step < 30; step += 1) {
+        const mid = (lo + hi) / 2;
+        if (path.getPointAtLength(mid).x < x) lo = mid;
+        else hi = mid;
+      }
+      return path.getPointAtLength(lo).y;
+    };
+    const readEdge = () => {
+      const clip = canvasElement.querySelector("clipPath > rect");
+      return Number(clip?.getAttribute("width")) + Number(clip?.getAttribute("x"));
+    };
+    await waitFor(() => {
+      const edge = readEdge();
+      const paths = canvasElement.querySelectorAll<SVGPathElement>("path.visx-linepath");
+      for (const [i, key] of ["search", "ads"].entries()) {
+        expect(Math.abs(label(key).x - edge)).toBeLessThan(0.01);
+        expect(label(key).textX).toBeGreaterThan(edge);
+        const atEdge = drawnY(paths[i] as SVGPathElement, edge);
+        expect(Math.abs(label(key).y - atEdge)).toBeLessThan(0.5);
+      }
+    });
+    const edge = readEdge();
+    expect(label("referral").x).toBeLessThan(edge);
+    expect(label("pilot").x).toBeLessThan(label("referral").x);
+  },
+};
+
 const bubbles = Array.from({ length: 18 }, (_, i) => ({
   id: `City ${i + 1}`,
   income: 18 + i * 2.5,
