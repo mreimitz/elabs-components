@@ -10,6 +10,7 @@
   "type": "module",
   "files": [
     "dist",
+    "schemas",
     "src"
   ],
   "sideEffects": false,
@@ -21,7 +22,9 @@
     "./test": {
       "types": "./src/test/index.ts",
       "default": "./src/test/index.ts"
-    }
+    },
+    "./chart-spec.schema.json": "./schemas/chart-spec.schema.json",
+    "./chart-definitions.json": "./schemas/chart-definitions.json"
   },
   "publishConfig": {
     "access": "public",
@@ -34,7 +37,9 @@
       "./test": {
         "types": "./dist/test/index.d.ts",
         "default": "./dist/test/index.js"
-      }
+      },
+      "./chart-spec.schema.json": "./schemas/chart-spec.schema.json",
+      "./chart-definitions.json": "./schemas/chart-definitions.json"
     }
   },
   "scripts": {
@@ -48,18 +53,18 @@
   "dependencies": {
     "@number-flow/react": "^0.5.4",
     "@tanstack/react-virtual": "^3.14.2",
-    "@visx/brush": "4.0.1-alpha.0",
-    "@visx/curve": "4.0.1-alpha.0",
-    "@visx/event": "4.0.1-alpha.0",
-    "@visx/geo": "4.0.1-alpha.0",
-    "@visx/gradient": "4.0.1-alpha.0",
-    "@visx/grid": "4.0.1-alpha.0",
-    "@visx/group": "4.0.1-alpha.0",
-    "@visx/pattern": "4.0.1-alpha.0",
-    "@visx/sankey": "4.0.1-alpha.0",
-    "@visx/scale": "4.0.1-alpha.0",
-    "@visx/shape": "4.0.1-alpha.0",
-    "@visx/zoom": "4.0.1-alpha.0",
+    "@visx/brush": "^4.0.0",
+    "@visx/curve": "^4.0.0",
+    "@visx/event": "^4.0.0",
+    "@visx/geo": "^4.0.0",
+    "@visx/gradient": "^4.0.0",
+    "@visx/grid": "^4.0.0",
+    "@visx/group": "^4.0.0",
+    "@visx/pattern": "^4.0.0",
+    "@visx/sankey": "^4.0.0",
+    "@visx/scale": "^4.0.0",
+    "@visx/shape": "^4.0.0",
+    "@visx/zoom": "^4.0.0",
     "class-variance-authority": "^0.7.1",
     "d3-array": "3.2.4",
     "d3-force": "^3.0.0",
@@ -71,7 +76,7 @@
     "d3-scale": "4.0.2",
     "d3-shape": "^3.2.0",
     "lucide-react": "^0.577.0",
-    "motion": "^12.0.0"
+    "motion": "^12.26.2"
   },
   "peerDependencies": {
     "@elabs-ai/components-tokens": "workspace:^",
@@ -100,6 +105,7 @@
     "@types/react-dom": "^19.0.2",
     "@types/topojson-client": "^3.1.5",
     "@vitejs/plugin-react": "^4.3.4",
+    "ajv": "^8.20.0",
     "eslint": "^9.17.0",
     "jsdom": "^25.0.1",
     "react": "^19.0.0",

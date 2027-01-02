@@ -1825,6 +1825,14 @@
   },
   {
     "section": "components",
+    "slug": "editing",
+    "name": "Editing",
+    "group": "Analytics and Interaction",
+    "package": "charts",
+    "component": "ChartAnnotations"
+  },
+  {
+    "section": "components",
     "slug": "editorialmarks",
     "name": "EditorialMarks",
     "group": "Chart Parts",
@@ -1870,6 +1878,14 @@
     "group": "Data",
     "package": "data",
     "component": "FacetFilter"
+  },
+  {
+    "section": "components",
+    "slug": "faq",
+    "name": "Faq",
+    "group": "Marketing",
+    "package": "marketing",
+    "component": "Faq"
   },
   {
     "section": "components",
@@ -2865,6 +2881,14 @@
   },
   {
     "section": "components",
+    "slug": "pricingtable",
+    "name": "PricingTable",
+    "group": "Marketing",
+    "package": "marketing",
+    "component": "PricingTable"
+  },
+  {
+    "section": "components",
     "slug": "processcompare",
     "name": "ProcessCompare",
     "group": "Performance",
@@ -3550,6 +3574,14 @@
     "group": "Transcript",
     "package": "terminal",
     "component": "TerminalWorking"
+  },
+  {
+    "section": "components",
+    "slug": "testimonial",
+    "name": "Testimonial",
+    "group": "Marketing",
+    "package": "marketing",
+    "component": "Testimonial"
   },
   {
     "section": "components",

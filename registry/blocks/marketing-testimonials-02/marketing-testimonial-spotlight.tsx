@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Quote } from "lucide-react";
+import { Testimonial } from "@elabs-ai/components-marketing";
 import {
-  Avatar,
   AvatarFallback,
   Carousel,
   CarouselContent,
@@ -144,37 +143,26 @@ export function MarketingTestimonialSpotlight({
               data-slot="marketing-testimonial-spotlight-quote"
               key={item.id}
             >
-              <figure className="flex min-w-0 flex-col gap-6">
-                <Quote aria-hidden="true" className="size-8 text-primary" />
-                <blockquote className="text-title font-medium text-balance @2xl:text-display">
-                  “{item.quote}”
-                </blockquote>
-                <figcaption className="flex flex-wrap items-center gap-x-6 gap-y-4">
-                  <span className="flex items-center gap-3">
-                    <Avatar className="size-12">
-                      <AvatarFallback
-                        className="text-body"
-                        name={item.name.replace(/^Dr\.\s/, "")}
-                      />
-                    </Avatar>
-                    <span className="flex min-w-0 flex-col">
-                      <cite className="truncate text-body font-semibold not-italic">
-                        {item.name}
-                      </cite>
-                      <span className="truncate text-meta text-muted-foreground">{item.role}</span>
-                    </span>
-                  </span>
-                  <span className="text-subtitle font-semibold tracking-tight">{item.company}</span>
-                  {item.rating ? (
+              <Testimonial
+                avatar={
+                  <AvatarFallback className="text-body" name={item.name.replace(/^Dr\.\s/, "")} />
+                }
+                company={item.company}
+                name={item.name}
+                quote={item.quote}
+                rating={
+                  item.rating ? (
                     <Rating
                       allowHalf
                       aria-label={`${item.rating} out of 5`}
                       readOnly
                       value={item.rating}
                     />
-                  ) : null}
-                </figcaption>
-              </figure>
+                  ) : null
+                }
+                role={item.role}
+                size="lg"
+              />
             </CarouselItem>
           ))}
         </CarouselContent>

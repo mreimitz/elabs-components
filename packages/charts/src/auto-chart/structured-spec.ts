@@ -21,6 +21,9 @@ import type { SankeyChartSpec, StructuredChartSpec, TreeChartSpec } from "./char
 
 const NETWORK_LAYOUTS = ["force", "circular", "arc"] as const satisfies readonly NetworkLayout[];
 
+/** The layout of a network that names none. */
+export const DEFAULT_NETWORK_LAYOUT = "force" satisfies NetworkLayout;
+
 /**
  * The largest spec that is drawn. A layout runs in one go on the page's own
  * thread, so past these sizes a chart would freeze it, and nobody could read
@@ -98,7 +101,7 @@ function sizeIssue(type: StructuredChartSpec["type"], fields: Entry): SpecIssue 
     return over("nodes", "nodes", nodes) ?? over("links", "links", links);
   }
   // An unknown layout is reported later; until then it has the default's limit.
-  const layout = NETWORK_LAYOUTS.find((name) => name === fields.layout) ?? "force";
+  const layout = NETWORK_LAYOUTS.find((name) => name === fields.layout) ?? DEFAULT_NETWORK_LAYOUT;
   const { nodes, links } = STRUCTURED_SPEC_LIMITS.network[layout];
   const kind = `"network" (layout "${layout}")`;
   return over("nodes", "nodes", nodes, kind) ?? over("links", "links", links, kind);

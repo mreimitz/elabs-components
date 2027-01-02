@@ -31,6 +31,7 @@ import {
   treemapSquarify,
 } from "d3-hierarchy";
 import { type ChartPalette, chartSequentialRamp, resolvePalette } from "../chart-context";
+import { carrySourceRow } from "../source-row";
 import { foldTail } from "../tail-fold";
 
 // ── Public data shape ────────────────────────────────────────────────────────
@@ -248,7 +249,7 @@ function truncateToDepth(node: TreemapNode, level: number, maxDepth: number): Fl
   const hasChildren = Boolean(node.children && node.children.length > 0);
   const value = leafTotal(node);
   if (level >= maxDepth || !hasChildren) {
-    return { name: node.name, value };
+    return { name: node.name, value, ...carrySourceRow(node) };
   }
   return {
     name: node.name,
@@ -444,6 +445,7 @@ export function computeTreemapLayout(
       x1: node.x1,
       y1: node.y1,
       color: leafColorFor(groupIndex, value),
+      ...carrySourceRow(node.data),
     });
   };
 

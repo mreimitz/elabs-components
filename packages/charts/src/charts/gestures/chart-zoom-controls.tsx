@@ -42,6 +42,7 @@ import { Button, ButtonGroup, cn } from "@elabs-ai/components-ui";
 import { useChartInteractionPolicy } from "../chart-config-context";
 import { useChartTranslate } from "../chart-messages";
 import type { ChartMessageKey } from "../props/messages";
+import { useStaticChartPreview } from "../static-chart-preview-context";
 
 /** How the group looks — the only thing that differs between the hosts. */
 export type ChartZoomControlsAppearance = "overlay" | "segmented" | "toolbar";
@@ -145,7 +146,9 @@ export const ChartZoomControls = forwardRef<HTMLDivElement, ChartZoomControlsPro
   ) {
     const tChart = useChartTranslate();
     const { active } = useChartInteractionPolicy();
-    if (!active) return null;
+    // A still picture has nothing to press.
+    const still = useStaticChartPreview();
+    if (!active || still) return null;
 
     const keys = { ...DEFAULT_MESSAGE_KEYS, ...messageKeys };
     const text: ChartZoomControlsLabels = {

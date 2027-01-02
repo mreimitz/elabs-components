@@ -33,6 +33,10 @@
 
 import { scaleLinear } from "@visx/scale";
 import { forwardRef, useCallback, useMemo, useRef, useState, type MutableRefObject } from "react";
+import type {
+  ChartEditingProps,
+  ChartPartSelectHandler,
+} from "./annotations/chart-editing-context";
 import { useSvgId } from "./svg-id";
 import { useLayoutMeasure } from "./layout-size";
 import { cn, mergeRefs } from "@elabs-ai/components-ui";
@@ -187,10 +191,17 @@ export interface DumbbellValueAxisConfig {
 
 export interface DumbbellChartProps
   extends
+    ChartEditingProps,
     ChartSelectionProps,
     ChartInteractionProps,
     FrameSizeGroupProps,
     Pick<ChartStateGroupProps, "status"> {
+  /**
+   * Reports which part was selected: a legend entry or an annotation with an
+   * `id`. A row compares two measures, so a click on it stays a datapoint click
+   * and reports no series; the axes here are not selectable.
+   */
+  onPartSelect?: ChartPartSelectHandler;
   /**
    * messages group (RM-187): this chart's own words, keyed by the ui
    * catalogue's `charts.*` message keys. A key set here wins over the
@@ -1034,13 +1045,16 @@ function DumbbellPlot({
               valueScale,
               innerWidth,
               innerHeight,
+              host: { containerRef, margin },
             }),
       [
         bandExtents,
         bandIndexByRowIndex,
+        containerRef,
         innerHeight,
         innerWidth,
         isVertical,
+        margin,
         rows,
         valueScale,
         variant,

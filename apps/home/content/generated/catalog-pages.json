@@ -7217,7 +7217,17 @@
       {
         "id": "ai-site-sections--whole-page",
         "name": "Whole Page",
-        "description": "All four, each where it belongs: `Hero` on the page, the others in a `Section`."
+        "description": "`Hero` sits on the page, the others in a `Section`."
+      },
+      {
+        "id": "ai-site-sections--plans-quotes-and-questions",
+        "name": "Plans Quotes And Questions",
+        "description": "`PricingTable`, `Testimonial` and `Faq`. An answer is rich text."
+      },
+      {
+        "id": "ai-site-sections--bound-plans",
+        "name": "Bound Plans",
+        "description": "The plans come from a table of the host (`binding`), and so do their labels."
       },
       {
         "id": "ai-site-sections--hero-without-media",
@@ -8097,6 +8107,7 @@
           "FrameSizeGroupProps",
           "Pick<LegendGroupProps, \"legend\">",
           "Pick<ChartStateGroupProps, \"status\">",
+          "ChartEditingProps",
           "Pick<TooltipGroupProps, \"tooltip\">"
         ],
         "props": [
@@ -8353,6 +8364,12 @@
             "kind": "union"
           },
           {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part was selected: an axis, a series, a legend entry or an annotation with an `id`. With `offset` a click anywhere in a band selects its series; without it the areas overlap, so the click has to be on the line. A click that selects a series does not also call `onDatapointClick`."
+          },
+          {
             "name": "annotations",
             "optional": true,
             "type": "readonly ChartAnnotation[]",
@@ -8551,6 +8568,13 @@
             "from": "ChartSelectionGestureProps",
             "kind": "enum",
             "group": "selection-gesture"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+            "from": "ChartEditingProps"
           }
         ],
         "variants": null,
@@ -9496,7 +9520,7 @@
             "name": "selectionStates",
             "optional": true,
             "type": "ChartSelectionStatesResolver",
-            "description": "Selection input (RM-073), forwarded to the chosen container. The resolver's `category` is read from `spec.fields.category` (default `spec.x`), so a host maps selection without knowing the chart type."
+            "description": "Selection input (RM-073), forwarded to the chosen container. The resolver's `category` is read from `spec.fields.category` (default `spec.x`; on a treemap that field of the hierarchy node, default its `name`), so a host maps selection without knowing the chart type."
           },
           {
             "name": "dimExcluded",
@@ -9520,13 +9544,31 @@
             "name": "onDatapointClick",
             "optional": true,
             "type": "ChartDatapointClickHandler",
-            "description": "Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar, dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar, parallel, network, tree). A tree's `datum.data` is the row from the spec. Absent on scatter/radar/candlestick/sankey — those containers don't accept it yet. Unset by default, so the default render stays byte-identical (#349's own rule: \"with it unset the chart renders exactly as before\")."
+            "description": "Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar, dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar, parallel, network, tree). A tree's `datum.data` is the row from the spec. Absent on scatter/radar/candlestick/sankey — those containers don't accept it yet. Unset by default, so the default render stays byte-identical (#349's own rule: \"with it unset the chart renders exactly as before\"). `point.category` is the value `selectionStates` is asked for: the mark's `spec.fields.category` when that is set, else its `x`."
           },
           {
             "name": "onSelectionIntent",
             "optional": true,
             "type": "ChartSelectionIntentHandler",
             "description": "Selection intents from the gestures `spec.selection.gestures` enables (RM-145, ADR 0040 §3) — on bar, line, area, scatter, heatmap and the distribution families. With `spec.selection` unset nothing mounts."
+          },
+          {
+            "name": "onViewChange",
+            "optional": true,
+            "type": "(view: ChartSpecView) => void",
+            "description": "Called when the reader changes what the chart shows, once per zoom or pan when it ends, with the whole `view` to store: put it in `spec.view` and the chart draws the same picture again, also after `JSON.stringify`. Back at all of the data the view has no `window`. Setting it makes the view CONTROLLED: the chart always shows `spec.view`, so a host that does not store the report puts the reader back. Without it `spec.view` is a start the reader can change, and the chart moves again when `spec.view` changes. In a `facet` over dates a reader can zoom, and the zoom is reported, when the panels share one date range; when their ranges differ there is no zoom and nothing is reported. Never called for a change the host made, so storing every report does not loop. Highlight is not changed by any gesture; it comes back as it was given."
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every `spec.annotations` entry that has an `id`, on the families that draw annotations, except `choropleth`: a note on a map can neither be moved nor selected. Write the position back into the spec: `{ ...annotation, ...position }`."
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part was selected: an axis, a series, a legend entry, an annotation with an `id`, or the title `AutoChart` draws itself. A title a `ChartFrame` draws is reported by the frame's own `onPartSelect`. With `spec.facet`, a part inside a panel also names its `panel`. These types report their title only: `sankey`, `network`, `tree`, `parallel`, `heatmap`, `calendar`, `unit`, `histogram`, `box`, `choropleth` and `funnel` (plus its legend entry when it shows a legend). A `strip` adds its series, a `bump` one series per entity, keyed by the entity's name."
           },
           {
             "name": "onUnmatchedRows",
@@ -9790,6 +9832,11 @@
         "id": "charts-autochart--bar-hatched-plan",
         "name": "Bar Hatched Plan",
         "description": "`fillStyle: \"hatch\"` marks numbers of another kind — here a plan beside the actuals."
+      },
+      {
+        "id": "charts-autochart--view-walkthrough",
+        "name": "View Walkthrough",
+        "description": "One chart told in three steps: a series, a time range, back to everything. Each step is a `spec.view`; the host keeps the view, so what you zoom to by hand (`+` and `-` on the focused chart, or a pinch) is stored the same way, as the JSON under the chart."
       },
       {
         "id": "charts-autochart--waterfall-totals-by-column",
@@ -10195,6 +10242,7 @@
           "Pick<LegendGroupProps, \"legend\">",
           "Pick<ChartStateGroupProps, \"status\">",
           "ChartCategoryNavigatorProps",
+          "ChartEditingProps",
           "Pick<TooltipGroupProps, \"tooltip\">"
         ],
         "props": [
@@ -10664,6 +10712,20 @@
             "from": "ChartNavigatorProps",
             "kind": "boolean",
             "group": "category-navigator"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+            "from": "ChartEditingProps"
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button. Shading (`AreaBand`) and a waterfall's `callouts` are not parts: neither can be selected or moved.",
+            "from": "ChartEditingProps"
           }
         ],
         "variants": null,
@@ -12302,12 +12364,19 @@
       {
         "name": "CandlestickChart",
         "extends": [
+          "ChartEditingProps",
           "Omit<ChartNavigatorProps, \"maxVisibleItems\" | \"windowDomain\">",
           "FrameSizeGroupProps",
           "Pick<ChartStateGroupProps, \"status\">",
           "Pick<TooltipGroupProps, \"tooltip\">"
         ],
         "props": [
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part was selected: an axis or an annotation with an `id`. The candles are one price record, so a click on a candle reports no series."
+          },
           {
             "name": "data",
             "optional": false,
@@ -12491,6 +12560,13 @@
             "type": "ChartPalette",
             "description": "Colour ramp for the candles (RM-186): rising candles take the palette's gain colour and falling ones its loss colour (`\"diverging\"` is the sign pair, any other palette its first two colours). Unset: `--chart-1` / `--chart-5`, as before. Whatever the palette, a rising body is drawn hollow and a falling one solid, so the two never differ by colour alone.",
             "kind": "enum"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+            "from": "ChartEditingProps"
           },
           {
             "name": "scrollbar",
@@ -13434,6 +13510,12 @@
             "optional": true,
             "type": "Responsive<ChartDensity>",
             "description": "Furniture tier (`\"xs\" | \"sm\" | \"md\" | \"lg\"`, default `\"md\"`). Forwarded to every chart family through `useChartConfig()`; the frame itself drops `description` and the source row at `xs` and clamps the title to one line at `xs`/`sm`. Optionally per breakpoint (ADR 0039): inside a `narrow` chart `md`/`lg` become `sm` unless an explicit `narrow` entry says otherwise (`{ base: \"md\", narrow: \"md\" }` keeps the legend and value axis)."
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Lets the reader select the frame's title: called with `{ kind: \"title\" }` by a click or from the keyboard. The chart inside reports its own parts through its own `onPartSelect`."
           },
           {
             "name": "children",
@@ -14572,6 +14654,7 @@
           "FrameSizeGroupProps",
           "Pick<LegendGroupProps, \"legend\">",
           "Pick<ChartStateGroupProps, \"status\">",
+          "ChartEditingProps",
           "Pick<TooltipGroupProps, \"tooltip\">"
         ],
         "props": [
@@ -14998,6 +15081,20 @@
             "from": "ChartSelectionGestureProps",
             "kind": "enum",
             "group": "selection-gesture"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+            "from": "ChartEditingProps"
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button. Shading (`AreaBand`) and a waterfall's `callouts` are not parts: neither can be selected or moved.",
+            "from": "ChartEditingProps"
           }
         ],
         "variants": null,
@@ -15827,6 +15924,16 @@
         "id": "charts-composedchart--stacked-bars",
         "name": "Stacked Bars",
         "description": "Two bar series stacked, plus a trend line."
+      },
+      {
+        "id": "charts-composedchart--stacked-negative",
+        "name": "Stacked Negative",
+        "description": "Losses stack down from zero while gains stack up, so a negative part never eats into the parts after it, and the net line shares the same axis."
+      },
+      {
+        "id": "charts-composedchart--grouped-negative",
+        "name": "Grouped Negative",
+        "description": "The same months side by side: every bar starts at the zero line, whatever its sign."
       },
       {
         "id": "charts-composedchart--loading",
@@ -16916,12 +17023,19 @@
       {
         "name": "DumbbellChart",
         "extends": [
+          "ChartEditingProps",
           "ChartSelectionProps",
           "ChartInteractionProps",
           "FrameSizeGroupProps",
           "Pick<ChartStateGroupProps, \"status\">"
         ],
         "props": [
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part was selected: a legend entry or an annotation with an `id`. A row compares two measures, so a click on it stays a datapoint click and reports no series; the axes here are not selectable."
+          },
           {
             "name": "messages",
             "optional": true,
@@ -17212,6 +17326,13 @@
             "kind": "string"
           },
           {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+            "from": "ChartEditingProps"
+          },
+          {
             "name": "selectionStates",
             "optional": true,
             "type": "ChartSelectionStatesResolver<Record<string, unknown>>",
@@ -17446,6 +17567,84 @@
         "id": "charts-dumbbellchart--legend-placement",
         "name": "Legend, placement and hover",
         "description": "`legend` replaces the always-on corner colour key above with the shared container-legend engine — same three rows, now placement-aware and with a real hover: pointing at a row dims every OTHER key's dots, on every row."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/charts/editing": {
+    "section": "components",
+    "slug": "editing",
+    "name": "Editing",
+    "title": "Charts/Editing",
+    "group": "Analytics and Interaction",
+    "package": "charts",
+    "component": "ChartAnnotations",
+    "importFrom": "@elabs-ai/components-charts",
+    "docsId": "charts-editing--docs",
+    "file": "packages/charts/src/charts/annotations/chart-editing.stories.tsx",
+    "summary": "Two opt-in callbacks for an authoring surface.",
+    "question": "",
+    "about": "",
+    "intent": null,
+    "api": [
+      {
+        "name": "ChartAnnotations",
+        "extends": ["Omit<SVGProps<SVGGElement>, \"children\">"],
+        "props": [
+          {
+            "name": "annotations",
+            "optional": false,
+            "type": "readonly ChartAnnotation[]",
+            "description": "The annotations, in reading order (the narrow key numbers them in this order)."
+          },
+          {
+            "name": "layer",
+            "optional": true,
+            "type": "ChartAnnotationsLayer",
+            "description": "`back` paints ranges (behind the marks), `front` paints lines, rows, notes and narrow markers (over the marks), `all` paints both in place. A chart shell that finds this layer among its children paints it twice, `back` first and `front` over the series, so a consumer never sets this."
+          },
+          {
+            "name": "yAxisId",
+            "optional": true,
+            "type": "string | number",
+            "description": "Value axis the `y` positions resolve against. Default: the primary axis."
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "charts-editing--move-and-select",
+        "name": "Move And Select",
+        "description": "A time axis: move the range, the goal line and the note, or select any part."
+      },
+      {
+        "id": "charts-editing--horizontal-bars",
+        "name": "Horizontal Bars",
+        "description": "Horizontal bars: values run along x, and a row note moves from row to row."
+      },
+      {
+        "id": "charts-editing--grouped-rows",
+        "name": "Grouped Rows",
+        "description": "Grouped rows: a row note moves past a group header to the next row."
+      },
+      {
+        "id": "charts-editing--select-series",
+        "name": "Select Series",
+        "description": "Bars and a line in one chart: a click selects the series of the mark under it."
+      },
+      {
+        "id": "charts-editing--stacked-areas",
+        "name": "Stacked Areas",
+        "description": "Stacked and stream areas: a click selects the band painted there, its edge line included."
+      },
+      {
+        "id": "charts-editing--narrow-markers",
+        "name": "Narrow Markers",
+        "description": "At the narrow tier a note is a numbered marker; the marker is what moves."
       }
     ],
     "block": null,
@@ -19661,6 +19860,7 @@
           "FrameSizeGroupProps",
           "Pick<LegendGroupProps, \"legend\">",
           "Pick<ChartStateGroupProps, \"status\">",
+          "ChartEditingProps",
           "Pick<TooltipGroupProps, \"tooltip\">"
         ],
         "props": [
@@ -20092,6 +20292,20 @@
             "from": "ChartSelectionGestureProps",
             "kind": "enum",
             "group": "selection-gesture"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+            "from": "ChartEditingProps"
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button. Shading (`AreaBand`) and a waterfall's `callouts` are not parts: neither can be selected or moved.",
+            "from": "ChartEditingProps"
           }
         ],
         "variants": null,
@@ -21799,6 +22013,7 @@
           "Pick<LegendGroupProps, \"legend\">",
           "Pick<ChartStateGroupProps, \"status\">",
           "ChartCategoryNavigatorProps",
+          "ChartEditingProps",
           "Pick<TooltipGroupProps, \"tooltip\">"
         ],
         "props": [
@@ -22268,6 +22483,20 @@
             "from": "ChartNavigatorProps",
             "kind": "boolean",
             "group": "category-navigator"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+            "from": "ChartEditingProps"
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button. Shading (`AreaBand`) and a waterfall's `callouts` are not parts: neither can be selected or moved.",
+            "from": "ChartEditingProps"
           }
         ],
         "variants": null,
@@ -25789,6 +26018,7 @@
       {
         "name": "ScatterChart",
         "extends": [
+          "ChartEditingProps",
           "ChartSelectionProps",
           "ChartSelectionGestureProps",
           "FrameSizeGroupProps",
@@ -25797,6 +26027,12 @@
           "Pick<TooltipGroupProps, \"tooltip\">"
         ],
         "props": [
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part was selected: an axis, a legend entry or an annotation with an `id`. A click on a point reports no series: this chart has no per-point targets, so a series is reachable through its legend entry only."
+          },
           {
             "name": "data",
             "optional": false,
@@ -25948,6 +26184,13 @@
             "type": "ChartPalette",
             "description": "Colour ramp for the series (RM-186): each `Scatter` that sets no `fill` / `stroke` of its own takes the next colour of `resolvePalette(palette, n)`. Unset: series cycle the twelve categorical colours, as before.",
             "kind": "enum"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+            "from": "ChartEditingProps"
           },
           {
             "name": "selectionStates",
@@ -27211,6 +27454,7 @@
           "Pick<LegendGroupProps, \"legend\">",
           "Pick<ChartStateGroupProps, \"status\">",
           "ChartCategoryNavigatorProps",
+          "ChartEditingProps",
           "Pick<TooltipGroupProps, \"tooltip\">"
         ],
         "props": [
@@ -27680,6 +27924,20 @@
             "from": "ChartNavigatorProps",
             "kind": "boolean",
             "group": "category-navigator"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+            "from": "ChartEditingProps"
+          },
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part of the chart was selected: an axis, a series, a legend entry or an annotation with an `id`. A click that selects a series does not also call `onDatapointClick`. Each part also gets a keyboard button. Shading (`AreaBand`) and a waterfall's `callouts` are not parts: neither can be selected or moved.",
+            "from": "ChartEditingProps"
           }
         ],
         "variants": null,
@@ -31246,6 +31504,7 @@
       {
         "name": "WaterfallChart",
         "extends": [
+          "ChartEditingProps",
           "ChartInteractionProps<WaterfallStep>",
           "ChartSelectionProps<WaterfallRow>",
           "FrameSizeGroupProps",
@@ -31253,6 +31512,12 @@
           "Pick<ValueFormatGroupProps, \"valueFormat\">"
         ],
         "props": [
+          {
+            "name": "onPartSelect",
+            "optional": true,
+            "type": "ChartPartSelectHandler",
+            "description": "Reports which part was selected: an axis or an annotation with an `id`. Every bar is a step of one running total, so a click on a bar stays a datapoint click and reports no series."
+          },
           {
             "name": "messages",
             "optional": true,
@@ -31501,6 +31766,13 @@
             "type": "ChartPalette",
             "description": "Colour ramp for the steps (RM-186): increases take the palette's gain colour and decreases its loss colour (`\"diverging\"` is the sign pair, any other palette its first two colours). `positiveFill` / `negativeFill` still win. Unset: `--chart-1` / `--chart-2`, as before.",
             "kind": "enum"
+          },
+          {
+            "name": "onAnnotationChange",
+            "optional": true,
+            "type": "AnnotationChangeHandler",
+            "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
+            "from": "ChartEditingProps"
           },
           {
             "name": "onDatapointClick",
@@ -47509,7 +47781,7 @@
             "name": "overlayBreakpoint",
             "optional": true,
             "type": "number",
-            "description": "Below this viewport width the rail renders its own 48px strip plus a `Sheet` for the expanded body instead of mounting `Sidebar` — dev-only warns if set below 768. @default 768"
+            "description": "Below this viewport width the rail renders its own 48px strip plus a `Sheet` for the expanded body instead of mounting `Sidebar` — dev-only warns if set below 768. @default 768 Crossing it (dragging a window, rotating a tablet) mounts the active section's `content` again, because the two presentations are different trees: text in an uncontrolled field, a scroll position or a component's own state is lost. Keep what must survive in state ABOVE `ContextRail`."
           }
         ],
         "variants": null,
@@ -48061,7 +48333,7 @@
             "name": "overlayBreakpoint",
             "optional": true,
             "type": "number",
-            "description": "Viewport width in px below which the dock renders as an overlay `Sheet` instead of a column. Default `1100`. Deliberately ABOVE the library's 768px mobile breakpoint: a 400px dock at 768px leaves ~360px of content. This is the switch point for the column-only sizing props above — the overlay presentation ignores them entirely."
+            "description": "Viewport width in px below which the dock renders as an overlay `Sheet` instead of a column. Default `1100`. Deliberately ABOVE the library's 768px mobile breakpoint: a 400px dock at 768px leaves ~360px of content. This is the switch point for the column-only sizing props above — the overlay presentation ignores them entirely. Crossing it (dragging a window, rotating a tablet) mounts `children` again, because the two presentations are different trees: text in an uncontrolled field, a scroll position or a component's own state is lost. Keep what must survive in state ABOVE `SideDock`."
           }
         ],
         "variants": null,
@@ -51276,6 +51548,70 @@
     "block": null,
     "template": null
   },
+  "components/marketing/faq": {
+    "section": "components",
+    "slug": "faq",
+    "name": "Faq",
+    "title": "Marketing/Faq",
+    "group": "Marketing",
+    "package": "marketing",
+    "component": "Faq",
+    "importFrom": "@elabs-ai/components-marketing",
+    "docsId": "marketing-faq--docs",
+    "file": "packages/marketing/src/faq/faq.stories.tsx",
+    "summary": "Questions, each with an answer that opens below it.",
+    "question": "",
+    "about": "",
+    "intent": null,
+    "api": [
+      {
+        "name": "Faq",
+        "extends": ["Omit<HTMLAttributes<HTMLDivElement>, \"children\">"],
+        "props": [
+          {
+            "name": "items",
+            "optional": false,
+            "type": "FaqItem[]",
+            "description": "The questions, in reading order."
+          },
+          {
+            "name": "defaultOpen",
+            "optional": true,
+            "type": "number",
+            "description": "The position of the answer that is open at first, from 0. Without it all are closed."
+          },
+          {
+            "name": "single",
+            "optional": true,
+            "type": "boolean",
+            "description": "Opening an answer closes the one that was open. @default false"
+          },
+          {
+            "name": "headingLevel",
+            "optional": true,
+            "type": "2 | 3 | 4 | 5 | 6",
+            "description": "The level of each question's heading. @default 3"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "marketing-faq--default",
+        "name": "Default",
+        "description": ""
+      },
+      {
+        "id": "marketing-faq--one-at-a-time",
+        "name": "One At A Time",
+        "description": "Opening an answer closes the other one."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
   "components/marketing/featuregrid": {
     "section": "components",
     "slug": "featuregrid",
@@ -51649,6 +51985,67 @@
     "block": null,
     "template": null
   },
+  "components/marketing/pricingtable": {
+    "section": "components",
+    "slug": "pricingtable",
+    "name": "PricingTable",
+    "title": "Marketing/PricingTable",
+    "group": "Marketing",
+    "package": "marketing",
+    "component": "PricingTable",
+    "importFrom": "@elabs-ai/components-marketing",
+    "docsId": "marketing-pricingtable--docs",
+    "file": "packages/marketing/src/pricing-table/pricing-table.stories.tsx",
+    "summary": "Plans compared feature by feature: one column for each plan, and in a narrow container one card for each.",
+    "question": "",
+    "about": "",
+    "intent": null,
+    "api": [
+      {
+        "name": "PricingTable",
+        "extends": ["Omit<HTMLAttributes<HTMLDivElement>, \"children\">"],
+        "props": [
+          {
+            "name": "plans",
+            "optional": false,
+            "type": "readonly PricingTablePlan[]"
+          },
+          {
+            "name": "groups",
+            "optional": false,
+            "type": "readonly PricingTableGroup[]"
+          },
+          {
+            "name": "stickyHeader",
+            "optional": true,
+            "type": "boolean",
+            "description": "Keep the plans in view while the rows scroll. They get the page's ground. @default false"
+          },
+          {
+            "name": "labels",
+            "optional": true,
+            "type": "Partial<PricingTableLabels>"
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "marketing-pricingtable--default",
+        "name": "Default",
+        "description": ""
+      },
+      {
+        "id": "marketing-pricingtable--narrow",
+        "name": "Narrow",
+        "description": "In a narrow container each plan is a card."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
   "components/marketing/statsband": {
     "section": "components",
     "slug": "statsband",
@@ -51699,6 +52096,93 @@
       {
         "id": "marketing-statsband--two-stats",
         "name": "Two Stats",
+        "description": ""
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/marketing/testimonial": {
+    "section": "components",
+    "slug": "testimonial",
+    "name": "Testimonial",
+    "title": "Marketing/Testimonial",
+    "group": "Marketing",
+    "package": "marketing",
+    "component": "Testimonial",
+    "importFrom": "@elabs-ai/components-marketing",
+    "docsId": "marketing-testimonial--docs",
+    "file": "packages/marketing/src/testimonial/testimonial.stories.tsx",
+    "summary": "One quote with who said it: a card to set beside others, or at size \"lg\" one on its own.",
+    "question": "",
+    "about": "",
+    "intent": null,
+    "api": [
+      {
+        "name": "Testimonial",
+        "extends": ["Omit<HTMLAttributes<HTMLElement>, \"children\" | \"role\">"],
+        "props": [
+          {
+            "name": "quote",
+            "optional": false,
+            "type": "ReactNode",
+            "description": "What was said, without quotation marks: the component sets those of the page's language."
+          },
+          {
+            "name": "name",
+            "optional": false,
+            "type": "string",
+            "description": "Who said it."
+          },
+          {
+            "name": "role",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "What the person does, and where."
+          },
+          {
+            "name": "company",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "The company, beside the person. Shown at size `\"lg\"`."
+          },
+          {
+            "name": "avatar",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "A square picture, or an `AvatarFallback` of your own. Without it: the initials of `name`."
+          },
+          {
+            "name": "rating",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "A read-only `Rating`, when the quote came with one."
+          },
+          {
+            "name": "size",
+            "optional": true,
+            "type": "\"default\" | \"lg\"",
+            "description": "`\"lg\"` is one quote on its own, in large type and without a card. The type is larger still in a `@container` of 42rem. @default \"default\""
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "marketing-testimonial--default",
+        "name": "Default",
+        "description": ""
+      },
+      {
+        "id": "marketing-testimonial--large",
+        "name": "Large",
+        "description": "One quote on its own, with the company beside the person."
+      },
+      {
+        "id": "marketing-testimonial--with-rating",
+        "name": "With Rating",
         "description": ""
       }
     ],
@@ -60300,7 +60784,7 @@
     "importFrom": null,
     "docsId": "patterns-blocks-marketing-faq--docs",
     "file": "apps/docs/stories/blocks/marketing-faq-01.stories.tsx",
-    "summary": "An Accordion of pre-sale questions beside a person to ask.",
+    "summary": "Pre-sale questions that open one at a time, beside a person to ask.",
     "question": "",
     "about": "",
     "intent": null,
@@ -60315,9 +60799,13 @@
     "block": {
       "name": "marketing-faq-01",
       "title": "Marketing — FAQ",
-      "description": "An Accordion of pre-sale questions beside a person to ask.",
+      "description": "Pre-sale questions that open one at a time, beside a person to ask.",
       "categories": ["marketing"],
-      "dependencies": ["@elabs-ai/components-tokens", "@elabs-ai/components-ui"],
+      "dependencies": [
+        "@elabs-ai/components-marketing",
+        "@elabs-ai/components-tokens",
+        "@elabs-ai/components-ui"
+      ],
       "registryDependencies": []
     },
     "template": null
@@ -60880,7 +61368,11 @@
       "title": "Marketing — Pricing compare",
       "description": "The full feature matrix: four plans with price and a button in a header row that stays in view while the feature groups (Core, Collaboration, Security, Support) scroll past, cells that say included, not included or the limit in words, and a billing toggle that recomputes every price. The popular plan is named as such and framed; below @3xl the rows stack into one card per plan.",
       "categories": ["marketing"],
-      "dependencies": ["@elabs-ai/components-tokens", "@elabs-ai/components-ui", "lucide-react"],
+      "dependencies": [
+        "@elabs-ai/components-marketing",
+        "@elabs-ai/components-tokens",
+        "@elabs-ai/components-ui"
+      ],
       "registryDependencies": []
     },
     "template": null
@@ -61074,7 +61566,11 @@
       "title": "Marketing — Testimonial spotlight",
       "description": "One customer at a time at full size: the quote, who said it, the company wordmark, their rating and the number the quote is about. Previous, next, the dots and the arrow keys move between quotes; the strip of wordmarks jumps straight to a customer. Nothing advances on its own, and the quote is announced politely when it changes.",
       "categories": ["marketing"],
-      "dependencies": ["@elabs-ai/components-tokens", "@elabs-ai/components-ui", "lucide-react"],
+      "dependencies": [
+        "@elabs-ai/components-marketing",
+        "@elabs-ai/components-tokens",
+        "@elabs-ai/components-ui"
+      ],
       "registryDependencies": []
     },
     "template": null
@@ -61107,7 +61603,11 @@
       "title": "Marketing — Testimonials",
       "description": "A masonry wall of quotes with name, role and a read-only Rating.",
       "categories": ["marketing"],
-      "dependencies": ["@elabs-ai/components-tokens", "@elabs-ai/components-ui"],
+      "dependencies": [
+        "@elabs-ai/components-marketing",
+        "@elabs-ai/components-tokens",
+        "@elabs-ai/components-ui"
+      ],
       "registryDependencies": []
     },
     "template": null

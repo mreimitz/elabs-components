@@ -1,7 +1,7 @@
 ---
 description: Check the tree is releasable, or drive a Changesets release — add a changeset, review and merge the Version PR, confirm CI published
 argument-hint: [--check] | [status]
-allowed-tools: Task, Read, Grep, Glob, Edit, Bash(pnpm:*), Bash(node:*), Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git fetch:*), Bash(gh run:*), Bash(gh pr:*), Bash(gh release:*)
+allowed-tools: Task, AskUserQuestion, Read, Grep, Glob, Edit, Write, Bash(pnpm:*), Bash(node:*), Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git fetch:*), Bash(gh run:*), Bash(gh pr:*), Bash(gh release:*)
 ---
 
 Release brand-ui with `$ARGUMENTS`. Read `@docs/RELEASING.md` first — it is the procedure of
@@ -29,8 +29,16 @@ Report a green/red table, then stop:
    "Release: version packages" (`gh pr list --head changeset-release/main`). Check it bumps
    every fixed-group package to the same version and that root, both `.claude-plugin`
    manifests and the MCP `SERVER_INFO` moved with it.
-3. **Ask the user before merging it.** The merge publishes; npm versions are immutable.
-4. **Watch the publish:** `gh run watch` / `gh run list --workflow=Release`. A run that fails
+3. **Draft the words, then ask once.** Unless `docs/releases/next.md` already fits the waiting
+   notes, write it: title, two or three sentences, "What to do" points
+   (`docs/RELEASING.md` § 2 says how). In `docs/releases/planned.md`, take out the lines this
+   release finishes. Then ask **one** AskUserQuestion that shows the whole text, names the version
+   and says that a yes publishes it to npm for good: "Publish with these words" · "Publish with my
+   corrections" (typed in) · "Do not publish". Never merge without that yes.
+4. **Put the words on `main`**, corrected as the user said, without asking again. CI rebuilds the
+   Version PR; merge it once it holds `docs/releases/<version>.md` and its checks are green. If
+   other changes joined the release meanwhile, ask again. No words? The release works without them.
+5. **Watch the publish:** `gh run watch` / `gh run list --workflow=Release`. A run that fails
    at start with 0 billable ms is an org spending-limit block, not a code failure — say so.
 
 ## Report honestly

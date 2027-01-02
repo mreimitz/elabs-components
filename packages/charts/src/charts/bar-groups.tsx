@@ -2,7 +2,15 @@
 
 import { CHART_HAIRLINE_WIDTH } from "../chart-hairline";
 import { chartCssVars } from "./chart-context";
-import { groupRows } from "./group-rows";
+import { BAR_GROUP_HEADER_KEY, isBarGroupHeaderRow } from "./bar-group-rows";
+
+export {
+  arrangeBarGroups,
+  BAR_GROUP_HEADER_KEY,
+  barGroupHeaderCategory,
+  isBarGroupHeaderCategory,
+  isBarGroupHeaderRow,
+} from "./bar-group-rows";
 
 /**
  * `groupBy` (RM-113): rows are gathered by a column, each group keeps its own
@@ -14,41 +22,6 @@ import { groupRows } from "./group-rows";
  * and the category axis skips it (`isBarGroupHeaderRow`). Vertical columns
  * have no row to spare, so their header sits above the group's span.
  */
-
-/** Marks a synthetic group-header row; its value is the group name. */
-export const BAR_GROUP_HEADER_KEY = "__barGroupHeader";
-
-/** The category value a header row carries — unique, and never a real label. */
-export function barGroupHeaderCategory(name: string): string {
-  return `⁣group:${name}`;
-}
-
-export function isBarGroupHeaderRow(row: Record<string, unknown> | undefined): boolean {
-  return row !== undefined && typeof row[BAR_GROUP_HEADER_KEY] === "string";
-}
-
-/**
- * Rows in group order. `withHeaders` (horizontal bars) inserts one header
- * row before each group; otherwise the rows are only regrouped.
- */
-export function arrangeBarGroups(
-  rows: readonly Record<string, unknown>[],
-  groupBy: string,
-  xDataKey: string,
-  withHeaders: boolean,
-): Record<string, unknown>[] {
-  const out: Record<string, unknown>[] = [];
-  for (const group of groupRows(rows, (row) => row[groupBy])) {
-    if (withHeaders) {
-      out.push({
-        [xDataKey]: barGroupHeaderCategory(group.name),
-        [BAR_GROUP_HEADER_KEY]: group.name,
-      });
-    }
-    out.push(...group.rows);
-  }
-  return out;
-}
 
 export interface BarGroupLayerProps {
   rows: readonly Record<string, unknown>[];

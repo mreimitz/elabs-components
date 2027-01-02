@@ -1857,6 +1857,137 @@ describe("AutoChart selection pass-through (RM-073)", () => {
   });
 });
 
+// Selection by another column than the label — #687
+describe("AutoChart fields.category (#687)", () => {
+  // Two rows share a label, so only the code tells them apart.
+  const rows = [
+    { region: "EMEA", code: "E", day: "2026-01-05", team: "North", sales: 12, target: 15 },
+    { region: "APAC", code: "A", day: "2026-01-06", team: "North", sales: 24, target: 20 },
+    { region: "APAC", code: "A2", day: "2026-01-07", team: "South", sales: 8, target: 9 },
+  ];
+  const codes = ["A", "A2", "E"];
+  const labels = ["APAC", "EMEA"];
+  const base: ChartSpec = { type: "bar", data: rows, x: "region", series: ["sales"] };
+  const hierarchy = {
+    name: "Sales",
+    children: [
+      {
+        name: "All",
+        children: rows.map(({ region, code, sales }) => ({ name: region, code, value: sales })),
+      },
+    ],
+  };
+
+  /** Every `AutoChart` type that hands `selectionStates` to its container. */
+  const SELECTABLE: { name: string; spec: ChartSpec; labels?: string[]; clicks?: false }[] = [
+    { name: "line", spec: { ...base, type: "line", xType: "category" } },
+    { name: "area", spec: { ...base, type: "area", xType: "category" } },
+    { name: "stream", spec: { ...base, type: "stream", xType: "category" } },
+    { name: "bar", spec: base },
+    { name: "horizontal bar", spec: { ...base, orientation: "horizontal" } },
+    { name: "diverging-bar", spec: { ...base, type: "diverging-bar" } },
+    {
+      name: "diverging-bar stack",
+      spec: {
+        ...base,
+        type: "diverging-bar",
+        stacked: "diverging",
+        series: ["sales", "target"],
+      },
+    },
+    { name: "dual-axis", spec: { ...base, type: "dual-axis", xType: "category" } },
+    { name: "pie", spec: { ...base, type: "pie" } },
+    { name: "waterfall", spec: { ...base, type: "waterfall" } },
+    { name: "sorted waterfall", spec: { ...base, type: "waterfall", sort: "increasesFirst" } },
+    { name: "dumbbell", spec: { ...base, type: "dumbbell", series: ["sales", "target"] } },
+    { name: "unit", spec: { ...base, type: "unit" } },
+    { name: "treemap", spec: { ...base, type: "treemap", hierarchy } },
+    {
+      name: "calendar",
+      spec: { ...base, type: "calendar", x: "day" },
+      labels: rows.map((row) => row.day),
+    },
+    { name: "heatmap", spec: { ...base, type: "heatmap", y2: "team" } },
+    // Its container takes no `onDatapointClick`.
+    {
+      name: "scatter",
+      spec: { ...base, type: "scatter", x: "target", xType: "number" },
+      labels: ["15", "20", "9"],
+      clicks: false,
+    },
+  ];
+
+  /** The categories the resolver is asked for, and those a click on each target reports. */
+  const measure = (spec: ChartSpec, targets = '[data-slot="chart-datapoint-layer"] button') => {
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      bottom: 300,
+      height: 300,
+      left: 0,
+      right: 600,
+      toJSON: () => ({}),
+      top: 0,
+      width: 600,
+      x: 0,
+      y: 0,
+    } as DOMRect);
+    const asked = new Set<string>();
+    const clicked = new Set<string>();
+    const { container } = render(
+      <AutoChart
+        onDatapointClick={(point) => clicked.add(String(point.category))}
+        selectionStates={(category) => {
+          asked.add(String(category));
+          return "associated";
+        }}
+        spec={spec}
+      />,
+    );
+    rect.mockRestore();
+    for (const target of container.querySelectorAll(targets)) {
+      fireEvent.click(target);
+    }
+    return { asked: [...asked].sort(), clicked: [...clicked].sort() };
+  };
+
+  it.each(SELECTABLE)("$name asks for and reports the code", ({ spec, clicks }) => {
+    const { asked, clicked } = measure({ ...spec, fields: { category: "code" } });
+    expect(asked).toEqual(codes);
+    expect(clicked).toEqual(clicks === false ? [] : codes);
+  });
+
+  it.each(SELECTABLE)("$name keeps its label without fields.category", (entry) => {
+    const { asked, clicked } = measure(entry.spec);
+    expect(asked).toEqual(entry.labels ?? labels);
+    expect(clicked).toEqual(entry.clicks === false ? [] : (entry.labels ?? labels));
+  });
+
+  // The loop above activates the keyboard targets; a pointer clicks the drawn marks.
+  it.each(["bar", "pie", "waterfall", "unit", "treemap", "heatmap"])(
+    "a pointer click on a %s mark reports the code",
+    (name) => {
+      const entry = SELECTABLE.find((candidate) => candidate.name === name)!;
+      const { clicked } = measure(
+        { ...entry.spec, fields: { category: "code" } },
+        '[data-slot="chart-selection-mark"] *',
+      );
+      expect(clicked).toEqual(codes);
+    },
+  );
+
+  it("keeps the label of a mark no single row stands for", () => {
+    const folded: ChartSpec = { ...base, type: "pie", groupSmall: { max: 1 } };
+    expect(measure({ ...folded, fields: { category: "code" } }).asked).toEqual(["A", "Other"]);
+
+    const subtotals: ChartSpec = { ...base, type: "waterfall", groupBy: "team" };
+    const { asked } = measure({ ...subtotals, fields: { category: "code" } });
+    expect(asked).toEqual(expect.arrayContaining(codes));
+    expect(asked.filter((category) => !codes.includes(category))).toEqual([
+      "North subtotal",
+      "South subtotal",
+    ]);
+  });
+});
+
 // nulls / curve / symbols — RM-112
 describe("AutoChart nulls/curve/symbols pass-through (RM-112)", () => {
   const nullsData = [

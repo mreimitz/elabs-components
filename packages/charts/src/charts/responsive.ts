@@ -25,12 +25,10 @@ export interface ResponsiveByBreakpoint<T> {
   narrow?: T;
 }
 
-/**
- * One value for every tier, or per-tier values. `T` must never be an object
- * type with its own `base` key (that key marks the per-tier form). Read a
- * `Responsive` prop only through {@link resolveResponsive} /
- * `useResponsiveValue` (`chart-breakpoint.ts`) — `pnpm check --rule charts-responsive`.
- */
+// `T` must never be an object type with its own `base` key (that key marks the per-tier form).
+// Read a `Responsive` prop only through `resolveResponsive` / `useResponsiveValue`
+// (`chart-breakpoint.ts`): `pnpm check --rule charts-responsive`.
+/** One value for every tier, or per-tier values. */
 export type Responsive<T> = T | ResponsiveByBreakpoint<T>;
 
 /** True for the per-tier form: a plain object with its own `base` key. */

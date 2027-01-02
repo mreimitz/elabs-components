@@ -17,13 +17,10 @@ import {
   type NoteKind,
   type Release,
   type ReleaseNote,
-  type Upcoming,
 } from "../../../scripts/lib/releases.mjs";
+import type { NextRelease } from "./release-links";
 
-export interface NextRelease extends Upcoming {
-  /** The day it was read, `YYYY-MM-DD`. */
-  asOf: string;
-}
+export type { NextRelease };
 
 const SOURCE = "https://raw.githubusercontent.com/mreimitz/elabs-components";
 /** Seconds an answer is kept. The routes that show it repeat the number: Next reads it there. */

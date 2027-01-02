@@ -2,7 +2,6 @@ export {
   ChartMultiples,
   FACET_BASELINE_KEY,
   FACET_DEFAULT_COLUMNS,
-  FACET_DEFAULT_PANEL_HEIGHT,
   type ChartMultiplesBaseline,
   type ChartMultiplesHover,
   type ChartMultiplesPanel,
@@ -10,6 +9,7 @@ export {
   type ChartMultiplesProps,
   type ChartMultiplesScales,
 } from "./chart-multiples";
+export { FACET_DEFAULT_PANEL_HEIGHT } from "./facet-layout";
 export {
   type FacetPanelStats,
   type FacetSort,

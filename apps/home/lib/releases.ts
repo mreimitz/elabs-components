@@ -11,9 +11,9 @@ import {
   type Release,
   type ReleaseNote,
 } from "../../../scripts/lib/releases.mjs";
-import { CATALOG_NAV, hrefOf } from "./catalog-nav";
 import { fetchNext, type NextRelease } from "./releases-live";
 
+export { componentHref } from "./release-links";
 export type { ComponentRef, NextRelease, NoteKind, Release, ReleaseNote };
 
 /** Newest first. */
@@ -35,16 +35,3 @@ export async function readNext(): Promise<NextRelease> {
   if (process.env.NEXT_PHASE === "phase-production-build") return builtIn;
   return (await fetchNext({ latest: LATEST_RELEASE.version })) ?? builtIn;
 }
-
-const PAGE_OF = new Map(CATALOG_NAV.map((entry) => [entry.component, hrefOf(entry)]));
-
-/** A component's page on this site. */
-export const componentHref = ({ name }: ComponentRef): string | undefined => PAGE_OF.get(name);
-
-const DAY = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
-export const formatDay = (day: string): string => DAY.format(new Date(`${day}T00:00:00Z`));

@@ -5,6 +5,9 @@
 /** Minimum panel width `columns: "auto"` packs to, in px. */
 export const FACET_MIN_PANEL_WIDTH = 240;
 
+/** Default panel plot height, in px. */
+export const FACET_DEFAULT_PANEL_HEIGHT = 200;
+
 /** Gap between panels, in px (the Tailwind `gap-4` the grid uses). */
 export const FACET_GAP = 16;
 
