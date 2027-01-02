@@ -24,7 +24,7 @@ import type {
   StructuredChartSpec,
   TreeChartSpec,
 } from "./chart-spec";
-import { sankeyData, treeRoot } from "./structured-spec";
+import { DEFAULT_NETWORK_LAYOUT, sankeyData, treeRoot } from "./structured-spec";
 
 export interface StructuredChartProps<Spec extends StructuredChartSpec = StructuredChartSpec> {
   spec: Spec;
@@ -75,7 +75,7 @@ function NetworkSpecChart({
       accessibleDescription={spec.description ?? spec.altText}
       accessibleLabel={spec.title}
       copyValueOnActivate={copyValueOnActivate}
-      layout={spec.layout ?? "force"}
+      layout={spec.layout ?? DEFAULT_NETWORK_LAYOUT}
       links={spec.links}
       nodes={spec.nodes}
       onDatapointClick={

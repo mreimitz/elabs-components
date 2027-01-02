@@ -46,7 +46,7 @@ const MARKER = "(?:[\\-*+]|[0-9]{1,9}[.)])";
 
 /** At the start of a line: a regular expression, and what to say. */
 const REFUSED_LINES: [string, string][] = [
-  [`[ \\t]*#{1,6}(?:[ \\t]|${LINE_END})`, "a heading is not allowed; use a block of its own"],
+  [`[ \\t]*#{1,6}(?:[ \\t]|${LINE_END})`, "a heading is not allowed in text; use a Heading block"],
   ["[ \\t]*>", 'a quote is not allowed; write \\> for the character ">"'],
   [`[ \\t]*(?:-{3,}|\\*{3,}|_{3,}|={3,})[ \\t]*${LINE_END}`, "a dividing line is not allowed"],
   ["[ \\t]*\\[[^\\]\\r\\n]*\\]:", "a link definition is not allowed; write [text](page:<id>)"],

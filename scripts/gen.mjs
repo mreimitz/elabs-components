@@ -37,6 +37,8 @@
  *   attributions      package deps, fonts, sources.json → ATTRIBUTION.md + generated .ts
  *   definitions       charts definition registry + component TSDoc →
  *                      packages/cli/lib/definitions.generated.json + chart-codemod-map (RM-178)
+ *   chart-spec        ChartSpec type + definitions + charts version →
+ *                      packages/charts/schemas/*.json (#677)
  *   manifest          package source + registry + templates → brand-ui.manifest.json
  *   home              manifest + registry + check rules + themes/ + stories →
  *                      apps/home/content/generated/*.json (RM-090)
@@ -97,6 +99,18 @@ export const STEPS = [
     outputs: [
       "packages/cli/lib/definitions.generated.json",
       "packages/cli/lib/chart-codemod-map.generated.json",
+    ],
+  },
+  {
+    // What an app reads about charts as data (#677): the JSON Schema of `ChartSpec`, from the
+    // type and the facts in chart-spec-fields.ts, and the chart part of the definitions
+    // snapshot above. Both carry the package version, so `changeset:version` runs this step.
+    id: "chart-spec",
+    run: node("packages/cli/scripts/gen-chart-spec-schema.mjs"),
+    check: node("packages/cli/scripts/gen-chart-spec-schema.mjs", "--check"),
+    outputs: [
+      "packages/charts/schemas/chart-spec.schema.json",
+      "packages/charts/schemas/chart-definitions.json",
     ],
   },
   {

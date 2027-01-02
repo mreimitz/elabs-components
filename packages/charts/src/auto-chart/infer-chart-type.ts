@@ -313,8 +313,11 @@ export function readsAsBeforeAfterPair(a: string, b: string): [string, string] |
  * Exported because `AutoChart` needs the SAME answer the rule that chose the
  * chart type reached: a renderer that re-derived the row key on its own could
  * draw a different matrix from the one the inference explained.
+ *
+ * `null` without rows: a stored spec that carries a `hierarchy` may have no `data` or `series`.
  */
 export function secondCategoricalField(spec: ChartSpec): string | null {
+  if (!Array.isArray(spec.data) || !Array.isArray(spec.series)) return null;
   const seriesKeys = spec.series.map((s) => (typeof s === "string" ? s : s.key));
   return secondCategoricalKey(spec, seriesKeys);
 }

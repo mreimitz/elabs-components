@@ -89,9 +89,12 @@ export interface ViewDates {
   timeZone?: string;
 }
 
+/** How the edge of a time window starts: with its year. */
+export const ISO_DATE_START = /^\d{4}(-|$)/;
+
 /** Whether `text` is a date a window can start or end at; `2026-02-30` is none. */
 export function isViewDate(text: unknown): text is string {
-  if (typeof text !== "string" || !/^\d{4}(-|$)/.test(text)) return false;
+  if (typeof text !== "string" || !ISO_DATE_START.test(text)) return false;
   if (/^\d{4}-\d{2}-\d{2}/.test(text) && !isCalendarDay(text.slice(0, 10))) return false;
   return !isInvalidDate(parseDateValue(text));
 }
