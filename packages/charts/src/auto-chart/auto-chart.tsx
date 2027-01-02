@@ -181,7 +181,7 @@ import type { BarProps } from "../charts/bar";
 import { arrangeBarGroups } from "../charts/bar-groups";
 import { spacedTopK } from "../charts/line";
 import { resolveChartValueFormatSpec } from "../charts/value-format";
-import { ChartDescriptionNoteContext } from "../charts/chart-a11y";
+import { type ChartDescriptionNote, ChartDescriptionNoteContext } from "../charts/chart-a11y";
 import {
   CONTEXT_PANEL_SERIES,
   HIGHLIGHT_TYPES,
@@ -2843,7 +2843,8 @@ function viewSentence(
 /**
  * Says what `fillBetween` shades, which range the chart shows and what `highlight` sets apart, at
  * the end of the description of the chart inside: all three are only drawn, so a screen reader
- * would never hear of them.
+ * would never hear of them. The container inside hands in the series its legend hides, and they
+ * are left out (#696).
  */
 function MarksNote({
   type,
@@ -2875,32 +2876,40 @@ function MarksNote({
 }) {
   const { t, locale } = useLocale();
   const chartLocale = useChartLocale();
-  const shaded = fills.filter((fill) => fill.hasArea);
-  const fillNotes = shaded.map(({ seriesLabel, target, above }) => {
-    const value = "value" in target ? valueFormat(target.value) : undefined;
-    const name =
-      value === undefined || target.label === undefined
-        ? (value ?? target.label ?? "")
-        : t("charts.fillBetween.labelledTarget", { label: target.label, value });
-    return t(
-      above.style === "hatch"
-        ? "charts.fillBetween.hatchedAbove"
-        : "charts.fillBetween.hatchedBelow",
-      { series: seriesLabel, target: name },
+  const writeNote: ChartDescriptionNote = (hiddenKeys) => {
+    const shown = series.filter((s) => !hiddenKeys.has(s.key));
+    // A shading goes with either of its two series.
+    const shaded = fills.filter(
+      ({ hasArea, seriesKey, target }) =>
+        hasArea &&
+        !hiddenKeys.has(seriesKey) &&
+        !("seriesKey" in target && hiddenKeys.has(target.seriesKey)),
     );
-  });
-  const note = [
-    ...fillNotes,
-    viewSentence(t, chartLocale, type, spec, series, spec.data, window),
-    panel === undefined
-      ? highlightSentence(t, locale, highlightedMarkNames(series, rows, spec.x, renamed))
-      : highlightSentence(t, locale, null, [panel]),
-  ]
-    .filter(Boolean)
-    .join(" ");
-  return (
-    <ChartDescriptionNoteContext value={note || undefined}>{children}</ChartDescriptionNoteContext>
-  );
+    const fillNotes = shaded.map(({ seriesLabel, target, above }) => {
+      const value = "value" in target ? valueFormat(target.value) : undefined;
+      const name =
+        value === undefined || target.label === undefined
+          ? (value ?? target.label ?? "")
+          : t("charts.fillBetween.labelledTarget", { label: target.label, value });
+      return t(
+        above.style === "hatch"
+          ? "charts.fillBetween.hatchedAbove"
+          : "charts.fillBetween.hatchedBelow",
+        { series: seriesLabel, target: name },
+      );
+    });
+    const note = [
+      ...fillNotes,
+      viewSentence(t, chartLocale, type, spec, shown, spec.data, window),
+      panel === undefined
+        ? highlightSentence(t, locale, highlightedMarkNames(shown, rows, spec.x, renamed))
+        : highlightSentence(t, locale, null, [panel]),
+    ]
+      .filter(Boolean)
+      .join(" ");
+    return note || undefined;
+  };
+  return <ChartDescriptionNoteContext value={writeNote}>{children}</ChartDescriptionNoteContext>;
 }
 
 /** The titles of the panels `highlight.panels` names; none when it leaves no panel out. */
