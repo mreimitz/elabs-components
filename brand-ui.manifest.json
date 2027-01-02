@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T23:11:40.783Z",
+  "generatedAt": "2027-01-02T02:44:13.993Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -25584,6 +25584,12 @@
               "optional": true,
               "type": "string",
               "description": "Accessible name for the target group. Defaults to a localized generic name."
+            },
+            {
+              "name": "valueText",
+              "optional": true,
+              "type": "(target: ChartDatapointTarget) => string | undefined",
+              "description": "The value in a target's default name, already formatted (\"$1,234.56\"). `undefined` prints the plain grouped number. A `datapointLabel` still wins."
             }
           ]
         },
