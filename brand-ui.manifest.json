@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T22:41:47.168Z",
+  "generatedAt": "2027-01-02T00:23:55.143Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -27007,7 +27007,7 @@
               "name": "color",
               "optional": false,
               "type": "string",
-              "description": "The hovered series' own ink — matches its line/area stroke."
+              "description": "The hovered series' stroke. The text is this hue, darkened (or lightened) until it reads."
             },
             {
               "name": "pointerY",

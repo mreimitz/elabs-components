@@ -289,6 +289,13 @@ describe.each([
     fireEvent.touchCancel(plot, { touches: [] });
     await waitFor(() => expect(box()).toBeNull());
 
+    // Chrome cancels the pointer when it starts to scroll, yet still ends the touch.
+    fireEvent.touchStart(plot, { touches: [april] });
+    fireEvent.pointerCancel(plot);
+    fireEvent.touchEnd(plot, { touches: [] });
+    await nextFrames();
+    expect(box()).toBeNull();
+
     fireEvent.touchStart(plot, { touches: [april] });
     fireEvent.touchStart(plot, { touches: [april, april] });
     fireEvent.touchEnd(plot, { touches: [april] });
