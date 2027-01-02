@@ -49586,7 +49586,7 @@
             "name": "onClick",
             "optional": true,
             "type": "(e: MouseEvent) => void",
-            "description": "Callback when the marker is clicked."
+            "description": "Callback when the marker is clicked. A marker with `onClick` is a real `<button>`: Tab reaches it, Enter/Space click it. Its name is `aria-label`, else the text inside it — so give an icon-only marker an `aria-label`, and put no other interactive element inside it."
           },
           {
             "name": "onMouseEnter",
@@ -49636,7 +49636,7 @@
             "name": "position",
             "optional": true,
             "type": "\"top-left\" | \"top-right\" | \"bottom-left\" | \"bottom-right\"",
-            "description": "Position of the controls on the map (default: \"bottom-right\")."
+            "description": "Position of the controls on the map (default: \"bottom-right\"). \"left\" and \"right\" mean the inline start and end: they swap in right-to-left."
           },
           {
             "name": "showZoom",
@@ -49753,6 +49753,18 @@
             "optional": true,
             "type": "(clusterId: number, coordinates: [number, number], pointCount: number) => void",
             "description": "Callback when a cluster is clicked. If not provided, zooms into the cluster."
+          },
+          {
+            "name": "clusterLabel",
+            "optional": true,
+            "type": "(cluster: { clusterId: number; pointCount: number; coordinates: [number, number]; }) => string",
+            "description": "The name of a cluster in the keyboard list — one button per cluster in view, shown on the cluster while it has focus. Pass it to localize. Defaults to \"Cluster of {pointCount} points\"."
+          },
+          {
+            "name": "pointLabel",
+            "optional": true,
+            "type": "(feature: GeoJSON.Feature<GeoJSON.Point, P>, index: number) => string",
+            "description": "The name of an unclustered point in the keyboard list (rendered only with `onPointClick`). Pass it to name the place and to localize. Defaults to \"Point {id}\", from the feature's id, `properties.id` or list position."
           }
         ],
         "variants": null,
@@ -49961,6 +49973,12 @@
             "optional": true,
             "type": "() => void",
             "description": "Callback when the mouse leaves the route line."
+          },
+          {
+            "name": "label",
+            "optional": true,
+            "type": "string",
+            "description": "The route's name in the keyboard list. A route with `onClick` or `onMouseEnter` gets a button there: focus fires `onMouseEnter`, blur `onMouseLeave`, Enter/Space `onClick` (WCAG 2.1.1). Say which route it is, and localize here. Defaults to `id`, then \"Route\"."
           },
           {
             "name": "interactive",
@@ -50243,6 +50261,18 @@
             "optional": true,
             "type": "(clusterId: number, coordinates: [number, number], pointCount: number) => void",
             "description": "Callback when a cluster is clicked. If not provided, zooms into the cluster."
+          },
+          {
+            "name": "clusterLabel",
+            "optional": true,
+            "type": "(cluster: { clusterId: number; pointCount: number; coordinates: [number, number]; }) => string",
+            "description": "The name of a cluster in the keyboard list — one button per cluster in view, shown on the cluster while it has focus. Pass it to localize. Defaults to \"Cluster of {pointCount} points\"."
+          },
+          {
+            "name": "pointLabel",
+            "optional": true,
+            "type": "(feature: GeoJSON.Feature<GeoJSON.Point, P>, index: number) => string",
+            "description": "The name of an unclustered point in the keyboard list (rendered only with `onPointClick`). Pass it to name the place and to localize. Defaults to \"Point {id}\", from the feature's id, `properties.id` or list position."
           }
         ],
         "variants": null,
@@ -50254,6 +50284,11 @@
         "id": "maps-mapclusterlayer--default",
         "name": "Default",
         "description": "Cluster circles step through the status tokens as point counts grow; click a cluster to zoom in."
+      },
+      {
+        "id": "maps-mapclusterlayer--keyboard-access",
+        "name": "Keyboard Access",
+        "description": "Every cluster and clickable point in view is a button: Tab to it, and the focused one shows on the map. Enter zooms into a cluster or picks a point."
       }
     ],
     "block": null,
@@ -50283,7 +50318,7 @@
             "name": "position",
             "optional": true,
             "type": "\"top-left\" | \"top-right\" | \"bottom-left\" | \"bottom-right\"",
-            "description": "Position of the controls on the map (default: \"bottom-right\")."
+            "description": "Position of the controls on the map (default: \"bottom-right\"). \"left\" and \"right\" mean the inline start and end: they swap in right-to-left."
           },
           {
             "name": "showZoom",
@@ -50784,7 +50819,7 @@
             "name": "onClick",
             "optional": true,
             "type": "(e: MouseEvent) => void",
-            "description": "Callback when the marker is clicked."
+            "description": "Callback when the marker is clicked. A marker with `onClick` is a real `<button>`: Tab reaches it, Enter/Space click it. Its name is `aria-label`, else the text inside it — so give an icon-only marker an `aria-label`, and put no other interactive element inside it."
           },
           {
             "name": "onMouseEnter",
@@ -50944,6 +50979,11 @@
         "id": "maps-mapmarker--label-only-and-show-at",
         "name": "Label Only And Show At",
         "description": "A label with no marker glyph — text placed on the map (a lake or region name) — plus a marker that only shows from `medium` up."
+      },
+      {
+        "id": "maps-mapmarker--clickable",
+        "name": "Clickable",
+        "description": "A marker with `onClick` is a real button, named by its text or `aria-label`. Enter or Space clicks it and opens its popup, which takes focus."
       }
     ],
     "block": null,
@@ -51378,6 +51418,12 @@
             "description": "Callback when the mouse leaves the route line."
           },
           {
+            "name": "label",
+            "optional": true,
+            "type": "string",
+            "description": "The route's name in the keyboard list. A route with `onClick` or `onMouseEnter` gets a button there: focus fires `onMouseEnter`, blur `onMouseLeave`, Enter/Space `onClick` (WCAG 2.1.1). Say which route it is, and localize here. Defaults to `id`, then \"Route\"."
+          },
+          {
             "name": "interactive",
             "optional": true,
             "type": "boolean",
@@ -51398,6 +51444,11 @@
         "id": "maps-maproute--dashed",
         "name": "Dashed",
         "description": ""
+      },
+      {
+        "id": "maps-maproute--keyboard-access",
+        "name": "Keyboard Access",
+        "description": "A route with a handler is a button: focus highlights it, Enter selects it."
       }
     ],
     "block": null,

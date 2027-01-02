@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T01:32:38.416Z",
+  "generatedAt": "2027-01-02T05:41:15.782Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -45444,6 +45444,18 @@
               "optional": true,
               "type": "(clusterId: number, coordinates: [number, number], pointCount: number) => void",
               "description": "Callback when a cluster is clicked. If not provided, zooms into the cluster."
+            },
+            {
+              "name": "clusterLabel",
+              "optional": true,
+              "type": "(cluster: { clusterId: number; pointCount: number; coordinates: [number, number]; }) => string",
+              "description": "The name of a cluster in the keyboard list — one button per cluster in view, shown on the cluster while it has focus. Pass it to localize. Defaults to \"Cluster of {pointCount} points\"."
+            },
+            {
+              "name": "pointLabel",
+              "optional": true,
+              "type": "(feature: GeoJSON.Feature<GeoJSON.Point, P>, index: number) => string",
+              "description": "The name of an unclustered point in the keyboard list (rendered only with `onPointClick`). Pass it to name the place and to localize. Defaults to \"Point {id}\", from the feature's id, `properties.id` or list position."
             }
           ]
         },
@@ -45454,7 +45466,7 @@
               "name": "position",
               "optional": true,
               "type": "\"top-left\" | \"top-right\" | \"bottom-left\" | \"bottom-right\"",
-              "description": "Position of the controls on the map (default: \"bottom-right\")."
+              "description": "Position of the controls on the map (default: \"bottom-right\"). \"left\" and \"right\" mean the inline start and end: they swap in right-to-left."
             },
             {
               "name": "showZoom",
@@ -45763,7 +45775,7 @@
               "name": "onClick",
               "optional": true,
               "type": "(e: MouseEvent) => void",
-              "description": "Callback when the marker is clicked."
+              "description": "Callback when the marker is clicked. A marker with `onClick` is a real `<button>`: Tab reaches it, Enter/Space click it. Its name is `aria-label`, else the text inside it — so give an icon-only marker an `aria-label`, and put no other interactive element inside it."
             },
             {
               "name": "onMouseEnter",
@@ -46280,6 +46292,12 @@
               "optional": true,
               "type": "() => void",
               "description": "Callback when the mouse leaves the route line."
+            },
+            {
+              "name": "label",
+              "optional": true,
+              "type": "string",
+              "description": "The route's name in the keyboard list. A route with `onClick` or `onMouseEnter` gets a button there: focus fires `onMouseEnter`, blur `onMouseLeave`, Enter/Space `onClick` (WCAG 2.1.1). Say which route it is, and localize here. Defaults to `id`, then \"Route\"."
             },
             {
               "name": "interactive",
