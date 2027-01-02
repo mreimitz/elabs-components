@@ -44,4 +44,11 @@ describe("Hero", () => {
     expect(screen.getByText("Lede")).toHaveClass("text-subtitle");
     expect(container.querySelector("section")).toHaveClass("bg-paper");
   });
+
+  it("lets a background colour class replace the paper ground", () => {
+    const { container } = render(<Hero title="Headline" className="bg-card" animate={false} />);
+    const section = container.querySelector("section");
+    expect(section).toHaveClass("bg-card");
+    expect(section).not.toHaveClass("bg-paper");
+  });
 });

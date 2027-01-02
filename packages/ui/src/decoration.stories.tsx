@@ -110,10 +110,9 @@ const FADES = ["top", "bottom", "edges", "center"] as const;
  * Budget: it spends the region's one focal drafting gesture. For a one-off fade on
  * a single element, use Tailwind's own `mask-t-from-*` / `mask-radial-*` utilities.
  *
- * Shipped in anger on `Patterns/Templates/Starters/Marketing`, whose hero band carries
- * `data-decoration-fade="top"` so the sheet fades in behind the headline instead of
- * starting on a hard ruled edge — that template, not this matrix, is the surface to
- * judge the gesture on.
+ * Typical use: a page's first band carries `data-decoration-fade="top"` so the sheet
+ * fades in behind the headline instead of starting on a hard ruled edge. No shipped
+ * template uses it at present, so this matrix is the surface to judge the gesture on.
  *
  * Sweep it with the **Decoration** toolbar (this story pins the dial to 10 so the
  * gesture is visible on every theme; at 0 the mask has nothing to reveal).

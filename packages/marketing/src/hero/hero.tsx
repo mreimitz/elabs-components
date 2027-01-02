@@ -17,7 +17,11 @@ export interface HeroProps extends Omit<HTMLAttributes<HTMLElement>, "title" | "
 
 /**
  * Marketing hero. Centered when no media, split when media is provided. Sits on the
- * `bg-paper` ground; a `bg-*` class in `className` replaces it.
+ * `bg-paper` ground; a background COLOUR class in `className` (`bg-card`,
+ * `bg-transparent` to opt out) replaces it. Gradient, image and variant-prefixed
+ * classes (`dark:bg-card`) do not. The paper paints a texture layer and no fill, so
+ * on a page whose own ground is decorated, wrap the hero in an opaque band
+ * (`bg-background`) or the two textures stack.
  */
 export const Hero = forwardRef<HTMLElement, HeroProps>(function Hero(
   { eyebrow, title, description, actions, media, animate = true, className, ...props },
