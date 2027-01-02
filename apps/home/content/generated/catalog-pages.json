@@ -6810,6 +6810,11 @@
         "id": "ai-site-frame--phone-menu",
         "name": "Phone Menu",
         "description": "In a narrow pane the navigation is in the menu."
+      },
+      {
+        "id": "ai-site-frame--long-navigation",
+        "name": "Long Navigation",
+        "description": "A long navigation wraps and makes the sticky header taller. What the keyboard reaches on the way back up is still clear of it (WCAG 2.4.11)."
       }
     ],
     "block": null,

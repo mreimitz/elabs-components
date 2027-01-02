@@ -2168,7 +2168,7 @@ function resolveSpecDatapointClick(
 function AutoChartTitle({ children }: { children: ReactNode }) {
   return (
     <ChartTitlePart onPartSelect={useChartPartSelect()}>
-      <p className="mb-1 text-subtitle text-foreground">{children}</p>
+      <p className="mb-1 wrap-anywhere text-subtitle text-foreground">{children}</p>
     </ChartTitlePart>
   );
 }

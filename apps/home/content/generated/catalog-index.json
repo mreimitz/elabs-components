@@ -5637,7 +5637,7 @@
     "summary": "The SAFE generative-UI path: renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
     "question": "",
     "block": null,
-    "stories": 6,
+    "stories": 7,
     "first": "ai-site-frame--default",
     "featured": 0
   },
