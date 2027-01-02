@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T05:41:15.782Z",
+  "generatedAt": "2027-01-02T12:01:23.416Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -2342,6 +2342,50 @@
         },
         "schema": "#/$defs/AutoChart"
       },
+      "Breadcrumb": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ui",
+        "summary": "The path to this page: a link to each page above it, then the name of this one.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Section",
+          "Stack"
+        ],
+        "guidance": {
+          "use": "Show where a page sits in a site with more than two levels.",
+          "avoid": [
+            "On the home page or a page directly below it",
+            "The steps a reader took to get here"
+          ],
+          "rules": [
+            "Put it first on the page, in a `Section` with `spacing` \"sm\" and no `title`.",
+            "Use the names the pages have in the navigation."
+          ],
+          "example": {
+            "type": "Breadcrumb",
+            "props": {
+              "items": [
+                {
+                  "label": "Home",
+                  "to": {
+                    "page": "home"
+                  }
+                },
+                {
+                  "label": "Guides",
+                  "to": {
+                    "page": "guides"
+                  }
+                }
+              ],
+              "current": "Late containers"
+            }
+          }
+        },
+        "schema": "#/$defs/Breadcrumb"
+      },
       "Card": {
         "status": "approved",
         "phase": "mvp",
@@ -3329,6 +3373,47 @@
           }
         },
         "schema": "#/$defs/StatsBand"
+      },
+      "TableOfContents": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ui",
+        "summary": "A menu of the parts of this page. Each entry leads to an element on it.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Section",
+          "Stack",
+          "Grid"
+        ],
+        "guidance": {
+          "use": "Let a reader jump to a part of a long page.",
+          "avoid": [
+            "A page that fits on two screens",
+            "Links to other pages"
+          ],
+          "rules": [
+            "Give each part an `id`, on its `Section` or `Heading`, and name that `id` in `anchor`.",
+            "Use the words of the heading, or a shorter form of them.",
+            "Use one on a page, and do not give it the name of the site's navigation."
+          ],
+          "example": {
+            "type": "TableOfContents",
+            "props": {
+              "items": [
+                {
+                  "label": "Fees",
+                  "anchor": "fees"
+                },
+                {
+                  "label": "What helps",
+                  "anchor": "help"
+                }
+              ]
+            }
+          }
+        },
+        "schema": "#/$defs/TableOfContents"
       },
       "Testimonial": {
         "status": "approved",
@@ -25741,6 +25826,12 @@
               "optional": true,
               "type": "string",
               "description": "Accessible name for the target group. Defaults to a localized generic name."
+            },
+            {
+              "name": "valueText",
+              "optional": true,
+              "type": "(target: ChartDatapointTarget) => string | undefined",
+              "description": "The value in a target's default name, already formatted (\"$1,234.56\"). `undefined` prints the plain grouped number. A `datapointLabel` still wins."
             }
           ]
         },
@@ -27164,7 +27255,7 @@
               "name": "color",
               "optional": false,
               "type": "string",
-              "description": "The hovered series' own ink — matches its line/area stroke."
+              "description": "The hovered series' stroke. The text is this hue, darkened (or lightened) until it reads."
             },
             {
               "name": "pointerY",
@@ -34737,6 +34828,13 @@
               "type": "ScatterLabels",
               "description": "Point labels with collision avoidance (RM-110): `{ key, mode?, priority? }` — `key` is the row field holding the label text; `mode` `\"auto\"` (default: thinned by plot area, fewer at narrow widths) | `\"all\"` | a predicate; `priority` decides who survives (default: the y value). Wave-1 integration (RM-115 × RM-110): when `sizeKey` is set and `labels` does not supply its own `priority`, the bubble's OWN `sizeKey` value becomes the priority reader — the biggest bubbles keep their labels first, matching what the eye already reads as \"important\" on a bubble chart. Every label that is not painted is restated `sr-only` by the chart. Unlike `labelExtremes` it never fades the unlabelled points.",
               "kind": "object"
+            },
+            {
+              "name": "dimmed",
+              "optional": true,
+              "type": "boolean",
+              "description": "Draw this series as context around another one: its points rest at a low opacity while their labels keep full contrast. Default: `false`.",
+              "kind": "boolean"
             },
             {
               "name": "dataKey",
@@ -45444,18 +45542,6 @@
               "optional": true,
               "type": "(clusterId: number, coordinates: [number, number], pointCount: number) => void",
               "description": "Callback when a cluster is clicked. If not provided, zooms into the cluster."
-            },
-            {
-              "name": "clusterLabel",
-              "optional": true,
-              "type": "(cluster: { clusterId: number; pointCount: number; coordinates: [number, number]; }) => string",
-              "description": "The name of a cluster in the keyboard list — one button per cluster in view, shown on the cluster while it has focus. Pass it to localize. Defaults to \"Cluster of {pointCount} points\"."
-            },
-            {
-              "name": "pointLabel",
-              "optional": true,
-              "type": "(feature: GeoJSON.Feature<GeoJSON.Point, P>, index: number) => string",
-              "description": "The name of an unclustered point in the keyboard list (rendered only with `onPointClick`). Pass it to name the place and to localize. Defaults to \"Point {id}\", from the feature's id, `properties.id` or list position."
             }
           ]
         },
@@ -45466,7 +45552,7 @@
               "name": "position",
               "optional": true,
               "type": "\"top-left\" | \"top-right\" | \"bottom-left\" | \"bottom-right\"",
-              "description": "Position of the controls on the map (default: \"bottom-right\"). \"left\" and \"right\" mean the inline start and end: they swap in right-to-left."
+              "description": "Position of the controls on the map (default: \"bottom-right\")."
             },
             {
               "name": "showZoom",
@@ -45775,7 +45861,7 @@
               "name": "onClick",
               "optional": true,
               "type": "(e: MouseEvent) => void",
-              "description": "Callback when the marker is clicked. A marker with `onClick` is a real `<button>`: Tab reaches it, Enter/Space click it. Its name is `aria-label`, else the text inside it — so give an icon-only marker an `aria-label`, and put no other interactive element inside it."
+              "description": "Callback when the marker is clicked."
             },
             {
               "name": "onMouseEnter",
@@ -46292,12 +46378,6 @@
               "optional": true,
               "type": "() => void",
               "description": "Callback when the mouse leaves the route line."
-            },
-            {
-              "name": "label",
-              "optional": true,
-              "type": "string",
-              "description": "The route's name in the keyboard list. A route with `onClick` or `onMouseEnter` gets a button there: focus fires `onMouseEnter`, blur `onMouseLeave`, Enter/Space `onClick` (WCAG 2.1.1). Say which route it is, and localize here. Defaults to `id`, then \"Route\"."
             },
             {
               "name": "interactive",
@@ -47786,6 +47866,10 @@
           "module": "packages/process/src/process-map/map-model.ts"
         },
         {
+          "name": "ProcessActivityRole",
+          "module": "packages/process/src/process-map/map-model.ts"
+        },
+        {
           "name": "ProcessActivityRow",
           "module": "packages/process/src/process-map/map-model.ts"
         },
@@ -47931,6 +48015,10 @@
         },
         {
           "name": "ProcessTransitionRow",
+          "module": "packages/process/src/process-map/map-model.ts"
+        },
+        {
+          "name": "ProcessTransitionShape",
           "module": "packages/process/src/process-map/map-model.ts"
         },
         {
@@ -52369,6 +52457,58 @@
             "Fixing a flat or wrong-looking surface inside a component — change the theme's token, not the component.",
             "Adding `dark:` overrides in a component — semantic tokens make every theme work, not only dark.",
             "Assuming a Storybook decorator supplies this context — the global decorator only sets data-theme, so a useTheme story must wrap itself."
+          ]
+        }
+      },
+      "subpaths": {
+        "@elabs-ai/components-tokens/drawn-colors": {
+          "components": [
+            {
+              "name": "THEME_COLORS",
+              "kind": "value",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            }
+          ],
+          "hooks": [],
+          "types": [
+            {
+              "name": "CheckDrawnColorsOptions",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "CollectDrawnColorsOptions",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "DrawnColor",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "DrawnColorReport",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "DrawnLayer",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "DrawnPage",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "NotChecked",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            }
+          ],
+          "otherExports": [
+            {
+              "name": "checkDrawnColors",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "collectDrawnColors",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            }
           ]
         }
       }

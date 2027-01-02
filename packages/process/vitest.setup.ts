@@ -1,16 +1,43 @@
 import "@testing-library/jest-dom/vitest";
 
-// jsdom does not implement `ResizeObserver`. Radix's `useSize` hook (Slider,
-// behind `AbstractionControls`) calls it unconditionally on mount, so
-// rendering one under jsdom would otherwise throw. Standard no-op stub,
-// mirroring the setup in @elabs-ai/components-ui / -data / -ai.
-if (typeof globalThis.ResizeObserver === "undefined") {
-  globalThis.ResizeObserver = class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  } as unknown as typeof ResizeObserver;
+// What a real `<ReactFlow>` needs to draw its EDGES under jsdom: the same block as
+// `packages/flow/vitest.setup.ts`, which explains each part and what a test may assert on.
+// Outside a canvas the observer never reports, which is all Radix's `useSize` (the Slider
+// behind `AbstractionControls`) needs to mount.
+class ResizeObserverStub implements ResizeObserver {
+  constructor(private readonly callback: ResizeObserverCallback) {}
+  observe(target: Element) {
+    if (!target.closest(".react-flow")) return;
+    this.callback([{ target } as ResizeObserverEntry], this);
+  }
+  unobserve() {}
+  disconnect() {}
 }
+globalThis.ResizeObserver = ResizeObserverStub;
+
+globalThis.DOMMatrixReadOnly = class {
+  m22: number;
+  constructor(transform = "") {
+    this.m22 = Number(/scale\(([\d.]+)\)/.exec(transform)?.[1] ?? 1);
+  }
+} as unknown as typeof DOMMatrixReadOnly;
+
+const canvasBox = (element: HTMLElement, canvas: number, inside: number) =>
+  element.classList.contains("react-flow") ? canvas : element.closest(".react-flow") ? inside : 0;
+Object.defineProperties(HTMLElement.prototype, {
+  offsetWidth: {
+    configurable: true,
+    get(this: HTMLElement) {
+      return canvasBox(this, 800, 160);
+    },
+  },
+  offsetHeight: {
+    configurable: true,
+    get(this: HTMLElement) {
+      return canvasBox(this, 600, 60);
+    },
+  },
+});
 
 // jsdom does not implement the Pointer Events capture API. Radix's `Select`
 // (behind `MetricLayerSwitch`) calls `target.hasPointerCapture` from its
@@ -26,15 +53,6 @@ if (typeof Element.prototype.setPointerCapture !== "function") {
 }
 if (typeof Element.prototype.releasePointerCapture !== "function") {
   Element.prototype.releasePointerCapture = () => {};
-}
-// jsdom has no `DOMMatrixReadOnly`, which React Flow's transform math needs to mount a
-// canvas. The generated contract probe for `ConformanceOverlay` (RM-062) renders a
-// `ProcessMap` canvas from a story, with no per-file polyfill to lean on.
-if (typeof globalThis.DOMMatrixReadOnly === "undefined") {
-  globalThis.DOMMatrixReadOnly = class {
-    m22 = 1;
-    constructor(_init?: unknown) {}
-  } as unknown as typeof DOMMatrixReadOnly;
 }
 if (typeof Element.prototype.scrollIntoView !== "function") {
   Element.prototype.scrollIntoView = () => {};

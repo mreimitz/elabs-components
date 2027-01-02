@@ -18,7 +18,17 @@ export const FACETED_CHART_TYPES: ReadonlySet<ChartType> = new Set([
   "bar",
   "pie",
   "dumbbell",
+  "scatter",
+  "heatmap",
 ]);
+
+/** Facet types whose panels have no line to repeat a muted `facet.baseline` behind. */
+export const FACET_TYPES_WITHOUT_BASELINE: ReadonlySet<ChartType> = new Set(["scatter", "heatmap"]);
+
+/** `facet.baseline`, or nothing for a type that cannot draw one: its panel then stays in the grid. */
+export function facetBaselineOf(facet: FacetSpec, type: ChartType): FacetSpec["baseline"] {
+  return FACET_TYPES_WITHOUT_BASELINE.has(type) ? undefined : facet.baseline;
+}
 
 /** The figures `facet.panelTitle.value` can name. */
 export const FACET_TITLE_VALUES = ["end", "delta", "deltaPercent", "hovered"] as const;
@@ -51,10 +61,12 @@ const BREAKPOINTS = ["narrow", "medium", "wide"] as const;
  */
 export function drawablePanelKeys(
   facet: FacetSpec,
+  type: ChartType,
   seriesKeys: readonly string[],
   rows: ChartSpec["data"],
 ): string[] {
-  const { baseline, showAt = {} } = facet;
+  const { showAt = {} } = facet;
+  const baseline = facetBaselineOf(facet, type);
   const repeated = baseline && "key" in baseline ? baseline.key : undefined;
   return facetPanelKeys(facet, seriesKeys, rows).filter((key) => {
     const rule = Object.hasOwn(showAt, key) ? showAt[key] : undefined;

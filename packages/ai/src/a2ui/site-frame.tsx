@@ -50,13 +50,13 @@ export function SiteFrame({ header, footer, ...props }: SiteFrameProps) {
   );
 }
 
-interface StoredLink {
+export interface StoredLink {
   label: string;
   to: A2uiLinkTarget;
 }
 
 /** Turns stored links into links for ui, and reports every target without an address. */
-function useStoredLinks() {
+export function useStoredLinks() {
   const { resolveLink, currentPage } = useContext(SiteLinkContext);
   const report = useUnresolvedReport();
 

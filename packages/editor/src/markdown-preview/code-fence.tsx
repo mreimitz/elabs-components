@@ -11,11 +11,11 @@
  * `data-theme` (light, dark, …) — no per-theme shiki theme, no raw
  * colors, and a runtime theme switch recolors already-tokenized code for free.
  *
- * Until shiki finishes loading (or for a fence with no language tag) the raw
- * fence text renders as before — highlighting is a progressive enhancement.
+ * The engine is reached only by dynamic `import()`, at the first fence that has a
+ * language tag. Until it finishes loading (or for a fence with no language tag) the
+ * raw fence text renders — highlighting is a progressive enhancement.
  */
 import { cn } from "@elabs-ai/components-ui/lib/cn";
-import { code as codeHighlighter } from "@streamdown/code";
 import {
   useEffect,
   useRef,
@@ -25,7 +25,6 @@ import {
   type ReactNode,
 } from "react";
 import type { BundledLanguage, ThemedToken, TokensResult } from "shiki";
-import { createCssVariablesTheme } from "shiki";
 
 import { CopyButton } from "../copy-button";
 
@@ -34,20 +33,41 @@ export function fenceLanguage(className?: string): string | undefined {
   return /\blanguage-([\w+#.-]+)\b/.exec(className ?? "")?.[1];
 }
 
-/**
- * One shiki theme for BOTH slots (the plugin API is [light, dark]): colors are
- * pure CSS-variable references, so the active `data-theme` decides the actual
- * values — both slots resolve identically by construction.
- */
-const cssVariablesTheme = createCssVariablesTheme({
-  name: "brand-tokens",
-  variablePrefix: "--md-code-",
-  fontStyle: true,
-});
-const SHIKI_THEMES: [typeof cssVariablesTheme, typeof cssVariablesTheme] = [
-  cssVariablesTheme,
-  cssVariablesTheme,
-];
+type Highlight = (
+  codeText: string,
+  language: string,
+  onResult: (result: TokensResult) => void,
+) => TokensResult | null;
+
+/** Loaded at most once per app and shared by every fence. */
+let highlightPromise: Promise<Highlight | null> | undefined;
+
+/** Resolves to `null`, never rejects, when the engine could not be fetched. */
+function loadHighlight(): Promise<Highlight | null> {
+  highlightPromise ??= Promise.all([import("@streamdown/code"), import("shiki")])
+    .then(([{ code }, { createCssVariablesTheme }]): Highlight => {
+      // One shiki theme for BOTH slots (the plugin API is [light, dark]): colors are
+      // pure CSS-variable references, so the active `data-theme` decides the actual
+      // values — both slots resolve identically by construction.
+      const theme = createCssVariablesTheme({
+        name: "brand-tokens",
+        variablePrefix: "--md-code-",
+        fontStyle: true,
+      });
+      return (codeText, language, onResult) =>
+        code.highlight(
+          // Unknown languages fall back to "text" inside the plugin.
+          { code: codeText, language: language as BundledLanguage, themes: [theme, theme] },
+          onResult,
+        );
+    })
+    .catch(() => {
+      // Forget the failed load, so the next fence to mount tries again.
+      highlightPromise = undefined;
+      return null;
+    });
+  return highlightPromise;
+}
 
 /**
  * The `--md-code-*` seams mapped onto semantic tokens (scoped to the fence, so
@@ -83,8 +103,8 @@ function tokenStyle(token: ThemedToken): CSSProperties {
 }
 
 /**
- * Tokenize via the shared plugin. Returns `null` until the highlighter is
- * ready (first render of a language) — cached fences resolve synchronously.
+ * Tokenize via the shared plugin. Returns `null` until the engine and the
+ * language's highlighter are ready.
  */
 function useHighlightedTokens(codeText: string, language: string | undefined) {
   const [result, setResult] = useState<TokensResult | null>(null);
@@ -100,14 +120,18 @@ function useHighlightedTokens(codeText: string, language: string | undefined) {
   useEffect(() => {
     if (!language) return undefined; // no language tag — keep the plain text
     let cancelled = false;
-    const sync = codeHighlighter.highlight(
-      // Unknown languages fall back to "text" inside the plugin.
-      { code: codeText, language: language as BundledLanguage, themes: SHIKI_THEMES },
-      (r) => {
-        if (!cancelled) setResult(r);
-      },
-    );
-    if (sync && !cancelled) setResult(sync);
+    const apply = (r: TokensResult) => {
+      if (!cancelled) setResult(r);
+    };
+    void loadHighlight().then((highlight) => {
+      if (cancelled || !highlight) return;
+      try {
+        const sync = highlight(codeText, language, apply);
+        if (sync) apply(sync);
+      } catch {
+        // Highlighting is an enhancement: the plain fence stays.
+      }
+    });
     return () => {
       cancelled = true;
     };

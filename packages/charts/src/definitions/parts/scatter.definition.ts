@@ -165,6 +165,10 @@ export const SCATTER_PART = /* @__PURE__ */ definePart<ScatterProps>()({
       tier: "advanced",
       description: "Shape each point by the values of one field.",
     }),
+    dimmed: field.boolean({
+      tier: "advanced",
+      description: "Draw the points as quiet context around another series.",
+    }),
     trend: field.enum({
       values: ["linear", "log", false],
       default: false,

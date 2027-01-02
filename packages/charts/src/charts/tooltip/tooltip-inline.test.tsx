@@ -1,5 +1,6 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { seriesLabelInk } from "../labels/series-label-ink";
 import { ChartTooltipInline } from "./tooltip-inline";
 
 function label(pointerY?: number | null) {
@@ -15,6 +16,17 @@ describe("ChartTooltipInline", () => {
   it("sits above its point by default", () => {
     expect(label()?.getAttribute("data-placement")).toBe("above");
     expect(label()?.getAttribute("dy")).toBe("-10");
+  });
+
+  it("paints the series hue as readable text ink, never the raw stroke", () => {
+    const { container } = render(
+      <svg>
+        <ChartTooltipInline color="var(--chart-1)" text="42" x={100} y={80} />
+      </svg>,
+    );
+    expect(
+      container.querySelector('[data-slot="chart-tooltip-inline"]')?.getAttribute("fill"),
+    ).toBe(seriesLabelInk("var(--chart-1)"));
   });
 
   it("moves below the point when the pointer is where the label would be", () => {

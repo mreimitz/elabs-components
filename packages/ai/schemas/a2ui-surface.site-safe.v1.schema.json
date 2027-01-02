@@ -73,6 +73,9 @@
           "$ref": "#/$defs/AutoChart"
         },
         {
+          "$ref": "#/$defs/Breadcrumb"
+        },
+        {
           "$ref": "#/$defs/CTASection"
         },
         {
@@ -125,6 +128,9 @@
         },
         {
           "$ref": "#/$defs/StatsBand"
+        },
+        {
+          "$ref": "#/$defs/TableOfContents"
         },
         {
           "$ref": "#/$defs/Testimonial"
@@ -2733,6 +2739,9 @@
                     "scales": {
                       "type": "object",
                       "properties": {
+                        "x": {
+                          "enum": ["independent", "shared"]
+                        },
                         "y": {
                           "enum": ["independent", "shared"]
                         },
@@ -4202,6 +4211,118 @@
       "required": ["type", "props"],
       "additionalProperties": false
     },
+    "Breadcrumb": {
+      "type": "object",
+      "description": "The path to this page: a link to each page above it, then the name of this one.",
+      "properties": {
+        "type": {
+          "const": "Breadcrumb"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "current": {
+              "description": "The name of this page. It is no link, and is marked as the current page.",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 120
+            },
+            "items": {
+              "description": "The pages above this one, from the top down, without this page.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                    "maxLength": 60
+                  },
+                  "to": {
+                    "description": "Exactly one target: a page of this site, an asset, an https address outside the site, or an e-mail address.",
+                    "anyOf": [
+                      {
+                        "description": "A page of this site, optionally the element with this id on it.",
+                        "type": "object",
+                        "properties": {
+                          "page": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                          },
+                          "anchor": {
+                            "type": "string",
+                            "pattern": "^\\w[\\w.\\-]{0,127}$"
+                          }
+                        },
+                        "required": ["page"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "description": "An asset of the host application.",
+                        "type": "object",
+                        "properties": {
+                          "asset": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}(?:/[A-Za-z0-9][\\w.\\-]{0,63}){0,3}$"
+                          }
+                        },
+                        "required": ["asset"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "description": "An address outside the site. It opens in a new tab.",
+                        "type": "object",
+                        "properties": {
+                          "external": {
+                            "description": "A full https:// address.",
+                            "type": "string",
+                            "pattern": "^https://(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})(?:[/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\\\\"<>]*)?$",
+                            "maxLength": 2048
+                          }
+                        },
+                        "required": ["external"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "description": "An e-mail address.",
+                        "type": "object",
+                        "properties": {
+                          "mailto": {
+                            "description": "One address, without mailto:.",
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_][\\w.+'\\-]{0,63}@(?:[A-Za-z0-9][A-Za-z0-9\\-]{0,62}\\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9\\-]{1,59})$",
+                            "maxLength": 254
+                          }
+                        },
+                        "required": ["mailto"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": ["label", "to"],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 6
+            }
+          },
+          "required": ["current", "items"],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
+      "additionalProperties": false
+    },
     "CTASection": {
       "type": "object",
       "description": "A panel in the theme's primary colour with a heading, a sentence and up to two links: what to do next.",
@@ -4536,6 +4657,9 @@
               },
               {
                 "$ref": "#/$defs/Stack"
+              },
+              {
+                "$ref": "#/$defs/TableOfContents"
               },
               {
                 "$ref": "#/$defs/Testimonial"
@@ -5205,6 +5329,9 @@
                 "$ref": "#/$defs/AutoChart"
               },
               {
+                "$ref": "#/$defs/Breadcrumb"
+              },
+              {
                 "$ref": "#/$defs/CTASection"
               },
               {
@@ -5236,6 +5363,9 @@
               },
               {
                 "$ref": "#/$defs/StatsBand"
+              },
+              {
+                "$ref": "#/$defs/TableOfContents"
               },
               {
                 "$ref": "#/$defs/Testimonial"
@@ -6045,6 +6175,9 @@
                 "$ref": "#/$defs/AutoChart"
               },
               {
+                "$ref": "#/$defs/Breadcrumb"
+              },
+              {
                 "$ref": "#/$defs/Card"
               },
               {
@@ -6061,6 +6194,9 @@
               },
               {
                 "$ref": "#/$defs/Stack"
+              },
+              {
+                "$ref": "#/$defs/TableOfContents"
               },
               {
                 "$ref": "#/$defs/Testimonial"
@@ -6114,6 +6250,62 @@
             }
           },
           "required": ["stats"],
+          "additionalProperties": false
+        },
+        "on": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "props"],
+      "additionalProperties": false
+    },
+    "TableOfContents": {
+      "type": "object",
+      "description": "A menu of the parts of this page. Each entry leads to an element on it.",
+      "properties": {
+        "type": {
+          "const": "TableOfContents"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "description": "The entries, in the order of the page.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+                    "maxLength": 120
+                  },
+                  "anchor": {
+                    "description": "The `id` of an element on this page.",
+                    "type": "string",
+                    "pattern": "^\\w[\\w.\\-]{0,127}$"
+                  }
+                },
+                "required": ["label", "anchor"],
+                "additionalProperties": false
+              },
+              "minItems": 2,
+              "maxItems": 20
+            },
+            "title": {
+              "description": "The words above the list, which also name the menu. Without it \"On this page\".",
+              "type": "string",
+              "pattern": "[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0]",
+              "maxLength": 60
+            }
+          },
+          "required": ["items"],
           "additionalProperties": false
         },
         "on": {

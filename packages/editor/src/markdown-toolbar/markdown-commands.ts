@@ -1,10 +1,21 @@
 /**
  * Markdown editing commands that operate on a Monaco editor instance (the source
  * pane). Pure functions over the editor — the toolbar UI wires buttons to these.
+ *
+ * Monaco is a TYPE-only import: the editor API takes plain `IRange`/`ISelection`
+ * objects, so these commands never need the engine's `Range`/`Selection` classes.
+ * They stay synchronous, and the toolbar costs no Monaco bytes.
  */
-import * as monaco from "monaco-editor";
+import type { IRange, editor as MonacoEditorApi } from "monaco-editor";
 
 import type { MonacoCodeEditor } from "../code-editor";
+
+const toRange = (
+  startLineNumber: number,
+  startColumn: number,
+  endLineNumber: number,
+  endColumn: number,
+): IRange => ({ startLineNumber, startColumn, endLineNumber, endColumn });
 
 /** Wrap the current selection (or insert a placeholder) with `before`/`after`. */
 export function wrapSelection(
@@ -24,7 +35,7 @@ export function wrapSelection(
   // Re-select the inner text so the user can keep typing over the placeholder.
   const startCol = selection.startColumn + before.length;
   editor.setSelection(
-    new monaco.Selection(
+    toRange(
       selection.startLineNumber,
       startCol,
       selection.startLineNumber,
@@ -40,7 +51,7 @@ export function toggleLinePrefix(editor: MonacoCodeEditor, prefix: string): void
   const selection = editor.getSelection();
   if (!model || !selection) return;
 
-  const edits: monaco.editor.IIdentifiedSingleEditOperation[] = [];
+  const edits: MonacoEditorApi.IIdentifiedSingleEditOperation[] = [];
   const allPrefixed = (() => {
     for (let line = selection.startLineNumber; line <= selection.endLineNumber; line++) {
       if (!model.getLineContent(line).startsWith(prefix)) return false;
@@ -52,11 +63,11 @@ export function toggleLinePrefix(editor: MonacoCodeEditor, prefix: string): void
     const content = model.getLineContent(line);
     if (allPrefixed) {
       edits.push({
-        range: new monaco.Range(line, 1, line, prefix.length + 1),
+        range: toRange(line, 1, line, prefix.length + 1),
         text: "",
       });
     } else if (!content.startsWith(prefix)) {
-      edits.push({ range: new monaco.Range(line, 1, line, 1), text: prefix });
+      edits.push({ range: toRange(line, 1, line, 1), text: prefix });
     }
   }
   editor.executeEdits("markdown-toolbar", edits);
@@ -82,7 +93,7 @@ export function insertHorizontalRule(editor: MonacoCodeEditor): void {
   const line = selection.endLineNumber;
   const col = editor.getModel()?.getLineMaxColumn(line) ?? 1;
   editor.executeEdits("markdown-toolbar", [
-    { range: new monaco.Range(line, col, line, col), text: `\n\n---\n`, forceMoveMarkers: true },
+    { range: toRange(line, col, line, col), text: `\n\n---\n`, forceMoveMarkers: true },
   ]);
   editor.focus();
 }
@@ -95,7 +106,7 @@ export function insertDirective(editor: MonacoCodeEditor, snippet: string): void
   const col = editor.getModel()?.getLineMaxColumn(line) ?? 1;
   editor.executeEdits("markdown-toolbar", [
     {
-      range: new monaco.Range(line, col, line, col),
+      range: toRange(line, col, line, col),
       text: `\n\n${snippet}\n`,
       forceMoveMarkers: true,
     },

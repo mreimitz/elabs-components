@@ -37,6 +37,7 @@ import {
   useValueAxisConfigs,
   useValueAxisWarnings,
 } from "./cartesian-shell-hooks";
+import { useChartFacetScope } from "./chart-config-context";
 import { useChartFormatters } from "./chart-formatters";
 import { useChartLocale } from "./chart-locale";
 import { type ChartPhase, DEFAULT_CHART_LIFECYCLE } from "./chart-phase";
@@ -62,6 +63,8 @@ import { computeYDomainsByAxis, niceYDomain, resolveValueDomain } from "./y-doma
 // Analytics — RM-138 / RM-139
 import { useAnalyticsExtents } from "./analytics/analytics-context";
 import { widenDomainForAnalytics } from "./analytics/resolve-analytics";
+// Facet scope — RM-120 (#695)
+import { useFacetScopedChildren } from "../multiples/facet-scope";
 
 /**
  * How `ScatterChart` interprets `xDataKey` values (#302 — the non-temporal
@@ -139,9 +142,21 @@ export function ScatterChartInner({
   const innerWidth = Math.max(0, width - margin.left - margin.right);
   const innerHeight = Math.max(0, height - margin.top - margin.bottom);
 
+  // #695: a `ChartMultiples` panel takes the grid's x and y ranges instead of its own rows'.
+  // The axes are read off the raw `children`: the scope drops the repeated ones further down,
+  // and every panel has to keep the log scale or the pinned end a dropped axis asked for.
+  const facet = useChartFacetScope();
+  const facetXExtent = facet?.xExtent;
+
   const resolvedXScaleType = useMemo(
-    () => resolveScatterXScaleType({ data, xDataKey, xScaleType }),
-    [data, xDataKey, xScaleType],
+    // A grid of numeric x values is linear in every panel, one with no rows included.
+    () =>
+      resolveScatterXScaleType({
+        data,
+        xDataKey,
+        xScaleType: xScaleType ?? (facetXExtent ? "linear" : undefined),
+      }),
+    [data, xDataKey, xScaleType, facetXExtent],
   );
 
   // `"linear"` reuses #352's synthetic-instant encoder (see `x-scale-mode.ts`)
@@ -156,17 +171,20 @@ export function ScatterChartInner({
     [children],
   );
   const numericXAxis = useMemo(() => {
-    if (resolvedXScaleType !== "linear" || !xAxisRequest) {
+    // The bottom panel's x labels speak for the panels above it, so a shared range always
+    // gets round ticks of its own, never one label per row of that one panel.
+    const sharesRange = facetXExtent !== undefined && facetXExtent[0] < facetXExtent[1];
+    if (resolvedXScaleType !== "linear" || !(xAxisRequest || sharesRange)) {
       return null;
     }
-    const extent = valueExtent(data, [xDataKey]);
+    const extent = facetXExtent ?? valueExtent(data, [xDataKey]);
     return resolveValueAxis({
       autoDomain: niceYDomain(extent),
       dataExtent: extent,
-      domain: xAxisRequest.domain,
-      scale: xAxisRequest.scale,
+      domain: xAxisRequest?.domain,
+      scale: xAxisRequest?.scale,
     });
-  }, [data, resolvedXScaleType, xAxisRequest, xDataKey]);
+  }, [data, facetXExtent, resolvedXScaleType, xAxisRequest, xDataKey]);
   useEffect(() => {
     if (numericXAxis && data.length > 0) {
       warnValueAxisOnce("x", numericXAxis.warnings, "XAxis");
@@ -223,17 +241,29 @@ export function ScatterChartInner({
     return maxRadius + 10;
   }, [lines]);
 
+  const facetXDomain = facet?.xDomain;
   const xScale = useMemo(() => {
     const dates = numericXRuler
       ? numericXRuler.domain.map((value) => numericXRuler.toPosition(value))
-      : data.map((d) => xAccessor(d));
+      : resolvedXScaleType === "time" && (facetXDomain || facetXExtent)
+        ? (facetXDomain ?? (facetXExtent ?? []).map((time) => new Date(time)))
+        : data.map((d) => xAccessor(d));
     const minTime = Math.min(...dates.map((d) => d.getTime()));
     const maxTime = Math.max(...dates.map((d) => d.getTime()));
 
     return scaleTime<number>()
       .range([xRangePadding, Math.max(xRangePadding, innerWidth - xRangePadding)])
       .domain([minTime, maxTime]);
-  }, [innerWidth, data, xAccessor, xRangePadding, numericXRuler]);
+  }, [
+    innerWidth,
+    data,
+    xAccessor,
+    xRangePadding,
+    numericXRuler,
+    resolvedXScaleType,
+    facetXDomain,
+    facetXExtent,
+  ]);
 
   const columnWidth = useMemo(() => {
     if (data.length < 2) {
@@ -247,27 +277,32 @@ export function ScatterChartInner({
   // request read off the direct children on top.
   const valueAxisConfigs = useValueAxisConfigs(children);
   const analyticsExtents = useAnalyticsExtents(); // Analytics — RM-138
-  const valueAxes = useMemo(
-    () =>
-      applyValueAxisConfigs({
-        autoDomainsByAxis: computeYDomainsByAxis({
-          lines,
-          resolveDomain: (dataKeys) => {
-            // RM-165: the zero baseline holds only while every value is >= 0
-            // (all-positive data keeps `[0, max * 1.1]`); a negative value fits
-            // the domain to the data instead of clipping the point below the plot.
-            const extent = valueExtent(data, dataKeys);
-            const domain = resolveValueDomain(extent, { includeZero: extent[0] >= 0, pad: 0.1 });
-            // Analytics — RM-138 / RM-139: `ifOverflow: "extend"` and derived series widen it.
-            return widenDomainForAnalytics(domain, analyticsExtents, dataKeys);
-          },
-        }),
-        configs: valueAxisConfigs,
-        data,
-        lines,
-      }),
-    [analyticsExtents, data, lines, valueAxisConfigs],
-  );
+  const facetYDomain = facet?.yDomain;
+  const facetYExtent = facet?.yExtent;
+  const valueAxes = useMemo(() => {
+    const autoDomainsByAxis = computeYDomainsByAxis({
+      lines,
+      resolveDomain: (dataKeys) => {
+        // RM-165: the zero baseline holds only while every value is >= 0
+        // (all-positive data keeps `[0, max * 1.1]`); a negative value fits
+        // the domain to the data instead of clipping the point below the plot.
+        const extent = valueExtent(data, dataKeys);
+        const domain = resolveValueDomain(extent, { includeZero: extent[0] >= 0, pad: 0.1 });
+        // Analytics — RM-138 / RM-139: `ifOverflow: "extend"` and derived series widen it.
+        return widenDomainForAnalytics(domain, analyticsExtents, dataKeys);
+      },
+    });
+    const ownDomain = autoDomainsByAxis[DEFAULT_Y_AXIS_ID];
+    if (facetYDomain && ownDomain) autoDomainsByAxis[DEFAULT_Y_AXIS_ID] = facetYDomain;
+    return applyValueAxisConfigs({
+      autoDomainsByAxis,
+      configs: valueAxisConfigs,
+      data,
+      // A log axis cannot start at the grid's zero, so it fits the grid's raw values (#695).
+      extentOf: facetYExtent ? () => facetYExtent : undefined,
+      lines,
+    });
+  }, [analyticsExtents, data, facetYDomain, facetYExtent, lines, valueAxisConfigs]);
   useValueAxisWarnings(valueAxes.warningsByAxis, data.length > 0);
 
   const yScales = useMemo(
@@ -357,6 +392,17 @@ export function ScatterChartInner({
       canInteract,
     });
 
+  // The grid's round ticks belong to the grid's linear domain: a log axis, or one the caller
+  // pinned, makes its own.
+  const ownYTicks =
+    valueAxes.scaleKindsByAxis[DEFAULT_Y_AXIS_ID] === "log" ||
+    valueAxisConfigs[DEFAULT_Y_AXIS_ID]?.domain !== undefined;
+  const panelScope = useMemo(
+    () => (facet && ownYTicks ? { ...facet, yTicks: undefined } : facet),
+    [facet, ownYTicks],
+  );
+  const scopedChildren = useFacetScopedChildren(children, { baseline: false, scope: panelScope });
+
   if (width < 10 || height < 10) {
     return null;
   }
@@ -369,7 +415,7 @@ export function ScatterChartInner({
   const annotationFrontChildren: ReactElement[] = [];
   const yAxisTooltipHint = findYAxisTooltipHint(children);
 
-  Children.forEach(children, (rawChild, index) => {
+  Children.forEach(scopedChildren, (rawChild, index) => {
     if (!isValidElement(rawChild)) {
       return;
     }

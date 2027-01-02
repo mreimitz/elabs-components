@@ -323,6 +323,22 @@ describe("moveAnnotation on every axis", () => {
     expect(annotationKeyStep(line("2024-01-02", "x"), scales, "x", 1)).toBeCloseTo(240, 0);
   });
 
+  it("time: a day dropped past the edge of a zoomed plot lands on the last day inside (#699)", () => {
+    // 100 px a day; the plot starts and ends 40 px before a midnight.
+    const at = (d: number, h: number, m: number) => new Date(2024, 0, d, h, m);
+    const x = timeAxis(
+      scaleTime({ domain: [at(1, 14, 24), at(6, 14, 24)], range: [0, 500] }) as never,
+    );
+    const scales = { x, y: linear, ...size };
+    expect(moveAnnotation(line("2024-01-04", "x"), scales, 9999, 0)).toEqual({ x: "2024-01-06" });
+    expect(moveAnnotation(line("2024-01-04", "x"), scales, -9999, 0)).toEqual({ x: "2024-01-02" });
+    const text: ChartAnnotation = { kind: "text", x: "2024-01-04", y: 50, text: "n" };
+    expect(moveAnnotation(text, scales, 9999, 0)).toEqual({ x: "2024-01-06", y: 50 });
+    // A range still overhangs, as it is cut at the edge.
+    const range: ChartAnnotation = { kind: "range", x1: "2024-01-03", x2: "2024-01-04" };
+    expect(moveAnnotation(range, scales, 9999, 0)).toEqual({ x1: "2024-01-06", x2: "2024-01-07" });
+  });
+
   it("category: moves whole categories and stops at the last one", () => {
     const x = bandAxis(scaleBand({ domain: ["a", "b", "c"], range: [0, 300] }) as never);
     const scales: AnnotationScales = { x, y: linear, ...size, category: "x" };

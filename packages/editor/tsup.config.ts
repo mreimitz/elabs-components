@@ -1,4 +1,11 @@
 import { defineConfig } from "tsup";
+import { moduleEntries } from "../../scripts/lib/tsup-modules.mjs";
+
+const PUBLIC = {
+  index: "src/index.ts",
+  "markdown/index": "src/markdown/index.ts",
+  monaco: "src/monaco.ts",
+};
 
 // Two passes, because the entries have opposite server/client natures and
 // tsup's `banner` applies to every file a pass emits (shared chunks included).
@@ -12,13 +19,14 @@ export default defineConfig([
     // (Monaco touches browser globals at import). esbuild strips the per-module
     // "use client" directives when it bundles, so the 47 in src/ never reach
     // dist/ — re-assert it here or RSC consumers break on import.
-    entry: {
-      index: "src/index.ts",
-      "markdown/index": "src/markdown/index.ts",
-      monaco: "src/monaco.ts",
-    },
+    //
+    // One output file per source module (RM-130, scripts/lib/tsup-modules.mjs), so an
+    // app's bundler drops the modules it never reaches (CodeEditor without Milkdown);
+    // types stay on the public entries. The two data leaves are the next pass's entries
+    // (no "use client"); never emit them here too.
+    entry: moduleEntries(PUBLIC, { exclude: ["markdown/frontmatter", "markdown/parse"] }),
     format: ["esm"],
-    dts: true,
+    dts: { entry: PUBLIC },
     sourcemap: true,
     // NOTE: neither pass cleans. tsup runs the two configs concurrently, so a
     // `clean: true` here races the other pass's output and non-deterministically

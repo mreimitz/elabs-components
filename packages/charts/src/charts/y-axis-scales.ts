@@ -306,6 +306,21 @@ export function getPrimaryYScale(yScales: Record<string, YScale>, fallback: YSca
   return first ?? fallback;
 }
 
+/**
+ * The y-scale for something the whole chart shares: a zero line, a selected
+ * value range. The left axis while a series uses it; otherwise the first
+ * series' axis, because an unused left axis is only a 0–100 placeholder.
+ */
+export function getSeriesYScale<S extends YScale>(
+  yScales: Record<string, S>,
+  lines: readonly Pick<LineConfig, "yAxisId">[],
+  fallback: S,
+): S {
+  const axisIds = lines.map((line) => normalizeYAxisId(line.yAxisId));
+  const axisId = axisIds.includes(DEFAULT_Y_AXIS_ID) ? DEFAULT_Y_AXIS_ID : axisIds[0];
+  return (axisId === undefined ? undefined : yScales[axisId]) ?? fallback;
+}
+
 export function buildYScalesForLines({
   lines,
   innerHeight,

@@ -61,6 +61,7 @@ import {
   useAreaStackConfig,
   useAreaStacked,
 } from "./area-stacked";
+import { lineExitY } from "./labels/line-exit";
 import { SeriesEndLabels, SeriesKeyRow } from "./labels/series-end-labels";
 import {
   ChartSeriesKeyProvider,
@@ -170,6 +171,7 @@ import {
 import { widenDomainForAnalytics } from "./analytics/resolve-analytics";
 import { collectAreaBandTargets, isAreaBandOn, withPositiveTargets } from "./area-band-targets";
 import { useStableValue } from "./use-stable-value";
+import { useSeriesValueText } from "./tooltip/series-value-text";
 import type { ChartValueFormat } from "./value-format";
 
 /** How near a line a click must land to select its series, in px (a 24px target). */
@@ -912,6 +914,8 @@ interface ChartSeriesModeValue {
 }
 
 const ChartSeriesModeContext = createContext<ChartSeriesModeValue | undefined>(undefined);
+/** `nulls` alone, so the chart core can read it without re-rendering on hover. */
+const ChartNullsContext = createContext<NullsMode | undefined>(undefined);
 
 export interface ChartSeriesModeProviderProps {
   /** Container-level `nulls` default. Unset — every series keeps its own default. */
@@ -965,7 +969,9 @@ export function ChartSeriesModeProvider({
     [nulls, focusOnHover, effectiveHoveredKey],
   );
   return (
-    <ChartSeriesModeContext.Provider value={value}>{children}</ChartSeriesModeContext.Provider>
+    <ChartNullsContext.Provider value={nulls}>
+      <ChartSeriesModeContext.Provider value={value}>{children}</ChartSeriesModeContext.Provider>
+    </ChartNullsContext.Provider>
   );
 }
 
@@ -1203,6 +1209,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   const { currency: configCurrency } = useChartConfig();
   const { measure: measureLabel } = useTextMeasurerOf(containerRef);
   const areaStacked = useAreaStacked();
+  const containerNulls = useContext(ChartNullsContext);
   const labelRequests = useMemo(
     () => collectLabelRequests(children, { skipAreas: areaStacked }),
     [children, areaStacked],
@@ -1709,6 +1716,15 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
     ],
   );
 
+  // A 100 % stack's axis counts in shares; its rows hold the raw values.
+  const isShareOfStack = useCallback(
+    (line: LineConfig) =>
+      (barStackExtents != null && composedBarDataKeys?.includes(line.dataKey) === true) ||
+      (areaStackOffset === "expand" && line.stacked !== false),
+    [areaStackOffset, barStackExtents, composedBarDataKeys],
+  );
+  const seriesValueText = useSeriesValueText(children, lines, isShareOfStack);
+
   const buildTarget = useCallback(
     (rowIndex: number, seriesIndex: number): ChartDatapointTarget | null => {
       const row = visiblePlotData[rowIndex];
@@ -1731,7 +1747,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
         index: rowIndex,
         seriesIndex,
         seriesKey: line.dataKey,
-        seriesLabel: line.dataKey,
+        seriesLabel: line.name ?? line.dataKey,
         datum: row,
         value,
         category: row[xDataKey] as string | number | Date | undefined,
@@ -2083,7 +2099,14 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       duration: animationDuration / 1000,
     } satisfies Transition);
 
-  const revealClipPadding = Math.ceil(barGroupWidth / 2);
+  // #698: a window that leaves rows out draws the paths past the plot, so they
+  // are clipped at its edges: a name beside the plot must not be crossed by its
+  // own line. Bars keep the room they need beyond the inset they already have.
+  const windowCutsRows = visiblePlotData.length < plotData.length;
+  const clipsSeries = useClipReveal || (windowCutsRows && innerWidth > 0);
+  const revealClipPadding = Math.ceil(
+    Math.max(0, barGroupWidth / 2 - (windowCutsRows ? barBandInset : 0)),
+  );
 
   const labelsVisible =
     chartPhase === "revealing" || chartPhase === "ready" || chartPhase === "exitingReady";
@@ -2096,18 +2119,37 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
     if (!labelsVisible || (endSeries.length === 0 && valueSeries.length === 0)) {
       return null;
     }
+    const x = (row: Record<string, unknown>) => xScale(xAccessor(row)) ?? 0;
+    const y = (value: number, request: { yAxisId: string | number | undefined }) => {
+      const id =
+        request.yAxisId == null || request.yAxisId === ""
+          ? DEFAULT_Y_AXIS_ID
+          : String(request.yAxisId);
+      return (yScales[id] ?? yScale)(value) ?? 0;
+    };
     return placeChartLabels({
       endSeries,
       valueSeries,
       data: visiblePlotData,
-      x: (row) => xScale(xAccessor(row)) ?? 0,
-      y: (value, request) => {
-        const id =
-          request.yAxisId == null || request.yAxisId === ""
-            ? DEFAULT_Y_AXIS_ID
-            : String(request.yAxisId);
-        return (yScales[id] ?? yScale)(value) ?? 0;
-      },
+      x,
+      y,
+      exit: windowCutsRows
+        ? (request) => {
+            const exitY = lineExitY({
+              rows: renderData,
+              value: (row) => row[request.dataKey],
+              x,
+              y: (value) => y(value, request),
+              curve: request.curve,
+              nulls: request.nulls ?? containerNulls,
+              edge: innerWidth,
+            });
+            // A line that left through the top or bottom is named at that corner.
+            return exitY === null
+              ? null
+              : { x: innerWidth, y: Math.min(innerHeight, Math.max(0, exitY)) };
+          }
+        : undefined,
       measure: measureLabel,
       formatSet: (values, format) => makeValueSetFmt(locale, values, format, configCurrency),
       bounds: {
@@ -2123,6 +2165,9 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
     labelReserve,
     hiddenKeys,
     visiblePlotData,
+    renderData,
+    windowCutsRows,
+    containerNulls,
     xScale,
     xAccessor,
     yScales,
@@ -2202,6 +2247,15 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
             revealEpoch={isRevealConcealing ? concealEpoch : revealEpoch}
             targetWidth={innerWidth}
           />
+        ) : clipsSeries ? (
+          <clipPath id={clipPathId}>
+            <rect
+              height={innerHeight + 20 + revealClipPadding * 2}
+              width={innerWidth + revealClipPadding * 2}
+              x={-revealClipPadding}
+              y={-revealClipPadding}
+            />
+          </clipPath>
         ) : null}
       </defs>
 
@@ -2227,7 +2281,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
             y2={y}
           />
         ))}
-        {useClipReveal ? (
+        {clipsSeries ? (
           <g clipPath={`url(#${clipPathId})`}>{preOverlayChildren}</g>
         ) : (
           preOverlayChildren
@@ -2259,7 +2313,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
             // keeps byte-identical DOM.
             <div className="relative" style={{ width, height }}>
               {svg}
-              <ChartDatapointLayer />
+              <ChartDatapointLayer valueText={seriesValueText} />
               {/* RM-143/144: range bubbles, thumbs, keyboard rectangle; null when gestures are off. */}
               <ChartSelectionGestureHost />
             </div>

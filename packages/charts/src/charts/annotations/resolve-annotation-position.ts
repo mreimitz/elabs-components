@@ -487,6 +487,16 @@ export function moveAnnotation(
     const max = Math.max(hi - Math.max(...(points as number[])), 0);
     const bounded = Math.min(Math.max(delta, min), max);
     const next = values.map((value) => axis.shift?.(value, bounded));
+    // Snapping to a whole day can carry a single point over the edge of a zoomed plot, where it
+    // is not painted: it takes the last day inside.
+    const [value, from] = [values[0], points[0]];
+    const landed = next[0] === undefined ? undefined : axis.point(next[0]);
+    if (values.length === 1 && value !== undefined && from !== undefined && landed !== undefined) {
+      const over = landed < Math.min(lo, from) - 0.5 || landed > Math.max(hi, from) + 0.5;
+      const direction = bounded < 0 ? -1 : 1;
+      const back = over ? (axis.step?.(value, direction) ?? 0) : 0;
+      if (back !== 0) next[0] = axis.shift(value, bounded - direction * Math.abs(back));
+    }
     return next.some((v) => v === undefined) ? null : (next as AnnotationValue[]);
   };
   const position = annotationPosition(annotation);

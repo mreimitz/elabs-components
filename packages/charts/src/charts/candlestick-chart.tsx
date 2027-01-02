@@ -289,11 +289,15 @@ const ChartCore = memo(function ChartCore({
   // revealSignature replays enter.
   const { isLoaded, revealEpoch } = useChartEnterReveal({ animationDuration, revealSignature });
 
+  // One object per scale: a new one on every render would re-anchor the tooltip
+  // on every render, which never ends.
+  const yScales = useMemo(() => wrapSingleYScale(yScale), [yScale]);
+
   const { tooltipData, setTooltipData, interactionHandlers, interactionStyle } =
     useChartInteraction({
       xScale,
       yScale,
-      yScales: wrapSingleYScale(yScale),
+      yScales,
       data,
       lines,
       margin,
@@ -344,7 +348,7 @@ const ChartCore = memo(function ChartCore({
     renderData,
     xScale,
     yScale,
-    yScales: wrapSingleYScale(yScale),
+    yScales,
     width,
     height,
     innerWidth,

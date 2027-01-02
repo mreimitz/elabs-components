@@ -157,13 +157,14 @@ function barTarget(
   dataKey: string,
   seriesIndex: number,
   margin: Margin,
+  seriesLabel: string = dataKey,
 ): ChartDatapointTarget {
   return {
     id: `${dataKey}:${bar.index}`,
     index: bar.index,
     seriesIndex,
     seriesKey: dataKey,
-    seriesLabel: dataKey,
+    seriesLabel,
     datum: bar.datum,
     value: bar.value,
     category: bar.categoryValue,
@@ -473,6 +474,7 @@ function AnimatedBar({
 
 const BarInner = memo(function BarInner({
   dataKey,
+  name,
   yAxisId,
   fill = chartCssVars.linePrimary,
   fillStyle = "solid",
@@ -779,8 +781,8 @@ const BarInner = memo(function BarInner({
     if (!datapointsEnabled) {
       return EMPTY_BAR_TARGETS;
     }
-    return barLayout.map((bar) => barTarget(bar, dataKey, seriesIndex, margin));
-  }, [barLayout, dataKey, datapointsEnabled, margin, seriesIndex]);
+    return barLayout.map((bar) => barTarget(bar, dataKey, seriesIndex, margin, name));
+  }, [barLayout, dataKey, datapointsEnabled, margin, name, seriesIndex]);
 
   useRegisterDatapointTargets(`bar:${dataKey}`, datapointTargets);
 
@@ -793,7 +795,7 @@ const BarInner = memo(function BarInner({
     const { index: i, categoryValue, x, y, width: barW, height: barHeight, valuePos } = bar;
     const onBarClick = activateDatapoint
       ? (event: React.MouseEvent) =>
-          activateDatapoint(barTarget(bar, dataKey, seriesIndex, margin), event)
+          activateDatapoint(barTarget(bar, dataKey, seriesIndex, margin, name), event)
       : undefined;
 
     const isFaded = (hoveredBarIndex !== null && hoveredBarIndex !== i) || isLegendDimmed;
