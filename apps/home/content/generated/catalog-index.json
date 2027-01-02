@@ -4503,7 +4503,7 @@
     "summary": "A markdown editing workspace: the editor with its outline, preview and toolbar arranged as one document surface.",
     "question": "",
     "block": null,
-    "stories": 10,
+    "stories": 11,
     "first": "editor-markdownworkspace--split",
     "featured": 1
   },

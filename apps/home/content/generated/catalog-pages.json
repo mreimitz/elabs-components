@@ -40911,7 +40911,7 @@
             "name": "value",
             "optional": true,
             "type": "string",
-            "description": "Controlled markdown value. Pair with `onChange`. To show another file, change both in the same render, and add a `key` per file if two can hold the same text."
+            "description": "Controlled markdown value. Pair with `onChange`. To show another file, change both in the same render, and add a `key` per file if two can hold the same text. Frontmatter is not shown, and is written back in front of every edit."
           },
           {
             "name": "defaultValue",
@@ -41297,6 +41297,11 @@
         "id": "editor-markdownworkspace--focus-writing",
         "name": "Focus Writing",
         "description": "Focus writing (Ulysses Phase A): typewriter scrolling + paragraph focus in the WYSIWYG mode. The \"Focus\" toggle in the mode row turns it on; the active paragraph stays at full opacity while the rest dim."
+      },
+      {
+        "id": "editor-markdownworkspace--keeps-source-text",
+        "name": "Keeps Source Text",
+        "description": "Text the visual editor has no control for is saved as it was written: the words after a code fence's language, a `<br>`, and link definitions nothing uses, which are shown as their source. Frontmatter is left out of the editor, as in the preview, so typing at the very start cannot break it. Switch to Source to see it."
       },
       {
         "id": "editor-markdownworkspace--no-focus-toggle",
