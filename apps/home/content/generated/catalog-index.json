@@ -4111,7 +4111,7 @@
     "summary": "Series and value labels on a chart: end labels, key labels and the collision layout that keeps every label readable or restates it for assistive technology.",
     "question": "",
     "block": null,
-    "stories": 9,
+    "stories": 10,
     "first": "charts-labels--end-labels-with-key-fallback",
     "featured": 0
   },

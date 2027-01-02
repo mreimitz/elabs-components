@@ -19791,6 +19791,11 @@
         "description": "Bar value labels with annotations: a target line and a note over the labelled columns."
       },
       {
+        "id": "charts-labels--end-labels-when-zoomed",
+        "name": "End Labels When Zoomed",
+        "description": "A window that ends between two weeks. A line that goes on past the window is named where it leaves the plot; one that has a gap or its end before that keeps its name at its own last point. Value labels stay on real weeks."
+      },
+      {
         "id": "charts-labels--bubble-labels-with-trend-and-shapes",
         "name": "Bubble Labels With Trend And Shapes",
         "description": "A bubble chart with everything on at once: labels ranked by `sizeKey`, a trend line, and custom shapes behind the marks. A label that does not fit is restated for assistive technology, never lost."
