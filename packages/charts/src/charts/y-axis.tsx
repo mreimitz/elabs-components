@@ -35,7 +35,6 @@ import {
   valueAxisTickValues,
 } from "./y-axis-labels";
 import { resolveYAxisTickCount } from "./y-axis-ticks";
-import { applyAliases, resolveProps } from "@elabs-ai/components-ui/definition";
 import { Y_AXIS_PART } from "../definitions/parts/y-axis.definition";
 import { useResolvedChartProps } from "./use-resolved-chart-props";
 
@@ -138,11 +137,6 @@ export function useSideLabel(
   const { t } = useLocale();
   if (sideLabel !== "auto") return sideLabel;
   return position === "right" ? t("charts.axis.rightScale") : t("charts.axis.leftScale");
-}
-
-/** A `YAxis` element's props as the axis itself reads them: aliases and defaults applied. Internal. */
-export function resolveYAxisProps(rawProps: YAxisProps): YAxisProps {
-  return resolveProps(Y_AXIS_PART, applyAliases(Y_AXIS_PART, withoutNonFiniteNumTicks(rawProps)));
 }
 
 export function YAxis(rawProps: YAxisProps) {

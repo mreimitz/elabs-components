@@ -154,6 +154,16 @@ describe.each(Object.entries(CHARTS))("%s chart", (_name, chart) => {
     expect({ ...latest(), right: 40 }).toEqual(DEFAULT);
   });
 
+  it("reads the side from the deprecated `orientation`, and `position` over it", () => {
+    render(chart(<YAxis formatValue={wide} orientation="right" />));
+    expect(latest().right).toBeGreaterThan(40);
+    expect(latest().left).toBe(40);
+    cleanup();
+    render(chart(<YAxis formatValue={wide} orientation="right" position="left" />));
+    expect(latest().left).toBeGreaterThan(40);
+    expect(latest().right).toBe(40);
+  });
+
   it("leaves the caller's margin alone", () => {
     render(chart(<YAxis formatValue={wide} />, { left: 24 }));
     expect(latest()).toMatchObject({ ...DEFAULT, left: 24 });
