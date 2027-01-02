@@ -81,7 +81,7 @@ const LONG_LOG = Array.from(
 
 /**
  * `scrollback` caps how many of the newest lines stay rendered (10,000 by
- * default). Older lines leave the screen; the copy button still copies all of them.
+ * default). One line says how many older ones are gone; the copy button still copies them all.
  */
 export const Scrollback: Story = {
   args: { output: LONG_LOG, scrollback: 12 },
@@ -89,5 +89,8 @@ export const Scrollback: Story = {
     const text = canvasElement.querySelector("pre")?.textContent ?? "";
     await expect(text.split("\n")).toHaveLength(12);
     await expect(text.startsWith("389 ")).toBe(true);
+    await expect(
+      within(canvasElement).getByText("… 388 earlier lines not shown. Copy has all of them."),
+    ).toBeVisible();
   },
 };

@@ -10,6 +10,7 @@ import { render } from "@testing-library/react";
 import Ansi from "ansi-to-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createScrollbackReader } from "./_terminal-scrollback";
 import { Terminal } from "./terminal";
 
 const parsed = vi.hoisted(() => ({ chars: 0 }));
@@ -174,5 +175,35 @@ describe("Terminal — scrollback", () => {
     expect(pre(container).textContent).toBe(numbered(50, 10_050));
     rerender(<Terminal output={output} scrollback={Infinity} />);
     expect(pre(container).textContent).toBe(output);
+  });
+
+  it("says how many lines it dropped, and nothing when it dropped none", () => {
+    const output = numbered(0, 250);
+    const { container, rerender } = render(<Terminal output={output} scrollback={30} />);
+    const note = () => container.querySelector('[data-slot="terminal-dropped-lines"]');
+    expect(note()).toHaveTextContent("… 220 earlier lines not shown. Copy has all of them.");
+    expect(note()).not.toHaveAttribute("aria-hidden");
+    expect(note()!.nextElementSibling).toBe(pre(container));
+    rerender(<Terminal output={output} scrollback={249} />);
+    expect(note()).toHaveTextContent("… 1 earlier line not shown.");
+    rerender(<Terminal output={output} scrollback={250} />);
+    expect(note()).toBeNull();
+  });
+
+  it("frees the text of dropped blocks, keeps their colour, and reads them again on demand", () => {
+    const cache: NonNullable<Parameters<typeof createScrollbackReader>[0]> = [];
+    const read = createScrollbackReader(cache);
+    const output = `${ESC}[32m${numbered(0, 1000)}`;
+    for (let at = 0; at < output.length; at += 500) read(output.slice(0, at), 150);
+    const { blocks, dropped } = read(output, 150);
+    expect(dropped).toBe(850);
+    expect(blocks.map(({ index }) => index)).toEqual([8, 9, 10]);
+    expect(cache).toHaveLength(10);
+    for (const block of cache.slice(0, 8)) expect(block).toMatchObject({ body: "", text: "" });
+    expect(cache[7]!.sgr.fg).toBe("32");
+    expect(cache[8]!.text).toContain("line 800");
+
+    expect(read(output, Infinity)).toEqual(createScrollbackReader()(output, Infinity));
+    expect(cache[0]!.text).toContain("line 0");
   });
 });
