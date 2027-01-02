@@ -325,7 +325,7 @@ describe.each([
 
 describe("ChartTooltip pin on candles", () => {
   const candles = ["2024-01-01", "2024-01-02", "2024-01-03"].map((date, i) => ({
-    date,
+    date: new Date(date),
     open: 10 + i,
     high: 14 + i,
     low: 8 + i,
