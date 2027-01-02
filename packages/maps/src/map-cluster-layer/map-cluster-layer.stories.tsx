@@ -98,10 +98,12 @@ function KeyboardDemo() {
 export const KeyboardAccess: Story = {
   render: () => <KeyboardDemo />,
   play: async ({ canvas, canvasElement }) => {
+    // At the start of a full test run any web worker can take 10 s to answer, and the map
+    // loads its points in one.
     const station = await canvas.findByRole(
       "button",
       { name: "Station Madrid" },
-      { timeout: 10000 },
+      { timeout: 30000 },
     );
     const cluster = await canvas.findByRole("button", { name: "3 stations, zoom in" });
 
