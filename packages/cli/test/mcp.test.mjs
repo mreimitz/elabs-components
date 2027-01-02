@@ -295,6 +295,13 @@ test("2026-07-28: tools/list and tools/call answer without a handshake", () => {
   assert.equal(out.ttlMs, undefined, "a tool result is not cacheable");
 });
 
+test("2026-07-28: a revision that is not a string is refused, not thrown", () => {
+  const odd = call("tools/list", {
+    _meta: { "io.modelcontextprotocol/protocolVersion": { toString: 1 } },
+  }).error;
+  assert.equal(odd.code, -32602);
+});
+
 test("2026-07-28: refusals — unknown revision, missing capabilities, removed methods", () => {
   const unknown = call("tools/list", { _meta: envelope("2099-01-01") }).error;
   assert.equal(unknown.code, -32022);

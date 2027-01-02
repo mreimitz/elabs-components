@@ -697,6 +697,8 @@ const listedTools = (ctx) =>
 /** One request of a handshake-free revision (see MODERN_PROTOCOL_VERSIONS). */
 function handleModern(ctx, id, method, params) {
   const requested = params._meta[`${META}protocolVersion`];
+  if (typeof requested !== "string")
+    return error(id, -32602, "Invalid params: protocolVersion must be a string");
   if (!MODERN_PROTOCOL_VERSIONS.includes(requested))
     return error(id, -32022, `Unsupported protocol version: ${requested}`, {
       supported: MODERN_PROTOCOL_VERSIONS,
@@ -750,7 +752,14 @@ export function runMcpServer({ root, input = process.stdin, output = process.std
           send(error(null, -32700, "Parse error"));
           continue;
         }
-        send(handleMessage(msg, { root }));
+        // A malformed message must never end the server or show a stack trace.
+        let reply;
+        try {
+          reply = handleMessage(msg, { root });
+        } catch {
+          reply = error(msg?.id ?? null, -32603, "Internal error");
+        }
+        send(reply);
       }
     });
     input.on("end", () => resolveDone());
