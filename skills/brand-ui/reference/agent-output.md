@@ -238,6 +238,10 @@ _Verify every component name/prop with `brand-ui docs <Component>` or the Storyb
 
 ## Agent-designed surfaces (A2UI)
 
+This is brand-ui's own format; it is not wire-compatible with Google's public A2UI specification. Do not emit
+`createSurface` or other public A2UI messages. For a server's own HTML page (MCP Apps), see the
+Storybook page _Docs / MCP Apps_.
+
 When the agent must **design** a screen at runtime — an order card with actions, a KPI
 row for the question just asked — it emits an A2UI surface: JSON, not code. Read the
 catalog first, emit `{ "a2ui": "1", "root": … }` using only catalog types and props, bind

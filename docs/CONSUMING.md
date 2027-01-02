@@ -174,6 +174,9 @@ that starts with `"use client"`.
 
 #### Pages written as HTML ahead of time
 
+“A2UI” here is brand-ui's own format; it is not wire-compatible with Google's public A2UI
+specification.
+
 `@elabs-ai/components-ai/a2ui/static` turns a stored page (the `site-safe` profile) into an HTML
 document: `renderSurfaceToHtml(page, options)`. Call it in plain Node, such as a build script or a
 worker. Like the rest of `…-ai` it carries `"use client"`, so nothing in a server component graph can

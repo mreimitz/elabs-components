@@ -9,6 +9,9 @@ This page tells an agent (or the developer wiring one) **how to structure output
 data model; **your app owns the model call** (D5). So there is no system prompt to copy:
 there are two shipped output shapes and a wiring pattern.
 
+About **A2UI** on this page: it is brand-ui's own format; it is not wire-compatible with Google's public A2UI specification.
+For a server's own HTML page in a tool call, see [MCP Apps](?path=/docs/docs-mcp-apps--docs).
+
 The contract below is **generated from `brand-ui.manifest.json` (`agentOutput`)** — the same
 source the `brand-ui` skill reads, so the two can't diverge. Never hand-edit between the
 markers; run `pnpm gen` and the `gen:check` gate enforces freshness. The machine-readable
