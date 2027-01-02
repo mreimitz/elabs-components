@@ -77,6 +77,7 @@ export * from "./prompt-input";
 export * from "./prompt-input-effort";
 export * from "./prompt-input-mode";
 export * from "./prompt-input-slash";
+export * from "./question";
 export * from "./queue";
 export * from "./reasoning";
 export * from "./sandbox";

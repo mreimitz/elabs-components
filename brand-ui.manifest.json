@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T13:23:32.787Z",
+  "generatedAt": "2027-01-02T15:40:42.297Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -5301,6 +5301,36 @@
           "module": "packages/ai/src/prompt-input.tsx"
         },
         {
+          "name": "Question",
+          "kind": "value",
+          "module": "packages/ai/src/question.tsx"
+        },
+        {
+          "name": "QuestionOption",
+          "kind": "value",
+          "module": "packages/ai/src/question.tsx"
+        },
+        {
+          "name": "QuestionOptions",
+          "kind": "value",
+          "module": "packages/ai/src/question.tsx"
+        },
+        {
+          "name": "QuestionOther",
+          "kind": "value",
+          "module": "packages/ai/src/question.tsx"
+        },
+        {
+          "name": "QuestionPrompt",
+          "kind": "value",
+          "module": "packages/ai/src/question.tsx"
+        },
+        {
+          "name": "QuestionSubmit",
+          "kind": "value",
+          "module": "packages/ai/src/question.tsx"
+        },
+        {
           "name": "Queue",
           "kind": "value",
           "module": "packages/ai/src/queue.tsx"
@@ -7750,6 +7780,38 @@
         {
           "name": "PromptInputToolsProps",
           "module": "packages/ai/src/prompt-input.tsx"
+        },
+        {
+          "name": "QuestionAnswerValue",
+          "module": "packages/ai/src/question.tsx"
+        },
+        {
+          "name": "QuestionMode",
+          "module": "packages/ai/src/question.tsx"
+        },
+        {
+          "name": "QuestionOptionProps",
+          "module": "packages/ai/src/question.tsx"
+        },
+        {
+          "name": "QuestionOptionsProps",
+          "module": "packages/ai/src/question.tsx"
+        },
+        {
+          "name": "QuestionOtherProps",
+          "module": "packages/ai/src/question.tsx"
+        },
+        {
+          "name": "QuestionPromptProps",
+          "module": "packages/ai/src/question.tsx"
+        },
+        {
+          "name": "QuestionProps",
+          "module": "packages/ai/src/question.tsx"
+        },
+        {
+          "name": "QuestionSubmitProps",
+          "module": "packages/ai/src/question.tsx"
         },
         {
           "name": "QueueItemActionProps",
@@ -10709,6 +10771,12 @@
               "optional": true,
               "type": "boolean",
               "description": "The assistant response is still arriving (loading-states.md `isStreaming`). `role=\"log\"` otherwise announces every incoming token to assistive tech as it streams in — deafening. While `true`, `aria-live` is suppressed (`\"off\"`) and `aria-busy` is set; once streaming ends, `aria-live` returns to `\"polite\"` so the settled content is what actually gets announced. @default false"
+            },
+            {
+              "name": "defaultScrollTop",
+              "optional": true,
+              "type": "number",
+              "description": "Restores a saved thread: the transcript opens at this scroll offset (px) instead of at the bottom. Read once, on mount; remount (`key={threadId}`) to restore another thread. It is applied once, the first time the transcript has content, so render the turns then (not a placeholder). Save the offset from `contextRef.current.scrollRef.current.scrollTop`."
             }
           ]
         },
@@ -13095,6 +13163,116 @@
         "PromptInputTools": {
           "extends": [
             "HTMLAttributes<HTMLDivElement>"
+          ],
+          "props": []
+        },
+        "Question": {
+          "extends": [
+            "Omit<ComponentProps<\"div\">, \"onSubmit\">"
+          ],
+          "props": [
+            {
+              "name": "mode",
+              "optional": true,
+              "type": "QuestionMode",
+              "description": "One choice or several. @default \"single\""
+            },
+            {
+              "name": "answer",
+              "optional": true,
+              "type": "QuestionAnswerValue | null",
+              "description": "Controlled answer: `null` while open, the value once answered. Omit it and the card marks itself answered on submit."
+            },
+            {
+              "name": "defaultAnswer",
+              "optional": true,
+              "type": "QuestionAnswerValue",
+              "description": "Uncontrolled starting answer, for a question restored from history."
+            },
+            {
+              "name": "onAnswer",
+              "optional": true,
+              "type": "(answer: QuestionAnswerValue) => void",
+              "description": "The user submitted an answer."
+            },
+            {
+              "name": "disabled",
+              "optional": true,
+              "type": "boolean",
+              "description": "The question can be read but not answered (e.g. the run was stopped)."
+            },
+            {
+              "name": "answeredLabel",
+              "optional": true,
+              "type": "ReactNode",
+              "description": "Text of the status badge on an answered card. Defaults to the badge's own label."
+            }
+          ]
+        },
+        "QuestionOption": {
+          "extends": [
+            "ChoiceProps"
+          ],
+          "props": [
+            {
+              "name": "value",
+              "optional": false,
+              "type": "string",
+              "from": "ChoiceProps"
+            },
+            {
+              "name": "label",
+              "optional": false,
+              "type": "ReactNode",
+              "from": "ChoiceProps"
+            },
+            {
+              "name": "description",
+              "optional": true,
+              "type": "ReactNode",
+              "from": "ChoiceProps"
+            }
+          ]
+        },
+        "QuestionOptions": {
+          "extends": [
+            "Omit<ComponentProps<\"div\">, \"dir\" | \"defaultValue\" | \"onChange\">"
+          ],
+          "props": []
+        },
+        "QuestionOther": {
+          "extends": [
+            "Omit<ComponentProps<\"div\">, \"children\">"
+          ],
+          "props": [
+            {
+              "name": "label",
+              "optional": false,
+              "type": "string",
+              "description": "Names the free-text choice and its text field."
+            },
+            {
+              "name": "description",
+              "optional": true,
+              "type": "ReactNode"
+            },
+            {
+              "name": "placeholder",
+              "optional": true,
+              "type": "string",
+              "description": "Hint inside the text field."
+            }
+          ]
+        },
+        "QuestionPrompt": {
+          "extends": [
+            "ComponentProps<\"p\">"
+          ],
+          "props": []
+        },
+        "QuestionSubmit": {
+          "extends": [
+            "ComponentProps<typeof Button>"
           ],
           "props": []
         },
@@ -16774,6 +16952,7 @@
         "PromptInputEffort": "ai-composer-promptinputeffort--docs",
         "PromptInputMode": "ai-composer-promptinputmode--docs",
         "PromptInputSlash": "ai-composer-promptinputslash--docs",
+        "Question": "ai-question--docs",
         "RichText": "ai-rich-text--docs",
         "SelectionToolbar": "ai-selectiontoolbar--docs",
         "SessionHeader": "ai-sessionheader--docs",
