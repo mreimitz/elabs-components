@@ -40,11 +40,12 @@ type Highlight = (
 ) => TokensResult | null;
 
 /** Loaded at most once per app and shared by every fence. */
-let highlightPromise: Promise<Highlight> | undefined;
+let highlightPromise: Promise<Highlight | null> | undefined;
 
-function loadHighlight(): Promise<Highlight> {
-  highlightPromise ??= Promise.all([import("@streamdown/code"), import("shiki")]).then(
-    ([{ code }, { createCssVariablesTheme }]) => {
+/** Resolves to `null`, never rejects, when the engine could not be fetched. */
+function loadHighlight(): Promise<Highlight | null> {
+  highlightPromise ??= Promise.all([import("@streamdown/code"), import("shiki")])
+    .then(([{ code }, { createCssVariablesTheme }]): Highlight => {
       // One shiki theme for BOTH slots (the plugin API is [light, dark]): colors are
       // pure CSS-variable references, so the active `data-theme` decides the actual
       // values — both slots resolve identically by construction.
@@ -59,8 +60,12 @@ function loadHighlight(): Promise<Highlight> {
           { code: codeText, language: language as BundledLanguage, themes: [theme, theme] },
           onResult,
         );
-    },
-  );
+    })
+    .catch(() => {
+      // Forget the failed load, so the next fence to mount tries again.
+      highlightPromise = undefined;
+      return null;
+    });
   return highlightPromise;
 }
 
@@ -118,18 +123,15 @@ function useHighlightedTokens(codeText: string, language: string | undefined) {
     const apply = (r: TokensResult) => {
       if (!cancelled) setResult(r);
     };
-    loadHighlight().then(
-      (highlight) => {
-        if (cancelled) return;
+    void loadHighlight().then((highlight) => {
+      if (cancelled || !highlight) return;
+      try {
         const sync = highlight(codeText, language, apply);
         if (sync) apply(sync);
-      },
-      () => {
-        // The engine could not be fetched: the plain fence stays, and the next
-        // fence to mount tries again.
-        highlightPromise = undefined;
-      },
-    );
+      } catch {
+        // Highlighting is an enhancement: the plain fence stays.
+      }
+    });
     return () => {
       cancelled = true;
     };
