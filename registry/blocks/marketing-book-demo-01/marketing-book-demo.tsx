@@ -115,6 +115,7 @@ export function MarketingBookDemo({
   const [errors, setErrors] = useState<Errors>({});
   const [state, setState] = useState<"idle" | "pending" | "done">("idle");
   const slotErrorId = useId();
+  const slotLegendId = useId();
   const chosen = slots.find((slot) => slot.id === slotId) ?? null;
 
   async function submit(event: FormEvent) {
@@ -289,7 +290,7 @@ export function MarketingBookDemo({
                 </FieldRoot>
 
                 <fieldset className="flex flex-col gap-2">
-                  <legend className="mb-2 text-body font-medium">
+                  <legend className="mb-2 text-body font-medium" id={slotLegendId}>
                     Preferred time
                     <span aria-hidden="true" className="text-destructive-text">
                       {" "}
@@ -297,6 +298,7 @@ export function MarketingBookDemo({
                     </span>
                   </legend>
                   <ToggleGroup
+                    aria-labelledby={slotLegendId}
                     aria-describedby={errors.slot ? slotErrorId : undefined}
                     aria-invalid={errors.slot ? true : undefined}
                     className="flex-wrap justify-start gap-2"

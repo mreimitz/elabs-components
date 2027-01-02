@@ -128,7 +128,17 @@ export default {
       for (const dep of Object.keys(p.json.dependencies ?? {})) {
         if (dep.startsWith("@elabs-ai/")) continue;
         const dir = resolvePkgDir(ctx, dep, p.dir);
-        if (!dir || !depIsDirty(ctx, dir)) continue;
+        if (!dir) continue;
+        // `radix-ui` only re-exports: the code that could carry a sink sits in
+        // the primitives it pins, which pnpm exposes in its hoisted folder.
+        const behind =
+          dep === "radix-ui"
+            ? Object.keys(JSON.parse(ctx.readFile(`${dir}/package.json`)).dependencies ?? {})
+                .filter((n) => n.startsWith("@radix-ui/"))
+                .map((n) => `node_modules/.pnpm/node_modules/${n}`)
+                .filter((d) => ctx.exists(`${d}/package.json`))
+            : [];
+        if (![dir, ...behind].some((d) => depIsDirty(ctx, d))) continue;
         const o = offenders.get(dep) ?? { manifest: `${p.dir}/package.json`, from: [] };
         o.from.push(p.name);
         offenders.set(dep, o);
@@ -184,6 +194,16 @@ export default {
         "packages/ui/package.json": pkg({ dependencies: { "dirty-dep": "1" } }),
         "node_modules/dirty-dep/package.json": "{}",
         "node_modules/dirty-dep/dist/index.cjs": "n.innerHTML = ''",
+      }),
+      // a primitive behind the radix-ui umbrella carries the sink
+      tree({
+        "packages/ui/package.json": pkg({ dependencies: { "radix-ui": "1" } }),
+        "node_modules/radix-ui/package.json": JSON.stringify({
+          dependencies: { "@radix-ui/react-x": "1" },
+        }),
+        "node_modules/radix-ui/dist/index.mjs": "export * from '@radix-ui/react-x';",
+        "node_modules/.pnpm/node_modules/@radix-ui/react-x/package.json": "{}",
+        "node_modules/.pnpm/node_modules/@radix-ui/react-x/dist/index.mjs": "n.innerHTML = ''",
       }),
     ],
   },

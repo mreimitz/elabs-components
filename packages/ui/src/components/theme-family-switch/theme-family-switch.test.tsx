@@ -53,7 +53,7 @@ describe("ThemeFamilySwitch", () => {
     const { rerender } = render(
       <ThemeFamilySwitch families={families} value="default" onChange={() => {}} mode="light" />,
     );
-    expect(screen.queryByRole("group", { name: "Colour mode" })).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "Colour mode" })).toBeNull();
     rerender(
       <ThemeFamilySwitch
         families={families}
