@@ -97,6 +97,12 @@ export interface ScatterChartProps
    * (`onDatapointClick`). A series is reachable through its legend entry.
    */
   onPartSelect?: ChartPartSelectHandler;
+  /**
+   * Most points that still get a keyboard target each. Default 500. Above it this chart
+   * mounts no keyboard targets at all: a click still activates a point, but offer the
+   * values another way too, such as `ChartFrame`'s table.
+   */
+  maxInteractiveDatapoints?: number;
   /** Data array — each item should have a date field and numeric values */
   data: Record<string, unknown>[];
   /** Key in data for the x-axis (date). Default: "date" */
@@ -336,6 +342,7 @@ interface ChartInnerProps {
   onPhaseChange?: (phase: ChartPhase) => void;
   /** The legend item currently hovered or keyboard-focused (RM-118 / #610) — dims every other series via `ChartLegendHoverProvider`. */
   legendHoveredKey?: string | null;
+  maxInteractiveDatapoints?: number;
 }
 
 /** `ChartLegendHoverProvider` needs a stable `onHoverChange` — points never originate hover themselves. */
@@ -358,6 +365,7 @@ function ChartInner({
   containerRef,
   onPhaseChange,
   legendHoveredKey,
+  maxInteractiveDatapoints,
 }: ChartInnerProps) {
   // See `use-stable-value.ts`: collapses back to the previous reference when
   // the extracted series content is unchanged, even though `children` gets a
@@ -393,6 +401,7 @@ function ChartInner({
         height={height}
         lines={lines}
         margin={margin}
+        maxInteractiveDatapoints={maxInteractiveDatapoints}
         onPhaseChange={onPhaseChange}
         revealSignature={revealSignature}
         width={width}
@@ -591,6 +600,7 @@ const ScatterChartBase = forwardRef<HTMLDivElement, ScatterChartBaseProps>(funct
             height={height}
             legendHoveredKey={legendHoveredKey}
             margin={margin}
+            maxInteractiveDatapoints={maxInteractiveDatapoints}
             onPhaseChange={onPhaseChange}
             revealSignature={revealSignature}
             width={width}

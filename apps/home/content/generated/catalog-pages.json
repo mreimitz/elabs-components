@@ -9549,7 +9549,7 @@
             "name": "onDatapointClick",
             "optional": true,
             "type": "ChartDatapointClickHandler",
-            "description": "Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar, dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar, parallel, network, tree). A tree's `datum.data` is the row from the spec. Absent on scatter/radar/candlestick/sankey — those containers don't accept it yet. Unset by default, so the default render stays byte-identical (#349's own rule: \"with it unset the chart renders exactly as before\"). `point.category` is the value `selectionStates` is asked for: the mark's `spec.fields.category` when that is set, else its `x`."
+            "description": "Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar, dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar, parallel, network, tree, scatter). A tree's `datum.data` is the row from the spec. Absent on radar/candlestick/sankey — those containers don't accept it yet. Unset by default, so the default render stays byte-identical (#349's own rule: \"with it unset the chart renders exactly as before\"). `point.category` is the value `selectionStates` is asked for: the mark's `spec.fields.category` when that is set, else its `x`."
           },
           {
             "name": "onSelectionIntent",
@@ -26061,6 +26061,14 @@
             "description": "Reports which part was selected: an axis, a legend entry or an annotation with an `id`. A click on a point reports no series: it is a datapoint click (`onDatapointClick`). A series is reachable through its legend entry."
           },
           {
+            "name": "maxInteractiveDatapoints",
+            "optional": true,
+            "type": "number",
+            "description": "Most points that still get a keyboard target each. Default 500. Above it this chart mounts no keyboard targets at all: a click still activates a point, but offer the values another way too, such as `ChartFrame`'s table.",
+            "kind": "number",
+            "group": "interaction"
+          },
+          {
             "name": "data",
             "optional": false,
             "type": "Record<string, unknown>[]",
@@ -26231,20 +26239,15 @@
             "optional": true,
             "type": "boolean",
             "description": "Put the datapoint's EXACT value on the clipboard when it is activated — the recovery path for compact axis labels and tooltips, reachable by mouse AND keyboard because activation rides `ChartDatapointLayer`'s real buttons. Default `false` on a raw chart container: turning it on mounts the interaction layer, and the documented guarantee is that a chart with no interaction props renders byte-identical DOM. `AutoChart` — the spec-driven surface, where the caller never sees the axis config — turns it on by default. A consumer-supplied `onDatapointClick` always wins; the two never both run.",
-            "from": "ChartInteractionProps"
+            "from": "ChartInteractionProps",
+            "kind": "boolean",
+            "group": "interaction"
           },
           {
             "name": "datapointLabel",
             "optional": true,
             "type": "ChartDatapointLabel<Record<string, unknown>>",
             "description": "Override the accessible name of each keyboard target.",
-            "from": "ChartInteractionProps"
-          },
-          {
-            "name": "maxInteractiveDatapoints",
-            "optional": true,
-            "type": "number",
-            "description": "Dev-warning threshold on the number of keyboard targets. Default 500. NOT a functional cap — every plotted point stays reachable, so a keyboard user can reach exactly what a mouse user can click.",
             "from": "ChartInteractionProps"
           },
           {

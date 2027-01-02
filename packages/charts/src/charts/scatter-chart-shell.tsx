@@ -39,9 +39,11 @@ import {
 } from "./cartesian-shell-hooks";
 import {
   ChartDatapointLayer,
+  DEFAULT_MAX_INTERACTIVE_DATAPOINTS,
   useActivateDatapoint,
   useChartDatapointsEnabled,
 } from "./chart-datapoint-layer";
+import { warnChartOnce } from "./chart-breakpoint";
 import { useChartFormatters } from "./chart-formatters";
 import { useChartLocale } from "./chart-locale";
 import { type ChartPhase, DEFAULT_CHART_LIFECYCLE } from "./chart-phase";
@@ -123,6 +125,8 @@ export interface ScatterChartInnerProps {
   containerRef: React.RefObject<HTMLDivElement | null>;
   lines: LineConfig[];
   onPhaseChange?: (phase: ChartPhase) => void;
+  /** Above this many points the keyboard layer is not mounted. Default 500. */
+  maxInteractiveDatapoints?: number;
 }
 
 export function ScatterChartInner({
@@ -140,6 +144,7 @@ export function ScatterChartInner({
   containerRef,
   lines,
   onPhaseChange,
+  maxInteractiveDatapoints = DEFAULT_MAX_INTERACTIVE_DATAPOINTS,
 }: ScatterChartInnerProps) {
   const unpaintedStore = useUnpaintedLabelsStore(); // Labels — RM-110
 
@@ -354,6 +359,26 @@ export function ScatterChartInner({
   // Drill-down: the points register themselves (`scatter-targets.ts`); a click looks up
   // the same targets the keyboard layer draws its buttons from.
   const datapointsEnabled = useChartDatapointsEnabled();
+  // A button per point costs more than it gives on a dense cloud, so none above the cap.
+  const overCap = useMemo(() => {
+    if (!datapointsEnabled) return false;
+    let count = 0;
+    for (const { dataKey } of lines) {
+      for (const row of data) {
+        const value = row[dataKey];
+        if (typeof value === "number" || typeof value === "string") count += 1;
+      }
+    }
+    return count > maxInteractiveDatapoints;
+  }, [data, datapointsEnabled, lines, maxInteractiveDatapoints]);
+  useEffect(() => {
+    if (!overCap) return;
+    warnChartOnce(
+      "scatter-max-interactive-datapoints",
+      `[ScatterChart] more than ${maxInteractiveDatapoints} points: they take clicks but no keyboard ` +
+        "focus. Raise `maxInteractiveDatapoints`, or give the data a table (ChartFrame's flip-to-table).",
+    );
+  }, [maxInteractiveDatapoints, overCap]);
   const activateDatapoint = useActivateDatapoint();
   const seriesValueText = useSeriesValueText(children, lines);
   const scatterTargetsRef = useRef<ScatterTargets>(new Map());
@@ -481,7 +506,9 @@ export function ScatterChartInner({
             </g>
           </svg>
           {/* The keyboard targets: real buttons, outside the aria-hidden svg. */}
-          {datapointsEnabled ? <ChartDatapointLayer valueText={seriesValueText} /> : null}
+          {datapointsEnabled && !overCap ? (
+            <ChartDatapointLayer valueText={seriesValueText} />
+          ) : null}
           {/* RM-143/144: the gesture controls' host — the svg sits at the plot root's
               origin, so an `absolute inset-0` sibling shares its coordinates. Null when off. */}
           <ChartSelectionGestureHost />

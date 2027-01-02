@@ -62,30 +62,36 @@ export function useScatterTargets({
   const targets = useMemo(() => {
     if (!enabled) return EMPTY_TARGETS;
     const chart = { data, dateLabels, xAccessor, xScaleType };
-    return points
-      .filter((point) => Number.isFinite(point.cx) && Number.isFinite(point.cy))
-      .map((point): ChartDatapointTarget => {
-        const r = sizeKey
-          ? resolveScatterSizeRadius(point.d[sizeKey], sizeDomainMax, [minRadius, maxRadius])
-          : radius;
-        return {
-          id: `${dataKey}:${point.index}`,
-          index: point.index,
-          seriesIndex,
-          seriesKey: dataKey,
-          // `yType="category"`: the row a point sits in is its y fact, and it is no number.
-          seriesLabel: typeof point.value === "string" ? point.value : seriesLabel,
-          datum: point.d,
-          value: typeof point.value === "number" ? point.value : undefined,
-          category: chartRowCategory(chart, point.index),
-          rect: padDatapointRect({
-            x: left + point.cx - r,
-            y: top + point.cy - r,
-            width: r * 2,
-            height: r * 2,
-          }),
-        };
-      });
+    return (
+      points
+        .filter((point) => Number.isFinite(point.cx) && Number.isFinite(point.cy))
+        // The arrow keys follow the plot, left to right: scatter rows are seldom in x order.
+        .sort((a, b) => a.cx - b.cx || a.cy - b.cy)
+        .map((point, order): ChartDatapointTarget => {
+          const r = sizeKey
+            ? resolveScatterSizeRadius(point.d[sizeKey], sizeDomainMax, [minRadius, maxRadius])
+            : radius;
+          return {
+            id: `${dataKey}:${point.index}`,
+            index: point.index,
+            order,
+            seriesIndex,
+            seriesKey: dataKey,
+            seriesLabel,
+            datum: point.d,
+            value: typeof point.value === "number" ? point.value : undefined,
+            // `yType="category"`: the row a point sits in is its y fact, and it is no number.
+            text: typeof point.value === "string" ? point.value : undefined,
+            category: chartRowCategory(chart, point.index),
+            rect: padDatapointRect({
+              x: left + point.cx - r,
+              y: top + point.cy - r,
+              width: r * 2,
+              height: r * 2,
+            }),
+          };
+        })
+    );
   }, [
     data,
     dataKey,

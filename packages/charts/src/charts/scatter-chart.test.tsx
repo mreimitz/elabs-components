@@ -108,6 +108,111 @@ describe("ScatterChart drill-down (RM-224)", () => {
   });
 });
 
+describe("ScatterChart keyboard order, cap and category values (RM-224)", () => {
+  const TARGET = '[data-slot="chart-datapoint-layer-target"]';
+  const names = (container: HTMLElement) =>
+    [...container.querySelectorAll(TARGET)].map((button) => button.getAttribute("aria-label"));
+
+  it("moves left to right whatever the row order, top to bottom on one x", async () => {
+    const onDatapointClick = vi.fn();
+    const rows = [
+      { weight: 30, mpg: 10 },
+      { weight: 20, mpg: 15 },
+      { weight: 10, mpg: 30 },
+      { weight: 20, mpg: 25 },
+    ];
+    const { container } = render(
+      <ScatterChart
+        animationDuration={0}
+        data={rows}
+        onDatapointClick={onDatapointClick}
+        tooltip={false}
+        xDataKey="weight"
+      >
+        <Scatter dataKey="mpg" name="Economy" />
+      </ScatterChart>,
+    );
+    const first = container.querySelector<HTMLElement>(`${TARGET}[tabindex="0"]`);
+    expect(first).toHaveAccessibleName("Economy, 10: 30");
+    first?.focus();
+    const press = (key: string) => fireEvent.keyDown(document.activeElement as Element, { key });
+    for (const name of ["Economy, 20: 25", "Economy, 20: 15", "Economy, 30: 10"]) {
+      press("ArrowRight");
+      await waitFor(() => expect(document.activeElement).toHaveAccessibleName(name));
+    }
+    press("Home");
+    await waitFor(() => expect(document.activeElement).toHaveAccessibleName("Economy, 10: 30"));
+    press("End");
+    await waitFor(() => expect(document.activeElement).toHaveAccessibleName("Economy, 30: 10"));
+    fireEvent.click(document.activeElement as Element);
+    // The payload keeps the row's own index and nothing of the layer's.
+    const point = onDatapointClick.mock.calls[0]?.[0];
+    expect(point).toMatchObject({ datum: rows[0], index: 0 });
+    expect(point).not.toHaveProperty("order");
+    expect(point).not.toHaveProperty("text");
+  });
+
+  it("mounts no keyboard layer above maxInteractiveDatapoints, and says so", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const draw = (max: number) =>
+      render(
+        <ScatterChart
+          data={[
+            { weight: 10, mpg: 30 },
+            { weight: 20, mpg: 20 },
+          ]}
+          maxInteractiveDatapoints={max}
+          onDatapointClick={() => {}}
+          xDataKey="weight"
+        >
+          <Scatter dataKey="mpg" />
+        </ScatterChart>,
+      ).container;
+    expect(draw(2).querySelectorAll(TARGET)).toHaveLength(2);
+    expect(draw(1).querySelector('[data-slot="chart-datapoint-layer"]')).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("maxInteractiveDatapoints"));
+    warn.mockRestore();
+  });
+
+  it("speaks and copies a category y, and keeps the series name", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal(
+      "navigator",
+      Object.assign(Object.create(navigator), { clipboard: { writeText } }),
+    );
+    const rows = [
+      { minutes: 12, team: "Core" },
+      { minutes: 18, team: "Edge" },
+    ];
+    const draw = (onDatapointClick?: () => void) =>
+      render(
+        <ScatterChart
+          copyValueOnActivate
+          data={rows}
+          onDatapointClick={onDatapointClick}
+          xDataKey="minutes"
+        >
+          <Scatter dataKey="team" name="Team" yType="category" />
+        </ScatterChart>,
+      ).container;
+    try {
+      const container = draw();
+      expect(names(container)).toEqual(["Team, 12: Core", "Team, 18: Edge"]);
+      fireEvent.click(container.querySelector(TARGET) as Element);
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith("Core"));
+      const onDatapointClick = vi.fn();
+      fireEvent.click(draw(onDatapointClick).querySelector(TARGET) as Element);
+      expect(onDatapointClick.mock.calls[0]?.[0]).toMatchObject({
+        datum: rows[0],
+        seriesKey: "team",
+        seriesLabel: "Team",
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe("scatterTargetAt", () => {
   const target = (id: string, x: number, size = 24) =>
     ({ id, rect: { x: x - size / 2, y: 50 - size / 2, width: size, height: size } }) as never;
