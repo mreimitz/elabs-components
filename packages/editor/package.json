@@ -13,6 +13,9 @@
     "src"
   ],
   "sideEffects": [
+    "**/*.css",
+    "./dist/index.js",
+    "./dist/markdown/index.js",
     "./src/lib/monaco-environment.ts",
     "./src/lib/monaco-environment-url.ts",
     "./dist/lib/monaco-environment.js",
