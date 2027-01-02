@@ -312,10 +312,14 @@ export const PercentReadout: Story = {
       name: "Logo churn, Jul 10, 2026: 3.5%",
     });
     point.focus();
-    await waitFor(() =>
-      expect(canvasElement.querySelector('[data-slot="chart-tooltip-box"]')).toHaveTextContent(
-        "Logo churn3.5%",
-      ),
+    // The chart answers focus only once its entrance has played, which outlasts the
+    // default one-second wait.
+    await waitFor(
+      () =>
+        expect(canvasElement.querySelector('[data-slot="chart-tooltip-box"]')).toHaveTextContent(
+          "Logo churn3.5%",
+        ),
+      { timeout: 5000 },
     );
   },
 };
