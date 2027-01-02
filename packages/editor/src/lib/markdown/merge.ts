@@ -22,9 +22,10 @@
  * underline landing under a paragraph), the blocks there fall back to the
  * editor's spelling; if that does not settle it, `edited` is returned.
  *
- * HIDDEN source is text the editor does not show: link definitions, and nodes it
- * failed to build. The editor reports the latter as `unloaded` ranges, because
- * nothing in `baseline` tells them apart from a node that was merely respelled.
+ * HIDDEN source is text the editor does not show: definitions of links it writes
+ * inline, and nodes it failed to build. The editor reports the latter as `unloaded`
+ * ranges, because nothing in `baseline` tells them apart from a node that was merely
+ * respelled.
  *
  * Guarantees:
  * - no user edit (`baseline === edited`) → returns `original` byte-exact;
@@ -33,7 +34,8 @@
  * - an edited block is locally normalized, in the file's own line endings;
  * - hidden source is never deleted: it keeps its place, or moves right behind the
  *   block it was part of when that block is edited or removed;
- * - a byte order mark stays at the start of the file;
+ * - a byte order mark stays at the start of the file, and so does frontmatter, which
+ *   the editor keeps out of its document;
  * - oversized inputs (> {@link MAX_DIFF_LINES}) fall back to `edited`, with the
  *   hidden source at the end.
  */
@@ -45,14 +47,16 @@ import remarkParse from "remark-parse";
 import { unified, type Processor } from "unified";
 import { visit } from "unist-util-visit";
 
+import { inlinedDefinitions, looseLines } from "./definitions";
 import { lcsPairs, MAX_DIFF_LINES } from "./diff";
+import { joinFrontmatter, splitFrontmatter } from "./frontmatter";
 
 /* ------------------------------- the dialect ------------------------------ */
 
 /**
  * The WYSIWYG editor's dialect: gfm + BLOCK directives. No frontmatter on
- * purpose: the editor reads it as a rule plus text, and both sides must be cut
- * into the same blocks.
+ * purpose: it is cut off before, and what the editor left in the document it reads
+ * as a rule plus text. Both sides must be cut into the same blocks.
  */
 function blockDirectives(this: Processor): void {
   const data = this.data() as Record<string, unknown[] | undefined>;
@@ -162,7 +166,7 @@ function contentKey(node: MdNode, definitions: Map<string, MdNode>): string {
   return `${key}}`;
 }
 
-/** Bare text. A `<br>` does not count: the editor drops it. */
+/** Bare text. A `<br>` does not count: it may stand for an empty paragraph. */
 function plainText(node: MdNode, skip?: (node: MdNode) => boolean): string {
   if (skip?.(node)) return "";
   const own = node.type === "html" ? node.value!.replace(/<br\s*\/?>/gi, "") : node.value;
@@ -172,9 +176,7 @@ function plainText(node: MdNode, skip?: (node: MdNode) => boolean): string {
 /** The source of `node`, cut loose from the indentation or quote marks around it. */
 function looseSource(node: MdNode, source: string): string {
   const { start, end } = node.position!;
-  const lines = splitLines(source.slice(start.offset, end.offset)).map((line, i) =>
-    i === 0 ? line : line.slice(leadLength(line, start.column - 1)),
-  );
+  const lines = looseLines(source, start.offset!, end.offset!, start.column);
   // A container closed only by the end of its parent needs a fence of its own.
   const fence = node.type === "containerDirective" ? /^:+/.exec(lines[0]!)?.[0] : undefined;
   const last = lines.at(-1)!.trim();
@@ -183,34 +185,51 @@ function looseSource(node: MdNode, source: string): string {
   return `${lines.join("").trimEnd()}${dominantEol(source)}${fence}`;
 }
 
-/** Up to `width` characters of indentation and quote marks at the start of `line`. */
-const leadLength = (line: string, width: number): number =>
-  Math.min(width, line.length - line.replace(/^[ \t>]+/, "").length);
-
 interface MarkdownDoc extends Doc {
   definitions: Map<string, MdNode>;
-  /** Source of every link definition, wherever it sits. */
+  /** Source of every link definition the editor does not show, wherever it sits. */
   definitionSource: string;
 }
 
 interface ReadOptions {
   /** Link definitions of the original, which the editor's own text lacks. */
   definitionSource?: string;
+  /** Content keys of the definitions in the baseline, which the editor can show. */
+  written?: ReadonlySet<string>;
   /** Nodes the editor failed to build. */
   unloaded?: readonly SourceRange[];
 }
 
+const NO_DEFINITIONS = new Map<string, MdNode>();
+
+/** Content keys of all link definitions in `source`. */
+function definitionKeys(source: string): Set<string> {
+  const keys = new Set<string>();
+  if (!source.includes("]:")) return keys;
+  visit(processor.parse(source), "definition", (node) => {
+    keys.add(contentKey(node as MdNode, NO_DEFINITIONS));
+  });
+  return keys;
+}
+
 /** Cut markdown into top-level blocks. */
 function readBlocks(source: string, options: ReadOptions = {}): MarkdownDoc {
-  const { definitionSource: extra = "", unloaded = [] } = options;
+  const { definitionSource: extra = "", unloaded = [], written } = options;
   let blocks = (processor.parse(extra ? `${source}\n\n${extra}` : source) as MdNode).children!;
   const definitions = new Map<string, MdNode>();
   let definitionSource = "";
+  let allDefinitions = "";
   const root: MdNode = { type: "root", children: blocks };
+  const inlined = written && written.size > 0 ? inlinedDefinitions(root) : undefined;
+  const isShown = (def: MdNode): boolean =>
+    inlined !== undefined && !inlined.has(def) && written!.has(contentKey(def, NO_DEFINITIONS));
   visit(root as Root, "definition", (node) => {
     const def = node as MdNode;
     if (!definitions.has(def.identifier ?? "")) definitions.set(def.identifier ?? "", def);
-    if (!extra) definitionSource += `${looseSource(def, source)}\n`;
+    if (extra) return;
+    const loose = `${looseSource(def, source)}\n`;
+    allDefinitions += loose;
+    if (!isShown(def)) definitionSource += loose;
   });
   if (extra) {
     const own = blocks.filter((node) => node.position!.start.offset! < source.length);
@@ -220,7 +239,7 @@ function readBlocks(source: string, options: ReadOptions = {}): MarkdownDoc {
   }
 
   const isHidden = (node: MdNode): boolean => {
-    if (node.type === "definition") return true;
+    if (node.type === "definition" && !isShown(node)) return true;
     if (unloaded.length === 0 || !node.position) return false;
     const { start, end } = node.position;
     return unloaded.some((range) => range.start <= start.offset! && end.offset! <= range.end);
@@ -233,7 +252,9 @@ function readBlocks(source: string, options: ReadOptions = {}): MarkdownDoc {
         key: contentKey(child, definitions),
         type: child.type,
         source: loose,
-        units: readBlocks(loose, { definitionSource }).units.map((unit) => unit.key),
+        units: readBlocks(loose, { definitionSource: allDefinitions }).units.map(
+          (unit) => unit.key,
+        ),
       };
     });
 
@@ -572,7 +593,7 @@ function alignmentFor(
   ) {
     return lastAlignment;
   }
-  const o = readBlocks(original, { unloaded });
+  const o = readBlocks(original, { unloaded, written: definitionKeys(baseline) });
   const b = readBlocks(baseline, { definitionSource: o.definitionSource });
   lastAlignment = { original, baseline, unloaded, o, b, ...alignBaseline(o.units, b.units) };
   return lastAlignment;
@@ -660,7 +681,8 @@ export function splitBom(markdown: string): { bom: string; text: string } {
 /**
  * Merge a WYSIWYG serialization back onto the original source, keeping
  * original bytes for everything the user didn't touch. `unloaded` are the ranges
- * of `original` (not counting a byte order mark) that the editor failed to show.
+ * of `original` (not counting a byte order mark and the frontmatter) that the
+ * editor failed to show.
  */
 export function mergeNormalizedEdit(
   original: string,
@@ -670,7 +692,17 @@ export function mergeNormalizedEdit(
 ): string {
   if (baseline === edited) return original;
   const { bom, text } = splitBom(original);
-  return bom + mergeText(text, splitBom(baseline).text, splitBom(edited).text, unloaded);
+  const o = splitFrontmatter(text);
+  const b = splitFrontmatter(splitBom(baseline).text);
+  const n = splitFrontmatter(splitBom(edited).text);
+  if (o.frontmatter === "" || toEol(o.frontmatter, "\n") !== b.frontmatter) {
+    const eol = dominantEol(text);
+    return bom + mergeText(text, splitBom(baseline).text, splitBom(edited).text, unloaded, eol);
+  }
+  // A body of one line or none does not tell which line ending the file uses.
+  const eol = dominantEol(/[\r\n]/.test(o.body) ? o.body : text);
+  const body = mergeText(o.body, b.body, n.body, unloaded, eol);
+  return bom + joinFrontmatter(o.frontmatter, body, eol);
 }
 
 function mergeText(
@@ -678,11 +710,13 @@ function mergeText(
   baseline: string,
   edited: string,
   unloaded: readonly SourceRange[],
+  eol: string,
 ): string {
   // `]:` may be a link definition inside a directive, which goes with its text.
-  if (original === baseline && unloaded.length === 0 && !original.includes("]:")) return edited;
+  if (original === baseline && unloaded.length === 0 && !original.includes("]:")) {
+    return toEol(edited, eol);
+  }
 
-  const eol = dominantEol(original);
   if ([original, baseline, edited].some((s) => splitLines(s).length > MAX_DIFF_LINES)) {
     if (lastOversized?.original !== original || lastOversized.unloaded !== unloaded) {
       lastOversized = { original, unloaded, o: readBlocks(original, { unloaded }) };
