@@ -3,7 +3,7 @@
  * (RM-119, #481), exercised on a real `LineChart` rather than on the parts.
  */
 
-import { useState } from "react";
+import { Profiler, useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -324,20 +324,41 @@ describe.each([
 });
 
 describe("ChartTooltip pin on candles", () => {
-  it("a tap keeps the tooltip open without re-rendering for ever", async () => {
-    const candles = ["2024-01-01", "2024-01-02", "2024-01-03"].map((date, i) => ({
-      date,
-      open: 10 + i,
-      high: 14 + i,
-      low: 8 + i,
-      close: 12 + i,
-    }));
-    const { container } = render(
-      <CandlestickChart animationDuration={0} data={candles}>
-        <Candlestick />
-        <ChartTooltip pin />
-      </CandlestickChart>,
+  const candles = ["2024-01-01", "2024-01-02", "2024-01-03"].map((date, i) => ({
+    date,
+    open: 10 + i,
+    high: 14 + i,
+    low: 8 + i,
+    close: 12 + i,
+  }));
+  const renderCandles = (onRender = () => {}) =>
+    render(
+      <Profiler id="candles" onRender={onRender}>
+        <CandlestickChart animationDuration={0} data={candles}>
+          <Candlestick />
+          <ChartTooltip pin />
+        </CandlestickChart>
+      </Profiler>,
     );
+
+  it("a resting mouse does not keep re-rendering the chart", async () => {
+    const onRender = vi.fn();
+    const { container } = renderCandles(onRender);
+    await waitFor(
+      () => {
+        fireEvent.mouseMove(plotOf(container), APRIL);
+        expect(box()).not.toBeNull();
+      },
+      { timeout: 4000 },
+    );
+    await nextFrames();
+    onRender.mockClear();
+    await nextFrames();
+    expect(onRender.mock.calls.length).toBeLessThan(5);
+  });
+
+  it("a tap keeps the tooltip open", async () => {
+    const { container } = renderCandles();
     await waitFor(
       () => {
         // Before the fix this throws "Maximum update depth exceeded".
