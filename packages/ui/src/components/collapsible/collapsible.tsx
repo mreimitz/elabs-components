@@ -1,5 +1,5 @@
 import { forwardRef, type ComponentPropsWithoutRef, type ElementRef } from "react";
-import * as CollapsiblePrimitive from "@radix-ui/react-collapsible";
+import * as CollapsiblePrimitive from "radix-ui/collapsible";
 import { cn } from "../../lib/cn";
 
 export const Collapsible = CollapsiblePrimitive.Root;

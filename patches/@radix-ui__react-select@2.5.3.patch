@@ -1,8 +1,8 @@
 diff --git a/dist/index.js b/dist/index.js
-index dc37ac4a018a086c4244a09a67215dbaa9b4de65..47ab6ecf9d87780abcd5010afdc8a43e3ea6684a 100644
+index 193ed79ed9c5479764df0066c328479485a53b0f..1100261793775f872984847ccb8b77aaefe9f3cb 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -784,9 +784,6 @@ var SelectViewport = React.forwardRef(
+@@ -970,9 +970,6 @@ var SelectViewport = /* @__PURE__ */ React.forwardRef(
        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
          "style",
          {
@@ -13,10 +13,10 @@ index dc37ac4a018a086c4244a09a67215dbaa9b4de65..47ab6ecf9d87780abcd5010afdc8a43e
          }
        ),
 diff --git a/dist/index.mjs b/dist/index.mjs
-index f9b94f39dfddef678ef3086354f8d7413ae27e52..dbf87b0178ac0f92f2090b22294348f56e7509a9 100644
+index 343067e516f86b0ddf67ca0771b065fd306295dc..9ddcaff60013e303394f0904ad063750cedbd013 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
-@@ -717,9 +717,6 @@ var SelectViewport = React.forwardRef(
+@@ -912,9 +912,6 @@ var SelectViewport = /* @__PURE__ */ React.forwardRef(
        /* @__PURE__ */ jsx(
          "style",
          {

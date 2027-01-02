@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, type ComponentProps, type ReactNode } from "react";
-import { Slot } from "@radix-ui/react-slot";
+import { Slot } from "radix-ui/slot";
 import { ChevronRight, MoreHorizontal } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { useLocale } from "../locale-provider";

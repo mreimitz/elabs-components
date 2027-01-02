@@ -1,5 +1,5 @@
 import { forwardRef, type ComponentPropsWithoutRef, type ElementRef } from "react";
-import * as TogglePrimitive from "@radix-ui/react-toggle";
+import * as TogglePrimitive from "radix-ui/toggle";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../../lib/cn";
 

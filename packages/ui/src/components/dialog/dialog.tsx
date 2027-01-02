@@ -10,7 +10,7 @@ import {
   type MutableRefObject,
   type ReactNode,
 } from "react";
-import * as DialogPrimitive from "@radix-ui/react-dialog";
+import * as DialogPrimitive from "radix-ui/dialog";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../../lib/cn";
 import { useThemeScopeProps } from "../../lib/use-theme-scope-props";

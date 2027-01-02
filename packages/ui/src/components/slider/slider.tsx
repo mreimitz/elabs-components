@@ -1,5 +1,5 @@
 import { forwardRef, type ComponentPropsWithoutRef, type ElementRef } from "react";
-import * as SliderPrimitive from "@radix-ui/react-slider";
+import * as SliderPrimitive from "radix-ui/slider";
 import { cn } from "../../lib/cn";
 
 /** Props for a single `SliderPrimitive.Thumb` — see `SliderProps["thumbProps"]`. */

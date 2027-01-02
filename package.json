@@ -55,11 +55,11 @@
   },
   "pnpm": {
     "patchedDependencies": {
-      "@radix-ui/react-scroll-area@1.2.10": "patches/@radix-ui__react-scroll-area@1.2.10.patch",
-      "@radix-ui/react-select@2.2.6": "patches/@radix-ui__react-select@2.2.6.patch",
       "@milkdown/ctx@7.21.2": "patches/@milkdown__ctx@7.21.2.patch",
       "monaco-editor@0.55.1": "patches/monaco-editor@0.55.1.patch",
-      "@xyflow/react@12.11.1": "patches/@xyflow__react@12.11.1.patch"
+      "@xyflow/react@12.11.1": "patches/@xyflow__react@12.11.1.patch",
+      "@radix-ui/react-scroll-area@1.4.7": "patches/@radix-ui__react-scroll-area@1.4.7.patch",
+      "@radix-ui/react-select@2.5.3": "patches/@radix-ui__react-select@2.5.3.patch"
     }
   }
 }

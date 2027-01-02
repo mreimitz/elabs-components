@@ -8,7 +8,7 @@ import {
   type ComponentPropsWithoutRef,
   type ElementRef,
 } from "react";
-import * as SelectPrimitive from "@radix-ui/react-select";
+import * as SelectPrimitive from "radix-ui/select";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { useThemeScopeProps } from "../../lib/use-theme-scope-props";

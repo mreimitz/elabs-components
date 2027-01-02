@@ -12,7 +12,7 @@ import {
   type ElementRef,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import * as NavigationMenuPrimitive from "@radix-ui/react-navigation-menu";
+import * as NavigationMenuPrimitive from "radix-ui/navigation-menu";
 import { cva } from "class-variance-authority";
 import { ChevronDown } from "lucide-react";
 import { cn } from "../../lib/cn";

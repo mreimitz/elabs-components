@@ -22,7 +22,7 @@
  * with ordinary flex utilities and `ToolbarSeparator` between them.
  */
 
-import * as ToolbarPrimitive from "@radix-ui/react-toolbar";
+import * as ToolbarPrimitive from "radix-ui/toolbar";
 import { cva, type VariantProps } from "class-variance-authority";
 import { forwardRef, type ComponentPropsWithoutRef, type ElementRef } from "react";
 

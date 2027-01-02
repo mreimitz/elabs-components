@@ -7,7 +7,7 @@ import {
   type ComponentPropsWithoutRef,
   type ElementRef,
 } from "react";
-import * as SliderPrimitive from "@radix-ui/react-slider";
+import * as SliderPrimitive from "radix-ui/slider";
 import { cva, type VariantProps } from "class-variance-authority";
 import { useReducedMotion } from "@elabs-ai/components-tokens";
 import { cn } from "../../lib/cn";

@@ -6,7 +6,7 @@ import {
   type ElementRef,
   type HTMLAttributes,
 } from "react";
-import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
+import * as AlertDialogPrimitive from "radix-ui/alert-dialog";
 import { cn } from "../../lib/cn";
 import { useThemeScopeProps } from "../../lib/use-theme-scope-props";
 import { buttonVariants } from "../button";
