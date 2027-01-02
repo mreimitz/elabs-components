@@ -22,6 +22,8 @@ vi.mock("../chart-parent-size", () => {
 import type { ChartHoverCategory } from "../chart-hover-link";
 import { Bar } from "../bar";
 import { BarChart } from "../bar-chart";
+import { Candlestick } from "../candlestick";
+import { CandlestickChart } from "../candlestick-chart";
 import { LineChart } from "../line-chart";
 import { ChartTooltip, type ChartTooltipProps } from "./chart-tooltip";
 
@@ -317,6 +319,36 @@ describe.each([
     await tap(bar, april);
     fireEvent.click(bar, april);
     expect(onDatapointClick).toHaveBeenCalledTimes(1);
+    expect(container.querySelectorAll(PIN_STATUS)).toHaveLength(1);
+  });
+});
+
+describe("ChartTooltip pin on candles", () => {
+  it("a tap keeps the tooltip open without re-rendering for ever", async () => {
+    const candles = ["2024-01-01", "2024-01-02", "2024-01-03"].map((date, i) => ({
+      date,
+      open: 10 + i,
+      high: 14 + i,
+      low: 8 + i,
+      close: 12 + i,
+    }));
+    const { container } = render(
+      <CandlestickChart animationDuration={0} data={candles}>
+        <Candlestick />
+        <ChartTooltip pin />
+      </CandlestickChart>,
+    );
+    await waitFor(
+      () => {
+        // Before the fix this throws "Maximum update depth exceeded".
+        fireEvent.touchStart(plotOf(container), { touches: [APRIL] });
+        expect(box()).not.toBeNull();
+      },
+      { timeout: 4000 },
+    );
+    fireEvent.touchEnd(plotOf(container), { touches: [] });
+    await nextFrames();
+    expect(box()).toHaveTextContent("14");
     expect(container.querySelectorAll(PIN_STATUS)).toHaveLength(1);
   });
 });
