@@ -743,6 +743,17 @@ already drawn. A prop that is rich text itself stays a string.
 <Canvas of={SiteSectionsStories.WholePage} />
 <Canvas of={SiteSectionsStories.PlansQuotesAndQuestions} />
 
+### At phone width
+
+Every block fits a screen of 320 px. Columns, points, figures and the two halves of a `Hero` become
+one column, the navigation becomes a menu, and a word that is too long breaks.
+
+- **Blocks follow their container, not the window.** `Page` and `Section` are CSS containers, so a
+  phone preview is a box: `<div style={{ width: 390 }}>` around the `A2uiSurface`. It needs no
+  `<iframe>`. Give that box a width; a container does not take one from its content.
+- **It is CSS alone**, so static HTML collapses in the same way.
+- **A type of your own** does the same with `@xl:` and `@4xl:` in place of `sm:` and `lg:`.
+
 ### Title, language and headings of a page
 
 A page carries what its document needs: its name in `title`, beside `root`, and the rest as props of

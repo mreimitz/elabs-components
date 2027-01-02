@@ -3,7 +3,7 @@ import { forwardRef, type HTMLAttributes, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { SectionHeader, type SectionHeaderProps } from "../section-header";
 
-export const sectionVariants = cva("w-full min-w-0", {
+export const sectionVariants = cva("@container w-full min-w-0", {
   variants: {
     tone: {
       default: "bg-background text-foreground",
@@ -94,8 +94,9 @@ export const Section = forwardRef<HTMLElement, SectionProps>(function Section(
           <div
             data-slot="section-content"
             className={cn(
-              "flex min-w-0 flex-col gap-4",
-              brand && "rounded-lg bg-background p-4 text-foreground sm:p-6",
+              // Blocks inside can collapse from the width they have here (`@xl:…`).
+              "@container flex min-w-0 flex-col gap-4",
+              brand && "rounded-lg bg-background p-4 text-foreground @xl:p-6",
             )}
           >
             {children}

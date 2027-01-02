@@ -4503,7 +4503,7 @@
     "summary": "A markdown editing workspace: the editor with its outline, preview and toolbar arranged as one document surface.",
     "question": "",
     "block": null,
-    "stories": 10,
+    "stories": 11,
     "first": "editor-markdownworkspace--split",
     "featured": 1
   },
@@ -5637,7 +5637,7 @@
     "summary": "The SAFE generative-UI path: renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
     "question": "",
     "block": null,
-    "stories": 6,
+    "stories": 7,
     "first": "ai-site-frame--default",
     "featured": 0
   },

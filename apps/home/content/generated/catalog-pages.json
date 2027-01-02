@@ -6810,6 +6810,11 @@
         "id": "ai-site-frame--phone-menu",
         "name": "Phone Menu",
         "description": "In a narrow pane the navigation is in the menu."
+      },
+      {
+        "id": "ai-site-frame--long-navigation",
+        "name": "Long Navigation",
+        "description": "A long navigation wraps and makes the sticky header taller. What the keyboard reaches on the way back up is still clear of it (WCAG 2.4.11)."
       }
     ],
     "block": null,
@@ -40911,7 +40916,7 @@
             "name": "value",
             "optional": true,
             "type": "string",
-            "description": "Controlled markdown value. Pair with `onChange`. To show another file, change both in the same render, and add a `key` per file if two can hold the same text."
+            "description": "Controlled markdown value. Pair with `onChange`. To show another file, change both in the same render, and add a `key` per file if two can hold the same text. Frontmatter is not shown, and is written back in front of every edit."
           },
           {
             "name": "defaultValue",
@@ -41297,6 +41302,11 @@
         "id": "editor-markdownworkspace--focus-writing",
         "name": "Focus Writing",
         "description": "Focus writing (Ulysses Phase A): typewriter scrolling + paragraph focus in the WYSIWYG mode. The \"Focus\" toggle in the mode row turns it on; the active paragraph stays at full opacity while the rest dim."
+      },
+      {
+        "id": "editor-markdownworkspace--keeps-source-text",
+        "name": "Keeps Source Text",
+        "description": "Text the visual editor has no control for is saved as it was written: the words after a code fence's language, a `<br>`, and link definitions nothing uses, which are shown as their source. Frontmatter is left out of the editor, as in the preview, so typing at the very start cannot break it. Switch to Source to see it."
       },
       {
         "id": "editor-markdownworkspace--no-focus-toggle",
@@ -46372,7 +46382,7 @@
       {
         "id": "foundations-decoration--fade",
         "name": "Fade",
-        "description": "The GROUND FADE (`data-decoration-fade`) — an opt-in region gesture that fades the ambient graph paper out instead of ruling a region edge to edge. It paints the SAME `--deco-grid` on a decorative `::before` layer and masks THAT, so the ink still rides the dial (inert at decoration 0) and the region's own content is never masked — the text in each panel stays at full opacity. The fade OWNS its region's ground. Opaque surfaces are never ruled themselves — the ambient sheet is painted once, behind the page — so a nested surface can't punch a crisp, full-strength rectangle into the field that was just faded out (the third panel below nests a `bg-card`). Budget: it spends the region's one focal drafting gesture. For a one-off fade on a single element, use Tailwind's own `mask-t-from-*` / `mask-radial-*` utilities. Shipped in anger on `Patterns/Templates/Starters/Marketing`, whose hero band carries `data-decoration-fade=\"top\"` so the sheet fades in behind the headline instead of starting on a hard ruled edge — that template, not this matrix, is the surface to judge the gesture on. Sweep it with the **Decoration** toolbar (this story pins the dial to 10 so the gesture is visible on every theme; at 0 the mask has nothing to reveal)."
+        "description": "The GROUND FADE (`data-decoration-fade`) — an opt-in region gesture that fades the ambient graph paper out instead of ruling a region edge to edge. It paints the SAME `--deco-grid` on a decorative `::before` layer and masks THAT, so the ink still rides the dial (inert at decoration 0) and the region's own content is never masked — the text in each panel stays at full opacity. The fade OWNS its region's ground. Opaque surfaces are never ruled themselves — the ambient sheet is painted once, behind the page — so a nested surface can't punch a crisp, full-strength rectangle into the field that was just faded out (the third panel below nests a `bg-card`). Budget: it spends the region's one focal drafting gesture. For a one-off fade on a single element, use Tailwind's own `mask-t-from-*` / `mask-radial-*` utilities. Typical use: a page's first band carries `data-decoration-fade=\"top\"` so the sheet fades in behind the headline instead of starting on a hard ruled edge. No shipped template uses it at present, so this matrix is the surface to judge the gesture on. Sweep it with the **Decoration** toolbar (this story pins the dial to 10 so the gesture is visible on every theme; at 0 the mask has nothing to reveal)."
       },
       {
         "id": "foundations-decoration--ambient-ground",

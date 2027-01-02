@@ -57,6 +57,24 @@ describe("the marketing sections of a stored page", () => {
     expect(container.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
   });
 
+  it("collapse from the width of their container, never of the window", () => {
+    const { container } = render(
+      <>
+        <Hero title="t" media={<i />} />
+        <FeatureGrid features={[]} />
+        <FeatureGrid features={[]} columns={2} />
+        <FeatureGrid features={[]} columns={4} />
+        <StatsBand stats={[]} />
+      </>,
+    );
+    for (const el of container.children) {
+      expect(el.className).toMatch(/@(xl|2xl|4xl):/);
+      // A window breakpoint may stay only where it changes nothing.
+      for (const [rule] of el.className.matchAll(/(?<=^| )(sm|md|lg):\S+/g))
+        expect(["sm:grid-cols-1", "lg:grid-cols-1", "sm:py-16"]).toContain(rule);
+    }
+  });
+
   it("an empty slot is no slot", () => {
     const { container } = render(<Hero title="t" media={[]} actions={[]} />);
     expect(container.querySelector(".lg\\:grid-cols-2")).toBeNull();
