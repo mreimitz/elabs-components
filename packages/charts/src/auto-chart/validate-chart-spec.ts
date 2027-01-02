@@ -95,6 +95,7 @@ import {
   FACET_TITLE_VALUES,
   FACETED_CHART_TYPES,
   drawablePanelKeys,
+  FACET_TYPES_WITHOUT_BASELINE,
   facetPanelKeys,
   isFacetApplied,
 } from "./chart-spec-facet";
@@ -584,10 +585,32 @@ function facetWarnings(
       : `"facet" is honoured by a ${[...FACETED_CHART_TYPES].join("/")} spec only — a "${type}" ignores it and draws one chart`;
     return [issue("facet", "not-applicable", message, "warning")];
   }
-  if (rows.length === 0) return [];
+  const ignored: SpecIssue[] = [];
+  if (facet.baseline && FACET_TYPES_WITHOUT_BASELINE.has(type)) {
+    ignored.push(
+      issue(
+        "facet.baseline",
+        "not-applicable",
+        `a "${type}" has no line to repeat behind every panel, so "facet.baseline" is ignored`,
+        "warning",
+      ),
+    );
+  }
+  if (type === "heatmap" && facet.scales?.x === "independent") {
+    ignored.push(
+      issue(
+        "facet.scales.x",
+        "not-applicable",
+        `a "heatmap" keeps the same columns in every panel, so "facet.scales.x" is ignored`,
+        "warning",
+      ),
+    );
+  }
+  if (rows.length === 0) return ignored;
   const panels = facetPanelKeys(facet, seriesKeys.map(String), rows.filter(isPlainRow));
   if (panels.length === 0) {
     return [
+      ...ignored,
       issue(
         "facet.by",
         "unknown-column",
@@ -596,7 +619,7 @@ function facetWarnings(
       ),
     ];
   }
-  return Object.keys(facet.showAt ?? {})
+  const unknown = Object.keys(facet.showAt ?? {})
     .filter((key) => !panels.includes(key))
     .map((key) =>
       issue(
@@ -606,6 +629,7 @@ function facetWarnings(
         "warning",
       ),
     );
+  return [...ignored, ...unknown];
 }
 
 /** Chart types that paint a series in its `tone`. */
@@ -887,7 +911,7 @@ function highlightWarnings(
   check(
     "panels",
     facet ? null : `a spec with a "facet"`,
-    facet ? drawablePanelKeys(facet, seriesKeys.map(String), plainRows) : [],
+    facet ? drawablePanelKeys(facet, type, seriesKeys.map(String), plainRows) : [],
     "unknown-panel",
     (name) => `no panel ${name} is drawn`,
   );

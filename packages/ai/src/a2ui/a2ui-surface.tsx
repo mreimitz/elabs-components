@@ -132,16 +132,30 @@ const COLUMNS: Record<number, string> = {
   3: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
   4: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
 };
+/**
+ * On a stored page, from the width of the `Page` or `Section` around the grid (#661): a phone
+ * preview in an editor then shows what a phone does. An agent's surface keeps the window, as it
+ * may sit in a box that takes its width from the content, which a container would make 0.
+ */
+const STORED_COLUMNS: Record<number, string> = {
+  1: "grid-cols-1",
+  2: "grid-cols-1 @xl:grid-cols-2",
+  3: "grid-cols-1 @xl:grid-cols-2 @4xl:grid-cols-3",
+  4: "grid-cols-1 @xl:grid-cols-2 @4xl:grid-cols-4",
+};
 
 function builtinClass(type: string, props: Record<string, unknown>, stored: boolean): string {
   const gap = GAP[String(props.gap ?? "md")] ?? GAP.md;
   if (type === "Grid") {
-    return cn("grid", COLUMNS[Number(props.columns ?? 2)] ?? COLUMNS[2], gap);
+    const columns = stored ? STORED_COLUMNS : COLUMNS;
+    return cn("grid", columns[Number(props.columns ?? 2)] ?? columns[2], gap);
   }
   return cn(
     "flex min-w-0",
     // Sections are bands with a space of their own; a gap would show the ground between two.
     type === "Page" && "has-[>[data-slot=section]]:gap-0",
+    // The blocks of a stored page collapse from this width, not from that of the window.
+    type === "Page" && stored && "@container",
     props.direction === "row" ? "flex-row" : "flex-col",
     props.wrap ? "flex-wrap" : "",
     ALIGN[String(props.align ?? "stretch")],

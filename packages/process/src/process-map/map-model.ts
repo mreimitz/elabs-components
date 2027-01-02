@@ -41,7 +41,7 @@ import type { Edge, Node } from "@xyflow/react";
 import type { FlowEdgeRoute } from "@elabs-ai/components-flow";
 import type { ActivityColor, ActivityColorScale } from "../core/activity-color-scale";
 import type { ConformanceState } from "../conformance-overlay/conformance-state";
-import type { DiffReading } from "../process-compare/diff-state";
+import type { DiffReading, Translate } from "../process-compare/diff-state";
 import { performanceValue } from "../core/aggregate-performance";
 import { EDGE_KEY_SEPARATOR } from "../core/discover-graph";
 import { minMax } from "../core/scale";
@@ -280,7 +280,8 @@ export interface ProcessActivityRow {
   primaryLabel: string;
   secondaryLabel?: string;
   reworkCount?: number;
-  role: string;
+  /** Canonical English, as {@link activityRole} answers it. */
+  role: ProcessActivityRole;
   selectionState: ProcessSelectionState;
   /** Object-centric — RM-066. Per-type counts, as printed in the table twin. */
   objectTypes?: string;
@@ -293,7 +294,8 @@ export interface ProcessTransitionRow {
   target: string;
   primaryLabel: string;
   secondaryLabel?: string;
-  shape: string;
+  /** Canonical English, as {@link transitionShape} answers it. */
+  shape: ProcessTransitionShape;
   selectionState: ProcessSelectionState;
   /** Object-centric — RM-066. The object type's display name. */
   objectType?: string;
@@ -692,6 +694,11 @@ export interface BuildProcessMapModelOptions {
    * `data.accent`, so the map and `VariantExplorer` paint an activity identically.
    */
   colorScale?: ActivityColorScale;
+  /**
+   * `useLocale().t`, for the nodes' and edges' accessible names. Omit it and they read in
+   * canonical English.
+   */
+  t?: Translate;
 }
 
 /**
@@ -706,6 +713,7 @@ export function buildProcessMapModel({
   selectionStates,
   backEdgeIds,
   colorScale,
+  t,
 }: BuildProcessMapModelOptions): ProcessMapModel {
   const neighbourhood = selectionNeighbourhood(graph, selection);
   const denominators = processEdgeDenominators(graph.transitions);
@@ -766,7 +774,7 @@ export function buildProcessMapModel({
       // component — the same seam `withWeightedEdgeAria` exists for on the edge side
       // (#285). Without this the node announces only its id and the metric the map
       // exists to show reaches no assistive technology.
-      ariaLabel: activityAriaLabel(data),
+      ariaLabel: activityAriaLabel(data, t),
       // No `aria-disabled` here even when `selectionState === "excluded"` — an excluded
       // node stays fully operable (clicking it is how a reader filters it back in), and
       // `activityAriaLabel` already appends the word "excluded" to its accessible name, so
@@ -812,7 +820,7 @@ export function buildProcessMapModel({
     // `ariaLabel` off THIS edge object for the outer, non-focusable `<g>`; `data.ariaLabel`
     // is what `ProcessTransitionEdge` — which never sees this edge object, only `data` —
     // folds onto the focused label pill. One computation, so the two can never drift.
-    data.ariaLabel = transitionAriaLabel(data, resolvedEdgeMetricLabel);
+    data.ariaLabel = transitionAriaLabel(data, resolvedEdgeMetricLabel, t);
     return {
       id,
       source: transition.source,
@@ -871,20 +879,30 @@ export function buildProcessMapModel({
   };
 }
 
+/** The canonical English word {@link activityRole} answers. */
+export type ProcessActivityRole = "Start and end" | "Start" | "End" | "Step";
+
+/** The canonical English word {@link transitionShape} answers. */
+export type ProcessTransitionShape = "Self-loop" | "Back edge" | "Forward";
+
 /**
- * The word for an activity's position in the process — printed in the table's own column
- * and folded into the node's accessible name, so "this is where cases start" survives
- * without the start/end glyph.
+ * The CANONICAL (English, un-localized) word for an activity's position in the process, so
+ * "this is where cases start" survives without the start/end glyph. The table's Role cells
+ * translate it at the render site (`map-message-keys.ts`).
  */
-export function activityRole(data: ProcessActivityNodeData): string {
+export function activityRole(data: ProcessActivityNodeData): ProcessActivityRole {
   if (data.isStart && data.isEnd) return "Start and end";
   if (data.isStart) return "Start";
   if (data.isEnd) return "End";
   return "Step";
 }
 
-/** The word for an edge's shape — the non-colour channel, said in text. */
-export function transitionShape(data: ProcessTransitionEdgeData): string {
+/**
+ * The CANONICAL (English, un-localized) word for an edge's shape — the non-colour channel,
+ * said in text. The table's Shape cells translate it at the render site
+ * (`map-message-keys.ts`).
+ */
+export function transitionShape(data: ProcessTransitionEdgeData): ProcessTransitionShape {
   if (data.isSelfLoop) return "Self-loop";
   if (data.isBackEdge) return "Back edge";
   return "Forward";
@@ -921,28 +939,87 @@ export const PROCESS_SELECTION_STATE_MESSAGE_KEYS: Readonly<
   excluded: "process.map.stateExcluded",
 });
 
-/** The accessible name of one activity node. */
-export function activityAriaLabel(data: ProcessActivityNodeData): string {
-  const parts = [`${data.title} — ${activityRole(data).toLowerCase()}`];
-  parts.push(`${data.metricLabel} ${data.primaryLabel}`);
+// The accessible names open with one WHOLE message per role/shape, never a role word spliced
+// into an English frame: a translation has to be free to reorder and inflect it.
+const ACTIVITY_NAME_MESSAGE_KEYS: Readonly<Record<ProcessActivityRole, string>> = {
+  "Start and end": "process.map.activityNameStartEnd",
+  Start: "process.map.activityNameStart",
+  End: "process.map.activityNameEnd",
+  Step: "process.map.activityNameStep",
+};
+const TRANSITION_NAME_MESSAGE_KEYS: Readonly<Record<ProcessTransitionShape, string>> = {
+  "Self-loop": "process.map.transitionNameSelfLoop",
+  "Back edge": "process.map.transitionNameBackEdge",
+  Forward: "process.map.transitionNameForward",
+};
+const SELECTION_NAME_MESSAGE_KEYS: Readonly<Partial<Record<ProcessSelectionState, string>>> = {
+  selected: "process.map.nameSelected",
+  excluded: "process.map.nameExcluded",
+};
+
+/**
+ * The same English `DEFAULT_MESSAGES` ships, for a caller with no `t` to pass — this module
+ * has no runtime import from `ui`. `process-map-locale.test.tsx` fails if they drift.
+ */
+const CANONICAL_NAME_MESSAGES: Readonly<Record<string, string | { one: string; other: string }>> = {
+  "process.map.activityNameStartEnd": "{activity} — start and end",
+  "process.map.activityNameStart": "{activity} — start",
+  "process.map.activityNameEnd": "{activity} — end",
+  "process.map.activityNameStep": "{activity} — step",
+  "process.map.transitionNameSelfLoop": "Self-loop on {activity}",
+  "process.map.transitionNameBackEdge": "Back edge from {source} to {target}",
+  "process.map.transitionNameForward": "Transition from {source} to {target}",
+  "process.map.nameMetric": "{metric} {value}",
+  "process.map.nameRework": {
+    one: "{count} repeated execution",
+    other: "{count} repeated executions",
+  },
+  "process.map.nameSelected": "selected",
+  "process.map.nameExcluded": "excluded",
+};
+
+const canonicalTranslate: Translate = (key, vars = {}) => {
+  const message = CANONICAL_NAME_MESSAGES[key] ?? key;
+  const template =
+    typeof message === "string" ? message : vars.count === 1 ? message.one : message.other;
+  return template.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name]));
+};
+
+/** The accessible name of one activity node. Canonical English unless given a locale's `t`. */
+export function activityAriaLabel(
+  data: ProcessActivityNodeData,
+  t: Translate = canonicalTranslate,
+): string {
+  const parts = [
+    t(ACTIVITY_NAME_MESSAGE_KEYS[activityRole(data)], { activity: data.title }),
+    t("process.map.nameMetric", { metric: data.metricLabel, value: data.primaryLabel }),
+  ];
   if (data.secondaryLabel) parts.push(data.secondaryLabel);
-  if (data.reworkCount) parts.push(`${data.reworkCount} repeated executions`);
-  if (data.selectionState !== "associated") parts.push(data.selectionState);
+  if (data.reworkCount) parts.push(t("process.map.nameRework", { count: data.reworkCount }));
+  const stateKey = SELECTION_NAME_MESSAGE_KEYS[data.selectionState];
+  if (stateKey) parts.push(t(stateKey));
   return parts.join(", ");
 }
 
-/** The accessible name of one transition edge. */
-export function transitionAriaLabel(data: ProcessTransitionEdgeData, metricLabel: string): string {
+/** The accessible name of one transition edge. Canonical English unless given a locale's `t`. */
+export function transitionAriaLabel(
+  data: ProcessTransitionEdgeData,
+  metricLabel: string,
+  t: Translate = canonicalTranslate,
+): string {
+  const nameKey = TRANSITION_NAME_MESSAGE_KEYS[transitionShape(data)];
   const parts = [
     data.isSelfLoop
-      ? `Self-loop on ${data.source}`
-      : `${data.isBackEdge ? "Back edge" : "Transition"} from ${data.source} to ${data.target}`,
-    `${metricLabel} ${data.label}`,
+      ? t(nameKey, { activity: data.source })
+      : t(nameKey, { source: data.source, target: data.target }),
+    t("process.map.nameMetric", { metric: metricLabel, value: data.label }),
   ];
   if (data.secondaryLabel) parts.push(data.secondaryLabel);
-  if (data.selectionState !== "associated") parts.push(data.selectionState);
+  const stateKey = SELECTION_NAME_MESSAGE_KEYS[data.selectionState];
+  if (stateKey) parts.push(t(stateKey));
   return parts.join(", ");
 }
+
 // ── Object-centric — RM-066 ──────────────────────────────────────────────────
 
 /** How one object type is marked on the map: a name, a text code and a chart colour. */
@@ -1160,6 +1237,7 @@ export function buildObjectCentricMapModel({
       data.ariaLabel = `${labels.edgePrefix(mark.label)}: ${transitionAriaLabel(
         data,
         model.edgeMetricLabel,
+        options.t,
       )}`;
       edges.push({
         ...merged,

@@ -297,6 +297,49 @@ export const SITE_BLOCK_FIXTURES: Record<string, A2uiSurfaceSpec> = {
       }),
     ),
   ),
+  Breadcrumb: sitePage(
+    section(
+      { spacing: "sm" },
+      block("Breadcrumb", {
+        items: [{ label: "Home", to: { page: "home" } }],
+        current: "Customers",
+      }),
+      block("Breadcrumb", {
+        items: [
+          { label: "Harbourline Group", to: { external: "https://example.com/" } },
+          { label: "UK", to: { page: "uk" } },
+          { label: "Guides for freight forwarders and importers", to: { page: "guides" } },
+          { label: "Ports", to: { page: "ports" } },
+          { label: "Rotterdam", to: { page: "rotterdam", anchor: "fees" } },
+          { label: "Fees", to: { page: "fees" } },
+        ],
+        current: "What a container that arrives two days late really costs at the port",
+      }),
+    ),
+  ),
+  TableOfContents: sitePage(
+    section(
+      { title: "A long page", width: "prose" },
+      block("TableOfContents", {
+        items: [
+          {
+            label: "The fees nobody plans for, and who has to pay them in the end",
+            anchor: "fees",
+          },
+          { label: "Help", anchor: "help" },
+        ],
+      }),
+      block("TableOfContents", {
+        title: "In this guide",
+        items: [
+          { label: "Fees", anchor: "fees" },
+          { label: "Help", anchor: "help" },
+        ],
+      }),
+    ),
+    { ...section({ title: "Fees" }, rich("Words.")), id: "fees" },
+    section({}, { ...block("Heading", { text: "Help", level: 2 }), id: "help" }, rich("Words.")),
+  ),
   SiteFrame: SITE_FRAME_FIXTURE,
   SiteHeader: frame({
     header: block("SiteHeader", {
@@ -390,6 +433,51 @@ export const SITE_PAGE_FIXTURES: Record<string, A2uiSurfaceSpec> = {
       ),
     ),
     title: "What a late container really costs",
+  },
+  /** A page deep in the site, long enough for a menu of its parts. */
+  guide: {
+    ...sitePage(
+      section(
+        { spacing: "sm", width: "prose" },
+        block("Breadcrumb", {
+          items: [
+            { label: "Home", to: { page: "home" } },
+            { label: "Guides", to: { page: "guides" } },
+            { label: "Costs", to: { page: "costs" } },
+          ],
+          current: "Late containers",
+        }),
+      ),
+      section(
+        { spacing: "sm", width: "prose" },
+        block("Heading", { text: "A guide to late containers", level: 1 }),
+        block("Text", { text: "What they cost, who pays, and what to do before they are late." }),
+        block("TableOfContents", {
+          items: [
+            { label: "Who pays the fees", anchor: "fees" },
+            { label: "What to do today", anchor: "today" },
+            { label: "What to agree on next year", anchor: "next-year" },
+          ],
+        }),
+      ),
+      ...(
+        [
+          ["fees", "Who pays the fees at the port"],
+          ["today", "What to do today"],
+          ["next-year", "What to agree on next year"],
+        ] as const
+      ).map(([id, title]) => ({
+        ...section(
+          { title, width: "prose" },
+          rich(
+            "The port charges for the space and the carrier for the box. Both start when the free days are over, also when the delay is not yours.\n\nAsk for the free days of each port, and write them into the order. A day that is agreed on costs nothing.",
+          ),
+          rich("- Ask for the free days\n- Book the truck for the new time\n- Tell the customer"),
+        ),
+        id,
+      })),
+    ),
+    title: "A guide to late containers",
   },
   report: {
     ...sitePage(

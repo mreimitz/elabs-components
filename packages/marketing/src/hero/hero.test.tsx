@@ -34,4 +34,21 @@ describe("Hero", () => {
     render(<Hero title="Big Headline" animate={false} />);
     expect(screen.getByRole("heading", { level: 1, name: "Big Headline" })).toBeInTheDocument();
   });
+
+  it("sets headline and lede on type roles, on one paper ground", () => {
+    const { container } = render(<Hero title="Headline" description="Lede" animate={false} />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveClass(
+      "text-display",
+      "sm:text-display-lg",
+    );
+    expect(screen.getByText("Lede")).toHaveClass("text-subtitle");
+    expect(container.querySelector("section")).toHaveClass("bg-paper");
+  });
+
+  it("lets a background colour class replace the paper ground", () => {
+    const { container } = render(<Hero title="Headline" className="bg-card" animate={false} />);
+    const section = container.querySelector("section");
+    expect(section).toHaveClass("bg-card");
+    expect(section).not.toHaveClass("bg-paper");
+  });
 });

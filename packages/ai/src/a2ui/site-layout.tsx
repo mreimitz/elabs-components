@@ -55,8 +55,13 @@ export const SiteHeading = forwardRef<HTMLHeadingElement, SiteHeadingProps>(func
       ref={ref}
       level={level}
       size={HEADING_SIZE[level]}
-      // More space above than below: a heading belongs to what follows it.
-      className={cn("min-w-0 break-words not-first:mt-4", className)}
+      // More space above than below: a heading belongs to what follows it. On a phone level 1 is a
+      // step smaller, as few words of it fit on a line there.
+      className={cn(
+        "min-w-0 break-words not-first:mt-4",
+        level === 1 && "@max-lg:text-display",
+        className,
+      )}
     >
       {text}
     </Heading>

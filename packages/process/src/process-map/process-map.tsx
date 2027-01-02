@@ -124,6 +124,10 @@ import {
   type ObjectCentricMapLabels,
 } from "./map-model";
 import {
+  PROCESS_ACTIVITY_ROLE_MESSAGE_KEYS,
+  PROCESS_TRANSITION_SHAPE_MESSAGE_KEYS,
+} from "./map-message-keys";
+import {
   buildProcessMapModel,
   processGraphStructureKey,
   PROCESS_FILTER_INTENT_KINDS,
@@ -586,7 +590,8 @@ export function ProcessMap({
 
   // PASS 2 — the same model, now told which edges run against the layout direction, so
   // those edges take the dashed back-edge shape. The structure key is unchanged, so this
-  // is a cache HIT: `layoutRuns` does not increase.
+  // is a cache HIT: `layoutRuns` does not increase. Only this pass is rendered, so only this
+  // one is given `t`: the layout never depends on the language.
   const model: ProcessMapModel | null = useMemo(
     () =>
       resolved
@@ -601,6 +606,7 @@ export function ProcessMap({
             objectCentric: objectCentricView?.graph,
             objectTypeScale: objectCentricView?.scale,
             objectCentricLabels,
+            t,
           })
         : null,
     [
@@ -613,6 +619,7 @@ export function ProcessMap({
       selectionStates,
       layout.backEdgeIds,
       colorScale,
+      t,
     ],
   );
 
@@ -1028,7 +1035,7 @@ export function ProcessMap({
                 data-state={row.selectionState === "selected" ? "selected" : undefined}
               >
                 <TableCell>{row.title}</TableCell>
-                <TableCell>{row.role}</TableCell>
+                <TableCell>{t(PROCESS_ACTIVITY_ROLE_MESSAGE_KEYS[row.role])}</TableCell>
                 <TableCell className="tabular-nums">
                   {row.secondaryLabel
                     ? `${row.primaryLabel} · ${row.secondaryLabel}`
@@ -1094,7 +1101,7 @@ export function ProcessMap({
                 {objectCentricView ? <TableCell>{row.objectType}</TableCell> : null}
                 <TableCell>{row.source}</TableCell>
                 <TableCell>{row.target}</TableCell>
-                <TableCell>{row.shape}</TableCell>
+                <TableCell>{t(PROCESS_TRANSITION_SHAPE_MESSAGE_KEYS[row.shape])}</TableCell>
                 <TableCell className="tabular-nums">
                   {row.secondaryLabel
                     ? `${row.primaryLabel} · ${row.secondaryLabel}`
