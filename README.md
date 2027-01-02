@@ -42,7 +42,18 @@ system is legible to coding agents through a CLI, an MCP server and a generated 
   a generated hub with the package routing map, the rules of the road and per-package
   spokes at `/llms/<package>.txt`.
 - **Copy-own blocks:** the shadcn-compatible registry is served from the same host at
-  `/r/registry.json`.
+  `/r/registry.json`. Name it once in your `components.json`, then install by name:
+
+  ```json
+  { "registries": { "@brand-ui": "https://elabs-ai.com/r/{name}.json" } }
+  ```
+
+  ```bash
+  npx shadcn@latest add @brand-ui/kanban-board-01
+  ```
+
+  Blocks that build on other blocks do not install this way yet; details and the
+  manual route are in [`registry/README.md`](registry/README.md).
 
 Everything above answers identically on
 **[elabs-components.vercel.app](https://elabs-components.vercel.app)**, the same

@@ -198,3 +198,22 @@ describe("MapControls fit button", () => {
     expect(screen.queryByRole("button", { name: "Fit the whole plan" })).not.toBeInTheDocument();
   });
 });
+
+describe("MapControls — logical corners (RM-225)", () => {
+  it.each([
+    ["top-left", ["start-2", "top-2"]],
+    ["top-right", ["end-2", "top-2"]],
+    ["bottom-left", ["start-2", "bottom-2"]],
+    ["bottom-right", ["end-2", "bottom-10"]],
+  ] as const)("places %s with logical classes", async (position, classes) => {
+    render(
+      <MapCanvas>
+        <MapControls position={position} />
+      </MapCanvas>,
+    );
+    const box = (await screen.findByRole("button", { name: "Zoom in" })).parentElement!
+      .parentElement!;
+    expect(box).toHaveClass(...classes);
+    expect(box.className).not.toMatch(/\b(left|right)-\d/);
+  });
+});

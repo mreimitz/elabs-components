@@ -8,6 +8,7 @@ import { CheckIcon, CopyIcon, TerminalIcon, Trash2Icon } from "lucide-react";
 import type { ComponentProps, HTMLAttributes } from "react";
 import {
   createContext,
+  memo,
   useCallback,
   useContext,
   useEffect,
@@ -15,9 +16,25 @@ import {
   useRef,
   useState,
 } from "react";
+import { createScrollbackReader, DEFAULT_SCROLLBACK } from "./_terminal-scrollback";
+
+/**
+ * `useClasses` swaps ansi-to-react's default inline `rgb(...)` styles (anser's own
+ * hardcoded palette) for `ansi-<name>-fg`/`-bg` classes, which terminal-ansi.css maps
+ * onto `--terminal-ansi-*` — see that file's header. Without it ANSI colour is
+ * themeless (issue #115 defect 2).
+ */
+const AnsiBlock = memo(({ settled, text }: { settled: boolean; text: string }) => (
+  // A settled block is its own block box, so appending to the tail lays out the tail only.
+  <Ansi className={settled ? "block" : undefined} useClasses>
+    {text}
+  </Ansi>
+));
+AnsiBlock.displayName = "AnsiBlock";
 
 interface TerminalContextType {
   output: string;
+  scrollback: number;
   isStreaming: boolean;
   autoScroll: boolean;
   onClear?: () => void;
@@ -27,6 +44,7 @@ const TerminalContext = createContext<TerminalContextType>({
   autoScroll: true,
   isStreaming: false,
   output: "",
+  scrollback: DEFAULT_SCROLLBACK,
 });
 
 export type TerminalHeaderProps = HTMLAttributes<HTMLDivElement>;
@@ -185,8 +203,10 @@ export const TerminalClearButton = ({
 export type TerminalContentProps = HTMLAttributes<HTMLDivElement>;
 
 export const TerminalContent = ({ className, children, ...props }: TerminalContentProps) => {
-  const { output, isStreaming, autoScroll } = useContext(TerminalContext);
+  const { output, scrollback, isStreaming, autoScroll } = useContext(TerminalContext);
   const { t } = useLocale();
+  const [readScrollback] = useState(createScrollbackReader);
+  const { blocks, dropped } = readScrollback(output, scrollback);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -218,17 +238,21 @@ export const TerminalContent = ({ className, children, ...props }: TerminalConte
         {isStreaming ? t("terminal.output.streaming") : ""}
       </span>
       {children ?? (
-        <pre className="whitespace-pre-wrap break-words">
-          {/* `useClasses` swaps ansi-to-react's default inline `rgb(...)` styles
-              (anser's own hardcoded palette) for `ansi-<name>-fg`/`-bg` classes,
-              which terminal-ansi.css maps onto `--terminal-ansi-*` — see that
-              file's header. Without it ANSI colour is themeless (issue #115
-              defect 2). */}
-          <Ansi useClasses>{output}</Ansi>
-          {isStreaming && (
-            <span className="ml-0.5 inline-block h-4 w-2 animate-pulse bg-terminal-cursor" />
+        <>
+          {dropped > 0 && (
+            <p className="text-terminal-muted" data-slot="terminal-dropped-lines">
+              {t("terminal.output.droppedLines", { count: dropped })}
+            </p>
           )}
-        </pre>
+          <pre className="whitespace-pre-wrap break-words">
+            {blocks.map(({ index, settled, text }) => (
+              <AnsiBlock key={index} settled={settled} text={text} />
+            ))}
+            {isStreaming && (
+              <span className="ml-0.5 inline-block h-4 w-2 animate-pulse bg-terminal-cursor" />
+            )}
+          </pre>
+        </>
       )}
     </div>
   );
@@ -236,6 +260,13 @@ export const TerminalContent = ({ className, children, ...props }: TerminalConte
 
 export type TerminalProps = HTMLAttributes<HTMLDivElement> & {
   output: string;
+  /**
+   * How many of the newest lines stay rendered; older ones leave the DOM, as in a
+   * terminal's own scrollback, and one line says how many. The copy button still copies the whole `output`.
+   * Pass `Infinity` to keep every line.
+   * @default 10000
+   */
+  scrollback?: number;
   isStreaming?: boolean;
   autoScroll?: boolean;
   onClear?: () => void;
@@ -243,6 +274,7 @@ export type TerminalProps = HTMLAttributes<HTMLDivElement> & {
 
 export const Terminal = ({
   output,
+  scrollback = DEFAULT_SCROLLBACK,
   isStreaming = false,
   autoScroll = true,
   onClear,
@@ -251,8 +283,8 @@ export const Terminal = ({
   ...props
 }: TerminalProps) => {
   const contextValue = useMemo(
-    () => ({ autoScroll, isStreaming, onClear, output }),
-    [autoScroll, isStreaming, onClear, output],
+    () => ({ autoScroll, isStreaming, onClear, output, scrollback }),
+    [autoScroll, isStreaming, onClear, output, scrollback],
   );
 
   return (
