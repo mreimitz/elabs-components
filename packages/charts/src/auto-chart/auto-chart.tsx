@@ -597,9 +597,19 @@ function annotationLayer(spec: ChartSpec): ReactNode {
 const ANNOTATED_CHART_TYPES: ReadonlySet<ChartType> = new Set(["line", "area", "stream", "bar"]);
 
 // Tooltip presets — RM-119
-/** `spec.tooltip`, forwarded 1:1 onto the `<ChartTooltip>` every cartesian family renders. */
+/**
+ * `spec.tooltip` plus the spec's value format, for the `<ChartTooltip>` every cartesian
+ * family renders. The axis prints through `formatValue`, which carries no format to borrow.
+ */
 function tooltipSpecProps(spec: ChartSpec) {
+  const { valueFormat, currency } = spec;
+  // A 100 % stack: "percent" styles its axis, while a tooltip row holds the raw value.
+  const isAxisShare =
+    spec.stacked === "percent" &&
+    valueFormat !== undefined &&
+    resolveChartValueFormatSpec(valueFormat).style === "percent";
   return {
+    ...(isAxisShare ? {} : { valueFormat, currency }),
     variant: spec.tooltip?.variant,
     focus: spec.tooltip?.focus,
     pin: spec.tooltip?.pin,

@@ -9,6 +9,8 @@
  * (`onAction`). brand-ui renders the tree; the app owns the model call and what
  * an action means (D5).
  *
+ * This is brand-ui's own format; it is not wire-compatible with Google's public A2UI specification.
+ *
  * Engine-free on purpose (no React import): `validateA2uiSurface` runs in the
  * browser, in Node, and — bundled by `pnpm gen` — inside the dependency-free
  * `brand-ui a2ui` CLI, so the CLI and `@elabs-ai/components-ai` can never

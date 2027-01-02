@@ -1,5 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { SideDock } from "./side-dock";
 
@@ -295,5 +297,47 @@ describe("SideDock", () => {
     expect(rafCallbacks).toHaveLength(1);
 
     rafSpy.mockRestore();
+  });
+
+  // #381: the server cannot measure the viewport, so its HTML always holds the
+  // column. CSS has to keep it out of the layout where the overlay takes over.
+  it("hides the server-rendered column below the breakpoint and hydrates into the overlay without warnings", async () => {
+    const dock = (
+      <SideDock title="Assistant" defaultOpen>
+        Body
+      </SideDock>
+    );
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(dock);
+    document.body.append(container);
+    const column = container.querySelector('[data-slot="side-dock"]');
+    expect(column).toHaveClass("max-[1100px]:hidden");
+    expect(column).not.toHaveClass("hidden");
+
+    // jsdom is 1024px wide, below the default 1100.
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const recovered = vi.fn();
+    let root!: ReturnType<typeof hydrateRoot>;
+    await act(async () => {
+      root = hydrateRoot(container, dock, { onRecoverableError: recovered });
+    });
+    expect(screen.getByRole("dialog")).toHaveAccessibleName("Assistant");
+    expect(container.querySelector('[data-slot="side-dock"]')).toBeNull();
+    expect(consoleError).not.toHaveBeenCalled();
+    expect(recovered).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+    await act(async () => root.unmount());
+    container.remove();
+  });
+
+  it("with a custom breakpoint, hides the column only where its container is hidden anyway", () => {
+    render(
+      <SideDock title="Assistant" open overlayBreakpoint={COLUMN_BREAKPOINT}>
+        Body
+      </SideDock>,
+    );
+    const column = document.querySelector('[data-slot="side-dock"]');
+    expect(column).toHaveClass("max-md:hidden");
+    expect(column).not.toHaveClass("max-[1100px]:hidden");
   });
 });

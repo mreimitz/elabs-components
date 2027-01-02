@@ -38,6 +38,8 @@ import { useAnalyticsExtents, useAnalyticsReplacedKeys } from "./analytics/analy
 import { widenDomainForAnalytics } from "./analytics/resolve-analytics"; // Analytics — RM-138
 import { useAnnotatedChart } from "./annotations/with-chart-annotations";
 import { useDefaultChartTooltip } from "./tooltip/default-chart-tooltip";
+import { findBarTooltipHint, useSeriesValueText } from "./tooltip/series-value-text";
+import { withYAxisTooltipHint } from "./time-series-chart-shell";
 import {
   type ChartTooltipExtraRows,
   ChartTooltipExtraRowsContext,
@@ -478,12 +480,16 @@ function applyBarPalette(children: ReactNode, palette: ChartPalette | undefined)
 /** Each side of the band a main column gives up to its `comparison` column (RM-113). */
 const COMPARISON_CROSS_INSET = 0.2;
 
+/** Every bar of a 100 % stack is a share of it. */
+const everySeries = () => true;
+
 /**
  * `stacked="percent"` (RM-113): a direct `YAxis` child that set no format of
- * its own prints percent (`applyPercentStackAxes`, shared with `ComposedChart`).
+ * its own prints percent (`applyPercentStackAxes`, shared with `ComposedChart`),
+ * and the tooltip keeps plain numbers: its rows are the raw values.
  */
 function applyPercentAxisFormat(children: ReactNode, percent: boolean): ReactNode {
-  return percent ? applyPercentStackAxes(children) : children;
+  return percent ? applyPercentStackAxes(children, { tooltipNumbers: true }) : children;
 }
 
 /**
@@ -1542,6 +1548,11 @@ const ChartCore = memo(function ChartCore({
 
   const canInteract = isLoaded && !isLoadingStatus;
   const datapointsEnabled = useChartDatapointsEnabled();
+  const seriesValueText = useSeriesValueText(
+    children,
+    lines,
+    stackMode === "percent" ? everySeries : undefined,
+  );
 
   // Separate children into defs, pre-overlay, and post-overlay
   const defsChildren: ReactElement[] = [];
@@ -1550,11 +1561,14 @@ const ChartCore = memo(function ChartCore({
   // RM-111: a `ChartAnnotations` child paints ranges under the bars, the rest over them.
   const annotationBackChildren: ReactElement[] = [];
   const annotationFrontChildren: ReactElement[] = [];
+  const tooltipHint = findBarTooltipHint(children, lines);
 
-  Children.forEach(children, (child, index) => {
-    if (!isValidElement(child)) {
+  Children.forEach(children, (rawChild, index) => {
+    if (!isValidElement(rawChild)) {
       return;
     }
+    // RM-109: the value axis' unit and format reach a tooltip that set none.
+    const child = withYAxisTooltipHint(rawChild, tooltipHint);
 
     // RM-118 toggle: a hidden series' `<Bar>` never mounts at all — no
     // geometry, no datapoint targets, nothing for `seriesIndex` to
@@ -1800,7 +1814,7 @@ const ChartCore = memo(function ChartCore({
             <div className="relative" style={{ width, height }}>
               {svg}
               {colorKey}
-              {datapointsEnabled ? <ChartDatapointLayer /> : null}
+              {datapointsEnabled ? <ChartDatapointLayer valueText={seriesValueText} /> : null}
               <ChartSelectionGestureHost />
               {/* Category scrolling — RM-141: below the plot (outside its
                 height), or on the right edge for horizontal bars. */}

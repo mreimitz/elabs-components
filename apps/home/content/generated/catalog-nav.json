@@ -1881,6 +1881,14 @@
   },
   {
     "section": "components",
+    "slug": "faq",
+    "name": "Faq",
+    "group": "Marketing",
+    "package": "marketing",
+    "component": "Faq"
+  },
+  {
+    "section": "components",
     "slug": "featuregrid",
     "name": "FeatureGrid",
     "group": "Marketing",
@@ -2873,6 +2881,14 @@
   },
   {
     "section": "components",
+    "slug": "pricingtable",
+    "name": "PricingTable",
+    "group": "Marketing",
+    "package": "marketing",
+    "component": "PricingTable"
+  },
+  {
+    "section": "components",
     "slug": "processcompare",
     "name": "ProcessCompare",
     "group": "Performance",
@@ -3558,6 +3574,14 @@
     "group": "Transcript",
     "package": "terminal",
     "component": "TerminalWorking"
+  },
+  {
+    "section": "components",
+    "slug": "testimonial",
+    "name": "Testimonial",
+    "group": "Marketing",
+    "package": "marketing",
+    "component": "Testimonial"
   },
   {
     "section": "components",

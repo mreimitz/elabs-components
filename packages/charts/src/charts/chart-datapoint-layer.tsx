@@ -242,6 +242,8 @@ export function defaultDatapointLabel(
   t: Translate,
   locale: string,
   dateOptions?: ChartDateOptions,
+  /** The value as the chart's tooltip prints it. Default: the plain grouped number. */
+  valueText?: string,
 ): string {
   const category =
     formatCategory(point.category, locale, dateOptions) ||
@@ -256,7 +258,7 @@ export function defaultDatapointLabel(
       ? t("charts.datapoint.labelNoValue", { series, category })
       : t("charts.datapoint.labelNoSeriesNoValue", { category });
   }
-  const value = getNumberFormat(locale, VALUE_OPTS).format(point.value as number);
+  const value = valueText ?? getNumberFormat(locale, VALUE_OPTS).format(point.value as number);
   return series
     ? t("charts.datapoint.label", { series, category, value })
     : t("charts.datapoint.labelNoSeries", { category, value });
@@ -277,7 +279,7 @@ interface ChartDatapointContextValue {
     asDatapoint?: boolean,
   ) => void;
   /** Accessible name for a target. */
-  labelFor: (target: ChartDatapointTarget) => string;
+  labelFor: (target: ChartDatapointTarget, valueText?: string) => string;
   maxInteractiveDatapoints: number;
   /** Whether a datapoint has an activation of its own; `false` when only parts are selectable. */
   datapointsActive: boolean;
@@ -411,7 +413,7 @@ export function ChartDatapointProvider({
           void copy(exactValueString(point.value));
         }
       },
-      labelFor: (target) => {
+      labelFor: (target, valueText) => {
         const {
           id: _id,
           rect: _rect,
@@ -424,7 +426,7 @@ export function ChartDatapointProvider({
         // nameless button is the one outcome the shared default exists to rule
         // out, so a blank override falls through to it.
         const customName = custom ? custom(point).trim() : "";
-        const name = customName || defaultDatapointLabel(point, t, locale, dateOptions);
+        const name = customName || defaultDatapointLabel(point, t, locale, dateOptions, valueText);
         // Selection input (RM-073): a resolved `selected`/`excluded` state joins
         // the name, so it is announced, not only painted.
         const state = resolveMarkState(selection, point);
@@ -645,6 +647,11 @@ function toRows(targets: ChartDatapointTarget[]): ChartDatapointTarget[][] {
 export interface ChartDatapointLayerProps extends HTMLAttributes<HTMLDivElement> {
   /** Accessible name for the target group. Defaults to a localized generic name. */
   label?: string;
+  /**
+   * The value in a target's default name, already formatted ("$1,234.56").
+   * `undefined` prints the plain grouped number. A `datapointLabel` still wins.
+   */
+  valueText?: (target: ChartDatapointTarget) => string | undefined;
 }
 
 /**
@@ -653,7 +660,7 @@ export interface ChartDatapointLayerProps extends HTMLAttributes<HTMLDivElement>
  * renders nothing without a `ChartDatapointProvider`.
  */
 export const ChartDatapointLayer = forwardRef<HTMLDivElement, ChartDatapointLayerProps>(
-  function ChartDatapointLayer({ className, label, ...props }, ref) {
+  function ChartDatapointLayer({ className, label, valueText, ...props }, ref) {
     const context = use(ChartDatapointContext);
     const t = useChartTranslate();
     const [activeId, setActiveId] = useState<string | null>(null);
@@ -887,7 +894,7 @@ export const ChartDatapointLayer = forwardRef<HTMLDivElement, ChartDatapointLaye
       >
         {(context.datapointsActive ? targets : EMPTY_TARGETS).map((target) => (
           <button
-            aria-label={context.labelFor(target)}
+            aria-label={context.labelFor(target, valueText?.(target))}
             className="absolute rounded-sm focus-ring"
             data-slot="chart-datapoint-layer-target"
             data-target-id={target.id}

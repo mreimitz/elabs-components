@@ -160,6 +160,35 @@ describe("validateA2uiSurface", () => {
   });
 });
 
+describe("a document from Google's public A2UI (RM-259a)", () => {
+  const note =
+    "This looks like Google's public A2UI: brand-ui's own format is not wire-compatible with it " +
+    "(see “Generative UI (A2UI)” in the brand-ui docs).";
+  const message = (input: unknown) =>
+    validateA2uiSurface(input, A2UI_CATALOG_SCHEMA).errors.map((e) => e.message);
+
+  it.each([
+    ["1.0 createSurface", { version: "1.0", createSurface: { surfaceId: "s1" } }],
+    ["0.9 updateComponents", { version: "v0.9", updateComponents: { surfaceId: "s1" } }],
+    ["a list of messages", [{ version: "1.0", deleteSurface: { surfaceId: "s1" } }]],
+  ])("says so for %s, and still rejects it", (_label, input) => {
+    const result = validateA2uiSurface(input, A2UI_CATALOG_SCHEMA);
+    expect(result.ok).toBe(false);
+    expect(result.errors[0]?.message).toContain(note);
+    expect(result.errors.filter((e) => e.message.includes(note))).toHaveLength(1);
+  });
+
+  it.each([
+    ["a missing stamp", { root: "hi" }],
+    ["a version key alone", { version: "1.0", root: "hi" }],
+    ["a message key without a version", { createSurface: {} }],
+    ["brand-ui's own stamp", { a2ui: "2", version: "1.0", createSurface: {} }],
+    ["a list that is no message list", ["a", 1]],
+  ])("does not say so for %s", (_label, input) => {
+    expect(message(input).join(" ")).not.toContain("public A2UI");
+  });
+});
+
 describe("anyOf and deprecated props (RM-197 — validator mechanics on a synthetic catalog)", () => {
   // A hand-built catalog, not real chart data: this file can't see the charts package
   // (one-way dep graph), so it exercises the schema SHAPES `anyOf`/`deprecated` add to

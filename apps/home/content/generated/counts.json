@@ -4,7 +4,7 @@
     "source": "brand-ui.manifest.json#packages"
   },
   "componentExports": {
-    "value": 1566,
+    "value": 1570,
     "source": "brand-ui.manifest.json#packages[].components"
   },
   "registryBlocks": {

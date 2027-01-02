@@ -106,6 +106,11 @@ export interface SideDockProps extends Omit<ComponentProps<"aside">, "title"> {
    * 768px mobile breakpoint: a 400px dock at 768px leaves ~360px of content.
    * This is the switch point for the column-only sizing props above — the
    * overlay presentation ignores them entirely.
+   *
+   * Crossing it (dragging a window, rotating a tablet) mounts `children` again,
+   * because the two presentations are different trees: text in an uncontrolled
+   * field, a scroll position or a component's own state is lost. Keep what must
+   * survive in state ABOVE `SideDock`.
    */
   overlayBreakpoint?: number;
 }
@@ -114,6 +119,7 @@ const DEFAULT_WIDTH = 400;
 const DEFAULT_MIN_WIDTH = 320;
 const DEFAULT_MAX_WIDTH = 640;
 const DEFAULT_MIN_CONTENT_WIDTH = 480;
+// The column's `max-[1100px]:hidden` below repeats this number.
 const DEFAULT_OVERLAY_BREAKPOINT = 1100;
 // A single arrow-key step, and Shift's multiplier on it (Mechanism §3).
 const KEY_STEP = 16;
@@ -475,7 +481,16 @@ export const SideDock = forwardRef<HTMLElement, SideDockProps>(function SideDock
       // positioning below resolves against THIS wrapper (its own slot in
       // the layout) instead of the viewport (#432). No-op in "viewport"
       // mode — the container stays `fixed`.
-      className={cn("group", containerPosition === "inset" && "relative")}
+      // The server cannot measure the viewport, so its HTML always holds this
+      // column. The `max-*` class keeps it out of the layout where the overlay
+      // takes over on hydration; otherwise the page paints squeezed beside it
+      // and then jumps (#381). A class needs a literal width, so a custom
+      // breakpoint only gets the `md` floor the container already has.
+      className={cn(
+        "group",
+        overlayBreakpoint === DEFAULT_OVERLAY_BREAKPOINT ? "max-[1100px]:hidden" : "max-md:hidden",
+        containerPosition === "inset" && "relative",
+      )}
       {...panel.attrs}
       style={{ "--collapsible-panel-width": `${clampedWidth}px` } as CSSProperties}
     >

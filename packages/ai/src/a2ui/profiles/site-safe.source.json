@@ -304,7 +304,7 @@
         }
       },
       "children": false,
-      "parents": ["Page", "Section", "AssetFrame", "Grid", "Stack", "Card", "Hero"],
+      "parents": ["Page", "Section", "AssetFrame", "Grid", "Stack", "Card", "Hero", "Testimonial"],
       "rendering": "server",
       "guidance": {
         "use": "Show a photo, a drawing or a screenshot that the site holds.",
@@ -743,7 +743,12 @@
       },
       "children": true,
       "parents": ["Page"],
-      "headings": [{ "from": "title", "level": 2 }],
+      "headings": [
+        {
+          "from": "title",
+          "level": 2
+        }
+      ],
       "rendering": "server",
       "guidance": {
         "use": "Divide a page into parts, each with one subject.",
@@ -830,7 +835,12 @@
       },
       "children": false,
       "parents": ["Page"],
-      "headings": [{ "from": "title", "level": 1 }],
+      "headings": [
+        {
+          "from": "title",
+          "level": 1
+        }
+      ],
       "rendering": "server",
       "guidance": {
         "use": "Open a page that presents something, such as the home page.",
@@ -951,7 +961,12 @@
       },
       "children": false,
       "parents": ["Section"],
-      "headings": [{ "from": "features[].title", "level": 3 }],
+      "headings": [
+        {
+          "from": "features[].title",
+          "level": 3
+        }
+      ],
       "rendering": "server",
       "guidance": {
         "use": "Show two to six parallel points, such as what a product does.",
@@ -1078,7 +1093,12 @@
       },
       "children": false,
       "parents": ["Section"],
-      "headings": [{ "from": "title", "level": 2 }],
+      "headings": [
+        {
+          "from": "title",
+          "level": 2
+        }
+      ],
       "rendering": "server",
       "guidance": {
         "use": "Close a page with the one thing the reader should do next.",
@@ -1106,6 +1126,288 @@
                 "variant": "secondary"
               }
             }
+          }
+        }
+      }
+    },
+    "Faq": {
+      "package": "@elabs-ai/components-marketing",
+      "status": "approved",
+      "phase": "mvp",
+      "summary": "Questions, each with an answer that opens below it. Works without JavaScript.",
+      "props": {
+        "items": {
+          "type": "array",
+          "required": true,
+          "minItems": 1,
+          "maxItems": 30,
+          "description": "The questions, in reading order.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "question": {
+                "shape": "VisibleText",
+                "maxLength": 200
+              },
+              "answer": {
+                "shape": "RichText",
+                "maxLength": 2000
+              }
+            },
+            "requiredProperties": ["question", "answer"]
+          }
+        },
+        "defaultOpen": {
+          "ranges": {
+            "": [0, 29]
+          },
+          "description": "The position of the answer that is open at first, from 0. Without it all are closed."
+        },
+        "single": {}
+      },
+      "children": false,
+      "parents": ["Section"],
+      "headings": [
+        {
+          "from": "items[].question",
+          "level": 3
+        }
+      ],
+      "rendering": "server",
+      "guidance": {
+        "use": "Answer what readers ask most, where each needs only some of the answers.",
+        "avoid": [
+          "Text that every reader needs, which should be open on the page",
+          "A single question"
+        ],
+        "rules": [
+          "Give the `Section` around it a `title`: the questions are level-3 headings below it.",
+          "Write the question as a reader asks it, and answer it in the first sentence.",
+          "An answer is rich text: paragraphs, lists and links."
+        ],
+        "example": {
+          "type": "Faq",
+          "props": {
+            "items": [
+              {
+                "question": "Can I cancel at any time?",
+                "answer": "Yes, at the end of each month. See [plans](page:pricing)."
+              },
+              {
+                "question": "Which ports are covered?",
+                "answer": "All ports in Europe and North America."
+              }
+            ]
+          }
+        }
+      }
+    },
+    "Testimonial": {
+      "package": "@elabs-ai/components-marketing",
+      "status": "approved",
+      "phase": "mvp",
+      "summary": "What one person said, with the name, the role and a portrait or the initials.",
+      "props": {
+        "quote": {
+          "type": "text",
+          "shape": "VisibleText",
+          "required": true,
+          "maxLength": 600,
+          "description": "What the person said, without quotation marks: they are added."
+        },
+        "name": {
+          "type": "text",
+          "shape": "VisibleText",
+          "required": true,
+          "maxLength": 80,
+          "description": "Who said it."
+        },
+        "role": {
+          "type": "text",
+          "shape": "VisibleText",
+          "maxLength": 120,
+          "description": "What the person does, and where."
+        },
+        "size": {
+          "enum": ["default", "lg"],
+          "default": "default",
+          "description": "\"lg\" is one quote on its own, in large type and without a card."
+        }
+      },
+      "slots": {
+        "avatar": {
+          "accepts": ["Image"],
+          "max": 1,
+          "description": "A portrait, cut to a circle. Without it the initials are shown."
+        }
+      },
+      "children": false,
+      "parents": ["Section", "Grid", "Stack"],
+      "rendering": "server",
+      "guidance": {
+        "use": "Show what a real customer said, in their own words.",
+        "avoid": [
+          "A quote that nobody said, or that the person did not release",
+          "Praise without a fact in it"
+        ],
+        "rules": [
+          "Put several into a `Grid`, all of size \"default\".",
+          "Use \"lg\" for one quote in a `Section` of its own.",
+          "Make the portrait `decorative`: the name stands beside it."
+        ],
+        "example": {
+          "type": "Testimonial",
+          "props": {
+            "quote": "We see a delay a day before it reaches us.",
+            "name": "Name of the customer",
+            "role": "Head of logistics, name of the company"
+          }
+        }
+      }
+    },
+    "PricingTable": {
+      "package": "@elabs-ai/components-marketing",
+      "status": "approved",
+      "phase": "mvp",
+      "summary": "Plans compared feature by feature: a column for each plan, and a card for each on a phone.",
+      "props": {
+        "columns": {
+          "type": "array",
+          "required": true,
+          "minItems": 2,
+          "maxItems": 40,
+          "description": "What is compared. The first column is the name of the plan.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}$"
+              },
+              "label": {
+                "type": "text",
+                "maxLength": 200
+              },
+              "format": {
+                "type": "object",
+                "properties": {
+                  "style": { "type": "string", "enum": ["number", "percent", "currency"] },
+                  "decimals": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 6
+                  },
+                  "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "abbreviate": {
+                    "type": "boolean"
+                  }
+                },
+                "requiredProperties": ["style"]
+              }
+            },
+            "requiredProperties": ["key", "label"]
+          }
+        },
+        "rows": {
+          "type": "array",
+          "required": true,
+          "minItems": 1,
+          "maxItems": 6,
+          "description": "One row for each plan, with a cell for each column. True and false are drawn as a tick and a dash.",
+          "items": {
+            "type": "array",
+            "maxItems": 40,
+            "items": {
+              "type": "text",
+              "anyOf": [
+                {
+                  "type": "text",
+                  "maxLength": 2000
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "price": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][\\w.\\-]{0,63}$",
+          "description": "The `key` of the column with the price, which is shown large under the name. Its label is the line below, such as \"a month\"."
+        },
+        "highlight": {
+          "type": "text",
+          "maxLength": 80,
+          "description": "The name of the plan to frame, as it is in its row."
+        },
+        "highlightLabel": {
+          "type": "text",
+          "shape": "VisibleText",
+          "maxLength": 40,
+          "description": "The words on the framed plan. The default is \"Most popular\" in the language of the app."
+        }
+      },
+      "binding": {
+        "rows": "rows",
+        "columns": "columns"
+      },
+      "children": false,
+      "parents": ["Section"],
+      "rendering": "server",
+      "guidance": {
+        "use": "Compare two to five plans by the same features.",
+        "avoid": [
+          "Two or three plans with a short list each: a `Grid` of `Card` blocks shows them better, with a link in each",
+          "Data that is no list of plans"
+        ],
+        "rules": [
+          "One row is one plan, although the reader sees a plan as a column.",
+          "Keep prices in the host's table and use a `binding`: then page and price list agree.",
+          "Write a limit as text, such as \"Up to 10\", and what is in or out as true or false.",
+          "Put the link to sign up in the `actions` of the `Section`."
+        ],
+        "example": {
+          "type": "PricingTable",
+          "props": {
+            "columns": [
+              {
+                "key": "plan",
+                "label": "Plan"
+              },
+              {
+                "key": "price",
+                "label": "a month",
+                "format": {
+                  "style": "currency",
+                  "currency": "EUR",
+                  "decimals": 0
+                }
+              },
+              {
+                "key": "users",
+                "label": "Users"
+              },
+              {
+                "key": "history",
+                "label": "Shared history"
+              }
+            ],
+            "rows": [
+              ["Free", 0, "1", false],
+              ["Team", 20, "Up to 10", true]
+            ],
+            "price": "price",
+            "highlight": "Team"
           }
         }
       }
@@ -1353,7 +1655,12 @@
       },
       "children": false,
       "parents": ["SiteFrame"],
-      "headings": [{ "from": "columns[].title", "level": 2 }],
+      "headings": [
+        {
+          "from": "columns[].title",
+          "level": 2
+        }
+      ],
       "rendering": "server",
       "guidance": {
         "use": "List the pages a reader looks for at the end, and the legal ones.",

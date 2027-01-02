@@ -1,27 +1,32 @@
 import { MARKETING_A2UI_BINDINGS } from "@elabs-ai/components-marketing";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 
 import { A2uiSurface, type A2uiSurfaceProps } from "./a2ui-surface";
 import type { A2uiLinkResolver } from "./core/link";
+import { resolveBindings } from "./core/resolve-bindings";
 import { SITE_SAFE_PROFILE } from "./core/site-safe.generated";
 // A file with an address of its own: a `data:` address is refused.
 import landscape from "./site-image.fixture.svg?url&no-inline";
 import { SITE_SAFE_UI_BINDINGS } from "./site-safe-bindings";
 import {
   CTA,
+  FAQ,
   FEATURES,
   HERO,
   inSection,
+  PRICING,
+  SECOND_PAGE,
   sitePage,
   STATS,
+  TESTIMONIAL,
   WHOLE_PAGE,
 } from "./site-sections.fixtures";
 import { createA2uiCatalog } from "./ui-catalog";
 
 /**
- * The marketing sections of a stored website: `Hero`, `StatsBand`, `FeatureGrid` and `CTASection`
- * from `@elabs-ai/components-marketing`, drawn from data by `A2uiSurface`.
+ * The marketing sections of a stored website: `Hero`, `StatsBand`, `FeatureGrid`, `CTASection`,
+ * `Faq`, `Testimonial` and `PricingTable` from `@elabs-ai/components-marketing`, drawn from data by `A2uiSurface`.
  */
 const meta = {
   title: "AI/Site Sections",
@@ -45,7 +50,7 @@ const draw = (surface: A2uiSurfaceProps["surface"]) => () => (
   <A2uiSurface surface={surface} catalog={catalog} resolveLink={resolveLink} />
 );
 
-/** All four, each where it belongs: `Hero` on the page, the others in a `Section`. */
+/** `Hero` sits on the page, the others in a `Section`. */
 export const WholePage: Story = {
   render: draw(WHOLE_PAGE),
   play: async ({ canvasElement }) => {
@@ -56,6 +61,63 @@ export const WholePage: Story = {
       "#/contact",
     );
     await expect(canvasElement.querySelector(".animate-in")).toBeNull();
+  },
+};
+
+/** `PricingTable`, `Testimonial` and `Faq`. An answer is rich text. */
+export const PlansQuotesAndQuestions: Story = {
+  render: draw(SECOND_PAGE),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByRole("figure")).toHaveLength(3);
+    await expect(canvas.getByRole("link", { name: "the plans" })).toBeVisible();
+    const question = canvas.getByText("Who sees our data?");
+    const answer = canvas.getByText("Only the people you invite.");
+    await expect(answer).not.toBeVisible();
+    await userEvent.click(question);
+    await expect(answer).toBeVisible();
+  },
+};
+
+/** The plans come from a table of the host (`binding`), and so do their labels. */
+export const BoundPlans: Story = {
+  loaders: [
+    async () => ({
+      bound: await resolveBindings(
+        sitePage(
+          inSection({
+            ...PRICING,
+            props: {
+              price: "price",
+              highlight: "Team",
+              binding: {
+                table: "ws/plans",
+                columns: ["plan", "price", "alerts"],
+                format: [{ column: "price", format: "currency:EUR:0" }],
+              },
+            },
+          }),
+        ),
+        SITE_SAFE_PROFILE.components,
+        {
+          resolve: () => ({
+            columns: [
+              { key: "plan", label: "Plan" },
+              { key: "price", label: "a month" },
+              { key: "alerts", label: "Alerts by e-mail" },
+            ],
+            rows: [
+              { plan: "Free", price: 0, alerts: false },
+              { plan: "Team", price: 40, alerts: true },
+            ],
+          }),
+        },
+      ),
+    }),
+  ],
+  render: (_args, { loaded }) => draw(loaded.bound.tree)(),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement).toHaveTextContent("€40");
   },
 };
 
@@ -85,6 +147,27 @@ export const LongWords: Story = {
         props: { stats: [{ value: "9 999 999 999 999 999", label: WORD }] },
       }),
       inSection({ ...CTA, props: { title: WORD, description: WORD.repeat(3) } }),
+      inSection({
+        ...FAQ,
+        props: { items: [{ question: WORD.repeat(3), answer: WORD.repeat(3) }], defaultOpen: 0 },
+      }),
+      inSection({
+        ...TESTIMONIAL,
+        props: { quote: WORD.repeat(3), name: WORD, role: WORD.repeat(2) },
+      }),
+      inSection({
+        type: "Testimonial",
+        props: { quote: WORD.repeat(3), name: WORD, role: WORD.repeat(2), size: "lg" },
+      }),
+      inSection({
+        ...PRICING,
+        props: {
+          ...PRICING.props,
+          highlight: WORD,
+          highlightLabel: WORD.slice(0, 40),
+          rows: [[WORD, WORD, WORD, WORD, WORD, WORD]],
+        },
+      }),
     ),
   ),
   decorators: [
@@ -95,7 +178,7 @@ export const LongWords: Story = {
     ),
   ],
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelectorAll("[data-a2ui-type]")).toHaveLength(11);
+    await expect(canvasElement.querySelectorAll("[data-a2ui-type]")).toHaveLength(19);
     const box = within(canvasElement).getByTestId("phone");
     await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
   },

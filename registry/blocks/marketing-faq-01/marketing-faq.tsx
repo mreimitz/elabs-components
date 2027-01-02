@@ -1,14 +1,6 @@
-"use client";
-
 import type { ReactNode } from "react";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-  Button,
-  SectionHeader,
-} from "@elabs-ai/components-ui";
+import { Faq } from "@elabs-ai/components-marketing";
+import { Button, SectionHeader } from "@elabs-ai/components-ui";
 
 export interface FaqItem {
   question: string;
@@ -50,7 +42,7 @@ const DEFAULT_ITEMS: FaqItem[] = [
   },
 ];
 
-/** Questions before buying — an accordion, plus a person to ask when the answer is not there. */
+/** Questions before buying, plus a person to ask when the answer is not there. */
 export function MarketingFaq({
   eyebrow = "Questions",
   title = "What people ask before they start",
@@ -71,14 +63,7 @@ export function MarketingFaq({
             </Button>
           </div>
         </div>
-        <Accordion className="@4xl:col-span-2" collapsible defaultValue="faq-0" type="single">
-          {items.map((item, index) => (
-            <AccordionItem key={item.question} value={`faq-${index}`}>
-              <AccordionTrigger>{item.question}</AccordionTrigger>
-              <AccordionContent>{item.answer}</AccordionContent>
-            </AccordionItem>
-          ))}
-        </Accordion>
+        <Faq className="@4xl:col-span-2" defaultOpen={0} items={items} single />
       </div>
     </section>
   );
