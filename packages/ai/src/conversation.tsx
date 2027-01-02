@@ -5,7 +5,7 @@ import { cn } from "@elabs-ai/components-ui/lib/cn";
 import type { UIMessage } from "ai";
 import { ArrowDownIcon, DownloadIcon } from "lucide-react";
 import type { ComponentProps } from "react";
-import { useCallback } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef } from "react";
 import { StickToBottom, useStickToBottomContext } from "use-stick-to-bottom";
 
 export type ConversationProps = ComponentProps<typeof StickToBottom> & {
@@ -19,25 +19,149 @@ export type ConversationProps = ComponentProps<typeof StickToBottom> & {
    * @default false
    */
   isStreaming?: boolean;
+  /**
+   * Restores a saved thread: the transcript opens at this scroll offset (px)
+   * instead of at the bottom. Read once, on mount; remount (`key={threadId}`)
+   * to restore another thread. It is applied once, the first time the
+   * transcript has content, so render the turns then (not a placeholder).
+   * Save the offset from
+   * `contextRef.current.scrollRef.current.scrollTop`.
+   */
+  defaultScrollTop?: number;
 };
 
-export const Conversation = ({ className, isStreaming = false, ...props }: ConversationProps) => (
-  <StickToBottom
-    className={cn("relative flex-1 overflow-y-hidden", className)}
-    initial="smooth"
-    resize="smooth"
-    role="log"
-    aria-live={isStreaming ? "off" : "polite"}
-    aria-busy={isStreaming || undefined}
-    {...props}
-  />
+const RestoreScrollContext = createContext<number | undefined>(undefined);
+
+export const Conversation = ({
+  className,
+  isStreaming = false,
+  defaultScrollTop,
+  ...props
+}: ConversationProps) => (
+  <RestoreScrollContext.Provider value={defaultScrollTop}>
+    <StickToBottom
+      className={cn("relative flex-1 overflow-y-hidden", className)}
+      initial={defaultScrollTop === undefined ? "smooth" : false}
+      resize="smooth"
+      role="log"
+      aria-live={isStreaming ? "off" : "polite"}
+      aria-busy={isStreaming || undefined}
+      {...props}
+    />
+  </RestoreScrollContext.Provider>
 );
+
+/**
+ * Keeps the reader's place where `use-stick-to-bottom` does not: it opens a
+ * restored thread at its saved offset, and holds the first visible message
+ * still when older ones are inserted above it. The browser's own scroll
+ * anchoring cannot be relied on for the second: it is off at `scrollTop` 0,
+ * which is where "load earlier messages" happens. Renders nothing.
+ */
+const ScrollKeeper = () => {
+  const { scrollRef, contentRef, state } = useStickToBottomContext();
+  const restoreRef = useRef(useContext(RestoreScrollContext));
+
+  useEffect(() => {
+    const viewport = scrollRef.current;
+    const content = contentRef.current;
+    if (!viewport || !content) return;
+
+    let anchor: { element: Element; offset: number; scrollTop: number } | undefined;
+    // Distance from the top of the content, so scrolling does not change it.
+    const offsetOf = (element: Element) =>
+      element.getBoundingClientRect().top - content.getBoundingClientRect().top;
+
+    const remember = () => {
+      const messages = content.querySelectorAll('[data-slot="message"]');
+      const candidates = messages.length > 0 ? messages : content.children;
+      const viewportTop = viewport.getBoundingClientRect().top;
+      // Binary search for the first one still in view: this runs on every scroll.
+      let low = 0;
+      let high = candidates.length;
+      while (low < high) {
+        const middle = (low + high) >> 1;
+        if (candidates[middle]!.getBoundingClientRect().bottom > viewportTop) high = middle;
+        else low = middle + 1;
+      }
+      const element = candidates[low];
+      anchor = element && { element, offset: offsetOf(element), scrollTop: viewport.scrollTop };
+    };
+
+    // Reading rects costs layout: at most once a frame, however often it is asked.
+    let frame: number | undefined;
+    const scheduleRemember = () => {
+      frame ??= requestAnimationFrame(() => {
+        frame = undefined;
+        remember();
+      });
+    };
+    const handleScroll = () => {
+      // Offsets do not depend on scrolling, so this keeps the anchor exact meanwhile.
+      if (anchor) anchor.scrollTop = viewport.scrollTop;
+      scheduleRemember();
+    };
+
+    const restore = () => {
+      const target = restoreRef.current;
+      // The thread may arrive after mount. One attempt on real content, even if
+      // it clamps: a retry would later pull the reader back to a stale offset.
+      if (target === undefined || content.childElementCount === 0) return;
+      viewport.scrollTop = target;
+      restoreRef.current = undefined;
+    };
+    // The reader's own input wins over a restore that is still pending.
+    const cancelRestore = () => {
+      restoreRef.current = undefined;
+    };
+    const inputs = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+
+    const observer = new MutationObserver((records) => {
+      if (restoreRef.current !== undefined) {
+        restore();
+      } else if (anchor?.element.isConnected && !state.isAtBottom) {
+        const { element, offset, scrollTop } = anchor;
+        const insertedAbove = records.some((record) =>
+          Array.from(record.addedNodes).some((node) => {
+            const position = element.compareDocumentPosition(node);
+            return (
+              position & Node.DOCUMENT_POSITION_PRECEDING &&
+              !(position & Node.DOCUMENT_POSITION_CONTAINS)
+            );
+          }),
+        );
+        // An absolute target, so it does not add to what the browser already adjusted.
+        if (insertedAbove) {
+          const nextOffset = offsetOf(element);
+          viewport.scrollTop = scrollTop + nextOffset - offset;
+          anchor = { element, offset: nextOffset, scrollTop: viewport.scrollTop };
+        }
+      }
+      scheduleRemember();
+    });
+
+    restore();
+    remember();
+    observer.observe(content, { childList: true, subtree: true });
+    viewport.addEventListener("scroll", handleScroll, { passive: true });
+    for (const type of inputs) viewport.addEventListener(type, cancelRestore, { passive: true });
+    return () => {
+      observer.disconnect();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      viewport.removeEventListener("scroll", handleScroll);
+      for (const type of inputs) viewport.removeEventListener(type, cancelRestore);
+    };
+  }, [scrollRef, contentRef, state]);
+
+  return null;
+};
 
 export type ConversationContentProps = ComponentProps<typeof StickToBottom.Content>;
 
 export const ConversationContent = ({
   className,
   scrollClassName,
+  children,
   ...props
 }: ConversationContentProps) => (
   <StickToBottom.Content
@@ -62,7 +186,14 @@ export const ConversationContent = ({
       className,
     )}
     {...props}
-  />
+  >
+    {(context) => (
+      <>
+        <ScrollKeeper />
+        {typeof children === "function" ? children(context) : children}
+      </>
+    )}
+  </StickToBottom.Content>
 );
 
 export type ConversationEmptyStateProps = ComponentProps<"div"> & {

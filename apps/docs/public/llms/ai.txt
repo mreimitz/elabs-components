@@ -535,6 +535,12 @@ Import from `@elabs-ai/components-ai`. Part of brand-ui — see the root `llms.t
 - PromptInputTabsList
 - PromptInputTextarea
 - PromptInputTools
+- Question
+- QuestionOption
+- QuestionOptions
+- QuestionOther
+- QuestionPrompt
+- QuestionSubmit
 - Queue — The pending work list — queued user messages and agent to-dos, grouped and collapsible.
   - avoid: Using the Queue as a plan — a Plan is what the agent INTENDS; the queue is what is waiting to be sent/done.
   - avoid: Rendering a queued message with no way to remove it — queued work must stay cancellable.

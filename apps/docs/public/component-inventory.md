@@ -17,7 +17,7 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | `@elabs-ai/components-icons` | packages/icons | 32 | 0 | Brand/product-vocabulary icons + BrandLogo (generic glyphs use lucide-react). |
 | `@elabs-ai/components-ui` | packages/ui | 442 | 20 | Foundation + app UI (Button, Card, Dialog, Tabs, AppShell, …). |
 | `@elabs-ai/components-data` | packages/data | 28 | 1 | TanStack DataTable, FilterBar, SearchInput, FacetFilter, ColumnPicker. |
-| `@elabs-ai/components-ai` | packages/ai | 464 | 14 | ChatShell, Conversation, Message, PromptInput, Tool, Reasoning, citations. |
+| `@elabs-ai/components-ai` | packages/ai | 470 | 14 | ChatShell, Conversation, Message, PromptInput, Tool, Reasoning, citations. |
 | `@elabs-ai/components-flow` | packages/flow | 49 | 8 | Branded React Flow canvas, nodes, edges, controls, inspector. |
 | `@elabs-ai/components-maps` | packages/maps | 33 | 7 | MapLibre GL maps: MapCanvas, markers, popups, controls, routes, arcs, GeoJSON, clusters. |
 | `@elabs-ai/components-charts` | packages/charts | 275 | 59 | MetricCard, MetricGrid, ChartCard, ChartFrame (expand/flip/download). |
@@ -943,6 +943,12 @@ The full component/hook surface, generated from the manifest. `*` marks a cva de
 | PromptInputTabsList | component |  | `@elabs-ai/components-ai` |  |
 | PromptInputTextarea | component |  | `@elabs-ai/components-ai` |  |
 | PromptInputTools | component |  | `@elabs-ai/components-ai` |  |
+| Question | component |  | `@elabs-ai/components-ai` |  |
+| QuestionOption | component |  | `@elabs-ai/components-ai` |  |
+| QuestionOptions | component |  | `@elabs-ai/components-ai` |  |
+| QuestionOther | component |  | `@elabs-ai/components-ai` |  |
+| QuestionPrompt | component |  | `@elabs-ai/components-ai` |  |
+| QuestionSubmit | component |  | `@elabs-ai/components-ai` |  |
 | Queue | component |  | `@elabs-ai/components-ai` | The pending work list — queued user messages and agent to-dos, grouped and collapsible. |
 | QueueItem | component |  | `@elabs-ai/components-ai` |  |
 | QueueItemAction | component |  | `@elabs-ai/components-ai` |  |

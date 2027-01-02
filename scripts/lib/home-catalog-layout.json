@@ -131,6 +131,7 @@
         "AgentEvent",
         "AgentTimeline",
         "ApprovalCard",
+        "Question",
         "Plan",
         "ToolResultCard",
         "TestResults",

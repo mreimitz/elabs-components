@@ -388,6 +388,7 @@
   "PromptInputEffort": "ai-composer-promptinputeffort--docs",
   "PromptInputMode": "ai-composer-promptinputmode--docs",
   "PromptInputSlash": "ai-composer-promptinputslash--docs",
+  "Question": "ai-question--docs",
   "RadarChart": "charts-radarchart--docs",
   "RadioGroup": "forms-radiogroup--docs",
   "RampLegend": "charts-ramplegend--docs",
