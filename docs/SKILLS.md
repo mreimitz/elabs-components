@@ -41,6 +41,7 @@ brand-ui search <query>  # find components / hooks / registry items
 brand-ui docs <Comp>     # the component's REAL props, read from source
 brand-ui manifest --write# regenerate brand-ui.manifest.json (ground truth)
 brand-ui audit <path>    # static token/style lint
+brand-ui audit --site <file>  # a stored website page (a JSON block tree)
 ```
 
 The vibe-coder-plugin experience engine (deterministic backend for the
