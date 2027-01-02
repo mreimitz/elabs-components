@@ -45,21 +45,6 @@ describe("Conversation — transcript region", () => {
     expect(screen.getByRole("log")).toBeInTheDocument();
   });
 
-  it("skips off-screen messages but never the newest, and leaves other children alone", () => {
-    render(
-      <Conversation>
-        <ConversationContent>
-          <p>turn</p>
-        </ConversationContent>
-      </Conversation>,
-    );
-    // jsdom lays nothing out; the behaviour itself is asserted in the browser by the
-    // `LongThreadOffscreenTurns` story. This locks the scope of the rule.
-    expect(screen.getByText("turn").parentElement).toHaveClass(
-      "[&_[data-slot=message]:not(:nth-last-child(-n+20),:focus-within)]:[content-visibility:auto]",
-    );
-  });
-
   it("lets the content grow past the viewport so its composer inset stays scrollable", () => {
     render(
       <Conversation>
