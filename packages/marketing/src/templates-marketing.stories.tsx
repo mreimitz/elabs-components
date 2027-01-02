@@ -175,24 +175,14 @@ function MarketingLandingTemplate() {
       </header>
 
       <main className="flex flex-col gap-24 pb-16">
-        {/* GROUND FADE (#257) — the one drafting gesture this page spends. Under
-            decoration the graph-paper ground would otherwise begin on a hard ruled
-            edge right under the nav; `top` fades the ink out toward the top of the
-            band and back to FULL strength at its foot, so the sheet reads as fading
-            IN behind the headline and meets the page grid below with no seam. The
-            band is full-bleed on purpose: a fade inside the centred column would
-            leave crisp grid in the margins beside it and read as a patch, not a
-            fade. It paints `--deco-grid` on a masked ::before layer, so the ink rides
-            the dial and the band is INERT at decoration 0 — light and
-            dark render exactly as before. */}
+        {/* The band's one ground is the Hero's own paper sheet, so the section adds
+            no second one (#257's `data-decoration-fade` would stack under it). */}
         <section className="bg-background">
           {/* HAIRLINE RAILS — the hero band is framed by the content column's own
               construction lines: a dashed rail down each edge of the content column (72rem
               less its two 1.5rem gutters, so the rails meet the ruled grid below)
               and a rule across the viewport at its foot. The top rule is switched
-              off because the band sits directly under the nav's border. On a
-              WRAPPER, not the section: the ground fade above already owns the
-              section's `::before`. */}
+              off because the band sits directly under the nav's border. */}
           <div className="hairline-rails pt-16 [--hairline-rail-width:69rem] [--hairline-rails-top:none]">
             <div className="mx-auto max-w-6xl px-6">
               <Hero
