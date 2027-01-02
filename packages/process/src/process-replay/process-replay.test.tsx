@@ -112,6 +112,9 @@ describe("ProcessReplay", () => {
     reduced = true;
     render(<ProcessReplay graph={graph} log={log} bucketMs={HOUR} defaultPlaying />);
     expect(screen.getByRole("button", { name: "Play replay" })).toBeInTheDocument();
+    // React Flow measures the map's nodes in a frame of its own. Run that one; a playback
+    // loop would queue the next frame each time and still show up here.
+    flushFrame(0);
     expect(frames).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Play replay" }));
     expect(frames).toHaveLength(1);
