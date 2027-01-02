@@ -15,6 +15,17 @@ export const PATCHED_PACKAGES = ["@radix-ui/react-scroll-area", "@radix-ui/react
 
 const ROOT_PKG = "package.json";
 
+// `radix-ui` pins the patched primitives; pnpm exposes that transitive copy here.
+const UMBRELLA = "radix-ui";
+const HOISTED = "node_modules/.pnpm/node_modules";
+
+function installedDir(ctx, name, deps, consumerDir) {
+  if (name in deps) return resolvePkgDir(ctx, name, consumerDir);
+  if (!(UMBRELLA in deps)) return null;
+  const dir = `${HOISTED}/${name}`;
+  return ctx.exists(`${dir}/package.json`) ? dir : null;
+}
+
 // ── fixtures ─────────────────────────────────────────────────────────────────
 const PATCHED = Object.fromEntries(PATCHED_PACKAGES.map((n) => [`${n}@1.0.0`, `patches/x.patch`]));
 function tree({ registered = PATCHED, dirty = null, installed = true } = {}) {
@@ -22,13 +33,13 @@ function tree({ registered = PATCHED, dirty = null, installed = true } = {}) {
     [ROOT_PKG]: JSON.stringify({ pnpm: { patchedDependencies: registered } }),
     "packages/ui/package.json": JSON.stringify({
       name: "@elabs-ai/components-ui",
-      dependencies: Object.fromEntries(PATCHED_PACKAGES.map((n) => [n, "1.0.0"])),
+      dependencies: { "radix-ui": "1.0.0" },
     }),
   };
   if (installed)
     for (const n of PATCHED_PACKAGES) {
-      files[`packages/ui/node_modules/${n}/package.json`] = "{}";
-      files[`packages/ui/node_modules/${n}/dist/index.mjs`] =
+      files[`node_modules/.pnpm/node_modules/${n}/package.json`] = "{}";
+      files[`node_modules/.pnpm/node_modules/${n}/dist/index.mjs`] =
         n === dirty ? "<style dangerouslySetInnerHTML={{__html: css}} />" : "export {};";
     }
   return { files };
@@ -52,8 +63,7 @@ export default {
         });
       let resolved = 0;
       for (const p of ctx.packages()) {
-        if (!(name in (p.json.dependencies ?? {}))) continue;
-        const dir = resolvePkgDir(ctx, name, p.dir);
+        const dir = installedDir(ctx, name, p.json.dependencies ?? {}, p.dir);
         if (!dir) continue;
         resolved++;
         if (depIsDirty(ctx, dir))
