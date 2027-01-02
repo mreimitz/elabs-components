@@ -855,7 +855,6 @@ const ComposedChartPlot = forwardRef<HTMLDivElement, ComposedChartPlotProps>(fun
   },
   forwardedRef,
 ) {
-  const accessibleDescription = useDescriptionWithNote(accessibleLabel, authoredDescription);
   const hoverLinked = hoverCategory !== undefined || onHoverCategory !== undefined;
   const internalRef = useRef<HTMLDivElement>(null);
   const margin = resolveChartMargin(marginProp, DEFAULT_CARTESIAN_MARGIN);
@@ -948,6 +947,11 @@ const ComposedChartPlot = forwardRef<HTMLDivElement, ComposedChartPlotProps>(fun
     valueFormat: legendFormat.valueFormat,
     currency: legendFormat.currency,
   });
+  const accessibleDescription = useDescriptionWithNote(
+    accessibleLabel,
+    authoredDescription,
+    containerLegend.hiddenKeys,
+  );
 
   // Merge the forwarded ref with the internal containerRef (used for tooltip anchoring).
   const mergedRef = useMemo(() => mergeRefs(internalRef, forwardedRef), [forwardedRef]);

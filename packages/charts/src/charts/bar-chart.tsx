@@ -2029,6 +2029,7 @@ const BarChartPlot = forwardRef<HTMLDivElement, BarChartPlotProps>(function BarC
     children,
     data,
     xDataKey,
+    hiddenKeys: containerLegend.hiddenKeys,
   });
   const {
     role,
