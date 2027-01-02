@@ -856,7 +856,6 @@ const ComposedChartPlot = forwardRef<HTMLDivElement, ComposedChartPlotProps>(fun
   },
   forwardedRef,
 ) {
-  const accessibleDescription = useDescriptionWithNote(accessibleLabel, authoredDescription);
   const hoverLinked = hoverCategory !== undefined || onHoverCategory !== undefined;
   const internalRef = useRef<HTMLDivElement>(null);
   const margin = resolveCartesianMargin(marginProp);
@@ -925,6 +924,17 @@ const ComposedChartPlot = forwardRef<HTMLDivElement, ComposedChartPlotProps>(fun
       { id: rightId, label: rightSideLabel, keys: keysByAxis.get(rightId)!, align: "end" as const },
     ];
   }, [composedSeriesForLegend, leftSideLabel, rightSideLabel]);
+  // The tooltip table sorts its rows by what they SAY, so a named series must be
+  // listed by its name here, not by its column key.
+  const tooltipAxisGroups = useMemo(() => {
+    const labels = new Map(
+      composedSeriesForLegend.lines.map((line) => [line.dataKey, line.name ?? line.dataKey]),
+    );
+    return legendSplitGroups?.map((group) => ({
+      ...group,
+      keys: group.keys.map((key) => labels.get(key) ?? key),
+    }));
+  }, [composedSeriesForLegend, legendSplitGroups]);
   // RM-145: the selection session + toolbar; a pass-through with gestures off.
   const containerSelection = useContainerSelection(
     {
@@ -949,6 +959,11 @@ const ComposedChartPlot = forwardRef<HTMLDivElement, ComposedChartPlotProps>(fun
     valueFormat: legendFormat.valueFormat,
     currency: legendFormat.currency,
   });
+  const accessibleDescription = useDescriptionWithNote(
+    accessibleLabel,
+    authoredDescription,
+    containerLegend.hiddenKeys,
+  );
 
   // Merge the forwarded ref with the internal containerRef (used for tooltip anchoring).
   const mergedRef = useMemo(() => mergeRefs(internalRef, forwardedRef), [forwardedRef]);
@@ -1045,7 +1060,7 @@ const ComposedChartPlot = forwardRef<HTMLDivElement, ComposedChartPlotProps>(fun
                 xDataKey={xDataKey}
                 xScaleType={xScaleType}
                 yAxes={yAxes}
-                tooltipAxisGroups={legendSplitGroups}
+                tooltipAxisGroups={tooltipAxisGroups}
                 yDomainTweenDuration={yDomainTweenDuration}
               >
                 {children}

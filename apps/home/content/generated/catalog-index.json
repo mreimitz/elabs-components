@@ -2081,7 +2081,7 @@
     "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
     "question": "",
     "block": null,
-    "stories": 70,
+    "stories": 74,
     "first": "charts-autochart--line-inferred",
     "featured": 0
   },
@@ -5699,6 +5699,20 @@
   },
   {
     "section": "components",
+    "slug": "site-wayfinding",
+    "name": "Site Wayfinding",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "A2uiSurface",
+    "summary": "The SAFE generative-UI path: renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
+    "question": "",
+    "block": null,
+    "stories": 4,
+    "first": "ai-site-wayfinding--long-guide",
+    "featured": 0
+  },
+  {
+    "section": "components",
     "slug": "sitefooter",
     "name": "SiteFooter",
     "group": "Layout",
@@ -6463,7 +6477,7 @@
     "summary": "Hover readout for the point/series under the pointer.",
     "question": "",
     "block": null,
-    "stories": 8,
+    "stories": 9,
     "first": "charts-tooltip-presets--rows",
     "featured": 0
   },

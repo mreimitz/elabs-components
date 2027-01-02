@@ -588,6 +588,7 @@ const LineChartPlot = forwardRef<HTMLDivElement, LineChartPlotProps>(function Li
     children,
     data,
     xDataKey,
+    hiddenKeys: containerLegend.hiddenKeys,
   });
   const {
     role,

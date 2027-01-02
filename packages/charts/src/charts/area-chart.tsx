@@ -613,6 +613,7 @@ const AreaChartPlot = forwardRef<HTMLDivElement, AreaChartPlotProps>(function Ar
     children,
     data,
     xDataKey,
+    hiddenKeys: containerLegend.hiddenKeys,
   });
   const {
     role,

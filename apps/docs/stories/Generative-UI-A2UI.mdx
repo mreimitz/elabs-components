@@ -2,6 +2,7 @@ import { Canvas, Meta } from "@storybook/addon-docs/blocks";
 import * as A2uiStories from "../../../packages/ai/src/a2ui/a2ui-surface.stories";
 import * as SiteFrameStories from "../../../packages/ai/src/a2ui/site-frame.stories";
 import * as SiteLayoutStories from "../../../packages/ai/src/a2ui/site-layout.stories";
+import * as SiteWayfindingStories from "../../../packages/ai/src/a2ui/site-wayfinding.stories";
 import * as SiteSectionsStories from "../../../packages/ai/src/a2ui/site-sections.stories";
 import * as SiteLinkStories from "../../../packages/ai/src/a2ui/site-link.stories";
 import * as RichTextStories from "../../../packages/ai/src/a2ui/rich-text.stories";
@@ -665,6 +666,43 @@ around it. Its `id` is the `anchor` of a link, and the sticky header does not co
 
 In code you write yourself, use the same parts from `@elabs-ai/components-ui` with plain addresses:
 `SiteHeader`, `SiteNav`, `SiteFooter` and `Section`, in a `SiteShell`.
+
+### The path to a page and the menu of its parts
+
+`Breadcrumb` shows the pages above this one, and `TableOfContents` what is on it. Both are plain links
+in a navigation landmark of their own, named apart from the one in the header.
+
+```json
+[
+  {
+    "type": "Breadcrumb",
+    "props": {
+      "items": [{ "label": "Guides", "to": { "page": "guides" } }],
+      "current": "Late containers"
+    }
+  },
+  {
+    "type": "TableOfContents",
+    "props": {
+      "items": [
+        { "label": "Fees", "anchor": "fees" },
+        { "label": "What helps", "anchor": "help" }
+      ]
+    }
+  }
+]
+```
+
+- **`current` is the name of this page**, and not a link. The trail is stored in the page, so it needs no
+  `currentPage` from your app. A page above it without an address is drawn as plain text and reported, like
+  any link.
+- **`anchor` is the `id` of an element on this page.** With a `context` the validator reports one that is
+  not there as `unknown-anchor`. You write the entries: most headings have no `id`, and an address made
+  from their words would change with them.
+- **Nothing follows the scroll position**, as that needs a script. In an app, `TableOfContents` from
+  `@elabs-ai/components-ui` does.
+
+<Canvas of={SiteWayfindingStories.LongGuide} />
 
 ### Marketing sections
 

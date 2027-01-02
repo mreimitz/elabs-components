@@ -1412,6 +1412,127 @@
         }
       }
     },
+    "Breadcrumb": {
+      "status": "approved",
+      "phase": "mvp",
+      "summary": "The path to this page: a link to each page above it, then the name of this one.",
+      "props": {
+        "items": {
+          "type": "array",
+          "required": true,
+          "minItems": 1,
+          "maxItems": 6,
+          "items": {
+            "shape": "LabelledLink"
+          },
+          "description": "The pages above this one, from the top down, without this page."
+        },
+        "current": {
+          "type": "text",
+          "shape": "VisibleText",
+          "required": true,
+          "maxLength": 120,
+          "description": "The name of this page. It is no link, and is marked as the current page."
+        }
+      },
+      "children": false,
+      "parents": ["Section", "Stack"],
+      "rendering": "server",
+      "guidance": {
+        "use": "Show where a page sits in a site with more than two levels.",
+        "avoid": [
+          "On the home page or a page directly below it",
+          "The steps a reader took to get here"
+        ],
+        "rules": [
+          "Put it first on the page, in a `Section` with `spacing` \"sm\" and no `title`.",
+          "Use the names the pages have in the navigation."
+        ],
+        "example": {
+          "type": "Breadcrumb",
+          "props": {
+            "items": [
+              {
+                "label": "Home",
+                "to": {
+                  "page": "home"
+                }
+              },
+              {
+                "label": "Guides",
+                "to": {
+                  "page": "guides"
+                }
+              }
+            ],
+            "current": "Late containers"
+          }
+        }
+      }
+    },
+    "TableOfContents": {
+      "status": "approved",
+      "phase": "mvp",
+      "summary": "A menu of the parts of this page. Each entry leads to an element on it.",
+      "props": {
+        "items": {
+          "type": "array",
+          "required": true,
+          "minItems": 2,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "shape": "VisibleText",
+                "maxLength": 120
+              },
+              "anchor": {
+                "type": "string",
+                "pattern": "^\\w[\\w.\\-]{0,127}$",
+                "refersTo": "anchor",
+                "description": "The `id` of an element on this page."
+              }
+            },
+            "requiredProperties": ["label", "anchor"]
+          },
+          "description": "The entries, in the order of the page."
+        },
+        "title": {
+          "type": "text",
+          "shape": "VisibleText",
+          "maxLength": 60,
+          "description": "The words above the list, which also name the menu. Without it \"On this page\"."
+        }
+      },
+      "children": false,
+      "parents": ["Section", "Stack", "Grid"],
+      "rendering": "server",
+      "guidance": {
+        "use": "Let a reader jump to a part of a long page.",
+        "avoid": ["A page that fits on two screens", "Links to other pages"],
+        "rules": [
+          "Give each part an `id`, on its `Section` or `Heading`, and name that `id` in `anchor`.",
+          "Use the words of the heading, or a shorter form of them.",
+          "Use one on a page, and do not give it the name of the site's navigation."
+        ],
+        "example": {
+          "type": "TableOfContents",
+          "props": {
+            "items": [
+              {
+                "label": "Fees",
+                "anchor": "fees"
+              },
+              {
+                "label": "What helps",
+                "anchor": "help"
+              }
+            ]
+          }
+        }
+      }
+    },
     "SiteFrame": {
       "builtin": true,
       "status": "approved",

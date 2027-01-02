@@ -84,6 +84,14 @@ export interface RampLegendProps {
   className?: string;
 }
 
+/**
+ * The hovered value's line on a ramp, without its height. The line is the text
+ * ink and its 1px edge the chart's ground, so one of the two stands out on every
+ * step, the darkest and the lightest included.
+ */
+export const RAMP_MARKER_CLASS =
+  "pointer-events-none absolute top-0 w-0.5 -translate-x-1/2 bg-chart-foreground outline-1 outline-chart-background transition-[left] duration-fast ease-standard motion-reduce:transition-none";
+
 /** The ramp's own `[0, 1]` position for `value`, clamped to the strip. */
 export function rampPositionOf(value: number, domain: readonly [number, number]): number {
   const [lo, hi] = domain;
@@ -158,7 +166,7 @@ export function RampLegend({
         )}
         {hasHover && markerT !== null ? (
           <div
-            className="pointer-events-none absolute top-0 h-full w-0.5 -translate-x-1/2 bg-chart-foreground transition-[left] duration-fast ease-standard motion-reduce:transition-none"
+            className={cn(RAMP_MARKER_CLASS, "h-full")}
             data-slot="ramp-legend-marker"
             data-ramp-marker-value={hover}
             id={`ramp-marker-${markId}`}
