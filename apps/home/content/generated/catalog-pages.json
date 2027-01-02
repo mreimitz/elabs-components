@@ -10155,6 +10155,11 @@
         "id": "charts-axes--bar-axis-titles",
         "name": "Bar Axis Titles",
         "description": "Bar category-axis titles: `BarXAxis title` names the columns of a vertical chart, `BarYAxis title` the rows of a horizontal one — each `outside` (default, in the margin) or `inside` (in the plot corner the matching `XAxis`/`YAxis` uses; it does not step around bars, so it paints over the last column or the first row, legible on its halo)."
+      },
+      {
+        "id": "charts-axes--wide-value-labels",
+        "name": "Wide Value Labels",
+        "description": "Labels wider than the margin get the room they need, on the side that needs it: up to 112 px, and up to a third of the chart (#514). A chart whose labels fit keeps its margin, and a `left` or `right` you set in `margin` is always kept."
       }
     ],
     "block": null,

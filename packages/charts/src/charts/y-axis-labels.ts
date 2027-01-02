@@ -47,7 +47,7 @@ export function valueAxisTickValues(
 
 /**
  * One tick's text. A unit repeated on every tick is visual noise the reader already
- * filtered out by the second tick — Datawrapper's River charts paint it once (RM-109).
+ * filtered out by the second tick, so it is painted once (RM-109).
  * `unitOn` names WHICH tick carries it.
  */
 export function valueAxisTickLabel(

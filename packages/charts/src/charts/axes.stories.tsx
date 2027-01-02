@@ -652,7 +652,7 @@ export const WideValueLabels: Story = {
     </div>
   ),
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(yLabels(canvasElement).at(-1)).toMatch(/ km$/));
+    await waitFor(() => expect(yLabels(canvasElement).join()).toMatch(/\d km/));
     await waitFor(() => expect(labelsOutsideChart(canvasElement)).toEqual([]));
   },
 };

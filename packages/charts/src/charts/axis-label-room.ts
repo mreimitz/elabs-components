@@ -28,8 +28,6 @@ import {
   useMemo,
   useState,
 } from "react";
-import { applyAliases, resolveProps } from "@elabs-ai/components-ui/definition";
-import { Y_AXIS_PART } from "../definitions/parts/y-axis.definition";
 import { useChartConfig, useChartFacetScope } from "./chart-config-context";
 import { isNamedChartChild } from "./chart-defs";
 import { makeValueSetFmt } from "./chart-formatters";
@@ -40,12 +38,11 @@ import {
   resolveAxisTickTarget,
   resolveYAxisTickCount,
   tickTargetForHeight,
-  withoutNonFiniteNumTicks,
   Y_TICK_TARGET_SHORT,
   Y_TICK_TARGET_TALL,
 } from "./tick-targets";
 import { estimateTextWidth } from "./use-text-measurer";
-import type { YAxisProps } from "./y-axis";
+import { resolveYAxisProps, type YAxisProps } from "./y-axis";
 import {
   DualAxisContext,
   VALUE_AXIS_LABEL_PADDING_PX,
@@ -162,8 +159,7 @@ function collectLabelledAxes(
         return;
       }
       if (!isNamedChartChild(child, "YAxis")) return;
-      const raw = withoutNonFiniteNumTicks(child.props as YAxisProps);
-      const props: YAxisProps = resolveProps(Y_AXIS_PART, applyAliases(Y_AXIS_PART, raw));
+      const props = resolveYAxisProps(child.props as YAxisProps);
       if (props.labelPlacement === "inside") return;
       axes.push(
         defaultTicks && props.ticks === undefined && props.yAxisId == null
