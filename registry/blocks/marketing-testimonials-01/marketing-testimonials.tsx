@@ -1,14 +1,8 @@
 import type { ReactNode } from "react";
-import {
-  Avatar,
-  AvatarFallback,
-  Card,
-  CardContent,
-  Rating,
-  SectionHeader,
-} from "@elabs-ai/components-ui";
+import { Testimonial } from "@elabs-ai/components-marketing";
+import { AvatarFallback, Rating, SectionHeader } from "@elabs-ai/components-ui";
 
-export interface Testimonial {
+export interface TestimonialItem {
   quote: string;
   name: string;
   role: string;
@@ -19,10 +13,10 @@ export interface Testimonial {
 export interface MarketingTestimonialsProps {
   eyebrow?: ReactNode;
   title?: ReactNode;
-  testimonials?: Testimonial[];
+  testimonials?: TestimonialItem[];
 }
 
-const DEFAULT_TESTIMONIALS: Testimonial[] = [
+const DEFAULT_TESTIMONIALS: TestimonialItem[] = [
   {
     quote: "The team stopped asking where a shipment is and started asking what to do about it.",
     name: "Ingrid Solberg",
@@ -64,14 +58,6 @@ const DEFAULT_TESTIMONIALS: Testimonial[] = [
   },
 ];
 
-const initials = (name: string) =>
-  name
-    .replace(/^Dr\.\s/, "")
-    .split(" ")
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2);
-
 /** What customers say, as a wall: each quote with who said it and, where given, their rating. */
 export function MarketingTestimonials({
   eyebrow = "Customers",
@@ -87,28 +73,24 @@ export function MarketingTestimonials({
       <ul className="columns-1 gap-4 md:columns-2 xl:columns-3">
         {testimonials.map((item) => (
           <li className="mb-4 break-inside-avoid" key={item.name}>
-            <Card>
-              <CardContent className="flex flex-col gap-4 p-5">
-                {item.rating ? (
+            <Testimonial
+              avatar={
+                <AvatarFallback className="text-caption" name={item.name.replace(/^Dr\.\s/, "")} />
+              }
+              name={item.name}
+              quote={item.quote}
+              rating={
+                item.rating ? (
                   <Rating
                     allowHalf
                     aria-label={`${item.rating} out of 5`}
                     readOnly
                     value={item.rating}
                   />
-                ) : null}
-                <blockquote className="text-body text-pretty">“{item.quote}”</blockquote>
-                <footer className="flex items-center gap-3">
-                  <Avatar className="size-9">
-                    <AvatarFallback className="text-caption">{initials(item.name)}</AvatarFallback>
-                  </Avatar>
-                  <div className="flex min-w-0 flex-col">
-                    <cite className="truncate text-body font-medium not-italic">{item.name}</cite>
-                    <span className="truncate text-meta text-muted-foreground">{item.role}</span>
-                  </div>
-                </footer>
-              </CardContent>
-            </Card>
+                ) : null
+              }
+              role={item.role}
+            />
           </li>
         ))}
       </ul>

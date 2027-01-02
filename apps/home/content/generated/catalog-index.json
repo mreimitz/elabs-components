@@ -608,7 +608,7 @@
     "group": "Marketing",
     "package": "patterns",
     "component": "MarketingFaq",
-    "summary": "An Accordion of pre-sale questions beside a person to ask.",
+    "summary": "Pre-sale questions that open one at a time, beside a person to ask.",
     "question": "",
     "block": "marketing-faq-01",
     "stories": 1,
@@ -3291,6 +3291,20 @@
   },
   {
     "section": "components",
+    "slug": "faq",
+    "name": "Faq",
+    "group": "Marketing",
+    "package": "marketing",
+    "component": "Faq",
+    "summary": "Questions, each with an answer that opens below it.",
+    "question": "",
+    "block": null,
+    "stories": 2,
+    "first": "marketing-faq--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
     "slug": "featuregrid",
     "name": "FeatureGrid",
     "group": "Marketing",
@@ -5027,6 +5041,20 @@
   },
   {
     "section": "components",
+    "slug": "pricingtable",
+    "name": "PricingTable",
+    "group": "Marketing",
+    "package": "marketing",
+    "component": "PricingTable",
+    "summary": "Plans compared feature by feature: one column for each plan, and in a narrow container one card for each.",
+    "question": "",
+    "block": null,
+    "stories": 2,
+    "first": "marketing-pricingtable--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
     "slug": "processcompare",
     "name": "ProcessCompare",
     "group": "Performance",
@@ -5665,7 +5693,7 @@
     "summary": "The SAFE generative-UI path: renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
     "question": "",
     "block": null,
-    "stories": 4,
+    "stories": 6,
     "first": "ai-site-sections--whole-page",
     "featured": 0
   },
@@ -6227,6 +6255,20 @@
     "block": null,
     "stories": 6,
     "first": "terminal-terminalworking--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
+    "slug": "testimonial",
+    "name": "Testimonial",
+    "group": "Marketing",
+    "package": "marketing",
+    "component": "Testimonial",
+    "summary": "One quote with who said it: a card to set beside others, or at size \"lg\" one on its own.",
+    "question": "",
+    "block": null,
+    "stories": 3,
+    "first": "marketing-testimonial--default",
     "featured": 0
   },
   {
