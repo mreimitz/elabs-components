@@ -127,11 +127,17 @@ async function checkWidths(root: ParentNode, setWidth: (width: number) => void) 
       if (width === SITE_WIDTHS.desktop) await expect(top).toBeLessThan(text.bottom);
     }
     for (const nav of root.querySelectorAll("[data-slot=site-nav]")) {
-      const shown = (slot: string) =>
-        nav.querySelector(`[data-slot=${slot}]`)?.checkVisibility() ?? false;
       if (!nav.querySelector("[data-slot=site-nav-list]")) continue;
-      await expect(shown("site-nav-menu"), `menu at ${width} px`).toBe(width < 768);
-      await expect(shown("site-nav-list"), `links at ${width} px`).toBe(width >= 768);
+      const shown = (slot: string) => {
+        const part = nav.querySelector(`[data-slot=${slot}]`);
+        return part !== null && getComputedStyle(part).display !== "none";
+      };
+      const where = () =>
+        `${nav.closest<HTMLElement>("[data-case]")?.dataset.case} at ${width} px, the navigation is ${nav.getBoundingClientRect().width} px`;
+      await waitFor(() => {
+        expect(shown("site-nav-menu"), `menu of ${where()}`).toBe(width < 768);
+        expect(shown("site-nav-list"), `links of ${where()}`).toBe(width >= 768);
+      });
     }
     for (const image of root.querySelectorAll("[data-slot=site-image]")) {
       const box = image.getBoundingClientRect();
