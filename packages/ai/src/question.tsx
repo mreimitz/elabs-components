@@ -20,6 +20,7 @@ import {
   useLocale,
 } from "@elabs-ai/components-ui";
 import { cn } from "@elabs-ai/components-ui/lib/cn";
+import { useControllableState } from "@radix-ui/react-use-controllable-state";
 import { Check } from "lucide-react";
 import {
   createContext,
@@ -106,8 +107,13 @@ export const Question = forwardRef<HTMLDivElement, QuestionProps>(function Quest
   const promptId = useId();
   const [selected, setSelected] = useState<string[]>([]);
   const [otherText, setOtherText] = useState("");
-  const [ownAnswer, setOwnAnswer] = useState<QuestionAnswerValue | null>(defaultAnswer ?? null);
-  const answer = answerProp !== undefined ? answerProp : ownAnswer;
+  const [answer, setAnswer] = useControllableState<QuestionAnswerValue | null>({
+    prop: answerProp,
+    defaultProp: defaultAnswer ?? null,
+    onChange: (next) => {
+      if (next) onAnswer?.(next);
+    },
+  });
   const otherChosen = selected.includes(OTHER);
   // A controlling host may take a while to hand the answer back: send it once.
   const [sent, setSent] = useState(false);
@@ -145,8 +151,7 @@ export const Question = forwardRef<HTMLDivElement, QuestionProps>(function Quest
     submittedRef.current = true;
     sentRef.current = true;
     setSent(true);
-    setOwnAnswer(next);
-    onAnswer?.(next);
+    setAnswer(next);
   };
 
   const context = useMemo<QuestionContextValue>(
