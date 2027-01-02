@@ -262,7 +262,13 @@ export const SelectSeries: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    (await canvas.findByRole("button", { name: "Select series signups" })).focus();
+    // The button comes once the chart has drawn itself; a busy machine needs over a second.
+    const series = await canvas.findByRole(
+      "button",
+      { name: "Select series signups" },
+      { timeout: 10_000 },
+    );
+    series.focus();
     await userEvent.keyboard("{Enter}");
     await expect(canvas.getByTestId("log").textContent).toContain(
       'part {"kind":"series","key":"signups"}',
