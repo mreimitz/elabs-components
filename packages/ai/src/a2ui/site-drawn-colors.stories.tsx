@@ -86,6 +86,14 @@ const EveryBlock: Story = {
   parameters: { a11y: { test: "off" } },
   play: async ({ canvasElement }) => {
     await Promise.all([...canvasElement.querySelectorAll("img")].map((img) => img.decode()));
+    // A message of `AssetFrame` fades in, and is still at opacity 0 when the story starts.
+    const ends = (a: Animation) => Number.isFinite(a.effect?.getComputedTiming().endTime);
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter(ends)
+        .map((a) => a.finished),
+    );
     const problems: string[] = [];
     for (const name of Object.keys(PAGES)) {
       const before = [scrollX, scrollY, canvasElement.innerHTML.length];
