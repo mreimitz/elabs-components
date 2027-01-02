@@ -220,7 +220,9 @@ export const ConditionalField: Story = {
     });
 
     // ...and, being required, blocks submit while empty.
-    await userEvent.click(canvas.getByRole("button", { name: "Submit" }));
+    // The Select hides the page from assistive tech until its list has closed,
+    // so wait for the button instead of reading it in the same tick.
+    await userEvent.click(await canvas.findByRole("button", { name: "Submit" }));
     await waitFor(() => {
       expect(canvas.getByLabelText(/Client secret/)).toHaveFocus();
     });
