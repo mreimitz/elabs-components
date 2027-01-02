@@ -30,7 +30,7 @@
 
 import { cn } from "@elabs-ai/components-ui";
 import { QuietDot } from "../../marks/quiet-dot";
-import { rampPositionOf } from "../legend/ramp-legend";
+import { RAMP_MARKER_CLASS, rampPositionOf } from "../legend/ramp-legend";
 import { HeatmapMissingMark } from "./heatmap-cell";
 import type { HeatmapEmptyValue } from "./heatmap-context";
 import { useChartTranslate } from "../chart-messages";
@@ -196,7 +196,7 @@ export function HeatmapLegend({
           </span>
           {hasHover && markerT !== null ? (
             <span
-              className="pointer-events-none absolute top-0 h-2.5 w-0.5 -translate-x-1/2 bg-chart-foreground transition-[left] duration-fast ease-standard motion-reduce:transition-none"
+              className={cn(RAMP_MARKER_CLASS, "h-2.5")}
               data-slot="heatmap-legend-marker"
               data-ramp-marker-value={hover}
               style={{ left: `${markerT * 100}%` }}
@@ -218,7 +218,7 @@ export function HeatmapLegend({
             {stepSpans}
           </span>
           <span
-            className="pointer-events-none absolute top-0 h-full w-0.5 -translate-x-1/2 bg-chart-foreground transition-[left] duration-fast ease-standard motion-reduce:transition-none"
+            className={cn(RAMP_MARKER_CLASS, "h-full")}
             data-slot="heatmap-legend-marker"
             data-ramp-marker-value={hover}
             style={{ left: `${markerT * 100}%` }}

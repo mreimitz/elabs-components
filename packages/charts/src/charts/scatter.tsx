@@ -5,12 +5,14 @@ import { useMemo } from "react";
 import { useSvgId } from "./svg-id";
 import { HaloText, PeakRing, seededRnd } from "../marks";
 import { resolvePalette, useChartStable, useYScale } from "./chart-context";
+import { useChartFacetScope } from "./chart-config-context";
 import { chartRowCategory } from "./chart-hover-link";
 import {
   type ChartSelectionProps,
   ChartSelectionMark,
   resolveMarkPaint,
   useChartSelection,
+  useDimmedUnlessSelected,
 } from "./chart-selection";
 import { CHART_HAIRLINE_WIDTH } from "../chart-hairline";
 import {
@@ -21,6 +23,7 @@ import {
   type ScatterColorByConfig,
   type ScatterShapeByConfig,
 } from "./scatter-encodings";
+import { DimmedMarkers } from "./series-hover-dim";
 import { SeriesMarkers, type SeriesMarkersProps } from "./series-markers";
 import { StaticSeriesPointMarker } from "./series-point-marker";
 import { isPaletteFill, type SeriesMarkerShape, seriesMarkerShape } from "./series-pattern";
@@ -151,6 +154,11 @@ export interface ScatterProps extends Omit<SeriesMarkersProps, "animate"> {
    * chart. Unlike `labelExtremes` it never fades the unlabelled points.
    */
   labels?: ScatterLabels;
+  /**
+   * Draw this series as context around another one: its points rest at a low opacity while
+   * their labels keep full contrast. Default: `false`.
+   */
+  dimmed?: boolean;
 }
 
 const DEFAULT_Y_GRADIENT_FROM = "var(--color-red-500)";
@@ -570,10 +578,16 @@ export function Scatter(rawProps: ScatterProps) {
     shapeBy,
     trend = false,
     labels,
+    dimmed: dimmedProp,
   } = useResolvedChartProps(SCATTER_PART, rawProps);
   const stable = useChartStable();
   const { data, xScale, xAccessor, innerHeight, lines, dateLabels } = stable;
   const selection = useChartSelection();
+  const dimmed = useDimmedUnlessSelected(dimmedProp);
+  // #695: in a `ChartMultiples` panel an equal value keeps its colour, size and shape in every
+  // panel, so the three encodings read the whole grid's rows, not this panel's.
+  const panelRows = useChartFacetScope()?.panelRows;
+  const encodingRows = useMemo(() => (panelRows ? panelRows.flat() : data), [panelRows, data]);
 
   const yGradientConfig = (() => {
     if (!yGradient) {
@@ -647,11 +661,17 @@ export function Scatter(rawProps: ScatterProps) {
   // RM-115: sizeKey / colorBy / shapeBy — per-point encodings resolved once
   // per render, cheap and side-effect-free like `points` above.
   const sizeDomainMax = useMemo(
-    () => (sizeKey ? scatterSizeDomainMax(data, sizeKey) : 0),
-    [data, sizeKey],
+    () => (sizeKey ? scatterSizeDomainMax(encodingRows, sizeKey) : 0),
+    [encodingRows, sizeKey],
   );
-  const colorByResolution = useMemo(() => resolveColorBy(data, colorBy), [data, colorBy]);
-  const shapeByResolution = useMemo(() => resolveShapeBy(data, shapeBy), [data, shapeBy]);
+  const colorByResolution = useMemo(
+    () => resolveColorBy(encodingRows, colorBy),
+    [encodingRows, colorBy],
+  );
+  const shapeByResolution = useMemo(
+    () => resolveShapeBy(encodingRows, shapeBy),
+    [encodingRows, shapeBy],
+  );
   const radiusOf = sizeKey
     ? (p: ScatterPointDatum) => resolveScatterSizeRadius(p.d[sizeKey], sizeDomainMax, sizeRange)
     : undefined;
@@ -717,49 +737,51 @@ export function Scatter(rawProps: ScatterProps) {
 
       {trend ? <TrendLine dataKey={dataKey} kind={trend} yAxisId={seriesConfig?.yAxisId} /> : null}
 
-      {useCustomMarkers ? (
-        <ScatterCustomMarkers
-          dateLabels={dateLabels}
-          fadedOpacity={fadedOpacity}
-          fill={finalFill}
-          gridLineYs={gridLineYs}
-          innerHeight={innerHeight}
-          labelExtremes={labelExtremes}
-          outlineColor={outlineColor}
-          outlineWidth={outlineWidth}
-          points={points}
-          radius={radius}
-          ringGap={ringGap}
-          categoryAt={hasSelection ? (index) => chartRowCategory(stable, index) : undefined}
-          fillOf={fillOf}
-          radiusOf={radiusOf}
-          selection={hasSelection ? selection : null}
-          shape={seriesShape}
-          shapeOf={shapeOf}
-          stroke={finalStroke}
-          strokeFollowsFill={resolvedStroke === undefined}
-          strokeWidth={strokeWidth}
-        />
-      ) : (
-        <SeriesMarkers
-          animate={animate}
-          dataKey={dataKey}
-          enterBlur={enterBlur}
-          fadeOnHover={fadeOnHover}
-          fill={resolvedFill}
-          inactiveBlur={inactiveBlur}
-          inactiveOpacity={inactiveOpacity}
-          outlineColor={outlineColor}
-          outlineWidth={outlineWidth}
-          pointSlot="scatter-point"
-          radius={radius}
-          ringGap={ringGap}
-          shape={seriesShape}
-          showActiveHighlight={showActiveHighlight}
-          stroke={resolvedStroke}
-          strokeWidth={strokeWidth}
-        />
-      )}
+      <DimmedMarkers dimmed={dimmed}>
+        {useCustomMarkers ? (
+          <ScatterCustomMarkers
+            dateLabels={dateLabels}
+            fadedOpacity={fadedOpacity}
+            fill={finalFill}
+            gridLineYs={gridLineYs}
+            innerHeight={innerHeight}
+            labelExtremes={labelExtremes}
+            outlineColor={outlineColor}
+            outlineWidth={outlineWidth}
+            points={points}
+            radius={radius}
+            ringGap={ringGap}
+            categoryAt={hasSelection ? (index) => chartRowCategory(stable, index) : undefined}
+            fillOf={fillOf}
+            radiusOf={radiusOf}
+            selection={hasSelection ? selection : null}
+            shape={seriesShape}
+            shapeOf={shapeOf}
+            stroke={finalStroke}
+            strokeFollowsFill={resolvedStroke === undefined}
+            strokeWidth={strokeWidth}
+          />
+        ) : (
+          <SeriesMarkers
+            animate={animate}
+            dataKey={dataKey}
+            enterBlur={enterBlur}
+            fadeOnHover={fadeOnHover}
+            fill={resolvedFill}
+            inactiveBlur={inactiveBlur}
+            inactiveOpacity={inactiveOpacity}
+            outlineColor={outlineColor}
+            outlineWidth={outlineWidth}
+            pointSlot="scatter-point"
+            radius={radius}
+            ringGap={ringGap}
+            shape={seriesShape}
+            showActiveHighlight={showActiveHighlight}
+            stroke={resolvedStroke}
+            strokeWidth={strokeWidth}
+          />
+        )}
+      </DimmedMarkers>
 
       {highlightKey ? (
         <ScatterHighlightRings

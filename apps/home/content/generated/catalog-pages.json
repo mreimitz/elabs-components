@@ -10015,6 +10015,26 @@
         "description": "A dumbbell per year, on one shared scale and under one legend."
       },
       {
+        "id": "charts-autochart--facet-scatter",
+        "name": "Facet Scatter",
+        "description": "One scatter per region: one range on both axes, one size scale and one colour key for all."
+      },
+      {
+        "id": "charts-autochart--facet-scatter-own-range",
+        "name": "Facet Scatter Own Range",
+        "description": "`scales.x: \"independent\"`: each panel keeps its own price range and prints its own labels."
+      },
+      {
+        "id": "charts-autochart--facet-heatmap",
+        "name": "Facet Heatmap",
+        "description": "One heatmap per site: one ramp, one key, and every weekday and hour in the same place."
+      },
+      {
+        "id": "charts-autochart--facet-heatmap-highlight",
+        "name": "Facet Heatmap Highlight",
+        "description": "A highlighted heatmap panel is outlined: a faded shade would read as a lower value."
+      },
+      {
         "id": "charts-autochart--waterfall-step-options",
         "name": "Waterfall Step Options",
         "description": "`stepTones` paints the steps in theme roles: a negative tone is hatched too, never hue alone."
@@ -26554,6 +26574,13 @@
             "kind": "object"
           },
           {
+            "name": "dimmed",
+            "optional": true,
+            "type": "boolean",
+            "description": "Draw this series as context around another one: its points rest at a low opacity while their labels keep full contrast. Default: `false`.",
+            "kind": "boolean"
+          },
+          {
             "name": "dataKey",
             "optional": false,
             "type": "string",
@@ -29600,7 +29627,7 @@
             "name": "color",
             "optional": false,
             "type": "string",
-            "description": "The hovered series' own ink — matches its line/area stroke."
+            "description": "The hovered series' stroke. The text is this hue, darkened (or lightened) until it reads."
           },
           {
             "name": "pointerY",
@@ -29665,6 +29692,11 @@
         "id": "charts-tooltip-presets--focus",
         "name": "Focus",
         "description": "`focus` — the tooltip's nearest-series resolution drives RM-112's per-series dim (`SeriesHoverDim`): hovering closer to one series' line fades the other two to the shared excluded opacity. `ChartTooltip focus` registers the request on its own — no `focusOnHover` on the `LineChart` container below."
+      },
+      {
+        "id": "charts-tooltip-presets--sentence",
+        "name": "Sentence",
+        "description": "A full sentence instead of a label and a number: `rows` returns ONE row whose `label` is the sentence and whose `value` is empty. The sentence carries the unit, so it reads on its own: “3.4 % of workers were unemployed”, not “3.4 %”."
       },
       {
         "id": "charts-tooltip-presets--touch-pin",

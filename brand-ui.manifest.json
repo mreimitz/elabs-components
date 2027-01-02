@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T05:59:41.362Z",
+  "generatedAt": "2027-01-02T11:30:31.694Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -27255,7 +27255,7 @@
               "name": "color",
               "optional": false,
               "type": "string",
-              "description": "The hovered series' own ink — matches its line/area stroke."
+              "description": "The hovered series' stroke. The text is this hue, darkened (or lightened) until it reads."
             },
             {
               "name": "pointerY",
@@ -34828,6 +34828,13 @@
               "type": "ScatterLabels",
               "description": "Point labels with collision avoidance (RM-110): `{ key, mode?, priority? }` — `key` is the row field holding the label text; `mode` `\"auto\"` (default: thinned by plot area, fewer at narrow widths) | `\"all\"` | a predicate; `priority` decides who survives (default: the y value). Wave-1 integration (RM-115 × RM-110): when `sizeKey` is set and `labels` does not supply its own `priority`, the bubble's OWN `sizeKey` value becomes the priority reader — the biggest bubbles keep their labels first, matching what the eye already reads as \"important\" on a bubble chart. Every label that is not painted is restated `sr-only` by the chart. Unlike `labelExtremes` it never fades the unlabelled points.",
               "kind": "object"
+            },
+            {
+              "name": "dimmed",
+              "optional": true,
+              "type": "boolean",
+              "description": "Draw this series as context around another one: its points rest at a low opacity while their labels keep full contrast. Default: `false`.",
+              "kind": "boolean"
             },
             {
               "name": "dataKey",
@@ -52442,6 +52449,58 @@
             "Fixing a flat or wrong-looking surface inside a component — change the theme's token, not the component.",
             "Adding `dark:` overrides in a component — semantic tokens make every theme work, not only dark.",
             "Assuming a Storybook decorator supplies this context — the global decorator only sets data-theme, so a useTheme story must wrap itself."
+          ]
+        }
+      },
+      "subpaths": {
+        "@elabs-ai/components-tokens/drawn-colors": {
+          "components": [
+            {
+              "name": "THEME_COLORS",
+              "kind": "value",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            }
+          ],
+          "hooks": [],
+          "types": [
+            {
+              "name": "CheckDrawnColorsOptions",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "CollectDrawnColorsOptions",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "DrawnColor",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "DrawnColorReport",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "DrawnLayer",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "DrawnPage",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "NotChecked",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            }
+          ],
+          "otherExports": [
+            {
+              "name": "checkDrawnColors",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "collectDrawnColors",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            }
           ]
         }
       }

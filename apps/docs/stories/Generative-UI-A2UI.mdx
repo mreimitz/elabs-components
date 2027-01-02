@@ -861,6 +861,77 @@ else log(result.errors); // [{ source: "page", path, code, message }]
 - **Library words**, such as the name of the menu, are English. For another language pass a `wrapper`
   that puts a `LocaleProvider` around the page.
 
+### Proof in a browser
+
+The validator and the renderer check the stored tree. A wrong colour can still come from your own
+stylesheet, from a block of your own or from an SVG written into the page. So look at the finished
+page once more: `@elabs-ai/components-tokens/drawn-colors` holds the rules, and you bring the browser.
+The library has none. Run it where a browser is available, such as CI or a rendering worker, before
+you publish.
+
+```ts
+import {
+  checkDrawnColors,
+  collectDrawnColors,
+  THEME_COLORS,
+} from "@elabs-ai/components-tokens/drawn-colors";
+import { chromium } from "playwright"; // yours
+
+const browser = await chromium.launch();
+for (const width of [390, 1280]) {
+  const tab = await browser.newPage({
+    viewport: { width, height: 900 },
+    reducedMotion: "reduce",
+  });
+  await tab.goto(url, { waitUntil: "networkidle" });
+  const drawn = await tab.evaluate(collectDrawnColors, { colors: THEME_COLORS });
+  const report = checkDrawnColors(drawn);
+  if (!report.ok) log(report.page, report.theme, report.offTheme, report.lowContrast);
+  await tab.close();
+}
+await browser.close();
+```
+
+- **`collectDrawnColors`** runs in the page. It reads the computed colours and what lies behind each
+  text. Give it a tab of its own: it scrolls, opens closed `<details>` and ends running transitions.
+  It puts the scroll position and the `<details>` back. It makes no request itself, but scrolling and
+  opening can start the page's lazy loading.
+- **Only what is drawn is read.** Run it for each theme and width you publish. If parts of the page fade
+  in on scroll, show them first: what still has `opacity: 0` is listed as not checked.
+- **`checkDrawnColors`** is a plain function. `offTheme` names the element, the property and the
+  colour. `lowContrast` names the element and the pair as the eye sees it, with every transparent layer
+  blended in. The address, theme and width of the page are beside them.
+- **Thresholds** are those of WCAG: 4.5 for text, 3 for large text and for an icon that stands alone.
+  Change them with `contrast: { text: 7 }`.
+
+What is a colour of the theme:
+
+| Drawn colour                                | Counts when                                                                       |
+| ------------------------------------------- | --------------------------------------------------------------------------------- |
+| A token                                     | Always, in any form the browser computes: `oklch()`, `oklab()`, `lab()`, `rgb()`. |
+| A token in a part with its own `data-theme` | The theme of that part has it, or the theme of the page around it.                |
+| Your `tokens`                               | Always, instead of the library's value: the page itself resolves the theme.       |
+| An opacity step, such as `/10`              | The colour below it is a token. `color-mix()` with `transparent` is the same.     |
+| `color-mix()` of two tokens                 | Only when listed. Add yours: `{ ...THEME_COLORS, tint: "color-mix(…)" }`.         |
+| `currentColor`                              | The colour it takes does.                                                         |
+| A gradient, a shadow, a filter              | Each colour in it does.                                                           |
+| `transparent`, or a hidden element          | Not judged: nothing is drawn.                                                     |
+
+- **`notChecked` lists what nobody could look at**, with a reason: the pixels of an `<img>` (an SVG file
+  too), of a video, a canvas or a background picture, another document, a control the browser draws
+  (a check box, a slider, the button of a file input), an SVG filter, a control without words or a
+  picture, and what has `opacity: 0`. Also a text or an icon over one of these, under a mask, a filter,
+  a blend mode or another element, filled with a gradient, or cut off or off the screen. These do not
+  fail the page. Show them to a person.
+- **Contrast is not judged** for borders, for an icon beside its own text, for the bars and lines of a
+  chart (its labels are), for a control that is switched off, and for states such as hover and focus.
+  A text is measured at both ends and in the middle of up to three lines, a label in an SVG in its middle.
+- **The page resolves its own theme.** If it loads a stylesheet you do not trust, which could redefine a
+  token, pass the `colors` of a page you do trust: `checkDrawnColors(drawn, { colors })`. If parts of the
+  page have a `data-theme` of their own, pass theirs too, by name: `{ colors, themes: { dark: … } }`.
+- **With `tsx` or esbuild's `keepNames`**, first call
+  `tab.addInitScript("globalThis.__name = (f) => f")`: those tools put a helper into every function.
+
 ### Data from your own tables
 
 A block with inline data can take a `binding` instead: a reference to a table your app owns. In the
