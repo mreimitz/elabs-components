@@ -916,7 +916,7 @@
       "type": "registry:block",
       "root": "registry/blocks/marketing-faq-01",
       "title": "Marketing — FAQ",
-      "description": "An Accordion of pre-sale questions beside a person to ask.",
+      "description": "Pre-sale questions that open one at a time, beside a person to ask.",
       "categories": ["marketing"]
     },
     {

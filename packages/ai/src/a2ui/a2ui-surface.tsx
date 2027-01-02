@@ -31,11 +31,13 @@ import {
 
 import { completeJson, parseSurfaceJson } from "./core/complete-json";
 import { a2uiElementId, type A2uiLinkResolver } from "./core/link";
+import { A2UI_RICH_TEXT_SUBSET } from "./core/rich-text";
 import type {
   A2uiAction,
   A2uiElement,
   A2uiError,
   A2uiNode,
+  A2uiPropSchema,
   A2uiPropValue,
   A2uiSurfaceSpec,
 } from "./core/spec";
@@ -45,6 +47,7 @@ import {
   isA2uiElement,
   validateA2uiSurface,
 } from "./core/validate";
+import { RichText } from "./rich-text";
 import { SiteFrame, SitePageContext } from "./site-frame";
 import { SiteLinkContext, type SiteLinkContextValue } from "./site-link";
 import { catalogSchema, uiCatalog, type A2uiCatalog } from "./ui-catalog";
@@ -214,6 +217,43 @@ function renderPropValue(value: A2uiPropValue, path: string, ctx: RenderCtx): un
   return value;
 }
 
+const withRichText = new WeakMap<A2uiPropSchema, boolean>();
+
+/** Whether a list or an object of this schema has rich text in it, at any depth. */
+function holdsRichText(schema: A2uiPropSchema): boolean {
+  let holds = withRichText.get(schema);
+  if (holds === undefined) {
+    holds = [schema.items, ...Object.values(schema.properties ?? {})].some(
+      (inner) => inner && (inner.format === A2UI_RICH_TEXT_SUBSET || holdsRichText(inner)),
+    );
+    withRichText.set(schema, holds);
+  }
+  return holds;
+}
+
+/**
+ * `value` with the rich text inside its lists and objects drawn, such as the answers of a `Faq`:
+ * the components of other packages have no parser for it. A prop that is rich text itself stays a
+ * string. What holds none is handed on as it is, so that `pathOf` finds its objects.
+ */
+function drawRichText(value: unknown, schema: A2uiPropSchema | undefined, nested = false): unknown {
+  if (!schema) return value;
+  if (nested && schema.format === A2UI_RICH_TEXT_SUBSET)
+    return typeof value === "string" ? (
+      <RichText subset={A2UI_RICH_TEXT_SUBSET} text={value} />
+    ) : (
+      value
+    );
+  if (typeof value !== "object" || value === null || !holdsRichText(schema)) return value;
+  if (Array.isArray(value)) return value.map((item) => drawRichText(item, schema.items, true));
+  return Object.fromEntries(
+    Object.entries(value).map(([name, item]) => [
+      name,
+      drawRichText(item, schema.properties?.[name], true),
+    ]),
+  );
+}
+
 function renderNode(node: A2uiNode, path: string, ctx: RenderCtx): ReactNode {
   if (ctx.invalid.has(path)) return null;
   if (typeof node === "string" || typeof node === "number") return node;
@@ -239,7 +279,7 @@ function renderNode(node: A2uiNode, path: string, ctx: RenderCtx): ReactNode {
     props[name] =
       schema?.type === "node" || entry.schema.slots?.[name]
         ? renderPropValue(value, `${path}.props.${name}`, ctx)
-        : value;
+        : drawRichText(value, schema);
   }
   for (const [event, action] of Object.entries(node.on ?? {})) {
     const handlerName = entry.schema.events[event];

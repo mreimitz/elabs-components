@@ -1252,6 +1252,14 @@ export const DEFAULT_MESSAGES: Record<string, MessageValue> = {
   "ai.testResults.skippedCount": { one: "{count} skipped", other: "{count} skipped" },
   "ai.testResults.testsPassed": "{passed}/{total} tests passed",
 
+  // ── @elabs-ai/components-marketing ────────────────────────────────────────
+  // The `PricingTable` block of a stored page. In code its `labels` prop says these.
+  "marketing.pricingTable.caption": "Features by plan",
+  "marketing.pricingTable.feature": "Feature",
+  "marketing.pricingTable.included": "Included",
+  "marketing.pricingTable.notIncluded": "Not included",
+  "marketing.pricingTable.highlighted": "Most popular",
+
   // ── @elabs-ai/components-editor ───────────────────────────────────────────
   // DecisionCard (ai-objects). Status vocabulary + the card's own accessible name
   // and the "Alternatives considered" section (shared by its heading and its list's

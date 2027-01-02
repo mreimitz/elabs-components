@@ -11,6 +11,7 @@ import {
   type A2uiLinkResolver,
   type A2uiProfile,
   diffA2uiProfiles,
+  resolveBindings,
   SITE_SAFE_PROFILE,
   validateA2uiSurface,
 } from "./core-entry";
@@ -18,11 +19,15 @@ import { a2uiHeadings } from "./core/page";
 import { SITE_SAFE_UI_BINDINGS } from "./site-safe-bindings";
 import {
   CTA,
+  FAQ,
   FEATURES,
   HERO,
   inSection,
+  PRICING,
+  SECOND_PAGE,
   sitePage,
   STATS,
+  TESTIMONIAL,
   WHOLE_PAGE,
 } from "./site-sections.fixtures";
 import { createA2uiCatalog } from "./ui-catalog";
@@ -48,13 +53,13 @@ const link = { type: "SiteLink", props: { to: { page: "p" }, label: "l" } };
 const chart = { type: "AutoChart", props: { spec: { series: ["a"], data: [{ a: 1 }] } } };
 
 describe("the rules", () => {
-  it("accept the whole page, without a warning", () => {
-    const { errors, warnings } = validateA2uiSurface(WHOLE_PAGE, SITE);
+  it.each([WHOLE_PAGE, SECOND_PAGE])("accept a whole page, without a warning", (tree) => {
+    const { errors, warnings } = validateA2uiSurface(tree, SITE);
     expect([...errors, ...(warnings ?? [])]).toEqual([]);
-    expect(accepts(WHOLE_PAGE)).toBe(true);
+    expect(accepts(tree)).toBe(true);
   });
 
-  it.each([HERO, FEATURES, STATS, CTA])(
+  it.each([HERO, FEATURES, STATS, CTA, FAQ, TESTIMONIAL, PRICING])(
     "$type refuses className, animate and every colour",
     (block) => {
       for (const key of ["className", "animate", "style", "color", "background", "tone"])
@@ -100,10 +105,36 @@ describe("the rules", () => {
   it("a full-width band sits on the page, and a panel in a section", () => {
     const ok = (tree: object) => validateA2uiSurface(tree, SITE).ok;
     expect(ok(sitePage(inSection(HERO)))).toBe(false);
-    for (const panel of [FEATURES, STATS, CTA]) {
+    for (const panel of [FEATURES, STATS, CTA, FAQ, TESTIMONIAL, PRICING]) {
       expect(ok(sitePage(inSection(panel)))).toBe(true);
       expect(ok(sitePage(panel))).toBe(false);
     }
+  });
+
+  it("an answer is rich text, and the rest of the new sections plain text", () => {
+    const faq = (item: object) => problems(FAQ, { items: [item] });
+    expect(faq({ question: "q", answer: "**a**" })).toEqual([]);
+    for (const answer of ["<b>a</b>", "# a", "![a](b)", "[a](javascript:x)", " ", undefined])
+      expect(faq({ question: "q", answer }), answer).not.toEqual([]);
+    expect(faq({ question: " ", answer: "a" })).toHaveLength(1);
+    expect(problems(FAQ, { items: [] })).toHaveLength(1);
+    expect(problems(TESTIMONIAL, { quote: " " })).toHaveLength(1);
+    expect(problems(TESTIMONIAL, { name: " " })).toHaveLength(1);
+    expect(problems(TESTIMONIAL, { rating: 5 })).toEqual(["unknown-prop@rating"]);
+    for (const avatar of ["AB", link, chart])
+      expect(problems(TESTIMONIAL, { avatar })).not.toEqual([]);
+  });
+
+  it("a PricingTable has its rows or a binding, and a row is a list of plain cells", () => {
+    const { columns, rows, ...rest } = PRICING.props;
+    const table = (props: object) => problems({ type: "PricingTable", props: { ...props } });
+    const binding = { table: "ws/plans", columns: ["plan", "price"] };
+    expect(table({ ...rest, binding })).toEqual([]);
+    expect(table({ ...rest, binding, rows })).not.toEqual([]);
+    expect(table({ ...rest, columns })).not.toEqual([]);
+    expect(table({ columns, rows: Array(7).fill(["a"]) })).toHaveLength(1);
+    for (const cell of [link, ["a"], { color: "red" }])
+      expect(table({ columns, rows: [[cell]] })).toHaveLength(1);
   });
 
   it("warn about points without a heading above them: their section needs a title", () => {
@@ -150,6 +181,73 @@ describe("the bindings of @elabs-ai/components-marketing", () => {
 describe("the drawn page", () => {
   const resolveLink: A2uiLinkResolver = (to) =>
     "page" in to ? { href: `/${to.page}` } : "asset" in to ? { href: "/landscape.svg" } : null;
+
+  it("draws rich answers, quotes with their marks outside the text, and the plans", () => {
+    const { container } = render(
+      <A2uiSurface surface={SECOND_PAGE} catalog={catalog} resolveLink={resolveLink} />,
+    );
+    const drawn = screen.getAllByRole("heading").map((h) => [h.tagName, h.textContent]);
+    const declared = a2uiHeadings(SECOND_PAGE.root, SITE);
+    expect(declared.map(({ level, text }) => [`H${level}`, text])).toEqual(drawn);
+    expect(screen.getByRole("link", { name: "the plans" })).toHaveAttribute("href", "/plans");
+    expect(screen.getByText("numbers").tagName).toBe("STRONG");
+    // Native elements: an answer opens without JavaScript.
+    const items = container.querySelectorAll("details");
+    expect([...items].map((item) => item.open)).toEqual([true, false, false]);
+    expect(container.querySelectorAll("figure blockquote")).toHaveLength(3);
+    expect(container.querySelectorAll("[data-slot=avatar] img")).toHaveLength(2);
+    expect(screen.getByRole("table")).toHaveTextContent("€40");
+  });
+
+  it("reports a dead link in an answer at that answer", () => {
+    const onError = vi.fn();
+    render(
+      <A2uiSurface
+        surface={SECOND_PAGE}
+        catalog={catalog}
+        resolveLink={(to) => ("asset" in to ? { href: "/landscape.svg" } : null)}
+        onError={onError}
+      />,
+    );
+    expect(onError.mock.calls.flat(2)).toEqual([
+      expect.objectContaining({
+        code: "unresolved-link",
+        path: "root.children[3].children[0].props.items[0].answer",
+      }),
+    ]);
+  });
+
+  it("a bound PricingTable shows the rows and the formats of the host's table", async () => {
+    const binding = {
+      table: "ws/plans",
+      columns: ["plan", "price", "sso"],
+      format: [{ column: "price", format: "currency:EUR:0" }],
+    };
+    const { tree, errors } = await resolveBindings(
+      sitePage(inSection({ type: "PricingTable", props: { binding, price: "price" } })),
+      SITE,
+      {
+        resolve: () => ({
+          columns: [
+            { key: "plan", label: "Plan" },
+            { key: "price", label: "a month" },
+            { key: "sso", label: "Single sign-on" },
+          ],
+          rows: [
+            { plan: "Free", price: 0, sso: false },
+            { plan: "Team", price: 40, sso: true },
+          ],
+        }),
+      },
+    );
+    expect(errors).toEqual([]);
+    render(<A2uiSurface surface={tree} catalog={catalog} />);
+    const rows = within(screen.getByRole("table")).getAllByRole("row");
+    expect(rows.map((row) => [...row.children].map((cell) => cell.textContent))).toEqual([
+      ["Feature", "Free€0a month", "Team€40a month"],
+      ["Single sign-on", "Not included", "Included"],
+    ]);
+  });
 
   it("has the headings in order, the links and the image", () => {
     const onError = vi.fn();

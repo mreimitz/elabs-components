@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { FileText, Quote } from "lucide-react";
 
 import { ContextRail, type ContextRailSection } from "./context-rail";
@@ -259,5 +261,32 @@ describe("ContextRail", () => {
     );
     expect(narrow.container.querySelector("[data-variant]")).toBeNull();
     narrow.unmount();
+  });
+
+  // #381: `Sidebar` hides itself below `md` in the server HTML; the strip that
+  // hydration puts there needs its place held, or the page moves.
+  it("16. the server HTML holds the narrow strip's place, and hydrates into the strip without warnings", async () => {
+    const rail = <ContextRail sections={sections} defaultOpen={false} />;
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(rail);
+    document.body.append(container);
+    const placeholder = container.querySelector('[data-slot="sidebar"]')!.previousElementSibling;
+    expect(placeholder).toHaveClass("w-(--sidebar-width-icon)", "shrink-0", "md:hidden");
+
+    setViewportWidth(400);
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const recovered = vi.fn();
+    let root!: ReturnType<typeof hydrateRoot>;
+    await act(async () => {
+      root = hydrateRoot(container, rail, { onRecoverableError: recovered });
+    });
+    expect(container.querySelector('[data-presentation="narrow"]')).not.toBeNull();
+    expect(container.querySelector('[data-slot="sidebar"]')).toBeNull();
+    expect(placeholder!.isConnected).toBe(false);
+    expect(consoleError).not.toHaveBeenCalled();
+    expect(recovered).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+    await act(async () => root.unmount());
+    container.remove();
   });
 });

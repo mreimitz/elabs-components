@@ -80,6 +80,9 @@ const CASES = [
   },
 ]);
 
+const nextPicture = () =>
+  new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+
 /** Sets the width in turn and collects what is wrong at each, once everything has settled. */
 async function checkWidths(root: ParentNode, setWidth: (width: number) => void) {
   await expect(root.querySelectorAll("[data-case]")).toHaveLength(CASES.length);
@@ -87,6 +90,8 @@ async function checkWidths(root: ParentNode, setWidth: (width: number) => void) 
   const ratios = new Map<Element, number>();
   for (const width of Object.values(SITE_WIDTHS)) {
     setWidth(width);
+    // The media queries of a frame are read again with its next picture.
+    await nextPicture();
     // A chart measures itself, and draws anew after the box has changed.
     await waitFor(
       () => {
