@@ -1268,6 +1268,8 @@ function renderChart(
           legend={containerLegend}
           xDataKey={x}
           xScale={spec.xType === "number" ? "linear" : "time"}
+          copyValueOnActivate={copyValueOnActivate}
+          onDatapointClick={links.onDatapointClick}
           accessibleLabel={spec.title}
           accessibleDescription={spec.description ?? spec.altText}
         >

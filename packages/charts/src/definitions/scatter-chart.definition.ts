@@ -17,6 +17,7 @@ import { DEFAULT_CHART_STATUS } from "../charts/chart-phase";
 import { chartStateGroup } from "../charts/props/chart-state";
 import {
   analyticsCommons,
+  interactionCommons,
   selectionCommons,
   selectionGestureCommons,
   editingCommons,
@@ -48,6 +49,7 @@ export const SCATTER_CHART = /* @__PURE__ */ defineChart<ScatterChartProps>()({
     a11yGroup,
     selectionCommons.group,
     selectionGestureCommons.group,
+    interactionCommons.group,
     analyticsCommons.group,
     frameSizeGroup,
   ],
@@ -79,6 +81,7 @@ export const SCATTER_CHART = /* @__PURE__ */ defineChart<ScatterChartProps>()({
     "onPhaseChange",
     ...selectionCommons.codeOnly,
     ...selectionGestureCommons.codeOnly,
+    ...interactionCommons.codeOnly,
   ],
   defaults: {
     xDataKey: "date",
