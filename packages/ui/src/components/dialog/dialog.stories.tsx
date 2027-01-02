@@ -721,7 +721,7 @@ export const DirtyGuard: Story = {
     );
 
     // 3. Save → closes with NO discard confirmation.
-    await userEvent.click(canvas.getByRole("button", { name: /edit dataset/i }));
+    await userEvent.click(await canvas.findByRole("button", { name: /edit dataset/i }));
     const reopened = await doc.findByRole("dialog");
     await userEvent.type(await within(reopened).findByLabelText("Dataset name"), "_v3");
     await userEvent.click(within(reopened).getByRole("button", { name: "Save" }));

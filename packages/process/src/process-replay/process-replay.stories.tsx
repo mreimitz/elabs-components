@@ -125,7 +125,8 @@ export const SpeedControl: Story = {
     await userEvent.click(option);
     await waitFor(() => expect(speed).toHaveTextContent("4×"));
 
-    const slider = canvas.getByRole("slider", { name: "Replay time" });
+    // The page leaves `aria-hidden` a moment after the list closes.
+    const slider = await canvas.findByRole("slider", { name: "Replay time" });
     slider.focus();
     await userEvent.keyboard("{Home}");
     await expect(slider).toHaveAttribute("aria-valuetext", "+0 s");

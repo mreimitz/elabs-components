@@ -426,7 +426,29 @@ const A11Y_MEASURE_ALL =
   (import.meta as unknown as { env?: Record<string, string | undefined> }).env
     ?.STORYBOOK_A11Y_MODE === "todo";
 
+/**
+ * In a test run Storybook pauses every CSS animation when the play function ends, before the
+ * accessibility scan. A select, menu or dialog still closing at that moment is frozen half-closed,
+ * and keeps the rest of the page `aria-hidden`. So finish the exit animation of a closed overlay
+ * and wait until it is gone. An overlay a story leaves open is not touched.
+ */
+async function finishClosingOverlays() {
+  const closing = ["dialog", "alertdialog", "menu", "listbox"]
+    .map((role) => `[role="${role}"][data-state="closed"]`)
+    .join();
+  for (let look = 0; look < 200; look += 1) {
+    const overlays = document.querySelectorAll(closing);
+    if (overlays.length === 0) return;
+    for (const overlay of overlays) {
+      for (const animation of overlay.getAnimations()) animation.finish();
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}
+
 const preview: Preview = {
+  // Runs before the accessibility addon's own `afterEach`, which scans the page.
+  afterEach: finishClosingOverlays,
   // Runs after the framework infers controls — see ./docgen.ts.
   // Cast: the enhancer only reads/writes `control`, `description` and `type`, which
   // is a structural subset of StrictArgTypes; it never constructs an arg type.

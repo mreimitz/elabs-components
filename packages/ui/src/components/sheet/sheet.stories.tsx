@@ -63,7 +63,7 @@ export const Default: Story = {
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
     // Reopen and stay open, so the axe run after the play checks the contents.
-    await userEvent.click(canvas.getByRole("button", { name: /open sheet/i }));
+    await userEvent.click(await canvas.findByRole("button", { name: /open sheet/i }));
     await waitFor(() => expect(body.getByText("Settings")).toBeVisible());
   },
 };

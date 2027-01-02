@@ -775,7 +775,7 @@ export const Narrow: Story = {
     // with it open documents the dock instead of the narrow shell it is named
     // for.
     await expect(document.querySelector('[data-slot="side-dock"]')).toBeNull();
-    await expect(canvas.getByRole("button", { name: "Change history" })).toBeVisible();
+    await expect(await canvas.findByRole("button", { name: "Change history" })).toBeVisible();
   },
 };
 

@@ -71,7 +71,7 @@ export const Default: Story = {
     await userEvent.click(within(dialog).getByRole("button", { name: /cancel/i }));
     await waitFor(() => expect(body.queryByRole("alertdialog")).toBeNull());
     // Reopen and stay open, so the axe run after the play checks the contents.
-    await userEvent.click(canvas.getByRole("button", { name: /delete/i }));
+    await userEvent.click(await canvas.findByRole("button", { name: /delete/i }));
     await waitFor(() => expect(body.getByText("Are you sure?")).toBeVisible());
   },
 };
