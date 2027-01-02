@@ -5105,7 +5105,7 @@
     "summary": "Directly-follows process map: activities as nodes, transitions as edges, both painted from one metric choice, with an accessible table twin.",
     "question": "",
     "block": null,
-    "stories": 13,
+    "stories": 14,
     "first": "process-processmap--frequency",
     "featured": 1
   },
