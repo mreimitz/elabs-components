@@ -12,7 +12,7 @@
  *   - `makeShortDateFmt(locale)` / … — the ADR's non-hook explicit-locale path
  *     for module-scope / non-component callers.
  *   - `useChartFormatters()` — the hook path for chart COMPONENTS: it reads the
- *     active locale from `@elabs-ai/components-ui`'s `useLocale()` and returns formatters bound
+ *     active locale from `useChartLocale()` (the chart's own, else `useLocale()`'s) and returns formatters bound
  *     to it, so charts under a `<LocaleProvider locale="de-DE">` format in `de-DE`.
  *   - `shortDateFmt` / `weekdayDateFmt` / `hmsTimeFmt` / `intFmt` — backward-compatible
  *     bindings for existing direct callers. They now default to the HOST locale
@@ -21,9 +21,13 @@
  *     provider-set locale should migrate to `useChartFormatters()`.
  */
 
-import { useMemo } from "react";
-import { DEFAULT_MESSAGES, useLocale } from "@elabs-ai/components-ui";
+import { useCallback, useMemo } from "react";
+import { DEFAULT_MESSAGES } from "@elabs-ai/components-ui";
 import { useChartConfig } from "./chart-config-context";
+import { useChartLocale } from "./chart-locale";
+import type { ChartDateOptions } from "./chart-locale-tag";
+import { hasTimeOfDay } from "./chart-x-value-utils";
+import { getDateFormat, getNumberFormat } from "./intl-cache";
 import {
   type ChartValueFormat,
   DEFAULT_CHART_VALUE_FORMAT,
@@ -32,38 +36,7 @@ import {
 } from "./value-format";
 import { dateFormatOptionsForPreset, type DateFormatPreset } from "./date-format";
 
-// ── Cached Intl factories (keyed by locale + serialized options) ──────────────
-
-const dateFormatCache = new Map<string, Intl.DateTimeFormat>();
-const numberFormatCache = new Map<string, Intl.NumberFormat>();
-
-/** Cached `Intl.DateTimeFormat` for a locale (`undefined` = host default) + options. */
-export function getDateFormat(
-  locale: string | undefined,
-  opts?: Intl.DateTimeFormatOptions,
-): Intl.DateTimeFormat {
-  const key = `${locale ?? ""}|${JSON.stringify(opts ?? null)}`;
-  let fmt = dateFormatCache.get(key);
-  if (!fmt) {
-    fmt = new Intl.DateTimeFormat(locale, opts);
-    dateFormatCache.set(key, fmt);
-  }
-  return fmt;
-}
-
-/** Cached `Intl.NumberFormat` for a locale (`undefined` = host default) + options. */
-export function getNumberFormat(
-  locale: string | undefined,
-  opts?: Intl.NumberFormatOptions,
-): Intl.NumberFormat {
-  const key = `${locale ?? ""}|${JSON.stringify(opts ?? null)}`;
-  let fmt = numberFormatCache.get(key);
-  if (!fmt) {
-    fmt = new Intl.NumberFormat(locale, opts);
-    numberFormatCache.set(key, fmt);
-  }
-  return fmt;
-}
+export { getDateFormat, getNumberFormat } from "./intl-cache";
 
 // ── Option presets ────────────────────────────────────────────────────────────
 
@@ -85,16 +58,36 @@ const MS_PER_MINUTE = 60_000;
 // ── Factory functions (ADR-0014 non-hook explicit-locale path) ────────────────
 
 /** `{month:"short", day:"numeric"}` date formatter bound to `locale` (host default when omitted). */
-export const makeShortDateFmt = (locale?: string): Intl.DateTimeFormat =>
-  getDateFormat(locale, SHORT_DATE_OPTS);
+export const makeShortDateFmt = (locale?: string, shared?: ChartDateOptions): Intl.DateTimeFormat =>
+  getDateFormat(locale, SHORT_DATE_OPTS, shared);
 
 /** `{weekday, month, day}` date formatter bound to `locale` (host default when omitted). */
-export const makeWeekdayDateFmt = (locale?: string): Intl.DateTimeFormat =>
-  getDateFormat(locale, WEEKDAY_DATE_OPTS);
+export const makeWeekdayDateFmt = (
+  locale?: string,
+  shared?: ChartDateOptions,
+): Intl.DateTimeFormat => getDateFormat(locale, WEEKDAY_DATE_OPTS, shared);
 
 /** 24h `HH:MM:SS` time formatter bound to `locale` (host default when omitted). */
-export const makeHmsTimeFmt = (locale?: string): Intl.DateTimeFormat =>
-  getDateFormat(locale, HMS_TIME_OPTS);
+export const makeHmsTimeFmt = (locale?: string, shared?: ChartDateOptions): Intl.DateTimeFormat =>
+  getDateFormat(locale, HMS_TIME_OPTS, shared);
+
+const EXACT_DATE_OPTS: Intl.DateTimeFormatOptions = {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+};
+const EXACT_DATE_TIME_OPTS: Intl.DateTimeFormatOptions = {
+  ...EXACT_DATE_OPTS,
+  hour: "numeric",
+  minute: "2-digit",
+};
+
+/** A date in full, with its time when it has one: accessible names and a frame's table. */
+export function formatExactDate(date: Date, locale?: string, shared?: ChartDateOptions): string {
+  if (Number.isNaN(date.getTime())) return "";
+  const options = hasTimeOfDay(date) ? EXACT_DATE_TIME_OPTS : EXACT_DATE_OPTS;
+  return getDateFormat(locale, options, shared).format(date);
+}
 
 /** Integer/number formatter bound to `locale` (host default when omitted). */
 export const makeIntFmt =
@@ -202,16 +195,18 @@ export function makeValueSetFmt(
  * is still marked.
  */
 export const makeDateFmtForPreset =
-  (locale: string | undefined, preset: DateFormatPreset) =>
+  (locale: string | undefined, preset: DateFormatPreset, shared?: ChartDateOptions) =>
   (date: Date): string => {
     if (preset === "hour") {
-      const dayFmt = getDateFormat(locale, dateFormatOptionsForPreset("day"));
+      const dayFmt = getDateFormat(locale, dateFormatOptionsForPreset("day"), shared);
       const day = dayFmt.format(date);
       if (day !== dayFmt.format(date.getTime() - MS_PER_MINUTE)) {
         return day;
       }
     }
-    const formatted = getDateFormat(locale, dateFormatOptionsForPreset(preset)).format(date);
+    const formatted = getDateFormat(locale, dateFormatOptionsForPreset(preset), shared).format(
+      date,
+    );
     return preset === "yearShort" ? `’${formatted}` : formatted;
   };
 
@@ -249,16 +244,16 @@ export interface ChartFormatters {
  * the page around it.
  */
 export function useChartFormatters(localeOverride?: string): ChartFormatters {
-  const { locale: contextLocale } = useLocale();
+  const { locale: contextLocale, dateOptions } = useChartLocale();
   const locale = localeOverride ?? contextLocale;
   return useMemo(
     () => ({
-      shortDateFmt: makeShortDateFmt(locale),
-      weekdayDateFmt: makeWeekdayDateFmt(locale),
-      hmsTimeFmt: makeHmsTimeFmt(locale),
+      shortDateFmt: makeShortDateFmt(locale, dateOptions),
+      weekdayDateFmt: makeWeekdayDateFmt(locale, dateOptions),
+      hmsTimeFmt: makeHmsTimeFmt(locale, dateOptions),
       intFmt: makeIntFmt(locale),
     }),
-    [locale],
+    [locale, dateOptions],
   );
 }
 
@@ -277,7 +272,7 @@ export function useChartValueFormatter(
   /** A chart's own `locale` prop (RM-187); wins over the provider's locale. */
   localeOverride?: string,
 ): (value: number) => string {
-  const { locale: contextLocale } = useLocale();
+  const { locale: contextLocale } = useChartLocale();
   const locale = localeOverride ?? contextLocale;
   const { currency: configCurrency } = useChartConfig();
   const resolvedCurrency = currency ?? configCurrency;
@@ -308,7 +303,7 @@ export function useChartValueSetFormatter(
   /** A chart's own `locale` prop (RM-187); wins over the provider's locale. */
   localeOverride?: string,
 ): (value: number) => string {
-  const { locale: contextLocale } = useLocale();
+  const { locale: contextLocale } = useChartLocale();
   const locale = localeOverride ?? contextLocale;
   const { currency: configCurrency } = useChartConfig();
   const resolvedCurrency = currency ?? configCurrency;
@@ -338,7 +333,7 @@ export function useChartValueSetFormatterFactory(
   maxFractionDigits?: number,
   localeOverride?: string,
 ): (values: readonly number[]) => (value: number) => string {
-  const { locale: contextLocale } = useLocale();
+  const { locale: contextLocale } = useChartLocale();
   const { currency: configCurrency } = useChartConfig();
   const locale = localeOverride ?? contextLocale;
   const resolvedCurrency = currency ?? configCurrency;
@@ -346,6 +341,20 @@ export function useChartValueSetFormatterFactory(
     () => (values: readonly number[]) =>
       makeValueSetFmt(locale, values, format, resolvedCurrency, maxFractionDigits),
     [locale, format, resolvedCurrency, maxFractionDigits],
+  );
+}
+
+/** `resolveColorBy`'s `formatBoundary` in the chart's locale: ungrouped, at most one decimal. */
+export function useColorByBoundaryFormat(): (value: number) => string {
+  const { formatNumber } = useChartLocale();
+  return useCallback(
+    (value) =>
+      formatNumber(value, {
+        useGrouping: false,
+        minimumFractionDigits: Number.isInteger(value) ? 0 : 1,
+        maximumFractionDigits: Number.isInteger(value) ? 0 : 1,
+      }),
+    [formatNumber],
   );
 }
 

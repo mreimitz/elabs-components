@@ -25,6 +25,7 @@ import { BulletChart, Gauge } from "../charts";
 import { MetricGrid } from "../metric-grid";
 import { Sparkline, type SparklineProps } from "../sparkline";
 import { mapRenamedSparklineProps } from "../sparkline/sparkline";
+import { StaticAutoChart } from "./static-auto-chart";
 
 // Erased at the catalog boundary: props are validated against the generated schema.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- see above
@@ -48,4 +49,14 @@ export const CHARTS_A2UI_BINDINGS: Record<string, AnyComponent> = {
   Gauge,
   MetricGrid,
   Sparkline: CatalogSparkline,
+};
+
+/**
+ * The same bindings for HTML that is written once and never hydrates, such as a published page
+ * (`renderSurfaceToHtml` of `@elabs-ai/components-ai/a2ui/static`): `AutoChart` is complete
+ * without JavaScript, at the width of a phone as on a desktop. It does not answer the pointer.
+ */
+export const CHARTS_A2UI_STATIC_BINDINGS: Record<string, AnyComponent> = {
+  ...CHARTS_A2UI_BINDINGS,
+  AutoChart: StaticAutoChart,
 };

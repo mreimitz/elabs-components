@@ -166,7 +166,35 @@ Four entry points are deliberately **server-safe** and carry no directive, so
 they stay callable from a server component or a plain Node script:
 `…-ui/lib/cn`, `…-ui/definition` (the React-free component-definition base),
 `…-editor/markdown/parse`, and `…-editor/markdown/frontmatter`.
-`…-icons` and `…-marketing` are server-renderable in full.
+`…-icons` is server-renderable in full.
+
+`…-marketing` renders to HTML on a server too, but it carries no directive and one of its parts,
+`LogoStrip`, uses hooks. So in a server component import the package through a file of your own
+that starts with `"use client"`.
+
+#### Pages written as HTML ahead of time
+
+“A2UI” here is brand-ui's own format; it is not wire-compatible with Google's public A2UI
+specification.
+
+`@elabs-ai/components-ai/a2ui/static` turns a stored page (the `site-safe` profile) into an HTML
+document: `renderSurfaceToHtml(page, options)`. Call it in plain Node, such as a build script or a
+worker. Like the rest of `…-ai` it carries `"use client"`, so nothing in a server component graph can
+call it, and that includes the route handlers of the Next.js App Router. In such an app, render
+`<A2uiSurface>` in a client file instead: it is in the server's HTML as well.
+
+- Bundle your script first. Some modules of `…-ui` import a `.css` file, and a dependency of
+  `…-charts` has imports that Node itself cannot resolve:
+
+  ```sh
+  esbuild build.ts --bundle --platform=node --loader:.css=empty --outfile=build.cjs && node build.cjs
+  ```
+
+- The stylesheet is yours: compile it as above, with an `@source` line for each package on the page,
+  and pass its address in `stylesheets`.
+- Dates in charts use the time zone of the process. Set `TZ` if builds run on different machines.
+
+The options and what comes back are in Storybook under _Generative UI (A2UI)_, “A page as static HTML”.
 
 ## 5. App root — ThemeProvider
 
@@ -250,6 +278,30 @@ expect(missing).toEqual([]);
 
 A theme missing a token silently falls back to the neutral `:root` base, which
 usually looks _almost_ right — which is why this is worth one test.
+
+#### One region with its own theme
+
+Point a second provider at an element to theme only that region. Mount it once the
+element exists, and give it its own storage keys (or `null`) so it does not overwrite
+the saved theme of the page:
+
+```tsx
+const [region, setRegion] = useState<HTMLDivElement | null>(null);
+
+<div ref={setRegion} className="bg-background text-foreground">
+  {region && (
+    <ThemeProvider attributeTarget={region} defaultTheme="dark" storageKey={null}>
+      <Preview />
+    </ThemeProvider>
+  )}
+</div>;
+```
+
+Dialogs, sheets, menus, selects, popovers and tooltips opened in the region render on
+`<body>`, so the region cannot clip them, and keep the region's theme, density,
+decoration, `tokenOverrides` and `LocaleProvider` direction. If you portal content
+yourself, spread `useThemeScope()` on its root element. A plain `data-theme` attribute
+without a provider is not seen by overlays: pass `data-theme` to the overlay content.
 
 #### Ready-made theme families (`themes/` in the repo)
 
@@ -664,6 +716,26 @@ animates fully whenever the OS is neutral. The third `MotionPreference` value,
 style finding or any content slop ("John Doe", "99.99%", "Acme") and 0 when clean —
 wire it as an npm script (`"audit:brand-ui": "brand-ui audit src --strict"`) so
 "looks generated" fails the build instead of being a paragraph in a review.
+
+**Stored website pages.** If your app stores pages as block trees (the `site-safe` profile of
+`@elabs-ai/components-ai/a2ui/core`), check one file with:
+
+```bash
+pnpm exec brand-ui audit --site page.json --context site.json --host-types blocks.json
+```
+
+It is `brand-ui a2ui validate page.json --profile site-safe` under another name, and it runs
+`validateA2uiSurface`, so the codes, paths and messages are the ones your server gets from the
+library. Each error says what to use instead. It exits **1** on any error and never on a warning.
+Both extra files are optional, and both are plain JSON:
+
+- `--context`: what links and images may point at, in the shape of `A2uiSiteContext`:
+  `{ "pages": [{ "id": "home", "anchors": ["plans"] }], "assets": { "ws/logo": {} } }`. Without it
+  the output says that links and assets were not checked.
+- `--host-types`: your own blocks, as the options of `defineSiteProfile`:
+  `{ "hostNamespace": "atlas:", "hostTypes": { … }, "allow": [ … ] }`. If you declare them in
+  TypeScript, write that object out with `JSON.stringify`. Without the file, a block of your own is
+  an `unknown-type` error.
 
 `info`, `search`, `scan`, `map`, `audit` and `docs` take `--json` for agent
 consumption. `docs`'s default is its markdown card — written to be read by a

@@ -44,7 +44,7 @@ import { ThemeProvider } from "@elabs-ai/components-tokens";
 
 ## What's in it
 
-456 exported components — including `A2UI_BINDING_LIMITS`, `A2UI_BOUND_CELLS_SCHEMA`, `A2UI_BOUND_COLUMNS_SCHEMA`, `A2UI_CATALOG_SCHEMA`, `A2UI_CATALOG_VERSION`.
+464 exported components — including `A2UI_BINDING_LIMITS`, `A2UI_BOUND_CELLS_SCHEMA`, `A2UI_BOUND_COLUMNS_SCHEMA`, `A2UI_CATALOG_SCHEMA`, `A2UI_CATALOG_VERSION`.
 
 Don't guess the API — ask the CLI:
 
@@ -137,6 +137,15 @@ is `attach · modelPicker · mode · effort │ voice · send`, matching
 The components render the AI SDK `UIMessage` data model. **Your app owns the model
 calls** (`useChat`, transport, providers) — `@elabs-ai/components-ai` imports the `ai` SDK as
 **types only**, never at runtime (D6 / ADR-0008). See `docs/DECISIONS.md` §D5.
+
+**A2UI (`A2uiSurface`).** This is brand-ui's own format; it is not wire-compatible
+with Google's public A2UI specification. See
+[Generative UI (A2UI)](https://elabs-ai.com/storybook/?path=/docs/docs-generative-ui-a2ui--docs).
+
+**MCP Apps.** There is no frame component. The recipe for mounting an existing
+renderer inside `Tool`, and what your app must own, is
+[MCP Apps](https://elabs-ai.com/storybook/?path=/docs/docs-mcp-apps--docs) (not run in a
+real app).
 
 Usage, props and composition patterns live in Storybook and
 `docs/component-inventory.md`. This file covers only what you need to know when

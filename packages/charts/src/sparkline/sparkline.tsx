@@ -48,10 +48,12 @@ import {
   type SVGAttributes,
 } from "react";
 import { createPortal } from "react-dom";
+import { useStaticChartWidth } from "../charts/static-chart-preview-context";
 import { CHART_HAIRLINE_WIDTH } from "../chart-hairline";
 import type { ChartA11yProps } from "../charts/chart-a11y-types";
 import { useChartInteractionPolicy } from "../charts/chart-config-context";
 import { makeValueFmt } from "../charts/chart-formatters";
+import { useOwnChartLocale } from "../charts/chart-locale";
 import { useLayoutMeasure } from "../charts/layout-size";
 import {
   type ChartTooltipPlacementMemory,
@@ -304,7 +306,9 @@ export const Sparkline = forwardRef<SVGSVGElement, SparklineProps>(function Spar
   const descId = useId();
   const elRef = useRef<SVGSVGElement>(null);
   const fill = fit === "fill";
-  const [measureRef, measured] = useLayoutMeasure(FILL_MEASURE);
+  const still = useStaticChartWidth();
+  const staticSize = still ? { ...still, height } : null;
+  const [measureRef, measured] = useLayoutMeasure({ ...FILL_MEASURE, staticSize });
   // Hidden, the node measures 0. Keep the last real width so a re-shown
   // sparkline paints at it, not at the `width` fallback, until it is measured.
   const [filledWidth, setFilledWidth] = useState(0);
@@ -398,7 +402,10 @@ export const Sparkline = forwardRef<SVGSVGElement, SparklineProps>(function Spar
   // time. Each formula is unused-but-harmless on the empty path (nothing
   // downstream ever calls the index-taking functions with `values.length ===
   // 0`).
-  const fmtDisplay = formatValue ?? DEFAULT_LAST_VALUE_FMT;
+  // A `ChartConfigProvider` locale (#676) reaches the default readout too.
+  const configLocale = useOwnChartLocale();
+  const fmtDisplay =
+    formatValue ?? (configLocale ? makeValueFmt(configLocale) : DEFAULT_LAST_VALUE_FMT);
   const lastValueText =
     showLastValue && values.length > 0
       ? `${fmtDisplay(values[values.length - 1]!)}${lastValueSuffixText}`

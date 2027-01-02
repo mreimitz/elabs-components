@@ -57,7 +57,7 @@ export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", PROTOCOL
  * `hosted` mode leaves these out of `tools/list` and refuses them by name.
  */
 export const LOCAL_ONLY_TOOLS = new Set(["audit"]);
-export const SERVER_INFO = { name: "brand-ui", version: "6.3.0" };
+export const SERVER_INFO = { name: "brand-ui", version: "6.4.0" };
 
 /**
  * Where a REMOTE caller can actually open what this server names.
@@ -273,6 +273,7 @@ function toolInfo(ctx) {
   const pkgs = Object.keys(manifest.packages);
   const taste = activeTaste(ctx.root, manifest);
   const lines = [
+    `version: ${SERVER_INFO.version} · release notes, with what to do when you upgrade: ${ctx.siteOrigin || DOCS_SITE_URL}/releases.md`,
     `packages (${pkgs.length}): ${pkgs.join(", ")}`,
     `themes (${(manifest.themes || []).length}): ${(manifest.themes || []).join(", ")}  · default: ${manifest.defaultTheme ?? "—"}`,
     `radius: ${manifest.radius ?? "—"} · tokens: ${manifest.tokenCount ?? 0} · registry items: ${(manifest.registry || []).length}`,

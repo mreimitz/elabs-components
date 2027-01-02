@@ -2695,8 +2695,7 @@
       "dependencies": [
         "@elabs-ai/components-icons",
         "@elabs-ai/components-tokens",
-        "@elabs-ai/components-ui",
-        "lucide-react"
+        "@elabs-ai/components-ui"
       ],
       "files": [
         {
@@ -2790,7 +2789,11 @@
       "type": "registry:block",
       "title": "Marketing — Testimonials",
       "description": "A masonry wall of quotes with name, role and a read-only Rating.",
-      "dependencies": ["@elabs-ai/components-tokens", "@elabs-ai/components-ui"],
+      "dependencies": [
+        "@elabs-ai/components-marketing",
+        "@elabs-ai/components-tokens",
+        "@elabs-ai/components-ui"
+      ],
       "files": [
         {
           "path": "registry/blocks/marketing-testimonials-01/marketing-testimonials.tsx",
@@ -2805,8 +2808,12 @@
       "name": "marketing-faq-01",
       "type": "registry:block",
       "title": "Marketing — FAQ",
-      "description": "An Accordion of pre-sale questions beside a person to ask.",
-      "dependencies": ["@elabs-ai/components-tokens", "@elabs-ai/components-ui"],
+      "description": "Pre-sale questions that open one at a time, beside a person to ask.",
+      "dependencies": [
+        "@elabs-ai/components-marketing",
+        "@elabs-ai/components-tokens",
+        "@elabs-ai/components-ui"
+      ],
       "files": [
         {
           "path": "registry/blocks/marketing-faq-01/marketing-faq.tsx",
@@ -4697,7 +4704,11 @@
       "type": "registry:block",
       "title": "Marketing — Pricing compare",
       "description": "The full feature matrix: four plans with price and a button in a header row that stays in view while the feature groups (Core, Collaboration, Security, Support) scroll past, cells that say included, not included or the limit in words, and a billing toggle that recomputes every price. The popular plan is named as such and framed; below @3xl the rows stack into one card per plan.",
-      "dependencies": ["@elabs-ai/components-tokens", "@elabs-ai/components-ui", "lucide-react"],
+      "dependencies": [
+        "@elabs-ai/components-marketing",
+        "@elabs-ai/components-tokens",
+        "@elabs-ai/components-ui"
+      ],
       "files": [
         {
           "path": "registry/blocks/marketing-pricing-02/marketing-pricing-compare.tsx",
@@ -4729,7 +4740,11 @@
       "type": "registry:block",
       "title": "Marketing — Testimonial spotlight",
       "description": "One customer at a time at full size: the quote, who said it, the company wordmark, their rating and the number the quote is about. Previous, next, the dots and the arrow keys move between quotes; the strip of wordmarks jumps straight to a customer. Nothing advances on its own, and the quote is announced politely when it changes.",
-      "dependencies": ["@elabs-ai/components-tokens", "@elabs-ai/components-ui", "lucide-react"],
+      "dependencies": [
+        "@elabs-ai/components-marketing",
+        "@elabs-ai/components-tokens",
+        "@elabs-ai/components-ui"
+      ],
       "files": [
         {
           "path": "registry/blocks/marketing-testimonials-02/marketing-testimonial-spotlight.tsx",

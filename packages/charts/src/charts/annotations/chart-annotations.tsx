@@ -19,6 +19,7 @@ import { CHART_HAIRLINE_WIDTH } from "../../chart-hairline";
 import { HaloText } from "../../marks/halo-text";
 import { Marginalia, noteLineHeight, wrapNote } from "../../marks/marginalia";
 import { PeakRing } from "../../marks/peak-ring";
+import { isBarGroupHeaderCategory } from "../bar-groups";
 import { useChartA11yContainerProps } from "../chart-a11y";
 import { useChartBreakpoint, warnChartOnce } from "../chart-breakpoint";
 import ChartStableContext, { chartCssVars, type LineConfig } from "../chart-context";
@@ -41,6 +42,7 @@ import {
   annotationValueToDate,
   type AnnotationScales,
   bandAxis,
+  isWholeDays,
   resolveAnnotationPosition,
   timeAxis,
   valueAxis,
@@ -58,6 +60,12 @@ import {
   useAnnotationObstacles,
   useReportDemotedAnnotations,
 } from "./annotation-layout-context";
+import {
+  ANNOTATION_HANDLE_SIZE,
+  type AnnotationHandleRect,
+  AnnotationHandles,
+} from "./annotation-handles";
+import { useAnnotationPreview } from "./chart-editing-context";
 import { ReferenceRule } from "../../marks/reference-rule";
 import { LINE_STYLE_DASH } from "../chart-stroke";
 
@@ -166,16 +174,28 @@ function useAnnotationScales(yAxisId: string | number | undefined): AnnotationSc
           "ComposedChart, ScatterChart), or be passed as that container's `annotations` prop.",
       );
     }
-    const { xScale, innerWidth, innerHeight, orientation, barScale, xValueToPosition, xScaleType } =
-      stable;
+    const {
+      xScale,
+      innerWidth,
+      innerHeight,
+      orientation,
+      barScale,
+      xValueToPosition,
+      xPositionToValue,
+      xCategories,
+      xScaleType,
+      containerRef,
+      margin,
+    } = stable;
+    const host = { containerRef, margin };
     const axisId = yAxisId == null || yAxisId === "" ? DEFAULT_Y_AXIS_ID : String(yAxisId);
     const yScale = stable.yScales[axisId] ?? stable.yScale;
     if (barScale) {
-      const band = bandAxis(barScale);
+      const band = bandAxis(barScale, isBarGroupHeaderCategory);
       const value = valueAxis(yScale);
       return orientation === "horizontal"
-        ? { x: value, y: band, innerWidth, innerHeight, category: "y" }
-        : { x: band, y: value, innerWidth, innerHeight, category: "x" };
+        ? { x: value, y: band, innerWidth, innerHeight, category: "y", host }
+        : { x: band, y: value, innerWidth, innerHeight, category: "x", host };
     }
     const timeMode = xScaleType === undefined || xScaleType === "time";
     const project = (value: AnnotationValue) => {
@@ -185,7 +205,12 @@ function useAnnotationScales(yAxisId: string | number | undefined): AnnotationSc
       if (raw === undefined) return undefined;
       return xValueToPosition ? xValueToPosition(raw) : annotationValueToDate(raw);
     };
-    return { x: timeAxis(xScale, project), y: valueAxis(yScale), innerWidth, innerHeight };
+    const x = timeAxis(xScale, project, {
+      positionToValue: xPositionToValue,
+      categories: xCategories,
+      wholeDays: timeMode && isWholeDays(stable.data.map(stable.xAccessor)),
+    });
+    return { x, y: valueAxis(yScale), innerWidth, innerHeight, host };
   }, [provided, stable, yAxisId]);
 }
 
@@ -452,6 +477,36 @@ function renderLine(
       />
     </g>
   );
+}
+
+/**
+ * Where a line or range is grabbed: a strip along the line, or along the top
+ * edge of the band. Never the whole band, which would take hover, clicks and
+ * the brush from every mark in front of it.
+ */
+function edgeHandleRect(
+  annotation: ChartLineAnnotation | ChartRangeAnnotation,
+  scales: AnnotationScales,
+): AnnotationHandleRect | null {
+  const size = ANNOTATION_HANDLE_SIZE;
+  if (annotation.kind === "line") {
+    const placement = linePlacement(annotation, scales);
+    if (!placement) return null;
+    return placement.axis === "y"
+      ? {
+          x: 0,
+          y: placement.position - size / 2,
+          width: scales.innerWidth,
+          height: size,
+          strip: "end",
+        }
+      : { x: placement.position - size / 2, y: 0, width: size, height: scales.innerHeight };
+  }
+  const span = rangeSpan(annotation, scales);
+  if (!span) return null;
+  return span.isX
+    ? { x: span.start, y: 0, width: span.end - span.start, height: size }
+    : { x: 0, y: span.start, width: scales.innerWidth, height: size, strip: "start" };
 }
 
 /** Row-note text width runs a little wide for its bold `**…**` subset. */
@@ -842,7 +897,8 @@ function unresolvedAnchorWarnings(
  * notes reach assistive tech through the figure description.
  */
 export const ChartAnnotations = forwardRef<SVGGElement, ChartAnnotationsProps>(
-  function ChartAnnotations({ annotations, layer = "all", yAxisId, ...props }, ref) {
+  function ChartAnnotations({ annotations: declared, layer = "all", yAxisId, ...props }, ref) {
+    const { annotations } = useAnnotationPreview(declared);
     const scales = useAnnotationScales(yAxisId);
     const breakpoint = useChartBreakpoint();
     const stable = useContext(ChartStableContext);
@@ -974,6 +1030,29 @@ export const ChartAnnotations = forwardRef<SVGGElement, ChartAnnotationsProps>(
       return points;
     }, [front, plan, scales, measureNote, obstacles, geometry, layout]);
 
+    // Where each annotation is grabbed: on what is painted, after layout. At
+    // `narrow` a note's numbered marker is its handle.
+    const handleRects = new Map<number, AnnotationHandleRect>();
+    if (front) {
+      for (const { annotation, index, display } of plan) {
+        if (annotation.id === undefined || display === "hidden") continue;
+        if (annotation.kind === "line" || annotation.kind === "range") {
+          const rect = edgeHandleRect(annotation, scales);
+          if (rect) handleRects.set(index, rect);
+          continue;
+        }
+        const marker = display === "keyed" ? markers.get(index) : undefined;
+        const g = geometry.get(index);
+        if (marker) {
+          handleRects.set(index, { ...marker, width: 0, height: 0 });
+        } else if (display === "painted" && g) {
+          const { dx, dy } = layout.moves.get(index) ?? { dx: 0, dy: 0 };
+          const box = g.box ?? { x: g.x, y: g.y, width: 0, height: 0 };
+          handleRects.set(index, { ...box, x: box.x + dx, y: box.y + dy });
+        }
+      }
+    }
+
     const ranges: ReactNode[] = [];
     const overlays: ReactNode[] = [];
     const notes: Array<{ priority: number; node: ReactNode }> = [];
@@ -1038,6 +1117,14 @@ export const ChartAnnotations = forwardRef<SVGGElement, ChartAnnotationsProps>(
         {ranges}
         {overlays}
         {notes.map((note) => note.node)}
+        {front && scales.host && handleRects.size > 0 ? (
+          <AnnotationHandles
+            annotations={declared}
+            host={scales.host}
+            rects={handleRects}
+            scales={scales}
+          />
+        ) : null}
       </g>
     );
   },

@@ -35,7 +35,12 @@ import type { ChartMessages } from "./props/messages";
 import type { FrameSizeGroupProps } from "./props/frame-size";
 import type { ValueFormatGroupProps } from "./props/value-format";
 import type { ChartValueFormat } from "./value-format";
-import { ChartPlotRoot, useChartFramePlotHeight, useChartHostPlotHeight } from "./chart-breakpoint";
+import {
+  ChartPlotRoot,
+  useChartFramePlotHeight,
+  useChartHostPlotHeight,
+  useStaticPlotSize,
+} from "./chart-breakpoint";
 import { BULLET_CHART } from "../definitions/bullet-chart.definition";
 import { useResolvedChartProps } from "./use-resolved-chart-props";
 
@@ -573,7 +578,13 @@ export const BulletChartBase = forwardRef<HTMLDivElement, BulletChartProps>(func
   // `ChartMessagesScope` the exported `BulletChart` wraps this in.
   const t = useChartTranslate();
   const isVertical = orientation === "vertical";
-  const [measureRef, bounds] = useLayoutMeasure();
+  const staticSize = useStaticPlotSize({
+    plotHeight,
+    aspectRatio: isVertical ? "auto" : undefined,
+    // Only the main axis is read, and that is the width unless vertical ("auto").
+    defaultPlotHeight: { aspect: 1 },
+  });
+  const [measureRef, bounds] = useLayoutMeasure({ staticSize });
 
   const domain = useMemo(
     () => resolveBulletDomain({ value, target, comparative, bands, min, max }),
@@ -630,7 +641,9 @@ export const BulletChartBase = forwardRef<HTMLDivElement, BulletChartProps>(func
   // exists, so it can never clobber either rung.
   const dimensionStyle: CSSProperties = {
     width: isVertical ? crossExtent : "100%",
-    ...(isVertical && plotHeight === undefined && !hasAmbientPlotHeight ? { height: "100%" } : {}),
+    ...(isVertical && plotHeight === undefined && !hasAmbientPlotHeight
+      ? { height: staticSize?.height ?? "100%" }
+      : {}),
   };
 
   const mainSize = isVertical ? bounds.height : bounds.width;

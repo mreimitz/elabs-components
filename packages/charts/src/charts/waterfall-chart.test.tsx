@@ -218,6 +218,21 @@ describe("WaterfallChart", () => {
     expect(callout?.querySelector('[data-slot="leader"]')).not.toBeNull();
   });
 
+  it("reads the drawn callouts out after the description", () => {
+    const callouts = [
+      { label: "COGS", note: "The main driver" },
+      { label: "Nonexistent", note: "orphan" },
+    ];
+    const props = { accessibleLabel: "Gross to net", callouts, data: grossToNet };
+    const { rerender } = render(<WaterfallChart {...props} accessibleDescription="One month." />);
+    const figure = () => screen.getByRole("figure", { name: "Gross to net" });
+    expect(figure()).toHaveAccessibleDescription("One month. COGS: The main driver");
+    rerender(
+      <WaterfallChart {...props} accessibleDescription="One month." orientation="horizontal" />,
+    );
+    expect(figure()).toHaveAccessibleDescription("One month.");
+  });
+
   it("ignores callouts under horizontal orientation (no headroom above a horizontal bar)", () => {
     render(
       <WaterfallChart

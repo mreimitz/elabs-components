@@ -608,7 +608,7 @@
     "group": "Marketing",
     "package": "patterns",
     "component": "MarketingFaq",
-    "summary": "An Accordion of pre-sale questions beside a person to ask.",
+    "summary": "Pre-sale questions that open one at a time, beside a person to ask.",
     "question": "",
     "block": "marketing-faq-01",
     "stories": 1,
@@ -681,7 +681,7 @@
     "summary": "Sidebar + top nav + page layout scaffold for an internal app.",
     "question": "",
     "block": "app-shell",
-    "stories": 12,
+    "stories": 13,
     "first": "layout-app-shell-flagship--default",
     "featured": 0
   },
@@ -1955,7 +1955,7 @@
     "summary": "Cumulative or part-of-whole trend over time — a filled line.",
     "question": "",
     "block": null,
-    "stories": 15,
+    "stories": 17,
     "first": "charts-areachart--default",
     "featured": 0
   },
@@ -2078,10 +2078,10 @@
     "group": "Containers and Specs",
     "package": "charts",
     "component": "AutoChart",
-    "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart.",
+    "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
     "question": "",
     "block": null,
-    "stories": 38,
+    "stories": 70,
     "first": "charts-autochart--line-inferred",
     "featured": 0
   },
@@ -2165,7 +2165,7 @@
     "summary": "Categorical comparison — composed from Bar + BarXAxis/BarYAxis inside its provider.",
     "question": "",
     "block": null,
-    "stories": 41,
+    "stories": 42,
     "first": "charts-barchart--default",
     "featured": 1
   },
@@ -2557,7 +2557,7 @@
     "summary": "Small multiples: one chart per facet value in a responsive grid, with shared or range-rounded scales, sort, a muted baseline and synced hover.",
     "question": "",
     "block": null,
-    "stories": 8,
+    "stories": 10,
     "first": "charts-chartmultiples--memory-prices-multiples",
     "featured": 0
   },
@@ -2795,7 +2795,7 @@
     "summary": "One cartesian frame that layers several series types (bars + lines + areas) together.",
     "question": "",
     "block": null,
-    "stories": 9,
+    "stories": 11,
     "first": "charts-composedchart--default",
     "featured": 0
   },
@@ -2851,7 +2851,7 @@
     "summary": "A right-click menu attached to an element, with items, groups, checks and submenus.",
     "question": "",
     "block": null,
-    "stories": 2,
+    "stories": 3,
     "first": "overlays-contextmenu--default",
     "featured": 0
   },
@@ -2949,7 +2949,7 @@
     "summary": "The spreadsheet-grade preset of DataTable (interaction=\"grid\"): one tab stop, arrow keys across header and body cells, Excel-style cell ranges (drag, Shift, Ctrl/⌘), Ctrl/⌘+A, and Ctrl/⌘+C copies what the cells display as tab-separated text.",
     "question": "",
     "block": null,
-    "stories": 15,
+    "stories": 17,
     "first": "data-datagrid--default",
     "featured": 2
   },
@@ -2963,7 +2963,7 @@
     "summary": "TanStack-backed data grid with sorting, filtering, pagination and a render-prop toolbar.",
     "question": "",
     "block": null,
-    "stories": 43,
+    "stories": 45,
     "first": "data-datatable--default",
     "featured": 1
   },
@@ -3173,7 +3173,7 @@
     "summary": "A menu opened from a trigger, with items, groups, checks, radios and submenus.",
     "question": "",
     "block": null,
-    "stories": 3,
+    "stories": 4,
     "first": "overlays-dropdownmenu--default",
     "featured": 0
   },
@@ -3190,6 +3190,20 @@
     "stories": 17,
     "first": "charts-dumbbellchart--default",
     "featured": 8
+  },
+  {
+    "section": "components",
+    "slug": "editing",
+    "name": "Editing",
+    "group": "Analytics and Interaction",
+    "package": "charts",
+    "component": "ChartAnnotations",
+    "summary": "Two opt-in callbacks for an authoring surface.",
+    "question": "",
+    "block": null,
+    "stories": 6,
+    "first": "charts-editing--move-and-select",
+    "featured": 0
   },
   {
     "section": "components",
@@ -3274,6 +3288,20 @@
     "stories": 3,
     "first": "data-facetfilter--default",
     "featured": 5
+  },
+  {
+    "section": "components",
+    "slug": "faq",
+    "name": "Faq",
+    "group": "Marketing",
+    "package": "marketing",
+    "component": "Faq",
+    "summary": "Questions, each with an answer that opens below it.",
+    "question": "",
+    "block": null,
+    "stories": 2,
+    "first": "marketing-faq--default",
+    "featured": 0
   },
   {
     "section": "components",
@@ -3649,7 +3677,7 @@
     "summary": "",
     "question": "",
     "block": null,
-    "stories": 9,
+    "stories": 10,
     "first": "charts-formatting--value-format-object-spec",
     "featured": 0
   },
@@ -4111,7 +4139,7 @@
     "summary": "Trend over a continuous (usually time) axis.",
     "question": "",
     "block": null,
-    "stories": 32,
+    "stories": 34,
     "first": "charts-linechart--default",
     "featured": 2
   },
@@ -4419,7 +4447,7 @@
     "summary": "The WYSIWYG markdown surface; the Monaco SOURCE editor is Editor/CodeEditor and the read-only render is Editor/MarkdownPreview — see [Choosing between similar components](?path=/docs/docs-choosing-between-similar-components--docs).",
     "question": "",
     "block": null,
-    "stories": 12,
+    "stories": 13,
     "first": "editor-markdowneditor--default",
     "featured": 0
   },
@@ -4719,6 +4747,20 @@
   },
   {
     "section": "components",
+    "slug": "micselector",
+    "name": "MicSelector",
+    "group": "Composer",
+    "package": "ai",
+    "component": "MicSelector",
+    "summary": "Input-device picker for voice capture — a searchable Command list in a Popover.",
+    "question": "",
+    "block": null,
+    "stories": 1,
+    "first": "ai-micselector--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
     "slug": "modelpicker",
     "name": "ModelPicker",
     "group": "Core",
@@ -4811,7 +4853,7 @@
     "summary": "A bell button that opens a short list of recent notifications.",
     "question": "",
     "block": null,
-    "stories": 3,
+    "stories": 4,
     "first": "navigation-navnotifications--default",
     "featured": 0
   },
@@ -4841,6 +4883,20 @@
     "block": null,
     "stories": 7,
     "first": "forms-numberinput--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
+    "slug": "openin",
+    "name": "OpenIn",
+    "group": "Conversation",
+    "package": "ai",
+    "component": "OpenIn",
+    "summary": "A menu that hands the current prompt off to an external chat product via a deep link.",
+    "question": "",
+    "block": null,
+    "stories": 1,
+    "first": "ai-openin--default",
     "featured": 0
   },
   {
@@ -4985,6 +5041,20 @@
   },
   {
     "section": "components",
+    "slug": "pricingtable",
+    "name": "PricingTable",
+    "group": "Marketing",
+    "package": "marketing",
+    "component": "PricingTable",
+    "summary": "Plans compared feature by feature: one column for each plan, and in a narrow container one card for each.",
+    "question": "",
+    "block": null,
+    "stories": 2,
+    "first": "marketing-pricingtable--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
     "slug": "processcompare",
     "name": "ProcessCompare",
     "group": "Performance",
@@ -4993,7 +5063,7 @@
     "summary": "Two process maps compared, side by side or superimposed, e.g. before and after.",
     "question": "",
     "block": null,
-    "stories": 6,
+    "stories": 8,
     "first": "process-processcompare--side-by-side",
     "featured": 6
   },
@@ -5265,6 +5335,20 @@
   },
   {
     "section": "components",
+    "slug": "rich-text",
+    "name": "Rich Text",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "RichText",
+    "summary": "The running text of a stored website page: paragraphs, emphasis, one-level lists and checked links in a small closed Markdown subset. HTML and any other markup come out as plain text.",
+    "question": "",
+    "block": null,
+    "stories": 5,
+    "first": "ai-rich-text--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
     "slug": "ringchart",
     "name": "RingChart",
     "group": "Part to Whole",
@@ -5301,7 +5385,7 @@
     "summary": "Flow diagram — how quantity moves between stages or nodes.",
     "question": "",
     "block": null,
-    "stories": 9,
+    "stories": 10,
     "first": "charts-sankeychart--default",
     "featured": 5
   },
@@ -5363,6 +5447,20 @@
   },
   {
     "section": "components",
+    "slug": "section",
+    "name": "Section",
+    "group": "Layout",
+    "package": "ui",
+    "component": "Section",
+    "summary": "A band of a web page: a ground across the full row, an optional header, and content inside a width.",
+    "question": "",
+    "block": null,
+    "stories": 6,
+    "first": "layout-section--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
     "slug": "sectionheader",
     "name": "SectionHeader",
     "group": "Layout",
@@ -5399,7 +5497,7 @@
     "summary": "Single-choice dropdown from a known set of options.",
     "question": "",
     "block": null,
-    "stories": 3,
+    "stories": 4,
     "first": "forms-select--default",
     "featured": 0
   },
@@ -5527,6 +5625,118 @@
     "block": null,
     "stories": 5,
     "first": "layout-sidedock--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
+    "slug": "site-frame",
+    "name": "Site Frame",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "A2uiSurface",
+    "summary": "The SAFE generative-UI path: renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
+    "question": "",
+    "block": null,
+    "stories": 6,
+    "first": "ai-site-frame--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
+    "slug": "site-image",
+    "name": "Site Image",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "SiteImage",
+    "summary": "The Image block of a stored website page.",
+    "question": "",
+    "block": null,
+    "stories": 7,
+    "first": "ai-site-image--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
+    "slug": "site-layout",
+    "name": "Site Layout",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "A2uiSurface",
+    "summary": "The SAFE generative-UI path: renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
+    "question": "",
+    "block": null,
+    "stories": 7,
+    "first": "ai-site-layout--everything",
+    "featured": 0
+  },
+  {
+    "section": "components",
+    "slug": "site-link",
+    "name": "Site Link",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "SiteLink",
+    "summary": "A link of a stored website page: names a page, an asset, an outside address or an e-mail address, checks it before it is drawn, and shows plain text when the target is unknown.",
+    "question": "",
+    "block": null,
+    "stories": 5,
+    "first": "ai-site-link--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
+    "slug": "site-sections",
+    "name": "Site Sections",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "A2uiSurface",
+    "summary": "The SAFE generative-UI path: renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
+    "question": "",
+    "block": null,
+    "stories": 6,
+    "first": "ai-site-sections--whole-page",
+    "featured": 0
+  },
+  {
+    "section": "components",
+    "slug": "sitefooter",
+    "name": "SiteFooter",
+    "group": "Layout",
+    "package": "ui",
+    "component": "SiteFooter",
+    "summary": "The footer of a website: name and tagline, columns of links, legal links and a note.",
+    "question": "",
+    "block": null,
+    "stories": 3,
+    "first": "layout-sitefooter--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
+    "slug": "siteheader",
+    "name": "SiteHeader",
+    "group": "Layout",
+    "package": "ui",
+    "component": "SiteHeader",
+    "summary": "The header of a website: brand, navigation and up to two actions, in the banner of a SiteShell.",
+    "question": "",
+    "block": null,
+    "stories": 5,
+    "first": "layout-siteheader--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
+    "slug": "sitenav",
+    "name": "SiteNav",
+    "group": "Layout",
+    "package": "ui",
+    "component": "SiteNav",
+    "summary": "A website's navigation bar: brand, links or groups of links, and actions; CSS turns it into a menu where it is narrow.",
+    "question": "",
+    "block": null,
+    "stories": 5,
+    "first": "layout-sitenav--default",
     "featured": 0
   },
   {
@@ -5704,7 +5914,7 @@
     "group": "Marketing",
     "package": "marketing",
     "component": "StatsBand",
-    "summary": "Horizontal band of headline numbers.",
+    "summary": "Band of headline numbers: one column on a phone, four from the sm breakpoint.",
     "question": "",
     "block": null,
     "stories": 3,
@@ -5723,6 +5933,20 @@
     "block": null,
     "stories": 8,
     "first": "core-statusbadge--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
+    "slug": "still",
+    "name": "Still",
+    "group": "Containers and Specs",
+    "package": "charts",
+    "component": null,
+    "summary": "Inside StaticChartPreviewProvider every chart draws its final state in its first render: no entrance, no reveal, nothing that waits for a measurement.",
+    "question": "",
+    "block": null,
+    "stories": 3,
+    "first": "charts-still--in-the-page",
     "featured": 0
   },
   {
@@ -6035,6 +6259,20 @@
   },
   {
     "section": "components",
+    "slug": "testimonial",
+    "name": "Testimonial",
+    "group": "Marketing",
+    "package": "marketing",
+    "component": "Testimonial",
+    "summary": "One quote with who said it: a card to set beside others, or at size \"lg\" one on its own.",
+    "question": "",
+    "block": null,
+    "stories": 3,
+    "first": "marketing-testimonial--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
     "slug": "testresults",
     "name": "TestResults",
     "group": "Agent Activity",
@@ -6099,7 +6337,7 @@
     "summary": "How data-theme + semantic tokens give one component set any number of looks — the two reference themes (light, dark), a theme you author yourself, plus the orthogonal decoration / density / motion dials.",
     "question": "",
     "block": null,
-    "stories": 9,
+    "stories": 10,
     "first": "foundations-theming--overview",
     "featured": 1
   },
@@ -6437,6 +6675,20 @@
     "block": null,
     "stories": 6,
     "first": "forms-virtualselect--default",
+    "featured": 0
+  },
+  {
+    "section": "components",
+    "slug": "voiceselector",
+    "name": "VoiceSelector",
+    "group": "Composer",
+    "package": "ai",
+    "component": "VoiceSelector",
+    "summary": "Voice picker for speech output — searchable list with per-voice attributes and preview.",
+    "question": "",
+    "block": null,
+    "stories": 1,
+    "first": "ai-voiceselector--default",
     "featured": 0
   },
   {

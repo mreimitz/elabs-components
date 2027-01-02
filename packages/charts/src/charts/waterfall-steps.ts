@@ -148,8 +148,7 @@ export function sortWaterfallSteps(
 
 // ── start / end endpoints ───────────────────────────────────────────────────
 
-/** Show/relabel the chart's own first (`start`) or last (`end`) row —
- * Datawrapper's "start and end columns with custom labels". */
+/** Show or rename the chart's own first (`start`) or last (`end`) row. */
 export interface WaterfallEndpointOptions {
   /** Show this endpoint row. Default `true` — set `false` to drop it. */
   show?: boolean;
@@ -187,6 +186,37 @@ export function applyEndpoints(
     }
   }
   return out;
+}
+
+/** What {@link waterfallSteps} does to the data, as `WaterfallChart` names it. */
+export interface WaterfallStepOptions {
+  dataFormat?: WaterfallDataFormat;
+  /** The column that holds each row's group. */
+  subtotalBy?: string;
+  subtotalLabel?: string;
+  sort?: WaterfallSort;
+  start?: WaterfallEndpointOptions;
+  end?: WaterfallEndpointOptions;
+}
+
+/**
+ * The steps a waterfall draws, in drawn order: differences or running totals → subtotals by
+ * group → sort within a group → first and last column. A row keeps its extra fields all the
+ * way, so a caller can tell which of its rows a drawn step is.
+ */
+export function waterfallSteps(
+  data: readonly WaterfallDatum[],
+  { dataFormat, subtotalBy, subtotalLabel, sort, start, end }: WaterfallStepOptions,
+): WaterfallDatum[] {
+  let resolved = resolveWaterfallData(data, dataFormat);
+  if (subtotalBy) {
+    const groups = data.map((d) => {
+      const value = d[subtotalBy];
+      return typeof value === "string" ? value : undefined;
+    });
+    resolved = insertSubtotals(resolved, groups, subtotalLabel);
+  }
+  return applyEndpoints(sortWaterfallSteps(resolved, sort), start, end);
 }
 
 // ── zoom to differences ──────────────────────────────────────────────────────

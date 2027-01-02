@@ -56,8 +56,19 @@ export interface AnnotationConnector<V = AnnotationValue> {
   kind?: LeaderKind;
 }
 
+/** The field every annotation shares. */
+interface ChartAnnotationIdentity {
+  /**
+   * A stable, serialisable name for this annotation, unique within its chart.
+   * It is what `onAnnotationChange` and `onPartSelect` report. An annotation
+   * without an `id` still paints, but it cannot be moved or selected: an array
+   * index would name a different annotation after an insert or a re-sort.
+   */
+  id?: string;
+}
+
 /** A note placed in data coordinates. */
-export interface ChartTextAnnotationOf<T, V> {
+export interface ChartTextAnnotationOf<T, V> extends ChartAnnotationIdentity {
   kind: "text";
   /** Horizontal position in data units. */
   x: V;
@@ -83,7 +94,7 @@ export interface ChartTextAnnotationOf<T, V> {
 }
 
 /** The fields every `range` annotation shares. */
-interface ChartRangeAnnotationBase {
+interface ChartRangeAnnotationBase extends ChartAnnotationIdentity {
   kind: "range";
   /** A short name drawn inside the band ("Covid-19"). */
   label?: string;
@@ -115,7 +126,7 @@ export type ChartRangeAnnotationOf<V> = ChartRangeAnnotationBase &
   ({ x1: V; x2: V; y1?: never; y2?: never } | { y1: V; y2: V; x1?: never; x2?: never });
 
 /** The fields every `line` annotation shares. */
-interface ChartLineAnnotationBase {
+interface ChartLineAnnotationBase extends ChartAnnotationIdentity {
   kind: "line";
   /** A short name drawn beside the line ("Global average: 73.8 years"). */
   label?: string;
@@ -142,7 +153,7 @@ export type ChartLineAnnotationOf<V> = ChartLineAnnotationBase &
   ({ x: V; y?: never } | { y: V; x?: never });
 
 /** A note on one category row of a horizontal chart. */
-export interface ChartRowAnnotationOf<T> {
+export interface ChartRowAnnotationOf<T> extends ChartAnnotationIdentity {
   kind: "row";
   /** The row's category — matched by value, so the note follows a re-sort. */
   category: string;
@@ -176,6 +187,22 @@ export type ChartAnnotation = ChartAnnotationOf<ReactNode, AnnotationValue>;
  * time axis, categories on a band axis).
  */
 export type ChartSpecAnnotation = ChartAnnotationOf<string, number | string>;
+
+/**
+ * Where an annotation sits, in data units and in the shape it was declared
+ * with, so `{ ...annotation, ...position }` is the moved annotation: both
+ * coordinates for a `text` note, both edges for a `range`, one value for a
+ * `line`, the category for a `row` note. Each value keeps its declared type
+ * (`Date`, number, ISO string or category); a date string without a time moves
+ * by whole days and stays a date without a time.
+ */
+export type AnnotationPosition =
+  | { x: AnnotationValue; y: AnnotationValue }
+  | { x1: AnnotationValue; x2: AnnotationValue }
+  | { y1: AnnotationValue; y2: AnnotationValue }
+  | { x: AnnotationValue; y?: never }
+  | { y: AnnotationValue; x?: never }
+  | { category: string };
 
 // ── Plain text ───────────────────────────────────────────────────────────────
 

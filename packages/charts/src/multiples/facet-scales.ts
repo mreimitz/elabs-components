@@ -69,10 +69,14 @@ function clean(value: number): number {
   return Number(value.toPrecision(12));
 }
 
-/** `[min, max]` of every finite value under `keys`, or `null` when there is none. */
+/**
+ * `[min, max]` of every finite value under `keys`, or `null` when there is none. `include`
+ * adds values per key (a target the axis has to hold); a panel with no value stays `null`.
+ */
 export function facetValueExtent(
   rows: readonly Record<string, unknown>[],
   keys: readonly string[],
+  include?: Readonly<Record<string, readonly number[]>>,
 ): [number, number] | null {
   let min = Infinity;
   let max = -Infinity;
@@ -84,7 +88,9 @@ export function facetValueExtent(
       if (value > max) max = value;
     }
   }
-  return min <= max ? [min, max] : null;
+  if (!(min <= max)) return null;
+  const extra = include ? keys.flatMap((key) => include[key] ?? []).filter(Number.isFinite) : [];
+  return [Math.min(min, ...extra), Math.max(max, ...extra)];
 }
 
 /** The auto low end: zero for all-positive data (the line default) or when asked. */

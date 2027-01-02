@@ -71,7 +71,7 @@ import {
   type RefAttributes,
 } from "react";
 import { cn, mergeRefs, Skeleton, useControllableState } from "@elabs-ai/components-ui";
-import { useReducedMotion } from "@elabs-ai/components-tokens";
+import { useReducedMotion } from "./use-reduced-motion";
 import { CHART_STAGGER_BAR_MS, DrawPath, HaloText, stagger } from "../marks";
 import { readChartMotionMs } from "./animation";
 import { ChartA11yLabel, type ChartA11yProps, useChartA11yContainerProps } from "./chart-a11y";

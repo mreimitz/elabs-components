@@ -28,6 +28,10 @@ import {
   type A2uiSurfaceSpec,
 } from "./spec";
 import { checkBinding } from "./binding";
+import { A2UI_VISIBLE_TEXT_PATTERN, isA2uiHttpsUrl } from "./link";
+import { A2UI_LANGUAGE_TAG_PATTERN, pageFindings } from "./page";
+import { PAINT_NAME } from "./profile-rules";
+import { type A2uiRichTextInline, parseA2uiRichText } from "./rich-text";
 
 /**
  * What exists around the tree, as plain data: what a stored page may refer to. It says what
@@ -63,8 +67,8 @@ export type A2uiReferenceStatus = "checked" | "not-run";
 
 export type A2uiValidation =
   // `errors` means exactly what it always meant — blocking issues only, so
-  // `errors.length === 0` ⇔ `ok`. Non-blocking issues (`deprecated-prop`, `deprecated-type`) live
-  // in `warnings` (ADR 0042 §8). A surface naming a deprecated prop is still `ok: true` with
+  // `errors.length === 0` ⇔ `ok`. Non-blocking issues (`deprecated-prop`, `deprecated-type`, and
+  // what a page lacks for its readers, `page.ts`) live in `warnings` (ADR 0042 §8). A surface naming a deprecated prop is still `ok: true` with
   // one entry in `warnings` — never in `errors`.
   //
   // `warnings` is typed optional so a caller that constructs this type itself (a typed test
@@ -150,6 +154,24 @@ function own<T>(table: Record<string, T>, key: string): T | undefined {
 /** The keys of the surface document itself. */
 const ENVELOPE_KEYS = new Set(["a2ui", "profile", "profileVersion", "title", "root"]);
 
+/** The message keys of Google's public A2UI (1.0 and 0.9), a format this library does not read. */
+const PUBLIC_A2UI_KEYS = [
+  "createSurface",
+  "updateComponents",
+  "updateDataModel",
+  "deleteSurface",
+  "callRendererFunction",
+  "agentFunctionResponse",
+] as const;
+
+const PUBLIC_A2UI_NOTE =
+  "This looks like Google's public A2UI: brand-ui's own format is not wire-compatible with it " +
+  "(see “Generative UI (A2UI)” in the brand-ui docs).";
+
+/** A public A2UI message: a `version` beside one of its message keys. */
+const isPublicA2uiMessage = (v: unknown): boolean =>
+  isRecord(v) && typeof v.version === "string" && PUBLIC_A2UI_KEYS.some((k) => isRecord(v[k]));
+
 /** `value` as a message shows it. `JSON.stringify` throws on a cyclic or very deep value. */
 function show(value: unknown): string {
   try {
@@ -165,6 +187,26 @@ function checkLength(value: string, max: number | undefined, path: string, repor
   const length = [...value].length;
   if (length <= max) return;
   report({ path, code: "invalid-value", message: `at most ${max} characters; got ${length}` });
+}
+
+/** Rich text: what the subset refuses in it, and the pages and assets its links name. */
+function checkRichText(value: string, path: string, { found, node }: Sink, report: Report): void {
+  const { blocks, problems } = parseA2uiRichText(value);
+  if (problems.length)
+    report({ path, code: "invalid-value", message: `rich text: ${problems.join("; ")}` });
+  const collect = (item: A2uiRichTextInline): void => {
+    if (typeof item === "string") return;
+    if (item.type !== "link") return item.children.forEach(collect);
+    const { page, anchor, asset } = item.to as Record<string, string | undefined>;
+    for (const [kind, name] of [
+      ["page", page],
+      ["anchor", anchor],
+      ["asset", asset],
+    ] as const)
+      if (name !== undefined) found.refs.push({ kind, value: name, beside: { page }, path, node });
+  };
+  for (const block of blocks)
+    (block.type === "list" ? block.items.flat() : block.children).forEach(collect);
 }
 
 /** The containers around the value being checked, innermost first. */
@@ -194,6 +236,27 @@ interface Beside {
   table?: unknown;
 }
 
+/**
+ * What to use instead of a prop or key that is named like paint: the closed lists of `entry`
+ * that choose a look, or the theme when it has none. Empty for any other name.
+ */
+function lookInstead(name: string, entry: A2uiCatalogTypeSchema | undefined): string {
+  if (!PAINT_NAME.test(name)) return "";
+  const choices: string[] = [];
+  const collect = (props: Record<string, A2uiPropSchema>, names: RegExp, before = "") => {
+    for (const [prop, schema] of Object.entries(props)) {
+      if (schema.enum && names.test(prop))
+        choices.push(`"${before}${prop}" (${schema.enum.join(", ")})`);
+      // A chart's `spec` has its palette one level down; its `variant` is no matter of colour.
+      if (!before && schema.properties) collect(schema.properties, /^(tone|palette)$/, `${prop}.`);
+    }
+  };
+  collect(entry?.props ?? {}, /^(tone|variant|palette)$/);
+  return choices.length
+    ? `; choose the look with ${choices.join(" or ")}`
+    : "; leave it out: the theme decides the look";
+}
+
 /** What the walk collects, to check once the whole tree is known. */
 interface Found {
   ids: { id: string; path: string; node: string }[];
@@ -210,6 +273,8 @@ interface Found {
 interface Sink {
   /** The path of the node that owns the value. */
   node: string;
+  /** The catalog type of that node. */
+  type: string;
   found: Found;
   beside: Beside;
   report: Report;
@@ -388,11 +453,25 @@ function checkValue(
     case "string":
     case "text":
       if (typeof value !== "string") bad("a string");
-      else if (schema.pattern && !new RegExp(schema.pattern, "u").test(value)) {
+      else if (schema.format === "site-markdown-1") {
+        checkLength(value, schema.maxLength, path, report);
+        checkRichText(value, path, sink, report);
+      } else if (
+        (schema.pattern && !new RegExp(schema.pattern, "u").test(value)) ||
+        (schema.format === "https-url" && !isA2uiHttpsUrl(value))
+      ) {
+        const wanted =
+          schema.format === "https-url"
+            ? "must be a full https:// address, without credentials, a port or spaces"
+            : schema.pattern === A2UI_VISIBLE_TEXT_PATTERN
+              ? "needs text a reader can see"
+              : schema.pattern === A2UI_LANGUAGE_TAG_PATTERN
+                ? 'needs a language tag such as "en" or "pt-BR"'
+                : `must match ${schema.pattern}`;
         report({
           path,
           code: "invalid-value",
-          message: `must match ${schema.pattern}; got ${JSON.stringify(value)}`,
+          message: `${wanted}; got ${JSON.stringify(value)}`,
         });
       } else checkLength(value, schema.maxLength, path, report);
       break;
@@ -456,7 +535,7 @@ function checkValue(
           report({
             path: keyPath,
             code: "invalid-value",
-            message: `unknown key "${key}" (allowed: ${Object.keys(properties ?? {}).join(", ") || "none"})`,
+            message: `unknown key "${key}" (allowed: ${Object.keys(properties ?? {}).join(", ") || "none"})${lookInstead(key, own(sink.catalog, sink.type))}`,
           });
         }
       }
@@ -568,6 +647,9 @@ function checkSlot(
   );
 }
 
+/** The landmarks of a document that occur once. They belong to its frame, never to a block. */
+const FRAME_ROLES = ["banner", "navigation", "main", "contentinfo"];
+
 function checkNode(
   node: unknown,
   path: string,
@@ -599,10 +681,15 @@ function checkNode(
   if (typeof node.id === "string") found.ids.push({ id: node.id, path: `${path}.id`, node: path });
   const entry: A2uiCatalogTypeSchema | undefined = own(catalog, node.type);
   if (!entry) {
+    // A catalog with composition rules knows what fits here; the general one is a long list.
+    const accepted = place ? place.accepts : a2uiRootTypes(catalog);
+    const instead = accepted
+      ? `allowed here: ${accepted.join(", ") || "none"}`
+      : "run `brand-ui a2ui catalog`";
     report({
       path: `${path}.type`,
       code: "unknown-type",
-      message: `"${node.type}" is not in the catalog (run \`brand-ui a2ui catalog\`)`,
+      message: `"${node.type}" is not in the catalog (${instead})`,
     });
     return;
   }
@@ -619,7 +706,7 @@ function checkNode(
       report({
         path: `${path}.${key}`,
         code: "invalid-node",
-        message: `unknown key "${key}" — a node has type, id, props, children, on`,
+        message: `unknown key "${key}" — a node has type, id, props, children, on${lookInstead(key, entry)}`,
       });
     }
   }
@@ -627,14 +714,14 @@ function checkNode(
     report({ path: `${path}.id`, code: "invalid-value", message: "id must be a string" });
   } else if (node.id !== undefined) checkLength(node.id, entry.idMaxLength, `${path}.id`, report);
   const props = node.props;
+  const slots = entry.slots ?? {};
+  const allowed: Record<string, A2uiPropSchema> =
+    entry.builtin || entry.commonProps === false
+      ? entry.props
+      : { ...A2UI_COMMON_PROPS, ...entry.props };
   if (props !== undefined && !isRecord(props)) {
     report({ path: `${path}.props`, code: "invalid-value", message: "props must be an object" });
   } else {
-    const allowed: Record<string, A2uiPropSchema> =
-      entry.builtin || entry.commonProps === false
-        ? entry.props
-        : { ...A2UI_COMMON_PROPS, ...entry.props };
-    const slots = entry.slots ?? {};
     for (const [name, schema] of [...Object.entries(entry.props), ...Object.entries(slots)]) {
       if (schema.required && (props === undefined || props[name] === undefined)) {
         report({
@@ -644,10 +731,28 @@ function checkNode(
         });
       }
     }
+    for (const [name, { requiredUnless: unless }] of Object.entries(entry.props)) {
+      if (unless === undefined || props?.[name] !== undefined || props?.[unless] === true) continue;
+      report({
+        path: `${path}.props.${name}`,
+        code: "missing-prop",
+        message: `"${node.type}" requires "${name}", unless "${unless}" is true`,
+      });
+    }
     if (entry.binding) checkBinding(node.type, entry.binding, props ?? {}, path, report);
     if (props) {
       const beside = namedBeside(entry.props, props);
-      const sink: Sink = { report, warn, errors, warnings, catalog, node: path, found, beside };
+      const sink: Sink = {
+        report,
+        warn,
+        errors,
+        warnings,
+        catalog,
+        node: path,
+        type: node.type,
+        found,
+        beside,
+      };
       for (const [name, value] of Object.entries(props)) {
         const slot = own(slots, name);
         if (slot) {
@@ -667,11 +772,20 @@ function checkNode(
           report({
             path: `${path}.props.${name}`,
             code: "unknown-prop",
-            message: `"${name}" is not a prop of "${node.type}" (allowed: ${[...Object.keys(allowed), ...Object.keys(slots)].join(", ") || "none"})`,
+            message: `"${name}" is not a prop of "${node.type}" (allowed: ${[...Object.keys(allowed), ...Object.keys(slots)].join(", ") || "none"})${lookInstead(name, entry)}`,
           });
           continue;
         }
         if (schema.deprecated) warnDeprecated(name, schema, `${path}.props.${name}`, warn);
+        if (name === "role" && typeof value === "string") {
+          const landmark = value.split(/\s+/).find((role) => FRAME_ROLES.includes(role));
+          if (landmark !== undefined)
+            warn({
+              path: `${path}.props.role`,
+              code: "stray-landmark",
+              message: `"${landmark}" is a landmark of the whole document: leave it to the frame around the content`,
+            });
+        }
         checkValue(value, schema, `${path}.props.${name}`, sink, inside);
       }
     }
@@ -681,7 +795,9 @@ function checkNode(
       report({
         path: `${path}.children`,
         code: "children-not-allowed",
-        message: `"${node.type}" does not take children`,
+        message: `"${node.type}" does not take children; its content goes in its props (${
+          [...Object.keys(entry.props), ...Object.keys(slots)].join(", ") || "none"
+        })`,
       });
     } else if (!Array.isArray(node.children)) {
       report({
@@ -707,7 +823,7 @@ function checkNode(
           report({
             path: `${path}.on.${event}`,
             code: "unknown-event",
-            message: `"${node.type}" has no "${event}" event (${Object.keys(entry.events).join(", ") || "none"})`,
+            message: `"${node.type}" has no "${event}" event (allowed: ${Object.keys(entry.events).join(", ") || 'none; leave "on" out'})`,
           });
           continue;
         }
@@ -747,11 +863,14 @@ function checkReferences(
     const missing = (message: string) =>
       errors.push({ path, node, code: `unknown-${kind}`, message });
     if (kind === "page") {
-      if (!pages.has(value)) missing(`the site has no page ${name}`);
+      if (!pages.has(value))
+        missing(`the site has no page ${name}; use an id from "pages" in the context`);
     } else if (kind === "asset") {
-      if (!own(context.assets, value)) missing(`there is no asset ${name}`);
+      if (!own(context.assets, value))
+        missing(`there is no asset ${name}; use an id from "assets" in the context`);
     } else if (kind === "table") {
-      if (!own(context.tables ?? {}, value)) missing(`there is no table ${name}`);
+      if (!own(context.tables ?? {}, value))
+        missing(`there is no table ${name}; use an id from "tables" in the context`);
     } else if (kind === "view") {
       // Like an anchor: a table that does not exist is reported itself.
       const target = typeof table === "string" ? own(context.tables ?? {}, table) : undefined;
@@ -759,15 +878,18 @@ function checkReferences(
         missing(
           table === undefined
             ? `the view ${name} needs a table beside it`
-            : `table ${show(table)} has no view ${name}`,
+            : `table ${show(table)} has no view ${name}; use one of its "views" in the context`,
         );
     } else if (page === undefined || page === context.currentPage) {
-      if (!here.has(value)) missing(`no element on this page has the id ${name}`);
+      if (!here.has(value))
+        missing(`no element on this page has the id ${name}; use the id of one that is here`);
     } else {
       // A page that does not exist is reported itself; its anchors say nothing new.
       const target = typeof page === "string" ? pages.get(page) : undefined;
       if (target && !target.anchors.includes(value))
-        missing(`page ${show(page)} has no anchor ${name}`);
+        missing(
+          `page ${show(page)} has no anchor ${name}; use one of its "anchors" in the context`,
+        );
     }
   }
 }
@@ -833,6 +955,9 @@ export function validateA2uiSurface(
   const warnings: A2uiError[] = [];
   const report: Report = (e) => errors.push({ ...e, node: "root" });
   if (!isRecord(input)) {
+    // A public A2UI exchange is often a list of messages.
+    const note =
+      Array.isArray(input) && input.some(isPublicA2uiMessage) ? `. ${PUBLIC_A2UI_NOTE}` : "";
     return {
       ok: false,
       spec: null,
@@ -841,7 +966,7 @@ export function validateA2uiSurface(
           path: "",
           node: "root",
           code: "invalid-root",
-          message: 'expected { "a2ui": "1", "root": … }',
+          message: `expected { "a2ui": "1", "root": … }${note}`,
         },
       ],
       warnings: [],
@@ -849,10 +974,12 @@ export function validateA2uiSurface(
     };
   }
   if (input.a2ui !== A2UI_VERSION) {
+    const note =
+      input.a2ui === undefined && isPublicA2uiMessage(input) ? `. ${PUBLIC_A2UI_NOTE}` : "";
     report({
       path: "a2ui",
       code: "unsupported-version",
-      message: `expected "a2ui": "${A2UI_VERSION}"; got ${show(input.a2ui)}`,
+      message: `expected "a2ui": "${A2UI_VERSION}"; got ${show(input.a2ui)}${note}`,
     });
   }
   if (input.title !== undefined && typeof input.title !== "string") {
@@ -893,6 +1020,8 @@ export function validateA2uiSurface(
   }
   if (roots) checkIds(found, errors);
   if (context) checkReferences(found, context, errors);
+  // A tree that is too deep, or contains itself, may not be walked again.
+  if (!errors.some((e) => e.code === "too-deep")) warnings.push(...pageFindings(input, catalog));
   const references = status(Boolean(context));
   const spec = input as unknown as A2uiSurfaceSpec;
   return errors.length

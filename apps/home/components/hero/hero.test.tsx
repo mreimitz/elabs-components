@@ -30,3 +30,11 @@ test("every published package has the version the npm fact shows", () => {
   expect(published.length).toBeGreaterThan(1);
   expect(published.filter((pkg) => pkg.version !== cliPackageJson.version)).toEqual([]);
 });
+
+test("the line above the headline names the newest release and opens the release notes", () => {
+  const { container } = render(<Hero />);
+  const link = container.querySelector('[data-slot="hero-release"]');
+  expect(link?.getAttribute("href")).toBe("/releases");
+  expect(link?.textContent).toContain(cliPackageJson.version);
+  expect(link?.hasAttribute("target")).toBe(false);
+});

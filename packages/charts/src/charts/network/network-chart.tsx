@@ -79,7 +79,12 @@ import type {
   NetworkNodeLayout,
   NetworkPoint,
 } from "./network-types";
-import { ChartPlotRoot, type ChartPlotHeight, type Responsive } from "../chart-breakpoint";
+import {
+  ChartPlotRoot,
+  type ChartPlotHeight,
+  type Responsive,
+  useStaticPlotSize,
+} from "../chart-breakpoint";
 import { useLayoutMeasure } from "../layout-size";
 
 export type {
@@ -89,6 +94,7 @@ export type {
   NetworkNodeDatum,
   NetworkNodeLayout,
 } from "./network-types";
+import { useChartLocale } from "../chart-locale";
 import { useChartTranslate } from "../chart-messages";
 import type { ChartMessages } from "../props/messages";
 import { ChartMessagesScope } from "../chart-messages";
@@ -200,11 +206,15 @@ function warnOnce(message: string): void {
  */
 export function defaultNetworkDatapointLabel(
   point: Omit<ChartDatapoint<NetworkDatapointDatum>, "source">,
+  /** Prints the node's value. Default: plain JavaScript text; the chart passes its locale's. */
+  formatValue: (value: number) => string = String,
 ): string {
   const datum = point.datum;
   const parts = [datum.label ?? datum.id];
   if (datum.group !== undefined) parts.push(datum.group);
-  if (Number.isFinite(datum.value)) parts.push(`value ${datum.value}`);
+  if (typeof datum.value === "number" && Number.isFinite(datum.value)) {
+    parts.push(`value ${formatValue(datum.value)}`);
+  }
   parts.push(`${datum.degree} ${datum.degree === 1 ? "link" : "links"}`);
   return parts.join(", ");
 }
@@ -239,7 +249,8 @@ const NetworkChartBody = forwardRef<HTMLDivElement, NetworkChartProps>(function 
 ) {
   const tChart = useChartTranslate();
   const internalRef = useRef<HTMLDivElement | null>(null);
-  const [measureRef, measuredBox] = useLayoutMeasure();
+  const staticSize = useStaticPlotSize({ aspectRatio, plotHeight, defaultPlotHeight: "16 / 9" });
+  const [measureRef, measuredBox] = useLayoutMeasure({ staticSize });
   const ref = useMemo(
     () => mergeRefs(internalRef, measureRef, forwardedRef),
     [forwardedRef, measureRef],
@@ -597,12 +608,18 @@ const NetworkChartUnscoped = forwardRef<HTMLDivElement, NetworkChartProps>(
     const resolved = useResolvedChartProps(NETWORK_CHART, props);
     const { copyValueOnActivate, datapointLabel, maxInteractiveDatapoints, onDatapointClick } =
       resolved;
+    const { formatNumber } = useChartLocale();
+    const defaultLabel = useCallback(
+      (point: Omit<ChartDatapoint<NetworkDatapointDatum>, "source">) =>
+        defaultNetworkDatapointLabel(point, (value) =>
+          formatNumber(value, { maximumFractionDigits: 6 }),
+        ),
+      [formatNumber],
+    );
     return (
       <AutoChartDatapointProvider
         copyValueOnActivate={copyValueOnActivate}
-        datapointLabel={
-          (datapointLabel ?? defaultNetworkDatapointLabel) as unknown as ChartDatapointProviderLabel
-        }
+        datapointLabel={(datapointLabel ?? defaultLabel) as unknown as ChartDatapointProviderLabel}
         maxInteractiveDatapoints={maxInteractiveDatapoints}
         onDatapointClick={onDatapointClick as unknown as ChartDatapointProviderHandler}
       >
@@ -615,16 +632,16 @@ const NetworkChartUnscoped = forwardRef<HTMLDivElement, NetworkChartProps>(
 // RM-187: scopes this chart's `messages` overrides (the `messages` group) to
 // its subtree — see `chart-messages.tsx`. Renders no DOM of its own.
 /**
- * `NetworkChart` — a node-link graph in three layouts (RM-036).
+ * `NetworkChart` — a node-link graph in three layouts.
  *
- * Token-driven, theme-safe, deterministic and keyboard-operable. See the module
- * header for the three decisions that shape it: the force layout is SOLVED, not
+ * Token-driven, theme-safe, deterministic and keyboard-operable. Three
+ * decisions shape it: the force layout is SOLVED, not
  * animated; the keyboard path lives outside the `aria-hidden` SVG; adjacency
  * emphasis is a CSS class driven by one piece of state.
  *
  * The container follows the package's `role="figure"` a11y convention
- * (`chart-a11y.tsx`) rather than a bare `role="img"`, so a reader can still
- * reach the datapoint targets inside it; the summary string RM-036 asks for
+ * rather than a bare `role="img"`, so a reader can still
+ * reach the datapoint targets inside it; the summary string
  * (`"Network, 60 nodes, 140 links, 5 groups"`) is the default accessible name.
  *
  * @dataShape arbitrary node and edge relationships with no hierarchy

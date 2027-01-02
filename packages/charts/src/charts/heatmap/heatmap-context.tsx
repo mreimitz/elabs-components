@@ -155,8 +155,9 @@ export interface HeatmapContextValue {
   /**
    * False while the enter animation is held (`revealOn="inView"`, not yet
    * scrolled to). Cells render at rest with no animation classes until it flips.
+   * `"still"` (#647): at rest for good, never an entrance.
    */
-  revealed: boolean;
+  revealed: boolean | "still";
   /** Per-cell stagger step in ms — `--t-chart-stagger-dot`, read once. */
   staggerMs: number;
   /**

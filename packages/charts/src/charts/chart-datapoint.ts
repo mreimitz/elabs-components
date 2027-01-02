@@ -17,7 +17,7 @@ export interface ChartDatapoint<TDatum = Record<string, unknown>> {
   index: number;
   /** Series `dataKey`. Undefined for single-series categorical families (pie/ring/funnel). */
   seriesKey?: string;
-  /** Legend/series label when the chart knows one. */
+  /** The series' display name (`name` on `Line`/`Area`/`Bar`), else its `dataKey`. */
   seriesLabel?: string;
   /** The numeric value at this datapoint. */
   value: number | undefined;
@@ -37,7 +37,8 @@ export type ChartDatapointClickHandler<TDatum = Record<string, unknown>> = (
  * Overrides the accessible name of a keyboard target. Default (localised through
  * `t()`): `"<series>, <category>: <value>"`, dropping whichever part is absent —
  * never a dangling separator; a target with no category is named by position
- * (`"Data point 3"`). Returning an empty string falls back to that default, so a
+ * (`"Data point 3"`). On line, area, bar and composed charts the value reads as the
+ * tooltip prints it (`"Revenue, Jan: $1,234.50"`). Returning an empty string falls back to that default, so a
  * target is never nameless.
  */
 export type ChartDatapointLabel<TDatum = Record<string, unknown>> = (

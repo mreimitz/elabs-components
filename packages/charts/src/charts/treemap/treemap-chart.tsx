@@ -2,7 +2,7 @@
 
 import { localPoint } from "@visx/event";
 import { motion } from "motion/react";
-import { useReducedMotion } from "@elabs-ai/components-tokens";
+import { useReducedMotion } from "../use-reduced-motion";
 import {
   type CSSProperties,
   forwardRef,
@@ -22,6 +22,7 @@ import { DEFAULT_CHART_STATUS, type ChartStatus } from "../chart-phase";
 import type { ChartEmptyState } from "../props/chart-state";
 import { useResolvedChartProps } from "../use-resolved-chart-props";
 import { isDataLabelsOn, type ChartDataLabelsConfig } from "../props/data-labels";
+import { carrySourceRow } from "../source-row";
 import { TREEMAP_CHART } from "../../definitions/treemap-chart.definition";
 import {
   ChartDatapointLayer,
@@ -59,7 +60,12 @@ import {
   resolveMarkPaint,
   useChartSelection,
 } from "../chart-selection";
-import { ChartPlotRoot, type ChartPlotHeight, type Responsive } from "../chart-breakpoint";
+import {
+  ChartPlotRoot,
+  type ChartPlotHeight,
+  type Responsive,
+  useStaticPlotSize,
+} from "../chart-breakpoint";
 import { useLayoutMeasure } from "../layout-size";
 import { useChartTranslate } from "../chart-messages";
 import type { ChartMessages } from "../props/messages";
@@ -268,7 +274,8 @@ const TreemapChartBody = forwardRef<HTMLDivElement, TreemapChartProps>(function 
   }, [data]);
 
   const internalRef = useRef<HTMLDivElement | null>(null);
-  const [measureRef, measuredBox] = useLayoutMeasure();
+  const staticSize = useStaticPlotSize({ aspectRatio, plotHeight, defaultPlotHeight: "16 / 9" });
+  const [measureRef, measuredBox] = useLayoutMeasure({ staticSize });
   const ref = useMemo(
     () => mergeRefs(internalRef, measureRef, forwardedRef),
     [forwardedRef, measureRef],
@@ -508,6 +515,7 @@ const TreemapChartBody = forwardRef<HTMLDivElement, TreemapChartProps>(function 
         path: leaf.path,
         isOther: leaf.isOther,
         mergedCount: leaf.mergedCount,
+        ...carrySourceRow(leaf),
       },
       value: leaf.value,
       category: leaf.name,
@@ -902,14 +910,14 @@ const TreemapChartUnscoped = forwardRef<HTMLDivElement, TreemapChartProps>(
 // RM-187: scopes this chart's `messages` overrides (the `messages` group) to
 // its subtree — see `chart-messages.tsx`. Renders no DOM of its own.
 /**
- * `TreemapChart` — a two-level squarified treemap (RM-025). Area encodes
+ * `TreemapChart` — a two-level squarified treemap. Area encodes
  * value straight from the `d3-hierarchy` layout (no sqrt); the default
  * `palette: "mono"` gives every leaf one shade, so groups are separated by
  * their title band + paper gap alone, never by colour.
  *
  * Token-driven, theme-safe, keyboard-operable: leaves register as
  * `ChartDatapointLayer` targets when `onDatapointClick`/`copyValueOnActivate`
- * is set (the shared cross-family interaction contract, #349); the optional
+ * is set (the contract all chart families share); the optional
  * `drilldown` zoom is a SEPARATE, real-`<button>` affordance on each group's
  * title band, so a static chart never gains a click handler beyond
  * `onDatapointClick`.

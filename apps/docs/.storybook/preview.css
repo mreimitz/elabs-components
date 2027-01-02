@@ -39,6 +39,8 @@
 /* The docs-page furniture (the Intent block) is styled with the same semantic
    tokens as everything else, so this folder has to be scanned as well. */
 @source "./*.tsx";
+/* The release notes page shows the website's own component. */
+@source "../../home/components/releases/*.tsx";
 /* Registry blocks are rendered by the Blocks stories straight from their shipped
    source, so their classes must be compiled here too — without this they render
    unstyled and the story proves nothing. */
@@ -82,4 +84,11 @@
 .docs-story {
   background: var(--background);
   color: var(--foreground);
+}
+
+/* The heading's "#" link hangs in the margin. Storybook's rule for it ties with its
+   own reset of every link, and switching to the dark container theme puts the reset
+   last, which pushed the heading text 24px to the right of the page. */
+#storybook-docs :is(h1, h2, h3, h4, h5, h6) > a[aria-hidden="true"][href^="#"] {
+  margin-inline-start: -24px;
 }

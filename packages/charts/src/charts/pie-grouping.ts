@@ -34,7 +34,7 @@ export interface PieGroupSmallOptions {
 }
 
 /** Un-styled default for the folded "Other" slice's default label. */
-const DEFAULT_OTHER_LABEL = "Other";
+export const DEFAULT_OTHER_LABEL = "Other";
 
 export interface PieGroupResult {
   /** The resulting slice list: kept slices in their original order, plus one trailing folded slice when a fold happened. */

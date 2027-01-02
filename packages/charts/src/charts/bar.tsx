@@ -35,7 +35,13 @@ import { useChartValueSetFormatter } from "./chart-formatters";
 import type { ChartValueFormat } from "./value-format";
 import { useBarChartContext } from "./bar-chart-context";
 import { useChartLegendHover } from "./legend/legend-hover";
-import { ChartSelectionMark, resolveMarkPaint, useChartSelection } from "./chart-selection";
+import {
+  ChartSelectionMark,
+  isSelectionActive,
+  resolveMarkPaint,
+  resolveMarkState,
+  useChartSelection,
+} from "./chart-selection";
 import { transitionWithDelay } from "./motion-utils";
 import { useHighDecoration } from "./use-high-decoration";
 import { useResolvedRadius } from "./use-resolved-radius";
@@ -50,6 +56,7 @@ import {
   type SeriesFillStyle,
 } from "./series-pattern";
 import { isLoadingChromePhase } from "./y-domain-utils";
+import { SELECTION_EXCLUDED_OPACITY } from "./chart-opacity";
 import { BAR_PART } from "../definitions/parts/bar.definition";
 import { useResolvedChartProps } from "./use-resolved-chart-props";
 
@@ -150,13 +157,14 @@ function barTarget(
   dataKey: string,
   seriesIndex: number,
   margin: Margin,
+  seriesLabel: string = dataKey,
 ): ChartDatapointTarget {
   return {
     id: `${dataKey}:${bar.index}`,
     index: bar.index,
     seriesIndex,
     seriesKey: dataKey,
-    seriesLabel: dataKey,
+    seriesLabel,
     datum: bar.datum,
     value: bar.value,
     category: bar.categoryValue,
@@ -319,6 +327,14 @@ export interface BarProps {
    */
   highlightKey?: BarHighlightKey;
   /**
+   * How `highlightKey` sets the hero apart. `"ink"` (default): the hero draws in
+   * `--chart-foreground` and the others from `palette`. `"dim"`: every bar keeps its own fill
+   * (and `fillStyle`), and the others step back to a low opacity — use it when the colour
+   * carries the series, as in a grouped or stacked chart. A function `highlightKey` that
+   * matches nothing dims the whole series.
+   */
+  highlightMode?: "ink" | "dim";
+  /**
    * Palette the non-hero bars draw from when `highlightKey` is set, via
    * `resolvePalette` (RM-018). Default: `"categorical"`.
    */
@@ -458,6 +474,7 @@ function AnimatedBar({
 
 const BarInner = memo(function BarInner({
   dataKey,
+  name,
   yAxisId,
   fill = chartCssVars.linePrimary,
   fillStyle = "solid",
@@ -472,6 +489,7 @@ const BarInner = memo(function BarInner({
   valueFormat,
   unit,
   highlightKey,
+  highlightMode = "ink",
   palette,
   barScale,
   bandWidth,
@@ -728,16 +746,33 @@ const BarInner = memo(function BarInner({
     return (bar: BarGeometry) => bar.categoryValue === key;
   }, [highlightKey]);
 
+  // What the reader picks wins over what the author set apart (#674): once any bar of the
+  // chart is selected or excluded, no bar steps back for `highlightMode="dim"`.
+  const dims = useMemo(() => {
+    if (highlightMode !== "dim" || highlightKey === undefined) return false;
+    return !barLayout.some((bar) =>
+      lines.some((line) =>
+        isSelectionActive(
+          resolveMarkState(selection, {
+            category: bar.categoryValue,
+            datum: bar.datum,
+            seriesKey: line.dataKey,
+          }),
+        ),
+      ),
+    );
+  }, [highlightMode, highlightKey, barLayout, lines, selection]);
+
   // Colours the NON-hero bars draw from, resolved once per render rather than
   // per bar — `resolvePalette` is the one place "which colours" is decided
   // (RM-018). `explicit` mirrors whether THIS Bar's caller chose `palette`.
   const restColors = useMemo(() => {
-    if (highlightKey === undefined) {
+    if (highlightKey === undefined || highlightMode === "dim") {
       return null;
     }
     const nonHeroCount = barLayout.filter((bar) => !isHeroBar(bar)).length;
     return resolvePalette(palette, nonHeroCount, { explicit: palette !== undefined });
-  }, [highlightKey, palette, barLayout, isHeroBar]);
+  }, [highlightKey, highlightMode, palette, barLayout, isHeroBar]);
 
   const datapointsEnabled = useChartDatapointsEnabled();
   const activateDatapoint = useActivateDatapoint();
@@ -746,8 +781,8 @@ const BarInner = memo(function BarInner({
     if (!datapointsEnabled) {
       return EMPTY_BAR_TARGETS;
     }
-    return barLayout.map((bar) => barTarget(bar, dataKey, seriesIndex, margin));
-  }, [barLayout, dataKey, datapointsEnabled, margin, seriesIndex]);
+    return barLayout.map((bar) => barTarget(bar, dataKey, seriesIndex, margin, name));
+  }, [barLayout, dataKey, datapointsEnabled, margin, name, seriesIndex]);
 
   useRegisterDatapointTargets(`bar:${dataKey}`, datapointTargets);
 
@@ -760,10 +795,23 @@ const BarInner = memo(function BarInner({
     const { index: i, categoryValue, x, y, width: barW, height: barHeight, valuePos } = bar;
     const onBarClick = activateDatapoint
       ? (event: React.MouseEvent) =>
-          activateDatapoint(barTarget(bar, dataKey, seriesIndex, margin), event)
+          activateDatapoint(barTarget(bar, dataKey, seriesIndex, margin, name), event)
       : undefined;
 
     const isFaded = (hoveredBarIndex !== null && hoveredBarIndex !== i) || isLegendDimmed;
+
+    // `highlightMode="dim"` (#674): the bars around the hero step back at rest. Pointing at
+    // one, or at its series in the legend, brings it back.
+    const isDimmed =
+      dims &&
+      !isLoadingPhase &&
+      hoveredBarIndex !== i &&
+      legendHoveredIndex !== seriesIndex &&
+      !isHeroBar(bar);
+    const barOpacity = Math.min(
+      isFaded ? fadedOpacity : 1,
+      isDimmed ? SELECTION_EXCLUDED_OPACITY : 1,
+    );
 
     // Use categoryValue as key since it's the unique identifier from data
     const barKey = `bar-${dataKey}-${categoryValue}`;
@@ -777,7 +825,7 @@ const BarInner = memo(function BarInner({
     if (rowColor) {
       barFill = rowColor;
     }
-    if (highlightKey !== undefined && !isLoadingPhase) {
+    if (highlightKey !== undefined && highlightMode === "ink" && !isLoadingPhase) {
       if (isHeroBar(bar)) {
         barFill = "var(--chart-foreground)";
       } else if (restColors) {
@@ -929,25 +977,28 @@ const BarInner = memo(function BarInner({
       // overruns into the neighbouring band's bar.
       const crossLength = (isHorizontal ? barHeight : barW) / UNIT_STACK_EMPHASIS;
 
+      const stack = (
+        <UnitStack
+          direction={direction}
+          jitter
+          kind={kind}
+          length={crossLength}
+          markEvery={5}
+          n={unitCount}
+          // Mark 0 sits one full pitch from the origin, so the top rung
+          // lands at the bar's own end (for an exact multiple of
+          // `unit`) instead of one unit short of it.
+          originOffset={1}
+          seed={i}
+          step={pxPerUnit}
+          stroke={barFill}
+          x={originX}
+          y={originY}
+        />
+      );
       return (
         <g key={barKey}>
-          <UnitStack
-            direction={direction}
-            jitter
-            kind={kind}
-            length={crossLength}
-            markEvery={5}
-            n={unitCount}
-            // Mark 0 sits one full pitch from the origin, so the top rung
-            // lands at the bar's own end (for an exact multiple of
-            // `unit`) instead of one unit short of it.
-            originOffset={1}
-            seed={i}
-            step={pxPerUnit}
-            stroke={barFill}
-            x={originX}
-            y={originY}
-          />
+          {isDimmed ? <g opacity={barOpacity}>{stack}</g> : stack}
           {valueLabel}
         </g>
       );
@@ -960,12 +1011,12 @@ const BarInner = memo(function BarInner({
           baseline={baseline}
           className={loadingPulseClassName}
           enterTransition={enterTransition}
-          fadedOpacity={fadedOpacity}
+          fadedOpacity={barOpacity}
           fill={barFill}
           height={barHeight}
           held={revealHeld}
           index={i}
-          isFaded={isFaded}
+          isFaded={isFaded || isDimmed}
           isHorizontal={isHorizontal}
           key={barKey}
           onClick={onBarClick}
@@ -993,7 +1044,7 @@ const BarInner = memo(function BarInner({
             data-slot="bar-negative"
             fill={barFill}
             onClick={onBarClick}
-            opacity={isFaded ? fadedOpacity : 1}
+            opacity={barOpacity}
             stroke={barOutline}
             strokeWidth={barOutlineWidth}
             style={{
@@ -1017,7 +1068,7 @@ const BarInner = memo(function BarInner({
         height={barHeight}
         key={valueLabel ? undefined : barKey}
         onClick={onBarClick}
-        opacity={isFaded ? fadedOpacity : 1}
+        opacity={barOpacity}
         rx={effectiveRx}
         ry={effectiveRy}
         stroke={barOutline}

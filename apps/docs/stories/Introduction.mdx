@@ -1,10 +1,13 @@
 import { Meta, Canvas } from "@storybook/addon-docs/blocks";
 import * as DashboardTemplate from "../../../packages/charts/src/templates-dashboard.stories";
 import * as AiAssistantTemplate from "../../../packages/ai/src/templates-ai-assistant.stories";
+import { VersionNote } from "../.storybook/version-note";
 
 <Meta title="Docs/Introduction" />
 
 # brand-ui
+
+<VersionNote>Release notes</VersionNote>
 
 A **source-owned, token-driven** React component system for building real
 applications — dashboards, data grids, AI chat clients, node canvases, maps, code
@@ -37,7 +40,8 @@ extends the system from ground truth instead of guessing.
 When a screen cannot be written ahead of time — the order the user just asked about, a
 form for what the agent still needs — the agent emits it as **data**: a tree of catalog
 types that brand-ui validates and renders with the real components, actions routed back
-to your app. See [Generative UI (A2UI)](?path=/docs/docs-generative-ui-a2ui--docs).
+to your app. This is brand-ui's own format; it is not wire-compatible with Google's public A2UI specification.
+See [Generative UI (A2UI)](?path=/docs/docs-generative-ui-a2ui--docs).
 
 ## See it whole
 

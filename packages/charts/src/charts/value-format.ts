@@ -32,10 +32,9 @@ export type ChartValueFormatPreset = "number" | "compact" | "currency" | "percen
 
 /**
  * The object form of {@link ChartValueFormat} (RM-109) — decimals, sign,
- * prefix/suffix and abbreviation as independent knobs, for the numeral-style
- * strings (`0.[0]`, `+0`, `(0)`, `$0`, `0%`) Datawrapper exposes without
- * shipping a numeral-string PARSER (`dw-charts.md` §3.2): a spec object is
- * type-checked and serializable (`ChartSpec`), a numeral string is neither.
+ * prefix/suffix and abbreviation as independent knobs. It covers what numeral
+ * strings (`0.[0]`, `+0`, `(0)`, `$0`, `0%`) say, without a parser for them: a
+ * spec object is type-checked and serializable, a numeral string is neither.
  *
  * Every field is optional and composes with the others:
  * - `style` — `"number"` (default), `"currency"`, or `"percent"` (fraction

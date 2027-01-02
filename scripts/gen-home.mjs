@@ -16,6 +16,7 @@
  * hand-authored `apps/home/content/agent-loop.json`, the agent loop's offline fallback.
  * …plus `emit-ui-examples.json` (RM-101): the A2UI editor's example menu, from the CLI's
  * `a2ui example` and `content/examples/`.
+ * …plus `releases.json`: the release notes, from the package changelogs and `docs/releases/`.
  * …plus one static asset outside that directory (RM-093): `apps/home/public/.well-known/
  * mcp.json`, MCP discovery metadata — served byte-for-byte, so it cannot go through
  * `apps/home/lib/content.ts` the way the nine files above do.
@@ -54,6 +55,7 @@ import { HOME_MCP_OPTIONS } from "../apps/home/lib/mcp-site-options.mjs";
 import { A2UI_EXAMPLE, validateSurface } from "../packages/cli/lib/a2ui.mjs";
 
 import { buildCatalog } from "./lib/home-catalog.mjs";
+import { buildReleases } from "./lib/releases.mjs";
 
 export const REPO_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 export const OUT_DIR = join(REPO_ROOT, "apps/home/content/generated");
@@ -596,6 +598,10 @@ export function buildReadme() {
       "Component name → Storybook docs page id, for every component with an autodocs page.",
     ],
     [
+      "releases.json",
+      "The release notes since 6.0.0, newest first: version, date, title, summary, what to do, new components, and every note once, from the package changelogs and `docs/releases/`. What is not released yet is read when the site is built (`readUpcoming` in `scripts/lib/releases.mjs`), not here.",
+    ],
+    [
       "install.json",
       "The install snippets: CLI, hosted MCP, local MCP, plugin marketplace commands, registry homepage, one `pnpm add` per archetype.",
     ],
@@ -670,6 +676,7 @@ async function buildAll() {
   const registry = json("registry/registry.json");
   const catalog = buildCatalog(manifest, registry, { repoRoot: REPO_ROOT });
   const cli = buildCli(manifest);
+  const storyIds = buildStoryIds();
   return {
     "packages.json": buildPackages(manifest),
     "counts.json": [
@@ -703,7 +710,9 @@ async function buildAll() {
     "cli.json": cli,
     "blocks.json": buildBlocks(registry, manifest),
     "playbooks.json": buildPlaybooks(manifest),
-    "story-ids.json": buildStoryIds(),
+    "story-ids.json": storyIds,
+    // The release notes, without what is still waiting (scripts/lib/releases.mjs says why).
+    "releases.json": buildReleases({ root: REPO_ROOT, manifest, storyIds }),
     "install.json": buildInstall(manifest, registry, cli),
     // RM-099
     "agent-loop-recorded.json": buildAgentLoopRecorded(manifest),

@@ -1,6 +1,7 @@
 "use client";
 
 import { localPoint } from "@visx/event";
+import type { ChartEditingProps } from "./annotations/chart-editing-context";
 import { getChartChildComponentName } from "./chart-defs";
 import { ChartParentSize } from "./chart-parent-size";
 import { scaleBand, scaleLinear, type scaleTime } from "@visx/scale";
@@ -37,6 +38,8 @@ import { useAnalyticsExtents, useAnalyticsReplacedKeys } from "./analytics/analy
 import { widenDomainForAnalytics } from "./analytics/resolve-analytics"; // Analytics — RM-138
 import { useAnnotatedChart } from "./annotations/with-chart-annotations";
 import { useDefaultChartTooltip } from "./tooltip/default-chart-tooltip";
+import { findBarTooltipHint, useSeriesValueText } from "./tooltip/series-value-text";
+import { withYAxisTooltipHint } from "./time-series-chart-shell";
 import {
   type ChartTooltipExtraRows,
   ChartTooltipExtraRowsContext,
@@ -110,7 +113,7 @@ import {
   useValueAxisConfigs,
   useValueAxisWarnings,
 } from "./cartesian-shell-hooks";
-import { useChartFormatters } from "./chart-formatters";
+import { useChartFormatters, useColorByBoundaryFormat } from "./chart-formatters";
 import { ChartLoadingAnnouncement, ChartLoadingLabel } from "./chart-loading-label";
 import { type ChartSelectionProps, ChartSelectionProvider } from "./chart-selection";
 import {
@@ -382,6 +385,7 @@ function extractBarConfigs(children: ReactNode): LineConfig[] {
         stroke: dotColor,
         strokeWidth: 0,
         yAxisId: props.yAxisId,
+        ...(props.fillStyle === "hatch" ? { legendMarker: "hollow" as const } : {}),
       });
     }
   });
@@ -474,12 +478,16 @@ function applyBarPalette(children: ReactNode, palette: ChartPalette | undefined)
 /** Each side of the band a main column gives up to its `comparison` column (RM-113). */
 const COMPARISON_CROSS_INSET = 0.2;
 
+/** Every bar of a 100 % stack is a share of it. */
+const everySeries = () => true;
+
 /**
  * `stacked="percent"` (RM-113): a direct `YAxis` child that set no format of
- * its own prints percent (`applyPercentStackAxes`, shared with `ComposedChart`).
+ * its own prints percent (`applyPercentStackAxes`, shared with `ComposedChart`),
+ * and the tooltip keeps plain numbers: its rows are the raw values.
  */
 function applyPercentAxisFormat(children: ReactNode, percent: boolean): ReactNode {
-  return percent ? applyPercentStackAxes(children) : children;
+  return percent ? applyPercentStackAxes(children, { tooltipNumbers: true }) : children;
 }
 
 /**
@@ -907,16 +915,17 @@ const ChartCore = memo(function ChartCore({
     [data, divergingCenter, lines, stackMode, stackOrder],
   );
 
+  const formatBoundary = useColorByBoundaryFormat();
   const colorResolution = useMemo(
     () =>
       colorBy && !isLoadingStatus
         ? resolveColorBy(
             data.filter((row) => !isBarGroupHeaderRow(row)),
             colorBy,
-            BAR_COLOR_BY_OPTIONS,
+            { ...BAR_COLOR_BY_OPTIONS, formatBoundary },
           )
         : null,
-    [colorBy, data, isLoadingStatus],
+    [colorBy, data, formatBoundary, isLoadingStatus],
   );
 
   const legendItems = useMemo(
@@ -953,13 +962,16 @@ const ChartCore = memo(function ChartCore({
       isHorizontal ? "left" : "bottom",
       lineHeightPx,
     ),
+    { gestures: !isHorizontal },
   );
   // The strip mounts only while `active`; a pinch zoom slices the same window
   // with no strip (`categoryWindow.zoomed`). Vertical bars only: horizontal
   // bars keep their categories on the y axis, where a pinch is the page's.
   const windowActive = categoryWindow.active && !isLoadingStatus;
   const zoomOn = !isHorizontal && !isLoadingStatus;
-  const windowSliced = windowActive || (zoomOn && categoryWindow.zoomed);
+  const windowSliced =
+    windowActive ||
+    ((zoomOn || (categoryWindow.held && !isLoadingStatus)) && categoryWindow.zoomed);
   const windowStart = windowSliced ? categoryWindow.start : 0;
   const windowEnd = windowSliced ? categoryWindow.end : data.length;
   const stripThickness = useCategoryStripThickness(categoryWindow);
@@ -1297,8 +1309,14 @@ const ChartCore = memo(function ChartCore({
   const primaryYScale = getPrimaryYScale(yScales, valueScale);
 
   // The zero baseline in plot pixels, on whichever axis carries the value —
-  // used by the zero-line hairline below.
-  const zeroBaselineVertical = primaryYScale(0) ?? innerHeight;
+  // used by the zero-line hairline below. With no bar on the left axis the
+  // primary scale is an empty placeholder (0–100), so the line reads the axis
+  // of the first bar instead (issue 686).
+  const barAxisIds = lines.map((line) => normalizeYAxisId(line.yAxisId));
+  const zeroLineAxisId = barAxisIds.includes(DEFAULT_Y_AXIS_ID)
+    ? DEFAULT_Y_AXIS_ID
+    : (barAxisIds[0] ?? DEFAULT_Y_AXIS_ID);
+  const zeroBaselineVertical = (yScales[zeroLineAxisId] ?? primaryYScale)(0) ?? innerHeight;
   const zeroBaselineHorizontal = valueScale(0) ?? 0;
   const showZeroLine = zeroLineSetting ?? hasNegativeValues;
 
@@ -1520,6 +1538,11 @@ const ChartCore = memo(function ChartCore({
 
   const canInteract = isLoaded && !isLoadingStatus;
   const datapointsEnabled = useChartDatapointsEnabled();
+  const seriesValueText = useSeriesValueText(
+    children,
+    lines,
+    stackMode === "percent" ? everySeries : undefined,
+  );
 
   // Separate children into defs, pre-overlay, and post-overlay
   const defsChildren: ReactElement[] = [];
@@ -1528,11 +1551,14 @@ const ChartCore = memo(function ChartCore({
   // RM-111: a `ChartAnnotations` child paints ranges under the bars, the rest over them.
   const annotationBackChildren: ReactElement[] = [];
   const annotationFrontChildren: ReactElement[] = [];
+  const tooltipHint = findBarTooltipHint(children, lines);
 
-  Children.forEach(children, (child, index) => {
-    if (!isValidElement(child)) {
+  Children.forEach(children, (rawChild, index) => {
+    if (!isValidElement(rawChild)) {
       return;
     }
+    // RM-109: the value axis' unit and format reach a tooltip that set none.
+    const child = withYAxisTooltipHint(rawChild, tooltipHint);
 
     // RM-118 toggle: a hidden series' `<Bar>` never mounts at all — no
     // geometry, no datapoint targets, nothing for `seriesIndex` to
@@ -1774,7 +1800,7 @@ const ChartCore = memo(function ChartCore({
             <div className="relative" style={{ width, height }}>
               {svg}
               {colorKey}
-              {datapointsEnabled ? <ChartDatapointLayer /> : null}
+              {datapointsEnabled ? <ChartDatapointLayer valueText={seriesValueText} /> : null}
               <ChartSelectionGestureHost />
               {/* Category scrolling — RM-141: below the plot (outside its
                 height), or on the right edge for horizontal bars. */}
@@ -1913,6 +1939,8 @@ const BarChartPlot = forwardRef<HTMLDivElement, BarChartPlotProps>(function BarC
         label: line.name ?? line.dataKey,
         color: line.stroke || "var(--chart-line-primary)",
         kind: "series" as const,
+        // A hatched series keys as an outline, so the swatch says which bars without hue.
+        ...(line.legendMarker === "hollow" ? { marker: line.legendMarker } : {}),
         ...(legendRows ? { value: sumLegendValue(legendRows, line.dataKey) } : {}),
       })),
       // What `overlays` and `comparison` draw is not a series, but it is ink the reader has to
@@ -2123,7 +2151,7 @@ export interface BarChartProps extends ChartCategoryNavigatorProps {
 }
 
 // Annotations — RM-111
-export interface BarChartProps {
+export interface BarChartProps extends ChartEditingProps {
   /** Declarative annotations in data units: text notes, ranges, reference lines, row notes. */
   annotations?: readonly ChartAnnotation[];
 }

@@ -1698,8 +1698,12 @@
     "name": "marketing-faq-01",
     "title": "Marketing — FAQ",
     "categories": ["marketing"],
-    "dependencies": ["@elabs-ai/components-tokens", "@elabs-ai/components-ui"],
-    "archetype": "ai-assistant"
+    "dependencies": [
+      "@elabs-ai/components-marketing",
+      "@elabs-ai/components-tokens",
+      "@elabs-ai/components-ui"
+    ],
+    "archetype": "marketing"
   },
   {
     "name": "marketing-features-01",
@@ -1811,8 +1815,7 @@
     "dependencies": [
       "@elabs-ai/components-icons",
       "@elabs-ai/components-tokens",
-      "@elabs-ai/components-ui",
-      "lucide-react"
+      "@elabs-ai/components-ui"
     ],
     "archetype": "marketing"
   },
@@ -1841,8 +1844,12 @@
     "name": "marketing-pricing-02",
     "title": "Marketing — Pricing compare",
     "categories": ["marketing"],
-    "dependencies": ["@elabs-ai/components-tokens", "@elabs-ai/components-ui", "lucide-react"],
-    "archetype": "ai-assistant"
+    "dependencies": [
+      "@elabs-ai/components-marketing",
+      "@elabs-ai/components-tokens",
+      "@elabs-ai/components-ui"
+    ],
+    "archetype": "marketing"
   },
   {
     "name": "marketing-process-01",
@@ -1885,15 +1892,23 @@
     "name": "marketing-testimonials-01",
     "title": "Marketing — Testimonials",
     "categories": ["marketing"],
-    "dependencies": ["@elabs-ai/components-tokens", "@elabs-ai/components-ui"],
-    "archetype": "ai-assistant"
+    "dependencies": [
+      "@elabs-ai/components-marketing",
+      "@elabs-ai/components-tokens",
+      "@elabs-ai/components-ui"
+    ],
+    "archetype": "marketing"
   },
   {
     "name": "marketing-testimonials-02",
     "title": "Marketing — Testimonial spotlight",
     "categories": ["marketing"],
-    "dependencies": ["@elabs-ai/components-tokens", "@elabs-ai/components-ui", "lucide-react"],
-    "archetype": "ai-assistant"
+    "dependencies": [
+      "@elabs-ai/components-marketing",
+      "@elabs-ai/components-tokens",
+      "@elabs-ai/components-ui"
+    ],
+    "archetype": "marketing"
   },
   {
     "name": "marketing-trust-01",

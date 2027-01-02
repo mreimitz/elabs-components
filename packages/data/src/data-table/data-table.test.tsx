@@ -3524,6 +3524,45 @@ describe("DataTable — presentation layer", () => {
     expect(order()).toEqual(["9", "20", "40"]);
   });
 
+  // #681
+  it("bullet: value and target on one column scale, both in the cell's text", () => {
+    type Quota = { team: string; sales: number | null; quota: number | null };
+    const data: Quota[] = [
+      { team: "North", sales: 50, quota: 100 },
+      { team: "South", sales: 200, quota: null },
+      { team: "East", sales: null, quota: 80 },
+    ];
+    const cols: ColumnDef<Quota>[] = [
+      { accessorKey: "team", header: "Team" },
+      {
+        accessorKey: "sales",
+        header: "Sales",
+        meta: {
+          format: { suffix: " k" },
+          visual: {
+            kind: "bullet",
+            targetKey: "quota",
+            bands: [
+              { to: 100, label: "Low" },
+              { to: 200, label: "Good" },
+            ],
+          },
+        },
+      },
+    ];
+    const { container } = render(<DataTable columns={cols} data={data} />);
+    const cells = [...container.querySelectorAll<HTMLElement>("tbody td:nth-child(2)")];
+    const part = (row: number, name: string) =>
+      cells[row]?.querySelector<HTMLElement>(`[data-slot="bullet-cell-${name}"]`);
+    expect(cells[0]).toHaveTextContent("50 k, target 100 k, Low");
+    expect(cells[1]).toHaveTextContent("200 k, no target, Good");
+    expect(cells[2]).toHaveTextContent(/^target 80 k$/);
+    expect(part(0, "bar")?.style.width).toBe("25%");
+    expect(part(0, "target")?.style.insetInlineStart).toBe("50%");
+    expect(part(1, "target")).toBeNull();
+    expect(part(2, "bar")?.style.width).toBe("0%");
+  });
+
   it('bar: range "column" is proportional to the column max; negatives paint left of zero', () => {
     const cols: ColumnDef<CityRow>[] = [
       { accessorKey: "city", header: "City" },

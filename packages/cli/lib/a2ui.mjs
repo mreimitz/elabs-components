@@ -10,7 +10,9 @@
  *
  * `--profile site-safe` answers catalog / schema / validate for a stored website page
  * instead of the general catalog (#638). `--context <file>` gives validate the site's pages
- * and assets, so that it can report a reference to one that does not exist (#658).
+ * and assets, so that it can report a reference to one that does not exist (#658), and
+ * `--host-types <file>` the host's own blocks. `brand-ui audit --site <file>` is `validate`
+ * with the site-safe profile (#652).
  *
  * The logic is NOT re-implemented here: it runs the esbuild bundle of the engine-free
  * core in `@elabs-ai/components-ai` (`a2ui.generated.mjs`, written by `pnpm gen`), so the
@@ -25,6 +27,7 @@ import {
   SITE_SAFE_PROFILE,
   buildA2uiProfileSchema,
   buildA2uiSurfaceSchema,
+  defineSiteProfile,
   diffA2uiProfiles,
   isProfileVersionStepEnough,
   validateA2uiSurface,
@@ -46,6 +49,7 @@ const PKG_SHORT = {
   builtin: "builtin",
   "@elabs-ai/components-ui": "ui",
   "@elabs-ai/components-charts": "charts",
+  "@elabs-ai/components-ai": "ai",
 };
 const short = (source) => PKG_SHORT[source] ?? source;
 
@@ -62,8 +66,9 @@ export const A2UI_VERB_DOCS = [
   },
   {
     verb: "validate",
-    usage: "brand-ui a2ui validate <file> [--profile site-safe [--context <file>]] [--json]",
-    does: "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop) print separately as warnings and never fail the surface. `--context` names a JSON file with the site's `pages` and `assets`; without it the output says that page links and asset references were not checked.",
+    usage:
+      "brand-ui a2ui validate <file> [--profile site-safe [--context <file>] [--host-types <file>]] [--json]",
+    does: "Runs `validateA2uiSurface`: one `path code message` line per blocking error (unknown type/prop/event, enum value, missing required prop, children on a leaf) — exit 1 when any. Non-blocking issues (a deprecated prop; on a page, a missing title or language, a second level-1 heading, a skipped heading level) print separately as warnings and never fail the surface. `--context` names a JSON file with the site's `pages` and `assets`; without it the output says that page links and asset references were not checked. `--host-types` names a JSON file with the options an app passes to `defineSiteProfile` (`hostNamespace`, `hostTypes`, `allow`). `brand-ui audit --site <file>` is this command with `--profile site-safe`.",
   },
   {
     verb: "example",
@@ -80,7 +85,7 @@ export const A2UI_VERB_DOCS = [
 export const A2UI_VERBS = A2UI_VERB_DOCS.map((d) => d.verb);
 
 export const A2UI_USAGE =
-  "usage: brand-ui a2ui <catalog [<Type>]|schema|validate <file>|example|diff <from> <to>> [--profile site-safe] [--context <file>] [--json]\n" +
+  "usage: brand-ui a2ui <catalog [<Type>]|schema|validate <file>|example|diff <from> <to>> [--profile site-safe] [--context <file>] [--host-types <file>] [--json]\n" +
   "  validate exits 1 when the surface is invalid, diff when a stored tree can break; <from>, <to>: a profile file or site-safe\n" +
   "  Agent tooling for A2UI surfaces v1 — an agent-designed screen as data, rendered by <A2uiSurface>";
 
@@ -238,11 +243,24 @@ export function a2uiCatalog(type, profile) {
 
 /** `validateA2uiSurface` over a parsed value: `{ ok, errors, warnings }` (ADR 0042 §8 —
  *  `errors` is blocking-only, `warnings` (e.g. a deprecated prop) never flips `ok`). */
-export function validateSurface(input, profile, context) {
-  const { ok, errors, warnings, references } = validateA2uiSurface(input, catalogOf(profile), {
-    context,
-  });
+export function validateSurface(input, profile, context, catalog = catalogOf(profile)) {
+  const { ok, errors, warnings, references } = validateA2uiSurface(input, catalog, { context });
   return { ok, errors, warnings, ...(references ? { references } : {}) };
+}
+
+/**
+ * The catalog of `profile` with a host's own blocks: `options` is a parsed `--host-types` file,
+ * what an app passes to `defineSiteProfile`. It is data, so nothing of the host runs here.
+ * Throws for a block that the library refuses too.
+ */
+export function hostCatalog(profile, options) {
+  const keys = ["hostNamespace", "hostTypes", "allow"];
+  const known =
+    typeof options === "object" && options !== null && !Array.isArray(options)
+      ? Object.keys(options).every((key) => keys.includes(key))
+      : false;
+  if (!known) throw new Error(`takes only ${keys.map((key) => `"${key}"`).join(", ")}`);
+  return defineSiteProfile(A2UI_PROFILES[profile], options).components;
 }
 
 /** What is wrong with a parsed `--context` file, or null. */
@@ -262,6 +280,7 @@ export function contextProblem(context) {
 
 const propLine = (name, p) => {
   const bits = [shapeText(p)];
+  if (p.requiredUnless) bits.push(`required unless ${p.requiredUnless}`);
   if (p.default !== undefined) bits.push(`default ${JSON.stringify(p.default)}`);
   return `      ${name}${p.required ? "" : "?"}: ${bits.join(" · ")}${p.description ? ` — ${p.description}` : ""}`;
 };
@@ -288,10 +307,15 @@ export function renderCatalogText(catalog, type, profile) {
     }
     if (entry.childTypes) lines.push(`  children: ${entry.childTypes.join(", ")}`);
     if (entry.parents) lines.push(`  sits in: ${entry.parents.join(", ") || "the root only"}`);
+    for (const { from, level } of entry.headings ?? [])
+      lines.push(`  heading: ${from}, level ${level}`);
     if (entry.rendering) lines.push(`  rendering: ${entry.rendering}`);
     if (entry.guidance) {
       lines.push(`  use: ${entry.guidance.use}`);
       lines.push(`  avoid: ${entry.guidance.avoid.join("; ")}`);
+      for (const rule of entry.guidance.rules ?? []) lines.push(`  rule: ${rule}`);
+      if (entry.guidance.example)
+        lines.push(`  example: ${JSON.stringify(entry.guidance.example)}`);
     }
     if (!entry.builtin && entry.commonProps !== false) {
       lines.push(`  also: ${Object.keys(A2UI_COMMON_PROPS).join(", ")}`);

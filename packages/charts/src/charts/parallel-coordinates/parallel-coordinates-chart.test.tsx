@@ -87,17 +87,29 @@ describe("buildParallelRows", () => {
     expect(rows[0]?.datum).toBe(products[0]);
   });
 
-  it("drops a row missing a finite value on ANY dimension", () => {
+  it("keeps a row with a missing value, and never reads one as 0", () => {
     const rows = buildParallelRows(
       [
         { product: "OK", price: 1, latency: 2, nps: 3, uptime: 4 },
-        { product: "Bad", price: "n/a", latency: 2, nps: 3, uptime: 4 },
+        { product: "Text", price: "n/a", latency: "2", nps: 3, uptime: 4 },
+        { product: "Null", price: null, latency: " ", uptime: 4 },
       ],
       "product",
       dims,
     );
-    expect(rows).toHaveLength(1);
-    expect(rows[0]?.entity).toBe("OK");
+    expect(rows.map((row) => row.values)).toEqual([
+      { price: 1, latency: 2, nps: 3, uptime: 4 },
+      { latency: 2, nps: 3, uptime: 4 },
+      { uptime: 4 },
+    ]);
+  });
+
+  it("leaves out a row with nothing to draw, and says so", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const rows = buildParallelRows([products[0] ?? {}, { product: "Blank" }], "product", dims);
+    expect(rows.map((row) => row.entity)).toEqual(["Product 1"]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("1 of 2 rows have no number"));
+    warn.mockRestore();
   });
 });
 
@@ -264,12 +276,12 @@ describe("resolveEntityLineStyle", () => {
   });
 
   it("promotes the hovered row to full ink, even when it is not the hero", () => {
-    expect(resolveEntityLineStyle(row, false, row.entity)).toEqual({ strokeWidth: 2, opacity: 1 });
+    expect(resolveEntityLineStyle(row, false, row.index)).toEqual({ strokeWidth: 2, opacity: 1 });
   });
 
   it("dims every OTHER row further while something is hovered", () => {
     const other = rows[1] as ParallelCoordinatesRow;
-    const style = resolveEntityLineStyle(other, false, row.entity);
+    const style = resolveEntityLineStyle(other, false, row.index);
     expect(style.opacity).toBe(0.15);
   });
 
@@ -489,6 +501,60 @@ describe("<ParallelCoordinatesChart /> render", () => {
       </div>,
     );
     expect(container.querySelectorAll(TARGET)).toHaveLength(0);
+  });
+});
+
+describe("ParallelCoordinatesChart — missing values and repeated names (#681)", () => {
+  const abc = [{ key: "a" }, { key: "b" }, { key: "c" }];
+  const draw = (data: Record<string, unknown>[]) => {
+    const { container } = render(
+      <ParallelCoordinatesChart
+        data={data}
+        dimensions={abc}
+        entity="n"
+        onDatapointClick={() => undefined}
+      />,
+    );
+    return {
+      container,
+      names: [...container.querySelectorAll(TARGET)].map((t) => t.getAttribute("aria-label")),
+      paths: [...container.querySelectorAll('[data-slot="parallel-coordinates-path"]')].map(
+        (p) => p.getAttribute("d") ?? "",
+      ),
+      hits: [...container.querySelectorAll('[data-slot="parallel-coordinates-hit"]')],
+    };
+  };
+
+  it("breaks the line at the gap, marks a value on its own, and says “no value”", () => {
+    const { container, names, paths } = draw([
+      { n: "A", a: 5, b: null, c: 7 },
+      { n: "B", a: 6, b: 40, c: 9 },
+      { n: "C", a: 7, b: 50 },
+    ]);
+    expect(names).toEqual([
+      "A, a 5, b no value, c 7",
+      "B, a 6, b 40, c 9",
+      "C, a 7, b 50, c no value",
+    ]);
+    // Two pieces, neither with a segment: each value stands alone and needs a dot.
+    expect(paths[0]?.match(/M/g)).toHaveLength(2);
+    expect(paths[0]).not.toContain("L");
+    expect(paths[2]?.match(/L/g)).toHaveLength(1);
+    expect(container.querySelectorAll('[data-slot="parallel-coordinates-point"]')).toHaveLength(2);
+  });
+
+  it("two rows with one name each read out their own numbers, in the name and on hover", () => {
+    const { container, names, hits } = draw([
+      { n: "A", a: 1, b: 2, c: 3 },
+      { n: "A", a: 4, b: 5, c: 6 },
+    ]);
+    expect(names).toEqual(["A, a 1, b 2, c 3", "A, a 4, b 5, c 6"]);
+    fireEvent.mouseEnter(hits[1] as Element);
+    const widths = [...container.querySelectorAll('[data-slot="parallel-coordinates-path"]')].map(
+      (p) => p.getAttribute("stroke-width"),
+    );
+    expect(widths).toEqual(["0.65", "2"]);
+    expect(document.body.textContent).toMatch(/a4b5c6/);
   });
 });
 

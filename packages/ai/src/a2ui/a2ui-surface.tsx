@@ -13,18 +13,31 @@
  * `onError`. Interaction is data too: a node's `on.<event>` names a host action
  * that arrives at `onAction` — the app decides what "approve" means (D5).
  */
-import { Skeleton, StatePanel, useLocale } from "@elabs-ai/components-ui";
+import { SiteShell, SiteShellMain, Skeleton, StatePanel, useLocale } from "@elabs-ai/components-ui";
 import { cn } from "@elabs-ai/components-ui/lib/cn";
 import { AlertCircle } from "lucide-react";
 import type { ComponentProps, ReactNode, SyntheticEvent } from "react";
-import { createElement, forwardRef, memo, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createElement,
+  forwardRef,
+  memo,
+  useContext,
+  useEffect,
+  useInsertionEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { completeJson, parseSurfaceJson } from "./core/complete-json";
+import { a2uiElementId, type A2uiLinkResolver } from "./core/link";
+import { A2UI_RICH_TEXT_SUBSET } from "./core/rich-text";
 import type {
   A2uiAction,
   A2uiElement,
   A2uiError,
   A2uiNode,
+  A2uiPropSchema,
   A2uiPropValue,
   A2uiSurfaceSpec,
 } from "./core/spec";
@@ -34,6 +47,9 @@ import {
   isA2uiElement,
   validateA2uiSurface,
 } from "./core/validate";
+import { RichText } from "./rich-text";
+import { SiteFrame, SitePageContext } from "./site-frame";
+import { SiteLinkContext, type SiteLinkContextValue } from "./site-link";
 import { catalogSchema, uiCatalog, type A2uiCatalog } from "./ui-catalog";
 
 export type A2uiSurfaceStatus = "idle" | "pending" | "ready" | "error";
@@ -62,7 +78,27 @@ export type A2uiSurfaceProps = Omit<ComponentProps<"div">, "children" | "onError
   isStreaming?: boolean;
   /** No surface yet (fetch-then-show) — forces the skeleton. */
   loading?: boolean;
-  /** Fires once per settled, invalid surface with the validation errors. */
+  /**
+   * Where the pages and assets of a stored page are: a link asks for the address of a `page` or
+   * an `asset`, and an image for that of its file (second argument `"image"`). Keep the function
+   * stable between renders (`useCallback`).
+   */
+  resolveLink?: A2uiLinkResolver;
+  /**
+   * For a surface whose root is a `SiteFrame`: the page to draw in its `<main>`, usually an
+   * `A2uiSurface` of its own. It shows also when the frame itself cannot be drawn.
+   */
+  page?: ReactNode;
+  /**
+   * For a surface whose root is a `SiteFrame`: the `id` of the page the reader is on. Its link in
+   * the navigation gets `aria-current="page"`.
+   */
+  currentPage?: string;
+  /**
+   * Fires once per settled, invalid surface with the validation errors. A valid one reports each
+   * link it had to draw as plain text, as one `unresolved-link` with the path of its target, and
+   * each image without an address as one `unresolved-image`.
+   */
   onError?: (errors: A2uiError[]) => void;
   /** Replace the default skeleton (shown before the first paint while pending). */
   skeleton?: ReactNode;
@@ -97,17 +133,21 @@ const COLUMNS: Record<number, string> = {
   4: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
 };
 
-function builtinClass(type: string, props: Record<string, unknown>): string {
+function builtinClass(type: string, props: Record<string, unknown>, stored: boolean): string {
   const gap = GAP[String(props.gap ?? "md")] ?? GAP.md;
   if (type === "Grid") {
     return cn("grid", COLUMNS[Number(props.columns ?? 2)] ?? COLUMNS[2], gap);
   }
   return cn(
     "flex min-w-0",
+    // Sections are bands with a space of their own; a gap would show the ground between two.
+    type === "Page" && "has-[>[data-slot=section]]:gap-0",
     props.direction === "row" ? "flex-row" : "flex-col",
     props.wrap ? "flex-wrap" : "",
     ALIGN[String(props.align ?? "stretch")],
     JUSTIFY[String(props.justify ?? "start")],
+    // A row of a stored page has no say in this: it must fit every width.
+    stored && props.direction === "row" && "flex-wrap items-center *:min-w-0",
     gap,
   );
 }
@@ -124,8 +164,11 @@ interface RenderCtx {
 }
 
 /** A block whose `binding` has no rows (`resolveBindings`): still loading, or not to be had. */
-function UnresolvedBlock({ pending }: { pending: boolean }) {
+function UnresolvedBlock({ pending, binding }: { pending: boolean; binding: unknown }) {
   const { t } = useLocale();
+  const { isStatic, onUnresolved } = useContext(SiteLinkContext);
+  // In the app `resolveBindings` has reported it. Written HTML would keep the gap for good.
+  if (isStatic) onUnresolved?.(binding, "the block still has its binding", "unresolved-binding");
   return pending ? (
     <StatePanel kind="loading" />
   ) : (
@@ -160,6 +203,43 @@ function renderPropValue(value: A2uiPropValue, path: string, ctx: RenderCtx): un
   return value;
 }
 
+const withRichText = new WeakMap<A2uiPropSchema, boolean>();
+
+/** Whether a list or an object of this schema has rich text in it, at any depth. */
+function holdsRichText(schema: A2uiPropSchema): boolean {
+  let holds = withRichText.get(schema);
+  if (holds === undefined) {
+    holds = [schema.items, ...Object.values(schema.properties ?? {})].some(
+      (inner) => inner && (inner.format === A2UI_RICH_TEXT_SUBSET || holdsRichText(inner)),
+    );
+    withRichText.set(schema, holds);
+  }
+  return holds;
+}
+
+/**
+ * `value` with the rich text inside its lists and objects drawn, such as the answers of a `Faq`:
+ * the components of other packages have no parser for it. A prop that is rich text itself stays a
+ * string. What holds none is handed on as it is, so that `pathOf` finds its objects.
+ */
+function drawRichText(value: unknown, schema: A2uiPropSchema | undefined, nested = false): unknown {
+  if (!schema) return value;
+  if (nested && schema.format === A2UI_RICH_TEXT_SUBSET)
+    return typeof value === "string" ? (
+      <RichText subset={A2UI_RICH_TEXT_SUBSET} text={value} />
+    ) : (
+      value
+    );
+  if (typeof value !== "object" || value === null || !holdsRichText(schema)) return value;
+  if (Array.isArray(value)) return value.map((item) => drawRichText(item, schema.items, true));
+  return Object.fromEntries(
+    Object.entries(value).map(([name, item]) => [
+      name,
+      drawRichText(item, schema.properties?.[name], true),
+    ]),
+  );
+}
+
 function renderNode(node: A2uiNode, path: string, ctx: RenderCtx): ReactNode {
   if (ctx.invalid.has(path)) return null;
   if (typeof node === "string" || typeof node === "number") return node;
@@ -167,13 +247,15 @@ function renderNode(node: A2uiNode, path: string, ctx: RenderCtx): ReactNode {
   if (!entry) return null;
   const key = path;
   const dataAttrs = {
+    // On a stored page an `id` is what an anchor of a link points at, and it is unique there.
+    ...(node.id && entry.schema.parents ? { id: a2uiElementId(node.id) } : {}),
     "data-a2ui-type": node.type,
     ...(node.id ? { "data-a2ui-id": node.id } : {}),
   };
   if (entry.schema.binding && node.props?.binding !== undefined) {
     return (
       <div key={key} {...dataAttrs}>
-        <UnresolvedBlock pending={ctx.pending} />
+        <UnresolvedBlock pending={ctx.pending} binding={node.props.binding} />
       </div>
     );
   }
@@ -183,7 +265,7 @@ function renderNode(node: A2uiNode, path: string, ctx: RenderCtx): ReactNode {
     props[name] =
       schema?.type === "node" || entry.schema.slots?.[name]
         ? renderPropValue(value, `${path}.props.${name}`, ctx)
-        : value;
+        : drawRichText(value, schema);
   }
   for (const [event, action] of Object.entries(node.on ?? {})) {
     const handlerName = entry.schema.events[event];
@@ -198,10 +280,19 @@ function renderNode(node: A2uiNode, path: string, ctx: RenderCtx): ReactNode {
   const children = entry.schema.children
     ? (node.children ?? []).map((child, i) => renderNode(child, `${path}.children[${i}]`, ctx))
     : undefined;
+  if (entry.schema.builtin && node.type === "SiteFrame") {
+    return <SiteFrame key={key} {...props} {...dataAttrs} />;
+  }
   if (entry.schema.builtin) {
     return createElement(
       "div",
-      { key, className: builtinClass(node.type, props), ...dataAttrs },
+      {
+        key,
+        className: builtinClass(node.type, props, entry.schema.parents !== undefined),
+        // The language of the page, which may differ from that of the app around it.
+        ...(node.type === "Page" ? { lang: props.lang } : {}),
+        ...dataAttrs,
+      },
       ...(children ?? []),
     );
   }
@@ -250,6 +341,27 @@ function toFrame(validation: A2uiValidation, catalog: A2uiCatalog, pending: bool
   return invalid.has("root") ? null : { spec: validation.spec, invalid, catalog };
 }
 
+/**
+ * The path of `target` in `value`: a link hands back the very `to` object of the tree, whatever
+ * list or prop it sits in, and rich text its string. `node` is the element around it.
+ */
+function pathOf(
+  value: unknown,
+  target: unknown,
+  path: string,
+  node = path,
+): { path: string; node: string } | null {
+  if (value === target) return { path, node };
+  if (typeof value !== "object" || value === null) return null;
+  const inside = isA2uiElement(value) ? path : node;
+  for (const [key, item] of Object.entries(value)) {
+    const at = Array.isArray(value) ? `${path}[${key}]` : `${path}.${key}`;
+    const found = pathOf(item, target, at, inside);
+    if (found) return found;
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------------------
 // The surface
 // ---------------------------------------------------------------------------
@@ -258,6 +370,9 @@ export const A2uiSurface = forwardRef<HTMLDivElement, A2uiSurfaceProps>(function
     surface,
     catalog = uiCatalog,
     onAction,
+    resolveLink,
+    page,
+    currentPage,
     isStreaming = false,
     loading = false,
     onError,
@@ -336,6 +451,37 @@ export const A2uiSurface = forwardRef<HTMLDivElement, A2uiSurfaceProps>(function
     onError?.(validation.errors);
   }, [status, validation, onError]);
 
+  const shownRoot = shown?.spec.root;
+  const onErrorRef = useRef(onError);
+  const reportedLinksRef = useRef(new Set<string>());
+  // Before the links' own effects, which report through it.
+  useInsertionEffect(() => {
+    onErrorRef.current = onError;
+  }, [onError]);
+  const { isStatic } = useContext(SiteLinkContext);
+  const links = useMemo<SiteLinkContextValue>(
+    () => ({
+      resolveLink,
+      currentPage,
+      isStatic,
+      ...(pending
+        ? {}
+        : {
+            onUnresolved: (value, reason, code = "unresolved-link") => {
+              const { path, node } = pathOf(shownRoot, value, "root") ?? {
+                path: "root",
+                node: "root",
+              };
+              const key = JSON.stringify([path, reason]);
+              if (reportedLinksRef.current.has(key)) return;
+              reportedLinksRef.current.add(key);
+              onErrorRef.current?.([{ path, node, code, message: reason }]);
+            },
+          }),
+    }),
+    [resolveLink, currentPage, isStatic, pending, shownRoot],
+  );
+
   const showSkeleton = status === "pending" && !shown;
   const title = shown?.spec.title;
 
@@ -370,13 +516,17 @@ export const A2uiSurface = forwardRef<HTMLDivElement, A2uiSurfaceProps>(function
         </div>
       ) : null}
       {shown ? (
-        <SurfaceTree
-          spec={shown.spec}
-          catalog={shown.catalog}
-          invalid={shown.invalid}
-          onAction={onAction}
-          pending={pending}
-        />
+        <SiteLinkContext.Provider value={links}>
+          <SitePageContext.Provider value={page}>
+            <SurfaceTree
+              spec={shown.spec}
+              catalog={shown.catalog}
+              invalid={shown.invalid}
+              onAction={onAction}
+              pending={pending}
+            />
+          </SitePageContext.Provider>
+        </SiteLinkContext.Provider>
       ) : null}
       {status === "error" && validation && !validation.ok ? (
         <div
@@ -401,6 +551,12 @@ export const A2uiSurface = forwardRef<HTMLDivElement, A2uiSurfaceProps>(function
             </ul>
           </div>
         </div>
+      ) : null}
+      {page !== undefined && !shown ? (
+        // Without its frame, the page still has its landmark and its skip link.
+        <SiteShell>
+          <SiteShellMain>{page}</SiteShellMain>
+        </SiteShell>
       ) : null}
     </div>
   );

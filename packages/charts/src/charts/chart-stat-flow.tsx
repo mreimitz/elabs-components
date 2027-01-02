@@ -2,8 +2,10 @@
 
 import NumberFlow from "@number-flow/react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { cn, useLocale } from "@elabs-ai/components-ui";
+import { cn } from "@elabs-ai/components-ui";
+import { useChartLocale } from "./chart-locale";
 import { getNumberFormat } from "./chart-formatters";
+import { useStaticChartPreview } from "./static-chart-preview-context";
 
 /** Subset of `Intl.NumberFormatOptions` supported by NumberFlow */
 export interface ChartStatFlowFormat {
@@ -89,8 +91,9 @@ export function ChartStatFlow({
   icon,
   locale: localeProp,
 }: ChartStatFlowProps) {
-  const numberFlowReady = useNumberFlowElementReady();
-  const { locale: contextLocale } = useLocale();
+  const still = useStaticChartPreview();
+  const numberFlowReady = useNumberFlowElementReady() && !still;
+  const { locale: contextLocale } = useChartLocale();
   const locale = localeProp ?? contextLocale;
   const staticValue = useMemo(
     () => formatStatValue(locale, value, formatOptions, prefix, suffix),

@@ -1,21 +1,13 @@
 "use client";
 
+import { useDimmedUnlessSelected } from "./chart-selection";
 import { svgIdPart } from "./svg-id";
-import { scaleLinear } from "@visx/scale";
 import { Area as VisxArea, AreaClosed, LinePath } from "@visx/shape";
-import {
-  stack as d3Stack,
-  stackOffsetExpand,
-  stackOffsetNone,
-  stackOffsetSilhouette,
-  stackOffsetWiggle,
-  stackOrderNone,
-} from "d3-shape";
 import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { useSvgId } from "./svg-id";
 import { HaloText } from "../marks/halo-text";
 import { AreaGradientDefs } from "./area-gradient-defs";
-import { type AreaStackOffset, useAreaStackConfig } from "./area-stacked";
+import { type AreaStackBand, useAreaStackConfig } from "./area-stacked";
 import type { Responsive } from "./chart-breakpoint";
 import { chartCssVars, useChartStable, useYScale } from "./chart-context";
 import type { ChartPhase } from "./chart-phase";
@@ -33,7 +25,7 @@ import { LINE_LOADING_LOOP_PAUSE_MS } from "./line-loading-timing";
 import { resolveDashTailBounds, usePathStrokeMetrics } from "./path-stroke-utils";
 import { SeriesDashTailOverlay } from "./series-dash-tail-overlay";
 import { SeriesHighlightLayer } from "./series-highlight-layer";
-import { SeriesHoverDim } from "./series-hover-dim";
+import { DimmedMarkers, SeriesHoverDim } from "./series-hover-dim";
 import { resolveSeriesSymbols, SeriesMarkers, type SeriesSymbolsSpec } from "./series-markers";
 import type { SeriesPointMarkerStyle } from "./series-point-marker";
 import {
@@ -42,6 +34,7 @@ import {
   seriesDashArray,
   seriesPatternId,
 } from "./series-pattern";
+import { useChartPartSelect } from "./annotations/chart-editing-context";
 import { useChartSeriesMode, type NullsMode } from "./time-series-chart-shell";
 import { useHighDecoration } from "./use-high-decoration";
 import { AREA_PART } from "../definitions/parts/area.definition";
@@ -50,9 +43,11 @@ import { useResolvedChartProps } from "./use-resolved-chart-props";
 // The stack context moved to `area-stacked.tsx` (tree-shake isolation, RM-182);
 // re-exported so existing `./area` imports keep working.
 export {
+  type AreaStackBand,
   type AreaStackOffset,
   AreaStackProvider,
   type AreaStackProviderProps,
+  computeAreaStackBands,
 } from "./area-stacked";
 
 /**
@@ -60,56 +55,6 @@ export {
  * renders on top of the visible crest — mirrors `Line`'s identical constant.
  */
 const FOCUS_HOVER_HIT_STROKE_MIN_WIDTH = 8;
-
-/** One series' stacked band: `[y0, y1]` in DATA units, one pair per rendered sample. */
-export interface AreaStackBand {
-  values: Array<[number, number]>;
-}
-
-const STACK_OFFSET_FNS = {
-  none: stackOffsetNone,
-  silhouette: stackOffsetSilhouette,
-  wiggle: stackOffsetWiggle,
-  expand: stackOffsetExpand,
-} as const satisfies Record<AreaStackOffset, unknown>;
-
-/**
- * Compute stacked `[y0, y1]` bands (data units) for every key in `keys`, one
- * pair per `data` index — a thin, pure wrapper over `d3-shape`'s `stack()`.
- * `stackOrderNone` keeps band order == `keys` order == series/JSX order (the
- * RM-029 Acceptance "F16 three-product stream matches lieflat band order").
- *
- * Exported for direct unit testing without mounting a chart: for any offset,
- * `y1[i] - y0[i]` for a band always equals that band's own raw value at index
- * `i`, so summing every band's thickness at one index always equals the raw
- * total at that index — the RM-029 Acceptance "sum of band widths at every x
- * equals total".
- */
-export function computeAreaStackBands(
-  data: Record<string, unknown>[],
-  keys: string[],
-  offset: AreaStackOffset,
-): Map<string, AreaStackBand> {
-  const bands = new Map<string, AreaStackBand>();
-  if (keys.length === 0 || data.length === 0) {
-    return bands;
-  }
-  const stackGenerator = d3Stack<Record<string, unknown>, string>()
-    .keys(keys)
-    .value((d, key) => {
-      const v = d[key];
-      return typeof v === "number" && Number.isFinite(v) ? v : 0;
-    })
-    .order(stackOrderNone)
-    .offset(STACK_OFFSET_FNS[offset]);
-
-  for (const series of stackGenerator(data)) {
-    bands.set(series.key, {
-      values: series.map(([y0, y1]) => [y0, y1] as [number, number]),
-    });
-  }
-  return bands;
-}
 
 /**
  * The `gradientToOpacity` an `Area`'s fill gradient actually uses (#245).
@@ -220,6 +165,12 @@ export interface AreaProps {
    */
   symbols?: SeriesSymbolsSpec;
   /**
+   * Draw this series as context around another one: it rests at a low opacity until the
+   * reader points at it or at its legend row. Its name label keeps full contrast.
+   * Default: `false`.
+   */
+  dimmed?: boolean;
+  /**
    * Data index from which the line stroke becomes dashed (inclusive).
    * Useful for projecting incomplete periods, e.g. dashed from yesterday through today.
    */
@@ -320,6 +271,7 @@ export function Area(rawProps: AreaProps) {
     showMarkers,
     markers,
     symbols,
+    dimmed: dimmedProp,
     dashFromIndex,
     dashArray,
     nulls: nullsProp,
@@ -343,9 +295,11 @@ export function Area(rawProps: AreaProps) {
     innerWidth,
     xAccessor,
     lines,
+    areaBandOf,
     chartPhase,
     notifyLoadingPulseComplete,
   } = useChartStable();
+  const dimmed = useDimmedUnlessSelected(dimmedProp);
   const yScale = useYScale(yAxisId);
   const { handleLoadingPulseComplete, pulseMode, pulseEpoch, showLoadingPulse, showSeriesContent } =
     useAreaLoadingPulseState(chartPhase, loading, loadingPulseMode, notifyLoadingPulseComplete);
@@ -362,44 +316,54 @@ export function Area(rawProps: AreaProps) {
   // `undefined` outside an `offset`-configured `AreaChart`, so an ordinary
   // `Area` computes nothing extra here and renders exactly as before.
   const stackConfig = useAreaStackConfig();
-  const stackKeys = useMemo(() => lines.map((line) => line.dataKey), [lines]);
-  const stackBands = useMemo(() => {
-    if (!stackConfig) return undefined;
-    return computeAreaStackBands(renderData, stackKeys, stackConfig.offset);
-  }, [stackConfig, renderData, stackKeys]);
-  const ownBand = stackBands?.get(dataKey);
-  // A DEDICATED pixel scale for the stack — built from the stack's own data
-  // extent rather than the chart's shared `yScale` (which is sized from raw,
-  // unstacked per-series values and has no notion of a cumulative/centered
-  // total). Grid/axis keep reading the shared `yScale`, unaffected.
-  const stackScale = useMemo(() => {
-    if (!stackBands || stackBands.size === 0) return undefined;
-    const [min, max] = areaStackExtent(stackBands);
-    return scaleLinear<number>({ domain: [min, max], range: [innerHeight, 0] });
-  }, [stackBands, innerHeight]);
-  const isStacked = Boolean(stackConfig && ownBand && stackScale);
+  const partSelect = useChartPartSelect();
+  // The shell stacks the rows once and sizes the y-axis from the same bands
+  // (#664), so a band is drawn on the chart's own `yScale`: its edge, the axis,
+  // the tooltip dot and a reference line all agree.
+  const ownBand = useMemo<AreaStackBand | undefined>(() => {
+    if (!stackConfig || !areaBandOf || renderData.length === 0) return undefined;
+    const values: AreaStackBand["values"] = [];
+    for (const row of renderData) {
+      const band = areaBandOf(row, dataKey);
+      if (!band) return undefined;
+      values.push([band[0], band[1]]);
+    }
+    return { values };
+  }, [stackConfig, areaBandOf, renderData, dataKey]);
+  const isStacked = ownBand !== undefined;
   const gradientToOpacity = resolveGradientToOpacity(gradientToOpacityProp, isStacked, fillOpacity);
   const seamOwnsEdge = resolveSeamOwnsEdge(isStacked, stackConfig?.seams);
 
   const stackY0 = useCallback(
     (_d: Record<string, unknown>, index: number) => {
       const pair = ownBand?.values[index];
-      return pair && stackScale ? (stackScale(pair[0]) ?? innerHeight) : innerHeight;
+      return pair ? (yScale(pair[0]) ?? innerHeight) : innerHeight;
     },
-    [ownBand, stackScale, innerHeight],
+    [ownBand, yScale, innerHeight],
+  );
+  // The fill ends at the plot's bottom when a host axis starts above the band,
+  // as an unstacked area does; the crest keeps its true position.
+  const fillY0 = useCallback(
+    (d: Record<string, unknown>, index: number) => Math.min(stackY0(d, index), innerHeight),
+    [stackY0, innerHeight],
   );
   const stackY1 = useCallback(
     (_d: Record<string, unknown>, index: number) => {
       const pair = ownBand?.values[index];
-      return pair && stackScale ? (stackScale(pair[1]) ?? 0) : 0;
+      return pair ? (yScale(pair[1]) ?? 0) : 0;
     },
-    [ownBand, stackScale],
+    [ownBand, yScale],
+  );
+
+  const fillY1 = useCallback(
+    (d: Record<string, unknown>, index: number) => Math.min(stackY1(d, index), innerHeight),
+    [stackY1, innerHeight],
   );
 
   // Widest point of THIS series' own band — `labelBands`' "series name at the
   // band's widest x", clamped inside the plot.
   const bandLabelPoint = useMemo(() => {
-    if (!isStacked || !stackConfig?.labelBands || !ownBand || !stackScale) {
+    if (!isStacked || !stackConfig?.labelBands || !ownBand) {
       return undefined;
     }
     let bestIndex = -1;
@@ -416,7 +380,7 @@ export function Area(rawProps: AreaProps) {
     const pair = ownBand.values[bestIndex];
     if (!datum || !pair) return undefined;
     const x = xScale(xAccessor(datum)) ?? 0;
-    const y = ((stackScale(pair[0]) ?? 0) + (stackScale(pair[1]) ?? 0)) / 2;
+    const y = ((yScale(pair[0]) ?? 0) + (yScale(pair[1]) ?? 0)) / 2;
     return {
       x: Math.min(Math.max(x, 0), innerWidth),
       y: Math.min(Math.max(y, 0), innerHeight),
@@ -425,7 +389,7 @@ export function Area(rawProps: AreaProps) {
     isStacked,
     stackConfig?.labelBands,
     ownBand,
-    stackScale,
+    yScale,
     renderData,
     xScale,
     xAccessor,
@@ -507,7 +471,10 @@ export function Area(rawProps: AreaProps) {
     [dataKey, yScale],
   );
 
-  const hasDashTail = resolveDashTailBounds(dashFromIndex, data.length);
+  // Dashed from the first point: the whole path is one dashed stroke, so it needs no measured
+  // length and a still (server) render draws it too.
+  const fullyDashed = dashFromIndex === 0;
+  const hasDashTail = !fullyDashed && resolveDashTailBounds(dashFromIndex, data.length);
   // The stroke gradient is only emitted when at least one edge fades, so fall
   // back to the resolved solid color otherwise — avoids an invalid url(#...).
   const fadeSides = resolveFadeSides(fadeEdges);
@@ -534,10 +501,11 @@ export function Area(rawProps: AreaProps) {
         <VisxArea
           curve={resolvedCurve}
           data={renderData}
+          data-series-key={partSelect ? dataKey : undefined}
           fill={areaFill}
           x={(d) => xScale(xAccessor(d)) ?? 0}
-          y0={stackY0}
-          y1={stackY1}
+          y0={fillY0}
+          y1={fillY1}
         />
       ) : showSeriesContent && useHairline ? (
         <HairlineArea
@@ -573,7 +541,13 @@ export function Area(rawProps: AreaProps) {
             defined={!isStacked && resolvedNulls === "gap" ? isDefined : undefined}
             innerRef={pathRef}
             stroke={visibleStroke}
-            strokeDasharray={useDecorationPattern ? seriesDashArray(seriesIndex) : undefined}
+            strokeDasharray={
+              fullyDashed
+                ? dashArray
+                : useDecorationPattern
+                  ? seriesDashArray(seriesIndex)
+                  : undefined
+            }
             strokeLinecap="round"
             strokeWidth={crestStrokeWidth}
             x={(d) => xScale(xAccessor(d)) ?? 0}
@@ -582,7 +556,7 @@ export function Area(rawProps: AreaProps) {
           {showSeriesStroke && !seamOwnsEdge ? (
             <SeriesDashTailOverlay
               dashArray={dashArray}
-              dashFromIndex={dashFromIndex}
+              dashFromIndex={hasDashTail ? dashFromIndex : undefined}
               data={data}
               innerHeight={innerHeight}
               innerWidth={innerWidth}
@@ -657,6 +631,7 @@ export function Area(rawProps: AreaProps) {
 
       <SeriesHoverDim
         dataKey={dataKey}
+        dimmed={dimmed}
         dimOpacity={0.6}
         enabled={showHighlight}
         seriesIndex={seriesIndex}
@@ -674,20 +649,22 @@ export function Area(rawProps: AreaProps) {
       />
 
       {(showMarkers || resolvedSymbols !== null) && showSeriesContent ? (
-        <SeriesMarkers
-          animate={animate}
-          dataKey={dataKey}
-          {...markers}
-          fill={
-            resolvedSymbols?.style === "hollow"
-              ? chartCssVars.background
-              : (markers?.fill ?? resolvedStroke)
-          }
-          placement={resolvedSymbols?.placement}
-          radius={resolvedSymbols?.size ?? markers?.radius}
-          shape={resolvedSymbols?.shape ?? markers?.shape}
-          stroke={markers?.stroke ?? markers?.fill ?? resolvedStroke}
-        />
+        <DimmedMarkers dimmed={dimmed}>
+          <SeriesMarkers
+            animate={animate}
+            dataKey={dataKey}
+            {...markers}
+            fill={
+              resolvedSymbols?.style === "hollow"
+                ? chartCssVars.background
+                : (markers?.fill ?? resolvedStroke)
+            }
+            placement={resolvedSymbols?.placement}
+            radius={resolvedSymbols?.size ?? markers?.radius}
+            shape={resolvedSymbols?.shape ?? markers?.shape}
+            stroke={markers?.stroke ?? markers?.fill ?? resolvedStroke}
+          />
+        </DimmedMarkers>
       ) : null}
 
       {showLoadingPulse && pathD && innerWidth > 0 ? (

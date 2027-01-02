@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { createRef } from "react";
+import { createRef, useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { SlashCommand } from "../markdown-editor/slash";
@@ -414,6 +414,327 @@ test("#299 selecting the run-only command strips the trigger and calls runInSour
   fireEvent.keyDown(editor.getDomNode(), { key: "Enter" });
   expect(runInSource).toHaveBeenCalledTimes(1);
   expect(runInSource.mock.calls[0]?.[0]?.editor).toBe(editor);
+});
+
+// ---------------------------------------------------------------------------
+// #684 — one WYSIWYG edit must not delete or repeat other text
+// ---------------------------------------------------------------------------
+
+test.each([
+  ["a CRLF file", "para one\r\n\r\npara two\r\n\r\npara three\r\n"],
+  ["an LF file without blank lines", "para one\n- a\n- b\n"],
+])("#684 a WYSIWYG edit in %s changes only the edited line", async (_name, source) => {
+  const ref = createRef<MarkdownWorkspaceHandle>();
+  const onChange = vi.fn();
+  render(
+    <MarkdownWorkspace ref={ref} defaultMode="wysiwyg" defaultValue={source} onChange={onChange} />,
+  );
+  await waitFor(() => expect(screen.getByText("para one")).toBeInTheDocument());
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+
+  // The caret starts at the top of the document: this types into the first line.
+  act(() => ref.current!.insertAtCursor("Z"));
+  await waitFor(() => expect(onChange).toHaveBeenCalled());
+  expect(onChange.mock.lastCall?.[0]).toBe(`Z${source}`);
+});
+
+test("an edit right beside a directive with raw HTML keeps the directive (#688)", async () => {
+  const ref = createRef<MarkdownWorkspaceHandle>();
+  const onChange = vi.fn();
+  const source = "Before\n\n:::panel\nkeep me\n<div>hi</div>\n:::\n\nAfter\n";
+  render(
+    <MarkdownWorkspace ref={ref} defaultMode="wysiwyg" defaultValue={source} onChange={onChange} />,
+  );
+  await waitFor(() => expect(screen.getByText("Before")).toBeInTheDocument());
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+  act(() => ref.current!.insertAtCursor("X"));
+  await waitFor(() => expect(onChange).toHaveBeenCalled());
+  expect(onChange.mock.lastCall?.[0]).toBe(`X${source}`);
+});
+
+// ---------------------------------------------------------------------------
+// #689 — the pre-edit text is recorded when the editor is ready, not on a timer
+// ---------------------------------------------------------------------------
+
+const PLAN = "Plan\n\n- a\n- b\n";
+
+test("#689 an edit made as soon as the editor shows its text reaches onChange", async () => {
+  const ref = createRef<MarkdownWorkspaceHandle>();
+  const onChange = vi.fn();
+  render(
+    <MarkdownWorkspace ref={ref} defaultMode="wysiwyg" defaultValue={PLAN} onChange={onChange} />,
+  );
+  await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+  act(() => ref.current!.insertAtCursor("FIRST"));
+  await waitFor(() => expect(onChange).toHaveBeenCalled());
+  expect(onChange.mock.calls).toEqual([[`FIRST${PLAN}`]]);
+});
+
+test("#689 the same right after switching into WYSIWYG", async () => {
+  const ref = createRef<MarkdownWorkspaceHandle>();
+  const onChange = vi.fn();
+  render(
+    <MarkdownWorkspace ref={ref} defaultMode="source" defaultValue={PLAN} onChange={onChange} />,
+  );
+  fireEvent.click(screen.getByRole("radio", { name: "Preview-edit" }));
+  await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+  act(() => ref.current!.insertAtCursor("FIRST"));
+  await waitFor(() => expect(onChange).toHaveBeenCalled());
+  expect(onChange.mock.calls).toEqual([[`FIRST${PLAN}`]]);
+});
+
+test.each(["after the editor is ready", "while the editor boots"])(
+  "#689 a document replaced from outside %s is loaded, and the next edit builds on it",
+  async (when) => {
+    const ref = createRef<MarkdownWorkspaceHandle>();
+    const onChange = vi.fn();
+    const next = "Other\n\n- c\n- d\n";
+    const props = { ref, mode: "wysiwyg" as const, onChange };
+    const { rerender } = render(<MarkdownWorkspace {...props} value={PLAN} />);
+    if (when.startsWith("after")) {
+      await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+    }
+    rerender(<MarkdownWorkspace {...props} value={next} />);
+    await waitFor(() => expect(screen.getByText("Other")).toBeInTheDocument());
+    expect(screen.queryByText("Plan")).toBeNull();
+    // Loading it is not an edit.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(onChange).not.toHaveBeenCalled();
+
+    act(() => ref.current!.insertAtCursor("FIRST"));
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    const merged = onChange.mock.lastCall?.[0] as string;
+    expect(merged).toContain("FIRST");
+    expect(merged).toContain("Other");
+    expect(merged).not.toContain("Plan");
+  },
+);
+
+test("#689 a controlled host that echoes each edit does not reload the document", async () => {
+  const ref = createRef<MarkdownWorkspaceHandle>();
+  const values: string[] = [];
+  function Host() {
+    const [value, setValue] = useState(PLAN);
+    return (
+      <MarkdownWorkspace
+        ref={ref}
+        mode="wysiwyg"
+        value={value}
+        onChange={(next) => {
+          values.push(next);
+          setValue(next);
+        }}
+      />
+    );
+  }
+  render(<Host />);
+  await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+  act(() => ref.current!.insertAtCursor("ONE"));
+  await waitFor(() => expect(values).toEqual([`ONE${PLAN}`]));
+  // A reload would move the caret away from the end of "ONE".
+  act(() => ref.current!.insertAtCursor("TWO"));
+  await waitFor(() => expect(values).toEqual([`ONE${PLAN}`, `ONETWO${PLAN}`]));
+});
+
+test("#689 unmounting before the editor is ready is silent", async () => {
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  const onChange = vi.fn();
+  const { unmount } = render(
+    <MarkdownWorkspace defaultMode="wysiwyg" defaultValue={PLAN} onChange={onChange} />,
+  );
+  unmount();
+  await waitForPendingMilkdownTeardown();
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(onChange).not.toHaveBeenCalled();
+  expect(error).not.toHaveBeenCalled();
+  error.mockRestore();
+});
+
+// ---------------------------------------------------------------------------
+// #684 — text the editor cannot show, and edits it has not reported yet
+// ---------------------------------------------------------------------------
+
+const PANEL = ":::panel\nkeep me\n<div>hi</div>\n:::\n";
+
+// Until #688 the editor could not load this panel, and an edit moved it out of the
+// block around it. Blocks that still do not load: markdown-editor.directive-html.test.tsx.
+test.each([
+  ["a container", `::::card\nbody\n\n${PANEL}::::\n\nend\n`],
+  // The editor spells an edited list its own way: `*`, and loose throughout.
+  [
+    "a list",
+    `- body\n\n${PANEL.replace(/^(?=.)/gm, "  ")}- two\n`,
+    `* Xbody\n\n${PANEL.replace(/^(?=.)/gm, "  ")}\n* two\n`,
+  ],
+  [
+    "a container with a <br>",
+    `:::::card\nbody\n\n::::note\nkeep me\n\n<div>hi</div>\n::::\n\n::::note\na<br>b\n::::\n:::::\n`,
+  ],
+  ["a file with a byte order mark", `\uFEFF:::::card\nbody\n\n${PANEL}:::::\n`],
+  ["a file with a <br>", `body<br>two\n\n${PANEL}`, `Xbodytwo\n\n${PANEL}`],
+])(
+  "#684 an edit in %s keeps the directive with raw HTML in place",
+  async (_, source, expected = source.replace("body", "Xbody")) => {
+    const ref = createRef<MarkdownWorkspaceHandle>();
+    const onChange = vi.fn();
+    const { container } = render(
+      <MarkdownWorkspace
+        ref={ref}
+        defaultMode="wysiwyg"
+        defaultValue={source}
+        onChange={onChange}
+      />,
+    );
+    await waitFor(() => expect(container.querySelector(".ProseMirror")).toHaveTextContent("body"));
+    expect(container.querySelector(".ProseMirror")).toHaveTextContent("keep me");
+    act(() => ref.current!.insertAtCursor("X"));
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(onChange.mock.lastCall?.[0]).toBe(expected);
+  },
+);
+
+test("#684 leaving WYSIWYG right after an edit still reports it", async () => {
+  const ref = createRef<MarkdownWorkspaceHandle>();
+  const onChange = vi.fn();
+  render(
+    <MarkdownWorkspace ref={ref} defaultMode="wysiwyg" defaultValue={PLAN} onChange={onChange} />,
+  );
+  await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+  act(() => ref.current!.insertAtCursor("LAST"));
+  expect(onChange).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("radio", { name: "Source" }));
+  expect(onChange.mock.calls).toEqual([[`LAST${PLAN}`]]);
+  // And back again: the edit is in the document.
+  fireEvent.click(screen.getByRole("radio", { name: "Preview-edit" }));
+  await waitFor(() => expect(screen.getByText("LASTPlan")).toBeInTheDocument());
+  expect(onChange).toHaveBeenCalledTimes(1);
+});
+
+test("#684 unmounting right after an edit still reports it", async () => {
+  const ref = createRef<MarkdownWorkspaceHandle>();
+  const onChange = vi.fn();
+  const { unmount } = render(
+    <MarkdownWorkspace ref={ref} defaultMode="wysiwyg" defaultValue={PLAN} onChange={onChange} />,
+  );
+  await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+  act(() => ref.current!.insertAtCursor("LAST"));
+  unmount();
+  expect(onChange.mock.calls).toEqual([[`LAST${PLAN}`]]);
+});
+
+test("#684 a prop change that rebuilds the editor keeps the edit made right before", async () => {
+  const ref = createRef<MarkdownWorkspaceHandle>();
+  const onChange = vi.fn();
+  const props = { ref, mode: "wysiwyg" as const, defaultValue: PLAN, onChange };
+  const { rerender } = render(<MarkdownWorkspace {...props} />);
+  await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+  act(() => ref.current!.insertAtCursor("LAST"));
+  rerender(<MarkdownWorkspace {...props} completions={[]} />);
+  expect(onChange.mock.calls).toEqual([[`LAST${PLAN}`]]);
+  await waitFor(() => expect(screen.getByText("LASTPlan")).toBeInTheDocument());
+});
+
+test("#684 text typed right before an outside value arrives goes to onChange first", async () => {
+  const ref = createRef<MarkdownWorkspaceHandle>();
+  const onChange = vi.fn();
+  const props = { ref, mode: "wysiwyg" as const, onChange };
+  const { rerender } = render(<MarkdownWorkspace {...props} value={PLAN} />);
+  await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+  act(() => ref.current!.insertAtCursor("TYPED"));
+  rerender(<MarkdownWorkspace {...props} value={"Other\n"} />);
+  expect(onChange.mock.calls).toEqual([[`TYPED${PLAN}`]]);
+  // A host that keeps its own value sees that value…
+  expect(screen.getByText("Other")).toBeInTheDocument();
+  // …and one that stores what it was given gets the typed text back on screen.
+  rerender(<MarkdownWorkspace {...props} value={`TYPED${PLAN}`} />);
+  expect(screen.getByText("TYPEDPlan")).toBeInTheDocument();
+  await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+  expect(onChange).toHaveBeenCalledTimes(1);
+});
+
+// The usual host: one workspace without a `key` for every file.
+test.each([
+  ["on its own", false, "wysiwyg"],
+  ["in StrictMode", true, "wysiwyg"],
+  ["together with a mode switch", false, "source"],
+] as const)(
+  "#684 switching files right after typing saves the edit to its own file, %s",
+  async (_, strict, nextMode) => {
+    const ref = createRef<MarkdownWorkspaceHandle>();
+    const save = vi.fn();
+    const files = { a: PLAN, b: "Beta\n\nbody\n" };
+    function Host({ id, mode }: { id: "a" | "b"; mode: "wysiwyg" | "source" }) {
+      const [docs, setDocs] = useState(files);
+      return (
+        <MarkdownWorkspace
+          ref={ref}
+          mode={mode}
+          value={docs[id]}
+          onChange={(next) => {
+            save(id, next);
+            setDocs((all) => ({ ...all, [id]: next }));
+          }}
+        />
+      );
+    }
+    const { rerender } = render(<Host id="a" mode="wysiwyg" />, { reactStrictMode: strict });
+    await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+    act(() => ref.current!.insertAtCursor("TYPED"));
+    rerender(<Host id="b" mode={nextMode} />);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(save.mock.calls).toEqual([["a", `TYPED${PLAN}`]]);
+
+    rerender(<Host id="b" mode="wysiwyg" />);
+    await waitFor(() => expect(screen.getByText("Beta")).toBeInTheDocument());
+    expect(screen.queryByText("TYPEDPlan")).toBeNull();
+    act(() => ref.current!.insertAtCursor("MORE"));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect(save.mock.lastCall?.[0]).toBe("b");
+    expect(save.mock.lastCall?.[1]).toContain("MORE");
+  },
+);
+
+test.each(["waiting", "unmounting"])(
+  "#684 a new onChange without a new value gets the pending edit (%s)",
+  async (how) => {
+    const ref = createRef<MarkdownWorkspaceHandle>();
+    const [first, second] = [vi.fn(), vi.fn()];
+    const props = { ref, mode: "wysiwyg" as const, value: PLAN };
+    const { rerender, unmount } = render(<MarkdownWorkspace {...props} onChange={first} />);
+    await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+    act(() => ref.current!.insertAtCursor("TYPED"));
+    rerender(<MarkdownWorkspace {...props} onChange={second} />);
+    if (how === "unmounting") unmount();
+    await waitFor(() => expect(second.mock.calls).toEqual([[`TYPED${PLAN}`]]));
+    expect(first).not.toHaveBeenCalled();
+  },
+);
+
+test("#684 a host that trims or formats the value does not move the caret", async () => {
+  const ref = createRef<MarkdownWorkspaceHandle>();
+  const values: string[] = [];
+  function Host() {
+    const [value, setValue] = useState(PLAN);
+    return (
+      <MarkdownWorkspace
+        ref={ref}
+        mode="wysiwyg"
+        value={value}
+        onChange={(next) => {
+          values.push(next);
+          setValue(next.trim().replaceAll("- ", "+ "));
+        }}
+      />
+    );
+  }
+  render(<Host />);
+  await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+  act(() => ref.current!.insertAtCursor("ONE"));
+  await waitFor(() => expect(values).toHaveLength(1));
+  act(() => ref.current!.insertAtCursor("TWO"));
+  await waitFor(() => expect(values).toHaveLength(2));
+  // Merged onto what the host made of it, at the place the caret was left.
+  expect(values[1]).toBe("ONETWOPlan\n\n+ a\n+ b");
 });
 
 // ---------------------------------------------------------------------------

@@ -18,6 +18,9 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 import { ChartFrame } from "../chart-frame/chart-frame";
 import type { ChartDatapointLabel } from "./chart-datapoint";
 import { ChartTooltip } from "./tooltip";
+import { Bar } from "./bar";
+import { BarChart } from "./bar-chart";
+import { BarXAxis } from "./bar-x-axis";
 import { ChartLegend } from "./chart-legend";
 import { Grid } from "./grid";
 import { HeatmapChart } from "./heatmap/heatmap-chart";
@@ -178,6 +181,45 @@ export const WithPresetFormat: Story = {
       "Revenue by month, currency axis",
       /: \$1,620,800$/,
       "$1,620,800",
+    );
+  },
+};
+
+const feesByRegion = [
+  { region: "North", fees: 980.25 },
+  { region: "South", fees: 1_234.5 },
+  { region: "West", fees: 1_102 },
+];
+
+/**
+ * A `BarChart` with no `ChartTooltip` and no `datapointLabel` of its own: the default
+ * hover readout and the spoken names still print the value as the `YAxis` formats it,
+ * to the cent, under the name of the `Bar`.
+ */
+export const BarAxisFormat: Story = {
+  render: () => (
+    <div className="h-72 w-full max-w-[560px]">
+      <BarChart
+        accessibleLabel="Fees by region, euro axis"
+        accessibleDescription="Three regions. South has the highest fees, €1,234.50."
+        copyValueOnActivate
+        data={feesByRegion}
+        plotHeight={260}
+        xDataKey="region"
+      >
+        <Grid horizontal />
+        <Bar dataKey="fees" name="Service fees" />
+        <BarXAxis />
+        <YAxis currency="EUR" valueFormat="currency" />
+      </BarChart>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expectKeyboardPath(
+      canvasElement,
+      "Fees by region, euro axis",
+      /^Service fees, West: €1,102$/,
+      "Service fees€1,102",
     );
   },
 };
@@ -525,7 +567,11 @@ export const GermanLocale: Story = {
       "Heatmap, 2 Zeilen × 2 Spalten, Spitze 7,5 bei Mo 10. 1 Zelle ohne Daten.",
       /^Mo, 10: 7,5$/,
     );
-    await expectKeyboardPath(canvasElement, "Sitzungen von der Suche bis zur Kasse", /1234$/);
+    await expectKeyboardPath(
+      canvasElement,
+      "Sitzungen von der Suche bis zur Kasse",
+      /^Suche › Produktseite › Kasse: 1\.234$/,
+    );
     await expectKeyboardPath(canvasElement, "Vom Brutto- zum Nettoumsatz", /^Netto: 880$/);
   },
 };
