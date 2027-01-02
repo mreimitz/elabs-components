@@ -11,6 +11,7 @@ import {
   miniMapNodeCount,
   waitForSettledCanvas,
 } from "@elabs-ai/components-flow/test";
+import { LocaleProvider, type Messages } from "@elabs-ai/components-ui";
 import { abstractGraph } from "../core/abstract-graph";
 import { activityColorScale } from "../core/activity-color-scale";
 import { detectRework } from "../core/detect-rework";
@@ -696,6 +697,89 @@ export const TableViewSelection: Story = {
     // The two rows' accessible names actually differ — not merely their `data-*`
     // attributes, which the pre-fix markup already carried correctly.
     await expect(selectedRow).not.toHaveAccessibleName(excludedRow.textContent ?? "");
+  },
+};
+
+/** German for the map's own words; the metric names and the activities come from elsewhere. */
+const GERMAN: Messages = {
+  "process.map.label": "Prozesslandkarte",
+  "process.map.filter": "Filtern…",
+  "process.map.activityCaption": "Aktivitäten — {metric} je Aktivität",
+  "process.map.transitionCaption": "Übergänge — {metric} je direkter Folge",
+  "process.map.columnActivity": "Aktivität",
+  "process.map.columnRole": "Rolle",
+  "process.map.columnRework": "Wiederholungen",
+  "process.map.columnFrom": "Von",
+  "process.map.columnTo": "Nach",
+  "process.map.columnShape": "Form",
+  "process.map.columnState": "Status",
+  "process.map.stateSelected": "Ausgewählt",
+  "process.map.stateExcluded": "Ausgeschlossen",
+  "process.map.roleStartEnd": "Beginn und Ende",
+  "process.map.roleStart": "Beginn",
+  "process.map.roleEnd": "Ende",
+  "process.map.roleStep": "Schritt",
+  "process.map.shapeSelfLoop": "Schleife",
+  "process.map.shapeBackEdge": "Rücksprung",
+  "process.map.shapeForward": "Vorwärts",
+  "process.map.activityNameStartEnd": "{activity} — Beginn und Ende",
+  "process.map.activityNameStart": "{activity} — Beginn",
+  "process.map.activityNameEnd": "{activity} — Ende",
+  "process.map.activityNameStep": "{activity} — Schritt",
+  "process.map.transitionNameSelfLoop": "Schleife bei {activity}",
+  "process.map.transitionNameBackEdge": "Rücksprung von {source} nach {target}",
+  "process.map.transitionNameForward": "Übergang von {source} nach {target}",
+  "process.map.nameMetric": "{metric}: {value}",
+  "process.map.nameRework": { one: "{count} Wiederholung", other: "{count} Wiederholungen" },
+  "process.map.nameSelected": "ausgewählt",
+  "process.map.nameExcluded": "ausgeschlossen",
+};
+
+/**
+ * Inside a German `LocaleProvider`: the table's Role and Shape cells and the accessible names
+ * of the canvas's nodes and edges follow the provider's messages (#414). Each name is a whole
+ * message, so a language can put its words in its own order.
+ */
+export const Localized: Story = {
+  args: {
+    graph,
+    metric: { node: "absolute_case", edge: "absolute" },
+  },
+  decorators: [
+    (Story) => (
+      <div className="h-[36rem] w-full overflow-auto bg-background">
+        <Story />
+      </div>
+    ),
+  ],
+  render: (args) => (
+    <LocaleProvider locale="de-DE" messages={GERMAN}>
+      <div className="h-[36rem]">
+        <ProcessMap {...args} />
+      </div>
+      <div className="p-6">
+        <ProcessMap {...args} tableView />
+      </div>
+    </LocaleProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByRole("button", {
+        name: "Übergang von Check Credit nach Approve Order, Transitions: 213",
+      }),
+    ).toBeInTheDocument();
+    const names = [...canvasElement.querySelectorAll(".react-flow__node, .react-flow__edge")].map(
+      (element) => element.getAttribute("aria-label") ?? "",
+    );
+    await expect(names).toHaveLength(graph.activities.length + graph.transitions.length);
+    for (const name of names) {
+      await expect(name).toMatch(/ — (Beginn|Schritt|Ende)|^(Übergang|Rücksprung|Schleife) /);
+    }
+
+    const [activities, transitions] = canvas.getAllByRole("table");
+    await expect(within(activities!).getAllByRole("cell", { name: "Schritt" })[0]).toBeVisible();
+    await expect(within(transitions!).getAllByRole("cell", { name: "Vorwärts" })[0]).toBeVisible();
   },
 };
 
