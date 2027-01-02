@@ -2893,7 +2893,7 @@
     "summary": "Auto-stick-to-bottom chat transcript region.",
     "question": "",
     "block": null,
-    "stories": 3,
+    "stories": 4,
     "first": "ai-conversation--default",
     "featured": 7
   },
@@ -2963,7 +2963,7 @@
     "summary": "TanStack-backed data grid with sorting, filtering, pagination and a render-prop toolbar.",
     "question": "",
     "block": null,
-    "stories": 45,
+    "stories": 46,
     "first": "data-datatable--default",
     "featured": 1
   },
@@ -6057,7 +6057,7 @@
     "summary": "Read-only ANSI console output with copy/clear actions and stick-to-bottom streaming.",
     "question": "",
     "block": null,
-    "stories": 3,
+    "stories": 4,
     "first": "terminal-terminal--default",
     "featured": 0
   },

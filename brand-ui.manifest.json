@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T01:32:38.416Z",
+  "generatedAt": "2027-01-02T09:35:17.563Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -39939,7 +39939,7 @@
               "name": "enableRowVirtualization",
               "optional": true,
               "type": "boolean",
-              "description": "Opt-in to row virtualization (for very large lists). Mutually exclusive with enablePagination in practice — if both are set, virtualization wins: every row stays reachable by scrolling and no pager renders.",
+              "description": "Row virtualization: only the rows near the scroll position are in the DOM, in a scroll box of `maxBodyHeight` with a sticky header. Left unset, it switches itself on once `data` has more than 500 rows — unless the table pages (`enablePagination` / `manualPagination`), reorders rows, renders row detail or loads more on scroll, which all need every row mounted or already bound the count. `true` and `false` always win over that; `false` is for a table that must print or be searched with the browser's find in full. Mutually exclusive with `enablePagination` in practice — if both are set, virtualization wins: every row stays reachable by scrolling and no pager renders.",
               "from": "DataTableProps"
             },
             {
@@ -39967,7 +39967,7 @@
               "name": "maxBodyHeight",
               "optional": true,
               "type": "string",
-              "description": "CSS max-height of the scroll container in virtualized mode. Default: \"32rem\".",
+              "description": "CSS max-height of the scroll container while virtualized (also when that is automatic). Default: \"32rem\".",
               "from": "DataTableProps"
             },
             {
@@ -40531,7 +40531,7 @@
               "name": "enableRowVirtualization",
               "optional": true,
               "type": "boolean",
-              "description": "Opt-in to row virtualization (for very large lists). Mutually exclusive with enablePagination in practice — if both are set, virtualization wins: every row stays reachable by scrolling and no pager renders."
+              "description": "Row virtualization: only the rows near the scroll position are in the DOM, in a scroll box of `maxBodyHeight` with a sticky header. Left unset, it switches itself on once `data` has more than 500 rows — unless the table pages (`enablePagination` / `manualPagination`), reorders rows, renders row detail or loads more on scroll, which all need every row mounted or already bound the count. `true` and `false` always win over that; `false` is for a table that must print or be searched with the browser's find in full. Mutually exclusive with `enablePagination` in practice — if both are set, virtualization wins: every row stays reachable by scrolling and no pager renders."
             },
             {
               "name": "estimateRowHeight",
@@ -40555,7 +40555,7 @@
               "name": "maxBodyHeight",
               "optional": true,
               "type": "string",
-              "description": "CSS max-height of the scroll container in virtualized mode. Default: \"32rem\"."
+              "description": "CSS max-height of the scroll container while virtualized (also when that is automatic). Default: \"32rem\"."
             },
             {
               "name": "loadingRows",
@@ -50629,6 +50629,12 @@
               "name": "output",
               "optional": false,
               "type": "string"
+            },
+            {
+              "name": "scrollback",
+              "optional": true,
+              "type": "number",
+              "description": "How many of the newest lines stay rendered; older ones leave the DOM, as in a terminal's own scrollback. The copy button still copies the whole `output`. Pass `Infinity` to keep every line. @default 10000"
             },
             {
               "name": "isStreaming",

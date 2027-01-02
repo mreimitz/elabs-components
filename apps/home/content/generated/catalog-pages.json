@@ -3802,6 +3802,11 @@
         "id": "ai-conversation--empty-state-centering",
         "name": "Empty State Centering",
         "description": "**Layout lock (#72).** With zero messages, `ConversationEmptyState` must render vertically centred in the conversation canvas — not pinned to the top with a gap of empty space below (the original bug: `ConversationContent` never grew past its shrink-wrapped content size, so the canvas's extra height sat unused below it). This can only be verified with real CSS layout (`getBoundingClientRect`), never a class-string assertion — jsdom performs no layout, and asserting a class name would have passed on the buggy `size-full` markup verbatim (`size-full` was always present; it just had nothing to fill). Per `.claude/rules/component-api.md` § \"Regression locks with observable side effects\", this runs in the ordinary full-suite invocation, not only isolated. We deliberately measure `ConversationEmptyState`'s OWN rendered box against the outer canvas (`role=\"log\"`'s parent), not against `ConversationContent`'s box — the empty state is `size-full` inside `ConversationContent`, so comparing it to its immediate parent is tautological (it always exactly fills it, bug or not). Comparing against the fixed-height canvas is what actually distinguishes \"pinned to the top of a tall canvas\" from \"filling — and centred within — the canvas\"."
+      },
+      {
+        "id": "ai-conversation--long-thread-offscreen-turns",
+        "name": "Long thread, off-screen turns",
+        "description": "200 turns. Off-screen turns skip layout and paint, and nothing a reader does may notice: the thread opens at its end, a growing last turn keeps it there, scrolling up does not jump, and both the browser's find and the keyboard reach a turn that was never drawn. Each of those is asserted here because only a real browser can."
       }
     ],
     "block": null,
@@ -34853,7 +34858,7 @@
             "name": "enableRowVirtualization",
             "optional": true,
             "type": "boolean",
-            "description": "Opt-in to row virtualization (for very large lists). Mutually exclusive with enablePagination in practice — if both are set, virtualization wins: every row stays reachable by scrolling and no pager renders.",
+            "description": "Row virtualization: only the rows near the scroll position are in the DOM, in a scroll box of `maxBodyHeight` with a sticky header. Left unset, it switches itself on once `data` has more than 500 rows — unless the table pages (`enablePagination` / `manualPagination`), reorders rows, renders row detail or loads more on scroll, which all need every row mounted or already bound the count. `true` and `false` always win over that; `false` is for a table that must print or be searched with the browser's find in full. Mutually exclusive with `enablePagination` in practice — if both are set, virtualization wins: every row stays reachable by scrolling and no pager renders.",
             "from": "DataTableProps"
           },
           {
@@ -34881,7 +34886,7 @@
             "name": "maxBodyHeight",
             "optional": true,
             "type": "string",
-            "description": "CSS max-height of the scroll container in virtualized mode. Default: \"32rem\".",
+            "description": "CSS max-height of the scroll container while virtualized (also when that is automatic). Default: \"32rem\".",
             "from": "DataTableProps"
           },
           {
@@ -35572,7 +35577,7 @@
             "name": "enableRowVirtualization",
             "optional": true,
             "type": "boolean",
-            "description": "Opt-in to row virtualization (for very large lists). Mutually exclusive with enablePagination in practice — if both are set, virtualization wins: every row stays reachable by scrolling and no pager renders."
+            "description": "Row virtualization: only the rows near the scroll position are in the DOM, in a scroll box of `maxBodyHeight` with a sticky header. Left unset, it switches itself on once `data` has more than 500 rows — unless the table pages (`enablePagination` / `manualPagination`), reorders rows, renders row detail or loads more on scroll, which all need every row mounted or already bound the count. `true` and `false` always win over that; `false` is for a table that must print or be searched with the browser's find in full. Mutually exclusive with `enablePagination` in practice — if both are set, virtualization wins: every row stays reachable by scrolling and no pager renders."
           },
           {
             "name": "estimateRowHeight",
@@ -35596,7 +35601,7 @@
             "name": "maxBodyHeight",
             "optional": true,
             "type": "string",
-            "description": "CSS max-height of the scroll container in virtualized mode. Default: \"32rem\"."
+            "description": "CSS max-height of the scroll container while virtualized (also when that is automatic). Default: \"32rem\"."
           },
           {
             "name": "loadingRows",
@@ -36027,6 +36032,11 @@
         "id": "data-datatable--virtualized-10-k",
         "name": "Virtualized 10 K",
         "description": "10 000 generated rows with row virtualization enabled. Only a small window of rows is rendered in the DOM at any time. Scroll the container to verify smooth windowing. (Real perf/smoothness cannot be measured in jsdom — use this story in a browser.)"
+      },
+      {
+        "id": "data-datatable--auto-virtualized",
+        "name": "Auto Virtualized",
+        "description": "No virtualization prop at all: above 500 rows the table windows itself, inside a scroll box of `maxBodyHeight` with a sticky header. `enableRowVirtualization={false}` keeps every row mounted (and warns in development on a set this large)."
       },
       {
         "id": "data-datatable--server-side",
@@ -66941,6 +66951,12 @@
             "type": "string"
           },
           {
+            "name": "scrollback",
+            "optional": true,
+            "type": "number",
+            "description": "How many of the newest lines stay rendered; older ones leave the DOM, as in a terminal's own scrollback. The copy button still copies the whole `output`. Pass `Infinity` to keep every line. @default 10000"
+          },
+          {
             "name": "isStreaming",
             "optional": true,
             "type": "boolean"
@@ -67427,6 +67443,11 @@
         "id": "terminal-terminal--streaming",
         "name": "Streaming",
         "description": "`isStreaming` — the not-ready signal for output still arriving (see .claude/rules/loading-states.md). Renders a blinking cursor block and keeps the streaming status slot mounted, instead of a layout-shaped skeleton — there is already partial content to show."
+      },
+      {
+        "id": "terminal-terminal--scrollback",
+        "name": "Scrollback",
+        "description": "`scrollback` caps how many of the newest lines stay rendered (10,000 by default). Older lines leave the screen; the copy button still copies all of them."
       }
     ],
     "block": null,
