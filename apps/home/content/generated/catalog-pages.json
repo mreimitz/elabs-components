@@ -9634,6 +9634,11 @@
         "description": "Currency-formatted y-axis via the `valueFormat` hint (line chart)."
       },
       {
+        "id": "charts-autochart--percent-readout",
+        "name": "Percent Readout",
+        "description": "`valueFormat` and the series label reach the hover readout and the spoken name of each point, not only the axis: a churn of 0.0346 reads \"Logo churn 3.5%\"."
+      },
+      {
         "id": "charts-autochart--copy-exact-value",
         "name": "Copy Exact Value",
         "description": "Values are compacted on the axis and in the tooltip, so the exact figure has to stay reachable: `AutoChart` defaults `copyValueOnActivate` to `true`, which mounts the keyboard datapoint layer (real buttons OUTSIDE the aria-hidden `<svg>`) and a persistent polite live region for the \"copied\" announcement. Clicking or pressing Enter on a point copies its exact value."
@@ -17752,6 +17757,11 @@
         "description": "The `\"compact\"` preset string on the same axis/data, for comparison."
       },
       {
+        "id": "charts-formatting--bar-axis-format",
+        "name": "Bar Axis Format",
+        "description": "A `BarChart` with no `ChartTooltip` and no `datapointLabel` of its own: the default hover readout and the spoken names still print the value as the `YAxis` formats it, to the cent, under the name of the `Bar`."
+      },
+      {
         "id": "charts-formatting--axis-unit",
         "name": "Axis Unit",
         "description": "`YAxis unit=\"km\"` paints the unit on the LAST tick only (the default)."
@@ -23711,6 +23721,12 @@
             "optional": true,
             "type": "string",
             "description": "Accessible name for the target group. Defaults to a localized generic name."
+          },
+          {
+            "name": "valueText",
+            "optional": true,
+            "type": "(target: ChartDatapointTarget) => string | undefined",
+            "description": "The value in a target's default name, already formatted (\"$1,234.56\"). `undefined` prints the plain grouped number. A `datapointLabel` still wins."
           }
         ],
         "variants": null,
@@ -30238,6 +30254,12 @@
             "optional": true,
             "type": "string",
             "description": "Accessible name for the target group. Defaults to a localized generic name."
+          },
+          {
+            "name": "valueText",
+            "optional": true,
+            "type": "(target: ChartDatapointTarget) => string | undefined",
+            "description": "The value in a target's default name, already formatted (\"$1,234.56\"). `undefined` prints the plain grouped number. A `datapointLabel` still wins."
           }
         ],
         "variants": null,
@@ -30734,6 +30756,12 @@
             "optional": true,
             "type": "string",
             "description": "Accessible name for the target group. Defaults to a localized generic name."
+          },
+          {
+            "name": "valueText",
+            "optional": true,
+            "type": "(target: ChartDatapointTarget) => string | undefined",
+            "description": "The value in a target's default name, already formatted (\"$1,234.56\"). `undefined` prints the plain grouped number. A `datapointLabel` still wins."
           }
         ],
         "variants": null,

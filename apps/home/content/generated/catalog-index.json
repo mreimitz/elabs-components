@@ -2081,7 +2081,7 @@
     "summary": "Spec-driven chart — hand it a serializable ChartSpec and it picks and renders the right chart; name the type for a sankey, network, tree or parallel spec.",
     "question": "",
     "block": null,
-    "stories": 69,
+    "stories": 70,
     "first": "charts-autochart--line-inferred",
     "featured": 0
   },
@@ -3677,7 +3677,7 @@
     "summary": "",
     "question": "",
     "block": null,
-    "stories": 9,
+    "stories": 10,
     "first": "charts-formatting--value-format-object-spec",
     "featured": 0
   },

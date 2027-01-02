@@ -170,6 +170,7 @@ import {
 import { widenDomainForAnalytics } from "./analytics/resolve-analytics";
 import { collectAreaBandTargets, isAreaBandOn, withPositiveTargets } from "./area-band-targets";
 import { useStableValue } from "./use-stable-value";
+import { useSeriesValueText } from "./tooltip/series-value-text";
 import type { ChartValueFormat } from "./value-format";
 
 /** How near a line a click must land to select its series, in px (a 24px target). */
@@ -1709,6 +1710,15 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
     ],
   );
 
+  // A 100 % stack's axis counts in shares; its rows hold the raw values.
+  const isShareOfStack = useCallback(
+    (line: LineConfig) =>
+      (barStackExtents != null && composedBarDataKeys?.includes(line.dataKey) === true) ||
+      (areaStackOffset === "expand" && line.stacked !== false),
+    [areaStackOffset, barStackExtents, composedBarDataKeys],
+  );
+  const seriesValueText = useSeriesValueText(children, lines, isShareOfStack);
+
   const buildTarget = useCallback(
     (rowIndex: number, seriesIndex: number): ChartDatapointTarget | null => {
       const row = visiblePlotData[rowIndex];
@@ -1731,7 +1741,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
         index: rowIndex,
         seriesIndex,
         seriesKey: line.dataKey,
-        seriesLabel: line.dataKey,
+        seriesLabel: line.name ?? line.dataKey,
         datum: row,
         value,
         category: row[xDataKey] as string | number | Date | undefined,
@@ -2259,7 +2269,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
             // keeps byte-identical DOM.
             <div className="relative" style={{ width, height }}>
               {svg}
-              <ChartDatapointLayer />
+              <ChartDatapointLayer valueText={seriesValueText} />
               {/* RM-143/144: range bubbles, thumbs, keyboard rectangle; null when gestures are off. */}
               <ChartSelectionGestureHost />
             </div>

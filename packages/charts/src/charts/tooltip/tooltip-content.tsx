@@ -2,8 +2,10 @@
 
 import { useMemo, type ReactNode } from "react";
 import { cn } from "@elabs-ai/components-ui";
+import { useChartConfig } from "../chart-config-context";
 import { useChartValueFormatter } from "../chart-formatters";
-import { resolveChartValueFormatSpec, type ChartValueFormat } from "../value-format";
+import type { ChartValueFormat } from "../value-format";
+import { exactValueFormatSpec } from "./exact-value-format";
 
 export interface TooltipRow {
   color: string;
@@ -55,17 +57,17 @@ export interface ChartTooltipContentProps {
  * The tooltip is the detail-on-demand surface — a reader hovers a point
  * precisely to see its figure — so it renders `"number"` (grouped digits),
  * not the compact default the axis ticks use, regardless of what `valueFormat`
- * asks for (`abbreviate` is always forced `false`).
+ * asks for (`abbreviate` is always forced `false`). A currency keeps its minor
+ * unit (`$1,234.56`) unless the format sets its own `decimals`.
  */
 export function useChartTooltipValueFormat(valueFormat?: ChartValueFormat, currency?: string) {
+  const { currency: configCurrency } = useChartConfig();
+  const resolvedCurrency = currency ?? configCurrency;
   const tooltipFormat = useMemo(
-    () =>
-      valueFormat != null
-        ? { ...resolveChartValueFormatSpec(valueFormat), abbreviate: false as const }
-        : ("number" as const),
-    [valueFormat],
+    () => exactValueFormatSpec(valueFormat ?? "number", resolvedCurrency),
+    [valueFormat, resolvedCurrency],
   );
-  return useChartValueFormatter(tooltipFormat, currency);
+  return useChartValueFormatter(tooltipFormat, resolvedCurrency);
 }
 
 export function ChartTooltipContent({
