@@ -490,3 +490,77 @@ describe("MapMarker — 24 px targets (RM-223)", () => {
     expect(button).toHaveClass("size-5", "after:-inset-0.5");
   });
 });
+
+describe("MapMarker — a clickable marker is a button (RM-225)", () => {
+  const markerElement = () => MockMarker.instances.at(-1)!.getElement();
+
+  it("renders a <button> only with onClick, and swaps when that changes", async () => {
+    const tree = (onClick?: () => void) => (
+      <MapCanvas>
+        <MapMarker latitude={0} longitude={0} onClick={onClick}>
+          <MapMarkerContent>12 €</MapMarkerContent>
+          <MapMarkerPopup>Berlin</MapMarkerPopup>
+        </MapMarker>
+      </MapCanvas>
+    );
+    const { rerender } = render(tree());
+    await waitFor(() => expect(MockMarker.instances).toHaveLength(1));
+    expect(markerElement().tagName).toBe("DIV");
+
+    const onClick = vi.fn();
+    rerender(tree(onClick));
+    await waitFor(() => expect(MockMarker.instances).toHaveLength(2));
+    const button = markerElement();
+    expect(button.tagName).toBe("BUTTON");
+    expect(button).toHaveAttribute("type", "button");
+    // The popup follows the rebuilt instance.
+    await waitFor(() => expect(MockMarker.instances[1]!.popup).toBeTruthy());
+    await waitFor(() => expect(button).toHaveTextContent("12 €"));
+    button.click();
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes its name from aria-label, else its text, else its label", async () => {
+    render(
+      <MapCanvas>
+        <MapMarker aria-label="Depot" latitude={0} longitude={0} onClick={() => {}}>
+          <MapMarkerContent />
+        </MapMarker>
+        <MapMarker latitude={1} longitude={1} onClick={() => {}}>
+          <MapMarkerContent>12 €</MapMarkerContent>
+        </MapMarker>
+        <MapMarker label={{ text: "Toronto" }} latitude={2} longitude={2} onClick={() => {}} />
+      </MapCanvas>,
+    );
+    await waitFor(() => expect(MockMarker.instances).toHaveLength(3));
+    const [depot, price, labelled] = MockMarker.instances.map((marker) => marker.getElement());
+    await waitFor(() => expect(labelled).toHaveAccessibleName("Toronto"));
+    expect(depot).toHaveAccessibleName("Depot");
+    expect(price).toHaveAccessibleName("12 €");
+  });
+
+  it("keeps a key-born click off the map, so a popup is not toggled twice", async () => {
+    const onClick = vi.fn();
+    render(
+      <MapCanvas>
+        <MapMarker latitude={0} longitude={0} onClick={onClick}>
+          <MapMarkerContent />
+        </MapMarker>
+      </MapCanvas>,
+    );
+    await waitFor(() => expect(MockMarker.instances).toHaveLength(1));
+    const button = markerElement();
+    const container = document.createElement("div");
+    container.appendChild(button);
+    const reachedMap = vi.fn();
+    container.addEventListener("click", reachedMap);
+
+    button.dispatchEvent(new KeyboardEvent("keypress", { key: "Enter", bubbles: true }));
+    button.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
+    expect(reachedMap).not.toHaveBeenCalled();
+    // A pointer click still reaches the map.
+    button.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    expect(reachedMap).toHaveBeenCalledTimes(1);
+    expect(onClick).toHaveBeenCalledTimes(2);
+  });
+});
