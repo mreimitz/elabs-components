@@ -40,6 +40,7 @@ import {
 } from "../charts/chart-breakpoint";
 import { type ChartFacetScopeValue, useChartConfig } from "../charts/chart-config-context";
 import { parseDateValue } from "../charts/chart-x-value-utils";
+import { type AxisLabelRoom, widestAxisLabelRoom } from "../charts/axis-label-room";
 import type { ChartHoverCategory } from "../charts/chart-hover-link";
 import type { AxisDomain } from "../charts/y-axis-scales";
 import {
@@ -103,9 +104,16 @@ export interface ChartMultiplesHover<T> {
 }
 
 export interface ChartMultiplesScales {
-  /** The category axis is always shared: labels paint on the bottom panel of each column. */
-  x?: "shared";
-  /** `"shared"` (default): one domain, labels on the outer column only. */
+  /**
+   * `"shared"` (default): one x range, labels on the bottom panel of each column only.
+   * `"independent"`: each panel keeps its own range and prints its own labels. A heatmap
+   * lines its columns up in every panel either way.
+   */
+  x?: "shared" | "independent";
+  /**
+   * `"shared"` (default): one domain, labels on the outer column only. For a heatmap this
+   * is the colour ramp: one for all panels, or one per panel.
+   */
   y?: "shared" | "independent";
   /** With `y: "independent"`: nice domains cut into the same number of steps, so gridlines align. */
   rangeRounding?: boolean;
@@ -194,6 +202,7 @@ function timeExtent(
   let max = -Infinity;
   for (const row of rows) {
     const value = row[xKey];
+    if (value == null) continue;
     if (!(value instanceof Date)) return null;
     const time = value.getTime();
     if (Number.isNaN(time)) continue;
@@ -201,6 +210,20 @@ function timeExtent(
     max = Math.max(max, time);
   }
   return min <= max ? [min, max] : null;
+}
+
+/** Whether any row has an x at all: a panel without one says nothing about the shared range. */
+function hasXValue(rows: readonly Record<string, unknown>[], xKey: string): boolean {
+  return rows.some((row) => row[xKey] != null);
+}
+
+/** One `[min, max]` around every panel's, or `undefined` when no panel has one. */
+function unionExtent(
+  extents: ReadonlyArray<[number, number] | null>,
+): [number, number] | undefined {
+  const known = extents.filter((e): e is [number, number] => e !== null);
+  if (known.length === 0) return undefined;
+  return [Math.min(...known.map((e) => e[0])), Math.max(...known.map((e) => e[1]))];
 }
 
 function useElementWidth(): [(node: HTMLDivElement | null) => void, number] {
@@ -338,6 +361,7 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
     const resolved = resolveResponsive(panelHeight, breakpoint);
     return typeof resolved === "number" ? tickTargetForHeight(resolved) : undefined;
   }, [panelHeight, breakpoint]);
+  const sharedX = scales?.x !== "independent";
   const yMode = scales?.y ?? "shared";
   const rangeRounding = scales?.rangeRounding;
   const yDomain = scales?.yDomain;
@@ -364,33 +388,29 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
     () => ({ y: yMode, rangeRounding, tickTarget: panelTickTarget, yDomain }),
     [yMode, rangeRounding, panelTickTarget, yDomain],
   );
-  const panelScales = useMemo(
+  const ownExtentOf = useCallback(
+    (panelKey: string, rows: readonly Record<string, unknown>[]) => {
+      const own = valueKeyOf(panelKey);
+      const keys = bySeries && !panelsProp && own !== undefined ? [own] : scaleKeys;
+      return facetValueExtent(
+        rows,
+        baselineKey && keys !== scaleKeys ? [...keys, baselineKey] : keys,
+        include,
+      );
+    },
+    [scaleKeys, valueKeyOf, bySeries, panelsProp, baselineKey, include],
+  );
+  const panelExtents = useMemo(
     () =>
-      computeFacetScales(
-        visible.map((panel) => {
-          const stackExtent = stackExtents.get(panel.key);
-          if (stackExtent) return [stackExtent[0], stackExtent[1]];
-          const own = valueKeyOf(panel.key);
-          const keys = bySeries && !panelsProp && own !== undefined ? [own] : scaleKeys;
-          return facetValueExtent(
-            panel.data,
-            baselineKey && keys !== scaleKeys ? [...keys, baselineKey] : keys,
-            include,
-          );
-        }),
-        scaleOptions,
-      ),
-    [
-      scaleOptions,
-      visible,
-      stackExtents,
-      scaleKeys,
-      valueKeyOf,
-      bySeries,
-      panelsProp,
-      baselineKey,
-      include,
-    ],
+      visible.map((panel): [number, number] | null => {
+        const stackExtent = stackExtents.get(panel.key);
+        return stackExtent ? [stackExtent[0], stackExtent[1]] : ownExtentOf(panel.key, panel.data);
+      }),
+    [visible, stackExtents, ownExtentOf],
+  );
+  const panelScales = useMemo(
+    () => computeFacetScales(panelExtents, scaleOptions),
+    [panelExtents, scaleOptions],
   );
   // Still mode (#647): server HTML never gets a report, so each stacked chart works
   // out the same scales while it renders, over every panel's rows. Not for
@@ -410,15 +430,63 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
         : undefined,
     [stillFirstRender, panelsProp, bySeries, visible, scaleOptions],
   );
+  // One margin for the whole grid (#514): the widest any panel's value-axis labels need, so
+  // the plots stay the same width. Reported in a layout effect, so before the first paint.
+  const [axisLabelRooms, setAxisLabelRooms] = useState<ReadonlyMap<string, AxisLabelRoom>>(
+    () => new Map(),
+  );
+  const reportAxisLabelRoom = useCallback(
+    (panelKey: string, room: AxisLabelRoom | null) =>
+      setAxisLabelRooms((prev) => {
+        const next = new Map(prev);
+        if (room) next.set(panelKey, room);
+        else next.delete(panelKey);
+        return next;
+      }),
+    [],
+  );
+  const axisLabelRoom = useMemo(
+    () => widestAxisLabelRoom(axisLabelRooms.values()),
+    [axisLabelRooms],
+  );
   const sharedXDomain = useMemo<[Date, Date] | undefined>(() => {
-    const extents = visible.map((panel) => timeExtent(panel.data, xDataKey));
-    if (extents.length < 2 || extents.some((e) => e === null)) return undefined;
-    const known = extents as Array<[number, number]>;
-    const lo = Math.min(...known.map((e) => e[0]));
-    const hi = Math.max(...known.map((e) => e[1]));
-    const differ = known.some((e) => e[0] !== lo || e[1] !== hi);
+    if (!sharedX) return undefined;
+    const withX = visible.filter((panel) => hasXValue(panel.data, xDataKey));
+    const extents = withX.map((panel) => timeExtent(panel.data, xDataKey));
+    if (visible.length < 2 || extents.some((e) => e === null)) return undefined;
+    const union = unionExtent(extents);
+    if (!union) return undefined;
+    const [lo, hi] = union;
+    const differ =
+      withX.length < visible.length || extents.some((e) => e?.[0] !== lo || e[1] !== hi);
     return differ ? [new Date(lo), new Date(hi)] : undefined;
-  }, [visible, xDataKey]);
+  }, [visible, xDataKey, sharedX]);
+  // #695: what a chart whose position, colour or size is not the plain value axis shares.
+  const xExtent = useMemo(() => {
+    if (!sharedX) return undefined;
+    const numeric = visible.every((panel) =>
+      panel.data.every((row) => row[xDataKey] == null || typeof row[xDataKey] === "number"),
+    );
+    return numeric
+      ? unionExtent(visible.map((panel) => facetValueExtent(panel.data, [xDataKey])))
+      : undefined;
+  }, [visible, xDataKey, sharedX]);
+  const yExtent = useMemo(
+    () => (yMode === "shared" ? unionExtent(panelExtents) : undefined),
+    [yMode, panelExtents],
+  );
+  const gridPanels = useMemo(
+    () => inputs.filter((panel) => panel.key !== baselinePanelKey),
+    [inputs, baselinePanelKey],
+  );
+  const panelRows = useMemo(() => gridPanels.map((panel) => panel.data), [gridPanels]);
+  const colorExtent = useMemo(
+    () =>
+      yMode === "shared"
+        ? unionExtent(gridPanels.map((panel) => ownExtentOf(panel.key, panel.data)))
+        : undefined,
+    [yMode, gridPanels, ownExtentOf],
+  );
 
   // 4. Synced hover: the last panel to report a category owns it.
   const [hover, setHover] = useState<{ owner: string; category: ChartHoverCategory } | null>(null);
@@ -469,16 +537,22 @@ function ChartMultiplesInner<T extends Record<string, unknown>>(
           ...facetCell(index, visible.length, columnCount),
           bottom: isFacetColumnBottom(index, visible.length, columnCount),
           sharedY,
-          sharedX: true,
+          sharedX,
           yDomain: scale.domain,
           yTicks: scale.ticks,
           xDomain: sharedXDomain,
+          xExtent,
+          yExtent,
+          panelRows,
+          colorExtent,
           baselineKey,
           baselineStyle: baseline?.style,
           hoverCategory: syncHover ? hoverCategory : undefined,
           onHoverCategory: syncHover ? reporters.get(panel.key) : undefined,
           onStackExtent: reportStackExtent,
           resolveStackScale: stackScaleResolvers?.[index],
+          axisLabelRoom,
+          onAxisLabelRoom: reportAxisLabelRoom,
         };
         let hovered: ChartMultiplesHover<T> | undefined;
         if (hoverCategory !== null) {

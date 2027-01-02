@@ -4,10 +4,9 @@
  * menu. The keyboard path and the axe pass are still NOT asserted here: React Flow needs
  * real interaction/measurement for those, and a mocked stand-in would prove nothing about
  * the surface that ships — that coverage stays in `process-map.stories.tsx`, which runs in
- * a real browser. The one exception is the canvas NODE-ORDERING invariant at the bottom of
- * this file (#365): it renders the real canvas (see the `DOMMatrixReadOnly` polyfill below)
- * because that invariant is reproducible under jsdom with no interaction/measurement at all
- * — see that describe block's own comment for why.
+ * a real browser. The exceptions are the describe blocks at the bottom of this file, which
+ * render the real canvas on the made-up boxes from `vitest.setup.ts`: node order (#365),
+ * ghosting (#351, #352) and the transitions themselves (#377).
  */
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -17,27 +16,6 @@ import { discoverGraph } from "../core/discover-graph";
 import { generateSyntheticLog } from "../core/fixtures/synthetic-log";
 import { buildProcessMapModel, GHOST_OPACITY } from "./map-model";
 import { ProcessMap } from "./process-map";
-
-// jsdom ships no `DOMMatrixReadOnly`/`DOMMatrix` at all, which `@xyflow/react`'s internal
-// transform math calls unconditionally — with neither stubbed, mounting `ProcessMap`'s
-// canvas throws `window.DOMMatrixReadOnly is not a constructor` before a single node
-// renders (confirmed against this exact fixture while building the #365 lock below). This
-// is a MISSING BROWSER API, not React Flow's rendering logic — filling it in lets the real
-// engine run for real under jsdom, which is a different thing from `canvas-shell.test.tsx`
-// mocking `@xyflow/react` itself out. Scoped to this file (not the package's shared
-// `vitest.setup.ts`) since only the one describe block below needs it.
-if (typeof globalThis.DOMMatrixReadOnly === "undefined") {
-  class DOMMatrixReadOnlyPolyfill {
-    // The only field React Flow's viewport/position math reads off this type for a canvas
-    // with no zoom/pan applied (this suite never zooms or pans).
-    m22 = 1;
-    constructor(_init?: unknown) {}
-  }
-  globalThis.DOMMatrixReadOnly = DOMMatrixReadOnlyPolyfill as unknown as typeof DOMMatrixReadOnly;
-}
-if (typeof globalThis.DOMMatrix === "undefined") {
-  globalThis.DOMMatrix = globalThis.DOMMatrixReadOnly as unknown as typeof DOMMatrix;
-}
 
 afterEach(cleanup);
 
@@ -374,18 +352,16 @@ describe("ProcessMap — the selection/filter summary live region (#375)", () =>
 // ── The cheap jsdom lock (#365, "Test to add" item 3) ────────────────────────────────────
 //
 // `process-map.stories.tsx`'s `Selection` story asserts this SAME invariant against a real
-// browser, but that story runs in the Storybook `addon-vitest` project — the NON-BLOCKING
-// CI job. This test asserts it here too, in the package's own jsdom suite, which IS the
-// blocking job, so a regression in `applyPositions`' sort (`process-map.tsx`) actually fails
-// a check that gates a merge. It is deliberately independent of the story: it renders the
+// browser. This test asserts it here too, in the package's own jsdom suite, so a regression
+// in `applyPositions`' sort (`process-map.tsx`) fails in seconds rather than in the long
+// Storybook job. It is deliberately independent of the story: it renders the
 // real `ProcessMap` canvas itself, off the same fixture used above, rather than importing
 // anything from the story file — a change to the story can never mask a regression here, and
 // a regression here is never masked by the story either.
 //
 // Dagre computes every node's `position` synchronously off the graph's STRUCTURE (see
-// `useProcessLayout`) using FIXED default node dimensions — it never measures the DOM — so
-// the sort order is reproducible under jsdom exactly as it is in a real browser, with no
-// `ResizeObserver`/`getBoundingClientRect` dependency to fake. What jsdom canNOT reproduce is
+// `useProcessLayout`) and the node sizes it is given, so the sort order holds under jsdom
+// whatever the made-up boxes in `vitest.setup.ts` measure. What jsdom canNOT reproduce is
 // the map's 260ms CSS entry transition (`PROCESS_MAP_NODE_MOTION_CLASS`) actually PLAYING —
 // jsdom has no compositor — so this lock does not need the story's "read the transform
 // instead of a measured rectangle" workaround for ITS OWN sake. It reads `style.transform`
@@ -393,7 +369,7 @@ describe("ProcessMap — the selection/filter summary live region (#375)", () =>
 // this lock both care about, so a regression there is caught the same way in both places, and
 // (2) `getBoundingClientRect` is always `{0,0,0,0}` under jsdom regardless of animation, so it
 // could never distinguish laid-out nodes from un-laid-out ones anyway.
-describe("ProcessMap — canvas node ordering is DOM order (blocking-CI lock, #365)", () => {
+describe("ProcessMap — canvas node ordering is DOM order (#365)", () => {
   it("orders .react-flow__node wrappers by their laid-out position, not model order", async () => {
     render(<ProcessMap graph={graph} metric={metric} />);
 
@@ -434,7 +410,7 @@ describe("ProcessMap — canvas node ordering is DOM order (blocking-CI lock, #3
 
 // ── The ghosting-rung locks (#351, #352) ─────────────────────────────────────────────────
 //
-// Both render the real canvas (same `DOMMatrixReadOnly` polyfill as the #365 block above)
+// Both render the real canvas, like the #365 block above,
 // rather than asserting on class-string presence, because the bug both issues describe is
 // a COMPOSITING one: a class string can look right while the rendered opacity chain still
 // dims text (opacity on an ancestor flattens its whole subtree — `getComputedStyle` on a
@@ -508,14 +484,34 @@ describe("ProcessMap — ghosted marks keep their border/text, ghosting reaches 
     expect(includedMeter.style.opacity).toBe("");
   });
 
-  // The label-pill-reaches-ghosting lock for #351 lives in
-  // `process-transition-edge.test.tsx` instead of here: React Flow renders no
-  // edges at all under jsdom (`.react-flow__edges`/`.react-flow__edgelabel-renderer`
-  // stay empty even with the DOMMatrixReadOnly polyfill this file's node-ordering
-  // lock relies on), so asserting the pill through a full `<ProcessMap>` mount
-  // cannot pass here — only node POSITIONS are computed synchronously by dagre.
-  // `ProcessTransitionEdge`'s own context module documents standalone rendering
-  // as the intended test strategy for exactly this component.
+  it("gives an excluded transition's label pill the dashed frame on the real canvas", async () => {
+    const [excluded, included] = model.edges;
+    render(
+      <ProcessMap
+        graph={graph}
+        metric={metric}
+        selectionStates={{ transitions: { [excluded!.id]: "excluded" } }}
+      />,
+    );
+    const pill = (name: string) => screen.findByRole("button", { name });
+    expect(await pill(`${excluded!.data!.ariaLabel}, excluded`)).toHaveClass("border-dashed");
+    expect(await pill(included!.data!.ariaLabel!)).not.toHaveClass("border-dashed");
+  });
+});
+
+// React Flow drops the edges of a node it could not measure without an error, so nothing
+// but an assertion on the edges themselves notices when they stop rendering.
+describe("ProcessMap — the real canvas draws every transition (#377)", () => {
+  it("renders one stroked edge per transition", async () => {
+    render(<ProcessMap graph={graph} metric={metric} />);
+    await waitFor(() => {
+      const drawn = [...document.querySelectorAll<HTMLElement>(".react-flow__edge")]
+        .filter((edge) => edge.querySelector("path.react-flow__edge-path[d^='M']"))
+        .map((edge) => edge.dataset.id);
+      expect(drawn.sort()).toEqual(model.edges.map((edge) => edge.id).sort());
+    });
+    expect(model.edges.length).toBeGreaterThan(0);
+  });
 });
 
 function escapeRe(value: string): string {

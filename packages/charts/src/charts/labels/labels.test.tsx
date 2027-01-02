@@ -1,3 +1,4 @@
+import { THEME_COLORS } from "@elabs-ai/components-tokens/drawn-colors";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -142,6 +143,8 @@ describe("label engine — series end labels", () => {
       `color-mix(in oklab, var(--chart-3) ${SERIES_LABEL_INK_MIX}%, var(--chart-label))`,
     );
     expect(seriesLabelInk("url(#g)")).toBe("var(--chart-label)");
+    // The drawn proof of a website page knows this mix as a colour of the theme (#648).
+    expect(THEME_COLORS["--chart-3 as a label"]).toBe(seriesLabelInk("var(--chart-3)"));
   });
 
   // Maintainer decision 7: the default applies only with two or more Line/Area
@@ -247,6 +250,33 @@ describe("label engine — series end labels", () => {
     expect(tight.keyItems.map((k) => k.dataKey)).toEqual(["a", "b"]);
     expect(tight.right).toBe(0);
     expect(tight.top).toBeGreaterThan(0);
+  });
+
+  it("shortens a key name that is wider than the chart, and leaves the others alone", () => {
+    const long = "Donaudampfschifffahrtsgesellschaftskapitänsmütze";
+    const series = [
+      { dataKey: "a", name: long, stroke: "x" },
+      { dataKey: "b", name: "Hamburg", stroke: "y" },
+    ].map((s) => ({
+      ...s,
+      yAxisId: undefined,
+      seriesLabel: undefined,
+      hasDisplayName: true,
+      valueLabels: null,
+    }));
+    const measure = (text: string) => text.length * 6;
+    const { keyItems, keyLayout } = reserveChartLabels(
+      { series, hasLegend: false },
+      "narrow",
+      measure,
+      0,
+      200,
+    );
+    // The names other parts read stay whole; only the drawn row is cut.
+    expect(keyItems.map((item) => item.name)).toEqual([long, "Hamburg"]);
+    expect(keyLayout[0]?.name).toMatch(/^Donau.*…$/);
+    expect(measure(keyLayout[0]?.name ?? "")).toBeLessThan(200);
+    expect(keyLayout[1]?.name).toBe("Hamburg");
   });
 
   it("leaves a stacked AreaChart's bands to labelBands", () => {

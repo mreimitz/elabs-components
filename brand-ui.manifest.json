@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T14:20:33.502Z",
+  "generatedAt": "2027-01-02T13:23:32.787Z",
   "name": "brand-ui",
   "themes": [
     "dark",
@@ -2342,6 +2342,50 @@
         },
         "schema": "#/$defs/AutoChart"
       },
+      "Breadcrumb": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ui",
+        "summary": "The path to this page: a link to each page above it, then the name of this one.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Section",
+          "Stack"
+        ],
+        "guidance": {
+          "use": "Show where a page sits in a site with more than two levels.",
+          "avoid": [
+            "On the home page or a page directly below it",
+            "The steps a reader took to get here"
+          ],
+          "rules": [
+            "Put it first on the page, in a `Section` with `spacing` \"sm\" and no `title`.",
+            "Use the names the pages have in the navigation."
+          ],
+          "example": {
+            "type": "Breadcrumb",
+            "props": {
+              "items": [
+                {
+                  "label": "Home",
+                  "to": {
+                    "page": "home"
+                  }
+                },
+                {
+                  "label": "Guides",
+                  "to": {
+                    "page": "guides"
+                  }
+                }
+              ],
+              "current": "Late containers"
+            }
+          }
+        },
+        "schema": "#/$defs/Breadcrumb"
+      },
       "Card": {
         "status": "approved",
         "phase": "mvp",
@@ -3329,6 +3373,47 @@
           }
         },
         "schema": "#/$defs/StatsBand"
+      },
+      "TableOfContents": {
+        "status": "approved",
+        "phase": "mvp",
+        "source": "@elabs-ai/components-ui",
+        "summary": "A menu of the parts of this page. Each entry leads to an element on it.",
+        "rendering": "server",
+        "slots": {},
+        "parents": [
+          "Section",
+          "Stack",
+          "Grid"
+        ],
+        "guidance": {
+          "use": "Let a reader jump to a part of a long page.",
+          "avoid": [
+            "A page that fits on two screens",
+            "Links to other pages"
+          ],
+          "rules": [
+            "Give each part an `id`, on its `Section` or `Heading`, and name that `id` in `anchor`.",
+            "Use the words of the heading, or a shorter form of them.",
+            "Use one on a page, and do not give it the name of the site's navigation."
+          ],
+          "example": {
+            "type": "TableOfContents",
+            "props": {
+              "items": [
+                {
+                  "label": "Fees",
+                  "anchor": "fees"
+                },
+                {
+                  "label": "What helps",
+                  "anchor": "help"
+                }
+              ]
+            }
+          }
+        },
+        "schema": "#/$defs/TableOfContents"
       },
       "Testimonial": {
         "status": "approved",
@@ -23768,7 +23853,7 @@
               "name": "onDatapointClick",
               "optional": true,
               "type": "ChartDatapointClickHandler",
-              "description": "Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar, dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar, parallel, network, tree, scatter). A tree's `datum.data` is the row from the spec. Absent on radar/candlestick/sankey — those containers don't accept it yet. Unset by default, so the default render stays byte-identical (#349's own rule: \"with it unset the chart renders exactly as before\"). `point.category` is the value `selectionStates` is asked for: the mark's `spec.fields.category` when that is set, else its `x`."
+              "description": "Forwarded to the chosen container's own `onDatapointClick` (RM-075), when that family accepts one (bar, line, area/stream, pie, waterfall, heatmap/calendar, dumbbell, unit, treemap, histogram/box/strip, bump, funnel, diverging-bar, parallel, network, tree). A tree's `datum.data` is the row from the spec. Absent on scatter/radar/candlestick/sankey — those containers don't accept it yet. Unset by default, so the default render stays byte-identical (#349's own rule: \"with it unset the chart renders exactly as before\"). `point.category` is the value `selectionStates` is asked for: the mark's `spec.fields.category` when that is set, else its `x`."
             },
             {
               "name": "onSelectionIntent",
@@ -27170,7 +27255,7 @@
               "name": "color",
               "optional": false,
               "type": "string",
-              "description": "The hovered series' own ink — matches its line/area stroke."
+              "description": "The hovered series' stroke. The text is this hue, darkened (or lightened) until it reads."
             },
             {
               "name": "pointerY",
@@ -34745,6 +34830,13 @@
               "kind": "object"
             },
             {
+              "name": "dimmed",
+              "optional": true,
+              "type": "boolean",
+              "description": "Draw this series as context around another one: its points rest at a low opacity while their labels keep full contrast. Default: `false`.",
+              "kind": "boolean"
+            },
+            {
               "name": "dataKey",
               "optional": false,
               "type": "string",
@@ -34885,7 +34977,6 @@
         "ScatterChart": {
           "extends": [
             "ChartEditingProps",
-            "ChartInteractionProps",
             "ChartSelectionProps",
             "ChartSelectionGestureProps",
             "FrameSizeGroupProps",
@@ -34898,15 +34989,7 @@
               "name": "onPartSelect",
               "optional": true,
               "type": "ChartPartSelectHandler",
-              "description": "Reports which part was selected: an axis, a legend entry or an annotation with an `id`. A click on a point reports no series: it is a datapoint click (`onDatapointClick`). A series is reachable through its legend entry."
-            },
-            {
-              "name": "maxInteractiveDatapoints",
-              "optional": true,
-              "type": "number",
-              "description": "Most points that still get a keyboard target each. Default 500. Above it this chart mounts no keyboard targets at all: a click still activates a point, but offer the values another way too, such as `ChartFrame`'s table.",
-              "kind": "number",
-              "group": "interaction"
+              "description": "Reports which part was selected: an axis, a legend entry or an annotation with an `id`. A click on a point reports no series: this chart has no per-point targets, so a series is reachable through its legend entry only."
             },
             {
               "name": "data",
@@ -35066,29 +35149,6 @@
               "type": "AnnotationChangeHandler",
               "description": "Lets the reader move every annotation that has an `id`, by drag or with the arrow keys. Called once per move, on drop (pointer) or on Enter or blur (keyboard), with the new position in data units and in the annotation's declared shape: `{ ...annotation, ...position }` is the moved annotation. The chart is controlled: write the position back into `annotations`, or the annotation returns to where it was. A range moves as a whole. In small multiples the copies of one note move together in `AutoChart`. In `ChartMultiples`, where each chart has its own callback, only the dragged copy moves until the position is written back.",
               "from": "ChartEditingProps"
-            },
-            {
-              "name": "onDatapointClick",
-              "optional": true,
-              "type": "ChartDatapointClickHandler<Record<string, unknown>>",
-              "description": "Fires when a datapoint is activated by pointer OR keyboard. Setting it is what enables the interaction layer — with it unset the chart renders exactly as before, with no extra DOM and no new focusables.",
-              "from": "ChartInteractionProps"
-            },
-            {
-              "name": "copyValueOnActivate",
-              "optional": true,
-              "type": "boolean",
-              "description": "Put the datapoint's EXACT value on the clipboard when it is activated — the recovery path for compact axis labels and tooltips, reachable by mouse AND keyboard because activation rides `ChartDatapointLayer`'s real buttons. Default `false` on a raw chart container: turning it on mounts the interaction layer, and the documented guarantee is that a chart with no interaction props renders byte-identical DOM. `AutoChart` — the spec-driven surface, where the caller never sees the axis config — turns it on by default. A consumer-supplied `onDatapointClick` always wins; the two never both run.",
-              "from": "ChartInteractionProps",
-              "kind": "boolean",
-              "group": "interaction"
-            },
-            {
-              "name": "datapointLabel",
-              "optional": true,
-              "type": "ChartDatapointLabel<Record<string, unknown>>",
-              "description": "Override the accessible name of each keyboard target.",
-              "from": "ChartInteractionProps"
             },
             {
               "name": "selectionStates",
@@ -41690,7 +41750,7 @@
               "name": "value",
               "optional": true,
               "type": "string",
-              "description": "Controlled markdown value. Pair with `onChange`. To show another file, change both in the same render, and add a `key` per file if two can hold the same text."
+              "description": "Controlled markdown value. Pair with `onChange`. To show another file, change both in the same render, and add a `key` per file if two can hold the same text. Frontmatter is not shown, and is written back in front of every edit."
             },
             {
               "name": "defaultValue",
@@ -47806,6 +47866,10 @@
           "module": "packages/process/src/process-map/map-model.ts"
         },
         {
+          "name": "ProcessActivityRole",
+          "module": "packages/process/src/process-map/map-model.ts"
+        },
+        {
           "name": "ProcessActivityRow",
           "module": "packages/process/src/process-map/map-model.ts"
         },
@@ -47951,6 +48015,10 @@
         },
         {
           "name": "ProcessTransitionRow",
+          "module": "packages/process/src/process-map/map-model.ts"
+        },
+        {
+          "name": "ProcessTransitionShape",
           "module": "packages/process/src/process-map/map-model.ts"
         },
         {
@@ -52389,6 +52457,58 @@
             "Fixing a flat or wrong-looking surface inside a component — change the theme's token, not the component.",
             "Adding `dark:` overrides in a component — semantic tokens make every theme work, not only dark.",
             "Assuming a Storybook decorator supplies this context — the global decorator only sets data-theme, so a useTheme story must wrap itself."
+          ]
+        }
+      },
+      "subpaths": {
+        "@elabs-ai/components-tokens/drawn-colors": {
+          "components": [
+            {
+              "name": "THEME_COLORS",
+              "kind": "value",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            }
+          ],
+          "hooks": [],
+          "types": [
+            {
+              "name": "CheckDrawnColorsOptions",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "CollectDrawnColorsOptions",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "DrawnColor",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "DrawnColorReport",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "DrawnLayer",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "DrawnPage",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "NotChecked",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            }
+          ],
+          "otherExports": [
+            {
+              "name": "checkDrawnColors",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            },
+            {
+              "name": "collectDrawnColors",
+              "module": "packages/tokens/src/drawn-colors.ts"
+            }
           ]
         }
       }

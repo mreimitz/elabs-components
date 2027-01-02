@@ -42,6 +42,7 @@ import {
   appendSentence,
   ChartA11yLabel, // RM-122 zoomToDifferences a11y note
   type ChartA11yProps,
+  type ChartDescriptionNote,
   ChartDescriptionNoteContext,
 } from "./chart-a11y";
 import { type ChartPalette, type Margin, resolveSignPalette, useChart } from "./chart-context";
@@ -1338,12 +1339,15 @@ const WaterfallChartUnscoped = forwardRef<HTMLDivElement, WaterfallChartProps>(
     // The callouts are ink in an aria-hidden drawing, so the chart's description says them,
     // before whatever note the chart already sits in (#679). Only the ones that are drawn.
     const outerNote = use(ChartDescriptionNoteContext);
-    const descriptionNote = [
-      ...(isHorizontal ? [] : (callouts ?? []))
-        .filter(({ label }) => rows.some((row) => row.label === label))
-        .map(({ label, note }) => `${label}: ${note}`),
-      ...(outerNote ? [outerNote] : []),
-    ].reduce<string | undefined>(appendSentence, undefined);
+    const descriptionNote: ChartDescriptionNote = (hiddenKeys) => {
+      const outer = outerNote?.(hiddenKeys);
+      return [
+        ...(isHorizontal ? [] : (callouts ?? []))
+          .filter(({ label }) => rows.some((row) => row.label === label))
+          .map(({ label, note }) => `${label}: ${note}`),
+        ...(outer ? [outer] : []),
+      ].reduce<string | undefined>(appendSentence, undefined);
+    };
 
     // RM-182: while loading, the plot box the inner BarChart would size holds a skeleton.
     if (status === "loading") {

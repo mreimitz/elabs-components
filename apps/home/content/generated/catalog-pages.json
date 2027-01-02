@@ -6810,6 +6810,11 @@
         "id": "ai-site-frame--phone-menu",
         "name": "Phone Menu",
         "description": "In a narrow pane the navigation is in the menu."
+      },
+      {
+        "id": "ai-site-frame--long-navigation",
+        "name": "Long Navigation",
+        "description": "A long navigation wraps and makes the sticky header taller. What the keyboard reaches on the way back up is still clear of it (WCAG 2.4.11)."
       }
     ],
     "block": null,
@@ -7243,6 +7248,137 @@
         "id": "ai-site-sections--long-words",
         "name": "Long Words",
         "description": "A word that is longer than a phone is wide breaks; the page does not scroll sideways."
+      }
+    ],
+    "block": null,
+    "template": null
+  },
+  "components/ai/site-wayfinding": {
+    "section": "components",
+    "slug": "site-wayfinding",
+    "name": "Site Wayfinding",
+    "title": "AI/Site Wayfinding",
+    "group": "Generative UI",
+    "package": "ai",
+    "component": "A2uiSurface",
+    "importFrom": "@elabs-ai/components-ai",
+    "docsId": "ai-site-wayfinding--docs",
+    "file": "packages/ai/src/a2ui/site-wayfinding.stories.tsx",
+    "summary": "The SAFE generative-UI path: renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
+    "question": "",
+    "about": "",
+    "intent": {
+      "purpose": "The SAFE generative-UI path (D2): renders an agent-DESIGNED screen from data — a JSON tree of catalog types validated against the catalog — with the real components; actions reach the host's onAction.",
+      "category": "ai",
+      "relationships": {
+        "usedInside": ["Message", "ToolOutput", "Artifact"],
+        "pairsWith": ["uiCatalog", "createA2uiCatalog", "validateA2uiSurface"],
+        "avoidNextTo": [
+          "JSXPreview for the same surface — pick the data path or the escape hatch, not both"
+        ]
+      },
+      "stateTokens": {
+        "loading": "layout-shaped Skeleton + role=status live region until the first node paints",
+        "streaming": "isStreaming → the JSON prefix is completed, valid nodes draw, invalid-yet nodes are pruned; no error until the input settles",
+        "error": "settled + invalid → role=alert listing every problem with its path; onError once"
+      },
+      "antiPatterns": [
+        "Letting the agent emit className, style or code — a surface is data; the validator rejects anything outside `brand-ui a2ui catalog`.",
+        "Resolving actions inside the surface — `on.<event>` names a host verb; the app's onAction decides what it means (D5).",
+        "Reaching for A2UI for a chat that only shows messages — that is a conversation (UIMessage); A2UI is for screens the agent designs.",
+        "Extending the catalog with a component that owns its own colours — every catalog type renders on semantic tokens so a surface inherits the app's theme."
+      ]
+    },
+    "api": [
+      {
+        "name": "A2uiSurface",
+        "extends": ["Omit<ComponentProps<\"div\">, \"children\" | \"onError\">"],
+        "props": [
+          {
+            "name": "surface",
+            "optional": false,
+            "type": "A2uiSurfaceSpec | string | null | undefined",
+            "description": "The agent's surface: a parsed spec, or its JSON text (may be a streaming prefix)."
+          },
+          {
+            "name": "catalog",
+            "optional": true,
+            "type": "A2uiCatalog",
+            "description": "Which types render, and how. Defaults to the shipped `uiCatalog`."
+          },
+          {
+            "name": "onAction",
+            "optional": true,
+            "type": "A2uiActionHandler",
+            "description": "Receives every `on.<event>` binding the user triggers."
+          },
+          {
+            "name": "isStreaming",
+            "optional": true,
+            "type": "boolean",
+            "description": "Content is arriving incrementally — build up, suppress transient errors."
+          },
+          {
+            "name": "loading",
+            "optional": true,
+            "type": "boolean",
+            "description": "No surface yet (fetch-then-show) — forces the skeleton."
+          },
+          {
+            "name": "resolveLink",
+            "optional": true,
+            "type": "A2uiLinkResolver",
+            "description": "Where the pages and assets of a stored page are: a link asks for the address of a `page` or an `asset`, and an image for that of its file (second argument `\"image\"`). Keep the function stable between renders (`useCallback`)."
+          },
+          {
+            "name": "page",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "For a surface whose root is a `SiteFrame`: the page to draw in its `<main>`, usually an `A2uiSurface` of its own. It shows also when the frame itself cannot be drawn."
+          },
+          {
+            "name": "currentPage",
+            "optional": true,
+            "type": "string",
+            "description": "For a surface whose root is a `SiteFrame`: the `id` of the page the reader is on. Its link in the navigation gets `aria-current=\"page\"`."
+          },
+          {
+            "name": "onError",
+            "optional": true,
+            "type": "(errors: A2uiError[]) => void",
+            "description": "Fires once per settled, invalid surface with the validation errors. A valid one reports each link it had to draw as plain text, as one `unresolved-link` with the path of its target, and each image without an address as one `unresolved-image`."
+          },
+          {
+            "name": "skeleton",
+            "optional": true,
+            "type": "ReactNode",
+            "description": "Replace the default skeleton (shown before the first paint while pending)."
+          }
+        ],
+        "variants": null,
+        "defaultVariants": null
+      }
+    ],
+    "stories": [
+      {
+        "id": "ai-site-wayfinding--long-guide",
+        "name": "Long Guide",
+        "description": "A whole page in the frame of its site, with three navigations that each have a name."
+      },
+      {
+        "id": "ai-site-wayfinding--paths",
+        "name": "Paths",
+        "description": "A short path, and a deep one with long names on a phone. \"Ports\" has no address, so it is text."
+      },
+      {
+        "id": "ai-site-wayfinding--menus",
+        "name": "Menus",
+        "description": "With the words of the library above the list, and with words of the author."
+      },
+      {
+        "id": "ai-site-wayfinding--long-words",
+        "name": "Long Words",
+        "description": "A word that is longer than a phone is wide breaks."
       }
     ],
     "block": null,
@@ -9879,6 +10015,26 @@
         "description": "A dumbbell per year, on one shared scale and under one legend."
       },
       {
+        "id": "charts-autochart--facet-scatter",
+        "name": "Facet Scatter",
+        "description": "One scatter per region: one range on both axes, one size scale and one colour key for all."
+      },
+      {
+        "id": "charts-autochart--facet-scatter-own-range",
+        "name": "Facet Scatter Own Range",
+        "description": "`scales.x: \"independent\"`: each panel keeps its own price range and prints its own labels."
+      },
+      {
+        "id": "charts-autochart--facet-heatmap",
+        "name": "Facet Heatmap",
+        "description": "One heatmap per site: one ramp, one key, and every weekday and hour in the same place."
+      },
+      {
+        "id": "charts-autochart--facet-heatmap-highlight",
+        "name": "Facet Heatmap Highlight",
+        "description": "A highlighted heatmap panel is outlined: a faded shade would read as a lower value."
+      },
+      {
         "id": "charts-autochart--waterfall-step-options",
         "name": "Waterfall Step Options",
         "description": "`stepTones` paints the steps in theme roles: a negative tone is hatched too, never hue alone."
@@ -10175,6 +10331,11 @@
         "id": "charts-axes--bar-axis-titles",
         "name": "Bar Axis Titles",
         "description": "Bar category-axis titles: `BarXAxis title` names the columns of a vertical chart, `BarYAxis title` the rows of a horizontal one — each `outside` (default, in the margin) or `inside` (in the plot corner the matching `XAxis`/`YAxis` uses; it does not step around bars, so it paints over the last column or the first row, legible on its halo)."
+      },
+      {
+        "id": "charts-axes--wide-value-labels",
+        "name": "Wide Value Labels",
+        "description": "Labels wider than the margin get the room they need, on the side that needs it: up to 112 px, and up to a third of the chart (#514). A chart whose labels fit keeps its margin, and a `left` or `right` you set in `margin` is always kept."
       }
     ],
     "block": null,
@@ -26450,6 +26611,13 @@
             "kind": "object"
           },
           {
+            "name": "dimmed",
+            "optional": true,
+            "type": "boolean",
+            "description": "Draw this series as context around another one: its points rest at a low opacity while their labels keep full contrast. Default: `false`.",
+            "kind": "boolean"
+          },
+          {
             "name": "dataKey",
             "optional": false,
             "type": "string",
@@ -29501,7 +29669,7 @@
             "name": "color",
             "optional": false,
             "type": "string",
-            "description": "The hovered series' own ink — matches its line/area stroke."
+            "description": "The hovered series' stroke. The text is this hue, darkened (or lightened) until it reads."
           },
           {
             "name": "pointerY",
@@ -29566,6 +29734,11 @@
         "id": "charts-tooltip-presets--focus",
         "name": "Focus",
         "description": "`focus` — the tooltip's nearest-series resolution drives RM-112's per-series dim (`SeriesHoverDim`): hovering closer to one series' line fades the other two to the shared excluded opacity. `ChartTooltip focus` registers the request on its own — no `focusOnHover` on the `LineChart` container below."
+      },
+      {
+        "id": "charts-tooltip-presets--sentence",
+        "name": "Sentence",
+        "description": "A full sentence instead of a label and a number: `rows` returns ONE row whose `label` is the sentence and whose `value` is empty. The sentence carries the unit, so it reads on its own: “3.4 % of workers were unemployed”, not “3.4 %”."
       },
       {
         "id": "charts-tooltip-presets--touch-pin",
@@ -40785,7 +40958,7 @@
             "name": "value",
             "optional": true,
             "type": "string",
-            "description": "Controlled markdown value. Pair with `onChange`. To show another file, change both in the same render, and add a `key` per file if two can hold the same text."
+            "description": "Controlled markdown value. Pair with `onChange`. To show another file, change both in the same render, and add a `key` per file if two can hold the same text. Frontmatter is not shown, and is written back in front of every edit."
           },
           {
             "name": "defaultValue",
@@ -41171,6 +41344,11 @@
         "id": "editor-markdownworkspace--focus-writing",
         "name": "Focus Writing",
         "description": "Focus writing (Ulysses Phase A): typewriter scrolling + paragraph focus in the WYSIWYG mode. The \"Focus\" toggle in the mode row turns it on; the active paragraph stays at full opacity while the rest dim."
+      },
+      {
+        "id": "editor-markdownworkspace--keeps-source-text",
+        "name": "Keeps Source Text",
+        "description": "Text the visual editor has no control for is saved as it was written: the words after a code fence's language, a `<br>`, and link definitions nothing uses, which are shown as their source. Frontmatter is left out of the editor, as in the preview, so typing at the very start cannot break it. Switch to Source to see it."
       },
       {
         "id": "editor-markdownworkspace--no-focus-toggle",
@@ -46246,7 +46424,7 @@
       {
         "id": "foundations-decoration--fade",
         "name": "Fade",
-        "description": "The GROUND FADE (`data-decoration-fade`) — an opt-in region gesture that fades the ambient graph paper out instead of ruling a region edge to edge. It paints the SAME `--deco-grid` on a decorative `::before` layer and masks THAT, so the ink still rides the dial (inert at decoration 0) and the region's own content is never masked — the text in each panel stays at full opacity. The fade OWNS its region's ground. Opaque surfaces are never ruled themselves — the ambient sheet is painted once, behind the page — so a nested surface can't punch a crisp, full-strength rectangle into the field that was just faded out (the third panel below nests a `bg-card`). Budget: it spends the region's one focal drafting gesture. For a one-off fade on a single element, use Tailwind's own `mask-t-from-*` / `mask-radial-*` utilities. Shipped in anger on `Patterns/Templates/Starters/Marketing`, whose hero band carries `data-decoration-fade=\"top\"` so the sheet fades in behind the headline instead of starting on a hard ruled edge — that template, not this matrix, is the surface to judge the gesture on. Sweep it with the **Decoration** toolbar (this story pins the dial to 10 so the gesture is visible on every theme; at 0 the mask has nothing to reveal)."
+        "description": "The GROUND FADE (`data-decoration-fade`) — an opt-in region gesture that fades the ambient graph paper out instead of ruling a region edge to edge. It paints the SAME `--deco-grid` on a decorative `::before` layer and masks THAT, so the ink still rides the dial (inert at decoration 0) and the region's own content is never masked — the text in each panel stays at full opacity. The fade OWNS its region's ground. Opaque surfaces are never ruled themselves — the ambient sheet is painted once, behind the page — so a nested surface can't punch a crisp, full-strength rectangle into the field that was just faded out (the third panel below nests a `bg-card`). Budget: it spends the region's one focal drafting gesture. For a one-off fade on a single element, use Tailwind's own `mask-t-from-*` / `mask-radial-*` utilities. Typical use: a page's first band carries `data-decoration-fade=\"top\"` so the sheet fades in behind the headline instead of starting on a hard ruled edge. No shipped template uses it at present, so this matrix is the surface to judge the gesture on. Sweep it with the **Decoration** toolbar (this story pins the dial to 10 so the gesture is visible on every theme; at 0 the mask has nothing to reveal)."
       },
       {
         "id": "foundations-decoration--ambient-ground",
@@ -65947,6 +66125,11 @@
         "id": "process-processmap--table-view-selection",
         "name": "Table View Selection",
         "description": "The accessible twin WITH an active selection AND an active filter exclusion (#373) — the cell of the story matrix that was missing before this fix. No shipped story combined `tableView` with a real `selection`/`selectionStates`, so the twin's state gap never reached the blocking interaction + axe job or autodocs. Locks that a selected row and an excluded row are each named for their real, perceivable state."
+      },
+      {
+        "id": "process-processmap--localized",
+        "name": "Localized",
+        "description": "Inside a German `LocaleProvider`: the table's Role and Shape cells and the accessible names of the canvas's nodes and edges follow the provider's messages (#414). Each name is a whole message, so a language can put its words in its own order."
       },
       {
         "id": "process-processmap--loading",

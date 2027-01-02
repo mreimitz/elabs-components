@@ -9520,6 +9520,12 @@
           "required": true,
           "tier": "essential"
         },
+        "dimmed": {
+          "description": "Draw the points as quiet context around another series.",
+          "group": null,
+          "kind": "boolean",
+          "tier": "advanced"
+        },
         "dropLines": {
           "default": false,
           "description": "Hairlines from each point to the x axis, the y axis, or both.",

@@ -48,3 +48,33 @@ export function serializeFrontmatter(
   const yaml = dump(frontmatter, { lineWidth: -1, noRefs: true }).trimEnd();
   return `---\n${yaml}\n---\n\n${body}`;
 }
+
+// The same block, with the blank lines under it.
+const FRONTMATTER_LINES_RE = new RegExp(`${FRONTMATTER_RE.source}(?:[ \\t]*\\r?\\n)*`);
+
+/**
+ * Cut the frontmatter off a document, byte for byte, for the WYSIWYG editor: its
+ * document model has no frontmatter and would read it as a rule and a heading
+ * (#697). A leading `---` that only draws a rule is not frontmatter: the block has
+ * to hold `key: value` pairs, malformed YAML included.
+ */
+export function splitFrontmatter(markdown: string): { frontmatter: string; body: string } {
+  const match = FRONTMATTER_LINES_RE.exec(markdown);
+  if (!match || !isMapping(match[1] ?? "")) return { frontmatter: "", body: markdown };
+  return { frontmatter: match[0], body: markdown.slice(match[0].length) };
+}
+
+function isMapping(yaml: string): boolean {
+  try {
+    const parsed = load(yaml);
+    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed);
+  } catch {
+    return /^[^\s#][^\n]*:(?:\s|$)/m.test(yaml);
+  }
+}
+
+/** The reverse of {@link splitFrontmatter}, for a body that may have been empty before. */
+export function joinFrontmatter(frontmatter: string, body: string, eol = "\n"): string {
+  const apart = frontmatter === "" || body === "" || /[\r\n]$/.test(frontmatter);
+  return `${frontmatter}${apart ? "" : eol}${body}`;
+}

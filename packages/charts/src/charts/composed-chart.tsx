@@ -14,7 +14,8 @@ import {
   type ChartTooltipTableAxisGroup,
   ChartTooltipTableAxisGroupsContext,
 } from "./tooltip/tooltip-table";
-import { DualAxisContext, useSideLabel, type YAxisProps } from "./y-axis";
+import { useSideLabel, type YAxisProps } from "./y-axis";
+import { DualAxisContext } from "./y-axis-labels";
 import {
   DEFAULT_Y_AXIS_ID,
   type DualAxisOptions,
@@ -96,7 +97,7 @@ import {
 import { CHART_TOUCH_ACTION } from "./gestures/touch-action";
 import type { ResolvedProps } from "@elabs-ai/components-ui/definition";
 import { COMPOSED_CHART } from "../definitions/composed-chart.definition";
-import { DEFAULT_CARTESIAN_MARGIN, resolveChartMargin } from "./chart-margin";
+import { resolveCartesianMargin } from "./chart-margin";
 import type { ChartStateGroupProps } from "./props/chart-state";
 import type { FrameSizeGroupProps } from "./props/frame-size";
 import type { LegendGroupProps } from "./props/legend";
@@ -855,10 +856,9 @@ const ComposedChartPlot = forwardRef<HTMLDivElement, ComposedChartPlotProps>(fun
   },
   forwardedRef,
 ) {
-  const accessibleDescription = useDescriptionWithNote(accessibleLabel, authoredDescription);
   const hoverLinked = hoverCategory !== undefined || onHoverCategory !== undefined;
   const internalRef = useRef<HTMLDivElement>(null);
-  const margin = resolveChartMargin(marginProp, DEFAULT_CARTESIAN_MARGIN);
+  const margin = resolveCartesianMargin(marginProp);
 
   // Legend engine (RM-118) — see the identical comment in `line-chart.tsx`.
   // `children` is walked a second time here (cheap) so the legend items and
@@ -924,6 +924,17 @@ const ComposedChartPlot = forwardRef<HTMLDivElement, ComposedChartPlotProps>(fun
       { id: rightId, label: rightSideLabel, keys: keysByAxis.get(rightId)!, align: "end" as const },
     ];
   }, [composedSeriesForLegend, leftSideLabel, rightSideLabel]);
+  // The tooltip table sorts its rows by what they SAY, so a named series must be
+  // listed by its name here, not by its column key.
+  const tooltipAxisGroups = useMemo(() => {
+    const labels = new Map(
+      composedSeriesForLegend.lines.map((line) => [line.dataKey, line.name ?? line.dataKey]),
+    );
+    return legendSplitGroups?.map((group) => ({
+      ...group,
+      keys: group.keys.map((key) => labels.get(key) ?? key),
+    }));
+  }, [composedSeriesForLegend, legendSplitGroups]);
   // RM-145: the selection session + toolbar; a pass-through with gestures off.
   const containerSelection = useContainerSelection(
     {
@@ -948,6 +959,11 @@ const ComposedChartPlot = forwardRef<HTMLDivElement, ComposedChartPlotProps>(fun
     valueFormat: legendFormat.valueFormat,
     currency: legendFormat.currency,
   });
+  const accessibleDescription = useDescriptionWithNote(
+    accessibleLabel,
+    authoredDescription,
+    containerLegend.hiddenKeys,
+  );
 
   // Merge the forwarded ref with the internal containerRef (used for tooltip anchoring).
   const mergedRef = useMemo(() => mergeRefs(internalRef, forwardedRef), [forwardedRef]);
@@ -1044,7 +1060,7 @@ const ComposedChartPlot = forwardRef<HTMLDivElement, ComposedChartPlotProps>(fun
                 xDataKey={xDataKey}
                 xScaleType={xScaleType}
                 yAxes={yAxes}
-                tooltipAxisGroups={legendSplitGroups}
+                tooltipAxisGroups={tooltipAxisGroups}
                 yDomainTweenDuration={yDomainTweenDuration}
               >
                 {children}

@@ -236,7 +236,8 @@ function rowFieldNames(data: Record<string, unknown>[]): string[] {
  * entity. An explicit `spec.y2` wins; otherwise it is discovered, and only when
  * exactly ONE candidate qualifies (a column that is categorical everywhere and
  * carries at least two distinct values, so a constant `region: "EU"`
- * annotation column is never mistaken for an axis).
+ * annotation column is never mistaken for an axis). The column a facet splits by
+ * names the panels, so it is no candidate; a bump chart ignores `facet`.
  */
 function secondCategoricalKey(spec: ChartSpec, seriesKeys: string[]): string | null {
   const { data, x, y2 } = spec;
@@ -249,6 +250,8 @@ function secondCategoricalKey(spec: ChartSpec, seriesKeys: string[]): string | n
     return null;
   }
   const taken = new Set([x, ...seriesKeys, ...(spec.kindKey ? [spec.kindKey] : [])]);
+  const facetBy = spec.facet?.by;
+  if (typeof facetBy === "string" && spec.type !== "bump") taken.add(facetBy);
   const candidates = rowFieldNames(data).filter(
     (k) => !taken.has(k) && isCategoricalField(data, k) && distinctCount(data, k) >= 2,
   );

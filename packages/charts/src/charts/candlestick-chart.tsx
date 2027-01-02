@@ -55,7 +55,15 @@ import {
 import { CHART_TOUCH_ACTION } from "./gestures/touch-action";
 import type { ResolvedProps } from "@elabs-ai/components-ui/definition";
 import { CANDLESTICK_CHART } from "../definitions/candlestick-chart.definition";
-import { DEFAULT_CARTESIAN_MARGIN, resolveChartMargin } from "./chart-margin";
+import {
+  type AxisLabelRoom,
+  useAxisLabelRoom,
+  useFitAxisLabels,
+  useReportedAxisLabelRoom,
+  withAxisLabelRoom,
+} from "./axis-label-room";
+import { useTextMeasurerOf } from "./use-text-measurer";
+import { type GrowableMargin, resolveCartesianMargin } from "./chart-margin";
 import { ChartLoadingPlot } from "./chart-loading-plot";
 import type { ChartStateGroupProps } from "./props/chart-state";
 import type { FrameSizeGroupProps } from "./props/frame-size";
@@ -158,7 +166,9 @@ interface ChartInnerProps {
   /** The container's `palette` (RM-186); unset keeps `--chart-1` / `--chart-5`. */
   palette?: ChartPalette;
   xDataKey: string;
-  margin: Margin;
+  margin: GrowableMargin;
+  /** Told the room the value axis took, for the strip and zoom controls around the plot (#514). */
+  onAxisLabelRoom: (room: AxisLabelRoom) => void;
   animationDuration: number;
   enterTransition?: Transition;
   revealSignature?: string;
@@ -184,7 +194,8 @@ const ChartCore = memo(function ChartCore({
   data,
   palette,
   xDataKey,
-  margin,
+  margin: marginProp,
+  onAxisLabelRoom,
   animationDuration,
   enterTransition,
   revealSignature = "",
@@ -195,6 +206,10 @@ const ChartCore = memo(function ChartCore({
   children,
   containerRef,
 }: ChartInnerProps) {
+  // #514: widened for value-axis labels; `useFitAxisLabels` below settles it.
+  const axisLabelRoom = useAxisLabelRoom(marginProp, width, onAxisLabelRoom);
+  const { margin } = axisLabelRoom;
+  const { measure } = useTextMeasurerOf(containerRef);
   const innerWidth = Math.max(0, width - margin.left - margin.right);
   const innerHeight = Math.max(0, height - margin.top - margin.bottom);
 
@@ -266,6 +281,18 @@ const ChartCore = memo(function ChartCore({
       nice: true,
     });
   }, [innerHeight, valueRows, analyticsExtents]);
+  // One object per scale: a new one on every render would re-anchor the tooltip
+  // on every render, which never ends.
+  const yScales = useMemo(() => wrapSingleYScale(yScale), [yScale]);
+  useFitAxisLabels(axisLabelRoom, {
+    children,
+    height,
+    innerHeight,
+    measure,
+    width,
+    yScale,
+    yScales,
+  });
 
   const columnWidth = slotWidth;
   const bandWidth = candleWidthProp ?? slotWidth * (1 - candleGap);
@@ -293,7 +320,7 @@ const ChartCore = memo(function ChartCore({
     useChartInteraction({
       xScale,
       yScale,
-      yScales: wrapSingleYScale(yScale),
+      yScales,
       data,
       lines,
       margin,
@@ -344,7 +371,7 @@ const ChartCore = memo(function ChartCore({
     renderData,
     xScale,
     yScale,
-    yScales: wrapSingleYScale(yScale),
+    yScales,
     width,
     height,
     innerWidth,
@@ -448,7 +475,8 @@ const CandlestickChartBase = forwardRef<HTMLDivElement, CandlestickChartBaseProp
     const internalRef = useRef<HTMLDivElement>(null);
     const callbackRef = useMemo(() => mergeRefs(internalRef, forwardedRef), [forwardedRef]);
 
-    const margin = resolveChartMargin(marginProp, DEFAULT_CARTESIAN_MARGIN);
+    const margin = resolveCartesianMargin(marginProp);
+    const [axisLabelRoom, onAxisLabelRoom] = useReportedAxisLabelRoom();
     const dataAsRecords = data as unknown as Record<string, unknown>[];
     const {
       role,
@@ -489,7 +517,7 @@ const CandlestickChartBase = forwardRef<HTMLDivElement, CandlestickChartBaseProp
               containerRef={internalRef}
               data={dataAsRecords}
               height={height}
-              margin={margin}
+              margin={withAxisLabelRoom(margin, axisLabelRoom, width)}
               navigator={{
                 scrollbar,
                 window: navigatorWindow,
@@ -517,6 +545,7 @@ const CandlestickChartBase = forwardRef<HTMLDivElement, CandlestickChartBaseProp
                   enterTransition={enterTransition}
                   height={height}
                   margin={margin}
+                  onAxisLabelRoom={onAxisLabelRoom}
                   revealSignature={revealSignature}
                   width={width}
                   xDataKey={xDataKey}

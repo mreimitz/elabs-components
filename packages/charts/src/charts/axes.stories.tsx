@@ -601,3 +601,58 @@ export const BarAxisTitles: Story = {
     }
   },
 };
+
+const distances = riders.map((row, i) => ({
+  date: row.date,
+  kilometres: 700 - i * 12,
+  revenue: 120_000 + i * 18_000,
+}));
+
+/** Value-axis labels that stick out of their chart, by more than a rounding error. */
+function labelsOutsideChart(canvasElement: HTMLElement): string[] {
+  return [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="y-axis"]')].flatMap(
+    (axis) => {
+      const box = axis.getBoundingClientRect();
+      return [...axis.querySelectorAll<HTMLElement>(":scope > div:first-child > div > span")]
+        .filter((label) => {
+          const { left, right } = label.getBoundingClientRect();
+          return left < box.left - 0.5 || right > box.right + 0.5;
+        })
+        .map((label) => label.textContent ?? "");
+    },
+  );
+}
+
+/**
+ * Labels wider than the margin get the room they need, on the side that needs it: up to
+ * 112 px, and up to a third of the chart (#514). A chart whose labels fit keeps its margin,
+ * and a `left` or `right` you set in `margin` is always kept.
+ */
+export const WideValueLabels: Story = {
+  decorators: [keepMdDensityAtNarrow],
+  render: () => (
+    <div className="h-80 w-full">
+      <ComposedChart
+        accessibleLabel="Distance and revenue by month"
+        copyValueOnActivate
+        data={distances}
+        xDataKey="date"
+      >
+        <Grid />
+        <Line dataKey="kilometres" stroke="var(--chart-1)" />
+        <Line dataKey="revenue" stroke="var(--chart-2)" yAxisId="right" />
+        <XAxis />
+        <YAxis unit="km" unitOn="all" />
+        <YAxis
+          position="right"
+          valueFormat={{ style: "currency", currency: "USD", maximumFractionDigits: 0 }}
+          yAxisId="right"
+        />
+      </ComposedChart>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(yLabels(canvasElement).join()).toMatch(/\d km/));
+    await waitFor(() => expect(labelsOutsideChart(canvasElement)).toEqual([]));
+  },
+};

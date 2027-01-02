@@ -356,6 +356,8 @@ export interface ChartAutoSummaryInput {
   xDataKey?: string;
   /** `"sankey"` only: node/link counts, in place of row/series data. */
   graph?: { nodes: number; links: number };
+  /** Series toggled off in the container's legend: neither counted nor named (#696). */
+  hiddenKeys?: ReadonlySet<string>;
 }
 
 /**
@@ -365,13 +367,21 @@ export interface ChartAutoSummaryInput {
  */
 export const ChartFrameAltTextContext = createContext<string | undefined>(undefined);
 
+/** Writes the note for the series on show: `hiddenKeys` are the ones the legend turned off (#696). */
+export type ChartDescriptionNote = (hiddenKeys: ReadonlySet<string>) => string | undefined;
+
+const NO_HIDDEN_KEYS: ReadonlySet<string> = new Set();
+
 /**
  * What a chart's description says after its own text: what `ChartSpec.highlight` sets apart
- * (#674, from `AutoChart`) and the callouts of a `WaterfallChart` (#679). A context, not `accessibleDescription`, because that prop replaces the frame's
+ * (#674, from `AutoChart`) and the callouts of a `WaterfallChart` (#679). A function, because
+ * only the container below knows which series its legend hides. A context, not `accessibleDescription`, because that prop replaces the frame's
  * `altText` and the auto summary; this comes after whichever of them is used. Not exported
  * from the package.
  */
-export const ChartDescriptionNoteContext = createContext<string | undefined>(undefined);
+export const ChartDescriptionNoteContext = createContext<ChartDescriptionNote | undefined>(
+  undefined,
+);
 
 /** `note` as the last sentence of `text`. Not exported from the package. */
 export function appendSentence(text: string | undefined, note: string): string {
@@ -387,8 +397,11 @@ export function appendSentence(text: string | undefined, note: string): string {
 export function useDescriptionWithNote(
   accessibleLabel: string | undefined,
   accessibleDescription: string | undefined,
+  /** Series toggled off in the container's legend: the note leaves them out. */
+  hiddenKeys: ReadonlySet<string> = NO_HIDDEN_KEYS,
 ): string | undefined {
-  const note = use(ChartDescriptionNoteContext);
+  const writeNote = use(ChartDescriptionNoteContext);
+  const note = useMemo(() => writeNote?.(hiddenKeys), [writeNote, hiddenKeys]);
   return note && (accessibleLabel || accessibleDescription)
     ? appendSentence(accessibleDescription, note)
     : accessibleDescription;
@@ -406,7 +419,8 @@ export function useChartAutoSummary(
   input: ChartAutoSummaryInput,
 ): string | undefined {
   const { locale, dateOptions } = useChartLocale();
-  const { accessibleLabel, accessibleDescription, data, children, xDataKey, graph } = input;
+  const { accessibleLabel, accessibleDescription, data, children, xDataKey, graph, hiddenKeys } =
+    input;
   const t = useChartTranslate();
   const frameAltText = use(ChartFrameAltTextContext);
   const authored = accessibleDescription || (accessibleLabel ? frameAltText : undefined);
@@ -421,11 +435,14 @@ export function useChartAutoSummary(
       ].join(", ");
     }
     const rows = data as readonly Record<string, unknown>[];
-    const { series, format } =
+    const { series: allSeries, format } =
       kind === "pie"
         ? { series: [{ dataKey: "value", name: "value" }], format: undefined }
         : collectSummarySeries(children);
-    if (kind !== "pie" && series.length === 0) return undefined;
+    if (kind !== "pie" && allSeries.length === 0) return undefined;
+    const series = hiddenKeys?.size
+      ? allSeries.filter((s) => !hiddenKeys.has(s.dataKey))
+      : allSeries;
     const allValues = series.flatMap((s) => seriesValues(rows, s.dataKey)).filter(Number.isFinite);
     const xKey = kind === "pie" ? "label" : xDataKey;
     const allX = xKey ? rows.map((row) => row[xKey]) : [];
@@ -436,7 +453,7 @@ export function useChartAutoSummary(
       formatX: (x) => formatSummaryX(x, locale, allX, dateOptions),
       formatShare: (v) => new Intl.NumberFormat(locale, { style: "percent" }).format(v),
     });
-  }, [wanted, data, kind, children, xDataKey, locale, dateOptions, graph, t]);
+  }, [wanted, data, kind, children, xDataKey, locale, dateOptions, graph, hiddenKeys, t]);
   const description = authored || summary;
-  return useDescriptionWithNote(accessibleLabel, description);
+  return useDescriptionWithNote(accessibleLabel, description, hiddenKeys);
 }

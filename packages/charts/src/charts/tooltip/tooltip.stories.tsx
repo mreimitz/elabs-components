@@ -171,6 +171,54 @@ export const Focus: Story = {
   },
 };
 
+const unemploymentData = [
+  { date: new Date(2024, 0, 1), rate: 3.7 },
+  { date: new Date(2024, 1, 1), rate: 3.9 },
+  { date: new Date(2024, 2, 1), rate: 3.8 },
+  { date: new Date(2024, 3, 1), rate: 3.9 },
+  { date: new Date(2024, 4, 1), rate: 3.4 },
+  { date: new Date(2024, 5, 1), rate: 4.1 },
+];
+const oneDecimal = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1 });
+
+/**
+ * A full sentence instead of a label and a number: `rows` returns ONE row whose
+ * `label` is the sentence and whose `value` is empty. The sentence carries the
+ * unit, so it reads on its own: “3.4 % of workers were unemployed”, not “3.4 %”.
+ */
+export const Sentence: Story = {
+  render: () => (
+    <div className="h-72 w-full max-w-[560px]">
+      <LineChart
+        aspectRatio={undefined}
+        data={unemploymentData}
+        onDatapointClick={datapointClickSpy}
+        xDataKey="date"
+      >
+        <Grid horizontal />
+        <Line dataKey="rate" name="Unemployment rate" stroke="var(--chart-1)" />
+        <XAxis />
+        <YAxis unit="%" />
+        <ChartTooltip
+          rows={(point) => [
+            {
+              color: "var(--chart-1)",
+              label: `${oneDecimal.format(point.rate as number)} % of workers were unemployed`,
+              value: "",
+            },
+          ]}
+        />
+      </LineChart>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expectKeyboardReachableTooltip(canvasElement);
+    await expect(
+      canvasElement.ownerDocument.querySelector('[data-slot="chart-tooltip-box"]'),
+    ).toHaveTextContent(/\d\.\d % of workers were unemployed$/);
+  },
+};
+
 /**
  * `pin` — on a coarse pointer, a tap keeps the tooltip open after the finger
  * lifts; a second tap, `Esc`, or a tap outside the chart releases it.
