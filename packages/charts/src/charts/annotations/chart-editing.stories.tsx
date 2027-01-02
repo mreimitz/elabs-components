@@ -262,7 +262,7 @@ export const SelectSeries: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    (await canvas.findByRole("button", { name: "Select series signups" })).focus();
+    (await canvas.findByRole("button", { name: "Select series Signups" })).focus();
     await userEvent.keyboard("{Enter}");
     await expect(canvas.getByTestId("log").textContent).toContain(
       'part {"kind":"series","key":"signups"}',

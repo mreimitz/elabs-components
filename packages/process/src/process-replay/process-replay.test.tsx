@@ -13,16 +13,6 @@ import {
   type ProcessReplayTokens,
 } from "./replay-tokens-context";
 
-// jsdom has no `DOMMatrixReadOnly`, which React Flow's transform math needs to mount the
-// canvas at all — the same missing-browser-API fill `process-map.test.tsx` documents.
-if (typeof globalThis.DOMMatrixReadOnly === "undefined") {
-  class DOMMatrixReadOnlyPolyfill {
-    m22 = 1;
-    constructor(_init?: unknown) {}
-  }
-  globalThis.DOMMatrixReadOnly = DOMMatrixReadOnlyPolyfill as unknown as typeof DOMMatrixReadOnly;
-}
-
 const log = fixture as EventLog;
 const graph = discoverGraph(log);
 const HOUR = 3_600_000;
@@ -122,6 +112,9 @@ describe("ProcessReplay", () => {
     reduced = true;
     render(<ProcessReplay graph={graph} log={log} bucketMs={HOUR} defaultPlaying />);
     expect(screen.getByRole("button", { name: "Play replay" })).toBeInTheDocument();
+    // React Flow measures the map's nodes in a frame of its own. Run that one; a playback
+    // loop would queue the next frame each time and still show up here.
+    flushFrame(0);
     expect(frames).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Play replay" }));
     expect(frames).toHaveLength(1);

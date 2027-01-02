@@ -1,6 +1,7 @@
 "use client";
 
 import { HaloText } from "../../marks/halo-text";
+import { seriesLabelInk } from "../labels/series-label-ink";
 
 export interface ChartTooltipInlineProps {
   /** Hovered point x, plot-area coordinates (no margin offset — the caller's `<g>` already translates). */
@@ -9,7 +10,7 @@ export interface ChartTooltipInlineProps {
   y: number;
   /** Already-formatted value text (RM-109 formatting happens in the caller, same as every other variant). */
   text: string;
-  /** The hovered series' own ink — matches its line/area stroke. */
+  /** The hovered series' stroke. The text is this hue, darkened (or lightened) until it reads. */
   color: string;
   /**
    * The pointer's y, same plot coordinates. When it sits where the label
@@ -45,7 +46,7 @@ export function ChartTooltipInline({ x, y, text, color, pointerY }: ChartTooltip
       data-placement={below ? "below" : "above"}
       data-slot="chart-tooltip-inline"
       dy={below ? BELOW_DY : ABOVE_DY}
-      fill={color}
+      fill={seriesLabelInk(color)}
       fontWeight={600}
       textAnchor="middle"
       x={x}

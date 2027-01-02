@@ -25,6 +25,13 @@ describe("CTASection", () => {
     expect(screen.getByRole("button", { name: "Sign up free" })).toBeInTheDocument();
   });
 
+  it("sets heading and lede on type roles and keeps the primary fill", () => {
+    const { container } = render(<CTASection title="Ready?" description="Lede" animate={false} />);
+    expect(screen.getByRole("heading", { level: 2 })).toHaveClass("text-display");
+    expect(screen.getByText("Lede")).toHaveClass("text-subtitle");
+    expect(container.querySelector("section")).toHaveClass("bg-primary");
+  });
+
   it("renders a section element in the document", () => {
     const { container } = render(<CTASection title="Call to action" animate={false} />);
     expect(container.querySelector("section")).toBeInTheDocument();

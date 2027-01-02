@@ -40,3 +40,7 @@ Import from `@elabs-ai/components-tokens`. Part of brand-ui — see the root `ll
 - useTasteProfile
 - useTheme
 - useThemeScope
+
+## Subpath exports
+
+- THEME_COLORS (`@elabs-ai/components-tokens/drawn-colors` · component)

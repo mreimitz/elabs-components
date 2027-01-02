@@ -75,3 +75,24 @@ export function marginInsetStyle(margin: Margin): CSSProperties | undefined {
   }
   return { top: margin.top, right: margin.right, bottom: margin.bottom, left: margin.left };
 }
+
+/**
+ * A cartesian margin that also says which sides the caller left open. Only those may grow
+ * for wide value-axis labels (#514, `axis-label-room.ts`); a margin without the marker
+ * never grows.
+ */
+export interface GrowableMargin extends Margin {
+  growable?: { left: boolean; right: boolean };
+}
+
+/** {@link resolveChartMargin} over the cartesian default, keeping what the caller left open. */
+export function resolveCartesianMargin(
+  margin: number | Partial<Margin> | undefined,
+): GrowableMargin {
+  const isOpen = (side: "left" | "right") =>
+    typeof margin !== "number" && margin?.[side] === undefined;
+  return {
+    ...resolveChartMargin(margin, DEFAULT_CARTESIAN_MARGIN),
+    growable: { left: isOpen("left"), right: isOpen("right") },
+  };
+}

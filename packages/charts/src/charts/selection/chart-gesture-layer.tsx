@@ -50,7 +50,7 @@ import { isBarGroupHeaderRow } from "../bar-groups";
 import { useChartInteractionPolicy } from "../chart-config-context";
 import { type ChartStableContextValue, useChartHover, useChartStable } from "../chart-context";
 import { hasTimeOfDay } from "../chart-x-value-utils";
-import { normalizeYAxisId } from "../y-axis-scales";
+import { getSeriesYScale, normalizeYAxisId } from "../y-axis-scales";
 import { AREA_GESTURES, hasAreaGesture } from "./area-select";
 import type { GestureAxis } from "./geometry";
 import { GestureOverlay } from "./gesture-overlay";
@@ -368,14 +368,15 @@ export function gestureAxesFromContext(chart: MarkContext): {
   xAxis?: GestureAxis;
   yAxis?: GestureAxis;
 } {
+  const valueScale = getSeriesYScale(chart.yScales, chart.lines, chart.yScale);
   if (chart.barScale) {
     const band: GestureAxis = { kind: "band", scale: chart.barScale };
-    const value: GestureAxis = { kind: "linear", scale: chart.yScale };
+    const value: GestureAxis = { kind: "linear", scale: valueScale };
     return chart.orientation === "horizontal"
       ? { xAxis: value, yAxis: band }
       : { xAxis: band, yAxis: value };
   }
-  const yAxis: GestureAxis = { kind: "linear", scale: chart.yScale };
+  const yAxis: GestureAxis = { kind: "linear", scale: valueScale };
   // Only a real time x inverts to data; a linear/band x encoded as synthetic
   // dates reports its span from the hit categories instead.
   if (chart.xScaleType == null || chart.xScaleType === "time") {

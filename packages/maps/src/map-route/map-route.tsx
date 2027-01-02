@@ -4,6 +4,7 @@ import type MapLibreGL from "maplibre-gl";
 import { useEffect, useId, useMemo } from "react";
 
 import { useMap } from "../map-canvas/map-context";
+import { MapKeyboardList } from "../lib/map-keyboard-list";
 import { useTokenColor } from "../lib/use-token-color";
 import { createRouteArrowImage, routeArrowImageId } from "../lib/route-arrow";
 
@@ -40,11 +41,28 @@ export interface MapRouteProps {
   onMouseEnter?: () => void;
   /** Callback when the mouse leaves the route line. */
   onMouseLeave?: () => void;
+  /**
+   * The route's name in the keyboard list. A route with `onClick` or
+   * `onMouseEnter` gets a button there: focus fires `onMouseEnter`, blur
+   * `onMouseLeave`, Enter/Space `onClick` (WCAG 2.1.1). Say which route it is,
+   * and localize here. Defaults to `id`, then "Route".
+   */
+  label?: string;
   /** Whether the route is interactive — shows a pointer cursor on hover (default: true). */
   interactive?: boolean;
 }
 
-/** A GeoJSON line layer for routes/paths. Renders nothing itself — it draws on the map. */
+/** Halfway along the vertices — where the keyboard focus chip sits. */
+function routeMiddle(coordinates: [number, number][]): [number, number] {
+  const a = coordinates[Math.floor((coordinates.length - 1) / 2)]!;
+  const b = coordinates[Math.ceil((coordinates.length - 1) / 2)]!;
+  return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+}
+
+/**
+ * A GeoJSON line layer for routes/paths. The line is drawn on the map; the only
+ * DOM is the keyboard button an interactive route with a handler renders.
+ */
 export function MapRoute({
   id: propId,
   coordinates,
@@ -58,6 +76,7 @@ export function MapRoute({
   onMouseEnter,
   onMouseLeave,
   interactive = true,
+  label,
 }: MapRouteProps) {
   const { map, isLoaded, plan } = useMap();
   const autoId = useId();
@@ -238,5 +257,23 @@ export function MapRoute({
     };
   }, [isLoaded, map, layerId, onClick, onMouseEnter, onMouseLeave, interactive]);
 
-  return null;
+  const reachable = interactive && (onClick || onMouseEnter) && resolvedCoordinates.length >= 2;
+  if (!map || !reachable) return null;
+
+  return (
+    <MapKeyboardList
+      entries={[
+        {
+          key: id,
+          label: label ?? propId ?? "Route",
+          position: routeMiddle(resolvedCoordinates),
+          onActivate: onClick,
+          onFocus: onMouseEnter,
+          onBlur: onMouseLeave,
+        },
+      ]}
+      map={map}
+      slot="map-route-keyboard-list"
+    />
+  );
 }

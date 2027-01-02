@@ -50,6 +50,11 @@ export interface CategorySeriesNavigatorHostProps {
   valueKeys: readonly string[];
   stacked?: boolean;
   margin: Margin;
+  /**
+   * The margin before value-axis labels widened it (#514). Decides how many categories are
+   * readable, so that count never depends on the labels it leads to. Default: `margin`.
+   */
+  readableMargin?: Margin;
   containerRef: RefObject<HTMLDivElement | null>;
   xDomain?: [Date, Date];
   xDomainSlotCount?: number;
@@ -68,6 +73,7 @@ export function CategorySeriesNavigatorHost({
   valueKeys,
   stacked = false,
   margin,
+  readableMargin = margin,
   containerRef,
   xDomain: xDomainProp,
   xDomainSlotCount: xDomainSlotCountProp,
@@ -79,7 +85,11 @@ export function CategorySeriesNavigatorHost({
     // A band window needs two rows to span: a one-row window has no extent.
     navigator ? { ...navigator, minSpan: Math.max(2, navigator.minSpan ?? 3) } : navigator,
     count,
-    maxReadableCategories(width - margin.left - margin.right, "bottom", BAND_LABEL_LINE_HEIGHT),
+    maxReadableCategories(
+      width - readableMargin.left - readableMargin.right,
+      "bottom",
+      BAND_LABEL_LINE_HEIGHT,
+    ),
     { minRows: 2 },
   );
   const thickness = useCategoryStripThickness(state);

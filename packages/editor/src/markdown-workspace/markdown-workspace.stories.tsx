@@ -85,6 +85,50 @@ export const FocusWriting: Story = {
   },
 };
 
+const KEPT_TEXT = `---
+title: Release notes
+owner: Platform
+---
+
+# Release notes
+
+Back up first.<br>Then restart the service.
+
+\`\`\`js title="restart.js" {2}
+const app = connect();
+app.restart();
+\`\`\`
+
+[guide]: https://example.com/guide "Upgrade guide"
+[status]: https://example.com/status
+`;
+
+/**
+ * Text the visual editor has no control for is saved as it was written: the words
+ * after a code fence's language, a `<br>`, and link definitions nothing uses, which
+ * are shown as their source. Frontmatter is left out of the editor, as in the
+ * preview, so typing at the very start cannot break it. Switch to Source to see it.
+ */
+export const KeepsSourceText: Story = {
+  render: function KeepsSourceTextStory() {
+    const [value, setValue] = useState(KEPT_TEXT);
+    return (
+      <div className="h-[520px] border-t border-border">
+        <MarkdownWorkspace value={value} onChange={setValue} defaultMode="wysiwyg" />
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const editor = await canvas.findByRole("textbox", { name: "Markdown editor" });
+    await waitFor(() => expect(editor).toHaveTextContent("[status]: https://example.com/status"), {
+      timeout: 8000,
+    });
+    await expect(editor.querySelectorAll('br[data-type="html-break"]')).toHaveLength(1);
+    await expect(editor).not.toHaveTextContent("owner: Platform");
+  },
+};
+
 /**
  * `focusWriting={false}` — the host opts out of the Focus writing toggle. The
  * toggle is completely hidden (no keyboard path), and focus-writing state is

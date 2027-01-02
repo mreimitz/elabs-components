@@ -24,8 +24,8 @@ export const StatsBand = forwardRef<HTMLDivElement, StatsBandProps>(function Sta
   );
   const blocks = stats.map((s, i) => (
     <div key={i} className="min-w-0 text-center break-words">
-      <div className="text-3xl font-semibold tracking-tight text-foreground">{s.value}</div>
-      <div className="mt-1 text-sm text-muted-foreground">{s.label}</div>
+      <div className="text-kpi tabular-nums text-foreground">{s.value}</div>
+      <div className="mt-1 text-body text-muted-foreground">{s.label}</div>
     </div>
   ));
 

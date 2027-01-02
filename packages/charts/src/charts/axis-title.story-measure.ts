@@ -1,6 +1,7 @@
 /**
- * axis-title.story-measure.ts — STORY-ONLY. Measures an axis title against the
- * axis' top tick label in a real browser (#515); jsdom has no layout.
+ * axis-title.story-measure.ts — STORY-ONLY. Measures a value axis in a real
+ * browser: its title against its top tick label (#515), and the pixel rows its
+ * tick labels sit on (#483). jsdom has no layout.
  */
 
 /** One vertical axis: its title's painted box and its highest tick label's box. */
@@ -32,5 +33,24 @@ export function measureTitleVsTopTick(root: HTMLElement): TitleTickBoxes[] {
         aboveChart: Math.max(0, axis.getBoundingClientRect().top - box.top),
       },
     ];
+  });
+}
+
+/**
+ * The pixel rows (centre of each tick label, px from the axis' own top) of the
+ * value axis on `side`. Measured from the painted boxes, never from a style
+ * property: the axis moves its ticks with `transform`, so reading `top` gives
+ * 0 for every tick and two axes always look aligned.
+ */
+export function measureTickRows(root: HTMLElement, side: "left" | "right"): number[] {
+  const axis = [...root.querySelectorAll<HTMLElement>('[data-slot="y-axis"]')].find((el) => {
+    const column = el.firstElementChild as HTMLElement | null;
+    return column?.style[side] === "0px";
+  });
+  if (!axis) return [];
+  const { top } = axis.getBoundingClientRect();
+  return [...axis.querySelectorAll<HTMLElement>(":scope > div:first-child > div")].map((tick) => {
+    const box = tick.getBoundingClientRect();
+    return Math.round(box.top + box.height / 2 - top);
   });
 }

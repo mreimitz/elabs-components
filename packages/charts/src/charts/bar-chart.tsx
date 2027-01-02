@@ -38,6 +38,8 @@ import { useAnalyticsExtents, useAnalyticsReplacedKeys } from "./analytics/analy
 import { widenDomainForAnalytics } from "./analytics/resolve-analytics"; // Analytics — RM-138
 import { useAnnotatedChart } from "./annotations/with-chart-annotations";
 import { useDefaultChartTooltip } from "./tooltip/default-chart-tooltip";
+import { findBarTooltipHint, useSeriesValueText } from "./tooltip/series-value-text";
+import { withYAxisTooltipHint } from "./time-series-chart-shell";
 import {
   type ChartTooltipExtraRows,
   ChartTooltipExtraRowsContext,
@@ -130,7 +132,9 @@ import {
 } from "./chart-phase";
 import type { ChartRevealOn } from "./chart-reveal-clip";
 import { generateCategoricalSkeletonData } from "./generate-chart-skeleton-data";
+import { CHART_TOUCH_ACTION } from "./gestures/touch-action";
 import { useScheduledTooltip } from "./use-scheduled-tooltip";
+import { useTouchTooltip } from "./use-touch-tooltip";
 import { useStableValue } from "./use-stable-value";
 import { useTextMeasurerOf } from "./use-text-measurer";
 import {
@@ -139,6 +143,7 @@ import {
   buildYScalesFromDomains,
   DEFAULT_Y_AXIS_ID,
   getPrimaryYScale,
+  getSeriesYScale,
   normalizeYAxisId,
   resolveValueAxis,
   wrapSingleYScale,
@@ -176,7 +181,8 @@ export type { BarSort, BarSortDirection, BarStacked, BarStackOrder } from "./bar
 export type { ChartColorBy, ChartLegendEntry } from "./chart-context";
 import type { ResolvedProps } from "@elabs-ai/components-ui/definition";
 import { BAR_CHART } from "../definitions/bar-chart.definition";
-import { DEFAULT_CARTESIAN_MARGIN, resolveChartMargin } from "./chart-margin";
+import { useAxisLabelRoom, useFitAxisLabels } from "./axis-label-room";
+import { type GrowableMargin, resolveCartesianMargin } from "./chart-margin";
 import type { ChartStateGroupProps } from "./props/chart-state";
 import type { FrameSizeGroupProps } from "./props/frame-size";
 import type { LegendGroupProps } from "./props/legend";
@@ -476,12 +482,16 @@ function applyBarPalette(children: ReactNode, palette: ChartPalette | undefined)
 /** Each side of the band a main column gives up to its `comparison` column (RM-113). */
 const COMPARISON_CROSS_INSET = 0.2;
 
+/** Every bar of a 100 % stack is a share of it. */
+const everySeries = () => true;
+
 /**
  * `stacked="percent"` (RM-113): a direct `YAxis` child that set no format of
- * its own prints percent (`applyPercentStackAxes`, shared with `ComposedChart`).
+ * its own prints percent (`applyPercentStackAxes`, shared with `ComposedChart`),
+ * and the tooltip keeps plain numbers: its rows are the raw values.
  */
 function applyPercentAxisFormat(children: ReactNode, percent: boolean): ReactNode {
-  return percent ? applyPercentStackAxes(children) : children;
+  return percent ? applyPercentStackAxes(children, { tooltipNumbers: true }) : children;
 }
 
 /**
@@ -694,7 +704,7 @@ interface ChartInnerProps {
   height: number;
   data: Record<string, unknown>[];
   xDataKey: string;
-  margin: Margin;
+  margin: GrowableMargin;
   animationDuration: number;
   animationEasing: string;
   enterTransition?: Transition;
@@ -807,7 +817,7 @@ const ChartCore = memo(function ChartCore({
   legendHoveredKey = null,
   navigator,
 }: ChartInnerProps) {
-  const { tooltipData, setTooltipData, scheduleTooltip, clearTooltip } =
+  const { tooltipData, setTooltipData, scheduleTooltip, commitTooltipNow, clearTooltip } =
     useScheduledTooltip<TooltipData>();
   const hoveredBarIndex = tooltipData?.index ?? null;
 
@@ -937,7 +947,13 @@ const ChartCore = memo(function ChartCore({
   // actually given. Below ~110px of height the fixed 40/40 pair alone exceeds
   // the container and the plot inverts, so this runs before anything reads a
   // margin. At every ordinary size it is the identity.
-  const fittedMargin = fitMarginToBox(marginProp, width, height);
+  // #514: `axisLabelRoom` has the sides widened for value-axis labels first;
+  // `useFitAxisLabels` below settles it once the value scales exist.
+  const axisLabelRoom = useAxisLabelRoom(marginProp, width);
+  const fittedMargin = fitMarginToBox(axisLabelRoom.margin, width, height);
+  // The readable-category count reads the margin from before that, so it never
+  // depends on the labels of a value axis that fits itself to those categories.
+  const readableMargin = fitMarginToBox(marginProp, width, height);
 
   // Category scrolling — RM-141. With the strip on, the plot shows the window
   // `[start, end)` only: the band scale below is built for that slice, every
@@ -951,8 +967,8 @@ const ChartCore = memo(function ChartCore({
     data.length,
     maxReadableCategories(
       isHorizontal
-        ? height - fittedMargin.top - fittedMargin.bottom
-        : width - fittedMargin.left - fittedMargin.right,
+        ? height - readableMargin.top - readableMargin.bottom
+        : width - readableMargin.left - readableMargin.right,
       isHorizontal ? "left" : "bottom",
       lineHeightPx,
     ),
@@ -1302,15 +1318,27 @@ const ChartCore = memo(function ChartCore({
 
   const primaryYScale = getPrimaryYScale(yScales, valueScale);
 
+  // #514. Horizontal bars have no `YAxis`. The unscoped children: a panel that hides its
+  // axis still knows the labels of the axis it shares.
+  const labelledChildren = useMemo(
+    () => (isHorizontal ? null : applyPercentAxisFormat(childrenProp, stackMode === "percent")),
+    [childrenProp, isHorizontal, stackMode],
+  );
+  useFitAxisLabels(axisLabelRoom, {
+    children: labelledChildren,
+    defaultTicks: facet?.yTicks,
+    height,
+    innerHeight,
+    measure,
+    width,
+    yScale: primaryYScale,
+    yScales,
+  });
+
   // The zero baseline in plot pixels, on whichever axis carries the value —
-  // used by the zero-line hairline below. With no bar on the left axis the
-  // primary scale is an empty placeholder (0–100), so the line reads the axis
-  // of the first bar instead (issue 686).
-  const barAxisIds = lines.map((line) => normalizeYAxisId(line.yAxisId));
-  const zeroLineAxisId = barAxisIds.includes(DEFAULT_Y_AXIS_ID)
-    ? DEFAULT_Y_AXIS_ID
-    : (barAxisIds[0] ?? DEFAULT_Y_AXIS_ID);
-  const zeroBaselineVertical = (yScales[zeroLineAxisId] ?? primaryYScale)(0) ?? innerHeight;
+  // used by the zero-line hairline below. It reads an axis that has bars, not
+  // always the primary one (issue 686).
+  const zeroBaselineVertical = getSeriesYScale(yScales, lines, primaryYScale)(0) ?? innerHeight;
   const zeroBaselineHorizontal = valueScale(0) ?? 0;
   const showZeroLine = zeroLineSetting ?? hasNegativeValues;
 
@@ -1373,29 +1401,20 @@ const ChartCore = memo(function ChartCore({
   const chartPhase: ChartPhase = isLoadingStatus ? "loading" : isLoaded ? "ready" : "revealing";
   useChartPhaseReport(chartPhase, onPhaseChange);
 
-  // Mouse move handler
-  const handleMouseMove = useCallback(
-    (event: React.MouseEvent<SVGGElement>) => {
-      const point = localPoint(event);
-      if (!point) {
-        return;
-      }
-
+  // The tooltip of the band under a point, for the mouse and a finger alike
+  const resolveTooltipAt = useCallback(
+    (point: { x: number; y: number }): TooltipData | null => {
       const pos = isHorizontal ? point.y - margin.top : point.x - margin.left;
 
-      // Find which band the mouse is over
+      // Find which band the point is over
       const bandIndex = Math.floor(pos / columnWidth);
       // RM-141: a band index is into the WINDOW; the tooltip's row index is
       // into the full `data` (inactive, the window is the whole data).
       const clampedIndex = Math.max(windowStart, Math.min(windowEnd - 1, windowStart + bandIndex));
       const d = data[clampedIndex];
 
-      if (!d) {
-        return;
-      }
-      if (isBarGroupHeaderRow(d)) {
-        clearTooltip();
-        return;
+      if (!d || isBarGroupHeaderRow(d)) {
+        return null;
       }
       // Every stack reads its segment ends straight off the layout.
       const extentsAt = stackLayout?.extents.get(clampedIndex);
@@ -1492,13 +1511,13 @@ const ChartCore = memo(function ChartCore({
         tooltipX = barPos + bandWidth / 2;
       }
 
-      scheduleTooltip({
+      return {
         point: d,
         index: clampedIndex,
         x: tooltipX,
         yPositions,
         xPositions: Object.keys(xPositions).length > 0 ? xPositions : undefined,
-      });
+      };
     },
     [
       categoryScale,
@@ -1516,8 +1535,6 @@ const ChartCore = memo(function ChartCore({
       barGroupGaps,
       barStackGaps,
       stackMode,
-      scheduleTooltip,
-      clearTooltip,
       yScales,
       primaryYScale,
       stackLayout,
@@ -1526,12 +1543,36 @@ const ChartCore = memo(function ChartCore({
     ],
   );
 
-  const handleMouseLeave = useCallback(() => {
-    clearTooltip();
-  }, [clearTooltip]);
+  const handleMouseMove = useCallback(
+    (event: React.MouseEvent<SVGGElement>) => {
+      const point = localPoint(event);
+      if (!point) {
+        return;
+      }
+      const tooltip = resolveTooltipAt(point);
+      if (tooltip) {
+        scheduleTooltip(tooltip);
+      } else {
+        clearTooltip();
+      }
+    },
+    [resolveTooltipAt, scheduleTooltip, clearTooltip],
+  );
+
+  const touchHandlers = useTouchTooltip({
+    resolveAt: resolveTooltipAt,
+    commitTooltipNow,
+    scheduleTooltip,
+    clearTooltip,
+  });
 
   const canInteract = isLoaded && !isLoadingStatus;
   const datapointsEnabled = useChartDatapointsEnabled();
+  const seriesValueText = useSeriesValueText(
+    children,
+    lines,
+    stackMode === "percent" ? everySeries : undefined,
+  );
 
   // Separate children into defs, pre-overlay, and post-overlay
   const defsChildren: ReactElement[] = [];
@@ -1540,11 +1581,14 @@ const ChartCore = memo(function ChartCore({
   // RM-111: a `ChartAnnotations` child paints ranges under the bars, the rest over them.
   const annotationBackChildren: ReactElement[] = [];
   const annotationFrontChildren: ReactElement[] = [];
+  const tooltipHint = findBarTooltipHint(children, lines);
 
-  Children.forEach(children, (child, index) => {
-    if (!isValidElement(child)) {
+  Children.forEach(children, (rawChild, index) => {
+    if (!isValidElement(rawChild)) {
       return;
     }
+    // RM-109: the value axis' unit and format reach a tooltip that set none.
+    const child = withYAxisTooltipHint(rawChild, tooltipHint);
 
     // RM-118 toggle: a hidden series' `<Bar>` never mounts at all — no
     // geometry, no datapoint targets, nothing for `seriesIndex` to
@@ -1648,9 +1692,13 @@ const ChartCore = memo(function ChartCore({
       <rect fill="transparent" height={height} width={width} x={0} y={0} />
 
       <g
-        onMouseLeave={canInteract ? handleMouseLeave : undefined}
+        {...(canInteract ? touchHandlers : undefined)}
+        onMouseLeave={canInteract ? clearTooltip : undefined}
         onMouseMove={canInteract ? handleMouseMove : undefined}
-        style={{ cursor: canInteract ? "crosshair" : "default" }}
+        style={{
+          cursor: canInteract ? "crosshair" : "default",
+          touchAction: CHART_TOUCH_ACTION,
+        }}
         transform={`translate(${margin.left},${margin.top})`}
       >
         {/* Background rect for mouse event detection */}
@@ -1786,7 +1834,7 @@ const ChartCore = memo(function ChartCore({
             <div className="relative" style={{ width, height }}>
               {svg}
               {colorKey}
-              {datapointsEnabled ? <ChartDatapointLayer /> : null}
+              {datapointsEnabled ? <ChartDatapointLayer valueText={seriesValueText} /> : null}
               <ChartSelectionGestureHost />
               {/* Category scrolling — RM-141: below the plot (outside its
                 height), or on the right edge for horizontal bars. */}
@@ -2011,7 +2059,7 @@ const BarChartPlot = forwardRef<HTMLDivElement, BarChartPlotProps>(function BarC
   // Keeps `containerRef` working for tooltip positioning while still forwarding to the caller's ref.
   const mergedRef = useMemo(() => mergeRefs(containerRef, ref), [ref]);
 
-  const margin = resolveChartMargin(marginProp, DEFAULT_CARTESIAN_MARGIN);
+  const margin = resolveCartesianMargin(marginProp);
   // Labels — RM-110: the auto summary stands in for a missing accessibleDescription.
   const description = useChartAutoSummary("bar", {
     accessibleLabel,
@@ -2019,6 +2067,7 @@ const BarChartPlot = forwardRef<HTMLDivElement, BarChartPlotProps>(function BarC
     children,
     data,
     xDataKey,
+    hiddenKeys: containerLegend.hiddenKeys,
   });
   const {
     role,
