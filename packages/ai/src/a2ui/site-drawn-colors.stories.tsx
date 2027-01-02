@@ -141,6 +141,7 @@ const FINE: Record<string, string> = {
   "color-mix() with transparent": `<p style="background:color-mix(in oklab, var(--info) 15%, transparent)">A</p>`,
   "the same in oklch and srgb": `<p style="background:color-mix(in oklch, var(--info) 15%, transparent);border:1px solid color-mix(in srgb, var(--info) 15%, transparent)">A</p>`,
   transparent: `<p style="background:transparent;border:1px solid transparent">A</p>`,
+  // elevation-check-ignore -- a shadow the colour check has to read, not one of the library
   currentColor: `<p style="border:1px solid currentColor;box-shadow:0 0 1px currentColor">A</p>`,
   "a gradient of tokens": `<p style="background:linear-gradient(90deg, var(--card), transparent, var(--background))">A</p>`,
   "the shadows of the library": `<p class="bg-card shadow-lg">A</p><p class="shadow-ring-md">B</p>`,
@@ -177,6 +178,7 @@ const OFF_THEME: [name: string, html: string, selector: string, property: string
     "p",
     "background-image",
   ],
+  // elevation-check-ignore -- a shadow the colour check has to read, not one of the library
   ["a shadow", `<p style="box-shadow:0 0 4px rgba(255, 0, 0, 0.1)">A</p>`, "p", "box-shadow"],
   ["a filter", `<p style="filter:drop-shadow(0 0 4px ${RED})">A</p>`, "p", "filter"],
   [
@@ -420,6 +422,7 @@ const NOT_CHECKED: [name: string, html: string, reason: string][] = [
   ],
   [
     "a shadow that fills the box",
+    // elevation-check-ignore -- a shadow the colour check has to read, not one of the library
     `<p style="box-shadow:inset 0 0 0 99px ${INK}">A</p>`,
     "contrast with an inner shadow",
   ],
