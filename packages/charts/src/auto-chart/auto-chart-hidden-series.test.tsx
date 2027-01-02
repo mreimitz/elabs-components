@@ -76,13 +76,29 @@ describe("the description of an AutoChart with a toggle legend", () => {
     ["area", "Area chart"],
     ["stream", "Area chart"],
     ["bar", "Bar chart"],
-    ["diverging-bar", "Bar chart"],
   ])("%s: leaves a hidden series out and takes it back", (type, kind) => {
     const chart = draw(spec({ type, highlight: { series: ["sales"] } }));
     const full = `${kind}, 2 series over North–West; Sales peaks at 15 in South. Highlighted: Sales.`;
     expect(chart.read()).toBe(full);
     chart.toggle("Sales");
     expect(chart.read()).toBe(`${kind}, 1 series over North–West; Plan peaks at 12 in West`);
+    chart.toggle("Sales");
+    expect(chart.read()).toBe(full);
+  });
+
+  it("diverging-bar: leaves its one series out and takes it back", () => {
+    const chart = draw(
+      spec({
+        type: "diverging-bar",
+        series: [{ key: "sales", label: "Sales" }],
+        highlight: { categories: ["South"] },
+      }),
+    );
+    const full =
+      "Bar chart, 1 series over North–West; Sales peaks at 15 in South. Highlighted: South.";
+    expect(chart.read()).toBe(full);
+    chart.toggle("Sales");
+    expect(chart.read()).toBe("Bar chart, 0 series over North–West");
     chart.toggle("Sales");
     expect(chart.read()).toBe(full);
   });
