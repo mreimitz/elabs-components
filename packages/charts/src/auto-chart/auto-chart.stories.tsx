@@ -5,7 +5,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button } from "@elabs-ai/components-ui";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { ChartConfigProvider } from "../charts/chart-config-context";
-import { measureTitleVsTopTick } from "../charts/axis-title.story-measure";
+import { measureTickRows, measureTitleVsTopTick } from "../charts/axis-title.story-measure";
 import { AutoChart } from "./auto-chart";
 import type {
   ChartSpec,
@@ -1090,17 +1090,6 @@ const dualAxisSpecData = [
   { month: "2024-06-01", orders: 468, conversion: 6.1 },
 ];
 
-/** Tick label rows (px, from each tick's own `top`) of the value axis on `side`. */
-function dualAxisTickRows(root: HTMLElement, side: "left" | "right"): number[] {
-  const axis = Array.from(root.querySelectorAll<HTMLElement>('[data-slot="y-axis"]')).find((el) => {
-    const column = el.firstElementChild as HTMLElement | null;
-    return side === "left" ? column?.style.left === "0px" : column?.style.right === "0px";
-  });
-  return Array.from(axis?.querySelectorAll<HTMLElement>(":scope > div > div") ?? []).map((tick) =>
-    Math.round(Number.parseFloat(tick.style.top)),
-  );
-}
-
 /**
  * `type: "dual-axis"`: order counts as columns on the left scale, the
  * conversion rate as a line on the right. `axes.y2.align: "ticks"` puts both
@@ -1126,9 +1115,9 @@ export const DualAxisSpec: Story = {
   },
   play: async ({ canvasElement }) => {
     await waitFor(() => {
-      const left = dualAxisTickRows(canvasElement, "left");
-      expect(left.length).toBeGreaterThanOrEqual(3);
-      expect(dualAxisTickRows(canvasElement, "right")).toEqual(left);
+      const left = measureTickRows(canvasElement, "left");
+      expect(new Set(left).size).toBeGreaterThanOrEqual(3);
+      expect(measureTickRows(canvasElement, "right")).toEqual(left);
     });
     const rows = canvasElement.querySelectorAll('[data-slot="chart-legend-split-row"]');
     await expect(rows).toHaveLength(2);

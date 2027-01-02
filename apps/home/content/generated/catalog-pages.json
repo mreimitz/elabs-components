@@ -29622,7 +29622,7 @@
             "name": "color",
             "optional": false,
             "type": "string",
-            "description": "The hovered series' own ink — matches its line/area stroke."
+            "description": "The hovered series' stroke. The text is this hue, darkened (or lightened) until it reads."
           },
           {
             "name": "pointerY",
@@ -29687,6 +29687,11 @@
         "id": "charts-tooltip-presets--focus",
         "name": "Focus",
         "description": "`focus` — the tooltip's nearest-series resolution drives RM-112's per-series dim (`SeriesHoverDim`): hovering closer to one series' line fades the other two to the shared excluded opacity. `ChartTooltip focus` registers the request on its own — no `focusOnHover` on the `LineChart` container below."
+      },
+      {
+        "id": "charts-tooltip-presets--sentence",
+        "name": "Sentence",
+        "description": "A full sentence instead of a label and a number: `rows` returns ONE row whose `label` is the sentence and whose `value` is empty. The sentence carries the unit, so it reads on its own: “3.4 % of workers were unemployed”, not “3.4 %”."
       },
       {
         "id": "charts-tooltip-presets--touch-pin",

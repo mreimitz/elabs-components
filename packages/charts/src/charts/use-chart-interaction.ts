@@ -5,6 +5,7 @@ import type { scaleLinear, scaleTime } from "@visx/scale";
 import { useCallback, useEffect, useRef } from "react";
 import type { LineConfig, Margin, TooltipData } from "./chart-context";
 import { useScheduledTooltip } from "./use-scheduled-tooltip";
+import { useTouchTooltip } from "./use-touch-tooltip";
 import { normalizeYAxisId } from "./y-axis-scales";
 import { CHART_TOUCH_ACTION } from "./gestures/touch-action";
 
@@ -80,14 +81,8 @@ export function useChartInteraction({
   plottedValue,
   onPlotClick,
 }: UseChartInteractionParams): ChartInteractionResult {
-  const {
-    tooltipData,
-    setTooltipData,
-    scheduleTooltip,
-    commitTooltipNow,
-    clearTooltip,
-    resetTooltipDedupe,
-  } = useScheduledTooltip<TooltipData>();
+  const { tooltipData, setTooltipData, scheduleTooltip, commitTooltipNow, clearTooltip } =
+    useScheduledTooltip<TooltipData>();
 
   const lastHoveredXRef = useRef<number | null>(null);
 
@@ -134,40 +129,11 @@ export function useChartInteraction({
   );
 
   const getChartPoint = useCallback(
-    (
-      event: React.MouseEvent<SVGGElement> | React.TouchEvent<SVGGElement>,
-      touchIndex = 0,
-    ): { x: number; y: number } | null => {
-      let point: { x: number; y: number } | null = null;
-
-      if ("touches" in event) {
-        const touch = event.touches[touchIndex];
-        if (!touch) {
-          return null;
-        }
-        const svg = event.currentTarget.ownerSVGElement;
-        if (!svg) {
-          return null;
-        }
-        point = localPoint(svg, touch as unknown as MouseEvent);
-      } else {
-        point = localPoint(event);
-      }
-
-      if (!point) {
-        return null;
-      }
-      return { x: point.x - margin.left, y: point.y - margin.top };
+    (event: React.MouseEvent<SVGGElement>): { x: number; y: number } | null => {
+      const point = localPoint(event);
+      return point ? { x: point.x - margin.left, y: point.y - margin.top } : null;
     },
     [margin.left, margin.top],
-  );
-
-  const getChartX = useCallback(
-    (
-      event: React.MouseEvent<SVGGElement> | React.TouchEvent<SVGGElement>,
-      touchIndex = 0,
-    ): number | null => getChartPoint(event, touchIndex)?.x ?? null,
-    [getChartPoint],
   );
 
   const handleClick = useCallback(
@@ -189,18 +155,18 @@ export function useChartInteraction({
 
   const handleMouseMove = useCallback(
     (event: React.MouseEvent<SVGGElement>) => {
-      const chartX = getChartX(event);
-      if (chartX === null) {
+      const chartPoint = getChartPoint(event);
+      if (!chartPoint) {
         return;
       }
 
-      lastHoveredXRef.current = chartX;
-      const tooltip = resolveTooltipFromX(chartX);
+      lastHoveredXRef.current = chartPoint.x;
+      const tooltip = resolveTooltipFromX(chartPoint.x);
       if (tooltip) {
         scheduleTooltip(tooltip);
       }
     },
-    [getChartX, resolveTooltipFromX, scheduleTooltip],
+    [getChartPoint, resolveTooltipFromX, scheduleTooltip],
   );
 
   const handleMouseLeave = useCallback(() => {
@@ -208,62 +174,19 @@ export function useChartInteraction({
     clearTooltip();
   }, [clearTooltip]);
 
-  const handleTouchStart = useCallback(
-    (event: React.TouchEvent<SVGGElement>) => {
-      // No `event.preventDefault()` here (#609): `interactionStyle` sets
-      // `touchAction: CHART_TOUCH_ACTION` on this same element — horizontal
-      // drags scrub the tooltip, vertical ones scroll the page, and a pinch
-      // goes to the chart's zoom (or the browser when zoom is off). The CSS
-      // property decides before any JS runs. React 17+ attaches
-      // its root touchstart/touchmove listeners as passive, so calling
-      // `preventDefault()` here was a no-op that only logged a browser
-      // console warning on every tap.
-      if (event.touches.length === 1) {
-        const chartX = getChartX(event, 0);
-        if (chartX === null) {
-          return;
-        }
-        lastHoveredXRef.current = chartX;
-        const tooltip = resolveTooltipFromX(chartX);
-        if (tooltip) {
-          // A touchstart is a single discrete event, not a stream to
-          // coalesce — commit synchronously so a same-frame `touchend` (a
-          // 0ms synthetic tap included) always reads a live `tooltipData`
-          // for tap-to-pin (`use-tooltip-pin.ts`, RM-119), rather than
-          // racing `scheduleTooltip`'s RAF gate (#609).
-          commitTooltipNow(tooltip);
-        }
-      } else if (event.touches.length === 2) {
-        // Two fingers belong to pinch / navigator gestures: drop the tooltip.
-        resetTooltipDedupe();
-        clearTooltip();
-      }
+  const resolveTouch = useCallback(
+    (point: { x: number }): TooltipData | null => {
+      lastHoveredXRef.current = point.x - margin.left;
+      return resolveTooltipFromX(lastHoveredXRef.current);
     },
-    [getChartX, resolveTooltipFromX, commitTooltipNow, resetTooltipDedupe, clearTooltip],
+    [margin.left, resolveTooltipFromX],
   );
-
-  const handleTouchMove = useCallback(
-    (event: React.TouchEvent<SVGGElement>) => {
-      // See `handleTouchStart` — `touch-action` decides what the browser
-      // keeps; no `preventDefault()` needed (#609).
-      if (event.touches.length === 1) {
-        const chartX = getChartX(event, 0);
-        if (chartX === null) {
-          return;
-        }
-        lastHoveredXRef.current = chartX;
-        const tooltip = resolveTooltipFromX(chartX);
-        if (tooltip) {
-          scheduleTooltip(tooltip);
-        }
-      }
-    },
-    [getChartX, resolveTooltipFromX, scheduleTooltip],
-  );
-
-  const handleTouchEnd = useCallback(() => {
-    clearTooltip();
-  }, [clearTooltip]);
+  const touchHandlers = useTouchTooltip({
+    resolveAt: resolveTouch,
+    commitTooltipNow,
+    scheduleTooltip,
+    clearTooltip,
+  });
 
   // Re-anchor tooltip/crosshair when x-scale or visible data changes (e.g. brush zoom commit).
   useEffect(() => {
@@ -284,11 +207,7 @@ export function useChartInteraction({
         onClick: onPlotClick ? handleClick : undefined,
         onMouseMove: handleMouseMove,
         onMouseLeave: handleMouseLeave,
-        onTouchStart: handleTouchStart,
-        onTouchMove: handleTouchMove,
-        onTouchEnd: handleTouchEnd,
-        // A vertical drag the browser takes over as a page scroll cancels the touch.
-        onTouchCancel: handleTouchEnd,
+        ...touchHandlers,
       }
     : {};
 

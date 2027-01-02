@@ -6477,7 +6477,7 @@
     "summary": "Hover readout for the point/series under the pointer.",
     "question": "",
     "block": null,
-    "stories": 8,
+    "stories": 9,
     "first": "charts-tooltip-presets--rows",
     "featured": 0
   },

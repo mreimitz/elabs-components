@@ -224,18 +224,41 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
     }
   }, [pinned]);
 
+  // The browser took the finger for a page scroll or a pinch. It says so with
+  // `pointercancel`, and may still send a `touchend`: that is no tap.
+  const gestureTakenRef = useRef(false);
+
   useEffect(() => {
     if (!pinEnabled) {
       return;
     }
+    function handleTouchStart() {
+      gestureTakenRef.current = false;
+    }
+    function handlePointerCancel() {
+      gestureTakenRef.current = true;
+    }
     function handleTouchEnd() {
+      if (gestureTakenRef.current) {
+        return;
+      }
       if (!pinned) {
+        // Nothing under the finger (a legend, a group's header row): nothing to pin.
+        if (!liveTooltipDataRef.current) {
+          return;
+        }
         pendingSnapshotRef.current = liveTooltipDataRef.current;
       }
       handleTap();
     }
+    container.addEventListener("touchstart", handleTouchStart);
+    container.addEventListener("pointercancel", handlePointerCancel);
     container.addEventListener("touchend", handleTouchEnd);
-    return () => container.removeEventListener("touchend", handleTouchEnd);
+    return () => {
+      container.removeEventListener("touchstart", handleTouchStart);
+      container.removeEventListener("pointercancel", handlePointerCancel);
+      container.removeEventListener("touchend", handleTouchEnd);
+    };
   }, [container, pinEnabled, pinned, handleTap]);
 
   const tooltipData = pinnedSnapshot ?? liveTooltipData;
